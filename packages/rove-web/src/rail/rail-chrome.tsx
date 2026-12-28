@@ -24,6 +24,7 @@ import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { ICON_BUTTON_DOT, RAIL_BAR } from "../ui/shell/panel.ts"
 import { lastGroup } from "./phone-return.ts"
+import { withOpenAsks } from "./rail-asks.ts"
 import { needsPerson } from "./rail-glyphs.ts"
 import {
   RAIL_DEFAULT_PX,
@@ -71,7 +72,7 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
   useLocale()
   const nav = useStore(navState)
   const folded = useStore(railFolded)
-  const hasWaiting = useEveryRow(model).some(needsPerson)
+  const hasWaiting = withOpenAsks(useEveryRow(model), useStore(model.tasks)?.gates).some(needsPerson)
   const live = (place: NavPlace) => isLive(model, place)
   const fold = folded ? t("layout.railUnfold") : t("layout.railFold")
   const waiting = folded && hasWaiting

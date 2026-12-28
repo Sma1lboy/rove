@@ -29,15 +29,19 @@ function urlOf(host: string, port: number): string {
   return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`
 }
 
-export function owningTaskId(tasks: readonly RootedTask[], cwd: string | null): string | null {
-  if (!cwd) return null
-  let best: { id: string; depth: number } | null = null
+export function owningTaskIds(tasks: readonly RootedTask[], cwd: string | null): string[] {
+  if (!cwd) return []
+  let depth = 0
+  let ids: string[] = []
   for (const task of tasks) {
     for (const root of taskRoots(task)) {
-      if (under(cwd, root) && (!best || root.length > best.depth)) best = { id: task.id, depth: root.length }
+      if (!under(cwd, root) || root.length < depth) continue
+      if (root.length > depth) ids = []
+      depth = root.length
+      if (!ids.includes(task.id)) ids.push(task.id)
     }
   }
-  return best?.id ?? null
+  return ids
 }
 
 async function handlePorts(ctx: VerbContext): Promise<unknown> {
@@ -54,9 +58,9 @@ async function handlePorts(ctx: VerbContext): Promise<unknown> {
   if (!sockets) return all ? { ports: null } : { taskId, ports: null }
   const rows: PortRow[] = []
   for (const s of sockets) {
-    const owner = owningTaskId(tasks, s.cwd)
-    if (all) rows.push({ ...s, url: urlOf(s.host, s.port), taskId: owner })
-    else if (owner === taskId) rows.push({ ...s, url: urlOf(s.host, s.port) })
+    const owners = owningTaskIds(tasks, s.cwd)
+    if (all) rows.push({ ...s, url: urlOf(s.host, s.port), taskId: owners[0] ?? null })
+    else if (taskId !== undefined && owners.includes(taskId)) rows.push({ ...s, url: urlOf(s.host, s.port) })
   }
   return all ? { ports: rows } : { taskId, ports: rows }
 }

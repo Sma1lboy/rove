@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -14,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.webkit.MimeTypeMap
+import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -21,6 +23,8 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.graphics.ColorUtils
+import run.rove.mobile.R
 import java.security.MessageDigest
 import kotlin.math.hypot
 
@@ -74,34 +78,7 @@ internal val SHELL_SHIM_SCRIPT = """
 })();
 """.trimIndent()
 
-/**
- * Android Back, answered by the page: rove-web keeps no browser history, so the shell presses what the page itself
- * offers. Every back and close button of the phone layout is a rove-ui `NavButton` marked `data-nav`; the one on top
- * is pressed, else an open sheet or menu gets the Escape it closes on. Bots, Inbox, More and New session have no back
- * button since the phone tab bar (#3709), so Back there goes to the Sessions tab, as a Material bottom bar does.
- * `false` means the page has nowhere to go back to.
- */
-internal val SHELL_BACK_SCRIPT = """
-(function () {
-  var marks = document.querySelectorAll('[data-nav="back"],[data-nav="close"]');
-  for (var i = marks.length - 1; i >= 0; i--) {
-    var b = marks[i], r = b.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
-    var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (hit && (hit === b || b.contains(hit))) { b.click(); return true; }
-  }
-  var open = document.querySelectorAll('dialog[open],[role="menu"],[role="listbox"]');
-  if (open.length) {
-    open[open.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
-    return true;
-  }
-  if (document.querySelector('[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])')) {
-    document.querySelector('[data-phone-tabs] [data-tab="sessions"]').click();
-    return true;
-  }
-  return false;
-})()
-""".trimIndent()
+private val PAGE_SCRIPTS = listOf("page", "back", "edges", "files", "held", "pdf")
 
 /**
  * The shim above, then `assets/shell/page.js`, which adds what a WebView leaves out (`PageHost` answers it):
@@ -111,9 +88,13 @@ internal val SHELL_BACK_SCRIPT = """
  * - whether the page has anywhere to go back to, shown ways only: its first screen keeps a hidden close button;
  * - pasting a picture: no clipboard at all on a LAN `http://` page, and `read` refused on `https`;
  * - the microphone and audio worklets on a LAN `http://` page. The worklet runs behind a ScriptProcessorNode.
+ *
+ * Then `back.js` (Android Back, and the page following the gesture), `edges.js` (dims the system bars with the page), `files.js` (files the page made: its content policy
+ * keeps `fetch` from reading a `blob:` address), `held.js` (the menu of a held picture or link) and `pdf.js` (draws a
+ * PDF inside the iframe the page gives it).
  */
 internal fun shellStartScript(context: Context): String =
-    SHELL_SHIM_SCRIPT + "\n" + context.assets.open("shell/page.js").bufferedReader().use { it.readText() }
+    (listOf(SHELL_SHIM_SCRIPT) + PAGE_SCRIPTS.map { name -> context.assets.open("shell/$name.js").bufferedReader().use { it.readText() } }).joinToString("\n")
 
 /**
  * What `<input type=file>` asks for, as one intent. `FileChooserParams.createIntent()` drops every type after the first,
@@ -222,11 +203,24 @@ internal fun performShellHaptic(view: View, kind: String) {
     view.performHapticFeedback(constant)
 }
 
-internal fun openExternalUrl(context: Context, uri: Uri) {
-    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+/**
+ * A link off the computer's page: the app that claims it (GitHub, Maps) when there is one, else the browser as a Custom
+ * Tab over Rove in the page's colour, so closing it is back in Rove. A browser with no Custom Tabs ignores the extras.
+ */
+internal fun openExternalUrl(context: Context, uri: Uri, page: Int? = null) {
+    val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).apply {
+        if (uri.scheme?.lowercase() in setOf("http", "https")) {
+            putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+            putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+            putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 1)
+            page?.let {
+                putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", it)
+                putExtra("androidx.browser.customtabs.extra.COLOR_SCHEME", if (ColorUtils.calculateLuminance(it) > 0.5) 1 else 2)
+            }
+        }
         if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    runCatching { context.startActivity(intent) }
+    runCatching { context.startActivity(intent) }.onFailure { Toast.makeText(context, R.string.shell_link_no_app, Toast.LENGTH_SHORT).show() }
 }
 
 @SuppressLint("HardwareIds")
