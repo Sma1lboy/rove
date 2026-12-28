@@ -74,7 +74,7 @@ async function reset(side: Side) {
   await side.ev(`document.activeElement?.blur()`)
 }
 
-export async function walkFocus(side: Side, url: string, scenario: Scenario) {
+export async function walkFocus(side: Side, scenario: Scenario) {
   await reset(side)
   await until("the page", () => side.ev(`!!(${byName("New session")})`))
   await settle()
@@ -150,7 +150,7 @@ export async function checkFocus(report: Report, backend: Backend) {
     }
     for (const scenario of SCENARIOS) {
       await report.guard(`focus: ${scenario.name}`, async () => {
-        const [a, b] = await onBoth((side) => walkFocus(side, backend.url, scenario))
+        const [a, b] = await onBoth((side) => walkFocus(side, scenario))
         const off = a!.findIndex((line, i) => line !== b![i])
         report.add(`focus: ${scenario.name}`, off < 0, off < 0 ? b!.join("; ") : `Chromium [${a![off]}], here [${b![off]}]`)
       })
