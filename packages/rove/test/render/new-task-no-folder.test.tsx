@@ -97,3 +97,16 @@ test("a project's page lists No folder first without clearing the field, and a t
   expect(h.submitted).toEqual([{ mode: "scratch", vendor: expect.any(String) }])
   act(() => h.destroy())
 })
+
+test("a message typed after picking the folder and branch goes with the session", async () => {
+  const otter = repo("otter")
+  const h = await mount("", [otter])
+  await click(h, "Choose folder")
+  await press(h, "down")
+  await press(h, "enter", 2)
+  await act(async () => h.mockInput.typeText("add a readme section"))
+  await settle()
+  await press(h, "enter")
+  expect(h.submitted).toEqual([expect.objectContaining({ repo: otter, prompt: "add a readme section" })])
+  act(() => h.destroy())
+})
