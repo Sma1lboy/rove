@@ -41,6 +41,21 @@ What a file can use:
 | Attachments, drag and drop | `capabilities/attachments.ts`, `cap_attachments.go` | empty; both are registered |
 | Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | dragging, double clicks, the highlight, Copy and the quote button work. See "Text selection" below |
 | Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | Tab and Shift+Tab move the focus in the page's order. The page decides where it is; Go draws `:focus`, `:focus-visible` and `:focus-within` on the node it is told (`markFocus`). `peer` focus styles are not drawn |
+| Web pages: `<iframe>`, the browser panel | `capabilities/webview*.ts`, `cap_webview.go`, `webview_*` | see "Web pages" below |
+
+## Web pages
+
+A page is drawn by the system's web view (WKWebView), one for each frame or browser tab. MyGo keeps it *under* its own picture and paints a hole where it shows, so menus, dialogs and notices cover it, and layout, scrolling, clipping and corners apply to it as to any element.
+
+- `S.native(el)` gives `web:<page>` for an element drawn by a web view. A frame is made when it is first drawn and ended when its element has left the document. WebKit is loaded by the first one.
+- A frame is a real `<iframe>` inside a page of ours (`webview_shell.js`), so `sandbox`, its origin, `load` and `postMessage` are WebKit's own. That page only passes messages on. The app asks it for them (`__rove.next()`); a frame has nothing to call.
+- Every page is `Untrusted` to MyGo. Frames share a store that is kept in memory and holds neither the app's cookies nor the bridge's token. Tabs have a store of their own, on disk in the packed app.
+- A frame with no background shows the colour the app painted under it: `behind(el)` works it out, because the hole cuts that colour away.
+- WebKit keeps every turn of the wheel. `webview_wheel.js` passes on the ones a frame has no use for.
+- `roveDesktop.browser` is the interface Rove Desktop gives rove-web, without importing cookies. `setBounds` and `setVisible` do nothing: the page is an element of the panel.
+- `new DOMParser()` returns a `SourceDocument`: enough to change a page's styles, scripts, links and pictures, not a parsed tree.
+
+In a check, `web-check` says where each web view is and what process it has; the app's own picture shows a hole there. A web view's process is 0 until its page starts to load.
 
 ## Motion
 
