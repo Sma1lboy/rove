@@ -4,6 +4,7 @@ import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
 import { checkSpeech, checkUse } from "./accessibility-use.ts"
 import { checkAttachments } from "./attachments.ts"
+import { checkDrag } from "./drag.ts"
 import { checkFocus } from "./focus.ts"
 import { checkIdle } from "./idle.ts"
 import { checkDigest } from "./digest.ts"
@@ -48,7 +49,7 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["focus", "storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview", "documents", "accessibility"].some(wants)) return
+  if (!["drag", "focus", "storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview", "documents", "accessibility"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
@@ -64,6 +65,7 @@ async function withBackend() {
     if (wants("focus")) await report.guard("focus", () => checkFocus(report, backend))
     if (wants("webview")) await report.guard("webview", () => checkWebviews(report, backend))
     if (wants("documents")) await report.guard("documents", () => checkEditingLive(report, backend))
+    if (wants("drag")) await report.guard("drag", () => checkDrag(report, backend))
     if (wants("live")) await report.guard("live", () => checkLive(report, backend))
     if (wants("selection")) await report.guard("selection", () => checkSelection(report, backend))
     if (wants("accessibility")) await report.guard("accessibility", () => checkSpeech(report, backend))
