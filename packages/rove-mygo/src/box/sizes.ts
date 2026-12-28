@@ -83,7 +83,9 @@ export function tracks(v: string, fs: number): any[] | undefined {
       out.push(+fr[1]! ? ["fr", +fr[1]!, lo === undefined || lo === "auto" ? "min" : (len(lo, fs)?.p ?? 0)] : ["px", 0])
     else if (/^(auto|fit-content.*|min-content|max-content)$/.test(hi!)) out.push(["fit"])
     else {
-      const l = len(hi, fs)
+      const share = /(min|max|clamp)\(/.test(hi!) && hi!.includes("%")
+      if (share && S.sizing?.own === undefined) mix.self = true
+      const l = len(hi, fs, share ? S.sizing?.own : undefined)
       if (!l) return
       out.push(l.c ? ["pct", l.c] : ["px", l.p])
     }

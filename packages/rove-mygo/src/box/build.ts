@@ -251,7 +251,7 @@ function build0(el: any, pd: string): number {
     if (id) ids.push(id)
   }
   if (/s/.test(flag.replace(/^b[\d.]+/, "")) && /flex|grid/.test(C.display)) {
-    const inner: any = { shrink: 0, [o.ov === "x" ? "mw" : "mh"]: "100%" },
+    const inner: any = o.ov === "x" ? { mw: "100%", grow: 1, shrink: 1, mh: 0 } : { shrink: 0, mh: "100%" },
       outer: any = { ...o, dir: "v", ai: "stretch" }
     for (const k of [
       "dir",
@@ -273,6 +273,7 @@ function build0(el: any, pd: string): number {
       if (o[k] !== undefined) inner[k] = o[k]
       if (k !== "dir" && k !== "ai") delete outer[k]
     }
+    if (o.ov !== "y" && o.cols?.every(([kind, , least]: any[]) => kind === "fr" && least === 0)) inner.xw = "100%"
     const box = (el.inner = fresh(el, el.inner, "box"))
     setStyle(box, inner)
     setKids(box, ids)
