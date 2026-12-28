@@ -1,7 +1,7 @@
 import { sleep, until } from "./app.ts"
 import type { Backend } from "./backend.ts"
 import type { Report } from "./report.ts"
-import { FOCUSED, type Side, browserSide, ourSide, settle } from "./sides.ts"
+import { FOCUSED, type Side, browserSide, changed, ourSide, settle } from "./sides.ts"
 
 const byName = (name: string, nth = 0) =>
   `[...document.querySelectorAll("button")].filter((el) => (el.getAttribute("aria-label") || el.textContent).trim() === ${JSON.stringify(name)} && el.getClientRects().length)[${nth}]`
@@ -17,18 +17,30 @@ interface Scenario {
   keys: string[]
 }
 
+const onNewSession = (name: string) => async (side: Side) => {
+  await side.ev(`(${byName("New session")}).click()`)
+  await settle()
+  await enterOn(name)(side)
+}
 const enterOn = (name: string, nth = 0) => async (side: Side) => {
   await until(name, () => side.ev(`!!(${byName(name, nth)})`))
   await side.ev(`(${byName(name, nth)}).focus()`)
   await side.press("Enter")
 }
+const button = (text: string) =>
+  `[...document.querySelectorAll("button")].find((el) => el.textContent.trim().startsWith(${JSON.stringify(text)}) && el.getClientRects().length)`
+const ENGINE = `[...document.querySelectorAll('button[aria-haspopup="menu"]')].filter((el) => el.getClientRects().length).at(-1)`
 const ROW = `[...document.querySelectorAll("button")].find((el) => el.textContent.includes("Tidy the README"))`
 const around = ["Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "ArrowDown", "ArrowDown", "ArrowUp"]
 
 export const SCENARIOS: Scenario[] = [
   { name: "menu: group and sort", open: enterOn("Group and sort"), keys: around },
-  { name: "menu: engine picker", open: enterOn("Choose an engine"), keys: around },
-  { name: "menu: folder picker", open: enterOn("Choose folder"), keys: around },
+  { name: "menu: engine picker", open: async (side) => {
+      await until("the engine button", () => side.ev(`!!(${ENGINE})`))
+      await side.ev(`(${ENGINE}).focus()`)
+      await side.press("Enter")
+    }, keys: around },
+  { name: "menu: folder picker", open: onNewSession("Choose folder"), keys: around },
   { name: "dialog: new group", open: enterOn("New group"), keys: around },
   { name: "menu: Enter picks an item", open: enterOn("Group and sort"), keys: ["ArrowDown", "Enter", "ArrowDown", "Enter"] },
   { name: "dialog: Enter on Close", open: enterOn("New group"), keys: ["Tab", "Enter"] },
@@ -78,17 +90,63 @@ export async function walkFocus(side: Side, url: string, scenario: Scenario) {
   return seen
 }
 
-export async function checkFocus(report: Report, backend: Backend) {
-  for (const scenario of SCENARIOS) {
-    const sides = await Promise.all([browserSide(backend.url), ourSide(backend.url)])
+const TOGGLE = `document.querySelector('button[aria-label="Collapse acme-api"]')`
+
+interface Drawn {
+  name: string
+  focus: string
+  area?: string
+  prepare?: (side: Side) => Promise<unknown>
+}
+
+const DRAWN: Drawn[] = [
+  { name: "a group's chevron shows with its button focused", focus: TOGGLE, area: `${TOGGLE}.querySelector("svg")` },
+]
+
+async function walkDrawn(side: Side, { focus, area = focus, prepare }: Drawn) {
+  await prepare?.(side)
+  await until("the element", () => side.ev(`!!(${focus})`))
+  await side.press("Tab")
+  await settle()
+  const [x, y, w, h] = await side.ev(`(() => { const r = (${area}).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) })()`)
+  await side.ev(`document.activeElement?.blur()`)
+  await settle()
+  const before = await side.shot()
+  await side.ev(`(${focus}).focus()`)
+  await settle()
+  const after = await side.shot()
+  const inside = await changed([x, y, w, h], before, after)
+  const button = (text: string) =>
+  `[...document.querySelectorAll("button")].find((el) => el.textContent.trim().startsWith(${JSON.stringify(text)}) && el.getClientRects().length)`
+const around = await changed([x - 4, y - 4, w + 8, h + 8], before, after)
+  return `inside ${inside > 0}, outside ${around > inside}`
+}
+
+async function onBoth<T>(url: string, walk: (side: Side) => Promise<T>): Promise<T[]> {
+  const out: T[] = []
+  for (const open of [browserSide, ourSide]) {
+    const side = await open(url)
     try {
-      const [a, b] = await Promise.all(sides.map((side) => walkFocus(side, backend.url, scenario)))
+      out.push(await walk(side))
+    } finally {
+      await side.close()
+    }
+  }
+  return out
+}
+
+export async function checkFocus(report: Report, backend: Backend) {
+  for (const drawn of DRAWN) {
+    await report.guard(`focus: ${drawn.name}`, async () => {
+      const [a, b] = await onBoth(backend.url, (side) => walkDrawn(side, drawn))
+      report.add(`focus: ${drawn.name}`, a === b, `Chromium: ${a}; here: ${b}`)
+    })
+  }
+  for (const scenario of SCENARIOS) {
+    await report.guard(`focus: ${scenario.name}`, async () => {
+      const [a, b] = await onBoth(backend.url, (side) => walkFocus(side, backend.url, scenario))
       const off = a!.findIndex((line, i) => line !== b![i])
       report.add(`focus: ${scenario.name}`, off < 0, off < 0 ? b!.join("; ") : `Chromium [${a![off]}], here [${b![off]}]`)
-    } catch (error) {
-      report.add(`focus: ${scenario.name}`, false, String(error))
-    } finally {
-      for (const side of sides) await side.close()
-    }
+    })
   }
 }

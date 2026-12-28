@@ -9,7 +9,7 @@ export interface Side {
   move(x: number, y: number): Promise<unknown>
   down(x: number, y: number): Promise<unknown>
   up(x: number, y: number): Promise<unknown>
-  shot(path: string): Promise<unknown>
+  shot(): Promise<Uint8Array>
   close(): Promise<void>
 }
 
@@ -31,7 +31,7 @@ export async function browserSide(url: string): Promise<Side> {
       await page.mouse.move(x, y)
       await page.mouse.up()
     },
-    shot: (path) => page.screenshot({ path }),
+    shot: () => page.screenshot(),
     close: async () => void (await atMost(5000, browser.close())),
   }
 }
@@ -46,7 +46,7 @@ export async function ourSide(url: string): Promise<Side> {
     move: (x, y) => app.input({ type: "pointerMove", x, y }),
     down: (x, y) => app.input({ type: "pointerDown", x, y }),
     up: (x, y) => app.input({ type: "pointerUp", x, y }),
-    shot: app.shot,
+    shot: async () => Buffer.from((await app.call("capture")).png, "base64"),
     close: app.close,
   }
 }
@@ -59,3 +59,28 @@ export const FOCUSED = `(() => {
 })()`
 
 export const settle = () => sleep(350)
+
+export async function changed(rect: number[], a: Uint8Array, b: Uint8Array): Promise<number> {
+  const browser = await chromium.launch({ channel: "chrome", headless: true })
+  try {
+    const page = await browser.newPage()
+    return await page.evaluate(
+      async ([rect, pngs]) => {
+        const [x, y, w, h] = rect as number[]
+        const data = await Promise.all(
+          (pngs as string[]).map(async (png) => {
+            const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob())
+            const scale = image.width / 1440
+            const context = new OffscreenCanvas(w! * scale, h! * scale).getContext("2d")!
+            context.drawImage(image, -x! * scale, -y! * scale)
+            return context.getImageData(0, 0, w! * scale, h! * scale).data
+          }),
+        )
+        return data[0]!.reduce((n, v, i) => n + (Math.abs(v - data[1]![i]!) > 24 ? 1 : 0), 0)
+      },
+      [rect, [a, b].map((png) => Buffer.from(png).toString("base64"))] as const,
+    )
+  } finally {
+    await atMost(5000, browser.close())
+  }
+}
