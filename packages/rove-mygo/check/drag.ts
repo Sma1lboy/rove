@@ -7,7 +7,7 @@ interface Scenario {
   name: string
   items: string
   local?: boolean
-  prepare?: (side: Side) => Promise<unknown>
+  prepare?: (side: Side, backend: Backend) => Promise<unknown>
 }
 
 const click = async (side: Side, name: string, nth = 0) => {
@@ -33,15 +33,14 @@ const SCENARIOS: Scenario[] = [
     name: "panel tabs",
     local: true,
     items: `[...document.querySelectorAll('[role="tablist"] [data-tab]')]`,
-    prepare: async (side) => {
+    prepare: async (side, backend) => {
       const tabs = () => side.ev(`document.querySelectorAll('[role="tablist"] [data-tab]').length`)
+      await click(side, "CTidy the README")
       if (!(await tabs())) {
-        await click(side, "CTidy the README")
-        await side.press("Cmd+K")
-        await settle()
-        await side.type("browser")
-        await side.press("Enter")
-        await settle()
+        const { tasks } = backend.run("list")
+        const { id } = tasks.find((task: any) => task.title === "Tidy the README")
+        backend.run("panel-show", "--task-id", id, "--view", "browser", "--url", backend.url)
+        await until("a panel tab", tabs)
       }
       while ((await tabs()) < 3) await click(side, "New tab")
     },
@@ -58,7 +57,7 @@ const SCENARIOS: Scenario[] = [
 
 const read = (items: string) => `${items}.filter((el) => el.getClientRects().length).map((el) => {
   const r = el.getBoundingClientRect()
-  return { name: el.dataset.tab ?? (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
+  return { name: el.dataset.tab ?? el.dataset.engine ?? (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
 })`
 
 interface Item {
@@ -86,23 +85,23 @@ async function drag(side: Side, items: string, from: number, to: number) {
   const after: Item[] = await side.ev(read(items))
   return {
     before: before.map((item) => item.name),
-    moved: [Math.round(lifted.left - a.left), Math.round(lifted.top - a.top)],
+    off: [Math.round(lifted.left - a.left - (b.x - a.x)) || 0, Math.round(lifted.top - a.top - (b.y - a.y)) || 0],
     after: after.map((item) => item.name),
   }
 }
 
 const stored = (names: string[]) => `(() => {
   const names = ${JSON.stringify(names)}
-  const value = Object.values({ ...localStorage }).find((v) => names.every((name) => v.includes(name))) ?? ""
+  const value = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i))).find((v) => names.every((name) => v.includes(name))) ?? ""
   return [...names].sort((a, b) => value.indexOf(a) - value.indexOf(b))
 })()`
 
-async function onPage<T>(open: () => Promise<Side>, { items, prepare }: Scenario, use: (side: Side) => Promise<T>) {
+async function onPage<T>(open: () => Promise<Side>, backend: Backend, { items, prepare }: Scenario, use: (side: Side) => Promise<T>) {
   const side = await open()
   try {
     await until("the page", () => side.ev(`!!document.querySelector("button")`))
     await settle()
-    await prepare?.(side)
+    await prepare?.(side, backend)
     await until("things to drag", () => side.ev(`${items}.filter((el) => el.getClientRects().length).length > 1`))
     await settle()
     return await use(side)
@@ -111,22 +110,22 @@ async function onPage<T>(open: () => Promise<Side>, { items, prepare }: Scenario
   }
 }
 
-async function walk(open: () => Promise<Side>, scenario: Scenario) {
+async function walk(open: () => Promise<Side>, backend: Backend, scenario: Scenario) {
   const { items, local } = scenario
-  const first = await onPage(open, scenario, async (side) => {
+  const first = await onPage(open, backend, scenario, async (side) => {
     const done = await drag(side, items, 0, 2)
     return { ...done, saved: local ? ((await side.ev(stored(done.before))) as string[]) : undefined }
   })
-  const { before, moved, after } = first
+  const { before, off, after } = first
   const kept =
     first.saved ??
-    (await onPage(open, scenario, async (side) => {
+    (await onPage(open, backend, scenario, async (side) => {
       const names: string[] = (await side.ev(read(items))).map((item: Item) => item.name)
       await drag(side, items, names.indexOf(before[0]!), 0)
       return names
     }))
   const places = (names: string[]) => names.map((name) => before.indexOf(name))
-  return { changed: after.join() !== before.join(), moved, after: places(after), kept: places(kept) }
+  return { changed: after.join() !== before.join(), off, after: places(after), kept: places(kept) }
 }
 
 export async function checkDrag(report: Report, backend: Backend) {
@@ -135,7 +134,7 @@ export async function checkDrag(report: Report, backend: Backend) {
       const got = []
       for (const [who, open] of Object.entries({ Chromium: browserSide, here: ourSide }))
         got.push(
-          await walk(() => open(backend.url), scenario).catch((error) => {
+          await walk(() => open(backend.url), backend, scenario).catch((error) => {
             throw new Error(`${who}: ${error}`)
           }),
         )
