@@ -109,6 +109,12 @@ rove-web's own editors run here: ProseMirror for documents, CodeMirror for files
 
 Spelling is not checked, and a real input method was not tried, only composition sent by a script.
 
+### Limit: a long document is built whole
+
+A document that is only read has a node for every paragraph, seen or not. Measured once, with 300 KB of Markdown: the app went from 310 to 703 MB. The page made about 52,000 nodes and Go about 22,500. Of the 393 MB, Go held 208 (155 in use, the rest garbage) and JavaScriptCore 177 (87 in use, the rest pages not given back). Laid out text was only about 16 MB of it.
+
+What would help, and was put off: in a long scroller, make no Go nodes for blocks far from the screen and let one box of an estimated height stand for them. That should save about 150 MB in Go and most of the first layout. It belongs in `src/box`, and it has to keep the scroll bar's length, jumps to a paragraph, and a selection that reaches into blocks not built. rove-web gives no hint here: its reader does not set `content-visibility`. The document editor hides far paragraphs itself.
+
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
 
 ## Check
