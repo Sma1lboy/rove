@@ -138,7 +138,7 @@ const diff = (want: string, ...got: string[]) =>
 const GROWING = `(() => {
   const code = [...${THREAD}.querySelectorAll("pre code")].at(-1)
   const node = code?.firstChild
-  return node && ${THREAD}.textContent.endsWith(code.textContent + "") && node.length > 12 && node.length < 40 ? node : null
+  return node && ${THREAD}.textContent.endsWith(code.textContent + "") && node.length > 12 && node.length < 100 ? node : null
 })()`
 const OLDER = `[...${THREAD}.querySelectorAll("p")].find((el) => el.textContent.startsWith("I traced")).firstChild`
 const STREAMED: Record<string, [string, string]> = {
@@ -170,7 +170,7 @@ async function streamed(report: Report, app: App, page: Page) {
     const seen: string[] = []
     for (const [who, side] of Object.entries(sides)) {
       const length = await side.ev(`${THREAD}.textContent.length`)
-      await side.send("stream 2s")
+      await side.send("stream 5s")
       await until("the code block being written", () =>
         side.ev(`${THREAD}.textContent.length > ${length} + 60 && !!(${GROWING})`),
       ).catch(async (error) => {
@@ -182,14 +182,25 @@ async function streamed(report: Report, app: App, page: Page) {
         getSelection().setBaseAndExtent(${from}, 2, ${to}, 10)
         window.__selected = getSelection().toString()
       })()`)
-      await sleep(3500)
+      // Sampled while the reply is still being written, the same distance further on. When it ends,
+      // rove-web may or may not build the whole row anew, which moves the ends in either app.
+      const selected = await side.ev(`${THREAD}.textContent.length`)
+      await until("the reply past its code block", () => side.ev(`${THREAD}.textContent.length > ${selected} + 250`))
       seen.push(
         await side.ev(`(() => {
           const s = getSelection()
           return JSON.stringify({ kept: s.toString() === window.__selected, empty: s.isCollapsed, ends: s.toString().slice(-40) })
         })()`),
       )
+      let drawn = -1
+      await until("the reply written", async () => {
+        const now = await side.ev(`${THREAD}.textContent.length`)
+        if (now === drawn) return true
+        drawn = now
+        await sleep(2500)
+        return false
+      })
     }
-    report.add(`selection: ${name}, after the reply`, seen[0] === seen[1], diff(seen[0]!, seen[1]!))
+    report.add(`selection: ${name}, as the reply goes on`, seen[0] === seen[1], diff(seen[0]!, seen[1]!))
   }
 }
