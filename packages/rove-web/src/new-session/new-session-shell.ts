@@ -47,14 +47,32 @@ export async function startShell(request: Request, place: ShellPlace, command: s
   }
   const { taskId } =
     place === null
-      ? await request<{ taskId: string }>("task.openScratch", {})
+      ? await request<{ taskId: string }>("task.openScratch", line ? { title } : {})
       : await request<{ taskId: string }>("task.openCheckout", { repo: place, title })
   await request("tab.new", { taskId, kind: "shell", own: true, ...run })
   return taskId
 }
 
-export function runInShell(model: AppModel, command: string): void {
-  void startShell((op, args) => model.client.request(op, args), null, command)
+export async function fixShell(
+  request: Request,
+  act: Request,
+  command: string,
+  under?: string,
+): Promise<string | undefined> {
+  if (!under) return startShell(request, null, command)
+  const line = command.trim()
+  const { taskId } = await request<{ taskId?: string }>("tab.new", { taskId: under, kind: "shell", type: line })
+  if (taskId) await act("task.rename", { taskId, title: deriveTitleFromPrompt(line) })
+  return taskId ?? under
+}
+
+export function runInShell(model: AppModel, command: string, under?: string): void {
+  void fixShell(
+    (op, args) => model.client.request(op, args),
+    (op, args) => model.act(op, args ?? {}),
+    command,
+    under,
+  )
     .then((id) => {
       if (!id) return
       closeDialogWithoutRestore()

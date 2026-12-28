@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
+import { fixShell } from "../src/new-session/new-session-shell.ts"
 import { paneExit } from "../src/split/split-view.tsx"
 import { createStore } from "../src/store.ts"
 import { InterruptedNotice } from "../src/terminal/composer/interrupted-notice.tsx"
@@ -83,4 +84,44 @@ test("a known failure shows without waiting for the daemon to call the tab dead;
   expect(paneExit(row("signIn", true), null)).toBeNull()
   expect(paneExit(row("unknown"), null)).toBeNull()
   expect(paneExit(row("unknown"), 5)?.since).toBe(5)
+})
+
+test("Sign in on a session's card runs under that session, and every shell it opens is named after its command", async () => {
+  const sent: [string, unknown][] = []
+  const request = async <T,>(op: string, args?: Record<string, unknown>): Promise<T> => {
+    sent.push([op, args])
+    return (op === "tab.new" && args?.taskId === "T1" ? { tabId: "tab-1", taskId: "C1" } : { taskId: "S1" }) as T
+  }
+  expect(await fixShell(request, request, "claude auth login", "T1")).toBe("C1")
+  expect(sent).toEqual([
+    ["tab.new", { taskId: "T1", kind: "shell", type: "claude auth login" }],
+    ["task.rename", { taskId: "C1", title: "claude auth login" }],
+  ])
+  sent.length = 0
+  expect(await fixShell(request, request, "claude auth login")).toBe("S1")
+  expect(sent[0]).toEqual(["task.openScratch", { title: "claude auth login" }])
+})
+
+test("a session out of quota mid-turn offers the same next steps in its chat as in its terminal", () => {
+  const limited = model()
+  limited.tasks.set({
+    tasks: [{ id: "T1", tabStatus: { "tab-1": { kind: "attention", reason: "rate_limited", since: 5 } } }],
+    attention: [],
+  } as never)
+  limited.tabs.set({ T1: [{ id: "tab-1", kind: "engine", engineAlive: true }] } as never)
+  const words = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|")
+  const terminal = renderToStaticMarkup(
+    <TermNotice
+      notice={{ kind: "none" }}
+      engineExit={null}
+      model={limited}
+      taskId="T1"
+      tabId="tab-1"
+      revive={{ busy: false, error: null }}
+      usageLimit
+    />,
+  )
+  const chat = renderToStaticMarkup(<InterruptedNotice model={limited} taskId="T1" tabId="tab-1" chat />)
+  expect(words(terminal)).toBe("|Usage limit reached|Continue in another engine…|Resume now|Dismiss|")
+  expect(words(chat)).toBe(words(terminal))
 })

@@ -1,9 +1,11 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { useState } from "react"
+import { chatsAsBot } from "../../bots/bots.ts"
 import { t } from "../../i18n/index.ts"
 import { updateEpisode } from "../../inbox/inbox-open.ts"
 import { interruptedText, isResuming, useInterrupted, useResumeInterrupted } from "../../inbox/interrupted.ts"
+import { useRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
 import { useNarrow } from "../../shell/layout.ts"
 import { useStore } from "../../store.ts"
@@ -12,6 +14,7 @@ import { useEngineStarting } from "../../transcript/live/engine-start.ts"
 import { toast } from "../../ui.ts"
 import { INTERRUPTED_NOTICE } from "../../ui/shell/shell.ts"
 import { EngineFailure, startFailureOf, useTabFailure } from "../failure/engine-failure.tsx"
+import { UsageLimit } from "../failure/usage-limit.tsx"
 
 export function InterruptedNotice({
   model,
@@ -28,8 +31,18 @@ export function InterruptedNotice({
   const narrow = useNarrow()
   const starting = !narrow && opening
   const [reviving, setReviving] = useState(false)
+  const task = useRow(model, taskId)
+  const status = task?.tabStatus?.[tabId]
+  const limited = chat && !chatsAsBot(task) && status?.reason === "rate_limited" ? (status.since ?? 0) : null
+  const [dismissed, setDismissed] = useState<number | null>(null)
   if (tab?.updating) return null
   if (!row) {
+    if (!exit && limited !== null && limited !== dismissed)
+      return (
+        <output className={`m-1 ${INTERRUPTED_NOTICE}`} data-usage-limit>
+          <UsageLimit model={model} taskId={taskId} tabId={tabId} onDismiss={() => setDismissed(limited)} />
+        </output>
+      )
     if (!chat || !exit || starting) return null
     const revive = () => {
       setReviving(true)

@@ -491,6 +491,17 @@ describe("activity observer", () => {
       await waitFor(() => w.row("tab-1")?.state !== "dead")
     })
 
+    it("stands when the reopened session's engine died again before the observer saw the reopening (a failed Retry)", async () => {
+      const w = world()
+      w.state.sessions = [live("g1")]
+      await die(w)
+      await wait(5)
+      w.state.sessions = [live("g2")]
+      w.registry.recordEngineDeath(TASK, "tab-1", { code: 1 }, Date.now())
+      await wait(150)
+      expect(w.row("tab-1")?.state).toBe("dead")
+    })
+
     it("is retired once a walk finds an engine in the session", async () => {
       const w = world()
       w.state.sessions = [live("g1")]
