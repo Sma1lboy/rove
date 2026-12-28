@@ -2,7 +2,7 @@
 
 Web 手机版（`packages/rove-web`，390 宽）是功能和布局的参照，这份表记它和 iOS app（`packages/rove-ios`）的差距，由「rove · iOS 界面对齐」routine 每轮更新。另外两份对照的范围不同：[`packages/rove-ios/docs/PARITY.md`](../packages/rove-ios/docs/PARITY.md) 是原生页面 ↔ TUI，[`web/PARITY.md`](web/PARITY.md) 是 web ↔ TUI。
 
-上次盘点：2026-12-24，第 16 轮，main `82ed4c53da`。
+上次盘点：2026-12-28，第 17 轮，main `de00ecc4c9`。
 
 ## 这轮起对照的对象变了
 
@@ -40,6 +40,8 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 
 12-21 以来（第 16 轮）：手机各页统一了标题、列表和标签栏（#3807、#3809），表单贴着底边弹出（#3821），New bot 是一整页（#3817），Machines 是能点进去的列表（#3852）；会话标题能点出菜单（#3839）；Chat 显示代理做到哪一步（#3816），能引用选中的话（#3814），能从对话的任意位置另起会话（#3937），能播放录音（#3888），能画 Mermaid（#3879）；文档源码视图在手机上能撤销和查找（#3966），格式化编辑器在 Safari 里和 Chrome 一致（#3954）；返回手势修了几处（#3976、#4006、#4012）；模组和代理能做空间，从侧栏打开，也能分享给别人（#4035、#4038、#4040、#4045、#4048）。这轮在 app 里打开过会话列表、终端、Files、Browser 面板、设置和一个空间；Files 里的 PDF、图片和链接碰到外壳，见下表。没有重跑 tour，也没试录音、Mermaid 和空间的分享链接。
 
+12-24 以来（第 17 轮）：会话标题栏有了 Share 按钮，Watch 和 Work together 的链接在一个面板里（#4358、#4366）；空间的地址能在手机上打开它所在的那台电脑（#4059），空间能放在会话的 Chat 上面（#4364），能从侧栏隐藏（#4375）；Chat 和 Markdown 画 LaTeX 公式（#4365），代理回复逐字平滑出现（#4201），能在 bot 的聊天里 @ 别的 bot 和会话（#4303）；中继下录音和视频边下边播（#3903）；别的电脑上的 localhost 页面能在 Browser 面板里打开（#4326、#4327）；手机可以设成默认进 Chat（#4129）；提问卡片能跳过（#4210）；所有地方共用一个引擎菜单，会话运行中也能换模型（#4163）；附件显示上传进度、断线后续传（#4317、#4256）；bot 的脸换成毛绒形象（#4106）；同一网络里浏览器和电脑直连（#4246）。碰到外壳的是录音和视频、分享链接、空间地址、直连，见下表。这轮在 app 里打开过首页、Files、视频、录音、Share 面板和一个空间；没有重跑 tour，LaTeX、bot 聊天、提问卡片和上传进度没在 app 里看。
+
 ## 外壳能力
 
 状态：**已接上**、**有 PR**、**缺**（外壳能做）、**缺后端**、**不做**、**没验证**。
@@ -54,10 +56,14 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 | 键盘上的 ^ ∨ ✓ 条 | | 已接上：去掉了（#2413） |
 | 中继加载页 | `relay-shell.ts` | 已接上：app 自带一份（#2465） |
 | 下载（Chat 导出对话） | `transcript-view.tsx` 的 `<a download>` | 已接上：弹分享面板（#2466） |
-| Files 里看 PDF | `artifact-view.tsx` 的 `<iframe src="blob:…">` 和 Open 链接 | **有 PR** [#4051](https://github.com/Sma1lboy/rove/pull/4051)：`WKWebView` 不画 iframe 里的 PDF，页面一直是空白，Open 只弹出名为 `Unknown` 的分享面板。PR 用 PDFKit 画在 iframe 的位置上，Open 进系统阅读器，文件名是真名 |
-| 长按图片 | `<img>` | **有 PR** [#4051](https://github.com/Sma1lboy/rove/pull/4051)：以前没反应，代理给的截图存不下来。PR 之后有分享、存到照片、拷贝；要一项只能添加照片的新权限 |
-| 长按链接 | `<a href>` | **有 PR** [#4051](https://github.com/Sma1lboy/rove/pull/4051)：以前没反应。PR 之后有打开、拷贝链接、分享。会话行自己的长按菜单不受影响 |
-| 点状态栏回到顶部 | 页面里各自滚动的列表 | **有 PR** [#4051](https://github.com/Sma1lboy/rove/pull/4051)：以前没反应。PR 之后列表、文档和 PDF 都会回到顶部 |
+| Files 里看 PDF | `artifact-view.tsx` 的 `<iframe src="blob:…">` 和 Open 链接 | 已接上（#4051）：`WKWebView` 不画 iframe 里的 PDF，页面一直是空白，Open 只弹出名为 `Unknown` 的分享面板。现在用 PDFKit 画在 iframe 的位置上，Open 进系统阅读器，文件名是真名 |
+| 长按图片 | `<img>` | 已接上（#4051）：以前没反应，代理给的截图存不下来。现在有分享、存到照片、拷贝；要一项只能添加照片的新权限 |
+| 长按链接 | `<a href>` | 已接上（#4051）：以前没反应。现在有打开、拷贝链接、分享。会话行自己的长按菜单不受影响 |
+| 点状态栏回到顶部 | 页面里各自滚动的列表 | 已接上（#4051）：以前没反应。现在列表、文档和 PDF 都会回到顶部 |
+| 中继下边下边播 | `media.tsx`、`sw-media.js` 的 service worker | **有 PR** [#4397](https://github.com/Sma1lboy/rove/pull/4397)：外壳没有 service worker，录音和视频要整个下完才能播，超过 200 MB 打不开。PR 用 `rove-media:` 通道，从页面自己的加密通道里按 256 KB 一块读 |
+| 别人分享的会话或空间的链接 | `window.open`、`<a>`，地址带自己的凭证 | **有 PR** [#4397](https://github.com/Sma1lboy/rove/pull/4397)：PR 之后盖一层 Safari 页，用 Safari 自己的存储，不动 app 的登录 |
+| 另一台电脑上的空间地址 | `linked-computer.ts` 的 `?space=…&on=…` | **有 PR** [#4397](https://github.com/Sma1lboy/rove/pull/4397)：页面自己换了电脑，电脑列表却把原来那台改成了新电脑的名字。PR 让外壳切到那台电脑再打开 |
+| 同一网络直连（域名打开时） | `relay/direct/follow.ts` | **缺 web 入口**：web 在 app 里不启用它（`followDirect` 遇到 `appShell()` 就返回） |
 | 附件选图、拍照 | `native-attach.ts` → `messageHandlers.attach` | 已接上：原生面板，有最近照片、相机和文件 |
 | 引擎图标选图 | `settings-engines.tsx` 的 `<input type=file>` | 没验证：WebKit 自带选择器，要点按才弹 |
 | 复制到剪贴板 | `navigator.clipboard.writeText` | 已接上（#2991）：局域网 `http://` 页由外壳补上 |
@@ -80,19 +86,22 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 
 ## 下一轮的顺序
 
-1. [#4051](https://github.com/Sma1lboy/rove/pull/4051) 合入后把表里四行改成已接上。
+1. [#4397](https://github.com/Sma1lboy/rove/pull/4397) 合入后把表里三行改成已接上。
 2. 通知是现在最大的缺口：web 手机版在 Safari 里装到主屏能收 Web Push，而且 #3815 起默认打开，app 一条都收不到。要么 bridge 加 APNs，要么接受只有 app 在前台时的本地通知。仍要他定方向。
-3. 真机上点一遍：扫码、按住说话（局域网和中继各一次）、在 localhost 页面里打字、引擎图标选图、点一个 GitHub 链接（装了 GitHub app 时应进 app）、存一张图片、横屏看 PDF。
+3. 真机上点一遍：扫码、按住说话（局域网和中继各一次）、在 localhost 页面里打字、引擎图标选图、点一个 GitHub 链接（装了 GitHub app 时应进 app）、存一张图片、横屏看 PDF、经中继放一段视频（锁屏、画中画、静音键）。
 4. web 侧要看一眼：手机首页侧栏顶上的 Bots 分组行（`rail-phone.tsx` 里点它打开 Bots 页）和底部标签栏的 Bots 做同一件事，没有 bot 时只剩一行标题。
-5. web 侧的缺陷，手机浏览器经中继也会碰到：终端里点 `http://localhost:…` 直接 `window.open`，手机打开的是自己的 localhost，真机上打不开。文档里的同类链接会进 Browser 面板（`link-actions.tsx`），终端两处（`term-mount.ts`、`term-mount-ghostty.ts`）没有。模拟器和 Mac 共用网络，看不出这个问题。
+5. web 侧：直连在 app 里是关着的，要不要开由 web 定。终端里的 localhost 链接打开手机自己的端口，这个缺陷 #4136 已经修好。
 6. web 侧的小问题：Files 开着一个文件标签时在 Views 里选 Browser，看到的还是那个文件；PDF 页的 Open 链接触摸区横向超出 6px，在那里不能滑动返回；设置的通知一节在 app 里还让人「添加到主屏幕」。
 
 ## 验证手法里的坑
 
+- **这台 Mac 上不开 iOS 模拟器**（owner 的规矩；第 17 轮开了一台，当时本机负载到了 160 以上）。本机只编译，走 `/tmp/heavy.sh`。运行和截图放 GitHub Actions：推一条 `probe/…` 分支，改那条分支上的 `ios.yml`，`gh workflow run ios.yml --ref <分支>`，图片当产物上传。第 17 轮的整套脚本在 [`probe/ios-r17` 分支的 `e2e/r17`](https://github.com/Sma1lboy/rove/tree/probe/ios-r17/packages/rove-harness/e2e/r17)：本机 https 中继、三台假电脑、在 app 页面里执行脚本的探针、新旧两版各走一遍。下面几条讲本机模拟器的，在那里也用得上。
+- 只查 `WKWebView` 的行为时不用模拟器：`swiftc` 编一个 macOS 命令行程序，把外壳的 Swift 文件和页面脚本直接带进去，几秒一轮。macOS 上 `navigator.serviceWorker` 存在，要先 `delete Navigator.prototype.serviceWorker`。
+- iframe 的 `load` 事件不经过 `window`，要在 `document` 上用捕获阶段听。
 - 模拟器和构建产物放外置盘：`xcrun simctl --set /Users/jacksonc/i/.simulators …`，`xcodebuild -destination 'generic/platform=iOS Simulator' -derivedDataPath /Users/jacksonc/i/.xcode-derived/rove-ios-r9`。xcodebuild 看不到这个设备集，构建完用 `simctl install`/`launch`。不带 `-derivedDataPath` 会报 `You don't have permission to save the file "repositories"`。
 - 这个设备集里建了 `iPhone 17e r9`（390pt，`F27FC0CF…`）。Simulator.app 已经开着默认设备集时，`open -a Simulator --args -DeviceSetPath …` 不会切过去，所以点不了屏幕；`simctl io screenshot` 照样能截。
 - 第 16 轮用 `cua-driver` 在后台点模拟器窗口，点、拖、长按和普通按键都能送到。送不到的是 shift，所以冒号打不出来；`simctl pbcopy` 在开机服务起的会话里会崩溃（退出码 139）。要打开一个 localhost 地址，就在文档里写一条链接去点。
-- 用 `cua-driver` 在终端里按空格，每次出来两个字符。没查清是合成按键造成的还是 web 终端的问题，接了硬件键盘的真机上要看一眼。
+- 终端里按一次空格出两个字符，是 web 在 Safari 里的缺陷，#4281 已修。
 - 单元测试不用 xcodebuild 也能在这个设备上跑：`build-for-testing` 后装上 app，用 `simctl launch --console` 启动，带上 `SIMCTL_CHILD_DYLD_FRAMEWORK_PATH=<同一目录>/Library/Frameworks`、`SIMCTL_CHILD_DYLD_LIBRARY_PATH=<同一目录>/usr/lib`（Xcode 26.6 起少了这两项会报找不到 `_Testing_Foundation`，而且退出码仍是 0，要看有没有 `Executed … tests`）、`SIMCTL_CHILD_DYLD_INSERT_LIBRARIES=<Xcode 的 iPhoneSimulator.platform/Developer>/usr/lib/libXCTestBundleInject.dylib`、`SIMCTL_CHILD_XCInjectBundleInto=unused` 和 `SIMCTL_CHILD_XCTestBundlePath=<app 容器>/PlugIns/RoveMobileTests.xctest`。UI 测试不行，留给 CI。
 - 测中继不用碰线上的：`packages/rove-relay` 里 `bun run build` 后 `bunx wrangler@4 dev --local --port 8797`，再用 `dev-sandbox.ts --name <名字> run web --preset relay --relay-server http://127.0.0.1:8797` 起 bridge。同一个 home 里先起的 bridge 占住中继，要先起这个。更省事的是 `packages/rove-harness/e2e/away/relay.ts` 的 `localRelay(root)`，再把它的地址传给 `startBridge`。
 - 测「不是安全上下文」的行为时，探针页要放在本机局域网 IP（`ipconfig getifaddr en0`）上：`127.0.0.1` 算安全上下文，会把问题藏起来。剪贴板结果用 `simctl pbpaste` 读。
