@@ -40,6 +40,7 @@ func allCapabilities() []capability {
 		animation,
 		media,
 		workerThreads,
+		katex,
 		terminals,
 		network,
 		storage,

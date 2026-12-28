@@ -51,7 +51,7 @@ export async function makeBundle() {
   for (const dir of ["MacOS", "Resources/js/assets", "Resources/fonts"])
     mkdirSync(resolve(CONTENTS, dir), { recursive: true })
   await buildApp(resolve(CONTENTS, "MacOS/rove-mygo"), { automation: false })
-  for (const file of ["live.js", "demo.js", "worker-data.js", "worker-find.js", "worker-mermaid.js", "assets"])
+  for (const file of ["live.js", "demo.js", "worker-data.js", "worker-find.js", "worker-mermaid.js", "assets", "fonts"])
     cpSync(resolve(BUILD, "js", file), resolve(RESOURCES, "js", file), { recursive: true })
   for (const font of readdirSync(FONTS).filter((name) => /^jetbrains_mono_.*\.ttf$/.test(name)))
     cpSync(resolve(FONTS, font), resolve(RESOURCES, "fonts", font))
