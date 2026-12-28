@@ -32,20 +32,25 @@ export function clear(root: string): number {
 }
 
 export function newRoot(name: string): string {
-  const root = mkdtempSync(`${PARENT}/${PREFIX}${name}-`)
+  const root = mkdtempSync(`${PARENT}/${PREFIX}${process.pid}-${name}-`)
   writeFileSync(`${root}/owner`, String(process.pid))
   mine.add(root)
   return root
 }
 
+function readOwner(root: string): number {
+  try {
+    return Number(readFileSync(`${root}/owner`, "utf8"))
+  } catch {
+    return process.pid
+  }
+}
+
 export function clearAbandoned() {
   for (const name of readdirSync(PARENT).filter((name) => name.startsWith(PREFIX))) {
     const root = `${PARENT}/${name}`
-    let owner = 0
-    try {
-      owner = Number(readFileSync(`${root}/owner`, "utf8"))
-    } catch {}
-    if (!owner || !alive(owner)) clear(root)
+    const owner = Number(/^rmg-(\d+)-/.exec(name)?.[1] ?? readOwner(root))
+    if (!alive(owner)) clear(root)
   }
 }
 

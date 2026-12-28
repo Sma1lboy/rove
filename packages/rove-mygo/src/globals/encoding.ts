@@ -23,4 +23,23 @@ G.TextDecoder = class {
   }
 }
 
+const outside = () => Object.assign(new Error("The string contains invalid characters."), { name: "InvalidCharacterError" })
+
+G.btoa = (text: unknown) => {
+  const chars = String(text)
+  if (/[^\0-\xff]/.test(chars)) throw outside()
+  return (Uint8Array.from(chars, (c) => c.charCodeAt(0)) as any).toBase64()
+}
+
+G.atob = (text: unknown) => {
+  try {
+    const bytes: Uint8Array = (Uint8Array as any).fromBase64(String(text))
+    let out = ""
+    for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192))
+    return out
+  } catch {
+    throw outside()
+  }
+}
+
 export {}

@@ -15,6 +15,7 @@ export async function checkLive(report: Report, backend: Backend) {
   const app = await launch({ ROVE_MYGO_URL: backend.url })
   try {
     await streams(app, report)
+    await notices(app, report)
     await reconnects(app, report, backend)
   } finally {
     await app.close()
@@ -32,6 +33,25 @@ async function streams(app: App, report: Report) {
   for (const end = performance.now() + 5500; performance.now() < end; await sleep(60)) seen.add(await app.ev(LENGTH))
   const grew = Math.max(...seen) - from
   report.add("live: a reply streams in", seen.size > 15 && grew > 700, `${seen.size} steps, ${grew} characters`)
+}
+
+async function notices(app: App, report: Report) {
+  await app.type("tell me 2s")
+  const box = JSON.stringify(await app.ev(BOX))
+  await app.press("Enter")
+  await sleep(300)
+  await app.click(...((await until("another chat's row", () => app.ev(row("Yuzu")))) as [number, number]))
+  const pill = `document.querySelector("[data-pill-toast]")?.getBoundingClientRect().bottom`
+  const shown = await until("the notice", () => app.ev(`${pill} ?? null`), 15_000).then(
+    () => true,
+    () => false,
+  )
+  await sleep(500)
+  const [now, bottom] = [JSON.stringify(await app.ev(BOX)), await app.ev(`${pill} ?? null`)]
+  const above = bottom < JSON.parse(box)[1]
+  report.add("live: a notice sits above the text box and moves nothing", shown && now === box && above, `${now}, ${bottom}`)
+  await app.click(...((await until("the chat's row", () => app.ev(row(PLAIN_CHAT)))) as [number, number]))
+  await sleep(700)
 }
 
 async function reconnects(app: App, report: Report, backend: Backend) {

@@ -4,11 +4,11 @@ import vm from "node:vm"
 import { buildWeb } from "../scripts/build-web.ts"
 import { BUILD } from "../scripts/paths.ts"
 import { sleep, until } from "./app.ts"
-import { find } from "./probe.ts"
+import { CHAT, find, messageShown } from "./probe.ts"
 import { Report } from "./report.ts"
 
 const PAGES = [
-  "Verify refund webhook signatures",
+  CHAT,
   "Bots",
   "Kanban",
   "Routines",
@@ -34,6 +34,7 @@ function start() {
     __query: "x",
     __lang: "en",
     __dark: true,
+    __reduceMotion: true,
     __store: {},
     __url: "",
     __now: () => performance.now() - from,
@@ -57,7 +58,8 @@ function start() {
   return { ev: (script: string) => vm.runInContext(script, context), said, ops }
 }
 
-const BROKEN = "This page hit an error"
+const CHAT_BUTTON = `document.querySelector('button[aria-label="Chat"]')`
+const BROKEN = ["This page hit an error", "Could not open this session"]
 
 export async function checkHeadless(report: Report) {
   const page = start()
@@ -72,7 +74,9 @@ export async function checkHeadless(report: Report) {
   }
   const judge = (what: string, before: number) => {
     const errors = page.said.slice(before)
-    if (page.ev(`document.body.textContent.includes(${JSON.stringify(BROKEN)})`)) errors.unshift(BROKEN)
+    const text = page.ev("document.body.textContent") as string
+    errors.unshift(...BROKEN.filter((sign) => text.includes(sign)))
+    if (what === CHAT && !page.ev(messageShown)) errors.unshift("no messages")
     const detail = [`${drawn()} elements`, ...errors.slice(0, 3)].join("\n    ")
     report.add(`headless: ${what}`, !errors.length && drawn() > 100, detail)
   }
@@ -83,6 +87,10 @@ export async function checkHeadless(report: Report) {
     const before = page.said.length
     await until(name, () => page.ev(labelled(name)), 5000)
     page.ev(`${labelled(name)}.click()`)
+    if (name === CHAT) {
+      await until("the chat button", () => page.ev(CHAT_BUTTON), 5000)
+      page.ev(`${CHAT_BUTTON}.click()`)
+    }
     await still()
     judge(name, before)
   }

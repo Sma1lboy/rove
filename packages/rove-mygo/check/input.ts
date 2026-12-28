@@ -1,5 +1,5 @@
 import { chromium } from "playwright-core"
-import { launch, sleep, until } from "./app.ts"
+import { atMost, launch, sleep, until } from "./app.ts"
 import { type Backend, PLAIN_CHAT } from "./backend.ts"
 import { row } from "./probe.ts"
 import type { Report } from "./report.ts"
@@ -40,7 +40,7 @@ async function browserSide(url: string): Promise<Side & { close(): Promise<void>
       cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length }),
     copy: async () => {},
     paste: (text) => page.evaluate(pasteEvent(text)),
-    close: () => browser.close(),
+    close: async () => void (await atMost(5000, browser.close())),
   }
 }
 

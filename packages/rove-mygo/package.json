@@ -25,6 +25,7 @@
     "@types/css-tree": "^2.3.10",
     "css-tree": "3.2.1",
     "lightningcss": "1.33.0",
-    "playwright-core": "1.61.1"
+    "playwright-core": "1.61.1",
+    "typescript": "5.8.2"
   }
 }

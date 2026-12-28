@@ -2,7 +2,7 @@ name: rove-mygo
 
 on:
   push:
-    branches: ["native/react-mygo", "mygo/**"]
+    branches: ["native/react-mygo", "native/mygo-**"]
   pull_request:
     branches: [main, "native/react-mygo"]
     types: [opened, synchronize, reopened, ready_for_review]

@@ -64,5 +64,15 @@ export function compareRects(browser: Rect[], ours: Rect[]) {
     const [a, b] = [theirs.get(path)!, mine.get(path)!]
     return `${a[3]}x${a[4]} is ${b[3]}x${b[4]}  ${path.split("/").slice(-3).join("/")} ${a[6]}`
   }
-  return { same, wrong: wrong.size, moved: moved.length, missing, details: inner.map(show) }
+  const absent = browser.filter((r) => !mine.has(r[0])).map((r) => `missing ${r[0].split("/").slice(-3).join("/")} ${r[6]}`)
+  return { same, wrong: wrong.size, moved: moved.length, missing, details: [...inner.map(show), ...absent] }
 }
+
+export const CHAT = "Verify refund webhook signatures"
+export const MESSAGE = "Signature check added; the tests pass."
+export const TERMINAL_LINE = "OpenAI Codex"
+export const messageShown = `!!document.querySelector('[data-tp-part="transcript-thread"]')?.textContent.includes(${JSON.stringify(MESSAGE)})`
+export const chatButton = `(() => {
+  const r = document.querySelector('button[aria-label="Chat"]')?.getBoundingClientRect()
+  return r ? [r.left + r.width / 2, r.top + r.height / 2] : null
+})()`

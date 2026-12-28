@@ -100,3 +100,13 @@ test("a change of the selection is told once", async () => {
   await Promise.resolve()
   expect(told).toBe(1)
 })
+
+test("btoa and atob go there and back, and refuse what a browser refuses", async () => {
+  await import("../src/globals/encoding.ts")
+  const G = globalThis as any
+  const bytes = String.fromCharCode(...Array.from({ length: 256 }, (_, i) => i))
+  expect(G.btoa("hello")).toBe("aGVsbG8=")
+  expect(G.atob(G.btoa(bytes))).toBe(bytes)
+  expect(() => G.btoa("中")).toThrow()
+  expect(() => G.atob("a")).toThrow()
+})

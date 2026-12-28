@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { REPO, WEB } from "../scripts/paths.ts"
+import { atMost } from "./app.ts"
 import { clear, newRoot } from "./roots.ts"
 
 const PACKAGES = resolve(REPO, "packages")
@@ -47,7 +48,7 @@ export async function startBackend(options: { messages?: number; bots?: number }
   const { home, chats } = await seedAway(root, resolve(PACKAGES, "rove"), version)
   let bridge: any
   const stop = async () => {
-    if (bridge) await stopBridge(bridge)
+    if (bridge) await atMost(5000, stopBridge(bridge))
     stopHome(home)
     return clear(root)
   }

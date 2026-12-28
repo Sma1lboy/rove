@@ -2,9 +2,9 @@ import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { type Browser, chromium } from "playwright-core"
 import { BUILD, FONTS } from "../scripts/paths.ts"
-import { launch, sleep, until } from "./app.ts"
+import { atMost, launch, sleep, until } from "./app.ts"
 import known from "./pages.json"
-import { RECTS, type Rect, compareRects, find } from "./probe.ts"
+import { CHAT, RECTS, type Rect, TERMINAL_LINE, chatButton, compareRects, find, messageShown } from "./probe.ts"
 import type { Report } from "./report.ts"
 
 const PAGES: Record<string, string | null> = {
@@ -16,9 +16,10 @@ const PAGES: Record<string, string | null> = {
   mods: "Mods",
   connectors: "Connectors",
   settings: "Settings",
-  chat: "Verify refund webhook signatures",
+  chat: CHAT,
 }
 const AT_ONCE = 3
+const SCREEN = "globalThis.__terminal?.snapshot() ?? ''"
 const SHOTS = resolve(BUILD, "check")
 const FACES = [
   ["regular", 400],
@@ -46,7 +47,7 @@ function serve() {
 
 async function settled(read: () => Promise<Rect[]>, not = ""): Promise<Rect[]> {
   let last = ""
-  for (let calm = 0, tries = 0; calm < 3 && tries < 100; tries++) {
+  for (let calm = 0, tries = 0; calm < 6 && tries < 100; tries++) {
     const now = JSON.stringify(await read())
     calm = now === last && now !== not && now.length > 100 ? calm + 1 : 0
     last = now
@@ -67,6 +68,10 @@ async function browserRects(browser: Browser, origin: string, name: string, open
   await until(name, () => page.evaluate(find(open ?? "New session")))
   const before = JSON.stringify(await settled(() => page.evaluate(RECTS)))
   if (open) await page.mouse.click(...((await page.evaluate(find(open))) as [number, number]))
+  if (open === CHAT) {
+    await page.mouse.click(...((await until("the chat button", () => page.evaluate(chatButton))) as [number, number]))
+    await until("the messages in Chromium", () => page.evaluate(messageShown), 10_000)
+  }
   const rects = await settled(() => page.evaluate(RECTS), open ? before : "")
   await page.screenshot({ path: resolve(SHOTS, `${name}-chromium.png`) })
   await page.close()
@@ -79,6 +84,11 @@ async function ourRects(name: string, open: string | null): Promise<Rect[]> {
     await until(name, () => app.ev(find(open ?? "New session")))
     const before = JSON.stringify(await settled(() => app.ev(RECTS)))
     if (open) await app.click(...((await app.ev(find(open))) as [number, number]))
+    if (open === CHAT) {
+      await until("the session's terminal", async () => (await app.ev(SCREEN)).includes(TERMINAL_LINE), 10_000)
+      await app.click(...((await until("the chat button", () => app.ev(chatButton))) as [number, number]))
+      await until("the messages", () => app.ev(messageShown), 10_000)
+    }
     const rects = await settled(() => app.ev(RECTS), open ? before : "")
     await app.shot(resolve(SHOTS, `${name}-mygo.png`))
     return rects
@@ -101,16 +111,16 @@ export async function checkPages(report: Report, only: string[] = []) {
       ourRects(name, open),
     ])
     const result = compareRects(theirs, ours)
-    const allowed = (known as Record<string, number>)[name] ?? 0
-    const fine = result.wrong <= allowed && result.same > 100
-    const line = `${result.same} same, ${result.wrong} differ (known ${allowed}), ${result.moved} moved, ${result.missing} missing`
+    const [differ, missing] = (known as Record<string, number[]>)[name] ?? [0, 0]
+    const fine = result.wrong <= differ! && result.missing <= missing! && result.same > 100
+    const line = `${result.same} same, ${result.wrong} differ (known ${differ}), ${result.missing} missing (known ${missing}), ${result.moved} moved`
     report.add(`page ${name}`, fine, fine ? line : [line, ...result.details.slice(0, 12)].join("\n    "))
     await next()
   }
   try {
     await Promise.all(Array.from({ length: AT_ONCE }, next))
   } finally {
-    await browser.close()
     server.stop(true)
+    await atMost(5000, browser.close())
   }
 }

@@ -127,6 +127,7 @@ export class NativeTerm {
     host(`bottom ${this.id}`)
   }
   snapshot() {
+    if (!all.has(this.id)) return Promise.resolve("")
     return new Promise<string>((ok) => {
       this.snaps.push(ok)
       host(`snap ${this.id}`)
@@ -134,6 +135,7 @@ export class NativeTerm {
   }
   dispose() {
     all.delete(this.id)
+    for (const answer of this.snaps.splice(0)) answer("")
     this.element.remove()
     host(`close ${this.id}`)
   }
