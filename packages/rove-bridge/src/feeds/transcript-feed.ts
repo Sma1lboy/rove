@@ -24,6 +24,7 @@ interface TranscriptReadArgs {
   readonly cursor?: string
   readonly source?: "auto" | "history" | "terminal"
   readonly limit?: number
+  readonly visitor?: boolean
 }
 
 interface TranscriptReadResult {
@@ -56,6 +57,7 @@ interface Subscriber {
   inFlight: boolean
   pendingAgain: boolean
   active: boolean
+  readonly visitor: boolean
   readonly emit: (push: TranscriptUpdatePush) => void
 }
 
@@ -103,7 +105,12 @@ export class TranscriptFeed {
   }
 
   subscribe(
-    opts: { readonly taskId: string; readonly tab?: string; readonly cursor?: string | null },
+    opts: {
+      readonly taskId: string
+      readonly tab?: string
+      readonly cursor?: string | null
+      readonly visitor?: boolean
+    },
     emit: (push: TranscriptUpdatePush) => void,
   ): () => void {
     const key = targetKey(opts.taskId, opts.tab)
@@ -130,6 +137,7 @@ export class TranscriptFeed {
       inFlight: false,
       pendingAgain: false,
       active: true,
+      visitor: opts.visitor === true,
       emit,
     }
     target.subscribers.add(sub)
@@ -280,6 +288,7 @@ export class TranscriptFeed {
       taskId: target.taskId,
       ...(target.tab ? { tab: target.tab } : {}),
       limit: PAGE_LIMIT,
+      ...(sub.visitor ? { visitor: true } : {}),
     }
     if (await this.readIncremental(target, sub, base)) return
 

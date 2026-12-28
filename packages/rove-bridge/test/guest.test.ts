@@ -41,7 +41,7 @@ describe("guest links", () => {
     expect(hello.result).toMatchObject({ guest: { taskId: "t1", title: "Fix login" } })
 
     await guest.request("output.read", { taskId: "other", tab: "tab-9", session: "earlier", limit: 5 })
-    expect(calls.at(-1)).toMatchObject({ verb: "read-output", argv: ["--task-id=t1", "--limit=5"] })
+    expect(calls.at(-1)).toMatchObject({ verb: "read-output", argv: ["--task-id=t1", "--source=history", "--limit=5"] })
 
     const refused = [
       "term.attach",

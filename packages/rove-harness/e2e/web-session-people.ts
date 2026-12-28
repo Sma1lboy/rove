@@ -88,6 +88,8 @@ await walk(
         const sam = await look(opened, () => browser.newContext(theirs), `sam-${tag}`)
         await sam.goto(samLink)
         await sam.locator("[data-participant-view]").waitFor()
+        const shown = `${await guest.locator("body").innerText()}\n${await sam.locator("body").innerText()}`
+        await check(`${at}: neither visitor is shown the script that started the engine`, !shown.includes("rove-launch-"), shown.slice(0, 600))
         await sam.locator("[data-participant-input]").fill(SENT)
         await sam.locator("[data-participant-send]").click()
         const arrived = await until(async () => (await written(home)).includes(SENT), 20_000)

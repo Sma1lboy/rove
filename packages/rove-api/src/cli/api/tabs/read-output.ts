@@ -355,6 +355,7 @@ export interface ReadOutputFromDaemonOptions {
   readonly limit?: number
   readonly final?: boolean
   readonly skipLiveness?: boolean
+  readonly visitor?: boolean
   readonly isTaskRunning?: (taskId: string, argv: readonly string[], scope: PtyScope) => Promise<boolean | null>
 }
 
@@ -416,7 +417,14 @@ export async function readOutputFromDaemon(
     peekTerminal: async (tabId, sinceOffset) => {
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId
       try {
-        return await peekTaskTerminal(owner, engineBin, tabId ?? alias?.tabId, sinceOffset, await scopeOf())
+        return await peekTaskTerminal(
+          owner,
+          engineBin,
+          tabId ?? alias?.tabId,
+          sinceOffset,
+          await scopeOf(),
+          opts.visitor,
+        )
       } catch (err) {
         if (!tabId && alias && err instanceof ApiError && err.code === "TAB_NOT_FOUND") return null
         throw err
