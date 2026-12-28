@@ -6,6 +6,7 @@ import { checkAttachments } from "./attachments.ts"
 import { checkIdle } from "./idle.ts"
 import { checkInput } from "./input.ts"
 import { checkLive } from "./live.ts"
+import { checkMedia } from "./media.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
@@ -55,6 +56,7 @@ if (!report.failed)
   await Promise.all([
     wants("pages") && report.guard("pages", () => checkPages(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
+    wants("media") && report.guard("media", () => checkMedia(report)),
     report.guard("backend", withBackend),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")
