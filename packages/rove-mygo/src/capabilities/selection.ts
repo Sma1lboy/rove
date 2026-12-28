@@ -6,16 +6,24 @@ import { hooks } from "../dom/hooks.ts"
 import { DocumentSelection, Range } from "../dom/selection.ts"
 import { onHostEvent } from "../host/events.ts"
 import { htmlOf, plainText } from "./selection-copy.ts"
+import { followEdits } from "./selection-edits.ts"
+import { drawnPoint } from "./selection-point.ts"
 
 const G = globalThis as any
 let fromHost = false
+let held = false
 
 function tellHost(selection: DocumentSelection) {
   if (fromHost) return
   prepare()
   const { anchorNode, anchorOffset, focusNode, focusOffset } = selection
-  const ends = anchorNode && [textPoint(anchorNode, anchorOffset), textPoint(focusNode, focusOffset)]
-  G.__host("select", ends?.every(Boolean) ? ends.map((p: TextPoint) => `${p.id},${p.at}`).join() : "")
+  let ends: (TextPoint | null)[] | null = null
+  if (anchorNode) {
+    const range = selection.getRangeAt(0)
+    const backward = range.startContainer !== anchorNode || range.startOffset !== anchorOffset
+    ends = [drawnPoint(anchorNode, anchorOffset, !backward), drawnPoint(focusNode, focusOffset, backward)]
+  }
+  G.__host("select", ends?.every(Boolean) ? ends.map((p: any) => `${p.id},${p.at}`).join() : "")
 }
 
 function rangeRects(range: Range): any[] {
@@ -56,9 +64,11 @@ export function install() {
     if (/^(textarea|input)$/.test(event.target.localName)) selection.removeAllRanges()
   })
   hooks.selection = tellHost
+  followEdits(selection, () => held)
   hooks.rangeRects = rangeRects
   onHostEvent("copy", () => copy(selection))
   onHostEvent("selection", (x) => {
+    held = x.held
     const [anchor, focus] = [x.a && domPoint(x.a), x.f && domPoint(x.f)]
     fromHost = true
     if (anchor && focus) selection.setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset)

@@ -68,6 +68,8 @@ MyGo does the selecting: dragging, double and triple clicks, the highlight, Copy
 
 Copy puts the texts alone on the clipboard at once, then the page writes what Chromium would, text and HTML (`selection-copy.ts`), after sending a `copy` event a handler may take over. `Selection.toString()` uses the same text rules.
 
+When the page rewrites or removes a selected text, the ends move as in Chromium (`selection-edits.ts`): MyGo alone would keep a selection over appended words. A boundary on an element is drawn at the nearest text (`selection-point.ts`).
+
 In MyGo these are `SelectionEnds`, `SelectTexts` and `TextRects` (`vendor/mygo/ui/textselect_points.go`).
 
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.

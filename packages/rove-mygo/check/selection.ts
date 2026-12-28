@@ -109,6 +109,7 @@ export async function checkSelection(report: Report, backend: Backend) {
     await openChat((x, y) => page.mouse.click(x, y), (script) => page.evaluate(script))
     await until("the reply in Chromium", () => page.evaluate(WHOLE))
     await copies(report, app, page)
+    await streamed(report, app, page)
   } finally {
     await app.close()
     await atMost(5000, browser.close())
@@ -132,3 +133,63 @@ async function copies(report: Report, app: App, page: Page) {
 
 const diff = (want: string, ...got: string[]) =>
   got.every((x) => x === want) ? "" : `${JSON.stringify(want)} is ${got.map((x) => JSON.stringify(x)).join(" and ")}`
+
+// The last text of the reply being written: a line of its code block, while more of it is coming.
+const GROWING = `(() => {
+  const code = [...${THREAD}.querySelectorAll("pre code")].at(-1)
+  const node = code?.firstChild
+  return node && ${THREAD}.textContent.endsWith(code.textContent + "") && node.length > 12 && node.length < 40 ? node : null
+})()`
+const OLDER = `[...${THREAD}.querySelectorAll("p")].find((el) => el.textContent.startsWith("I traced")).firstChild`
+const STREAMED: Record<string, [string, string]> = {
+  "in the line being written": ["growing", "growing"],
+  "in an older paragraph": ["older", "older"],
+  "from an older paragraph into the line being written": ["older", "growing"],
+}
+
+async function streamed(report: Report, app: App, page: Page) {
+  const sides = {
+    theirs: {
+      ev: (script: string) => page.evaluate(script) as Promise<any>,
+      send: async (text: string) => {
+        await page.mouse.click(...((await until("the text box in Chromium", () => page.evaluate(BOX))) as [number, number]))
+        await page.keyboard.type(text)
+        await page.keyboard.press("Enter")
+      },
+    },
+    ours: {
+      ev: app.ev,
+      send: async (text: string) => {
+        await app.click(...((await until("the text box", () => app.ev(BOX))) as [number, number]))
+        await app.input({ type: "text", text })
+        await app.press("Enter")
+      },
+    },
+  }
+  for (const [name, [from, to]] of Object.entries(STREAMED)) {
+    const seen: string[] = []
+    for (const [who, side] of Object.entries(sides)) {
+      const length = await side.ev(`${THREAD}.textContent.length`)
+      await side.send("stream 2s")
+      await until("the code block being written", () =>
+        side.ev(`${THREAD}.textContent.length > ${length} + 60 && !!(${GROWING})`),
+      ).catch(async (error) => {
+        const tail = await side.ev(`JSON.stringify([${THREAD}.textContent.length - ${length}, ${THREAD}.textContent.slice(-200)])`)
+        throw new Error(`${error.message} (${who}: ${tail})`)
+      })
+      await side.ev(`(() => {
+        const growing = ${GROWING}, older = ${OLDER}
+        getSelection().setBaseAndExtent(${from}, 2, ${to}, 10)
+        window.__selected = getSelection().toString()
+      })()`)
+      await sleep(3500)
+      seen.push(
+        await side.ev(`(() => {
+          const s = getSelection()
+          return JSON.stringify({ kept: s.toString() === window.__selected, empty: s.isCollapsed, ends: s.toString().slice(-40) })
+        })()`),
+      )
+    }
+    report.add(`selection: ${name}, after the reply`, seen[0] === seen[1], diff(seen[0]!, seen[1]!))
+  }
+}
