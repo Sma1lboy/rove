@@ -32,7 +32,9 @@ const WRAPPERS =
   /^(generic|paragraph|sectionheader|sectionfooter|LabelText|code|strong|emphasis|form|DescriptionList|definition|none)$/
 const NEVER = /^(RootWebArea|InlineTextBox|term)$/
 const LEAF = /^AX(Button|PopUpButton|CheckBox|RadioButton|Image|Splitter|Incrementor|TextField|TextArea)/
-const clockless = (text: string) => text.replace(/\d{1,2}:\d\d/g, "0:00")
+// The two pages are opened a moment apart, and an hour may turn in between.
+const clockless = (text: string) =>
+  text.replace(/\d{1,2}:\d\d/g, "0:00").replace(/\b[Ii]n \d+[mhd]\b|\b\d+[mhd] ago\b/g, "in 0h")
 
 interface Line {
   role: string
