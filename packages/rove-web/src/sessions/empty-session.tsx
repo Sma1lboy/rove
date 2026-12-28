@@ -8,7 +8,7 @@ import { liveKey } from "../transcript/headless-live.ts"
 import { outbox } from "../transcript/outbox-store.ts"
 import { RefText } from "../transcript/refs/ref-text.tsx"
 import { openNewSessionFor, toast } from "../ui.ts"
-import { PLACEHOLDER_BOX } from "../ui/shell/shell.ts"
+import { PLACEHOLDER_BOX, UNSENT_WORDS } from "../ui/shell/shell.ts"
 import { removeLeft } from "../unsent/left-notice.tsx"
 import { openTab } from "./task-dialogs.tsx"
 
@@ -28,16 +28,14 @@ export function EmptySession({ model, task }: { model: AppModel; task: TaskRow }
     <div className={PLACEHOLDER_BOX}>
       <p>{t(prompt ? "workspace.notSentYet" : "workspace.noTabs")}</p>
       {prompt && (
-        <blockquote className="m-0 line-clamp-6 max-w-[60ch] wrap-anywhere whitespace-pre-wrap text-foreground">
+        <blockquote className={UNSENT_WORDS}>
           <RefText model={model} text={prompt} />
         </blockquote>
       )}
       <Button tone="primary" disabled={checking} onClick={() => void start()}>
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
-      <Button tone="primary" onClick={() => openNewSessionFor(task)}>
-        {t("menu.newTask")}
-      </Button>
+      <Button onClick={() => openNewSessionFor(task)}>{t("menu.newTask")}</Button>
     </div>
   )
 }
