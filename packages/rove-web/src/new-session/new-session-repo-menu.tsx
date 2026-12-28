@@ -182,7 +182,7 @@ export function RepoMenu(props: {
             : t(github ? "newSession.repoEmpty" : "newSession.githubLoading"))
         }
         rows={remote?.blocked ? [] : [...ungrouped, ...projects, ...folders]}
-        pinned={openFolder}
+        pinned={typedLocal && !found.settled && projects.length + folders.length === 0 ? null : openFolder}
         query={query}
         onQuery={props.onQuery}
         extra={remote?.blocked ? null : extra}
