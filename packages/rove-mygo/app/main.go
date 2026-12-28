@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -15,8 +14,6 @@ import (
 )
 
 const appName = "Rove MyGo Preview"
-
-const longestInputHold = 2 * time.Second
 
 func main() {
 	log.SetFlags(log.Lmicroseconds)
@@ -73,7 +70,7 @@ func windowOptions() mygo.WindowOptions {
 func view() {
 	ctx = ui.Current()
 	ctx.HoldFrames(frameHeld.Load)
-	ctx.HoldInput(func() bool { return jsBusy > 0 && time.Since(busySince) < longestInputHold })
+	pageInput.resetQueue(ctx)
 	root = ui.NewSignal(0)
 	base = ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Focusable().KeepFocus().OnKey(pageMovesFocus).ObserveInput(onInput).ObserveMoves(onInput).AutoFocus()
 	base.Children(func() { ui.DynamicOn(root.Get, mount) })
