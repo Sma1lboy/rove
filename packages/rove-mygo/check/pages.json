@@ -1,9 +1,9 @@
 {
   "home": [6, 4],
-  "bots": [4, 4],
-  "kanban": [11, 3],
-  "routines": [8, 7],
-  "issues": [10, 3],
+  "bots": [4, 3],
+  "kanban": [7, 3],
+  "routines": [7, 7],
+  "issues": [7, 3],
   "mods": [12, 6],
   "connectors": [12, 3],
   "settings": [18, 4],
