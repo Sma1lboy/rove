@@ -46,6 +46,12 @@ const lh = (v: string) => {
   return v.replace(/([\d.]+)r?lh/g, (_, x) => `${x * n}px`)
 }
 
+function trackSize(v: string, fs: number) {
+  const share = /(min|max|clamp)\(/.test(v) && v.includes("%")
+  if (share && S.sizing?.own === undefined) mix.self = true
+  return len(v, fs, share ? S.sizing?.own : undefined)
+}
+
 export function tracks(v: string, fs: number): any[] | undefined {
   const out: any[] = []
   let d = 0,
@@ -80,12 +86,10 @@ export function tracks(v: string, fs: number): any[] | undefined {
       [lo, hi] = mm ? args(mm[1]!) : [undefined, p]
     const fr = /^([\d.]+)fr$/.exec(hi!)
     if (fr)
-      out.push(+fr[1]! ? ["fr", +fr[1]!, lo === undefined || lo === "auto" ? "min" : (len(lo, fs)?.p ?? 0)] : ["px", 0])
+      out.push(+fr[1]! ? ["fr", +fr[1]!, lo === undefined || lo === "auto" ? "min" : (trackSize(lo, fs)?.p ?? 0)] : ["px", 0])
     else if (/^(auto|fit-content.*|min-content|max-content)$/.test(hi!)) out.push(["fit"])
     else {
-      const share = /(min|max|clamp)\(/.test(hi!) && hi!.includes("%")
-      if (share && S.sizing?.own === undefined) mix.self = true
-      const l = len(hi, fs, share ? S.sizing?.own : undefined)
+      const l = trackSize(hi!, fs)
       if (!l) return
       out.push(l.c ? ["pct", l.c] : ["px", l.p])
     }

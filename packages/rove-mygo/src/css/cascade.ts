@@ -34,7 +34,12 @@ const expandInline = (p: string, v: string): [string, string][] =>
           ]
         : p === "background"
           ? [["background-color", v]]
-          : [[p, v]]
+          : p === "grid-column" || p === "grid-row"
+            ? [
+                [`${p}-start`, v.split("/")[0]!.trim()],
+                [`${p}-end`, v.split("/")[1]?.trim() ?? "auto"],
+              ]
+            : [[p, v]]
 
 const comps = new Map<string, Map<number, Comp>>(),
   inhs = new Map<string, Inh>()

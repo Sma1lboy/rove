@@ -273,7 +273,11 @@ function build0(el: any, pd: string): number {
       if (o[k] !== undefined) inner[k] = o[k]
       if (k !== "dir" && k !== "ai") delete outer[k]
     }
-    if (o.ov !== "y" && o.cols?.every(([kind, , least]: any[]) => kind === "fr" && least === 0)) inner.xw = "100%"
+    if (o.ov !== "y" && o.cols) {
+      if (o.cols.every(([kind, , least]: any[]) => kind === "fr" && least === 0)) inner.xw = "100%"
+      else if (el.own === undefined) selfs.add(el)
+      else inner.w = el.own + (o.p?.[1] ?? 0) + (o.p?.[3] ?? 0)
+    }
     const box = (el.inner = fresh(el, el.inner, "box"))
     setStyle(box, inner)
     setKids(box, ids)
