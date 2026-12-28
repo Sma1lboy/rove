@@ -69,6 +69,7 @@ type loop struct {
 	start    time.Time
 	soon     bool
 	done     bool
+	css      bool
 }
 
 var loops = map[int]*loop{}
@@ -97,7 +98,7 @@ func (n *node) loop(vals, at []any, turn float32) {
 }
 
 func (n *node) play(lp *loop) {
-	if !n.dot() {
+	if !n.dot() && !(lp.css && n.bar()) {
 		return
 	}
 	r, in, open := n.still()
@@ -106,7 +107,7 @@ func (n *node) play(lp *loop) {
 		if in == r {
 			clip = ui.Rect{}
 		}
-		if l := layer1(r, clip, r.H/2, c, lp.now(), 0, lp); l != nil {
+		if l := layer1(r, clip, n.corner(r), c, lp.now(), 0, lp); l != nil {
 			floats[n.id] = &floating{l, r, in, lp.now(), spots[n.up]}
 			lp.done = false
 			n.op.Set(0)
@@ -119,7 +120,9 @@ func (n *node) play(lp *loop) {
 	}
 	if !lp.done {
 		lp.done = true
-		n.op.Set(lp.now())
+		if !lp.css {
+			n.op.Set(lp.now())
+		}
 	}
 }
 

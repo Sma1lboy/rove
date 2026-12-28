@@ -80,6 +80,77 @@ func (a *keyframed) turned(iteration, at float64) float64 {
 	return at
 }
 
+const loopSteps = 32
+
+func (a *keyframed) looped(rest float64) *loop {
+	o := a.tracks["o"]
+	if a.count >= 0 || a.duration <= 0 || o == nil || len(a.tracks) != 1 {
+		return nil
+	}
+	lp := &loop{
+		turn:  time.Duration(a.duration * float64(time.Millisecond)),
+		start: a.start.Add(time.Duration(a.delay * float64(time.Millisecond))),
+		css:   true,
+	}
+	for i := range loopSteps {
+		p := float64(i) / loopSteps
+		lp.at = append(lp.at, float32(p))
+		lp.vals = append(lp.vals, float32(o.at(a.turned(0, p), a.ease, rest)))
+	}
+	return lp
+}
+
+func (n *node) bar() bool {
+	if !n.on || !n.el.Valid() || n.kids == nil || len(n.kids.Peek()) > 0 || n.raw["r"] == nil {
+		return false
+	}
+	r := n.el.Bounds()
+	return r.W > 0 && r.H > 0 && r.H <= 24
+}
+
+func (n *node) corner(r ui.Rect) float32 {
+	c, ok := n.raw["r"].([]any)
+	if !ok || len(c) == 0 {
+		return r.H / 2
+	}
+	return min(f(c[0]), r.H/2, r.W/2)
+}
+
+func (n *node) systemLoop(list []keyframed) {
+	rest, ok := n.own()["o"]
+	if !ok {
+		rest = 1
+	}
+	var lp *loop
+	if !ctx.Preferences().ReduceMotion {
+		for i := range list {
+			if x := list[i].looped(rest); x != nil {
+				lp = x
+			}
+		}
+	}
+	old := loops[n.id]
+	if lp == nil {
+		if old != nil && old.css {
+			delete(loops, n.id)
+			n.land()
+			n.op.Set(-1)
+		}
+		return
+	}
+	if old != nil && old.css && old.start.Equal(lp.start) {
+		return
+	}
+	n.land()
+	n.op.Set(-1)
+	loops[n.id] = lp
+	later = append(later, func() {
+		if loops[n.id] == lp && nodes[n.id] == n && floats[n.id] == nil {
+			n.play(lp)
+		}
+	})
+}
+
 func (t track) at(p float64, ease ui.Easing, rest float64) float64 {
 	from := [2]float64{0, rest}
 	for _, to := range t {
@@ -173,6 +244,7 @@ func (n *node) animate(list []any) {
 		}
 		p.list = append(p.list, a)
 	}
+	n.systemLoop(p.list)
 	p.attach(n)
 }
 

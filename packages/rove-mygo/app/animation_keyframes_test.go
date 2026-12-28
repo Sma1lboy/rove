@@ -83,6 +83,19 @@ func TestKeyframedNodePaintsThenRests(t *testing.T) {
 	}
 }
 
+func TestAnOpacityLoopIsSampledForTheSystem(t *testing.T) {
+	a := keyframed{start: time.Now(), duration: 1600, delay: 200, count: -1, ease: ui.Linear, direction: "normal",
+		tracks: map[string]track{"o": {{0.5, 0.3}}}}
+	lp := a.looped(1)
+	if lp == nil || lp.turn != 1600*time.Millisecond || lp.vals[0] != 1 || lp.vals[loopSteps/2] != 0.3 || lp.start != a.start.Add(200*time.Millisecond) {
+		t.Fatalf("%+v", lp)
+	}
+	a.tracks["y"] = track{{1, 2}}
+	if a.looped(1) != nil {
+		t.Fatal("only an opacity loop can be a system layer")
+	}
+}
+
 func TestKeyframesReplaceTheElementsOwnValuesAndHandThemBack(t *testing.T) {
 	now := time.Now()
 	a := keyframed{start: now, duration: 100, count: 1, ease: ui.Linear, direction: "normal", fill: "none",
