@@ -60,7 +60,6 @@ function closer(line: string): ((next: string) => boolean) | null {
   const tex = /^ {0,3}(\$\$|\\\[)/.exec(line)?.[1]
   if (tex) {
     const end = tex === "$$" ? /\$\$[ \t\r]*$/ : /\\\][ \t\r]*$/
-    // a blank line ends a formula, so it ends the wait for its closer too
     return end.test(line.slice(line.indexOf(tex) + 2)) ? null : (next) => end.test(next) || BLANK.test(next)
   }
   const raw = RAW.find(([open]) => open.test(line))

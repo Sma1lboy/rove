@@ -469,7 +469,6 @@ export const SHARED: StreamdownProps = {
 const REMARK: StreamdownProps["remarkPlugins"] = [...(SHARED.remarkPlugins ?? []), remarkTex]
 
 const REMEND: StreamdownProps["remend"] = { katex: false, inlineKatex: false }
-/** Finishing a half-typed link turns the `\` of an unfinished `\]` into a closed formula. */
 const REMEND_TEX: StreamdownProps["remend"] = { ...REMEND, links: false, images: false }
 
 export function MarkdownRender({ source, lines = false }: { source: string; lines?: boolean }) {

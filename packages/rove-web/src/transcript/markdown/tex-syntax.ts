@@ -1,4 +1,3 @@
-/** `$…$`, `$$…$$`, `\(…\)` and `\[…\]` as parsed Markdown: code, links and `\$` keep their own meaning. */
 import type { Options } from "mdast-util-from-markdown"
 
 type Extension = NonNullable<Options["extensions"]>[number]
@@ -6,7 +5,6 @@ type Construct = Extract<NonNullable<Extension["flow"]>[number], { tokenize: unk
 type Tokenizer = Construct["tokenize"]
 type State = ReturnType<Tokenizer>
 
-/** Longer than this stays as typed: KaTeX on a huge input freezes the page. */
 export const MAX_TEX = 5000
 
 const DOLLAR = 36
@@ -20,9 +18,7 @@ const isEol = (code: number | null): boolean => code !== null && code < -2
 const isSpace = (code: number | null): boolean => code === null || code === 32 || code < 0
 const WORD = /[A-Za-z0-9{(]/
 
-/** `\[1\]` mid-sentence is an escaped bracket, not a formula. */
 const looksLikeTex = (body: string): boolean => /[\\^_=+\-*/<>|{}]/.test(body)
-/** Two prices in one Chinese sentence are not a formula. */
 const isProse = (body: string): boolean => /[\u2e80-\u9fff\uff00-\uffef]/.test(body) && !body.includes("\\")
 
 function construct(flow: boolean): Construct {
@@ -95,7 +91,6 @@ function construct(flow: boolean): Construct {
         const mid = double && !looksLikeTex(body)
         return mid ? nok : done
       }
-      // a second opener means the first one was never closed
       if (close !== DOLLAR && (code === 40 || code === 91)) return nok(code)
       take(code)
       return inside
@@ -133,7 +128,6 @@ function construct(flow: boolean): Construct {
         effects.consume(code)
         return indent
       }
-      // a blank line ends a paragraph in TeX too
       return code === null || isEol(code) ? nok(code) : inside(code)
     }
     return start
@@ -143,7 +137,6 @@ function construct(flow: boolean): Construct {
     ...(flow
       ? { concrete: true }
       : {
-          // no start in the middle of a `$$` run that already failed
           previous(code) {
             return code !== DOLLAR || this.events.at(-1)?.[1].type === "characterEscape"
           },

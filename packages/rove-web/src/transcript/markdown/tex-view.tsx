@@ -25,10 +25,6 @@ function useTex(): Draw | null {
   return draw
 }
 
-/**
- * A drawn formula copies and quotes as the LaTeX it was written in: the drawing cannot be selected,
- * and the source next to it, too small to see, can.
- */
 export function Tex({ source, raw, display }: { source: string; raw: string; display: boolean }) {
   const draw = useTex()
   const html = useMemo(() => draw?.(source, display) ?? null, [draw, source, display])
@@ -38,7 +34,6 @@ export function Tex({ source, raw, display }: { source: string; raw: string; dis
       <span className={display ? s.MD_TEX_SOURCE_BLOCK : s.MD_TEX_SOURCE}>{raw}</span>
       <span
         className={cn("select-none", display && s.MD_TEX_BLOCK)}
-        // KaTeX escapes what it is given and `trust` is off
         // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX's own markup
         dangerouslySetInnerHTML={{ __html: html }}
       />
