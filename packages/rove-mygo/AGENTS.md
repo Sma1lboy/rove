@@ -96,6 +96,18 @@ When the page rewrites or removes a selected text, the ends move as in Chromium 
 
 In MyGo these are `SelectionEnds`, `SelectTexts` and `TextRects` (`vendor/mygo/ui/textselect_points.go`).
 
+## Editing
+
+rove-web's own editors run here: ProseMirror for documents, CodeMirror for files. `capabilities/editing*.ts` does what a browser does in a `contenteditable` element, and `cap_editing.go` takes the text, the input method and the clipboard and paints the caret and the highlight.
+
+- Go sends `edit-text`, `edit-compose` and `edit-paste`. The page changes the DOM as a browser would, and the editor reads it through its `MutationObserver`.
+- An editable element's selection, caret, highlight and Copy are its own; the selection goes to no `Selectable` container.
+- `editing-place.ts` finds the text at a point and the point of a text, `editing-move.ts` moves by letter, word, line and paragraph.
+- `editing-style.ts` adds the rules CodeMirror writes into `<style>` when it starts. It reads only `<style>` elements in `<head>`.
+- `bun run check editing` does the same steps in Chromium and here, `bun run check documents` saves and reopens on a real server, and `bun check/editing-big.ts` measures 10,000 lines of source and 300 KB of Markdown.
+
+Spelling is not checked, and a real input method was not tried, only composition sent by a script.
+
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
 
 ## Check

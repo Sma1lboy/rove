@@ -249,10 +249,8 @@ async function walk(side: Side) {
 
 export async function checkEditing(report: Report) {
   await build()
-  const [theirs, ours] = await Promise.all([
-    browserSide().then((side) => walk(side).finally(() => side.close())),
-    ourSide().then((side) => walk(side).finally(() => side.close())),
-  ])
+  const theirs = await browserSide().then((side) => walk(side).finally(() => side.close()))
+  const ours = await ourSide().then((side) => walk(side).finally(() => side.close()))
   for (const [what, wanted] of Object.entries(theirs)) {
     const [a, b] = [JSON.stringify(wanted), JSON.stringify(ours[what])]
     let from = 0
