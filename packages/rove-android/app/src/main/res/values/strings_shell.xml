@@ -55,4 +55,18 @@
     <string name="shell_scan_allow">Allow camera</string>
     <string name="shell_scan_refused">Rove needs the camera to scan the code. You can also go back and type the pairing code.</string>
     <string name="shell_scan_no_camera">This device has no camera. Go back and type the pairing code.</string>
+    <string name="shell_picture">Image</string>
+    <string name="shell_picture_share">Share image</string>
+    <string name="shell_picture_save">Save image</string>
+    <string name="shell_picture_copy">Copy image</string>
+    <string name="shell_picture_saved">Saved to Pictures › Rove</string>
+    <string name="shell_picture_unread">The image could not be read.</string>
+    <string name="shell_link_open">Open link</string>
+    <string name="shell_link_copy">Copy link</string>
+    <string name="shell_link_share">Share link</string>
+    <string name="shell_link_no_app">No app on this phone opens that link.</string>
+    <string name="shell_open">Open</string>
+    <string name="shell_file_saved">Saved %1$s to Downloads</string>
+    <string name="shell_pdf_locked">This PDF has a password. Tap Open to read it in another app.</string>
+    <string name="shell_pdf_broken">This PDF could not be read.</string>
 </resources>

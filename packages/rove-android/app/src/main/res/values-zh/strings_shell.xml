@@ -53,4 +53,18 @@
     <string name="shell_scan_allow">允许使用相机</string>
     <string name="shell_scan_refused">扫码需要使用相机，也可以返回输入配对码。</string>
     <string name="shell_scan_no_camera">这台设备没有相机，请返回输入配对码。</string>
+    <string name="shell_picture">图片</string>
+    <string name="shell_picture_share">分享图片</string>
+    <string name="shell_picture_save">保存图片</string>
+    <string name="shell_picture_copy">复制图片</string>
+    <string name="shell_picture_saved">已保存到「图片 › Rove」</string>
+    <string name="shell_picture_unread">读不出这张图片。</string>
+    <string name="shell_link_open">打开链接</string>
+    <string name="shell_link_copy">复制链接</string>
+    <string name="shell_link_share">分享链接</string>
+    <string name="shell_link_no_app">这台手机上没有能打开这个链接的应用。</string>
+    <string name="shell_open">打开</string>
+    <string name="shell_file_saved">已把 %1$s 保存到「下载」</string>
+    <string name="shell_pdf_locked">这个 PDF 有密码，点「打开」用别的应用查看。</string>
+    <string name="shell_pdf_broken">读不出这个 PDF。</string>
 </resources>

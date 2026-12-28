@@ -47,14 +47,17 @@ class PageHost(
     /** Asks for the microphone if need be, then says whether the app may use it. */
     private val allowMic: ((Boolean) -> Unit) -> Unit,
     private val onBack: (Boolean) -> Unit,
+    private val onEdges: (Pair<Int, Int>?) -> Unit,
     /** The page has its sessions, so it can open one by name. */
     private val onReady: () -> Unit,
+    private val extras: PageExtras,
 ) {
     @Serializable
     private data class Ask(val ask: String, val id: Int = 0, val body: String = "")
 
     private val context: Context = web.context
     private val mic = PageMic()
+    private val pdf = PdfPages(context)
     private var widgets: Set<String>? = null
 
     fun attach() {
@@ -68,7 +71,11 @@ class PageHost(
         }
     }
 
-    fun stop() = mic.stop()
+    fun stop() {
+        mic.stop()
+        extras.held = null
+        CoroutineScope(Dispatchers.IO).launch { pdf.close() }
+    }
 
     private fun answer(ask: Ask, reply: JavaScriptReplyProxy) {
         fun send(result: JsonElement) = reply.postMessage(buildJsonObject { put("id", ask.id); put("result", result) }.toString())
@@ -87,6 +94,18 @@ class PageHost(
             }
             "micOff" -> mic.stop()
             "back" -> onBack(ask.body == "true")
+            "edges" -> {
+                val colors = ask.body.split('|').mapNotNull(::parseCssColor)
+                onEdges(if (colors.size == 2) colors[0] to colors[1] else null)
+            }
+            "held" -> extras.hold(ask.body)
+            "heldPicture" -> extras.pictureRead(ask.body)
+            "save" -> extras.save(ask.body)
+            "open" -> extras.open(ask.body)
+            "pdf" -> scope.launch { send(pdf.open(ask.body)) }
+            "pdfPage" -> scope.launch {
+                send(runCatching { wireJson.decodeFromString<PdfPages.PageAsk>(ask.body) }.getOrNull()?.let { pdf.page(it) } ?: JsonNull)
+            }
             "sessions" -> {
                 RoveWidgets.reportSessions(context, ask.body, computer())
                 onReady()
