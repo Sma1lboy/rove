@@ -37,7 +37,7 @@ export function ChipPopover(props: {
       label={props.label}
       title={props.title}
       disabled={props.disabled}
-      align={props.yields === "trail" ? "end" : props.align}
+      align={props.align}
       sans={props.sans}
       tall={props.tall}
       narrow={narrow}

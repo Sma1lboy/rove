@@ -11,7 +11,7 @@ import { type Attachment, withRefs } from "../transcript/attachments.tsx"
 import { type NewSessionStart, finishAction, newSession, toast } from "../ui.ts"
 import { showLaunch } from "./launches.tsx"
 import type { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
-import { keepDraft } from "./new-session-draft.ts"
+import { keepDraft, keepPlace } from "./new-session-draft.ts"
 import {
   AUTO,
   type SandboxProvider,
@@ -127,6 +127,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
   const pins = setPins(sets.of(engineId))
 
   const finish = (created?: string, compared?: string, at?: Date) => {
+    if (!seed.retryOf) keepPlace(null)
     if (!shellOn) sets.keep(pickIds.length > 1 ? pickIds : [engineId])
     if (!shellOn && !(remote && engineThere) && pickIds.length <= 1) rememberPreferredEngine(model, engineId)
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))

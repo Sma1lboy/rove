@@ -109,3 +109,24 @@ test("Escape keeps a fork's typed message with the fork, and a reload keeps both
   expect(getDraft(key)).toBe("")
   expect(kept.get("rove.web.actions")).toBe("[]")
 })
+
+test("a half-written new session comes back with the folder it was for; an empty one opens on No folder", async () => {
+  const { draftPlace, keepDraft, keepPlace } = await import("../src/new-session/new-session-draft.ts")
+  const place = { repos: ["/r/api"], clones: ["acme/site"], bases: { "/r/api": "release" } }
+
+  keepDraft("add a /health endpoint")
+  keepPlace(place)
+  expect(draftPlace({})).toEqual(place)
+  expect(draftPlace({ repo: "/r/web" })).toBeNull()
+  expect(draftPlace({ machine: "deck" })).toBeNull()
+
+  keepDraft("")
+  expect(draftPlace({})).toBeNull()
+  kept.set("rove.web.newSession.attachments", JSON.stringify([{ id: "a", name: "mock.png" }]))
+  expect(draftPlace({})).toEqual(place)
+
+  keepPlace(null)
+  keepDraft("the next one")
+  expect(draftPlace({})).toBeNull()
+  keepDraft("")
+})
