@@ -32,6 +32,7 @@ import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import { RAIL_BODY_WRAP, RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "../ui/rail/rail.ts"
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { moveMode } from "./move-mode.ts"
+import { withOpenAsks } from "./rail-asks.ts"
 import { PhoneRecent, RailGrip } from "./rail-chrome.tsx"
 import { useRowDrag } from "./rail-drag.ts"
 import { RailFoot } from "./rail-foot.tsx"
@@ -65,7 +66,10 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   useStatusMarkNotice(model, payload?.tasks.length)
   useTermEngineNotice(model, terminalSessionCount(payload?.tasks))
   const selection = useStore(model.selection)
-  const allTasks = payload?.tasks ?? EMPTY_TASKS
+  const allTasks = useMemo(
+    () => withOpenAsks(payload?.tasks ?? EMPTY_TASKS, payload?.gates),
+    [payload?.tasks, payload?.gates],
+  )
   const botIds = useMemo(() => allTasks.flatMap((task) => (isBot(task) ? [task.id] : [])).join(","), [allTasks])
   const loadedFaces = useRef(new Set<string>())
   useEffect(() => watchNewBots(model), [model])

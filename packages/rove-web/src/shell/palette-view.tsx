@@ -56,13 +56,10 @@ export function paletteRows(model: AppModel, surface: Surface | null): PaletteRo
   const rows: PaletteRow[] = []
   for (const { command } of ordered) {
     const key = command.chords[0]
-    if (!key || command.id === "palette.open" || seen.has(command.id)) continue
-    seen.add(command.id)
-    rows.push({
-      command,
-      name: actionDesc(command.id),
-      raw: command.prefix ? `${prefixKey()} + ${key}` : key,
-    })
+    const name = actionDesc(command.id)
+    if (!key || command.id === "palette.open" || seen.has(command.id) || seen.has(name)) continue
+    seen.add(command.id).add(name)
+    rows.push({ command, name, raw: command.prefix ? `${prefixKey()} + ${key}` : key })
   }
   return rows
 }
