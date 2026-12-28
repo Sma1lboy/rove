@@ -42,7 +42,7 @@ export function install() {
   })
   hooks.value = (el: any) => {
     prepare()
-    if (!el.bx) return
+    if (!/^(area|field)$/.test(el.bx?.kind)) return
     S.ops.push(["v", el.bx.id, el.value, el.bx.edited ?? 0])
     later()
   }
