@@ -12,6 +12,7 @@ import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
 import { checkStart } from "./start.ts"
 import { checkTerminal } from "./terminal.ts"
+import { checkWorker } from "./worker.ts"
 
 const LIMIT = 5 * 60_000
 const { values, positionals } = parseArgs({
@@ -57,6 +58,7 @@ if (!report.failed)
     wants("pages") && report.guard("pages", () => checkPages(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
     wants("media") && report.guard("media", () => checkMedia(report)),
+    wants("worker") && report.guard("worker", () => checkWorker(report)),
     report.guard("backend", withBackend),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")

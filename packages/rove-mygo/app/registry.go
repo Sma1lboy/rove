@@ -38,6 +38,7 @@ func allCapabilities() []capability {
 		attachments,
 		animation,
 		media,
+		workerThreads,
 		terminals,
 		network,
 		storage,
