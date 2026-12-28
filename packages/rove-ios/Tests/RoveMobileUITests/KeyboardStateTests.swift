@@ -313,6 +313,12 @@ final class KeyboardStateTests: XCTestCase {
         if let focus { focus() } else {
             guard field().waitForExistence(timeout: 15) else { return XCTFail("\(tag): input never appeared") }
             field().tap()
+            // The hosted simulator now and then drops a tap on a field that is on screen and still. Only a field
+            // without the focus gets another: one that has it and brings no keyboard is a failure.
+            if !kb.waitUp(), !holdsFocus(field()) {
+                print("KB \(tag) tap dropped, tapping again")
+                field().tap()
+            }
         }
         guard kb.waitUp() else { return XCTFail("\(tag): no keyboard") }
         let px = screen(), f = field(), top = kb.coveredTop(px)

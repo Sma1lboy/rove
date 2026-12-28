@@ -33,6 +33,20 @@ final class ShellLinkTests: XCTestCase {
         XCTAssertEqual(try page(wrap("https://r.dev/#code=c&token=\(token)")), "https://r.dev/#code=c&token=\(token)")
     }
 
+    /// Shared links carry their own credential; a space's address only names its computer.
+    func testLinksToRoveItself() throws {
+        func kind(_ link: String) throws -> HomeLink? { HomeLink(try XCTUnwrap(URL(string: link))) }
+        XCTAssertEqual(try kind("https://r.dev/#code=c&relay=https%3A%2F%2Fr.dev&token=guest-x"), .shared)
+        XCTAssertEqual(try kind("http://192.168.1.5:7878/#token=part-x"), .shared)
+        XCTAssertEqual(try kind("https://r.dev/?space=notes&on=ab12"), .space(on: "ab12"))
+        XCTAssertNil(try kind("https://r.dev/?space=notes"))
+        XCTAssertNil(try kind("https://r.dev/#section"))
+        // `idOf("CODE_1-x")` in rove-web's linked-computer.ts.
+        XCTAssertEqual(try ShellLink.parse("https://r.dev/#code=CODE_1-x&token=\(token)").linkId, "bea144d4e6e6")
+        XCTAssertEqual(try ShellLink.parse("https://r.dev/#code=c&token=t").url.with(query: "space=a%20b").absoluteString,
+                       "https://r.dev/?space=a%20b#code=c&token=t")
+    }
+
     func testOneEntryPerOrigin() throws {
         let a = try ShellLink.parse("ws://h:1/?token=\(token)")
         let b = try ShellLink.parse("http://h:1/#token=other")

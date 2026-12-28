@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// One paired computer: the rove-web page the shell loads. `url` carries the credential in its fragment
@@ -11,6 +12,10 @@ struct ShellComputer: Codable, Equatable, Identifiable {
     var id: String { relayCode.map { "\(origin)#\($0)" } ?? origin }
     var relayCode: String? {
         URLComponents(string: "?" + (url.fragment ?? ""))?.queryItems?.first { $0.name == "code" }?.value
+    }
+    /// What a space's address calls this computer (`?on=`, rove-web's `linked-computer.ts`).
+    var linkId: String? {
+        relayCode.map { SHA256.hash(data: Data($0.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined() }
     }
     /// What the list shows: host and port, never the fragment.
     var origin: String { "\(url.scheme ?? "")://\(url.host ?? "")\(url.port.map { ":\($0)" } ?? "")" }

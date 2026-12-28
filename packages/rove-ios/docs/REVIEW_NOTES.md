@@ -46,6 +46,8 @@ does what a web page cannot:
 - Haptic feedback on its own buttons and on the page's main actions, swipes and hold-to-talk.
 - A native screen when the computer can't be reached, with **Try again now** and the list of computers; it keeps asking and opens the page once the computer answers.
 - Opening links to other sites in the app that claims them (GitHub and the like) when installed, else in a Safari sheet over the app.
+- Opening a session or space someone shared by link in the same Safari sheet, and a space on another paired computer on that computer.
+- Playing a video or a sound from a session's files while it loads through the encrypted relay.
 - Reading a PDF from a session's files in the page, and in the system's reader with search and sharing.
 - A menu on a held picture (share, save to Photos, copy) and on a held link (open, copy, share).
 - A tap on the status bar returns the list or document being read to its top.

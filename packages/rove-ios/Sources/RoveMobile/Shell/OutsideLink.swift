@@ -27,6 +27,30 @@ extension URL {
     }
 }
 
+/// A link to a page of Rove's own on this computer's address, other than the app's page itself.
+enum HomeLink: Equatable {
+    /// Carries a credential in its fragment: a session or space someone shared.
+    case shared
+    /// A space's address through the relay, and the computer it is on.
+    case space(on: String)
+
+    init?(_ url: URL) {
+        let items = { (text: String?) in URLComponents(string: "?" + (text ?? ""))?.queryItems ?? [] }
+        if items(url.fragment(percentEncoded: true)).contains(where: { ["code", "token"].contains($0.name) }) { self = .shared; return }
+        let asked = items(url.query(percentEncoded: true))
+        guard asked.contains(where: { $0.name == "space" }), let on = asked.first(where: { $0.name == "on" })?.value else { return nil }
+        self = .space(on: on)
+    }
+}
+
+extension URL {
+    func with(query: String?) -> URL {
+        guard let query, var parts = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return self }
+        parts.percentEncodedQuery = query
+        return parts.url ?? self
+    }
+}
+
 extension UIView {
     /// Shows a system screen over everything in this view's window, light or dark as the page is.
     func present(_ screen: UIViewController) {
