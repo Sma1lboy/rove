@@ -1,5 +1,6 @@
 import sheet from "../../.build/sheet.json"
 import { later } from "../box/flush.ts"
+import { geo } from "../box/geometry.ts"
 import { S } from "../box/state.ts"
 import { get } from "../css/cascade.ts"
 import { type Comp } from "../css/computed.ts"
@@ -8,7 +9,7 @@ import { resized } from "../css/restyle.ts"
 import { subst } from "../css/variables.ts"
 import { hooks } from "../dom/hooks.ts"
 import { onHostEvent } from "../host/events.ts"
-import { type Spec, animations } from "./animation-parse.ts"
+import { type Spec, animations, settles } from "./animation-parse.ts"
 import { Anim, type Frame, framesOf, timing } from "./animation-waapi.ts"
 
 type Tracks = Record<string, [number, number][]>
@@ -257,8 +258,36 @@ export function install() {
     G.__reduceMotion = x.reduce
     resized()
   })
+  const waits = new WeakMap<object, number>()
+  let forget: any,
+    movingUntil = 0
+  const waitOf = (C: any) => {
+    let wait = waits.get(C)
+    if (wait === undefined) {
+      const css = (p: string) => {
+        const x = get(C, p)
+        return x === undefined ? undefined : subst(x, C)
+      }
+      const duration = css("transition-duration")
+      wait = duration ? settles(css("transition-property"), duration, css("transition-delay")) : 0
+      waits.set(C, wait)
+    }
+    return wait
+  }
+  const remeasure = (C: any) => {
+    const wait = waitOf(C)
+    if (!wait) return
+    movingUntil = Math.max(movingUntil, performance.now() + wait + 200)
+    forget ??= setInterval(() => {
+      geo.clear()
+      if (performance.now() < movingUntil) return
+      clearInterval(forget)
+      forget = undefined
+    }, 100)
+  }
   S.anim = (el: any) => {
     if (el.pseudo) return
+    if (el.C) remeasure(el.C)
     if (running.has(el) || sent.has(el) || scripted.has(el) || (el.C && get(el.C, "animation") !== undefined)) asked.add(el)
   }
   S.beforeSend = () => {
