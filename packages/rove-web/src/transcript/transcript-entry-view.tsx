@@ -11,9 +11,9 @@ import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
 import { failedLine } from "./failed-turn.tsx"
 import { foldedSteps } from "./live/turn.ts"
-import { flies } from "./outbox.tsx"
+import { attached, flies } from "./outbox.tsx"
 import { isAsk } from "./tool-results.ts"
-import { type Entry, type ToolLine, splitImageRefs } from "./transcript-data.ts"
+import type { Entry, ToolLine } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged } from "./transcript-entry.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
@@ -64,13 +64,17 @@ export const EntryView = memo(function EntryView(props: {
   perspective?: TranscriptPerspective
 }) {
   const { entry, acts, forkAt, perspective } = props
-  const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
+  const said = useMemo(
+    () => (entry.role === "user" ? attached(entry.text) : { text: entry.text, images: [], files: [] }),
+    [entry.role, entry.text],
+  )
   const fresh = useRef(flies(entry)).current
   const typing = useRef(
     entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
   ).current
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
-  const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
+  const files = [...new Set([...said.files, ...(entry.files ?? [])])]
+  const hasSaid = said.text !== "" || images.length > 0 || files.length > 0
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
   const answered = entry.tools.filter(
     (tool) =>
@@ -169,7 +173,7 @@ export const EntryView = memo(function EntryView(props: {
               ))}
             </div>
           )}
-          {entry.files && <FileThumbs paths={entry.files} />}
+          {files.length > 0 && <FileThumbs paths={files} />}
         </div>
       )}
       {folded > 0 && (
