@@ -2,7 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { installSkillErrors, skillTargets } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import { skillTargets } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ShellKind } from "../../cli/completion-scripts.ts"
@@ -13,6 +13,7 @@ import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { type DialogContext, useDialog } from "../ui/dialog"
 import { type WelcomeEnv, probeWelcomeEnv } from "../workspace/panes/welcome-pane"
+import { installSkillNow } from "../workspace/skill-status"
 import { EngineWelcomePage } from "./engine-page"
 
 export interface OnboardingChoices {
@@ -199,7 +200,7 @@ export function WelcomeDialogView(props: {
 function installSkillLine(t: ReturnType<typeof useT>): string {
   const engines = skillTargets().map((target) => target.displayName)
   if (engines.length === 0) return t("onboarding.skillNoEngines")
-  const error = installSkillErrors()
+  const error = installSkillNow()
   return error
     ? t("onboarding.skillFailed", { reason: error })
     : t("onboarding.skillInstalled", { engines: engines.join(", ") })
