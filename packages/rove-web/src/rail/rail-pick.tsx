@@ -1,16 +1,17 @@
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
-import type { KeyboardEvent, MouseEvent } from "react"
+import type { MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { focusOwner } from "../keys/esc-interrupt.ts"
 import { sendAll } from "../lib/send-all.ts"
 import type { AppModel } from "../model.ts"
 import { archiveMany } from "../sessions/archive/archive-flow.tsx"
 import { byMachine, deleteFar } from "../sessions/archive/far-archive.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { createStore } from "../store.ts"
-import { type MenuItem, dialog, toast } from "../ui.ts"
+import { type MenuItem, dialog, menu, toast } from "../ui.ts"
 import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import type { NavRow } from "./rail.ts"
 
@@ -51,11 +52,30 @@ export function pickClick(e: MouseEvent, rowId: string, rows: readonly NavRow[],
   return false
 }
 
-export function pickEscape(e: KeyboardEvent): boolean {
-  if (e.key !== "Escape" || railPick.get().ids.size === 0) return false
-  clearPick()
-  e.preventDefault()
-  return true
+const KEEPS_PICK = '[data-tp-region="rail"], [role="menu"], [role="dialog"], [role="alertdialog"], dialog'
+
+export function bindPickDismiss(): () => void {
+  const press = (e: PointerEvent) => {
+    if (!(e.target instanceof Element) || !e.target.closest(KEEPS_PICK)) clearPick()
+  }
+  const frameTookFocus = () => {
+    if (document.activeElement?.tagName === "IFRAME") clearPick()
+  }
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.isComposing || dialog.get() !== null || menu.get() !== null) return
+    if (focusOwner(document.activeElement as HTMLElement | null) === "terminal") return
+    clearPick()
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  document.addEventListener("pointerdown", press, true)
+  window.addEventListener("keydown", escape, true)
+  window.addEventListener("blur", frameTookFocus)
+  return () => {
+    document.removeEventListener("pointerdown", press, true)
+    window.removeEventListener("keydown", escape, true)
+    window.removeEventListener("blur", frameTookFocus)
+  }
 }
 
 export function pickRowMenu(model: AppModel, rowId: string, rows: readonly NavRow[]): MenuItem[] | null {
