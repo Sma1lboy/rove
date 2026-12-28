@@ -47,7 +47,7 @@ To run the engine on `gpu` instead, add `--engine-there`. To run a single comman
 
 | You want to | Over the relay |
 |---|---|
-| Reach an MCP server on `gpu` | Not possible. Only pages in the [Browser panel](BROWSER-DEV-SERVERS.md#pages-on-another-computer) reach its ports |
+| Reach an MCP server on `gpu` | Not possible. Only pages in the [Browser panel](BROWSER-DEV-MACHINES.md) reach its ports |
 | Move a session to `gpu` | Refused with `MACHINE_RELAY_NO_SSH` |
 | Update Rove on `gpu` from here | Run `rove update` on `gpu` |
 

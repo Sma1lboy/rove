@@ -54,4 +54,4 @@ Type in the sidebar filter to find one by title, branch or pull request number. 
 
 - [Start a session](WEB-NEW-SESSION.md)
 - [Worktrees](WORKTREES.md): what land and remove do to your files
-- [Sharing](SHARING.md#watch-links): let someone watch one session
+- [Sharing](SHARING-WATCH.md): let someone watch one session

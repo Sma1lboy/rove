@@ -39,7 +39,11 @@ OMP's own composer opens a large-paste menu at 100 pasted lines and takes the ne
 
 ## In this section
 
-- [Pick an engine](ENGINES-PICKING.md): model, effort and permissions
+- [Pick an engine](ENGINES-PICKING.md)
+- [Model and reasoning effort](ENGINES-EFFORT.md)
+- [Change a running session](ENGINES-CHANGE.md)
+- [Permission prompts](ENGINES-PERMISSIONS.md)
+- [Workspace trust](ENGINES-TRUST.md)
 - [Supported engines](ENGINES-CATALOG.md)
 - [Quota across accounts](ENGINES-QUOTA.md)
 - [Token use and cost](ENGINES-USAGE.md)
