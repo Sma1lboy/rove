@@ -1,8 +1,9 @@
 import { Ctx } from "../dom/canvas.ts"
 import { El } from "../dom/element.ts"
+import { Img } from "../dom/fields.ts"
 import { host } from "../globals/host.ts"
 import { onHostEvent } from "../host/events.ts"
-import { Bytes, toBase64 } from "./attachments-file.ts"
+import { Bytes, fromBase64, toBase64 } from "./attachments-file.ts"
 
 const G = globalThis as any
 const waiting = new Map<number, { ok: (bitmap: any) => void; no: (error: Error) => void }>()
@@ -19,22 +20,50 @@ function createImageBitmap(source: unknown) {
   })
 }
 
-// src/dom says every image is complete and has no size, which rove-web reads as
-// broken. A PNG carries its size in its first bytes.
-function sizePictures() {
-  const set = El.prototype.setAttribute
-  El.prototype.setAttribute = function (this: any, name: string, value: any) {
-    set.call(this, name, value)
-    if (name !== "src" || this.localName !== "img") return
-    const head = String(value).startsWith("data:image/png;base64,") ? atob(String(value).slice(22, 54)) : ""
-    const at = (i: number) => ((head.charCodeAt(i + 2) << 8) | head.charCodeAt(i + 3)) >>> 0
-    this.naturalWidth = head ? at(16) : 0
-    this.naturalHeight = head ? at(20) : 0
+// What a picture's first bytes say its size is, for PNG, GIF, WebP and JPEG.
+export function sizeOf(b: Uint8Array): [number, number] | undefined {
+  const be = (i: number) => (b[i]! << 8) | b[i + 1]!
+  const le = (i: number) => (b[i + 1]! << 8) | b[i]!
+  const tag = (i: number) => String.fromCharCode(...b.subarray(i, i + 4))
+  if (tag(1).startsWith("PNG")) return [be(16) * 65536 + be(18), be(20) * 65536 + be(22)]
+  if (tag(0).startsWith("GIF8")) return [le(6), le(8)]
+  if (tag(0) === "RIFF" && tag(8) === "WEBP") {
+    if (tag(12) === "VP8X") return [1 + le(24) + b[26]! * 65536, 1 + le(27) + b[29]! * 65536]
+    if (tag(12) === "VP8 ") return [le(26) & 0x3fff, le(28) & 0x3fff]
+    const bits = le(21) + le(23) * 65536
+    return [1 + (bits & 0x3fff), 1 + ((bits >>> 14) & 0x3fff)]
   }
+  if (be(0) !== 0xffd8) return
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + be(i + 2))
+    if (b[i + 1]! >= 0xc0 && b[i + 1]! <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[i + 1]!)) return [be(i + 7), be(i + 5)]
+}
+
+const urls = new Map<string, [number, number]>()
+let made = 0
+
+// src/dom says every image is complete and has no size, which rove-web reads as
+// broken.
+function measure(img: any, src: string) {
+  const data = /^data:image\/(?:png|jpeg|gif|webp);base64,/.exec(src)
+  const size = data ? sizeOf(fromBase64(src.slice(data[0].length, data[0].length + (1 << 18)))) : urls.get(src)
+  img.naturalWidth = size?.[0] ?? 0
+  img.naturalHeight = size?.[1] ?? 0
+}
+
+// The app keeps the picture and the page a short name for it: a large one as a
+// data: URL would be built and copied on the page's thread.
+function createObjectURL(blob: any) {
+  const url = `blob:rove/${++made}`
+  if (!/^(image\/|$)/.test(blob?.type ?? "-")) return url
+  if (blob.memory) {
+    const size = sizeOf(blob.memory)
+    if (size) urls.set(url, size)
+    host("file-url", `${url} 0\n${toBase64(blob.memory)}`)
+  } else host("file-url", `${url} ${blob.id}\n`)
+  return url
 }
 
 export function install() {
-  sizePictures()
   G.createImageBitmap = createImageBitmap
   onHostEvent("file-picture", (x) => {
     const wait = waiting.get(x.req)
@@ -48,7 +77,13 @@ export function install() {
   ;(El.prototype as any).toDataURL = function (this: any) {
     return this.picture ?? "data:,"
   }
-  // A blob in memory is shown through a data: URL, which the app can draw.
-  G.URL.createObjectURL = (blob: any) =>
-    blob?.memory ? `data:${blob.type || "application/octet-stream"};base64,${toBase64(blob.memory)}` : "blob:x"
+  Img.prototype.setAttribute = function (this: Img, name: string, value: any) {
+    El.prototype.setAttribute.call(this, name, value)
+    if (name === "src") measure(this, String(value))
+  }
+  G.URL.createObjectURL = createObjectURL
+  G.URL.revokeObjectURL = (url: string) => {
+    urls.delete(url)
+    host("file-url-end", String(url))
+  }
 }

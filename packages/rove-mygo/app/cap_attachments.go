@@ -14,6 +14,8 @@ var attachments = capability{
 		"file-pick":    filePick,
 		"file-read":    fileRead,
 		"file-picture": filePicture,
+		"file-url":     blobURL,
+		"file-url-end": blobGone,
 	},
 	frame: attachFrame,
 	quit:  dropPasted,
