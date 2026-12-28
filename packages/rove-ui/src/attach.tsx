@@ -19,6 +19,7 @@ export interface Thumb {
   readonly spinner?: boolean
   readonly detail?: string
   readonly canRetry?: boolean
+  readonly opens?: boolean
 }
 
 function bytes(n: number): string {
@@ -109,8 +110,14 @@ function Busy({ item }: { item: Thumb }) {
 
 const spinning = (item: Thumb): boolean => item.spinner === true && item.state !== undefined && item.state !== "failed"
 
-function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRemove?: (id: string) => void }) {
-  const { item, onRemove } = props
+function Item(props: {
+  item: Thumb
+  removeLabel: (name: string) => string
+  openLabel: (name: string) => string
+  onRemove?: (id: string) => void
+  onOpen?: (id: string) => void
+}) {
+  const { item, onRemove, onOpen } = props
   const [added] = useState(item.pending)
   return (
     <li
@@ -119,7 +126,18 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
       data-attachment-state={item.state}
     >
       <div className="relative">
-        <Face {...item} />
+        {item.opens && onOpen ? (
+          <button
+            type="button"
+            aria-label={props.openLabel(item.name)}
+            className="block cursor-pointer rounded-item border-none bg-transparent p-0 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+            onClick={() => onOpen(item.id)}
+          >
+            <Face {...item} />
+          </button>
+        ) : (
+          <Face {...item} />
+        )}
         {spinning(item) ? <Busy item={item} /> : <ProgressBar item={item} />}
         {item.state === "failed" && (
           <span
@@ -193,17 +211,21 @@ function StatusRow(props: {
 export function AttachThumbs({
   items,
   removeLabel = (name) => `Remove ${name}`,
+  openLabel = (name) => `Open ${name}`,
   retryLabel = () => "Retry",
   removeActionLabel = "Remove",
   onRemove,
   onRetry,
+  onOpen,
 }: {
   items: readonly Thumb[]
   removeLabel?: (name: string) => string
+  openLabel?: (name: string) => string
   retryLabel?: (name: string) => string
   removeActionLabel?: string
   onRemove?: (id: string) => void
   onRetry?: (id: string) => void
+  onOpen?: (id: string) => void
 }) {
   if (items.length === 0) return null
   const noted = items.filter((item) =>
@@ -216,7 +238,14 @@ export function AttachThumbs({
         data-field="attachments"
       >
         {items.map((item) => (
-          <Item key={item.id} item={item} removeLabel={removeLabel} onRemove={onRemove} />
+          <Item
+            key={item.id}
+            item={item}
+            removeLabel={removeLabel}
+            openLabel={openLabel}
+            onRemove={onRemove}
+            onOpen={onOpen}
+          />
         ))}
       </ul>
       {noted.length > 0 && (

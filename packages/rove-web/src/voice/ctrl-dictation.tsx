@@ -41,7 +41,7 @@ async function sendTake(
     else if (result.reason !== "short") toast(t("voice.nothing", { reason: result.reason ?? "" }))
     return
   }
-  if (movedSince(to, ask)) backToBox(to.taskId, to.tabId, result.text)
+  if (movedSince(to, ask)) backToBox({ client }, to.taskId, to.tabId, result.text)
   else await sendPlain(client, { ...to, ...(ask === undefined ? { aside: true } : { ask }) }, result.text)
 }
 

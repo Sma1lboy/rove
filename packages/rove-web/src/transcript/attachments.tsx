@@ -1,22 +1,26 @@
 import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { type ClipboardEvent, type DragEvent, type ReactNode, type RefObject, useEffect, useState } from "react"
+import { blobType } from "../artifacts/artifact.ts"
+import { readFailure } from "../artifacts/read-failure.ts"
 import { holdReload } from "../desktop/version-reload.ts"
 import { t } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { hasNativeAttach, requestNativeAttach } from "../terminal/desktop/native-attach.ts"
 import { toast } from "../ui.ts"
 import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
 import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
-import { ATTACH, type Job, boxAt, nextAttachmentId, openBox, restoreInto, thumbOf } from "./uploads/boxes.ts"
+import { attachmentRead } from "./transcript-image-store.ts"
+import { openSlides } from "./transcript-image.tsx"
+import { type Job, boxAt, nextAttachmentId, openBox, restoreInto, thumbOf } from "./uploads/boxes.ts"
 import { storeAttachment } from "./uploads/engine.ts"
 import { UploadCanceled, UploadFailure, canRetryUploadError, uploadErrorReason } from "./uploads/errors.ts"
 import { dropFile, keepFile, takeFile } from "./uploads/file-cache.ts"
 import type { Attachment, Outcome, StoredFile } from "./uploads/types.ts"
 
+export { type Said, quoteOf, splitRefs, withRefs } from "./uploads/refs.ts"
 export type { Attachment, AttachmentStatus, StoredFile } from "./uploads/types.ts"
 
 export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boolean) => void) {
@@ -124,46 +128,6 @@ export function AttachPicker(props: {
     </>
   )
 }
-
-const LABEL: Record<string, string> = { image: "images", pdf: "pdf" }
-
-const storedFile = (path: string, kind?: string): StoredFile => ({
-  path,
-  name: (path.split("/").pop() ?? path).replace(/^attach-\d{8}-[^-.]+-/, ""),
-  kind: kind ?? (/\.(?:png|jpe?g|gif|webp)$/i.test(path) ? "image" : /\.pdf$/i.test(path) ? "pdf" : "file"),
-})
-
-export interface Said {
-  readonly text: string
-  readonly images?: readonly string[]
-  readonly files?: readonly string[]
-}
-
-export function splitRefs(said: Said): { readonly text: string; readonly files: readonly StoredFile[] } {
-  const files: StoredFile[] = []
-  const text = said.text.replace(/^(images|pdf|files)\[\d+\]: (\/.+)\n?/gm, (_, label: string, path: string) => {
-    files.push(storedFile(path.trim(), label === "images" ? "image" : label === "pdf" ? "pdf" : "file"))
-    return ""
-  })
-  for (const path of [...(said.images ?? []), ...(said.files ?? [])])
-    if (!files.some((file) => file.path === path)) files.push(storedFile(path))
-  return { text: files.length > 0 ? text.trim() : said.text, files }
-}
-
-export function quoteOf(said: Said): string {
-  const { text, files } = splitRefs(said)
-  return text || files.map((file) => file.name).join(", ")
-}
-
-export function withRefs(prompt: string, attachments: readonly Attachment[]): string {
-  const stored = attachments.filter((a) => a.path !== undefined)
-  if (stored.length === 0) return prompt
-  const refs = stored.map((a, i) => `${LABEL[a.kind ?? "image"] ?? "files"}[${i}]: ${a.path}`).join("\n")
-  return prompt.trim() ? `${prompt}\n\n${refs}` : refs
-}
-
-export const attachBack = (model: AppModel, taskId: string, tabId: string, files: readonly StoredFile[]): void =>
-  restoreInto(model, boxAt(`${ATTACH}${draftKey(taskId, tabId)}`), files, taskId)
 
 export function useAttachments(model: AppModel, keepKey?: string, task?: string) {
   const [own] = useState(() => (keepKey ? boxAt(keepKey) : openBox()))
@@ -373,25 +337,36 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
   const unsaved = attachments.some((a) => !keepKey || a.path === undefined)
   useEffect(() => (unsaved ? holdReload() : undefined), [unsaved])
   const restore = (listFiles: readonly StoredFile[]) => restoreInto(model, box, listFiles, task)
+  const open = (id: string): void => {
+    const one = list.get().find((a) => a.id === id)
+    if (!one?.path) return
+    const { path, name, sentFrom = task } = one
+    const read = attachmentRead(path, sentFrom)
+    model.client
+      .request<{ base64: string }>(read.op, read.args)
+      .then(({ base64 }) => openSlides([{ src: `data:${blobType("image", path)};base64,${base64}`, alt: name }], 0))
+      .catch((err) => toast(readFailure(err), "error"))
+  }
   const uploading = () =>
     list
       .get()
       .filter((a) => a.path === undefined)
       .map((a) => a.name)
-  return { attachments, attach, remove, retry, ready, uploading, restore, clear: clear }
+  return { attachments, attach, remove, retry, open, ready, uploading, restore, clear: clear }
 }
 
 export function AttachmentThumbs(props: {
   attachments: readonly Attachment[]
   onRemove: (id: string) => void
   onRetry?: (id: string) => void
+  onOpen?: (id: string) => void
   returnFocus?: RefObject<HTMLElement | null>
 }) {
   return (
     <AttachThumbs
       items={props.attachments.map((a) => {
         const percent = a.size ? Math.min(100, Math.round(((a.done ?? 0) / a.size) * 100)) : 0
-        const state = a.path === undefined ? (a.status ?? "uploading") : undefined
+        const state = a.path === undefined ? (a.status ?? "uploading") : a.gone ? "failed" : undefined
         const spinner = a.mime.startsWith("image/")
         const unknown = spinner && (a.done === undefined || state === "restoring")
         const detail =
@@ -402,13 +377,16 @@ export function AttachmentThumbs(props: {
               : state === "restoring"
                 ? t("attach.restoring")
                 : state === "failed"
-                  ? a.error
+                  ? a.gone
+                    ? t("attach.gone")
+                    : a.error
                   : undefined
         return {
           ...a,
           pending: state !== undefined && state !== "failed",
           ...(state ? { state, spinner, ...(unknown ? {} : { progress: percent / 100 }) } : {}),
           ...(detail ? { detail } : {}),
+          opens: a.path !== undefined && a.kind === "image" && !a.gone,
           ...(state === "failed" ? { canRetry: a.canRetry === true } : {}),
         }
       })}
@@ -417,6 +395,7 @@ export function AttachmentThumbs(props: {
         props.returnFocus?.current?.focus({ preventScroll: true })
       }}
       onRetry={props.onRetry}
+      onOpen={props.onOpen}
     />
   )
 }

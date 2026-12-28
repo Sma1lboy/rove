@@ -1,6 +1,5 @@
 import type { AppModel } from "../../model.ts"
-import { draftKey, getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
-import { type Said, attachBack, splitRefs } from "../attachments.tsx"
+import { type Said, backToComposer } from "../uploads/refs.ts"
 
 const KEPT = "rove.web.placedAside"
 
@@ -40,16 +39,7 @@ export function backInComposer(
   first?: Said,
 ): void {
   const fresh = held.filter((item) => !isPlaced(taskId, { ...item, waits: "aside" }))
-  const key = draftKey(taskId, tabId)
-  const back = [...(first ? [first] : []), ...fresh].map(splitRefs)
-  const texts = [...back.map((said) => said.text), getDraft(key)].filter((text) => text.trim() !== "")
-  if (back.length > 0) setDraft(key, texts.join("\n\n"))
-  attachBack(
-    model,
-    taskId,
-    tabId,
-    back.flatMap((said) => said.files),
-  )
+  backToComposer(model, taskId, tabId, [...(first ? [first] : []), ...fresh], { gap: "\n\n" })
   for (const { id, text } of fresh) placed.set(`${taskId}/${id}`, text)
   try {
     sessionStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(placed)))

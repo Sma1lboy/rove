@@ -43,7 +43,7 @@ import { DictationButton, talksFirst, useVoiceHosted } from "../voice/dictation-
 import { voiceTouch } from "../voice/this-browser.ts"
 import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
-import { ATTACHMENTS_KEY, WORKTREE_KEY, usePromptDraft } from "./new-session-draft.ts"
+import { WORKTREE_KEY, seedFiles, usePromptDraft } from "./new-session-draft.ts"
 import { useEngineCompare } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import {
@@ -110,9 +110,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     attach,
     remove,
     retry: retryAttachment,
+    open,
     ready,
     clear,
-  } = useAttachments(model, seed.retryOf ? undefined : ATTACHMENTS_KEY)
+  } = useAttachments(model, seedFiles(model, seed))
   const early = useLeaveOnOpen(model, seed, clear)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
@@ -271,7 +272,13 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retryAttachment} returnFocus={area} />
+          <AttachmentThumbs
+            attachments={attachments}
+            onRemove={remove}
+            onRetry={retryAttachment}
+            onOpen={open}
+            returnFocus={area}
+          />
           <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea
