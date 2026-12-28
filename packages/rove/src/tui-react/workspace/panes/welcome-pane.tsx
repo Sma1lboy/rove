@@ -87,7 +87,7 @@ export function WelcomePane(props: {
 
   const focused = useOptionalFocus()?.focused ?? "sidebar"
   const steps = stepLines(focused === "sidebar")
-  const capWidth = Math.max(...steps.map((s) => displayWidth(s.cap)), 0)
+  const capWidth = Math.max(...[true, false].flatMap(stepLines).map((s) => displayWidth(s.cap)), 0)
   const broken = env !== null && (env.engines.length === 0 || !env.git)
   const engineLine =
     env === null
@@ -114,7 +114,7 @@ export function WelcomePane(props: {
         setRoomy(pane !== null && pane.width >= STRIPE_WORDMARK_WIDTH + 4 && pane.height >= WORDMARK_MIN_ROWS)
       }}
     >
-      <box flexDirection="column" flexShrink={0} maxWidth={72} paddingLeft={1} paddingRight={1}>
+      <box flexDirection="column" flexShrink={0} width="100%" maxWidth={72} paddingLeft={1} paddingRight={1}>
         {roomy ? (
           <box flexDirection="column" paddingTop={1} paddingBottom={1}>
             {STRIPE_WORDMARK.map((row, index) => (
@@ -130,6 +130,13 @@ export function WelcomePane(props: {
         <text fg={theme.textMuted} wrapMode="word">
           {t("workspace.welcome.tagline")}
         </text>
+        {env && props.onQuickTask ? (
+          <FirstTaskStart
+            env={env}
+            newTaskKey={steps.find((s) => s.msg === "stepNew")?.cap ?? "n"}
+            onCreate={props.onQuickTask}
+          />
+        ) : null}
         <box flexDirection="column" paddingTop={1}>
           {steps.map((step) => (
             <box key={step.msg} flexDirection="row" width="100%" gap={2}>
@@ -166,13 +173,6 @@ export function WelcomePane(props: {
               />
             ) : null}
           </box>
-        ) : null}
-        {env && props.onQuickTask ? (
-          <FirstTaskStart
-            env={env}
-            newTaskKey={steps.find((s) => s.msg === "stepNew")?.cap ?? "n"}
-            onCreate={props.onQuickTask}
-          />
         ) : null}
         <box paddingTop={1}>
           <text fg={theme.textMuted} attributes={TextAttributes.DIM} wrapMode="none">
