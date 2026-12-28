@@ -10,7 +10,7 @@ const DRAW = `new Promise((ok) => {
   worker.onerror = (e) => ok({ error: e.message })
   worker.onmessage = ({ data }) => {
     if (data.ready) return worker.postMessage({ id: 1, order: { source: "graph TD\\n  A[Start] --> B{Ok?}\\n  B -->|yes| C[Done]", colors: { background: "#111111" }, maxSource: 50000 } })
-    worker.terminate()
+    globalThis.__mm = worker
     ok(data.drawing ? { width: data.drawing.width, height: data.drawing.height, svg: data.drawing.src.startsWith("data:image/svg+xml") } : data)
   }
   worker.postMessage({ file: "mermaid/dist/mermaid.min.js" })
@@ -53,7 +53,18 @@ export async function checkWorker(report: Report) {
   const app = await launch()
   try {
     report.add("worker: none is made until asked for", !/worker \d+: /.test(app.log()))
+    await sleep(3000)
+    const unused = footprint(app.pid)
     const drawn = await app.ev(DRAW)
+    const held = footprint(app.pid)
+    await app.ev("__mm.terminate()")
+    await sleep(5000)
+    const freed = footprint(app.pid)
+    report.add(
+      "worker: MB before the first one, with Mermaid drawn, 5 s after terminate",
+      freed < held,
+      [unused, held, freed].map((mb) => mb.toFixed(0)).join(" / "),
+    )
     report.add(
       "worker: Mermaid draws off the page's thread",
       drawn.svg === true && drawn.width > 50,
@@ -78,7 +89,10 @@ export async function checkWorker(report: Report) {
     await until("the thread to end", () => threads(app.pid) === 0, 8000)
     report.add("worker: terminate ends a script that never returns, and its thread", busy > 0, `${busy} → 0 threads`)
 
-    for (let i = 0; i < 8; i++) await app.ev(DRAW)
+    for (let i = 0; i < 8; i++) {
+      await app.ev(DRAW)
+      await app.ev("__mm.terminate()")
+    }
     await sleep(3000)
     const after = footprint(app.pid)
     report.add(

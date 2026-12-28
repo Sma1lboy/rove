@@ -1,6 +1,7 @@
 #include "worker.h"
 
-#include <CoreFoundation/CoreFoundation.h>
+#import <Foundation/Foundation.h>
+#include <dlfcn.h>
 #include <JavaScriptCore/JavaScriptCore.h>
 #include <pthread.h>
 #include <pthread/qos.h>
@@ -14,9 +15,10 @@
 // Each worker is its own JavaScriptCore virtual machine on its own thread. Only
 // that thread touches it; others queue work on its run loop.
 
-// Exported by JavaScriptCore, declared in its private headers. It is the only
-// way to stop a script that never returns.
-extern void JSContextGroupSetExecutionTimeLimit(JSContextGroupRef, double, bool (*)(JSContextRef, void*), void*);
+// Exported by JavaScriptCore but declared only in its private headers. It is the
+// only way to stop a script that never returns. Looked up when a worker starts:
+// without it such a script keeps its thread, and nothing else changes.
+typedef void (*timeLimit)(JSContextGroupRef, double, bool (*)(JSContextRef, void*), void*);
 
 typedef struct worker {
   int id;
@@ -98,6 +100,7 @@ static JSValueRef now(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, co
   return JSValueMakeNumber(c, clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e6);
 }
 static void run(const char* fn, const char* json) {
+  if (atomic_load(&me->stop)) return;
   JSStringRef name = JSStringCreateWithUTF8CString(fn), arg = JSStringCreateWithUTF8CString(json);
   JSValueRef function = JSObjectGetProperty(me->ctx, JSContextGetGlobalObject(me->ctx), name, NULL);
   JSValueRef value = JSValueMakeFromJSONString(me->ctx, arg), error = NULL;
@@ -132,7 +135,8 @@ static void* body(void* arg) {
   me = w;
   pthread_setname_np("rove-worker");
   w->ctx = JSGlobalContextCreate(NULL);
-  JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(w->ctx), 0.2, stopping, w);
+  timeLimit limit = (timeLimit)dlsym(RTLD_DEFAULT, "JSContextGroupSetExecutionTimeLimit");
+  if (limit) limit(JSContextGetGroup(w->ctx), 0.2, stopping, w);
   def("__post", say);
   def("__load", load);
   def("__now", now);
@@ -190,10 +194,10 @@ void wkStart(int id, const char* dir, const char* name) {
 void wkPost(int id, const char* json) {
   worker* w = find(id);
   if (!w) return;
-  char* copy = strdup(json);
+  // Owned by the block, which the run loop releases even if it never runs it.
+  NSData* copy = [NSData dataWithBytes:json length:strlen(json) + 1];
   CFRunLoopPerformBlock(w->loop, kCFRunLoopCommonModes, ^{
-    run("__message", copy);
-    free(copy);
+    run("__message", copy.bytes);
   });
   CFRunLoopWakeUp(w->loop);
 }
