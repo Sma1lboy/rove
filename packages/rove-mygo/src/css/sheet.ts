@@ -3,6 +3,8 @@ import { type Compound, type Selector } from "./selector-parse.ts"
 
 export const rules = (sheet as any).rules as [string, string, 1?][][]
 
+export const keyframes = ((sheet as any).keyframes ?? {}) as Record<string, [number, Record<string, string>][]>
+
 export const props = (sheet as any).props as Record<string, [number, string | null]>
 
 export interface Entry {

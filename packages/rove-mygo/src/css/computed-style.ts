@@ -4,6 +4,7 @@ import { hooks } from "../dom/hooks.ts"
 import { get } from "./cascade.ts"
 import { type Comp } from "./computed.ts"
 import { matrix } from "./matrix.ts"
+import { readVariable } from "./restyle.ts"
 import { subst } from "./variables.ts"
 
 const live = new WeakMap<object, any>()
@@ -38,6 +39,7 @@ hooks.computed = (el) => {
           if (typeof k !== "string") return
           if (k === "getPropertyValue")
             return (n: string) => {
+              if (n.startsWith("--")) readVariable(n)
               const c = now()
               return c ? (n.startsWith("--") ? (subst(`var(${n})`, c) ?? "") : value(c, n)) : ""
             }

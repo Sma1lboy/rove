@@ -1,5 +1,39 @@
 import { type Inh, type Vars } from "./computed.ts"
-import { props } from "./sheet.ts"
+import { keyframes, props, rules } from "./sheet.ts"
+
+const referenced = new Set<string>()
+const omitted = new Set<string>()
+let scanned = 0
+
+export function isReferenced(name: string) {
+  if (referenced.has(name)) return true
+  omitted.add(name)
+  return false
+}
+
+export function reference(name: string) {
+  if (referenced.has(name)) return false
+  referenced.add(name)
+  return omitted.delete(name)
+}
+
+export function scanVariables(declarations: Iterable<[string, string, 1?]>) {
+  let changed = false
+  for (const [, value] of declarations) {
+    if (!value.includes("var(")) continue
+    for (const [, name] of value.matchAll(/\bvar\(\s*(--[^\s,)]+)/g)) if (reference(name!)) changed = true
+  }
+  return changed
+}
+
+export function scanRules() {
+  let changed = false
+  while (scanned < rules.length) if (scanVariables(rules[scanned++]!)) changed = true
+  return changed
+}
+
+scanRules()
+for (const frames of Object.values(keyframes)) for (const [, frame] of frames) scanVariables(Object.entries(frame))
 
 function lookup(n: string, c: { own: Map<string, string>; inh: Inh }): string | undefined {
   const p = props[n]
