@@ -8,7 +8,7 @@ import { canCapture, captureBox } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { CANCEL_PICK_SOURCE, PICK_SOURCE, type PickedElement, formatPick, paddedRect } from "./browser-pick-page.ts"
 import { browserHost } from "./browser-tabs.ts"
-import { desktopBrowser } from "./desktop-browser.ts"
+import { captureNative, desktopBrowser } from "./desktop-browser.ts"
 import { type FrameLink, linkOf } from "./preview/frame-link.ts"
 
 type Picked = { readonly picked: PickedElement | null; readonly file?: File }
@@ -19,9 +19,7 @@ async function pickNative(id: string, name: string, onCancel: (fn: () => void) =
   onCancel(() => void bridge.evaluate(id, CANCEL_PICK_SOURCE).catch(() => {}))
   const picked = (await bridge.evaluate(id, PICK_SOURCE, true)) as PickedElement | null
   if (!picked) return { picked }
-  const base64 = await bridge.capture(id, paddedRect(picked.rect, picked.viewport))
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-  return { picked, file: new File([bytes], name, { type: "image/png" }) }
+  return { picked, file: await captureNative(id, name, paddedRect(picked.rect, picked.viewport)) }
 }
 
 async function pickFrame(

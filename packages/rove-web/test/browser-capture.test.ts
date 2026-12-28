@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { cropRect, pageIn } from "../src/browser/browser-capture.ts"
+import { cropRect, otherPicture, pageIn } from "../src/browser/browser-capture.ts"
 
 test("the frame's box is cut out in the picture's own pixels, and never past its edge", () => {
   const viewport = { width: 1440, height: 900 }
@@ -33,4 +33,12 @@ test("a shared window or screen is still cut down to the frame", () => {
   expect(pageIn("window", frame, w)).toEqual({ left: 0, top: 100, width: 1440, height: 900 })
   expect(pageIn("monitor", frame, w)).toEqual({ left: 100, top: 150, width: 1920, height: 1080 })
   expect(pageIn(undefined, frame, w)).toEqual(pageIn("monitor", frame, w))
+})
+
+test("a picture counts as new only when the page has moved in it, not for noise", () => {
+  const page = Uint8ClampedArray.from({ length: 4000 }, (_, i) => (i % 40 < 8 ? 30 : 255))
+  const noisy = page.map((n, i) => (i % 50 === 0 ? n - 3 : n))
+  const scrolled = page.map((_, i) => page[(i + 20) % 4000] ?? 0)
+  expect(otherPicture(page, noisy)).toBe(false)
+  expect(otherPicture(page, scrolled)).toBe(true)
 })

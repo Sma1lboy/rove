@@ -3,6 +3,7 @@ import type { Place } from "../../lib/kept/scroll-hold.ts"
 import type { PickedElement } from "../browser-pick-page.ts"
 import type { FrameMove } from "../browser-tabs.ts"
 import type { PreviewGrant } from "../local-proxy-client.ts"
+import { type HearMarks, type MarkLine, markSaidOf } from "../markup/mark-line.ts"
 import { type ToPage, runPageAgent } from "./page-agent.ts"
 import { keepPage, pickedOf } from "./page-keeper.ts"
 import type { ServedPreview } from "./relay-serve.ts"
@@ -27,6 +28,7 @@ export interface FrameLink {
   readonly canPick: () => boolean
   readonly pick: () => Promise<PickedElement | null>
   readonly cancelPick: () => void
+  readonly mark: (hear: HearMarks) => MarkLine
   readonly renewed: (ticket: string) => void
   readonly stop: () => void
 }
@@ -196,6 +198,8 @@ export function linkFrame(
 ): FrameLink {
   const keeper = keepPage(tabUrl, prefix, onMove)
   let send: Send | null = null
+  let ready = false
+  let marking: HearMarks | null = null
   let picking: ((picked: PickedElement | null) => void) | null = null
   const settle = (picked: PickedElement | null) => {
     picking?.(picked)
@@ -209,11 +213,22 @@ export function linkFrame(
     left: () => {
       settle(null)
       send = null
+      ready = false
+      marking?.("gone")
     },
     said: (raw, to) => {
       if (raw && typeof raw === "object" && "left" in raw) return page.left()
       if (raw && typeof raw === "object" && "picked" in raw)
         return settle(pickedOf(raw.picked, { width: frame.clientWidth, height: frame.clientHeight }))
+      if (raw && typeof raw === "object" && "marked" in raw) {
+        const said = markSaidOf(raw.marked)
+        if (said) marking?.(said)
+        return
+      }
+      if (raw && typeof raw === "object" && "at" in raw) {
+        ready = true
+        marking?.("here")
+      }
       keeper.hear(raw, frame.clientHeight > 0, (hold: Place) => to({ hold }))
     },
   }
@@ -233,6 +248,18 @@ export function linkFrame(
     cancelPick: () => {
       send?.({ pick: false })
       settle(null)
+    },
+    mark: (hear) => {
+      marking = hear
+      if (ready) queueMicrotask(() => marking === hear && ready && hear("here"))
+      return {
+        ask: (mark) => send?.({ mark }),
+        stop: () => {
+          if (marking !== hear) return
+          marking = null
+          send?.({ mark: { stop: true } })
+        },
+      }
     },
     renewed: (ticket) => send?.({ ticket }),
     stop: () => {

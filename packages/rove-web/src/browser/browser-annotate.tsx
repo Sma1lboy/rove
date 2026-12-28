@@ -1,16 +1,28 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react"
+import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { toast } from "../ui.ts"
-import { ANNOTATE_BAR, ANNOTATE_INPUT, ANNOTATE_LAYER } from "../ui/shell/panel.ts"
-import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
+import {
+  ANNOTATE_BAR,
+  ANNOTATE_DOCK,
+  ANNOTATE_INPUT,
+  ANNOTATE_LAYER,
+  ANNOTATE_NOTE,
+  ANNOTATE_PLACE,
+} from "../ui/shell/panel.ts"
+import { openCapture } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { browserHost } from "./browser-tabs.ts"
+import { captureNative } from "./desktop-browser.ts"
+import { type HearMarks, type MarkLine, nativeMarks } from "./markup/mark-line.ts"
+import type { MarkLook, Mark as MarkOnPage, MarkShot, MarkTool } from "./markup/mark-page.ts"
+import { linkOf } from "./preview/frame-link.ts"
 
-type Tool = "pen" | "box" | "text"
+const SHOT_MS = 5000
+
 type Mark =
   | { readonly kind: "pen"; readonly d: string }
   | {
@@ -24,7 +36,7 @@ type Mark =
     }
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string }
 
-const TOOLS: readonly { tool: Tool; icon: IconName }[] = [
+const TOOLS: readonly { tool: MarkTool; icon: IconName }[] = [
   { tool: "pen", icon: "edit" },
   { tool: "box", icon: "square" },
   { tool: "text", icon: "letter-t" },
@@ -44,27 +56,94 @@ function MarkShape({ mark }: { mark: Mark }) {
   )
 }
 
+function lookOf(stage: HTMLElement | null): MarkLook {
+  const probe = document.createElement("span")
+  probe.className = "bg-background font-mono text-body font-semibold text-primary"
+  ;(stage ?? document.body).append(probe)
+  const { color, backgroundColor, fontWeight, fontSize, fontFamily } = getComputedStyle(probe)
+  const look = { color, paper: backgroundColor, font: `${fontWeight} ${fontSize} ${fontFamily}` }
+  probe.remove()
+  return look
+}
+
 export function BrowserAnnotate({
   model,
   taskId,
   url,
-  target,
-  backdrop,
+  stage,
+  frame,
+  nativeId,
   onClose,
 }: {
   model: AppModel
   taskId: string
   url: string
-  target: RefObject<HTMLDivElement | null>
-  backdrop?: string
+  stage: RefObject<HTMLDivElement | null>
+  frame: RefObject<HTMLIFrameElement | null>
+  nativeId: string | undefined
   onClose: () => void
 }) {
-  const [tool, setTool] = useState<Tool>("pen")
+  const [tool, setTool] = useState<MarkTool>("pen")
   const [marks, setMarks] = useState<readonly Mark[]>([])
   const [draft, setDraft] = useState<Mark | null>(null)
   const [typing, setTyping] = useState<{ x: number; y: number } | null>(null)
   const [busy, setBusy] = useState(false)
-  const svgRef = useRef<SVGSVGElement>(null)
+  const [live, setLive] = useState(false)
+  const [onPage, setOnPage] = useState(0)
+  const [stuck, setStuck] = useState(false)
+  const line = useRef<MarkLine | undefined>(undefined)
+  const kept = useRef<{ readonly marks: readonly MarkOnPage[]; readonly on: string }>({ marks: [], on: "" })
+  const shooting = useRef<((shot: MarkShot | null) => void) | null>(null)
+  const layer = useRef<SVGSVGElement>(null)
+  const now = useRef({ tool, covered: false })
+  now.current = { tool, covered: !live && marks.length > 0 }
+
+  useEffect(() => {
+    const hear: HearMarks = (said) => {
+      if (said === "here") {
+        if (now.current.covered) return
+        setLive(true)
+        setDraft(null)
+        setTyping(null)
+        line.current?.ask({ start: lookOf(stage.current), tool: now.current.tool, ...kept.current })
+        if (!nativeId) frame.current?.focus()
+      } else if (said === "gone") shooting.current?.(null)
+      else if ("shot" in said) shooting.current?.(said.shot)
+      else {
+        kept.current = said
+        setOnPage(said.marks.length)
+      }
+    }
+    const made = nativeId ? nativeMarks(nativeId, hear) : linkOf(frame.current)?.mark(hear)
+    line.current = made
+    return () => {
+      line.current = undefined
+      made?.stop()
+    }
+  }, [nativeId, frame, stage])
+
+  useEffect(() => {
+    const el = layer.current
+    if (live || !el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      setStuck(true)
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => el.removeEventListener("wheel", onWheel)
+  }, [live])
+
+  const shoot = (which: "now" | "next") =>
+    new Promise<MarkShot | null>((resolve) => {
+      const done = (shot: MarkShot | null) => {
+        clearTimeout(late)
+        shooting.current = null
+        resolve(shot)
+      }
+      const late = setTimeout(done, SHOT_MS, null)
+      shooting.current = done
+      line.current?.ask({ shoot: which })
+    })
 
   const at = (e: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
@@ -99,20 +178,44 @@ export function BrowserAnnotate({
     setTyping(null)
   }
 
+  const pictures = async (el: HTMLElement): Promise<File[]> => {
+    const capture = nativeId ? null : await openCapture()
+    const files: File[] = []
+    let late = 0
+    const take = async () => {
+      const name = `browser-${browserHost(url)}${files.length > 0 ? `-${files.length + 1}` : ""}.png`
+      const box = el.getBoundingClientRect()
+      if (capture && !(await capture.settled(box))) {
+        late++
+        return
+      }
+      files.push(await (capture ? capture.shot(box, name) : captureNative(nativeId as string, name)))
+    }
+    try {
+      let shot = live ? await shoot("now") : null
+      await take()
+      while (shot && shot.left > 0) {
+        shot = await shoot("next")
+        if (shot?.seen) await take()
+      }
+      const missed = late + (shot ? shot.missed : live ? onPage : 0)
+      if (missed > 0) toast(t("browser.marksMissed", { count: missed }), "error")
+      return files
+    } finally {
+      line.current?.ask({ shoot: "back" })
+      capture?.stop()
+    }
+  }
+
   const send = async () => {
-    const handle = sessionHandle(model, taskId)
-    const el = target.current
-    if (!handle || !el) {
+    const el = stage.current
+    if (!sessionHandle(model, taskId) || !el) {
       toast(t("browser.noEngine"), "error")
       return
     }
     setBusy(true)
     try {
-      const fileName = `browser-${browserHost(url)}.png`
-      const file = backdrop
-        ? await captureBackdropWithMarks(backdrop, svgRef.current, fileName)
-        : await captureElement(el, fileName)
-      const delivered = await deliverToSession(model, taskId, { files: [file] })
+      const delivered = await deliverToSession(model, taskId, { files: await pictures(el) })
       if (delivered !== "sent") {
         if (delivered === "none") toast(t("browser.noEngine"), "error")
         setBusy(false)
@@ -127,27 +230,66 @@ export function BrowserAnnotate({
     }
   }
 
+  const covered = !live && !nativeId
+  const choose = (next: MarkTool, byPointer: boolean) => {
+    setTool(next)
+    line.current?.ask({ tool: next })
+    if (live && byPointer && !nativeId) frame.current?.focus()
+  }
+  const bar = (
+    <div className={ANNOTATE_BAR}>
+      {TOOLS.map((entry) => (
+        <Button
+          key={entry.tool}
+          variant={tool === entry.tool ? "iconOn" : "icon"}
+          title={t(`browser.${entry.tool}`)}
+          aria-label={t(`browser.${entry.tool}`)}
+          aria-pressed={tool === entry.tool}
+          onClick={(e) => choose(entry.tool, e.detail > 0)}
+        >
+          <Icon name={entry.icon} />
+        </Button>
+      ))}
+      <Button
+        variant="icon"
+        disabled={(live ? onPage : marks.length) === 0}
+        title={t("browser.undo")}
+        aria-label={t("browser.undo")}
+        onClick={() => (live ? line.current?.ask({ undo: true }) : setMarks(marks.slice(0, -1)))}
+      >
+        <Icon name="reply" />
+      </Button>
+      <Button tone="primary" onClick={() => void send()}>
+        {t("browser.addToChat")}
+      </Button>
+      <Button variant="icon" title={t("browser.annotateDone")} aria-label={t("browser.annotateDone")} onClick={onClose}>
+        <Icon name="close" />
+      </Button>
+    </div>
+  )
+
   return (
     <>
-      {backdrop && <img src={backdrop} alt="" className="size-full object-contain" />}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: drawing is a pointer's job; the bar's buttons take keys */}
-      <svg
-        ref={svgRef}
-        className={ANNOTATE_LAYER}
-        aria-label={t("browser.annotate")}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onClick={(e) => tool === "text" && setTyping(at(e))}
-      >
-        <title>{t("browser.annotate")}</title>
-        {[...marks, ...(draft ? [draft] : [])].map((mark, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the index is the mark's identity
-          <MarkShape key={i} mark={mark} />
-        ))}
-      </svg>
-      {typing && (
+      {covered && (
+        // biome-ignore lint/a11y/useKeyWithClickEvents: drawing is a pointer's job; the bar's buttons take keys
+        <svg
+          ref={layer}
+          className={ANNOTATE_LAYER}
+          aria-label={t("browser.annotate")}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onClick={(e) => tool === "text" && setTyping(at(e))}
+        >
+          <title>{t("browser.annotate")}</title>
+          {[...marks, ...(draft ? [draft] : [])].map((mark, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the index is the mark's identity
+            <MarkShape key={i} mark={mark} />
+          ))}
+        </svg>
+      )}
+      {covered && typing && (
         <input
           // biome-ignore lint/a11y/noAutofocus: the click that placed it asked to type here
           autoFocus
@@ -159,40 +301,10 @@ export function BrowserAnnotate({
           onKeyDown={(e) => e.key === "Enter" && !composing(e) && e.currentTarget.blur()}
         />
       )}
-      {!busy && (
-        <div className={ANNOTATE_BAR}>
-          {TOOLS.map((entry) => (
-            <Button
-              key={entry.tool}
-              variant={tool === entry.tool ? "iconOn" : "icon"}
-              title={t(`browser.${entry.tool}`)}
-              aria-label={t(`browser.${entry.tool}`)}
-              aria-pressed={tool === entry.tool}
-              onClick={() => setTool(entry.tool)}
-            >
-              <Icon name={entry.icon} />
-            </Button>
-          ))}
-          <Button
-            variant="icon"
-            disabled={marks.length === 0}
-            title={t("browser.undo")}
-            aria-label={t("browser.undo")}
-            onClick={() => setMarks(marks.slice(0, -1))}
-          >
-            <Icon name="reply" />
-          </Button>
-          <Button tone="primary" onClick={() => void send()}>
-            {t("browser.addToChat")}
-          </Button>
-          <Button
-            variant="icon"
-            title={t("browser.annotateDone")}
-            aria-label={t("browser.annotateDone")}
-            onClick={onClose}
-          >
-            <Icon name="close" />
-          </Button>
+      {(nativeId || !busy) && (
+        <div className={nativeId ? ANNOTATE_DOCK : ANNOTATE_PLACE}>
+          {!busy && covered && stuck && <output className={ANNOTATE_NOTE}>{t("browser.marksNoScroll")}</output>}
+          {!busy && bar}
         </div>
       )}
     </>
