@@ -9,7 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/url"
+	"log"
 	"unsafe"
 
 	"github.com/egoist/mygo"
@@ -50,16 +50,15 @@ func openTab(q webAsk) {
 	w.open(q.URL)
 }
 
-// The bridge's own pages would be Rove inside Rove, as the desktop app says.
-func (w *web) mayOpen(link string) bool {
-	u, err := url.Parse(link)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Scheme+"://"+u.Host != w.origin
-}
+func (w *web) mayOpen(link string) bool { return othersPage(link, w.origin) }
 
 func (w *web) open(link string) {
 	if w.mayOpen(link) {
 		w.view.Page().LoadURL(link)
+		return
 	}
+	log.Print("page not opened: not a web address, or Rove's own")
+	C.webRetell(unsafe.Pointer(w.view.Page().NativeHandle()))
 }
 
 func goTab(q webAsk) {
