@@ -9,6 +9,7 @@ import { checkDigest } from "./digest.ts"
 import { checkHistory } from "./history.ts"
 import { checkInput } from "./input.ts"
 import { checkLive } from "./live.ts"
+import { checkMedia } from "./media.ts"
 import { checkNotification } from "./notification.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
@@ -71,6 +72,7 @@ if (!report.failed)
     wants("digest") && report.guard("digest", () => checkDigest(report)),
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
+    wants("media") && report.guard("media", () => checkMedia(report)),
     report.guard("backend", withBackend),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")
