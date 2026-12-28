@@ -42,6 +42,12 @@ void webWatch(void* view, int page) {
   for (NSString* key in watched()) [v addObserver:watch forKeyPath:key options:0 context:NULL];
 }
 
+// Says again how the page is, for a page that took an address it did not open.
+void webRetell(void* view) {
+  id v = (__bridge id)view;
+  [(WebWatch*)objc_getAssociatedObject(v, (void*)webWatch) observeValueForKeyPath:nil ofObject:v change:nil context:NULL];
+}
+
 void webUnwatch(void* view) {
   id v = (__bridge id)view;
   WebWatch* watch = objc_getAssociatedObject(v, (void*)webWatch);

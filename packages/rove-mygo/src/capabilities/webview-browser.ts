@@ -3,6 +3,7 @@ import type {
   DesktopBrowserHandoffEvent,
   DesktopBrowserTabInfo,
 } from "@web/browser/desktop-browser.ts"
+import { isLoopbackHost } from "@web/browser/browser-url.ts"
 import { hooks } from "../dom/hooks.ts"
 import { onHostEvent } from "../host/events.ts"
 import { ask, bridgeOrigin, newPage, showIn } from "./webview-page.ts"
@@ -37,11 +38,16 @@ const state = hub<DesktopBrowserTabInfo>()
 const handoffs = hub<DesktopBrowserHandoffEvent>()
 const closed = hub<{ id: string; panelKey?: string }>()
 
-// The desktop app's rule: other people's pages, never Rove's own address.
+const local = (host: string) => isLoopbackHost(host.toLowerCase()) || /^(0\.0\.0\.0|\[::\])$/.test(host)
+
+// The desktop app's rule: other people's pages, never Rove's own address. The
+// app decides (webview_address.go); this answers the common spellings at once.
 function checked(raw: string) {
   const url = new G.URL(raw)
   if (!/^https?:$/.test(url.protocol)) throw new Error(`only http and https are allowed: ${raw}`)
-  if (url.origin === bridgeOrigin()) throw new Error("cannot open Rove's own address inside the embedded browser")
+  const own = new G.URL(bridgeOrigin())
+  const same = url.hostname === own.hostname || (local(url.hostname) && local(own.hostname))
+  if (same && url.port === own.port) throw new Error("cannot open Rove's own address inside the embedded browser")
   return url.href as string
 }
 
