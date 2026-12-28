@@ -26,6 +26,9 @@ interface Opened {
 }
 
 export interface PageHost {
+  readonly session?: string
+  readonly keys?: () => readonly string[]
+  readonly key?: (chord: string) => void
   readonly theme: () => SpaceTheme
   readonly open: (target: string) => void
   readonly run: (job: string, params: Readonly<Record<string, unknown>>) => Promise<unknown>
@@ -208,6 +211,8 @@ export class LiveSpace {
       runs,
       jobs,
       theme: page.host.theme(),
+      session: page.host.session ?? null,
+      keys: page.host.keys?.() ?? [],
     }
     page.port.postMessage(event)
     if (page.loaded) page.host.loaded()
@@ -229,6 +234,7 @@ export class LiveSpace {
         return
       }
       if (said.type === "typing") return host.typing()
+      if (said.type === "key") return host.key?.(String(said.chord))
       if (said.type === "error") return host.failed(String(said.message).slice(0, 500))
       const { id } = said
       if (typeof id !== "number" || !Number.isSafeInteger(id)) return
