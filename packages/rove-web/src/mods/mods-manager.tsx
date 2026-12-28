@@ -1,11 +1,13 @@
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { showInRail } from "../rail/rail-hidden.ts"
 import { type ModRow, askRemove, setModEnabled, useBuiltinMods } from "../settings/settings-mods.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { page } from "../ui.ts"
@@ -15,10 +17,11 @@ import { MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
 import { bentoCardClass } from "../ui/pages/settings.ts"
 
 import { Page, PageTabs } from "../ui/shell/page-frame.tsx"
-import { PG_SUB } from "../ui/shell/page.ts"
+import { PG_LIST, PG_ROW_LINE, PG_SUB, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
 import { about, modMeta, openWidgets, widgetCount } from "./mod-facts.tsx"
 import { BUILTIN_GLYPH, type Featured, InstallFromGithub, ModCard, ModMark, ModMarket, hasFlow } from "./mod-market.tsx"
 import { PhoneMods } from "./mods-phone.tsx"
+import { useHiddenPages } from "./pages-host.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 
 interface InstalledProps {
@@ -27,6 +30,31 @@ interface InstalledProps {
   readonly stale: boolean
   readonly builtin: ReturnType<typeof useBuiltinMods>
   readonly reload: () => void
+}
+
+function HiddenPages({ model }: { model: AppModel }) {
+  const pages = useHiddenPages(model)
+  if (pages.length === 0) return null
+  return (
+    <section className={MOD_GROUP} data-rail-hidden="">
+      <h2 className={MOD_GROUP_LABEL}>{t("rail.hidden.section")}</h2>
+      <div className={PG_LIST}>
+        {pages.map((link) => (
+          <div key={link.id} className={pgRowClass(false)} data-hidden-page={link.id}>
+            <span className={PG_ROW_LINE}>
+              {link.mark?.("md") ?? <Icon name={link.icon} size="md" />}
+              <Button variant="row" className={`${pgRowNameClass(false)} text-left`} onClick={link.onOpen}>
+                {link.label}
+              </Button>
+              <Button variant="link" onClick={() => showInRail(link.id)}>
+                {t("rail.hidden.show")}
+              </Button>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 function Installed({ model, mods, stale, builtin, reload }: InstalledProps) {
@@ -147,6 +175,7 @@ export function ModsManager({ model }: { model: AppModel }) {
     ) : (
       <>
         {mods.length === 0 && <p className={PG_SUB}>{t("mods.manage.none")}</p>}
+        <HiddenPages model={model} />
         <Installed model={model} mods={mods} stale={stale} builtin={builtin} reload={reload} />
         {!hasFlow(mods) && (
           <div className={bentoCardClass()} data-try-mod="flow">

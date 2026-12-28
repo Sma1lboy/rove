@@ -67,6 +67,7 @@ describe("prefs.get", () => {
       railGroup: "project",
       railViews: {},
       railPins: [],
+      railHidden: [],
       workingBorder: "flow",
       toast: true,
       keyHints: true,
@@ -118,6 +119,18 @@ describe("prefs.get", () => {
     await expect(
       call(ops, "prefs.set", { key: "railViews", value: { "project:/r/b": { group: "latest" } } }),
     ).rejects.toMatchObject({ code: "BAD_ARGS" })
+  })
+
+  test("railHidden keeps what was hidden from the sidebar, and is gone once nothing is", async () => {
+    const { ops, s } = prefs({})
+    await call(ops, "prefs.set", { key: "railHidden", value: ["space:local.pad/board", "mod:flow"] })
+    expect(s.state["web.rail.hidden"]).toEqual(["space:local.pad/board", "mod:flow"])
+    expect(((await call(ops, "prefs.get")) as { prefs: State }).prefs.railHidden).toEqual([
+      "space:local.pad/board",
+      "mod:flow",
+    ])
+    await call(ops, "prefs.set", { key: "railHidden", value: [] })
+    expect(s.state["web.rail.hidden"]).toBeUndefined()
   })
 
   test("railPins keeps the order pinned sessions were dragged into and rejects anything but session ids", async () => {

@@ -35,7 +35,7 @@ rove api space-create --title "Release board" --icon rocket \
 
 ## Keep it above a chat
 
-Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
+Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. From the space's own page, press **⋯** and **Show above a chat…**, then pick a session. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
 
 - Drag its lower edge to resize it. Click its name to fold it, and the **×** to take it away.
 - Rove remembers this for each session, in this browser.
@@ -45,9 +45,15 @@ On a phone, **⋯** at the top opens the space over the whole screen. The button
 
 A space can keep something different for each session, such as a sheet of scratch paper. That is up to the page: see [Write a space by hand](SPACES-WRITE.md).
 
+## Take it out of the sidebar
+
+Right-click its row, or press **⋯** on its page, and choose **Hide from sidebar**. Only the row goes: the space, its data and its links keep working, and **⋯** in a session still lists it. Pages that other mods add can be hidden the same way.
+
+To bring one back, open **Mods**, then **Installed**: hidden pages are listed there with **Show in sidebar**. This is for the web page, and it is the same in every browser you use with this computer. The terminal still lists everything.
+
 ## Go back
 
-Press **Versions** above the page, then **Go back** on the one you want. Choose only the page, or the page and its data. Going back is itself a new version, so you can undo it.
+Press **Versions** above the page (on a phone, under **⋯**), then **Go back** on the one you want. Choose only the page, or the page and its data. Going back is itself a new version, so you can undo it.
 
 From a shell:
 

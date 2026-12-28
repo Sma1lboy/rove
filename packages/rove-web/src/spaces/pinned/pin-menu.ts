@@ -6,7 +6,7 @@ import { type MenuItem, slideLayout } from "../../ui.ts"
 import { knownSpaces } from "../space-list.ts"
 import { pins, setPin } from "./pins.ts"
 
-const canPin = (): boolean => CSS.supports("anchor-name", "--a")
+export const canPin = (): boolean => CSS.supports("anchor-name", "--a")
 
 export function pinItems(model: AppModel, task: TaskRow): MenuItem[] {
   const spaces = knownSpaces(model.client)
