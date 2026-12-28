@@ -25,7 +25,7 @@ export async function checkIdle(report: Report) {
     report.add(
       "idle: a chat with looping dots draws no frames for 20 s",
       windows.length === 2 && looping && frames <= 1,
-      `frames per 10 s ${windows.join(",")}${looping ? "" : ", but no dot was looping"}`,
+      `frames per 10 s ${windows.join(",")}${looping ? "" : ", but no dot was looping"}${frames > 1 ? `\n${said}` : ""}`,
     )
   } finally {
     await app.close()

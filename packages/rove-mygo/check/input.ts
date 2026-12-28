@@ -35,6 +35,7 @@ interface Side {
   copy(text: string): Promise<unknown>
   copied?(): Promise<string>
   paste(text: string): Promise<unknown>
+  held?(): Promise<unknown>
 }
 
 const pasteEvent = (text: string) => `(() => {
@@ -82,6 +83,16 @@ async function ourSide(url: string): Promise<Side & { close(): Promise<void> }> 
     copy: (text) => app.ev(`navigator.clipboard.writeText(${JSON.stringify(text)})`),
     copied: () => app.ev("navigator.clipboard.readText()"),
     paste: () => app.input({ type: "command", text: "paste" }),
+    held: async () => {
+      const { nodes } = await app.call("tree")
+      const fields = nodes.filter((n: any) => n.selection).map((n: any) => [n.placeholder, n.value])
+      return {
+        page: await app.ev(VALUE),
+        focus: await app.ev(FOCUSED),
+        clipboard: await app.ev("navigator.clipboard.readText()"),
+        fields,
+      }
+    },
   }
 }
 
@@ -188,6 +199,12 @@ async function walk(side: Side, tag: string, backend: Backend) {
   await side.paste(mark)
   await sleep(900)
   const pasted = await side.ev(VALUE)
+  // Whether what is missing is on the screen without the page knowing, or only late.
+  if (!pasted && side.held) {
+    const at = [await side.held()]
+    await sleep(3000)
+    console.log(`the paste that was missing: ${JSON.stringify([...at, await side.held()])}`)
+  }
   if (pasted) await clear()
   await open(old)
   seen["pasted right after a click on another chat"] = { box: hide(pasted), oldBox: await side.ev(VALUE) }
@@ -210,7 +227,11 @@ async function walk(side: Side, tag: string, backend: Backend) {
   }
   await open(old)
   await box()
-  await until("the notices to go", async () => !(await side.ev(`!!document.querySelector("[data-pill-toast]")`)), 15_000)
+  await until(
+    "the notices to go",
+    async () => !(await side.ev(`!!document.querySelector("[data-pill-toast]")`)),
+    15_000,
+  )
   const stops: string[] = []
   for (let i = 0; i < 14; i++) {
     const step = async () => {
