@@ -43,7 +43,7 @@ Let someone watch one session's conversation live without seeing anything else o
 
 - **What a guest sees:** the session title, computer name, and live conversation (or terminal tail when Rove cannot read the engine's history). No files, diffs, other sessions, settings, or attached images.
 - **What a guest can send:** a question up to 400 characters (at most 5 pending at a time). It arrives in your Inbox across TUI, web, iOS, and Android; **Send to the session** pastes it marked as from a guest, **Dismiss** drops it.
-- **Ending access:** links expire after 24 hours, when you press **Stop** beside the link under **Who can get in** (in any web or desktop client on that computer), when you create a new link, or when the session is archived or deleted.
+- **Ending access:** links expire after 24 hours, when you press **Stop** beside the link under **Who can get in** and confirm (in any web or desktop client on that computer), when you create a new link, or when the session is archived or deleted.
 
 ## Work together links
 
@@ -51,7 +51,7 @@ Invite up to 8 trusted colleagues into one live session so you can read, scroll,
 
 1. Make sure `rove --web` is running and the session has started with an engine that supports structured history and input detection.
 2. Press **Share** on the session and pick **Work together**.
-3. Read the warning about running commands, enter their name and press **Copy link for …**. The link is shown only once.
+3. Read the warning about running commands, enter their name and press **Copy link for …**. The link is shown only once; **Invite someone else** makes one for the next person.
 
 - **Three distinct roles, checked on every server request:**
   - **Owner:** full control of the session, permission/tool approvals, sharing, and revocation.

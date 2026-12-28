@@ -16,6 +16,22 @@ export async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
+export async function writeClipboardSoon(text: Promise<string | null>): Promise<boolean | null> {
+  const blob = text.then((value) => {
+    if (value === null) throw new Error("nothing to copy")
+    return new Blob([value], { type: "text/plain" })
+  })
+  blob.catch(() => {})
+  if (typeof ClipboardItem === "function" && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })])
+      return true
+    } catch {}
+  }
+  const value = await text.catch(() => null)
+  return value === null ? null : writeClipboard(value)
+}
+
 type Props = {
   text: string | (() => string | Promise<string | null> | null)
   label: string
@@ -35,9 +51,10 @@ export function useCopied(): { done: boolean; copy: (text: Props["text"]) => Pro
     }
   }, [])
   const copy = async (text: Props["text"]) => {
-    const value = typeof text === "function" ? await text() : text
-    if (value == null) return
-    const ok = await writeClipboard(value)
+    const value = typeof text === "function" ? text() : text
+    const ok =
+      value instanceof Promise ? await writeClipboardSoon(value) : value == null ? null : await writeClipboard(value)
+    if (ok === null) return
     if (!live.current) return
     window.clearTimeout(timer.current)
     setDone(ok)

@@ -6,7 +6,7 @@ Send a link and other people can look at your [space](SPACES.md), or use it with
 
 **Anyone with the link gets in.** Send it only to people you mean to let in.
 
-Press **Share** above the page and **Create link**:
+Press **Share** above the page, pick what they can do and press **Copy link**:
 
 | Link | They can |
 |---|---|
@@ -28,7 +28,7 @@ This space, and the title and state of the sessions it shows. Not your files, yo
 
 ## Stop sharing
 
-**Stop sharing** ends a link at once. There is one link of each kind, and making a new one ends the old one. A link nobody opens for 30 days ends by itself.
+**Stop** beside a link under **Who can get in** ends it at once. There is one link of each kind, and making a new one ends the old one. A link nobody opens for 30 days ends by itself.
 
 To remove what guests wrote, stop the **Work together** link, press **Versions** and then **Clear shared data**. What you wrote after sharing goes too, and earlier versions can then bring back only the page.
 
