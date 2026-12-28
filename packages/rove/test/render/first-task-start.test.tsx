@@ -6,7 +6,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { QuickTaskResult } from "../../src/tui-react/component/quick-task-composer"
+import { useOptionalFocus } from "../../src/tui-react/context/focus"
 import { FirstTaskStart, firstTaskRepo } from "../../src/tui-react/workspace/panes/first-task-start"
+import { WelcomePane } from "../../src/tui-react/workspace/panes/welcome-pane"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
 let previousCwd: string
@@ -74,4 +76,35 @@ test("no quick action is offered until an engine is usable", async () => {
   )
   expect((await frame()).trim()).toBe("")
   expect(await firstTaskRepo(tmpdir())).toBeNull()
+})
+
+test("an 80x24 terminal shows the action and whole lines, and moving the focus shifts nothing", async () => {
+  let focus: ReturnType<typeof useOptionalFocus>
+  const FocusProbe = () => {
+    focus = useOptionalFocus()
+    return null
+  }
+  const { frame } = await renderComponent(
+    <>
+      <FocusProbe />
+      <WelcomePane
+        probe={() => Promise.resolve({ engines: ["claude", "codex"], signedOut: [], git: true })}
+        onQuickTask={() => {}}
+      />
+    </>,
+    { width: 54, height: 17, providers: { dialog: true, focus: true } },
+  )
+  const inSidebar = await waitForFrameText(frame, "Start a session with a prompt")
+  expect(inSidebar).toMatch(/^ ?Welcome to Rove/)
+  act(() => focus?.setFocused("workspace"))
+  const inWorkspace = await waitForFrameText(frame, "⌃ A n")
+  const column = (text: string, needle: string) =>
+    text
+      .split("\n")
+      .find((line) => line.includes(needle))
+      ?.indexOf(needle)
+  for (const needle of ["Welcome to Rove", "Start a session", "All your coding agents", "creates your first"]) {
+    expect(column(inSidebar, needle)).toBeGreaterThanOrEqual(0)
+    expect(column(inWorkspace, needle)).toBe(column(inSidebar, needle))
+  }
 })
