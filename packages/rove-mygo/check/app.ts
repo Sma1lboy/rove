@@ -65,6 +65,7 @@ export async function launch(env: Record<string, string> = {}) {
       MYGO_GHOSTTY_VT: TERMINAL_LIBRARY,
       ...(env.ROVE_MYGO_URL ? {} : { ROVE_MYGO_DEMO: "1" }),
       ...env,
+      ...(env.ROVE_MYGO_LATENCY && { ROVE_MYGO_LATENCY: `${root}/latency` }),
     },
     stdout: Bun.file(log),
     stderr: Bun.file(log),

@@ -50,7 +50,7 @@ export class Target {
     if (!fn) return
     const capture = typeof o === "boolean" ? o : !!o?.capture
     const all = ((this.on ??= new Map()).get(type) ?? []).slice()
-    if (!all.some((x) => x.fn === fn && x.capture === capture)) all.push({ fn, capture, once: !!o?.once })
+    if (!all.some((x: any) => x.fn === fn && x.capture === capture)) all.push({ fn, capture, once: !!o?.once })
     this.on.set(type, all)
     o?.signal?.addEventListener("abort", () => this.removeEventListener(type, fn, capture))
   }

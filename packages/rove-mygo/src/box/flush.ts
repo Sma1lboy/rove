@@ -71,7 +71,6 @@ export const later = () => {
 onDirty(later)
 
 export function prepare() {
-  const t0 = performance.now()
   G.__flushStyle()
   const t1 = performance.now()
   for (const c of gone) if (!c.isConnected) sweep(c)

@@ -8,9 +8,12 @@ import { expect, test } from "vitest"
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 const WORKFLOWS = join(ROOT, ".github", "workflows")
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8")
-const vendored = [...read(".gitmodules").matchAll(/path = (vendor\/\S+)/g)].map(([, path = ""]) => path)
+const workspaces: string[] = JSON.parse(read("package.json")).workspaces
+const vendored = [...read(".gitmodules").matchAll(/path = (vendor\/\S+)/g)]
+  .map(([, path = ""]) => path)
+  .filter((path) => workspaces.some((workspace) => workspace.startsWith(`${path}/`)))
 
-test("every workflow job that installs the workspace checks out every vendored submodule first", () => {
+test("every workflow job that installs the workspace checks out every submodule holding a workspace first", () => {
   expect(vendored).toContain("vendor/relay-kit")
   const bare: string[] = []
   let installing = 0
@@ -30,7 +33,7 @@ test("every workflow job that installs the workspace checks out every vendored s
   expect(bare).toEqual([])
 })
 
-test("a change of a vendored submodule starts a next build", () => {
+test("a change of a submodule holding a workspace starts a next build", () => {
   const next = read(".github/workflows/next.yml")
   const shipped = /SHIPPED: >-\n((?: {4}.*\n)+)/.exec(next)?.[1]?.split(/\s+/) ?? []
   for (const path of vendored) {

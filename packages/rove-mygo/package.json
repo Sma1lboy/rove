@@ -10,6 +10,8 @@
     "bundle": "bun scripts/bundle.ts",
     "demo": "bun scripts/demo.ts",
     "check": "bun check/run.ts",
+    "check:headless": "bun check/headless.ts",
+    "latency": "bun check/latency.ts",
     "test": "bun test test",
     "typecheck": "tsc --noEmit"
   },

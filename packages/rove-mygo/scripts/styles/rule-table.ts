@@ -41,7 +41,7 @@ export function ruleTable(css: string, src = "") {
         } else if (n.name === "container") walk(n.block.children, layer, [...media, `@container ${pre}`])
       }
     })
-  walk(ast.children, 1e3, [])
+  walk((ast as any).children, 1e3, [])
   const sels = new Map(
     rules.map((r) => [r, parse(r.sel).filter((s: any) => !s.e || /^(before|after|placeholder)$/.test(s.e))]),
   )

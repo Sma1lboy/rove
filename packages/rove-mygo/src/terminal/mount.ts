@@ -27,7 +27,6 @@ import {
 import { terminalFills } from "@web/terminal/xterm/term-fills.ts"
 import { reclaimTerminalSize } from "@web/terminal/xterm/term-focus.ts"
 import type { MountOpts } from "@web/terminal/xterm/term-mount.ts"
-import { openTerminalLink } from "@web/terminal/xterm/term-open-link.ts"
 import { withExtendedAnsi } from "@web/terminal/xterm/term-palette.ts"
 import { createReplyGate } from "@web/terminal/xterm/term-replies.ts"
 import { activeStream } from "@web/ui.ts"

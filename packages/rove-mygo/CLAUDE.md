@@ -1,0 +1,67 @@
+# Working on rove-mygo
+
+## How a change reaches the screen
+
+React changes the small DOM (`src/dom`). `src/css` matches the style table, which the build makes from rove-web's Tailwind, and `src/box` turns styled elements into numbered nodes. A batch of operations goes to Go as JSON (`S.ops`), `app/core.go` applies it to MyGo elements, and MyGo lays out and paints. Input goes back as one JSON message, `{ "t": "down", "i": <node>, … }`.
+
+## Never
+
+- **Touch JavaScriptCore from a Go thread.** It lives on one pthread (`app/js_thread.m`). `js` and `jsCall` queue work for it.
+- **Make the main thread wait for the page.** The page may wait for the main thread, when it asks for a size (`sync`). The other way round deadlocks.
+- **Change rove-web to suit this package.** A difference is fixed here. The two files replaced at build time are listed in `scripts/bundle-js.ts`.
+- **Slow down typing, scrolling or opening a chat**, not even to save memory.
+- **Use port 7890, `~/.rove`, the user's clipboard or their focus in a check.** `check/app.ts` starts apps that keep to themselves.
+
+## Add a browser ability
+
+One file per side, and one line in each list.
+
+1. `src/capabilities/<name>.ts` exports `install()`. Add it to `src/capabilities/index.ts`.
+2. `app/cap_<name>.go` holds a `capability`. Add it to `app/registry.go`. A name registered twice stops the app at start.
+3. Compare with Chromium: add the steps to `check/input.ts`, which does them in both and expects the same result.
+
+What a file can use:
+
+| Need | Page | Go |
+|---|---|---|
+| Something happened in the window | `onHostEvent("name", …)` | `send(…)`; `sendWait(…)` when later keys and clicks must wait until the page handled it |
+| The page wants something done | `host("name", text)` | `host: {"name": …}` |
+| Change a drawn node | `S.ops.push(["op", el.bx.id, …])`, then `later()` | `ops: {"op": …}` |
+| What the browser does unless prevented | `addDefaultAction("keydown", …)`; return `true` when done | |
+| A new kind of element | `src/box/build.ts` | `kinds: {"kind": …}` |
+| After every frame, when a node goes, at start, at quit | | `frame`, `drop`, `start`, `quit` |
+
+## Prepared places
+
+| Ability | Files | What is there |
+|---|---|---|
+| Animation | `capabilities/animation.ts`, `cap_animation.go` | repeated opacity loops run as system layers. `el.animate()` calls `hooks.animate`, which finishes at once. `REDUCE` in `css/media.ts` tells the page to move less |
+| Attachments, drag and drop | `capabilities/attachments.ts`, `cap_attachments.go` | empty; both are registered |
+| Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | `dom/selection.ts` has `Range` and `Selection`. A change calls `hooks.selection`; `hooks.rangeRects` must answer where a range is drawn. Nothing selects by mouse yet |
+| Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | `tabStops(root)` gives the order, `setFocus(el)` moves the focus and tells Go. No key uses them yet |
+
+Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
+
+## Check
+
+`bun run check` builds, compares nine pages with Chromium element by element, types and pastes right after clicking another chat, uses the terminal, streams a reply, drops the connection, and starts the packed app in Chinese and English. It fails after 5 minutes. Each run has its own directory under `/private/tmp/rmg-*`, its own server and its own ports, so several can run at once; it ends every process it started, and a later run clears what a killed one left.
+
+`check/pages.json` holds how many elements of each page are known to have another size than in Chromium. Lower a number when you fix one. Do not raise it to pass.
+
+## Latency
+
+Run `bun run latency` before and after a change, on a machine with a load below 6, and give both tables. Time starts when the app gets the input and ends when the frame was handed over. It leaves out what the system takes to deliver the input and to light the screen. Compare it only with other runs of the same command.
+
+## MyGo
+
+`vendor/mygo` is our fork, branch `rove`. Commit there, push it with `git -C vendor/mygo push origin HEAD:rove`, then commit the new pointer here. Pushing the pointer first breaks every other checkout.
+
+## Working beside other sessions
+
+- Do the points you were given and no more.
+- One commit per point. Push your own branch once it builds.
+- rove-web's source and what Chromium does decide what is right. Try it there when unsure.
+- A point is done when it works from the interface, not when the code exists.
+- What cannot be done goes on the list of limits. Do not work around it.
+- Every wait has a limit. End your own processes by PID, never by name.
+- Report what you did, how you checked it, the latency tables, and what you did not check.

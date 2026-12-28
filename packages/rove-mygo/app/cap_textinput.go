@@ -74,6 +74,7 @@ func (n *node) textKey(k ui.TextKey) bool {
 }
 
 func (n *node) tellText(t string, a, z int, composing bool) {
+	latSince("input", upMS(), "text")
 	n.edited++
 	n.told, n.toldComposing = t, composing
 	send(map[string]any{"t": "input", "i": n.id, "n": n.edited, "v": t, "a": units(t, a), "z": units(t, z), "c": composing})

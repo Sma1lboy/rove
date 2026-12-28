@@ -91,6 +91,7 @@ func onInput(ev ui.InputEvent) {
 		return
 	}
 	held = ev.Kind == ui.InputPointerDown
+	latSince("input", upMS(), "pointer")
 	at := hit(root.Peek(), ev.X, ev.Y)
 	if dragsWindow(ev, at) {
 		held = false

@@ -1,0 +1,57 @@
+name: rove-mygo
+
+on:
+  push:
+    branches: ["native/react-mygo", "mygo/**"]
+  pull_request:
+    branches: [main, "native/react-mygo"]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "packages/rove-mygo/**"
+      - "packages/rove-web/src/**"
+      - "packages/rove-ui/src/**"
+      - "vendor/mygo"
+      - ".github/workflows/rove-mygo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rove-mygo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Events, focus and selection
+        run: bun run --cwd packages/rove-mygo test
+      - name: Bundle rove-web and open its pages without a window
+        run: bun run --cwd packages/rove-mygo check:headless
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/rove-mygo
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init --depth 1 vendor/mygo
+        working-directory: .
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/rove-mygo/go.mod
+          cache-dependency-path: packages/rove-mygo/go.sum
+      - run: test -z "$(gofmt -l app)" || { gofmt -l app; exit 1; }
+      - run: go vet -unsafeptr=false -tags automation ./app
+      - run: go build -tags mygo_noinspector -o "$RUNNER_TEMP/rove-mygo" ./app

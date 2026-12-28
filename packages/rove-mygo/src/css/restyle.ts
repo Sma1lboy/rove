@@ -79,7 +79,7 @@ hooks.attr = (el, n) => {
       const now = [...el.classSet].map((c) => `.${c}`).filter((c) => relNames.has(c)),
         was = el.rc ?? NO
       el.rc = now.length ? now : NO
-      names = [...now.filter((c) => !was.includes(c)), ...was.filter((c) => !now.includes(c))]
+      names = [...now.filter((c: string) => !was.includes(c)), ...was.filter((c: string) => !now.includes(c))]
     } else names = relNames.has(n) ? [n] : NO
     if (
       n !== "class" &&

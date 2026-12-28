@@ -22,3 +22,5 @@ G.TextDecoder = class {
     }
   }
 }
+
+export {}

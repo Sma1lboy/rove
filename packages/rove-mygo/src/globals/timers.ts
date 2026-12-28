@@ -42,3 +42,5 @@ G.queueMicrotask = (fn: any) =>
   void Promise.resolve()
     .then(fn)
     .catch((e) => console.error(e))
+
+export {}

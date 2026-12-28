@@ -137,3 +137,5 @@ G.location = Object.assign(new G.URL(G.__url || `http://demo/?${G.__query ?? ""}
   assign() {},
   replace() {},
 })
+
+export {}

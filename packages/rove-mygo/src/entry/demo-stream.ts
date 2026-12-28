@@ -20,3 +20,5 @@ G.__stream = (ms: number) => {
   }
   tick()
 }
+
+export {}
