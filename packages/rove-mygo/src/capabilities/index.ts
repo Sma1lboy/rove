@@ -15,6 +15,7 @@ import * as storageDb from "./storage-db.ts"
 import * as terminal from "./terminal.ts"
 import * as textInput from "./text-input.ts"
 import * as visibility from "./visibility.ts"
+import * as webview from "./webview.ts"
 import * as windowState from "./window-state.ts"
 
 const capabilities = [
@@ -36,6 +37,7 @@ const capabilities = [
   animation,
   animationCss,
   terminal,
+  webview,
 ]
 
 for (const capability of capabilities) capability.install()
