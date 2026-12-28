@@ -4,6 +4,7 @@ import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
 import { checkAttachments } from "./attachments.ts"
 import { checkIdle } from "./idle.ts"
+import { checkHistory } from "./history.ts"
 import { checkInput } from "./input.ts"
 import { checkLive } from "./live.ts"
 import { checkPages } from "./pages.ts"
@@ -58,6 +59,7 @@ if (!report.failed)
   await Promise.all([
     wants("pages") && report.guard("pages", () => checkPages(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
+    wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
     report.guard("backend", withBackend),
   ])

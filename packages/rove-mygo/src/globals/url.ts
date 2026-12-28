@@ -79,7 +79,7 @@ G.URL = class U {
         : u.startsWith("/")
           ? `${b.protocol}//${b.host}${u}`
           : /^[?#]/.test(u)
-            ? `${b.protocol}//${b.host}${b.pathname}${u}`
+            ? `${b.protocol}//${b.host}${b.pathname}${u[0] === "#" ? b.search : ""}${u}`
             : `${b.protocol}//${b.host}${b.pathname.replace(/[^/]*$/, "")}${u}`
       m = /^([a-z][\w+.-]*:)(?:\/\/([^/?#]*))?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(abs)!
     }

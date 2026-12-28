@@ -17,8 +17,6 @@ G.navigator = {
   vibrate() {},
 }
 
-G.history = { state: null, length: 1, pushState() {}, replaceState() {}, back() {}, forward() {}, go() {} }
-
 G.structuredClone = (x: any) => JSON.parse(JSON.stringify(x))
 
 G.crypto = {
