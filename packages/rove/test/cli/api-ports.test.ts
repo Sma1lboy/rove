@@ -89,6 +89,21 @@ describe("ports", () => {
     expect(await invokeVerb("ports", ["--task-id", "child"], deps)).toEqual({ taskId: "child", ports: [row] })
   })
 
+  it("a shell that shares its session's checkout lists the server started in it, and so does the session", async () => {
+    const session = taskFixture({ id: "session", worktreePath: "/wt/shared" })
+    const shell = taskFixture({ id: "shell", worktreePath: "/wt/shared" })
+    const socket = { port: 5173, host: "127.0.0.1", pid: 21, command: "vite", cwd: "/wt/shared/web" }
+    const c = new FakeClient({
+      "task.get": () => ({ task: shell }),
+      "task.list": () => ({ tasks: [session, shell] }),
+    })
+    const deps = { client: c, runtime: stubRuntime({ listeningPorts: async () => [socket] }) }
+    const row = { ...socket, url: "http://localhost:5173" }
+    expect(await invokeVerb("ports", ["--task-id", "shell"], deps)).toEqual({ taskId: "shell", ports: [row] })
+    expect(await invokeVerb("ports", ["--task-id", "session"], deps)).toEqual({ taskId: "session", ports: [row] })
+    expect(await invokeVerb("ports", ["--all"], deps)).toEqual({ ports: [{ ...row, taskId: "session" }] })
+  })
+
   it("rejects a missing task even when no listeners exist", async () => {
     const c = new FakeClient({
       "task.get": () => {
