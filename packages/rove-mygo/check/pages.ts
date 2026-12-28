@@ -64,9 +64,9 @@ async function browserRects(browser: Browser, origin: string, name: string, open
   })
   await page.goto(`${origin}/chromium.html?x`)
   await page.addStyleTag({ content: faces })
-  const at = (await until(name, () => page.evaluate(find(open ?? "New session")))) as [number, number]
+  await until(name, () => page.evaluate(find(open ?? "New session")))
   const before = JSON.stringify(await settled(() => page.evaluate(RECTS)))
-  if (open) await page.mouse.click(...at)
+  if (open) await page.mouse.click(...((await page.evaluate(find(open))) as [number, number]))
   const rects = await settled(() => page.evaluate(RECTS), open ? before : "")
   await page.screenshot({ path: resolve(SHOTS, `${name}-chromium.png`) })
   await page.close()
@@ -76,9 +76,9 @@ async function browserRects(browser: Browser, origin: string, name: string, open
 async function ourRects(name: string, open: string | null): Promise<Rect[]> {
   const app = await launch({ ROVE_MYGO_QUERY: "x", ROVE_MYGO_DARK: "1" })
   try {
-    const at = (await until(name, () => app.ev(find(open ?? "New session")))) as [number, number]
+    await until(name, () => app.ev(find(open ?? "New session")))
     const before = JSON.stringify(await settled(() => app.ev(RECTS)))
-    if (open) await app.click(...at)
+    if (open) await app.click(...((await app.ev(find(open))) as [number, number]))
     const rects = await settled(() => app.ev(RECTS), open ? before : "")
     await app.shot(resolve(SHOTS, `${name}-mygo.png`))
     return rects
