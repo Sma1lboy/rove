@@ -16,6 +16,7 @@ var attachments = capability{
 		"file-picture": filePicture,
 	},
 	frame: attachFrame,
+	quit:  dropPasted,
 }
 
 var openFiles = func(o mygo.OpenDialogOptions) ([]string, error) { return mygo.Dialog.Open(o) }
