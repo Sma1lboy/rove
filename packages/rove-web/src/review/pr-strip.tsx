@@ -16,11 +16,10 @@ import { tc } from "../shell/tui-copy.ts"
 import { menu } from "../ui.ts"
 import { PHONE_ACTION_ROW } from "../ui/phone/phone.tsx"
 import { PaneSection } from "../ui/shell/pane.tsx"
-import { TONE } from "../ui/status/tone.ts"
 import { codeHost, hasNoRepo } from "./code-home.ts"
 import { mergePrFlow } from "./merge-pr.tsx"
 import { openChanges } from "./open-changes.ts"
-import { type PrAction, asksForPr, prActions, prWait } from "./pr-strip.ts"
+import { type PrAction, asksForPr, changedFiles, prActions, prWait } from "./pr-strip.ts"
 
 const PR_READ_MS = 30_000
 
@@ -99,15 +98,14 @@ function WaitLine({ task, className }: { task: TaskRow; className: string }) {
   )
 }
 
-function Changed({ task }: { task: TaskRow }) {
-  const changes = task.changes && "added" in task.changes ? task.changes : null
-  if (!changes || changes.added + changes.deleted === 0) return <span className="truncate">{t("files.noChanges")}</span>
+export function Changed({ task }: { task: TaskRow }) {
+  const files = changedFiles(task)
+  if (files === 0) return <span className="truncate">{t("files.noChanges")}</span>
   return (
     <>
       <span className="truncate @max-[9rem]:sr-only">{t("files.changed")}</span>
-      <span className="flex flex-none gap-1.5 font-mono tabular-nums">
-        {changes.added > 0 && <span className={TONE.success}>+{changes.added}</span>}
-        {changes.deleted > 0 && <span className={TONE.attention}>−{changes.deleted}</span>}
+      <span className="flex-none tabular-nums text-muted-foreground">
+        {t(files === 1 ? "files.changedOne" : "files.changedCount", { count: files })}
       </span>
     </>
   )

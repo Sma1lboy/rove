@@ -12,6 +12,10 @@ export interface NoteDraft extends NotePlace {
 
 const MAX_KEPT = 100
 
+export function revealNoteBox(field: Pick<Element, "closest">): void {
+  field.closest("[data-note-box]")?.scrollIntoView({ block: "nearest" })
+}
+
 const texts = new Map<string, string>()
 export const noteDrafts = createStore<readonly NoteDraft[]>([])
 
