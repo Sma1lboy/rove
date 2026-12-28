@@ -36,6 +36,7 @@ func allCapabilities() []capability {
 		selection,
 		clipboard,
 		attachments,
+		webviews,
 		animation,
 		terminals,
 		network,
