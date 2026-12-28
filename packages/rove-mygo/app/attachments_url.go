@@ -39,7 +39,7 @@ func blobURL(arg string) {
 		log.Print("picture: ", e)
 		return
 	}
-	win.Update(func() { loaded[url] = image })
+	onWindow(func() { loaded[url] = image })
 }
 
-func blobGone(url string) { win.Update(func() { delete(loaded, url) }) }
+func blobGone(url string) { onWindow(func() { delete(loaded, url) }) }

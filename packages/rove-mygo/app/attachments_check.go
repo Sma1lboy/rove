@@ -41,7 +41,7 @@ func attachCheck(arg string) {
 	switch q.Do {
 	case "pictures":
 		C.free(unsafe.Pointer(paths))
-		win.Update(func() {
+		onWindow(func() {
 			held := 0
 			for url := range loaded {
 				if strings.HasPrefix(url, "blob:") {
@@ -52,7 +52,7 @@ func attachCheck(arg string) {
 		})
 	case "dialog":
 		defer C.free(unsafe.Pointer(paths))
-		win.Update(func() {
+		onWindow(func() {
 			openFiles = func(o mygo.OpenDialogOptions) ([]string, error) {
 				b, _ := json.Marshal(map[string]any{"multiple": o.Multiple, "filters": o.Filters})
 				log.Print("file dialog asked: ", string(b))
