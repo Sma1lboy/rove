@@ -52,6 +52,8 @@ export type SpacePageMessage =
   /** The page's scripts ran to the end of loading. */
   | { readonly type: "loaded" }
   | { readonly type: "error"; readonly message: string }
+  /** One of the `keys` from `start` was pressed and the page did not take it. */
+  | { readonly type: "key"; readonly chord: string }
   /** Someone is typing in the page: a new version waits until this has been quiet for 3 seconds. */
   | { readonly type: "typing" }
 
@@ -77,6 +79,10 @@ export type SpacePageEvent =
       readonly runs: readonly SpaceRun[]
       readonly jobs: readonly SpaceJobView[]
       readonly theme: SpaceTheme
+      /** The session this page was opened for, by id. */
+      readonly session: string | null
+      /** Rove's own shortcuts that still work while the page has the keyboard. */
+      readonly keys: readonly string[]
     }
   | { readonly type: "changes"; readonly rev: number; readonly changes: readonly SpaceChange[] }
   | { readonly type: "rows"; readonly rev: number; readonly rows: readonly SpaceRow[] }
@@ -99,6 +105,11 @@ export interface SpaceApi {
   /** Resolves once `me`, the data and the sessions are there. */
   readonly ready: Promise<void>
   readonly me: SpaceMe
+  /**
+   * The session this page is shown above, and null when it is opened on its own. It stays the same as long as the page
+   * is open: another session gets a page of its own.
+   */
+  readonly session: { readonly id: string } | null
   readonly data: {
     get(key: string): SpaceRow | undefined
     list(prefix?: string): readonly SpaceRow[]

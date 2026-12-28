@@ -8,10 +8,10 @@ import { t } from "../i18n/index.ts"
 import type { Place } from "../lib/kept/scroll-hold.ts"
 import { useStore } from "../store.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { SPACE_LINE, SPACE_STAGE } from "../ui/pages/spaces.ts"
+import { SPACE_LINE, SPACE_STAGE, SPACE_STAGE_INSET } from "../ui/pages/spaces.ts"
 import { PageEmpty } from "../ui/shell/page-frame.tsx"
 import { RunLine, useRuns } from "./run-line.tsx"
-import { type Loaded, SpaceFrame } from "./space-frame.tsx"
+import { type Loaded, type PageKeys, SpaceFrame } from "./space-frame.tsx"
 import { type LiveSpace, holdSpace } from "./space-live.ts"
 import { type Stage, nextVersion, swapIn } from "./space-stage.ts"
 import { watchTheme } from "./space-theme.ts"
@@ -24,6 +24,9 @@ export interface OpenSpaceProps {
   readonly client: BridgeClient
   readonly info: Pick<SpaceInfo, "space" | "title" | "version" | "good" | "error">
   readonly guest?: boolean
+  readonly session?: string
+  readonly keys?: PageKeys
+  readonly inset?: boolean
   readonly onSession?: (id: string) => void
 }
 
@@ -42,7 +45,16 @@ export function OpenSpace(props: OpenSpaceProps) {
   return live && <Versions {...props} live={live} />
 }
 
-function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { live: LiveSpace }) {
+function Versions({
+  client,
+  info,
+  live,
+  guest,
+  session,
+  keys,
+  inset,
+  onSession,
+}: OpenSpaceProps & { live: LiveSpace }) {
   const failed = useStore(live.failed)
   const [stage, setStage] = useState(NOTHING_SHOWN)
   const [leaving, setLeaving] = useState<number | null>(null)
@@ -131,7 +143,7 @@ function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { l
         </Arrive>
       )}
       {runs.asking && <RunLine key={runs.asking.id} live={live} asking={runs.asking} />}
-      <div className={SPACE_STAGE} data-space={info.space}>
+      <div className={inset ? SPACE_STAGE_INSET : SPACE_STAGE} data-space={info.space}>
         {shown === null && <SectionPending failed={false} className="p-4" onRetry={() => {}} />}
         {frames.map((version) => (
           <SpaceFrame
@@ -140,6 +152,8 @@ function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { l
             live={live}
             title={info.title}
             version={version}
+            session={session}
+            keys={keys}
             seen={version === shown}
             leaving={version === leaving}
             place={place.current}

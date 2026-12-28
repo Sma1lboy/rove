@@ -57,6 +57,17 @@ It talks to Rove through `window.rove`:
 
 The page has no network, and no access to your files, your login or the rest of Rove. Types for `window.rove` are `SpaceApi` in [the mod SDK](MOD-SDK.md).
 
+### One page for each session
+
+A space can be shown [above a chat](SPACES.md#keep-it-above-a-chat). `rove.session` is then `{ id }`, and `null` when the space is opened from the sidebar. Put the id in the key to keep each session's data apart:
+
+```js
+const mine = `s/${rove.session?.id ?? "main"}/`
+rove.data.on(mine, draw)
+```
+
+The id does not change while the page is open. All sessions of a space share its 5 MB.
+
 ### Changes that must not get lost
 
 ```js

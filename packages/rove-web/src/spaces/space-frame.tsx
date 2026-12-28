@@ -1,7 +1,5 @@
-import { spaceErrorOf } from "@sma1lboy/rove-mod-sdk/contract"
 import { useEffect, useRef, useState } from "react"
-import { textOf } from "../artifacts/artifact.ts"
-import { type FileReply, bundlePage, pageSaid } from "../artifacts/page-bundle.ts"
+import { pageSaid } from "../artifacts/page-bundle.ts"
 import { ARTIFACT_PAGE } from "../artifacts/page-view.tsx"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import type { Place } from "../lib/kept/scroll-hold.ts"
@@ -9,6 +7,7 @@ import { SANDBOX_FRAME, tellFrame, useFrameLoad, useFrameMessages, useKeepFocus 
 import { SPACE_FRAME } from "../ui/pages/spaces.ts"
 import { spaceDocument, takePort } from "./channel.ts"
 import { SPACE_PAGE_API } from "./page-api.ts"
+import { pageOf, saidBySpace } from "./page-files.ts"
 import type { AttachedPage, LiveSpace } from "./space-live.ts"
 import { themeNow } from "./space-theme.ts"
 
@@ -16,7 +15,6 @@ const SETTLE_MS = 700
 const LOAD_MS = 8_000
 
 const codeOf = (err: unknown): string | undefined => (err instanceof BridgeRequestError ? err.code : undefined)
-const saidBySpace = (err: unknown): boolean => spaceErrorOf({ data: { code: codeOf(err) } }) !== null
 
 function whenBack(client: BridgeClient, err: unknown, go: () => void): () => void {
   let now = codeOf(err) === "NOT_CONNECTED"
@@ -25,6 +23,11 @@ function whenBack(client: BridgeClient, err: unknown, go: () => void): () => voi
   return () => {
     for (const off of offs) off()
   }
+}
+
+export interface PageKeys {
+  readonly chords: () => readonly string[]
+  readonly press: (chord: string) => void
 }
 
 export interface Loaded {
@@ -40,6 +43,8 @@ export function SpaceFrame(props: {
   seen: boolean
   leaving: boolean
   place?: Place | null
+  session?: string
+  keys?: PageKeys
   onLoaded: (loaded: Loaded) => void
   onUnsupported: (why: "old" | "cut") => void
   onOpen: (target: string) => void
@@ -79,24 +84,14 @@ export function SpaceFrame(props: {
   useEffect(() => {
     let mine = true
     let off = () => {}
-    const read = (path: string) => client.request<FileReply>("space.file", { space: live.space, version, path })
-    read("index.html")
-      .then((index) =>
-        bundlePage(textOf(index.base64), "index.html", (path) =>
-          read(path).catch((err: unknown) => {
-            if (saidBySpace(err)) return null
-            throw err
-          }),
-        ),
-      )
-      .then(
-        (bundle) => mine && setHtml(bundle.html),
-        (err: Error) => {
-          if (!mine) return
-          if (saidBySpace(err)) acts.current.failed(err.message)
-          else off = whenBack(client, err, () => setAttempt((tries) => tries + 1))
-        },
-      )
+    pageOf(client, live.space, version).then(
+      (page) => mine && setHtml(page),
+      (err: Error) => {
+        if (!mine) return
+        if (saidBySpace(err)) acts.current.failed(err.message)
+        else off = whenBack(client, err, () => setAttempt((tries) => tries + 1))
+      },
+    )
     return () => {
       mine = false
       off()
@@ -125,6 +120,11 @@ export function SpaceFrame(props: {
         port,
         {
           theme: themeNow,
+          session: now().session,
+          keys: () => now().keys?.chords() ?? [],
+          key: (chord) => {
+            if (document.activeElement === el && navigator.userActivation?.isActive) now().keys?.press(chord)
+          },
           open: (target) => now().onOpen(target),
           run: (job, params) => now().onRun(job, params),
           typing: () => now().onTyping?.(),
