@@ -113,6 +113,9 @@ func termNew(id int, o termOpts) {
 		OnCopy:   func(s string, _ terminal.CopySource) { t.tell("copied", s) },
 		OpenLink: func(l string) bool { t.tell("link", l); return true },
 		OnPaste: func(d transfer.Data) bool {
+			if t.node != nil && pasteFiles(t.node.id) {
+				return true
+			}
 			if slices.Contains(d.Formats(), transfer.Text) {
 				return false
 			}
