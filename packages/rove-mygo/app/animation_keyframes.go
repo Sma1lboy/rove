@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"math"
 	"time"
 
@@ -95,9 +96,12 @@ func (t track) at(p float64, ease ui.Easing, rest float64) float64 {
 	return from[1] + (rest-from[1])*k
 }
 
-func shown(list []keyframed, now time.Time, reduce bool) (opacity float32, pose s.Transform, more bool) {
-	v := map[string]float64{"o": 1, "x": 0, "y": 0, "xp": 0, "yp": 0, "sc": 1, "sx": 1, "sy": 1, "rot": 0}
-	rest := map[string]float64{"o": 1, "sc": 1, "sx": 1, "sy": 1}
+func shown(list []keyframed, now time.Time, reduce bool, own map[string]float64) (opacity float32, pose s.Transform, more bool) {
+	rest := map[string]float64{"o": 1, "x": 0, "y": 0, "xp": 0, "yp": 0, "sc": 1, "sx": 1, "sy": 1, "rot": 0}
+	for k, x := range own {
+		rest[k] = x
+	}
+	v := maps.Clone(rest)
 	for i := range list {
 		a := &list[i]
 		p, shows, going := a.progress(now)
@@ -112,10 +116,40 @@ func shown(list []keyframed, now time.Time, reduce bool) (opacity float32, pose 
 			v[name] = t.at(p, a.ease, rest[name])
 		}
 	}
-	n := func(k string) float32 { return float32(v[k]) }
-	scale := func(k string) float32 { return float32(max(v["sc"]*v[k], 1e-4)) }
-	pose = s.Transform{X: n("x"), Y: n("y"), XPercent: n("xp"), YPercent: n("yp"), ScaleX: scale("sx"), ScaleY: scale("sy"), Rotate: n("rot")}
-	return n("o"), pose, more
+	by := func(k string) float32 { return float32(v[k] - rest[k]) }
+	times := func(k string) float64 {
+		if rest[k] == 0 {
+			return 1
+		}
+		return v[k] / rest[k]
+	}
+	scale := func(k string) float32 { return float32(max(times("sc")*times(k), 1e-4)) }
+	pose = s.Transform{X: by("x"), Y: by("y"), XPercent: by("xp"), YPercent: by("yp"), ScaleX: scale("sx"), ScaleY: scale("sy"), Rotate: by("rot")}
+	return float32(times("o")), pose, more
+}
+
+func (n *node) own() map[string]float64 {
+	own := map[string]float64{}
+	number := func(from, to string) {
+		if x, ok := n.raw[from].(float64); ok {
+			own[to] = x
+		}
+	}
+	number("op", "o")
+	number("sc", "sc")
+	number("sy", "sy")
+	number("rot", "rot")
+	if t, ok := n.raw["tr"].([]any); ok && len(t) == 4 {
+		for i, k := range []string{"x", "y", "xp", "yp"} {
+			own[k], _ = t[i].(float64)
+		}
+	}
+	if n.op != nil {
+		if x := n.op.Peek(); x >= 0 {
+			own["o"] = float64(x)
+		}
+	}
+	return own
 }
 
 func (n *node) animate(list []any) {
@@ -171,7 +205,7 @@ func tick(now time.Time) bool {
 			delete(playing, id)
 			continue
 		}
-		opacity, pose, more := shown(p.list, now, reduce)
+		opacity, pose, more := shown(p.list, now, reduce, nodeOwn(id))
 		p.opacity.Set(opacity)
 		p.pose.Set(pose)
 		if !more {
@@ -188,6 +222,13 @@ func motionFrame() {
 		toldReduce = reduce
 		send(map[string]any{"t": "motion", "reduce": reduce})
 	}
+}
+
+func nodeOwn(id int) map[string]float64 {
+	if n := nodes[id]; n != nil {
+		return n.own()
+	}
+	return nil
 }
 
 func dropPlayer(id int) {

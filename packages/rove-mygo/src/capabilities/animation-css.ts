@@ -210,7 +210,8 @@ export function install() {
     resized()
   })
   S.anim = (el: any) => {
-    if (!el.pseudo) asked.add(el)
+    if (el.pseudo) return
+    if (running.has(el) || sent.has(el) || (el.C && get(el.C, "animation") !== undefined)) asked.add(el)
   }
   S.beforeSend = () => {
     for (const el of running.keys()) if (hidden(el)) asked.add(el)

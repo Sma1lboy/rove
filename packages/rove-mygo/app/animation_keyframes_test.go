@@ -14,7 +14,7 @@ func TestKeyframesFollowDelayFillAndCount(t *testing.T) {
 	a := keyframed{start: now, duration: 100, delay: 50, count: 1, ease: ui.Linear, direction: "normal", fill: "none",
 		tracks: map[string]track{"o": {{0, 0}}, "y": {{1, 8}}}}
 	at := func(ms int) (float32, float32, bool) {
-		o, pose, more := shown([]keyframed{a}, after(ms), false)
+		o, pose, more := shown([]keyframed{a}, after(ms), false, nil)
 		return o, pose.Y, more
 	}
 	for _, c := range []struct {
@@ -69,5 +69,35 @@ func TestKeyframedNodePaintsThenRests(t *testing.T) {
 	tester.Frame()
 	if done := shade(); half < 90 || half > 170 || done != 255 || len(playing) != 0 {
 		t.Fatal(half, done, playing)
+	}
+	n.animate(nil)
+	tester.Frame()
+	tester.Frame()
+	if ticker.Running() || shade() != 0 {
+		t.Fatal("still moving, or not the element's own", ticker.Running(), shade())
+	}
+	n.el.Style(s.Opacity(0.5))
+	tester.Frame()
+	if own := shade(); own < 90 || own > 170 {
+		t.Fatal("the element's own opacity is lost", own)
+	}
+}
+
+func TestKeyframesReplaceTheElementsOwnValuesAndHandThemBack(t *testing.T) {
+	now := time.Now()
+	a := keyframed{start: now, duration: 100, count: 1, ease: ui.Linear, direction: "normal", fill: "none",
+		tracks: map[string]track{"o": {{0.5, 1}}, "y": {{0.5, 6}}, "sc": {{0.5, 1}}}}
+	own := map[string]float64{"o": 0.5, "y": -10, "sc": 2}
+	at := func(ms int) (float32, float32, float32) {
+		o, pose, _ := shown([]keyframed{a}, now.Add(time.Duration(ms)*time.Millisecond), false, own)
+		return 0.5 * o, -10 + pose.Y, 2 * pose.ScaleX
+	}
+	for _, c := range []struct {
+		ms          int
+		o, y, scale float32
+	}{{0, 0.5, -10, 2}, {50, 1, 6, 1}, {100, 0.5, -10, 2}} {
+		if o, y, scale := at(c.ms); o != c.o || y != c.y || scale != c.scale {
+			t.Fatal(c, o, y, scale)
+		}
 	}
 }
