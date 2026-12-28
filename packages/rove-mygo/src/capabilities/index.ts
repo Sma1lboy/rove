@@ -3,6 +3,7 @@ import * as animation from "./animation.ts"
 import * as attachments from "./attachments.ts"
 import * as clipboard from "./clipboard.ts"
 import * as focus from "./focus.ts"
+import * as history from "./history.ts"
 import * as keyboard from "./keyboard.ts"
 import * as layout from "./layout.ts"
 import * as pointer from "./pointer.ts"
@@ -16,6 +17,7 @@ const capabilities = [
   layout,
   windowState,
   visibility,
+  history,
   pointer,
   keyboard,
   textInput,
