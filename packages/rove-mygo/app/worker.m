@@ -130,11 +130,29 @@ static void def(const char* name, JSObjectCallAsFunctionCallback fn) {
 }
 static bool stopping(JSContextRef c, void* w) { return atomic_load(&((worker*)w)->stop); }
 
+// A machine is gone when its objects are finalized: the count the check reads.
+static atomic_int machines;
+static void gone(JSObjectRef o) {
+  fprintf(stderr, "rove-worker: machine freed, %d left\n", atomic_fetch_sub(&machines, 1) - 1);
+}
+static void mark(JSContextRef c) {
+  JSClassDefinition d = kJSClassDefinitionEmpty;
+  d.finalize = gone;
+  JSClassRef kind = JSClassCreate(&d);
+  JSStringRef n = JSStringCreateWithUTF8CString("__machine");
+  atomic_fetch_add(&machines, 1);
+  JSObjectSetProperty(c, JSContextGetGlobalObject(c), n, JSObjectMake(c, kind, NULL),
+                      kJSPropertyAttributeReadOnly | kJSPropertyAttributeDontDelete, NULL);
+  JSStringRelease(n);
+  JSClassRelease(kind);
+}
+
 static void* body(void* arg) {
   worker* w = arg;
   me = w;
   pthread_setname_np("rove-worker");
   w->ctx = JSGlobalContextCreate(NULL);
+  mark(w->ctx);
   timeLimit limit = (timeLimit)dlsym(RTLD_DEFAULT, "JSContextGroupSetExecutionTimeLimit");
   if (limit) limit(JSContextGetGroup(w->ctx), 0.2, stopping, w);
   def("__post", say);
@@ -195,7 +213,7 @@ void wkPost(int id, const char* json) {
   worker* w = find(id);
   if (!w) return;
   // Owned by the block, which the run loop releases even if it never runs it.
-  NSData* copy = [NSData dataWithBytes:json length:strlen(json) + 1];
+  NSData* copy = [[NSData alloc] initWithBytes:json length:strlen(json) + 1];
   CFRunLoopPerformBlock(w->loop, kCFRunLoopCommonModes, ^{
     run("__message", copy.bytes);
   });
