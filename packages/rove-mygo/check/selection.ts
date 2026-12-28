@@ -1,7 +1,8 @@
-import { chromium, type Page } from "playwright-core"
+import { readdirSync, writeFileSync } from "node:fs"
+import { type Page, chromium } from "playwright-core"
 import { type App, atMost, launch, sleep, until } from "./app.ts"
 import { type Backend, PLAIN_CHAT } from "./backend.ts"
-import { row } from "./probe.ts"
+import { find, row } from "./probe.ts"
 import type { Report } from "./report.ts"
 
 const THREAD = `document.querySelector('[data-tp-part="transcript-thread"]')`
@@ -106,10 +107,17 @@ export async function checkSelection(report: Report, backend: Backend) {
       await until("the reply", () => app.ev(WHOLE))
       await sleep(3500)
     }
-    await openChat((x, y) => page.mouse.click(x, y), (script) => page.evaluate(script))
+    await openChat(
+      (x, y) => page.mouse.click(x, y),
+      (script) => page.evaluate(script),
+    )
     await until("the reply in Chromium", () => page.evaluate(WHOLE))
     await copies(report, app, page)
     await streamed(report, app, page)
+    const sides = [ourHands(app), browserHands(page)] as const
+    await clicks(report, ...sides)
+    await draggedUp(report, ...sides)
+    await documentPage(report, backend, ...sides)
   } finally {
     await app.close()
     await atMost(5000, browser.close())
@@ -126,7 +134,11 @@ async function copies(report: Report, app: App, page: Page) {
     const read = await app.ev("getSelection().toString()")
     const ours = await ourCopy(app)
     const [a, b] = [await shape(theirs.html), await shape(ours.html)]
-    report.add(`selection: ${name}, copied text`, ours.text === theirs.text && read === theirs.text, diff(theirs.text, ours.text, read))
+    report.add(
+      `selection: ${name}, copied text`,
+      ours.text === theirs.text && read === theirs.text,
+      diff(theirs.text, ours.text, read),
+    )
     report.add(`selection: ${name}, copied HTML`, a === b, diff(a, b))
   }
 }
@@ -152,7 +164,9 @@ async function streamed(report: Report, app: App, page: Page) {
     theirs: {
       ev: (script: string) => page.evaluate(script) as Promise<any>,
       send: async (text: string) => {
-        await page.mouse.click(...((await until("the text box in Chromium", () => page.evaluate(BOX))) as [number, number]))
+        await page.mouse.click(
+          ...((await until("the text box in Chromium", () => page.evaluate(BOX))) as [number, number]),
+        )
         await page.keyboard.type(text)
         await page.keyboard.press("Enter")
       },
@@ -174,7 +188,9 @@ async function streamed(report: Report, app: App, page: Page) {
       await until("the code block being written", () =>
         side.ev(`${THREAD}.textContent.length > ${length} + 60 && !!(${GROWING})`),
       ).catch(async (error) => {
-        const tail = await side.ev(`JSON.stringify([${THREAD}.textContent.length - ${length}, ${THREAD}.textContent.slice(-200)])`)
+        const tail = await side.ev(
+          `JSON.stringify([${THREAD}.textContent.length - ${length}, ${THREAD}.textContent.slice(-200)])`,
+        )
         throw new Error(`${error.message} (${who}: ${tail})`)
       })
       await side.ev(`(() => {
@@ -203,4 +219,236 @@ async function streamed(report: Report, app: App, page: Page) {
     }
     report.add(`selection: ${name}, as the reply goes on`, seen[0] === seen[1], diff(seen[0]!, seen[1]!))
   }
+}
+
+interface Hands {
+  ev(script: string): Promise<any>
+  click(x: number, y: number, times?: number): Promise<unknown>
+  down(x: number, y: number): Promise<unknown>
+  move(x: number, y: number): Promise<unknown>
+  up(x: number, y: number): Promise<unknown>
+  type(text: string): Promise<unknown>
+  press(key: string): Promise<unknown>
+}
+
+const ourHands = (app: App): Hands => ({
+  ev: app.ev,
+  click: (x, y, clicks = 1) => app.input({ type: "click", x, y, clicks }),
+  down: (x, y) => app.input({ type: "pointerDown", x, y }),
+  move: (x, y) => app.input({ type: "pointerMove", x, y }),
+  up: (x, y) => app.input({ type: "pointerUp", x, y }),
+  type: (text) => app.input({ type: "text", text }),
+  press: (key) => app.press(key),
+})
+
+const browserHands = (page: Page): Hands => ({
+  ev: (script) => page.evaluate(script),
+  click: (x, y, clickCount = 1) => page.mouse.click(x, y, { clickCount }),
+  down: async (x, y) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+  },
+  move: (x, y) => page.mouse.move(x, y),
+  up: () => page.mouse.up(),
+  type: (text) => page.keyboard.type(text),
+  press: (key) => page.keyboard.press(key === "Cmd+Enter" ? "Meta+Enter" : key),
+})
+
+const centre = (element: string) => `(() => {
+  const r = (${element})?.getBoundingClientRect()
+  return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null
+})()`
+const clickOn = async (side: Hands, what: string, script: string) => {
+  await side.click(...((await until(what, () => side.ev(script))) as [number, number]))
+  await sleep(1200)
+}
+
+// The paragraph of the last reply, and where the middle of "path" is drawn in it.
+const PARAGRAPH = `[...${THREAD}.querySelectorAll("p")].filter((el) => el.textContent.startsWith("I traced")).at(-1)`
+const WORD = `(() => {
+  const p = ${PARAGRAPH}
+  p.scrollIntoView({ block: "center" })
+  const texts = [], walk = (node) => (node.nodeType === 3 ? texts.push(node) : [...node.childNodes].forEach(walk))
+  walk(p)
+  const node = texts.find((t) => t.textContent.includes("path")), at = node.textContent.indexOf("path")
+  const range = document.createRange()
+  range.setStart(node, at)
+  range.setEnd(node, at + 4)
+  const r = range.getBoundingClientRect()
+  return [r.left + r.width / 2, r.top + r.height / 2]
+})()`
+// Each highlighted line: the middle of its height, its left and its right, from the paragraph's corner.
+const LINES = `(() => {
+  const p = ${PARAGRAPH}.getBoundingClientRect(), lines = []
+  for (const r of getSelection().rangeCount ? getSelection().getRangeAt(0).getClientRects() : []) {
+    if (!r.width) continue
+    const y = r.top + r.height / 2 - p.top
+    const line = lines.find((l) => Math.abs(l[0] - y) < 8)
+    if (line) [line[1], line[2]] = [Math.min(line[1], r.left - p.left), Math.max(line[2], r.right - p.left)]
+    else lines.push([y, r.left - p.left, r.right - p.left])
+  }
+  return lines
+})()`
+const QUOTE_AT = `(() => {
+  const button = document.querySelector("[data-quote-selection]"), p = ${PARAGRAPH}.getBoundingClientRect()
+  const r = button?.dataset.open === "true" && button.getBoundingClientRect()
+  return r ? [r.left - p.left, r.top - p.top] : null
+})()`
+
+const within = (a: number[], b: number[], by: number) =>
+  a.length === b.length && a.every((x, i) => Math.abs(x - b[i]!) <= by)
+
+async function clicks(report: Report, ours: Hands, theirs: Hands) {
+  const seen = []
+  for (const side of [theirs, ours]) {
+    await openChat(side.click, side.ev)
+    const [x, y] = (await side.ev(WORD)) as [number, number]
+    await sleep(500)
+    const picked: Record<string, any> = {}
+    for (const times of [2, 3]) {
+      await side.click(x, 5)
+      for (let i = 1; i <= times; i++) await side.click(x, y, i)
+      await sleep(800)
+      picked[times] = (await side.ev("getSelection().toString()")).trim()
+      picked[`lines ${times}`] = await side.ev(LINES)
+      picked[`button ${times}`] = await until("the quote button", () => side.ev(QUOTE_AT), 5000)
+      await sleep(600)
+    }
+    seen.push(picked)
+  }
+  const [a, b] = seen as [Record<string, any>, Record<string, any>]
+  for (const [times, name] of [
+    [2, "a double click"],
+    [3, "a triple click"],
+  ] as const) {
+    report.add(`selection: ${name} selects`, a[times] === b[times], diff(a[times], b[times]))
+    const [x, y] = [a[`lines ${times}`], b[`lines ${times}`]] as number[][][]
+    // Where a line wraps, Chromium also highlights the space it wrapped at; MyGo stops at the word.
+    const same =
+      x!.length === y!.length &&
+      x!.every((line, i) => {
+        const [mid, left, right] = y![i]!
+        const space = i < x!.length - 1 ? 6 : 3
+        return within(line.slice(0, 2), [mid!, left!], 3) && right! <= line[2]! + 3 && right! >= line[2]! - space
+      })
+    report.add(`selection: ${name}, the highlighted lines`, same, `${JSON.stringify(x)} is ${JSON.stringify(y)}`)
+    const [p, q] = [a[`button ${times}`], b[`button ${times}`]] as number[][]
+    report.add(`selection: ${name}, the quote button`, within(p!, q!, 3), `${p} is ${q}`)
+  }
+}
+
+const LOADED = `Number(${THREAD}.textContent.match(/\\[M(\\d+)\\]/)?.[1])`
+
+// Held above the list's top, a drag scrolls up and into messages loaded on the way.
+async function draggedUp(report: Report, ours: Hands, theirs: Hands) {
+  const seen = []
+  for (const side of [theirs, ours]) {
+    await clickOn(side, "the long chat's row", row("Yuzu"))
+    const [top, first] = (await side.ev(`(() => {
+      const thread = ${THREAD}
+      thread.scrollTop = 600
+      return [thread.getBoundingClientRect().top, ${LOADED}]
+    })()`)) as [number, number]
+    await sleep(1000)
+    const [x, y] = (await side.ev(`(() => {
+      const t = ${THREAD}.getBoundingClientRect()
+      const r = [...${THREAD}.querySelectorAll("p")].filter((el) => el.textContent.startsWith("This"))
+        .map((el) => el.getBoundingClientRect()).find((r) => r.top > t.top + 150 && r.bottom < t.bottom - 250)
+      return [r.left + 200, r.top + r.height / 2]
+    })()`)) as [number, number]
+    await side.down(x, y)
+    for (const to of [y - 50, top + 40, top - 30]) await side.move(x, to)
+    await until("older messages", async () => (await side.ev(LOADED)) < first, 15_000)
+    for (let i = 0; i < 4; i++) {
+      await sleep(300)
+      await side.move(x + (i % 2), top - 30)
+    }
+    await side.up(x, top - 30)
+    await sleep(500)
+    seen.push(
+      (await side.ev(`(() => {
+        const text = getSelection().toString()
+        return JSON.stringify({ reachedOlder: Number(text.match(/\\[M(\\d+)\\]/)?.[1]) < ${first} + 40, long: text.length > 800 })
+      })()`)) as string,
+    )
+  }
+  report.add(
+    "selection: dragged up into older messages",
+    seen[0] === seen[1] && seen[0]!.includes("true"),
+    diff(seen[0]!, seen[1]!),
+  )
+}
+
+const NOTE =
+  "# Refund notes\n\nThe handler reads the clock **twice**.\n\n- pass now down\n- keep the comparison strict\n"
+const ITEMS = `[...document.querySelectorAll("[data-doc-text] li")]`
+const SCREEN = "globalThis.__terminal?.snapshot() ?? ''"
+const label = (name: string) => centre(`document.querySelector('[aria-label="${name}"]')`)
+
+async function documentPage(report: Report, backend: Backend, ours: Hands, theirs: Hands) {
+  const openFiles = async (side: Hands) => {
+    await clickOn(side, "the session's row", row("Tidy the README"))
+    await clickOn(side, "Files", label("Files"))
+  }
+  await openFiles(theirs)
+  if (!(await theirs.ev(find("notes.md")))) {
+    await clickOn(theirs, "New document", label("New document"))
+    await theirs.type("notes")
+    await theirs.press("Enter")
+    await sleep(1500)
+  }
+  const file = await until("the document's file", () =>
+    readdirSync(backend.root, { recursive: true }).find((path) => String(path).endsWith("/notes.md")),
+  )
+  writeFileSync(`${backend.root}/${file}`, NOTE)
+  const seen = []
+  for (const side of [theirs, ours]) {
+    // A document just made opens in the editor; after a reload it is read, which is what is quoted from.
+    if (side === theirs)
+      await side.ev(`setTimeout(() => (localStorage.removeItem("rove.web.docEditing"), location.reload()))`)
+    if (side === theirs) await sleep(2000)
+    await openFiles(side)
+    await clickOn(side, "the document", find("notes.md"))
+    const drag = async () => {
+      const [x, y, u, v] = (await until("the list", () =>
+        side.ev(`(() => {
+          const [a, b] = ${ITEMS}.map((li) => li.getBoundingClientRect())
+          return b?.width ? [a.left + 1, a.top + a.height / 2, b.left + 240, b.top + b.height / 2] : null
+        })()`),
+      )) as number[]
+      await side.down(x!, y!)
+      await side.move(u!, v!)
+      await side.up(u!, v!)
+      await sleep(800)
+      return (await side.ev("getSelection().toString()")) as string
+    }
+    const text = await drag()
+    await clickOn(side, "the note button", centre(`document.querySelector("[data-note-selection]")`))
+    await side.type("needs a test")
+    await side.press("Cmd+Enter")
+    await sleep(800)
+    const note = (await side.ev(
+      `JSON.stringify(Object.values(JSON.parse(localStorage.getItem("rove.web.docNotes") ?? "{}")).flat().map((n) => [n.text, n.from, n.to, n.body]))`,
+    )) as string
+    await drag()
+    await clickOn(side, "the quote button", centre(`document.querySelector("[data-quote-selection]")`))
+    seen.push({ text, note })
+  }
+  const [a, b] = seen as [{ text: string; note: string }, { text: string; note: string }]
+  report.add("selection: in a document, text", a.text === b.text, diff(a.text, b.text))
+  report.add(
+    "selection: in a document, a note",
+    a.note === b.note && b.note.includes("needs a test"),
+    diff(a.note, b.note),
+  )
+  // Both quotes reach the one terminal of the session.
+  const quoted = await until(
+    "both quotes in the terminal",
+    async () => ((await ours.ev(SCREEN)) as string).split("notes.md:5-6").length > 2,
+    10_000,
+  ).then(
+    () => true,
+    () => false,
+  )
+  report.add("selection: in a document, quoted into the session", quoted, quoted ? "" : await ours.ev(SCREEN))
 }
