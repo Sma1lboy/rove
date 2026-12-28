@@ -50,6 +50,7 @@ export type QuotaResumeOutcome =
   | { readonly taskId: string; readonly status: "declined"; readonly reason: string }
 
 export function exhaustedResetAtMs(usage: EngineQuotaUsage, nowMs: number): number | null {
+  if (usage.via && usage.accounts?.some((a) => a.unread)) return null
   const candidates = usage.windows
     .filter((w) => w.percent >= 100 && w.resetsAt != null && w.resetsAt > nowMs)
     .map((w) => w.resetsAt as number)
