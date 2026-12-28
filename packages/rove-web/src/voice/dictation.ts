@@ -126,7 +126,7 @@ function watchHandoffs(client: BridgeClient): void {
     }
     if (failed.text && tabId) {
       const text = [prefix, failed.text].filter(Boolean).join(" ")
-      if (failed.code === "QUESTION_CHANGED") return backToBox(taskId, tabId, text)
+      if (failed.code === "QUESTION_CHANGED") return backToBox({ client }, taskId, tabId, text)
       if (failed.code === "UNCONFIRMED")
         return void leaveUnsent(taskId, tabId, {
           text,

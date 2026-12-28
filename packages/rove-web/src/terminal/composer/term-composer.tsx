@@ -9,6 +9,7 @@ import { AskStack } from "../../inbox/gate-asks.tsx"
 import { overlayOpen, plainEscape, registerChatInterrupt } from "../../keys/esc-interrupt.ts"
 import { useRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
+import { openingWords } from "../../new-session/opening-session.ts"
 import { askForPush } from "../../relay/web-push.ts"
 import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
@@ -55,7 +56,7 @@ import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { useLeadFocus } from "./lead-focus.ts"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
 import { QuestionMovedNotice } from "./question-moved-notice.tsx"
-import { stopTurn, useStopping } from "./stop-turn.ts"
+import { lastSent, stopTurn, useStopping } from "./stop-turn.ts"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -92,11 +93,10 @@ export function TermComposer({
   const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)
   const [busy, setBusy] = useState(false)
   const stopping = useStopping(taskId, tabId)
-  const sent = useRef("")
   const acted = useRef(false)
   const stop = () => {
     acted.current = true
-    void stopTurn(model, taskId, tabId, sent.current)
+    void stopTurn(model, taskId, tabId, lastSent.get(key) ?? openingWords.get()[taskId] ?? "")
   }
   const turn = task?.tabStatus?.[tabId]?.kind
   const bot = chatsAsBot(task)
@@ -131,8 +131,8 @@ export function TermComposer({
   const activeComposer = useStore(focusedComposer)
   const { typing, setTyping, typingEndsAfterSend } = useComposerTyping()
   const [rescued, setRescued] = useState(false)
-  if (!rescued && stranded && text.trim() !== "") setRescued(true)
-  if (rescued && text === "" && activeComposer !== key) setRescued(false)
+  if (!rescued && stranded && !empty) setRescued(true)
+  if (rescued && empty && activeComposer !== key) setRescued(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
   const pendingCaret = useRef<{ readonly at: number; readonly focus: boolean } | null>(null)
@@ -150,8 +150,8 @@ export function TermComposer({
     [key],
   )
   useEffect(() => {
-    if (text === "") dropFailed(key)
-  }, [text, key])
+    if (empty) dropFailed(key)
+  }, [empty, key])
   const picker = useChatPicker({
     model,
     task,
@@ -252,7 +252,7 @@ export function TermComposer({
         return chat
       }
       if (!chat) wipe()
-      sent.current = res.queued ? sent.current : prompt
+      if (!res.queued) lastSent.set(key, prompt)
       typingEndsAfterSend()
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
@@ -275,7 +275,7 @@ export function TermComposer({
     const aside = item.waits === "aside"
     if (aside) backInComposer(model, taskId, tabId, [item])
     else if (item.followUp ? await cancelFollowUp(model, taskId, tabId, item.followUp) : await queue.cancel(item.id))
-      putBack(taskId, tabId, item.text, item.ask)
+      putBack(model, taskId, tabId, item.text, item.ask)
     else return
     flushSync(() => setRescued(true))
     field.current?.focus()
@@ -342,7 +342,13 @@ export function TermComposer({
       busy={busy && !chat}
       attached={
         attachments.length > 0 && (
-          <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={files.retry} returnFocus={field} />
+          <AttachmentThumbs
+            attachments={attachments}
+            onRemove={remove}
+            onRetry={files.retry}
+            onOpen={files.open}
+            returnFocus={field}
+          />
         )
       }
       attach={

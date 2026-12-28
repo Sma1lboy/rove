@@ -2,9 +2,9 @@ import { useCallback, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { type StartFailure, startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { UploadFailure } from "../transcript/uploads/errors.ts"
+import { backToComposer } from "../transcript/uploads/refs.ts"
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
@@ -169,8 +169,9 @@ export function useLeaveOnOpen(
         if (typed.current === null) throw err
         const failed = startFailureOf(err) && err instanceof BridgeRequestError ? err.detail?.taskId : undefined
         if (typeof failed === "string") {
-          const draft = draftKey(failed, failedTab(err as BridgeRequestError))
-          setDraft(draft, [getDraft(draft).trimEnd(), withFiles.current].filter(Boolean).join("\n"))
+          backToComposer(model, failed, failedTab(err as BridgeRequestError), [{ text: withFiles.current }], {
+            after: true,
+          })
           void model.refreshTabsNow(failed)
           return
         }

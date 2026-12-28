@@ -1,3 +1,4 @@
+import { BridgeRequestError } from "../../bridge.ts"
 import type { AppModel } from "../../model.ts"
 import { type Store, createStore } from "../../store.ts"
 import { draftHeld, onDraftHeld } from "../../terminal/composer/term-drafts.ts"
@@ -187,12 +188,19 @@ export function clearAllBoxes(): void {
 if (typeof window !== "undefined" && typeof window.addEventListener === "function")
   window.addEventListener("rove:attachments-cleared", clearAllBoxes)
 
-export function restoreInto(model: AppModel, { list, update }: Box, files: readonly StoredFile[], task?: string): void {
+export function restoreInto(
+  model: Pick<AppModel, "client">,
+  { list, update }: Box,
+  files: readonly StoredFile[],
+  task?: string,
+  first = false,
+): void {
   const fresh = files
+    .filter((file, i) => files.findIndex((one) => one.path === file.path) === i)
     .filter((file) => !list.get().some((a) => a.path === file.path))
-    .map((file) => ({ id: nextAttachmentId(), size: undefined, mime: "", ...file }))
+    .map((file) => ({ id: nextAttachmentId(), size: undefined, mime: "", sentFrom: task, ...file }))
   if (fresh.length === 0) return
-  update((now) => [...now, ...fresh])
+  update((now) => (first ? [...fresh, ...now] : [...now, ...fresh]))
   for (const { id, path, name, kind } of fresh) {
     if (kind !== "image") continue
     const read = attachmentRead(path, task)
@@ -202,6 +210,9 @@ export function restoreInto(model: AppModel, { list, update }: Box, files: reado
         thumbOf(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type: "image/*" })),
       )
       .then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
-      .catch(() => {})
+      .catch((err) => {
+        if (err instanceof BridgeRequestError && err.code === "NOT_FOUND")
+          update((now) => now.map((a) => (a.id === id ? { ...a, gone: true } : a)))
+      })
   }
 }

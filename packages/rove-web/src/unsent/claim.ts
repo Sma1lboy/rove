@@ -5,7 +5,6 @@ import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { claimSpaceWrites } from "../spaces/kept-writes.ts"
-import { getDraft } from "../terminal/composer/term-drafts.ts"
 import {
   type KeptChat,
   adopt,
@@ -19,6 +18,7 @@ import {
   unanswered,
 } from "../transcript/outbox-store.ts"
 import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts"
+import { inComposer } from "../transcript/uploads/refs.ts"
 import { botGroupFocus, toast } from "../ui.ts"
 import { type PageRecord, type Send, dropSend, logged, recordSend, sends } from "./log.ts"
 import { KEEP_MS, claimPages, holdPage } from "./pages.ts"
@@ -30,10 +30,7 @@ const TOLD = new Set<string | number>()
 export const wordsOf = (send: Send): string => String(send.args.prompt ?? send.args.text ?? "")
 const fresh = (at: number): boolean => Date.now() - at <= KEEP_MS
 
-const typedAgain = (send: Send): boolean => {
-  const typed = send.box ? getDraft(send.box) : ""
-  return typed.includes(wordsOf(send).trim())
-}
+const typedAgain = (send: Send): boolean => send.box !== undefined && inComposer(send.box, wordsOf(send))
 
 function take({ chat, sends: list }: PageRecord<KeptChat>): void {
   if (chat) adopt(chat, fresh)

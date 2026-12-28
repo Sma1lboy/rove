@@ -180,7 +180,7 @@ describe("chat composer focus and toast placement", () => {
       root?.render(<TermComposer model={model} taskId="T-PICTURE" tabId="tab-1" inPackage={{}} chat lead />),
     )
 
-    const removeBtn = container.querySelector<HTMLButtonElement>('[data-field="attachments"] button')
+    const removeBtn = container.querySelector<HTMLButtonElement>('[data-field="attachments"] button[aria-label^="Remove"]')
     const composer = container.querySelector<HTMLTextAreaElement>('[data-tp-part="composer-input"]')
     if (!removeBtn || !composer) throw new Error("missing attachment remove button or composer")
 

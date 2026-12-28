@@ -4,10 +4,10 @@ import { useSelector } from "../../store.ts"
 import { headlessLive, liveKey } from "../../transcript/headless-live.ts"
 import { stops } from "../../transcript/outbox-store.ts"
 import { hasLiveScreen, screenFacts } from "../../transcript/screen-chat.ts"
+import { backToComposer, splitRefs } from "../../transcript/uploads/refs.ts"
 import { toast } from "../../ui.ts"
 import { streamKey } from "../term-contract.ts"
 import { choosingWords } from "./ime.ts"
-import { draftKey, getDraft, setDraft } from "./term-drafts.ts"
 
 const ESC = "\x1b"
 export const ANSWER_MS = 5_000
@@ -55,6 +55,16 @@ export async function reclaimStopped(
 }
 
 const squash = (words: string) => words.replace(/\s+/g, "")
+const ENGINE_IMAGE = /\[Image #\d+\]/g
+
+export const lastSent = new Map<string, string>()
+
+function sameWords(left: string, sent: string): boolean {
+  if (squash(left) === squash(sent)) return true
+  return (
+    left.search(ENGINE_IMAGE) >= 0 && squash(left.replace(ENGINE_IMAGE, "")) === squash(splitRefs({ text: sent }).text)
+  )
+}
 
 export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: string, wait = pause): Promise<void> {
   const at = liveKey(taskId, tabId)
@@ -81,10 +91,7 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
   return stop.then(async () => {
     if (left === null) return
     while (choosingWords()) await wait(STEP_MS)
-    const back = squash(left) === squash(sent) ? sent : left
-    const box = draftKey(taskId, tabId)
-    const typed = getDraft(box)
-    setDraft(box, typed.trim() ? `${back}\n${typed}` : back)
+    backToComposer(model, taskId, tabId, [{ text: sameWords(left, sent) ? sent : left }])
   })
 }
 
