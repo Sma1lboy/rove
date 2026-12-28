@@ -91,7 +91,7 @@ export interface EngineRegistryEntry {
   readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
-  readonly listModels?: () => Promise<readonly EngineModel[]>
+  readonly listModels?: (again?: boolean) => Promise<readonly EngineModel[]>
   readonly modelArgv?: (base: readonly string[], model: string) => readonly string[]
   readonly defaultModel?: string
   readonly ownPinArg?: RegExp

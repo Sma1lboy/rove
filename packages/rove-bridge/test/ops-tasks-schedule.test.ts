@@ -26,7 +26,7 @@ describe("Later records a pending start: nothing is created until its time", () 
       { repo: "/w/app", engine: "claude", scheduleAt: at, schedulePrompt: "fix it" },
       { "pendingStart.add": { id: "P1" } },
     )
-    expect(calls.filter((c) => !("verb" in c && c.verb === "engine-list"))).toEqual([
+    expect(calls).toEqual([
       {
         rpc: "pendingStart.add",
         payload: {

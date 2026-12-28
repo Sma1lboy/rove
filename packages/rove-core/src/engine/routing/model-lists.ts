@@ -69,10 +69,12 @@ async function cachedModelList(
   bin: string,
   args: readonly string[],
   parse: (stdout: string) => readonly EngineModel[],
+  again = false,
 ): Promise<readonly EngineModel[]> {
   const command = `${bin} ${args.join(" ")}`
   const key = `${command} ${binaryKey(bin)}`
-  const hit = readCache(key)
+  const kept = readCache(key)
+  const hit = again && kept && ("timedOut" in kept || kept.models.length === 0) ? null : kept
   if (hit && "timedOut" in hit) throw new ListTimedOut(`${command}: timed out earlier`)
   if (hit) return hit.models
   const pending =
@@ -122,9 +124,9 @@ export function parseCodexModelCatalog(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listCodexModels(): Promise<readonly EngineModel[]> {
+export async function listCodexModels(again?: boolean): Promise<readonly EngineModel[]> {
   try {
-    return await cachedModelList("codex", ["debug", "models"], parseCodexModelCatalog)
+    return await cachedModelList("codex", ["debug", "models"], parseCodexModelCatalog, again)
   } catch {
     return CODEX_MODELS
   }
@@ -150,8 +152,8 @@ export function parsePiModelTable(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listPiModels(): Promise<readonly EngineModel[]> {
-  return cachedModelList("pi", ["--list-models"], parsePiModelTable)
+export async function listPiModels(again?: boolean): Promise<readonly EngineModel[]> {
+  return cachedModelList("pi", ["--list-models"], parsePiModelTable, again)
 }
 
 export function parseOmpModelJson(stdout: string): readonly EngineModel[] {
@@ -166,8 +168,8 @@ export function parseOmpModelJson(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listOmpModels(): Promise<readonly EngineModel[]> {
-  return cachedModelList("omp", ["models", "--json"], parseOmpModelJson)
+export async function listOmpModels(again?: boolean): Promise<readonly EngineModel[]> {
+  return cachedModelList("omp", ["models", "--json"], parseOmpModelJson, again)
 }
 
 export function parseModelLines(stdout: string): readonly EngineModel[] {
@@ -180,8 +182,11 @@ export function parseModelLines(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export function listModelLines(bin: string, args: readonly string[]): () => Promise<readonly EngineModel[]> {
-  return () => cachedModelList(bin, args, parseModelLines)
+export function listModelLines(
+  bin: string,
+  args: readonly string[],
+): (again?: boolean) => Promise<readonly EngineModel[]> {
+  return (again) => cachedModelList(bin, args, parseModelLines, again)
 }
 
 export const DEVIN_MODELS: readonly EngineModel[] = [
@@ -214,9 +219,9 @@ export function parseDevinModelJson(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listDevinModels(): Promise<readonly EngineModel[]> {
+export async function listDevinModels(again?: boolean): Promise<readonly EngineModel[]> {
   try {
-    return await cachedModelList("devin", ["models", "list", "--format", "json"], parseDevinModelJson)
+    return await cachedModelList("devin", ["models", "list", "--format", "json"], parseDevinModelJson, again)
   } catch {
     return DEVIN_MODELS
   }

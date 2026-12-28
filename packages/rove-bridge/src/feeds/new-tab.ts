@@ -4,8 +4,7 @@ import type { Args } from "../ops/types.ts"
 import type { EngineRow } from "../rove-ops.ts"
 import { BridgeError, optBool, optStr } from "../transport/protocol.ts"
 
-export function validateHandoffTarget(tab: NewTabRequest, engines: readonly EngineRow[]): void {
-  const target = engines.find((e) => e.id === tab.engine)
+export function validateHandoffTarget(tab: NewTabRequest, target: EngineRow | undefined): void {
   if (
     !target ||
     target.ready === false ||

@@ -122,9 +122,13 @@ describe("listPiModels", () => {
     await expect(listPiModels()).rejects.toThrow()
   })
 
-  it("asks a CLI that hangs once: callers waiting together share the run, and later ones are refused at once", async () => {
+  it("asks a CLI that hangs once: callers waiting together share the run, later ones are refused at once, and a model menu asks again", async () => {
     const runs = join(binDir, "runs")
-    writeFileSync(join(binDir, "pi"), `#!/bin/sh\necho run >> "${runs}"\nexec sleep 60\n`, { mode: 0o755 })
+    writeFileSync(
+      join(binDir, "pi"),
+      `#!/bin/sh\necho run >> "${runs}"\n[ -f "${binDir}/signed-in" ] || exec sleep 60\necho p m1\n`,
+      { mode: 0o755 },
+    )
     chmodSync(join(binDir, "pi"), 0o755)
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     try {
@@ -134,6 +138,11 @@ describe("listPiModels", () => {
       expect((await together).map((r) => r.status)).toEqual(["rejected", "rejected"])
       await expect(listPiModels()).rejects.toThrow(/timed out/)
       expect(readFileSync(runs, "utf8")).toBe("run\n")
+
+      writeFileSync(join(binDir, "signed-in"), "")
+      await expect(listPiModels()).rejects.toThrow(/timed out/)
+      expect(await listPiModels(true)).toEqual([{ id: "p/m1", label: "m1" }])
+      expect(await listPiModels()).toEqual([{ id: "p/m1", label: "m1" }])
     } finally {
       vi.useRealTimers()
     }

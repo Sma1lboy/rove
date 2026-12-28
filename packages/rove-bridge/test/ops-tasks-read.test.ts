@@ -1,10 +1,48 @@
 import { describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { delimiter, join } from "node:path"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { AREA_OPS } from "../src/ops/index.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
 import { REPO, T, fakeApi, isolateTaskOpDeps, refused, run } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()
+
+async function inEmptyHome(body: (home: string) => Promise<void>): Promise<void> {
+  const home = mkdtempSync(join(tmpdir(), "rove-task-read-"))
+  const { ROVE_HOME_DIR: before, PATH: path } = process.env
+  process.env.ROVE_HOME_DIR = home
+  try {
+    await body(home)
+  } finally {
+    if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+    else process.env.ROVE_HOME_DIR = before
+    process.env.PATH = path
+    rmSync(home, { recursive: true, force: true })
+  }
+}
+
+describe("engine.models", () => {
+  test("a CLI that listed nothing before its sign-in is asked again, and then its list is kept", () =>
+    inEmptyHome(async (home) => {
+      const says = (body: string) =>
+        writeFileSync(join(home, "opencode"), `#!/bin/sh\n[ -f "${home}/signed-in" ] && ${body}\nexit 0\n`, {
+          mode: 0o755,
+        })
+      says("echo acme/one")
+      process.env.PATH = `${home}${delimiter}${process.env.PATH}`
+      const models = async () => (await run("engine.models", { engine: "opencode" })).result
+      expect(await models()).toEqual({ models: [] })
+      writeFileSync(join(home, "signed-in"), "")
+      expect(await models()).toEqual({ models: [{ id: "acme/one" }] })
+      rmSync(join(home, "signed-in"))
+      expect(await models()).toEqual({ models: [{ id: "acme/one" }] })
+      expect((await run("engine.models", { engine: "cursor" })).result).toEqual({ models: null })
+      await refused("engine.models", { engine: "nope" })
+    }))
+})
 
 describe("op table", () => {
   test("only these are destructive, and every one is served from the merged area table", () => {
@@ -104,33 +142,17 @@ describe("task.get", () => {
     })
   })
 
-  test("a preset task reports the preset as its engine, not the protocol it speaks", async () => {
-    const { result } = await run(
-      "task.get",
-      { taskId: T },
-      {
-        "engine-list": {
-          engines: [
-            { id: "claude", name: "Claude", command: "claude", protocol: "claude", builtin: true },
-            { id: "claudecpa", name: "Claudecpa", command: "claudecpa", protocol: "claude", builtin: false },
-          ],
-        },
-        "get-task": {
-          task: {
-            id: T,
-            title: "t",
-            repo: REPO,
-            branch: "",
-            worktreePath: "",
-            status: "backlog",
-            vendor: "claude",
-            command: "claudecpa",
-          },
-        },
-      },
-    )
-    expect(result).toMatchObject({ task: { engine: "claudecpa", command: "claudecpa" } })
-  })
+  test("a preset task reports the preset as its engine, not the protocol it speaks", () =>
+    inEmptyHome(async () => {
+      patchStateFile({ customEngineIds: ["claudecpa"], "engineProtocol.claudecpa": "claude" })
+      const task = { id: T, title: "t", repo: REPO, branch: "", worktreePath: "", status: "backlog" }
+      const { result } = await run(
+        "task.get",
+        { taskId: T },
+        { "get-task": { task: { ...task, vendor: "claude", command: "claudecpa" } } },
+      )
+      expect(result).toMatchObject({ task: { engine: "claudecpa", command: "claudecpa" } })
+    }))
 
   test("optional fields stay absent", async () => {
     const { result } = await run(

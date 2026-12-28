@@ -65,9 +65,7 @@ async function adopt(args: Args, ctx: OpContext): Promise<unknown> {
   const branch = optGitRef(args, "branch")
   const title = optText(args, "title", 200)
   const engine =
-    args.engine === undefined || args.engine === null || args.engine === ""
-      ? undefined
-      : await engineId(args, "engine", ctx)
+    args.engine === undefined || args.engine === null || args.engine === "" ? undefined : engineId(args, "engine")
   const found = await ctx.api.rpc<{ worktrees?: ReadonlyArray<{ path: string }> }>("worktree.discoverAdoptable", {
     repo,
   })
@@ -134,7 +132,7 @@ export const TASK_WRITE_OPS: OpTable = {
   ),
   "task.setCommand": write("verb update --task-id --command=<engine id>", async (a, c) => {
     const id = taskId(a)
-    const engine = await engineId(a, "engine", c)
+    const engine = engineId(a, "engine")
     const res = await c.api.verb<{ protocol?: string }>("update", [flag("task-id", id), flag("command", engine)])
     return res.protocol ? { protocol: res.protocol } : {}
   }),
@@ -257,7 +255,7 @@ export const TASK_WRITE_OPS: OpTable = {
     if (problem && !taskOpDeps.isDirectory(repo)) throw new BridgeError("BAD_ARGS", problem)
     const title = optText(a, "title", 200)
     const engineGiven = a.engine !== undefined && a.engine !== null && a.engine !== ""
-    const engine = engineGiven ? await engineId(a, "engine", c) : undefined
+    const engine = engineGiven ? engineId(a, "engine") : undefined
     const mdl = optModel(a)
     const effort = optEffort(a)
     const prompt = optText(a, "prompt", PROMPT_MAX)

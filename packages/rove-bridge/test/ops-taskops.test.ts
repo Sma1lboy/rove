@@ -6,7 +6,7 @@ import { absPath, isAbsPath } from "../src/ops/args.ts"
 import { type TaskOpsDeps, reorderDaemonTab, taskOps } from "../src/ops/tasks/taskops.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import { BridgeError } from "../src/transport/protocol.ts"
-import { ENGINES, T, fakeApi, isolateTaskOpDeps } from "./task-ops-harness.ts"
+import { NEVER_LISTS_MODELS, T, fakeApi, isolateTaskOpDeps } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()
 
@@ -28,7 +28,7 @@ const deps = (over: Partial<TaskOpsDeps> = {}): TaskOpsDeps => ({
 })
 
 async function run(op: string, args: Record<string, unknown>, replies: Record<string, unknown> = {}, d = deps()) {
-  const { api, calls } = fakeApi({ "engine-list": ENGINES, ...replies })
+  const { api, calls } = fakeApi({ ...NEVER_LISTS_MODELS, ...replies })
   const spec = taskOps(d)[op]
   if (!spec) throw new Error(`no op ${op}`)
   return { result: await spec.run(args, { api }), calls }

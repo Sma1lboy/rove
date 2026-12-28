@@ -42,13 +42,17 @@ export function fakeApi(replies: Record<string, unknown> = {}): {
   return { api, calls, tabs }
 }
 
-export const ENGINES = { engines: [{ id: "claude" }, { id: "codex" }] }
+export const NEVER_LISTS_MODELS = {
+  "engine-list": () => {
+    throw new Error("a task op listed every engine's models")
+  },
+}
 export const REPO = "/work/payments-api"
 export const TASKS = { tasks: [{ repo: REPO }] }
 export const T = "01M4756MVZKGC84R07M659BEJW"
 
 export async function run(op: string, args: Record<string, unknown>, replies: Record<string, unknown> = {}) {
-  const { api, calls } = fakeApi({ "engine-list": ENGINES, "task.list": TASKS, ...replies })
+  const { api, calls } = fakeApi({ ...NEVER_LISTS_MODELS, "task.list": TASKS, ...replies })
   const spec = TASK_OPS[op]
   if (!spec) throw new Error(`no op ${op}`)
   const result = await spec.run(args, { api })
@@ -56,12 +60,12 @@ export async function run(op: string, args: Record<string, unknown>, replies: Re
 }
 
 export async function refused(op: string, args: Record<string, unknown>, replies: Record<string, unknown> = {}) {
-  const { api, calls } = fakeApi({ "engine-list": ENGINES, "task.list": TASKS, ...replies })
+  const { api, calls } = fakeApi({ ...NEVER_LISTS_MODELS, "task.list": TASKS, ...replies })
   await expect(TASK_OPS[op]?.run(args, { api })).rejects.toMatchObject({ name: "BridgeError" })
   expect(
     calls.filter(
       (c) =>
-        ("verb" in c && c.verb !== "engine-list") ||
+        "verb" in c ||
         ("rpc" in c &&
           c.rpc !== "task.list" &&
           c.rpc !== "worktree.discoverAdoptable" &&
