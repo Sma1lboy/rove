@@ -43,6 +43,7 @@ func allCapabilities() []capability {
 		windowState,
 		visibility,
 		pageHistory,
+		database,
 		latency,
 		repaints,
 	}
