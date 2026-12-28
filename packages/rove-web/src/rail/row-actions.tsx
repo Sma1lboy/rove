@@ -480,7 +480,8 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
 function withPinItem(model: AppModel, task: TaskRow, items: MenuItem[]): MenuItem[] {
   const pin = pinMenu(model, task)
   const at = items.findIndex((item) => item.section === "copy" || item.section === "danger")
-  return pin ? [...items.slice(0, at), pin, ...items.slice(at)] : items
+  if (!pin) return items
+  return at < 0 ? [...items, pin] : [...items.slice(0, at), pin, ...items.slice(at)]
 }
 
 function sessionMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {

@@ -52,8 +52,8 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
   lost connection, a reload or a closed page, and says above the page when it cannot be saved. The promise resolves once
   it is saved. Use it for what the user cannot type again: a drawing, a long note. Write as soon as a stroke or a
   sentence is done. Not together with `ifRev`.
-- The user can show any space above a session's chat: right-click the session, then "Show … above the chat" (at the top
-  level for a bot, under More for others). Only they can, so tell them where. There it is 400 to 900 px wide and as low
+- The user can show any space above a session's chat: ⋯ at the top right of the session, then "Show … above the
+  chat". Only they can, so tell them where. There it is 400 to 900 px wide and as low
   as 160 px, so make the page fill its window and follow `resize`. Data of its own for each session goes under a prefix
   such as `s/${rove.session?.id ?? "main"}/`.
 - A whole space holds 5 MB. Drawings fill it: round the points before you store them, and shrink a picture and split it

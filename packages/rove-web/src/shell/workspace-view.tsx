@@ -38,6 +38,7 @@ import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
 import { openTab } from "../sessions/task-dialogs.tsx"
 import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
+import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { PinnedDock } from "../spaces/pinned/pinned-dock.tsx"
 import { SplitPane } from "../split/split-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
@@ -355,7 +356,14 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                         )
                     : undefined
                 }
-                extra={task && !bot ? <ShareButton model={model} task={task} narrow /> : undefined}
+                extra={
+                  task && !bot ? (
+                    <>
+                      <PinButton model={model} task={task} narrow />
+                      <ShareButton model={model} task={task} narrow />
+                    </>
+                  ) : undefined
+                }
                 action={
                   task && browserTab ? (
                     <PhoneBrowserMore

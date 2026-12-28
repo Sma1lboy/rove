@@ -1,4 +1,3 @@
-import type { SpaceInfo } from "@sma1lboy/rove-mod-sdk/contract"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
@@ -9,12 +8,12 @@ import { pins, setPin } from "./pins.ts"
 
 const canPin = (): boolean => CSS.supports("anchor-name", "--a")
 
-export function pinMenu(model: AppModel, task: TaskRow): MenuItem | null {
+export function pinItems(model: AppModel, task: TaskRow): MenuItem[] {
   const spaces = knownSpaces(model.client)
   const phone = isNarrow()
-  if (spaces.length === 0 || task.archived || !(phone || canPin())) return null
+  if (spaces.length === 0 || task.archived || !(phone || canPin())) return []
   const pinned = pins.get()[task.id]?.space
-  const pick = ({ space, title }: SpaceInfo): Pick<MenuItem, "label" | "run"> => {
+  return spaces.map(({ space, title }) => {
     if (phone) return { label: t("spaces.pin.open", { title }), run: () => openSpace(space, task.id) }
     const on = space === pinned
     return {
@@ -25,10 +24,13 @@ export function pinMenu(model: AppModel, task: TaskRow): MenuItem | null {
         if (!on) model.select(task.id)
       },
     }
-  }
-  const [only] = spaces
-  const rare = { section: "edit", rare: true }
-  if (spaces.length === 1 && only) return { ...pick(only), ...rare }
-  const children = spaces.map((info) => ({ ...pick(info), label: info.title, checked: info.space === pinned }))
-  return { label: t("spaces.pin.menu"), children, ...rare }
+  })
+}
+
+export function pinMenu(model: AppModel, task: TaskRow): MenuItem | null {
+  const items = pinItems(model, task)
+  const [only] = items
+  if (!only) return null
+  const item = items.length === 1 ? only : { label: t("spaces.pin.menu"), children: items }
+  return { ...item, section: "edit", rare: true }
 }

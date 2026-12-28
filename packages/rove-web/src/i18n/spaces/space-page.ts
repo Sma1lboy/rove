@@ -12,7 +12,7 @@ export const en = {
     wantsOpen: "This space wants to open {address}",
     open: "Open",
     pin: {
-      menu: "Space above the chat",
+      menu: "Spaces for this session",
       add: "Show “{title}” above the chat",
       remove: "Take “{title}” away from the chat",
       open: "Open “{title}” for this session",
@@ -104,7 +104,7 @@ export const zh: typeof en = {
     wantsOpen: "这个空间想打开 {address}",
     open: "打开",
     pin: {
-      menu: "聊天上方的空间",
+      menu: "给这个会话用的空间",
       add: "在聊天上方显示「{title}」",
       remove: "从聊天上方拿掉「{title}」",
       open: "为这个会话打开「{title}」",

@@ -35,13 +35,13 @@ rove api space-create --title "Release board" --icon rocket \
 
 ## Keep it above a chat
 
-Right-click a session in the sidebar and choose **Show "…" above the chat** (under **More**, or at the top level for a bot). The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
+Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
 
 - Drag its lower edge to resize it. Click its name to fold it, and the **×** to take it away.
 - Rove remembers this for each session, in this browser.
 - **F4** goes from the space back to the message box.
 
-On a phone, the same menu opens the space over the whole screen.
+On a phone, **⋯** at the top opens the space over the whole screen. The button is there once you have a space.
 
 A space can keep something different for each session, such as a sheet of scratch paper. That is up to the page: see [Write a space by hand](SPACES-WRITE.md).
 

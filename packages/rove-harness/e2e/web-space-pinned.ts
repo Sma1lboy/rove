@@ -36,8 +36,13 @@ function desk(page: Page) {
     await frame.waitFor()
     await until(async () => (await read("born")) !== "")
   }
+  const dots = page.locator("[data-spaces-open]")
+  const choose = async (key: "add" | "remove") => {
+    await dots.click()
+    await page.getByText(named(`spaces.pin.${key}`), { exact: true }).click()
+  }
   const tall = async () => Math.round((await frame.boundingBox())?.height ?? 0)
-  return { dock, frame, pad, row, read, strokes, stroke, pin, tall }
+  return { dock, frame, pad, row, read, strokes, stroke, pin, tall, dots, choose }
 }
 
 const heightsAfter = (page: Page, press: () => Promise<void>) =>
@@ -71,7 +76,7 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
     }) as typeof JSON.stringify
   })
   const page = await look.newPage()
-  const { dock, frame, row, read, strokes, stroke, pin, tall } = desk(page)
+  const { dock, frame, row, read, strokes, stroke, pin, tall, choose } = desk(page)
   await page.goto(url)
   await row(HERE).click()
   await page.locator(".split-leaf, .term-host").first().waitFor()
@@ -105,8 +110,15 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
   await row(THERE).click()
   await frame.waitFor({ state: "detached" })
   await check("another session does not show it", (await dock.count()) === 0)
-  await pin(THERE)
-  await check("pinned there too, it starts empty", (await read("strokes")) === "0" && (await read("session")) !== session, await read("strokes"))
+  await choose("add")
+  await frame.waitFor()
+  await until(async () => (await read("born")) !== "")
+  await choose("remove")
+  await dock.waitFor({ state: "detached" })
+  await choose("add")
+  await frame.waitFor()
+  await until(async () => (await read("born")) !== "")
+  await check("the button at the top right shows it, takes it away and shows it again; here it starts empty", (await read("strokes")) === "0" && (await read("session")) !== session, await read("strokes"))
   await stroke(3)
   await strokes(1)
   await row(HERE).click()
@@ -181,9 +193,7 @@ async function onPhone({ browser }: Stage, url: string, opened: BrowserContext[]
   await page.goto(url)
   await page.getByText(HERE, { exact: true }).filter({ visible: true }).first().tap()
   await page.locator("[data-phone-tabs], main").first().waitFor()
-  await page.getByText(HERE, { exact: true }).filter({ visible: true }).first().tap()
-  const more = page.getByText(say("menu.more"), { exact: true }).filter({ visible: true }).last()
-  await more.tap()
+  await page.locator('[data-nav="spaces"]').filter({ visible: true }).tap()
   await page.getByText(named("spaces.pin.open"), { exact: true }).filter({ visible: true }).tap()
   const pad = page.frameLocator("[data-space-seen]").frameLocator("iframe").locator("body")
   await check("on a phone it opens over the whole screen, for that session", await until(async () => (await pad.getAttribute("data-strokes")) === "6"), await pad.getAttribute("data-strokes"))
