@@ -19,7 +19,7 @@ func transition(v []any) []s.Attr {
 	a, ok := transitions[key]
 	if !ok {
 		if t := parseTransition(v); t != nil {
-			x := s.Of(ui.Animate(t), s.When(func() bool { return ctx.Preferences().ReduceMotion }, ui.Animate(nil)))
+			x := s.Of(ui.Animate(t), s.When(func() bool { return still }, ui.Animate(nil)))
 			a = &x
 		}
 		transitions[key] = a
@@ -31,23 +31,24 @@ func transition(v []any) []s.Attr {
 }
 
 func parseTransition(v []any) *ui.Transition {
-	part := func(i int) []string {
+	var lists [4][]string
+	for i := range lists {
 		x, _ := v[i].(string)
-		return cssList(x)
+		lists[i] = cssList(x)
 	}
-	first := func(i int) string {
-		if l := part(i); len(l) > 0 {
-			return l[0]
+	nth := func(i, n int) string {
+		if l := lists[i]; len(l) > 0 {
+			return l[n%len(l)]
 		}
 		return ""
 	}
-	d := cssTime(first(1))
-	if d <= 0 {
-		return nil
-	}
-	t := &ui.Transition{Animation: ui.Animation{Duration: d, Ease: cssEasing(first(2)), Delay: max(cssTime(first(3)), 0)}}
+	t := &ui.Transition{}
 	found := false
-	for _, p := range part(0) {
+	for i, p := range lists[0] {
+		d := cssTime(nth(1, i))
+		if d <= 0 {
+			continue
+		}
 		switch p {
 		case "all":
 			t.Colors, t.Opacity, t.Radius, t.Shadow, t.Pose, t.Width, t.Height = true, true, true, true, true, true, true
@@ -70,7 +71,10 @@ func parseTransition(v []any) *ui.Transition {
 		default:
 			continue
 		}
-		found = true
+		if !found {
+			t.Animation = ui.Animation{Duration: d, Ease: cssEasing(nth(2, i)), Delay: max(cssTime(nth(3, i)), 0)}
+			found = true
+		}
 	}
 	if !found {
 		return nil

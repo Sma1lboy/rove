@@ -5,6 +5,7 @@ import { S } from "../box/state.ts"
 import { get } from "../css/cascade.ts"
 import { type Comp } from "../css/computed.ts"
 import { len } from "../css/length.ts"
+import { hasTransition, transitionsOf } from "../css/motion.ts"
 import { resized } from "../css/restyle.ts"
 import { subst } from "../css/variables.ts"
 import { hooks } from "../dom/hooks.ts"
@@ -30,10 +31,7 @@ const sent = new Map<any, string>()
 const asked = new Set<any>()
 const parked = new Set<any>()
 const scripted = new Map<any, { anim: Anim; frames: Frame[]; spec: ReturnType<typeof timing> }[]>()
-let seq = 0
 const G = globalThis as any
-
-G.CSSAnimation ??= class CSSAnimation {}
 
 function values(decl: Record<string, string>, C: Comp): Record<string, number> {
   const out: Record<string, number> = {}
@@ -209,8 +207,7 @@ function animate(el: any, keyframes: any, options: any): Anim {
     const list = scripted.get(el)
     if (!list) return
     const left = list.filter(
-      (r) =>
-        r.anim.playState === "running" || (r.anim.playState === "finished" && /forwards|both/.test(r.spec.fill)),
+      (r) => r.anim.playState === "running" || (r.anim.playState === "finished" && /forwards|both/.test(r.spec.fill)),
     )
     if (left.length) scripted.set(el, left)
     else scripted.delete(el)
@@ -227,7 +224,7 @@ function animate(el: any, keyframes: any, options: any): Anim {
 
 function handle(el: any, run: Run) {
   let finished: Promise<unknown> | undefined
-  return Object.assign(new G.CSSAnimation(), {
+  const live = {
     animationName: run.spec.name,
     get playState() {
       return run.state
@@ -249,11 +246,12 @@ function handle(el: any, run: Run) {
       asked.add(el)
       later()
     },
-  })
+  }
+  return Object.defineProperties(new G.CSSAnimation(), Object.getOwnPropertyDescriptors(live))
 }
 
 export function install() {
-  hooks.animate = animate as any
+  hooks.animate = animate
   onHostEvent("motion", (x) => {
     G.__reduceMotion = x.reduce
     resized()
@@ -261,20 +259,12 @@ export function install() {
   const waits = new WeakMap<object, number>()
   let forget: any,
     movingUntil = 0
-  const waitOf = (C: any) => {
+  const waitOf = (C: Comp) => {
     let wait = waits.get(C)
-    if (wait === undefined) {
-      const css = (p: string) => {
-        const x = get(C, p)
-        return x === undefined ? undefined : subst(x, C)
-      }
-      const duration = css("transition-duration")
-      wait = duration ? settles(css("transition-property"), duration, css("transition-delay")) : 0
-      waits.set(C, wait)
-    }
+    if (wait === undefined) waits.set(C, (wait = hasTransition(C) ? settles(transitionsOf(C)) : 0))
     return wait
   }
-  const remeasure = (C: any) => {
+  const remeasure = (C: Comp) => {
     const wait = waitOf(C)
     if (!wait) return
     movingUntil = Math.max(movingUntil, performance.now() + wait + 200)
@@ -287,8 +277,9 @@ export function install() {
   }
   S.anim = (el: any) => {
     if (el.pseudo) return
-    if (el.C) remeasure(el.C)
-    if (running.has(el) || sent.has(el) || scripted.has(el) || (el.C && get(el.C, "animation") !== undefined)) asked.add(el)
+    if (el.C && !G.__reduceMotion) remeasure(el.C)
+    if (running.has(el) || sent.has(el) || scripted.has(el) || (el.C && get(el.C, "animation") !== undefined))
+      asked.add(el)
   }
   S.beforeSend = () => {
     for (const el of running.keys()) if (hidden(el)) asked.add(el)
@@ -300,7 +291,7 @@ export function install() {
     }
     asked.clear()
   }
-  ;(hooks as any).getAnimations = (el: any, options?: { subtree?: boolean }) => {
+  hooks.getAnimations = (el: any, options?: { subtree?: boolean }) => {
     G.__flushStyle()
     for (const each of asked) update(each)
     const out: any[] = []

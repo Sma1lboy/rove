@@ -91,11 +91,19 @@ func TestNoTransitionOnAppearing(t *testing.T) {
 
 func TestNoTransitionWithReducedMotion(t *testing.T) {
 	tester, x, _, shade := fading(t)
-	tester.SetPreferences(ui.Preferences{ReduceMotion: true})
+	still = true
+	defer func() { still = false }()
 	tester.Frame()
 	x.Set(0)
 	tester.Frame()
 	if shade() != 255 {
 		t.Fatal(shade())
+	}
+}
+
+func TestTransitionTakesTheTimingOfTheFirstPropertyThatMoves(t *testing.T) {
+	got := parseTransition([]any{"filter, visibility, opacity, translate", "900ms, 0ms, 150ms, 300ms", "linear, linear, linear, linear", "0ms, 150ms, 20ms, 0ms"})
+	if got == nil || got.Animation.Duration != 150*time.Millisecond || got.Animation.Delay != 20*time.Millisecond || !got.Opacity || !got.Pose || got.Colors {
+		t.Fatalf("%+v", got)
 	}
 }

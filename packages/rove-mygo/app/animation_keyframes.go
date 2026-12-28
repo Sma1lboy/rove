@@ -125,7 +125,7 @@ func (n *node) systemLoop(list []keyframed) {
 		rest = 1
 	}
 	var lp *loop
-	if !ctx.Preferences().ReduceMotion {
+	if !still {
 		for i := range list {
 			if x := list[i].looped(rest); x != nil {
 				lp = x
@@ -276,14 +276,13 @@ func (p *player) attach(n *node) {
 }
 
 func tick(now time.Time) bool {
-	reduce := ctx.Preferences().ReduceMotion
 	for id := range playing {
 		p := players[id]
 		if p == nil {
 			delete(playing, id)
 			continue
 		}
-		opacity, pose, more := shown(p.list, now, reduce, nodeOwn(id))
+		opacity, pose, more := shown(p.list, now, still, nodeOwn(id))
 		p.opacity.Set(opacity)
 		p.pose.Set(pose)
 		if !more {
@@ -293,7 +292,7 @@ func tick(now time.Time) bool {
 	return len(playing) > 0
 }
 
-var toldReduce bool
+var still, systemStill, stillRead bool
 
 func relook() {
 	for id, p := range players {
@@ -304,10 +303,15 @@ func relook() {
 }
 
 func motionFrame() {
-	if reduce := ctx.Preferences().ReduceMotion; reduce != toldReduce {
-		toldReduce = reduce
+	system := ctx.Preferences().ReduceMotion
+	if stillRead && system == systemStill {
+		return
+	}
+	was, first := still, !stillRead
+	stillRead, systemStill, still = true, system, reduceMotion()
+	if !first && still != was {
 		relook()
-		send(map[string]any{"t": "motion", "reduce": reduce})
+		send(map[string]any{"t": "motion", "reduce": still})
 	}
 }
 

@@ -26,11 +26,16 @@ const split = (v: string, by: RegExp): string[] => {
 
 export const ms = (v: string) => Number.parseFloat(v) * (v.endsWith("ms") ? 1 : 1000)
 
-export function settles(property = "all", duration = "0s", delay = "0s"): number {
-  const first = (v: string) => ms(split(v, /,/)[0] ?? "0s")
+export function settles([properties, durations, , delays]: readonly string[] = []): number {
   const moves = /^(all|transform|translate|scale|rotate|width|height|left|top|right|bottom|inset-inline-start)$/
-  if (!(first(duration) > 0) || !split(property, /,/).some((p) => moves.test(p))) return 0
-  return first(duration) + Math.max(first(delay), 0)
+  const d = durations?.split(", ") ?? [],
+    wait = delays?.split(", ") ?? []
+  return Math.max(
+    0,
+    ...(properties?.split(", ") ?? []).map((p, i) =>
+      moves.test(p) && ms(d[i]!) > 0 ? ms(d[i]!) + Math.max(ms(wait[i]!), 0) : 0,
+    ),
+  )
 }
 
 export function animations(shorthand: string, longhand: Partial<Record<keyof Spec, string>> = {}): Spec[] {
