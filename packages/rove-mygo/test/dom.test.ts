@@ -129,3 +129,10 @@ test("spaces alone are dropped, except where they are kept as written", async ()
   expect(spaces({ "white-space": "pre" })).toBe(false)
   expect(spaces({ "white-space": "pre", display: "flex" })).toBe(true)
 })
+
+test("a field without a type says what a browser says, and React listens to it", () => {
+  const types = page(`<input><input type=""><input type="CHECKBOX"><textarea></textarea><select></select>`).children
+  expect(types.map((el: any) => el.type)).toEqual(["text", "text", "checkbox", "textarea", "select-one"])
+  types[0].type = "search"
+  expect(types[0].getAttribute("type")).toBe("search")
+})

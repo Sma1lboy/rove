@@ -9,6 +9,14 @@ export class Field extends El {
   dirty = false
   check = false
   files: any = null
+  get type(): string {
+    if (this.localName === "textarea") return "textarea"
+    if (this.localName === "select") return this.at.has("multiple") ? "select-multiple" : "select-one"
+    return this.at.get("type")?.toLowerCase() || "text"
+  }
+  set type(v: any) {
+    this.setAttribute("type", v)
+  }
   get value() {
     return this.dirty ? this.val : this.localName === "textarea" ? this.textContent : (this.at.get("value") ?? "")
   }
