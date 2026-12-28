@@ -33,7 +33,6 @@ import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { ShareButton } from "../relay/share/share-button.tsx"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { hasNoRepo } from "../review/code-home.ts"
-import { EmptySession } from "../sessions/empty-session.tsx"
 import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
 import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
@@ -85,6 +84,7 @@ import {
   WORKSPACE,
   WORKSPACE_FRAME,
 } from "../ui/shell/shell.ts"
+import { EmptySession } from "../unsent/empty-session.tsx"
 import { onNarrowChange } from "./layout.ts"
 import {
   ExternalMessage,

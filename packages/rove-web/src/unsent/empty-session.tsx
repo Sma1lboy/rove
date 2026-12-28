@@ -3,14 +3,14 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
+import { openTab } from "../sessions/task-dialogs.tsx"
 import { useStore } from "../store.ts"
 import { liveKey } from "../transcript/headless-live.ts"
 import { outbox } from "../transcript/outbox-store.ts"
 import { RefText } from "../transcript/refs/ref-text.tsx"
 import { openNewSessionFor, toast } from "../ui.ts"
 import { PLACEHOLDER_BOX, UNSENT_WORDS } from "../ui/shell/shell.ts"
-import { removeLeft } from "../unsent/left-notice.tsx"
-import { openTab } from "./task-dialogs.tsx"
+import { removeLeft } from "./left-notice.tsx"
 
 export function EmptySession({ model, task }: { model: AppModel; task: TaskRow }) {
   const left = (useStore(outbox)[liveKey(task.id, "tab-1")] ?? []).filter((item) => item.failed !== undefined)
