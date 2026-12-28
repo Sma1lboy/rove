@@ -27,6 +27,15 @@
 11. `sessionHoldsPrompt` (`routine-prompt.ts`) re-sends the full prompt at least every `FULL_PROMPT_EVERY_RUNS` (20) runs to cover engines that do not report compaction, and treats a pruned run history as "not held". `withRoutineRunHeader` puts the prompt text last because models follow the language of the tokens nearest their turn.
 12. `fenced` (`routine-prompt.ts`) wraps untrusted external text in a random 12-hex-character tag (`randomBytes(6)`) so the sender cannot guess or forge the closing `<<<END EXTERNAL MESSAGE ...>>>` delimiter.
 
+### Idle engines (`engine-idle-evict.ts`, `idle-evict-guards.ts`)
+
+- A finished turn nobody has read is idle. The first version took only a tab with no activity state at all, which a live engine almost never has (`turn_complete` until someone looks, `idle` after), so nothing was ever stopped.
+- Quiet time is `lastActiveAt`, kept by the PTY host and carried through a handoff. Counted in the daemon it started over with every daemon restart. A host from before this field falls back to the daemon's own count.
+- `heldBy` is cheap and runs on every pass. `busyInside` reads the conversation and calls `lsof`, so it runs for at most `CHECKS_PER_PASS` engines a pass and again only after `RECHECK_MS`. `heldBy` runs once more after it, and `pty.evict` refuses when the output offset moved, so a session that got work meanwhile stays.
+- `commandsRunning` answering `"unknown"` keeps the engine. Archiving asks a person in that case; here nobody is asked.
+- A program status of `working` keeps the engine even when Rove reads the turn as over: Claude Code reports "1 shell still running" that way.
+- An evicted session reads as not alive and `restored` from the moment it is evicted, and an open waits for the old engine to end. Its status reports are dropped from then on: an engine that clears its status on exit would take the unread mark with it. `evicted` is saved with the frozen terminal, so after a host restart it is still not filed as restored.
+
 ### Attention inbox (`stores/attention-inbox.ts`)
 
 `AttentionInboxStore` runs the updates that arrive while its file is being written as one batch: each sees the result of those before it, and they share one write and one publish. A failed write puts the whole batch back and rejects every update in it. Before this, marking 61 items read wrote the file and broadcast the full inbox 61 times.

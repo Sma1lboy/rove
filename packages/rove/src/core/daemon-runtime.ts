@@ -30,6 +30,7 @@ import { commandsRunning } from "@sma1lboy/rove-core/engine/session/background-r
 import { engineUnknownIn, foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { hostedScreen } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { sessionTimers } from "@sma1lboy/rove-core/engine/session/session-timers.ts"
 import { knownFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -333,6 +334,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return protocolEntry(vendor).history.matchSession?.(task.worktreePath, task)
   },
   commandsRunning,
+  timersWaiting: sessionTimers,
   readTurnFailure: (vendor, session) => protocolEntry(vendor).readTurnFailure?.(session),
   signInCommand(vendor, note) {
     const failure = knownFailure(sessionProtocol(vendor), note)

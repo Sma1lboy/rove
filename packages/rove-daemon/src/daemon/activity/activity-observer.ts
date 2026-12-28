@@ -22,7 +22,9 @@ export interface ObservedPtySession {
   readonly pid: number | null
   readonly title: string
   readonly totalBytes: number
+  readonly lastActiveAt?: number
   readonly restored?: boolean
+  readonly evicted?: boolean
   readonly command?: readonly string[]
   readonly generation?: string
   readonly exit?: { readonly code: number | null; readonly signal: string | null } | null
@@ -392,7 +394,10 @@ function evaluateLiveTracks(
                 tabId: t.tabId,
                 vendor: t.vendor,
                 generation: t.generation,
-                lastOutputAt: t.lastActivityAt ?? t.firstSeenAt,
+                offset: t.lastTotalBytes,
+                status: byKey.get(t.key)?.programStatusEvent?.status?.state,
+                seenAt: t.firstSeenAt,
+                lastActiveAt: byKey.get(t.key)?.lastActiveAt ?? t.lastActivityAt ?? t.firstSeenAt,
               },
             ]
           : [],

@@ -118,6 +118,7 @@ export interface DaemonRuntimeAdapter {
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
   canResumeEngine?(vendor: VendorId | undefined): boolean
   commandsRunning?(task: DaemonTask, tabs: readonly EngineTabRef[]): Promise<boolean | "unknown">
+  timersWaiting?(vendor: VendorId, sessionId: string, since: number): Promise<boolean>
   readTurnFailure?(
     vendor: VendorId | undefined,
     session: { readonly id?: string; readonly transcriptPath?: string },

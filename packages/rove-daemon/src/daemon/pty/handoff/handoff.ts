@@ -39,6 +39,7 @@ export interface HandoffSession {
   readonly rows: number
   readonly title: string
   readonly totalBytes: number
+  readonly lastActiveAt?: number
   readonly ringB64: string
   readonly ringModes: unknown
   readonly modes: unknown
@@ -132,6 +133,7 @@ export function toHandoffSession(candidate: HandoffCandidate): HandoffSession {
     rows: session.rows,
     title: session.title,
     totalBytes: session.totalBytes,
+    lastActiveAt: session.lastActiveAt,
     ringB64: Buffer.concat(session.chunks).toString("base64"),
     ringModes: session.ringModes.modes,
     modes: session.modes.modes,
@@ -155,6 +157,7 @@ export function fromHandoffSession(record: HandoffSession): PtySessionState {
     chunks: ring.byteLength > 0 ? [ring] : [],
     bytes: ring.byteLength,
     totalBytes: Math.max(record.totalBytes, ring.byteLength),
+    lastActiveAt: record.lastActiveAt ?? Date.now(),
     cols: record.cols,
     rows: record.rows,
     command: record.command,

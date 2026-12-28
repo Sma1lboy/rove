@@ -70,6 +70,16 @@ async function deliverHostedExactTab(
   })
 }
 
+async function putAwayFirstTab(
+  rpc: Parameters<typeof listSessions>[0],
+  target: PromptTarget,
+): Promise<string | undefined> {
+  if (target.newTask || target.firstConversation) return undefined
+  const own = (await listSessions(rpc)).filter((session) => session.key.startsWith(`${target.id}::`))
+  const putAway = own.some((session) => session.key === `${target.id}::tab-1` && session.evicted)
+  return putAway && own.some((session) => session.alive) ? "tab-1" : undefined
+}
+
 async function deliverHosted(
   client: DaemonRpc,
   target: PromptTarget,
@@ -82,7 +92,8 @@ async function deliverHosted(
     "no PTY host to run the engine in — nothing was started; check `rove daemon status`, then retry the same send",
   )
   try {
-    if (target.tab) return await deliverHostedExactTab(client, host.rpc, target, target.tab, worktree, prompt)
+    const tab = target.tab ?? (await putAwayFirstTab(host.rpc, target))
+    if (tab) return await deliverHostedExactTab(client, host.rpc, target, tab, worktree, prompt)
     return await deliverHostedCanonical(client, host.rpc, target, worktree, prompt)
   } catch (error) {
     if (error instanceof ApiError) throw error
