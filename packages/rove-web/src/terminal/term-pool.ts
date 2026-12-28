@@ -283,14 +283,15 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
   return { handle, release: () => park(pool, leased) }
 }
 
+const endHoverUnderStillPointer = (box: HTMLElement) => box.dispatchEvent(new Event("mouseleave"))
+
 function park(pool: Pool, entry: Entry): void {
   const { slot } = entry
   if (pool.entries.get(entry.key) !== entry || slot.parkedAt !== null) return
   slot.binding?.onFocusChange(false)
   slot.binding = null
   entry.handle.term.blur()
-  // A box moved away under a still pointer gets no mouseleave, so a link stays hovered.
-  entry.box.dispatchEvent(new Event("mouseleave"))
+  endHoverUnderStillPointer(entry.box)
   slot.parkedAt = performance.now()
   parkingLot().append(entry.box)
   pool.left = slot.shown() ? entry : null
