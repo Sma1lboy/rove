@@ -23,6 +23,7 @@ function parsed(text: string): any {
     documentElement: page,
     head,
     body,
+    styleSheets: [],
     createElement: (tag: string) => document.createElement(tag),
     createRange: () => new Range(),
   })
@@ -52,6 +53,7 @@ export function install() {
   }
   const doc = document as any
   doc.implementation = { createHTMLDocument: () => parsed("") }
+  doc.styleSheets = []
   doc.createEvent = () => new G.Event("")
   doc.elementFromPoint = (x: number, y: number) => {
     if (pointer && pointer.x === x && pointer.y === y && pointer.el.isConnected) return pointer.el
@@ -111,6 +113,7 @@ export function install() {
     return caret ? [rect(caret)] : []
   }
   Object.assign(Range.prototype, { detach() {} })
+  G.scrollBy = () => {}
   G.Window = class {}
   Object.defineProperty(G.Window, Symbol.hasInstance, { value: (x: any) => x === G })
   G.Selection.prototype.modify = function (this: any, how: string, direction: string, unit: string) {
