@@ -1,3 +1,5 @@
+import { type App, sleep, until } from "./app.ts"
+
 export type Rect = [path: string, x: number, y: number, w: number, h: number, drawn: number, name: string]
 
 export const RECTS = `(() => {
@@ -76,3 +78,13 @@ export const chatButton = `(() => {
   const r = document.querySelector('button[aria-label="Chat"]')?.getBoundingClientRect()
   return r ? [r.left + r.width / 2, r.top + r.height / 2] : null
 })()`
+
+// rove-web throws a session's terminal away and makes another once it learns
+// which engine runs in it, a second or so after the session opened. What is
+// typed in between can be lost, in Chromium too, so a check begins after that.
+export async function terminalReady(app: App) {
+  await until("the terminal", () => app.ev("!!globalThis.__terminal?.sized"))
+  const first = await app.ev("__terminal.id")
+  await until("the second terminal", () => app.ev(`__terminal?.id > ${first} && __terminal.sized`), 6000).catch(() => {})
+  await sleep(500)
+}

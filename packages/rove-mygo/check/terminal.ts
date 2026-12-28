@@ -4,7 +4,7 @@ import { resolve } from "node:path"
 import { BUILD } from "../scripts/paths.ts"
 import { type App, launch, sleep, until } from "./app.ts"
 import type { Backend } from "./backend.ts"
-import { reveal, row } from "./probe.ts"
+import { reveal, row, terminalReady } from "./probe.ts"
 import type { Report } from "./report.ts"
 
 const SESSION = "Upgrade React to 19"
@@ -103,8 +103,7 @@ async function walk(app: App, report: Report, root: string) {
   await until(SESSION, () => app.ev(reveal(SESSION)))
   await sleep(300)
   await app.click(...((await until(SESSION, () => app.ev(row(SESSION)))) as [number, number]))
-  await until("the terminal", () => app.ev("!!globalThis.__terminal?.sized"))
-  await sleep(500)
+  await terminalReady(app)
   await app.click(...MIDDLE)
   await app.press("Escape")
   await enter(":q!")
