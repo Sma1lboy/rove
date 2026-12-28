@@ -6,7 +6,6 @@ import { installSkillErrors, skillTargets } from "@sma1lboy/rove-core/lib/node/s
 import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ShellKind } from "../../cli/completion-scripts.ts"
-import { trackWelcomeWrite } from "../../cli/onboarding/launch-tui.ts"
 import type { WelcomeRequest } from "../../cli/onboarding/welcome.ts"
 import { wizardKeyLines } from "../../tui/lib/keyboard-hints"
 import { useTheme } from "../context/theme"
@@ -245,9 +244,7 @@ export function useWelcomeDialog(request: WelcomeRequest | null, onClosed: () =>
       shell,
       onDone: (choices) => {
         onClosed()
-        trackWelcomeWrite(
-          import("../../cli/onboarding/onboarding.ts").then((m) => m.recordWelcomeChoices(choices, shell)),
-        )
+        void import("../../cli/onboarding/onboarding.ts").then((m) => m.recordWelcomeChoices(choices, shell))
       },
     })
   }, [request, dialog, onClosed, shell])
