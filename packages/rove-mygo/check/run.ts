@@ -7,6 +7,7 @@ import { checkIdle } from "./idle.ts"
 import { checkDigest } from "./digest.ts"
 import { checkHistory } from "./history.ts"
 import { checkInput } from "./input.ts"
+import { checkKatex } from "./katex.ts"
 import { checkLive } from "./live.ts"
 import { checkMedia } from "./media.ts"
 import { checkNotification } from "./notification.ts"
@@ -70,6 +71,7 @@ if (!report.failed)
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
     wants("media") && report.guard("media", () => checkMedia(report)),
+    wants("katex") && report.guard("katex", () => checkKatex(report)),
     wants("worker") && report.guard("worker", () => checkWorker(report)),
     report.guard("backend", withBackend),
   ])
