@@ -4,14 +4,16 @@ export const assume: { self: string; up: string; used: any[] | null } = { self: 
 
 let subject: any = null
 
+function number(parent: any) {
+  let n = 0
+  for (let c = parent.firstElementChild; c; c = c.nextElementSibling) c.nth = ++n
+  parent.numbered = n
+}
+
 const nth = (el: any, a: number, b: number, back: boolean) => {
-  let n = 1
-  for (
-    let x = back ? el.nextElementSibling : el.previousElementSibling;
-    x;
-    x = back ? x.nextElementSibling : x.previousElementSibling
-  )
-    n++
+  const parent = el.parentNode
+  if (parent && !parent.numbered) number(parent)
+  const n = !parent ? 1 : back ? parent.numbered - el.nth + 1 : el.nth
   return a === 0 ? n === b : (n - b) / a >= 0 && (n - b) % a === 0
 }
 

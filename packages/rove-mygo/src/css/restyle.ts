@@ -108,6 +108,7 @@ hooks.moved = (c: any) => {
 }
 
 hooks.kids = (p: any) => {
+  p.numbered = 0
   p.kd = true
   up(p)
   schedule()
