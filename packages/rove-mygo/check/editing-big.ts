@@ -54,7 +54,7 @@ async function typing(app: App) {
 const backend = await startBackend({ messages: 20 })
 try {
   const { taskId, cwd } = backend.taskOf(SESSION)
-  const { dir } = backend.api(["doc-list", "--task-id", taskId])
+  const { dir } = backend.run("doc-list", "--task-id", taskId)
   mkdirSync(dir, { recursive: true })
   writeFileSync(`${dir}/big.md`, MARKDOWN)
   writeFileSync(`${cwd}/big.ts`, SOURCE)
