@@ -54,7 +54,7 @@ A page is drawn by the system's web view (WKWebView), one for each frame or brow
 - WebKit keeps every turn of the wheel. `webview_wheel.js` passes on the ones a frame has no use for.
 - `roveDesktop.browser` is the interface Rove Desktop gives rove-web, without importing cookies. rove-web shows "Import logins" whenever that interface is there, so the buttons are shown but cannot import. `setBounds` and `setVisible` do nothing: the page is an element of the panel.
 - A page out of view (scrolled out, `display: none`, another session) leaves the window, and WebKit slows it down: timers once a second, no animation frames.
-- A tab never opens Rove's own address, by any name of this machine (`webview_address.go`).
+- A tab never opens Rove's own address, by any name of this machine (`webview_address.go`). The machine's address on the local network is not one of them; a page there has neither the token nor the cookies.
 - `new DOMParser()` returns a `SourceDocument`: enough to change a page's styles, scripts, links and pictures, not a parsed tree.
 
 In a check, `web-check` says where each web view is and what process it has; the app's own picture shows a hole there. A web view's process is 0 until its page starts to load.
