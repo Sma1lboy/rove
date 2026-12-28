@@ -143,6 +143,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         tasks={[{ id: task.id, title: task.label, repo: task.repo }]}
         defaultRepo={task.repo}
         defaultTarget={{ kind: "existing-tab", taskId: task.id, tabId }}
+        bot={task.label}
         onSubmit={async (draft) => {
           try {
             await model.client.request("routine.create", routineCreateArgs(draft))

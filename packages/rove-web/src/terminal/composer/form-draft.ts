@@ -8,7 +8,8 @@ export const patchDraft = <T extends object>(key: string, from: T, next: Partial
   setDraft(key, patchForm(getDraft(key), from, next))
 
 export function useFormDraft<T extends object>(key: string, from: T) {
-  const kept = useSyncExternalStore(subscribeDrafts, () => getDraft(key))
+  const read = () => getDraft(key)
+  const kept = useSyncExternalStore(subscribeDrafts, read, read)
   const typed = useMemo(() => readForm<object>(kept, {}), [kept])
   return {
     now: { ...from, ...typed } as T,

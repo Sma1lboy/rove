@@ -7,6 +7,7 @@ Object.defineProperty(globalThis, "localStorage", {
 })
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
+const { followSelection } = await import("../src/shell/selection/follow-selection.ts")
 const { narrowPane } = await import("../src/shell/layout.ts")
 const { newSession, page } = await import("../src/ui.ts")
 
@@ -97,4 +98,16 @@ test("on a phone, a session archived while it is open goes back to the list; a p
   push([{ id: "c" }])
   expect(narrowPane.get()).toBe("workspace")
   page.set(null)
+})
+
+test("the page on screen stays when the open session leaves the list, and closes when another is picked", async () => {
+  const { model, push } = await opened([{ id: "a" }, { id: "b" }])
+  const off = followSelection(model)
+  model.select("a")
+  page.set("bots")
+  push([{ id: "b" }])
+  expect(page.get()).toBe("bots")
+  model.select("b")
+  expect(page.get()).toBeNull()
+  off()
 })

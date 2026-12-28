@@ -1,6 +1,6 @@
 # Rename, hide, or delete a bot
 
-Right-click a bot in the sidebar (long-press on a phone) to rename it, put it away for a while, or delete it.
+Right-click a bot in the sidebar (long-press on a phone), or open **⋯** on its row on the **Bots** page, to rename it, put it away for a while, or delete it.
 
 ![A table of what Rename, Hide from sidebar and Delete bot each do to the sidebar row, the conversation, the check-ins and the home folder: rename keeps everything under a new name, hide keeps everything but stops the bot, delete ends the session and moves the home folder to the trash](assets/automation/bots-manage.svg)
 
@@ -73,7 +73,7 @@ Bots that need an update close one at a time, then resume the same conversation.
 
 **Hide from sidebar** archives the bot's session and its conversations. The row goes, the bot stops, and its check-ins switch off. Nothing is deleted.
 
-To bring it back, search for the bot's name and pick it. It continues the same conversation, and its check-ins come back on if they were on when you hid it.
+To bring it back, open **Bots**, choose **Hidden** and click **Show in sidebar**, or search for the bot's name and pick it. It continues the same conversation, and its check-ins come back on if they were on when you hid it.
 
 ## Delete
 
