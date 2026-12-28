@@ -224,8 +224,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "new-task-engine-menu", caption: "New session: engine menu", on: ["desktop", "phone"], steps: [...composer, chip("engine")], phoneSteps: [...phoneComposer, chip("engine")] },
   { id: "new-task-in-project", caption: "New session from a project's +", steps: [{ click: { css: 'button[title="New session"]' } }] },
   { id: "new-task-project", caption: "New session with a project picked", on: ["desktop", "phone"], steps: inProject, phoneSteps: [...phoneComposer, ...pickProject] },
-  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, advanced, chip("more")] },
-  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, advanced, chip("more"), { click: { t: "newSession.later" } }] },
+  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, advanced, chip("later")] },
   { id: "new-task-branch-menu", caption: "New session: base branch", steps: [...inProject, chip("branch")] },
   { id: "new-task-worktree-off", caption: "New session: worktree off", steps: [...inProject, { click: { t: "newSession.worktreeOn" } }] },
   {
