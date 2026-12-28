@@ -1,21 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { connect } from "node:net"
 import { resolve } from "node:path"
-import { type Subprocess, spawn } from "bun"
+import { spawn } from "bun"
 import { TEST_APP } from "../scripts/build-app.ts"
 import { BUILD, FONTS } from "../scripts/paths.ts"
 import { TERMINAL_LIBRARY } from "../scripts/setup.ts"
+import { clear, newRoot } from "./roots.ts"
 
 const REPLY_LIMIT = 20_000
-const running = new Set<Subprocess>()
-const killAll = () => {
-  for (const app of running) app.kill("SIGKILL")
-}
-process.on("exit", killAll)
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1))
 
 export const sleep = Bun.sleep
-export const newRoot = (name: string) => mkdtempSync(`/tmp/rmg-${name}-`)
 
 export async function until<T>(what: string, read: () => T | Promise<T>, limit = 30_000): Promise<NonNullable<T>> {
   for (const end = performance.now() + limit; performance.now() < end; await sleep(25)) {
@@ -75,11 +69,9 @@ export async function launch(env: Record<string, string> = {}) {
     stdout: Bun.file(log),
     stderr: Bun.file(log),
   })
-  running.add(app)
   const discard = () => {
     app.kill("SIGKILL")
-    running.delete(app)
-    rmSync(root, { recursive: true, force: true })
+    clear(root)
   }
   const scripts = await lines(`${root}/eval`)
   const port = await lines(`${root}/auto`)

@@ -1,9 +1,7 @@
-import { spawnSync } from "node:child_process"
-import { appendFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { realpathSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { REPO, WEB } from "../scripts/paths.ts"
-import { newRoot, sleep } from "./app.ts"
+import { clear, newRoot } from "./roots.ts"
 
 const PACKAGES = resolve(REPO, "packages")
 const HARNESS = resolve(PACKAGES, "rove-harness/e2e")
@@ -14,11 +12,6 @@ export const PLAIN_CHAT = "Sudachi"
 const reply = (i: number) =>
   `[M${i}] Reply ${i}\n\nThis paragraph exists to give the transcript real height and wrapping, with **bold**, \`inline code\`, and Chinese 中文混排.\n\n- point one\n- point two\n\n\`\`\`ts\nexport const item${i} = ${i}\n\`\`\``
 const question = (i: number) => `[M${i}] Question ${i}: how should part ${i} of the plan work?`
-
-function processesUnder(root: string): string[] {
-  const { stdout } = spawnSync("ps", ["-Axww", "-o", "pid=,command="], { encoding: "utf8" })
-  return stdout.split("\n").filter((line) => line.includes(`${root}/`) && !line.includes("ps -Axww"))
-}
 
 function addToolCalls(chat: any) {
   const line = (type: string, message: any) => {
@@ -49,18 +42,14 @@ export async function startBackend(options: { messages?: number; bots?: number }
   const { api, say, seedAway, stopHome } = await import(resolve(HARNESS, "away/fixture.ts"))
   const { startBridge, stopBridge } = await import(resolve(HARNESS, "tour/shoot.ts"))
   if (!existsSync(resolve(WEB, "dist/index.html"))) await Bun.$`bun run build`.cwd(WEB).quiet()
-  const root = realpathSync(newRoot("back"))
+  const root = newRoot("back")
   const { version } = await Bun.file(resolve(PACKAGES, "rove/package.json")).json()
   const { home, chats } = await seedAway(root, resolve(PACKAGES, "rove"), version)
   let bridge: any
   const stop = async () => {
     if (bridge) await stopBridge(bridge)
     stopHome(home)
-    await sleep(500)
-    const left = processesUnder(root)
-    for (const line of left) process.kill(Number.parseInt(line), "SIGKILL")
-    rmSync(root, { recursive: true, force: true })
-    return left
+    return clear(root)
   }
   try {
     for (let i = 0; i < (options.messages ?? 200); i++)

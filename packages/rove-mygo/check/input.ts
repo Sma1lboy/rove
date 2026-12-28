@@ -181,10 +181,10 @@ async function walk(side: Side, tag: string, backend: Backend) {
 }
 
 export async function checkInput(report: Report, backend: Backend) {
-  const browser = await browserSide(backend.url)
-  const theirs = await walk(browser, "c", backend).finally(() => browser.close())
-  const app = await ourSide(backend.url)
-  const ours = await walk(app, "m", backend).finally(() => app.close())
+  const [theirs, ours] = await Promise.all([
+    browserSide(backend.url).then((side) => walk(side, "c", backend).finally(() => side.close())),
+    ourSide(backend.url).then((side) => walk(side, "m", backend).finally(() => side.close())),
+  ])
   for (const [what, wanted] of Object.entries(theirs)) {
     const [a, b] = [JSON.stringify(wanted), JSON.stringify(ours[what])]
     const stray = /"strayed":true/.test(b ?? "")

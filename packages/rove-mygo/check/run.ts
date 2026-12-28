@@ -3,8 +3,11 @@ import { TEST_APP, buildApp } from "../scripts/build-app.ts"
 import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
 import { checkInput } from "./input.ts"
+import { checkLive } from "./live.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
+import { clearAbandoned } from "./roots.ts"
+import { checkStart } from "./start.ts"
 import { checkTerminal } from "./terminal.ts"
 
 const LIMIT = 5 * 60_000
@@ -14,6 +17,7 @@ const { values, positionals } = parseArgs({
 })
 const wants = (part: string) => !positionals.length || positionals.includes(part)
 const report = new Report()
+clearAbandoned()
 
 setTimeout(() => {
   report.add("time", false, "the check took more than 5 minutes")
@@ -27,13 +31,17 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!wants("input") && !wants("terminal")) return
+  if (!["input", "terminal", "live", "start"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
   try {
-    if (wants("terminal")) await report.guard("terminal", () => checkTerminal(report, backend))
-    if (wants("input")) await report.guard("input", () => checkInput(report, backend))
+    await Promise.all([
+      wants("terminal") && report.guard("terminal", () => checkTerminal(report, backend)),
+      wants("input") && report.guard("input", () => checkInput(report, backend)),
+      wants("start") && report.guard("start", () => checkStart(report, backend.url)),
+    ])
+    if (wants("live")) await report.guard("live", () => checkLive(report, backend))
   } finally {
     await backend.stop()
   }
