@@ -175,7 +175,7 @@ func termOp(arg string) {
 	case "opts":
 		var o termOpts
 		json.Unmarshal([]byte(body), &o)
-		win.Update(func() {
+		onWindow(func() {
 			t.blink, t.bg = o.Blink, hex(o.Theme["background"])
 			t.t.SetFont(o.font())
 			t.t.UseTheme(o.theme())
@@ -186,7 +186,7 @@ func termOp(arg string) {
 	case "bottom":
 		t.t.ScrollToBottom()
 	case "paste":
-		win.Update(func() { t.t.Paste(body) })
+		onWindow(func() { t.t.Paste(body) })
 	case "clear":
 		t.t.ClearSelection()
 	case "snap":
@@ -195,7 +195,7 @@ func termOp(arg string) {
 		termMu.Lock()
 		delete(terms, id)
 		termMu.Unlock()
-		win.Update(t.unblink)
+		onWindow(t.unblink)
 		t.t.Close()
 	}
 }

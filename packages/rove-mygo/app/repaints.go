@@ -25,7 +25,7 @@ var repaints = capability{
 func tellRepaints() {
 	drawn, bare := 0, 0
 	for range time.Tick(10 * time.Second) {
-		win.Update(func() {
+		onWindow(func() {
 			log.Printf("last 10 s: %d frames, %d of them without a batch; %d layers", frames-drawn, bareFrames-bare, len(floats))
 			drawn, bare = frames, bareFrames
 		})

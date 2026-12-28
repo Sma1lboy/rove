@@ -40,7 +40,7 @@ var floats = map[int]*floating{}
 var noLayers = os.Getenv("NOLAYERS") != ""
 
 func layerDump(path string) {
-	win.Update(func() { C.layDump(unsafe.Pointer(win.NativeHandle()), C.CString(path)) })
+	onWindow(func() { C.layDump(unsafe.Pointer(win.NativeHandle()), C.CString(path)) })
 }
 
 func layer1(r, in ui.Rect, radius float32, c style.Color, op, blink float32, lp *loop) unsafe.Pointer {
@@ -127,7 +127,7 @@ func (n *node) again(lp *loop) {
 	}
 	lp.soon = true
 	time.AfterFunc(250*time.Millisecond, func() {
-		win.Update(func() {
+		onWindow(func() {
 			lp.soon = false
 			if loops[n.id] == lp && nodes[n.id] == n && floats[n.id] == nil {
 				n.play(lp)
@@ -344,7 +344,7 @@ func (t *term) blinkFrame() {
 		return
 	}
 	t.wait = time.AfterFunc(600*time.Millisecond, func() {
-		win.Update(func() {
+		onWindow(func() {
 			if t.shown == now && t.cover == nil && t.blank() {
 				t.cover = layer1(now.r, ui.Rect{}, 0, now.c, 0, cursorBlink, nil)
 			}
@@ -364,7 +364,7 @@ func (t *term) unblink() {
 
 func (n *node) settle() {
 	time.AfterFunc(time.Second, func() {
-		win.Update(func() {
+		onWindow(func() {
 			if !n.held || nodes[n.id] != n {
 				return
 			}

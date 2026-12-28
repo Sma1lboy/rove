@@ -18,7 +18,7 @@ async function startAs(report: Report, language: string, rove: string) {
   const app = Bun.spawn([`${APP}/Contents/MacOS/rove-mygo`, "-AppleLanguages", `(${language})`], {
     env: { HOME: root, PATH: "/usr/bin:/bin", LANG: `${language.replace("-", "_")}.UTF-8`, ROVE_MYGO_BIN: rove },
     stdout: "ignore",
-    stderr: "ignore",
+    stderr: Bun.file(`${root}/stderr`),
   })
   const log = () => {
     try {
@@ -40,9 +40,10 @@ async function startAs(report: Report, language: string, rove: string) {
     const errors = log()
       .split("\n")
       .filter((line) => /script error|panic|fatal/i.test(line))
+    if (app.exitCode) errors.unshift(...readFileSync(`${root}/stderr`, "utf8").split("\n").slice(0, 12))
     const fine = running && !left.length && !errors.length
     const detail = `${family.length} child processes, ${left.length} left after quitting`
-    report.add(`start: the packed app in ${language}`, fine, [detail, ...errors.slice(0, 3)].join("\n    "))
+    report.add(`start: the packed app in ${language}`, fine, [detail, ...errors.slice(0, 12)].join("\n    "))
     for (const pid of left) process.kill(pid, "SIGKILL")
   } finally {
     clear(root)

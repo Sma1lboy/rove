@@ -13,7 +13,7 @@ var core = capability{
 		"ready":  func(string) { startPage() },
 		"batch":  func(arg string) { commit(decode(json.RawMessage(arg))) },
 		"sync":   syncLayout,
-		"synced": func(string) { win.Update(func() { frameHeld.Store(false); ctx.ReleaseFrames() }) },
+		"synced": func(string) { onWindow(func() { frameHeld.Store(false); ctx.ReleaseFrames() }) },
 		"ack":    func(string) { acked() },
 		"error":  func(arg string) { log.Print("script error: ", arg) },
 		"log":    func(arg string) { log.Print("[js] ", arg) },
@@ -44,7 +44,7 @@ func commit(ops [][]any) {
 		active()
 	}
 	asked := upMS()
-	win.Update(func() {
+	onWindow(func() {
 		began := upMS()
 		lat("main", asked, began, "")
 		apply(ops)
@@ -132,7 +132,7 @@ func syncLayout(arg string) {
 	if ops := decode(json.RawMessage(body)); len(ops) > 0 {
 		commit(ops)
 	}
-	win.Update(func() {
+	onWindow(func() {
 		settle()
 		out := make([][]float32, len(asked))
 		for i, id := range asked {
@@ -140,5 +140,13 @@ func syncLayout(arg string) {
 		}
 		b, _ := json.Marshal(out)
 		jsAnswer(string(b))
+	})
+}
+
+func onWindow(do func()) {
+	win.Update(func() {
+		if !win.IsDestroyed() {
+			do()
+		}
 	})
 }

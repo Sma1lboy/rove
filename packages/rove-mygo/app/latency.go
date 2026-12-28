@@ -80,7 +80,7 @@ func latOp(arg string) {
 	switch k {
 	case "goal":
 		t := upMS()
-		win.Update(func() { lat("goal", t, upMS(), body) })
+		onWindow(func() { lat("goal", t, upMS(), body) })
 	case "spans":
 		latMu.Lock()
 		latBuf.WriteString(body)

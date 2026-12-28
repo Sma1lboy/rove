@@ -45,7 +45,7 @@ func init() {
 			}
 		},
 		"layers": func(path string) {
-			win.Update(func() { layerDump(path) })
+			onWindow(func() { layerDump(path) })
 		},
 	})
 	if path := os.Getenv("ROVE_MYGO_EVAL"); path != "" {

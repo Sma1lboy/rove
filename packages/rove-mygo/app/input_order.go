@@ -28,7 +28,7 @@ func sendWait(v map[string]any) {
 }
 
 func acked() {
-	win.Update(func() {
+	onWindow(func() {
 		ctx.Post(func() {
 			jsBusy = max(0, jsBusy-1)
 			if jsBusy == 0 {

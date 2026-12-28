@@ -8,6 +8,7 @@ React changes the small DOM (`src/dom`). `src/css` matches the style table, whic
 
 - **Touch JavaScriptCore from a Go thread.** It lives on one pthread (`app/js_thread.m`). `js` and `jsCall` queue work for it.
 - **Make the main thread wait for the page.** The page may wait for the main thread, when it asks for a size (`sync`). The other way round deadlocks.
+- **Call `win.Update`.** Use `onWindow`. Work that runs after the window closed crashes the app, and its server is left running.
 - **Change rove-web to suit this package.** A difference is fixed here. The two files replaced at build time are listed in `scripts/bundle-js.ts`.
 - **Slow down typing, scrolling or opening a chat**, not even to save memory.
 - **Use port 7890, `~/.rove`, the user's clipboard or their focus in a check.** `check/app.ts` starts apps that keep to themselves.

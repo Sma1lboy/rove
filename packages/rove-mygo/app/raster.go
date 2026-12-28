@@ -48,7 +48,7 @@ func rasterFrame() {
 		r.drawing = true
 		go func() {
 			m := svgImage(src, px[0], px[1])
-			win.Update(func() {
+			onWindow(func() {
 				r.drawing, r.drawn, r.px = false, src, px
 				if m != nil {
 					n.img.Set(m)

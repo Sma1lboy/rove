@@ -19,7 +19,7 @@ func startPage() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	win.Update(func() {
+	onWindow(func() {
 		z := ctx.Size().Peek()
 		globals := map[string]any{
 			"__dark":         os.Getenv("ROVE_MYGO_DARK") != "" || mygo.Theme.IsDark(),
