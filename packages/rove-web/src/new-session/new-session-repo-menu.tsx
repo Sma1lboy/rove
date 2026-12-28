@@ -46,7 +46,7 @@ export function RepoMenu(props: {
   cloning?: readonly string[]
   close: () => void
   remote?: { readonly name: string; readonly empty: string; readonly blocked: boolean }
-  ungrouped?: { readonly on: boolean; readonly pick: () => void }
+  ungrouped?: { readonly on: boolean; readonly pick: (close: () => void) => void }
 }) {
   const { model, saved, picked, primary, home, query, remote } = props
   const [browsing, setBrowsing] = useState(false)
@@ -195,10 +195,7 @@ export function RepoMenu(props: {
             const start = (primary && splitRepoRow(primary).dir) || home || undefined
             return void native.pick(start).then((path) => path && props.onToggle(path, add))
           }
-          if (key === NO_PROJECT_KEY) {
-            props.ungrouped?.pick()
-            return props.close()
-          }
+          if (key === NO_PROJECT_KEY) return props.ungrouped?.pick(props.close)
           if (!key.startsWith(CLONE_PREFIX)) return props.onToggle(key, add)
           props.onClone(key.slice(CLONE_PREFIX.length), add)
         }}
@@ -222,7 +219,7 @@ export function RepoChip(props: {
   onToggle: (path: string, add: boolean, close: () => void) => void
   onClone: (source: string, add: boolean, close: () => void) => void
   remoteInfo?: { readonly name: string; readonly empty: string; readonly blocked: boolean }
-  ungrouped?: { readonly on: boolean; readonly pick: () => void }
+  ungrouped?: { readonly on: boolean; readonly pick: (close: () => void) => void }
 }) {
   const { model, remote, pickedCount, remotePick, repos, toClones } = props
   return (

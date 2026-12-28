@@ -1,6 +1,7 @@
 export const en = {
   workspace: {
     noTabs: "No open tabs in this session",
+    notSentYet: "The page closed before this message was sent",
     external: { toAgent: "give to an agent" },
     archived: "Archived",
     worktreeGone: "This session has no worktree now. Its branch is {branch}.",
@@ -215,6 +216,7 @@ export const en = {
 export const zh: typeof en = {
   workspace: {
     noTabs: "这个会话没有打开的标签",
+    notSentYet: "页面关得太早，这条消息还没发出去",
     external: { toAgent: "交给 agent 分析" },
     archived: "已归档",
     worktreeGone: "这个会话现在没有 worktree，分支是 {branch}。",

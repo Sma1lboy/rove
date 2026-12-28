@@ -1,4 +1,3 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot, isConversation } from "../bots/bots.ts"
@@ -34,9 +33,9 @@ import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { ShareButton } from "../relay/share/share-button.tsx"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { hasNoRepo } from "../review/code-home.ts"
+import { EmptySession } from "../sessions/empty-session.tsx"
 import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
-import { openTab } from "../sessions/task-dialogs.tsx"
 import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
 import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { PinnedDock } from "../spaces/pinned/pinned-dock.tsx"
@@ -63,7 +62,6 @@ import {
   launchFocus,
   newSession,
   openMenu,
-  openNewSessionFor,
   page,
   settingsAt,
   sourceId,
@@ -306,22 +304,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </main>
     )
   }
-  const noTabs = (task: TaskRow) => (
-    <div className={PLACEHOLDER_BOX}>
-      <p>{t("workspace.noTabs")}</p>
-      <Button
-        tone="primary"
-        onClick={() =>
-          void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(requestErrorText(e), "error"))
-        }
-      >
-        {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
-      </Button>{" "}
-      <Button tone="primary" onClick={() => openNewSessionFor(task)}>
-        {t("menu.newTask")}
-      </Button>
-    </div>
-  )
+  const noTabs = (task: TaskRow) => <EmptySession model={model} task={task} />
   const session = task
     ? {
         ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),

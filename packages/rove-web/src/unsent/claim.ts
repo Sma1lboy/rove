@@ -4,7 +4,9 @@ import { botTab } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { ATTACHMENTS_KEY, promptDraft } from "../new-session/new-session-draft.ts"
 import { claimSpaceWrites } from "../spaces/kept-writes.ts"
+import { NEW_SESSION_DRAFT, appendQuote } from "../terminal/composer/term-drafts.ts"
 import {
   type KeptChat,
   adopt,
@@ -18,9 +20,11 @@ import {
   unanswered,
 } from "../transcript/outbox-store.ts"
 import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts"
-import { inComposer } from "../transcript/uploads/refs.ts"
-import { botGroupFocus, toast } from "../ui.ts"
+import { boxAt, restoreInto } from "../transcript/uploads/boxes.ts"
+import { inComposer, splitRefs } from "../transcript/uploads/refs.ts"
+import { botGroupFocus, openNewSession, toast } from "../ui.ts"
 import { type PageRecord, type Send, dropSend, logged, recordSend, sends } from "./log.ts"
+import { NEW_SESSION_OP } from "./opening.ts"
 import { KEEP_MS, claimPages, holdPage } from "./pages.ts"
 
 const AGAIN_MS = 2000
@@ -32,10 +36,24 @@ const fresh = (at: number): boolean => Date.now() - at <= KEEP_MS
 
 const typedAgain = (send: Send): boolean => send.box !== undefined && inComposer(send.box, wordsOf(send))
 
-function take({ chat, sends: list }: PageRecord<KeptChat>): void {
+function backToNewSession(model: AppModel, send: Send): void {
+  const { text, files } = splitRefs({ text: wordsOf(send) })
+  if (promptDraft().includes(text.trim())) return
+  appendQuote(NEW_SESSION_DRAFT, text)
+  restoreInto(model, boxAt(ATTACHMENTS_KEY), files)
+  const repo = send.args.repo as string | undefined
+  const run = () => openNewSession(repo, undefined, undefined, undefined, !repo)
+  toast(t("chatbar.leftUnsent"), "error", { label: t("chatbar.leftOpen"), run })
+}
+
+function take(model: AppModel, { chat, sends: list }: PageRecord<KeptChat>): void {
   if (chat) adopt(chat, fresh)
   for (const send of list) {
     if (!fresh(send.at) || (send.failed && typedAgain(send))) continue
+    if (send.op === NEW_SESSION_OP) {
+      backToNewSession(model, send)
+      continue
+    }
     if (send.op !== "tab.send") {
       if (!logged(send.once)) recordSend({ ...send, left: true })
       continue
@@ -169,7 +187,7 @@ async function settle(model: AppModel): Promise<void> {
 export function watchUnsent(model: AppModel): void {
   holdPage()
   const look = async () => {
-    await claimPages(take)
+    await claimPages<PageRecord<KeptChat>>((page) => take(model, page))
     await claimSpaceWrites(model.client)
     window.setTimeout(() => Object.keys(outbox.get()).forEach(checked), CHECK_MS)
     if (model.client.conn.get().state === "open") await settle(model)

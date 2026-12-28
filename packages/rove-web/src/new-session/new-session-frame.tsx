@@ -38,9 +38,11 @@ export function useFallbackRepo(model: AppModel) {
 export function NewSessionFrame({
   seed,
   scroller,
+  placed = false,
   children,
 }: {
   seed: NewSessionStart
+  placed?: boolean
   scroller: Ref<HTMLDivElement>
   children: ReactNode
 }) {
@@ -51,7 +53,9 @@ export function NewSessionFrame({
         <CelestialPlate scene={seed.sky ?? "orbit"} />
         <h1 className="m-0 font-sans text-title font-semibold text-primary">{actionTitle(seed)}</h1>
         {!temporarySession(seed) && (
-          <p className="m-0 text-muted-foreground narrow:hidden">{t("newSession.tagline")}</p>
+          <p className="m-0 text-muted-foreground narrow:hidden">
+            {t(placed ? "newSession.taglinePlaced" : "newSession.tagline")}
+          </p>
         )}
       </div>
       {children}

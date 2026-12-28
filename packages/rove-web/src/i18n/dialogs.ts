@@ -125,6 +125,7 @@ export const en = {
   newSession: {
     title: "New session",
     tagline: "Describe the task. Pick a folder if it works on code.",
+    taglinePlaced: "Describe the task.",
     placeholder: "Describe a task or ask a question",
     start: "Start session",
     later: "Start later…",
@@ -149,6 +150,7 @@ export const en = {
     folderParent: "parent",
     folderGit: "git",
     folderEmpty: "No subfolders",
+    folderInto: "Look inside {name}",
     folderMissing: "No folder at that path",
     folderHint: "← up · → open · enter select · esc back",
     cloneRow: "Clone {source}",
@@ -399,6 +401,7 @@ export const zh: typeof en = {
   newSession: {
     title: "新会话",
     tagline: "描述任务。要动代码就选一个文件夹。",
+    taglinePlaced: "描述任务。",
     placeholder: "描述一个任务，或提个问题",
     start: "开始会话",
     later: "稍后启动…",
@@ -423,6 +426,7 @@ export const zh: typeof en = {
     folderParent: "上级目录",
     folderGit: "git",
     folderEmpty: "没有子文件夹",
+    folderInto: "进入「{name}」",
     folderMissing: "这个路径下没有文件夹",
     folderHint: "← 上一级 · → 进入 · enter 选定 · esc 返回",
     cloneRow: "克隆 {source}",

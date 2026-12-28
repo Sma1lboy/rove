@@ -15,6 +15,7 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 | **Advanced** (the sliders) | Machine and start time |
 
 - To work on several repositories, Shift-click them in the folder menu.
+- In **Open folder**, click a folder marked `git` to use it. Its arrow, or the → key, looks inside.
 - To clone one, paste a GitHub URL or `owner/repo` into the folder menu.
 - Paste or drop images and PDFs into the message.
 - Leave before sending and the page is as you left it when you come back: the text, the attachments, and the folder and branch you picked. An empty one starts on **Choose folder** again.
@@ -41,7 +42,7 @@ Read the handoff draft before you send it. It holds recent output, so remove any
 
 ## If it does not start
 
-Your message, files and settings stay in the box. Fix the problem and press **Retry**. If the connection dropped while the session was being created, look for it in the sidebar first.
+Your message, files and settings stay in the box. Fix the problem and press **Retry**. If you closed the page while the session was being created, the message comes back in the box; if the session already existed, open it and press **Start** to send it. If the connection dropped while the session was being created, look for it in the sidebar first.
 
 ## Open the page with a prompt filled in
 

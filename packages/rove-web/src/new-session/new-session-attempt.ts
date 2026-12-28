@@ -6,6 +6,7 @@ import { type StartFailure, startFailureOf } from "../terminal/failure/engine-fa
 import { UploadFailure } from "../transcript/uploads/errors.ts"
 import { backToComposer } from "../transcript/uploads/refs.ts"
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
+import { holdOpening, holdWords } from "../unsent/opening.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
 import { forgetWords, openedWith, sessionStarting } from "./opening-session.ts"
@@ -140,8 +141,18 @@ export function useLeaveOnOpen(
   const withFiles = useRef("")
   const keptAttachments = useRef<string | null>(null)
   const opened = useRef<string | null>(null)
+  const held = useRef(() => {})
+  const hold = (repo: string | undefined, sent: string): void => {
+    if (!seed.retryOf) held.current = holdWords(repo, sent)
+  }
   const open = (id: string, prompt: string, sent = prompt) => {
-    const release = model.markOpening(id)
+    held.current()
+    const unmark = model.markOpening(id)
+    const arrived = holdOpening(id, sent)
+    const release = () => {
+      arrived()
+      unmark()
+    }
     if (!seed.retryOf) {
       typed.current = prompt
       withFiles.current = sent
@@ -183,7 +194,9 @@ export function useLeaveOnOpen(
           } catch {}
         }
         if (!(err instanceof UploadFailure)) toast(startError(err), "error")
+      } finally {
+        held.current()
       }
     }
-  return { open, guard, left: () => typed.current !== null }
+  return { open, hold, guard, left: () => typed.current !== null }
 }
