@@ -18,9 +18,7 @@ void app.whenReady().then(async () => {
     width: 1500,
     height: 900,
     show: false,
-    focusable: false,
-    opacity: 0,
-    skipTaskbar: true,
+    ...(process.platform === "linux" ? {} : { focusable: false, opacity: 0, skipTaskbar: true }),
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   })
   win.showInactive()

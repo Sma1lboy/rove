@@ -61,6 +61,9 @@ jobs:
         if: runner.os == 'Linux'
         run: timeout 600 xvfb-run -a bun packages/rove-harness/e2e/desktop-publish.ts
       - run: bun --filter rove-web build
+      - name: Mark up a page in the built-in browser
+        if: runner.os == 'Linux'
+        run: timeout 240 xvfb-run -a bun packages/rove-harness/e2e/desktop-markup.ts
       - name: Package
         working-directory: packages/rove-desktop
         run: bun run ${{ matrix.dist }}
