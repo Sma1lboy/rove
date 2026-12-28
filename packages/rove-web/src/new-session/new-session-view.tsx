@@ -280,7 +280,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
           <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
           {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
-          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} onInvalid={setError} />
+          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} />
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}

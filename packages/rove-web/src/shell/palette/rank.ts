@@ -2,6 +2,7 @@ import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { projectName } from "../../rail/rail.ts"
+import { changedAt } from "../../sessions/sessions-data.ts"
 
 const MAX_TASKS = 8
 const MAX_RECENT_TASKS = 5
@@ -67,6 +68,16 @@ export function rankPaletteTasks(
     .map((task, index) => ({ task, index, score: scorePaletteTask(q, task, visitOrder.get(task.id) ?? -1) }))
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, max)
-  return { tasks: scored.map((item) => item.task), bestScore: scored[0]?.score ?? 0 }
+  return {
+    tasks: newestOfAName(scored.map((item) => item.task)).slice(0, max),
+    bestScore: scored[0]?.score ?? 0,
+  }
+}
+
+function newestOfAName(tasks: readonly TaskRow[]): TaskRow[] {
+  const named = new Map<string, TaskRow[]>()
+  const nameOf = (task: TaskRow) => `${task.archived === true} ${task.label}`
+  for (const task of tasks) named.set(nameOf(task), [...(named.get(nameOf(task)) ?? []), task])
+  for (const same of named.values()) same.sort((a, b) => (changedAt(b) || 0) - (changedAt(a) || 0))
+  return tasks.map((task) => named.get(nameOf(task))?.shift() ?? task)
 }

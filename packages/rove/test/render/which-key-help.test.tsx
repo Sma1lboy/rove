@@ -205,7 +205,7 @@ describe("which-key prefix guide", () => {
     expect(text).toContain("Sessions")
     expect(text).toContain("Tools")
     expect(text).toContain("p/P")
-    expect(text).toContain("Ask the agent to create a PR from this session")
+    expect(text).toContain("Ask the agent to open a pull request")
   })
 
   it("opens from a bare ctrl press and closes on its release event", async () => {
@@ -339,7 +339,7 @@ describe("the resolved-action feed against a CELL budget", () => {
     const row = await feedRow("zh")
     expect(row.indexOf("ctrl+a")).toBe(2)
     expect(row).toContain("打开例行任务…")
-    expect(row).not.toContain("定时任务）")
+    expect(row).not.toContain("定时干活）")
     expect(displayWidth(row.trim())).toBeLessThanOrEqual(HUD_WIDTH - 2)
   })
 })
