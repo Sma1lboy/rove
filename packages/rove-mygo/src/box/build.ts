@@ -24,6 +24,15 @@ export function build(el: any, pd: string): number {
 
 S.build = build
 
+function widthInScroller(o: any, pd: string) {
+  const share = typeof o.w === "string" && o.w.endsWith("%") ? o.w : undefined
+  if (share) {
+    delete o.w
+    o.mw ??= share
+    o.xw ??= share
+  } else if (o.w === undefined && BLOCK.test(pd)) o.mw ??= "100%"
+}
+
 function build0(el: any, pd: string): number {
   const C: Comp = el.C,
     tag = el.localName as string | undefined
@@ -64,6 +73,7 @@ function build0(el: any, pd: string): number {
     o.mh = 0
     delete o.shrink
   }
+  if (parent && /^(auto|scroll)$/.test(get(parent, "overflow-x") ?? "") && !outOf(el)) widthInScroller(o, pd)
   const through = C.inh.v["pointer-events"] === "none"
   const unhit = through ? ":t" : ""
   if (tag === "svg") {
