@@ -40,7 +40,7 @@ import { RailHead } from "./rail-head.tsx"
 import { openTaskRow, useRailFilters, useRailKeys } from "./rail-keys.ts"
 import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PhoneRailNote, PhoneSearchButton } from "./rail-phone.tsx"
-import { pickEscape, railPick } from "./rail-pick.tsx"
+import { bindPickDismiss, railPick } from "./rail-pick.tsx"
 import { railPins } from "./rail-pins.ts"
 import { buildRailModel, railStops, useRailRowHandlers } from "./rail-row-handlers.ts"
 import { RailDragBody, RailRowList } from "./rail-row-list.tsx"
@@ -96,6 +96,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   )
   const moving = useStore(moveMode)
   const picked = useStore(railPick).ids
+  const picking = picked.size > 0
+  useEffect(() => (picking ? bindPickDismiss() : undefined), [picking])
   const grouping = useStore(railGroup)
   const views = useStore(railViews)
   const pins = useStore(railPins)
@@ -251,7 +253,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onMouseEnter={folded ? () => peekRail(true) : undefined}
       onMouseLeave={folded ? () => peekRail(false) : undefined}
       tabIndex={settingsOn ? undefined : 0}
-      onKeyDown={settingsOn ? blurSettingsField : (e) => pickEscape(e) || keys.onKeyDown(e)}
+      onKeyDown={settingsOn ? blurSettingsField : keys.onKeyDown}
     >
       {settingsOn ? (
         <SettingsRail section={settingsOpen.section} onClose={closeSettings} />
