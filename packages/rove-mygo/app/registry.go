@@ -51,6 +51,7 @@ func allCapabilities() []capability {
 		database,
 		notification,
 		digest,
+		accessibility,
 		latency,
 		repaints,
 	}

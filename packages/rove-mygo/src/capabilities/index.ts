@@ -1,3 +1,4 @@
+import * as accessibility from "./accessibility.ts"
 import * as animationCss from "./animation-css.ts"
 import * as animation from "./animation.ts"
 import * as attachments from "./attachments.ts"
@@ -48,6 +49,7 @@ const capabilities = [
   worker,
   canvasColor,
   editing,
+  accessibility,
 ]
 
 for (const capability of capabilities) capability.install()
