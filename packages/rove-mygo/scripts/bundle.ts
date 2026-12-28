@@ -24,6 +24,7 @@ const plist = (version: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <key>CFBundleVersion</key><string>${version}</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Dictation records from the microphone while you hold the button.</string>
 <key>CFBundleAllowMixedLocalizations</key><true/>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
 </dict></plist>

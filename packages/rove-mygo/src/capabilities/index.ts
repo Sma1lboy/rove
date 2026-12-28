@@ -7,6 +7,7 @@ import * as focus from "./focus.ts"
 import * as keyboard from "./keyboard.ts"
 import * as layout from "./layout.ts"
 import * as media from "./media.ts"
+import * as mic from "./mic.ts"
 import * as pointer from "./pointer.ts"
 import * as selection from "./selection.ts"
 import * as terminal from "./terminal.ts"
@@ -30,6 +31,7 @@ const capabilities = [
   media,
   worker,
   canvasColor,
+  mic,
 ]
 
 for (const capability of capabilities) capability.install()

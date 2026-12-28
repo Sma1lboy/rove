@@ -8,6 +8,7 @@ import { checkInput } from "./input.ts"
 import { checkKatex } from "./katex.ts"
 import { checkLive } from "./live.ts"
 import { checkMedia } from "./media.ts"
+import { checkMic } from "./mic.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
@@ -56,6 +57,7 @@ async function withBackend() {
 // One after another, so they add one app at a time to those above.
 async function withOwnApps() {
   if (wants("media")) await report.guard("media", () => checkMedia(report))
+  if (wants("mic")) await report.guard("mic", () => checkMic(report))
   if (wants("katex")) await report.guard("katex", () => checkKatex(report))
   if (wants("worker")) await report.guard("worker", () => checkWorker(report))
 }
