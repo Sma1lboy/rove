@@ -13,6 +13,7 @@ var attachments = capability{
 	host: map[string]func(string){
 		"file-pick":    filePick,
 		"file-read":    fileRead,
+		"file-picture": filePicture,
 	},
 }
 
