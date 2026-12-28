@@ -182,7 +182,7 @@ const successor = (x: any) => {
 
 G.__term = (x: any) => (all.get(x.id) ?? successor(x))?.event(x.k, x.v)
 G.__terms = () => [...all.values()].map((t) => new TextDecoder().decode(decode(t.last)).slice(-200))
-G.__fed = (id: number, n: number) => {
+G.__fed = ([id, n]: [number, number]) => {
   const t = all.get(id),
     f = t?.fed.get(n)
   t?.fed.delete(n)
