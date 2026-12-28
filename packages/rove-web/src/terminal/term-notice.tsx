@@ -1,14 +1,14 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useInterrupted } from "../inbox/interrupted.ts"
-import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import { useSelector } from "../store.ts"
-import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
+import { openNewSessionFor, openNewSessionFrom } from "../ui.ts"
 import { termNotice } from "../ui/shell/shell.ts"
 import { EngineFailure, type StartFailure, useTabFailure } from "./failure/engine-failure.tsx"
+import { UsageLimit } from "./failure/usage-limit.tsx"
 import { KeysHeld } from "./input/keys-held.tsx"
 import { type Notice, streamKey } from "./term-contract.ts"
 
@@ -57,7 +57,6 @@ export function TermNotice(props: {
     openNewSessionFrom({ handoff: { taskId, tabId: tabId ?? model.selection.get().tabId ?? "tab-1" } })
   const lostEngine = notice.kind === "none" ? engineExit : null
   const limited = notice.kind === "none" && !lostEngine && props.usageLimit === true && !revive.error
-  const [resuming, setResuming] = useState(false)
   const interrupted = useInterrupted(model, taskId, tabId ?? null)
   const exit = useTabFailure(model, taskId, tabId ?? null)
   const tab = useSelector(model.tabs, (all) => all[taskId]?.find((row) => row.id === tabId))
@@ -76,23 +75,13 @@ export function TermNotice(props: {
   if (notice.kind === "none" && !lostEngine && !limited)
     return tabId ? <KeysHeld stream={streamKey(taskId, tabId, props.leafId)} /> : null
   if (props.composer && interrupted && notice.kind !== "failed" && !revive.error) return null
-  const resumeAt = limited
-    ? model.tasks.get()?.attention.find((row) => row.taskId === taskId && row.state === "rate_limited")?.resumeAt
-    : undefined
-
   const reopenable = notice.kind === "notLive" || notice.kind === "restored" || notice.kind === "exited"
   const gone = notice.kind === "exited" || lostEngine !== null
   const text = revive.error
     ? t("workspace.reopenFailed", { message: revive.error })
     : lostEngine
       ? engineExitText(lostEngine.code)
-      : limited
-        ? resumeAt
-          ? t("workspace.usageLimitUntil", {
-              time: clock(resumeAt),
-            })
-          : t("workspace.usageLimit")
-        : noticeText(notice)
+      : noticeText(notice)
 
   const failure = lostEngine?.failure ?? (reopenable && !revive.error && exit?.cause === "stopped" ? exit : undefined)
   if (failure)
@@ -104,6 +93,18 @@ export function TermNotice(props: {
           at={{ taskId, tabId: tabId ?? model.selection.get().tabId ?? "tab-1" }}
           busy={revive.busy}
           onRetry={props.onReopen && (() => props.onReopen?.(lostEngine !== null))}
+        />
+      </div>
+    )
+
+  if (limited)
+    return (
+      <div className={termNotice(false)}>
+        <UsageLimit
+          model={model}
+          taskId={taskId}
+          tabId={tabId ?? model.selection.get().tabId ?? "tab-1"}
+          onDismiss={props.onDismissLimit}
         />
       </div>
     )
@@ -120,30 +121,6 @@ export function TermNotice(props: {
         <Button variant="link" hit="tight" onClick={props.onRetryAttach}>
           {t("workspace.retry")}
         </Button>
-      )}
-      {limited && (
-        <>
-          <Button variant="link" hit="tight" onClick={handoff}>
-            {t("menu.continueEngine")}
-          </Button>
-          <Button
-            variant="link"
-            hit="tight"
-            disabled={resuming}
-            onClick={() => {
-              setResuming(true)
-              model.client
-                .request("task.resumeQuota", { taskId })
-                .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
-                .finally(() => setResuming(false))
-            }}
-          >
-            {resuming ? t("workspace.resumingQuota") : t("workspace.resumeQuota")}
-          </Button>
-          <Button variant="link" hit="tight" onClick={props.onDismissLimit}>
-            {t("workspace.dismiss")}
-          </Button>
-        </>
       )}
       {gone && (
         <>
