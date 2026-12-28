@@ -171,7 +171,7 @@ const SHARED: Step[] = [
     await side.press("Enter")
   }],
   ["Backspace joins them again", press("Backspace")],
-  ["dragged over two lines", async (side) => side.drag(await at(side, "Round trip", 2), await at(side, "Chinese", 3))],
+  ["dragged over two lines", async (side) => side.drag(await at(side, "trip every", 2), await at(side, "Chinese", 3))],
   ["typed over two lines", type("over")],
   ["two lines pasted", (side) => side.paste("one\ntwo")],
   ["composition over a selection", async (side) => {
@@ -195,7 +195,7 @@ const RICH: Step[] = [
   }],
   ["HTML pasted", (side) => side.paste("x y", "<p>x <strong>y</strong></p>")],
   ["code after an empty line", async (side) => {
-    await click("const saved", 2)(side)
+    await click("await", 2)(side)
     await press("Cmd+ArrowRight", "Enter", "Enter")(side)
     await side.type("next()")
   }],
@@ -258,6 +258,10 @@ export async function checkEditing(report: Report) {
     let from = 0
     while (from < a.length && a[from] === b?.[from]) from++
     const part = (s = "") => s.slice(Math.max(0, from - 60), from + 160)
+    if (what.endsWith(" failed")) {
+      report.add(`editing: ${what}`, false, a)
+      continue
+    }
     report.add(`editing: ${what}`, a === b, a === b ? "" : `Chromium …${part(a)}\n    here     …${part(b)}`)
   }
   for (const what of Object.keys(ours)) if (!(what in theirs)) report.add(`editing: ${what}`, false, String(ours[what]))
