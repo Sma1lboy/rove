@@ -85,6 +85,8 @@ export async function startBackend(options: { messages?: number; bots?: number }
   return {
     root,
     url: bridge.url as string,
+    run: (...args: string[]): any => api(home, args),
+    writes: (chat: string, text: string): Promise<void> => say(chats.get(chat), "assistant", text),
     sent: (bot: string): string[] =>
       lines(bot)
         .filter((line) => line.type === "user")

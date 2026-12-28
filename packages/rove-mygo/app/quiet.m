@@ -12,6 +12,10 @@
 @end
 
 @implementation QuietPasteboard
+// WebKit asks as it makes its first web view.
+- (NSPasteboardName)name {
+  return @"run.rove.mygo.check";
+}
 - (NSInteger)clearContents {
   self.pasteboardItems = @[];
   return ++_changeCount;
