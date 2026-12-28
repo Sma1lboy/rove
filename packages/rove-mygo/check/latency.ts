@@ -32,6 +32,12 @@ async function spans(app: App): Promise<Span[]> {
 
 const goal = (app: App, name: string, reached: string) =>
   app.ev(`(globalThis.__goal = { name: ${JSON.stringify(name)}, ok: () => ${reached} }, 1)`)
+const dropped = new Map<string, number>()
+const wasCovered = (what: string, all: Span[], from: number, to: number) => {
+  const covered = all.some((s) => s.name === "covered" && s.from < to && s.to > from)
+  if (covered) dropped.set(what, (dropped.get(what) ?? 0) + 1)
+  return covered
+}
 const frameAfter = (all: Span[], at: number) => all.find((s) => s.name === "after" && s.from >= at)
 
 async function open(app: App, what: string, at: number[], reached: string, count: boolean) {
@@ -44,9 +50,10 @@ async function open(app: App, what: string, at: number[], reached: string, count
   const from = all.find((s) => s.name === "input")
   const frame = end && frameAfter(all, end.to)
   if (!from) throw new Error(`${what}: the click did not arrive`)
+  if (wasCovered(what, all, from.from, frame?.from ?? from.from + 900)) return
   if (count) add(what, frame ? frame.from - from.from : 900)
   if (!frame || frame.from - from.from > 100) {
-    const seen = all.filter((s) => s.to - s.from > 15 || s === end)
+    const seen = all.filter((s) => s.name !== "clock" && (s.to - s.from > 15 || s === end))
     console.log(`slow: ${what}: ${seen.map((s) => `${s.name} ${(s.from - from.from).toFixed(0)}+${(s.to - s.from).toFixed(0)}`).join(", ")}`)
   }
 }
@@ -73,7 +80,8 @@ async function type(app: App) {
     const task = all.find((s) => s.name === "task" && s.from >= key.from && /"t":"input"|"c":false/.test(s.note))
     const applied = task && all.find((s) => s.name === "apply" && s.to >= task.from && s.from <= task.to + 4)
     const frame = applied && frameAfter(all, applied.to)
-    if (frame) add("letter typed, page redrawn", frame.from - key.from)
+    if (frame && !wasCovered("letter typed, page redrawn", all, key.from, frame.from))
+      add("letter typed, page redrawn", frame.from - key.from)
   }
 }
 
@@ -90,7 +98,8 @@ async function stream(app: App) {
   for (const message of all.filter((s) => s.name === "received" && !s.note.startsWith('{"id"'))) {
     const applied = all.find((s) => s.name === "apply" && s.from >= message.from)
     const frame = applied && applied.from - message.from < 100 && frameAfter(all, applied.to)
-    if (frame) add("reply streams, part drawn", frame.from - message.from)
+    if (frame && !wasCovered("reply streams, part drawn", all, message.from, frame.from))
+      add("reply streams, part drawn", frame.from - message.from)
   }
 }
 
@@ -107,9 +116,10 @@ async function loadOlder(app: App) {
     const end = all.find((s) => s.name === "goal")
     const reply = end && all.findLast((s) => s.name === "received" && s.note.startsWith('{"id"') && s.from < end.from)
     const frame = end && frameAfter(all, end.to)
+    if (wasCovered("older messages arrived, drawn", all, all[0]?.from ?? 0, Number.POSITIVE_INFINITY)) continue
     if (reply && frame) add("older messages arrived, drawn", frame.from - reply.from)
     else {
-      const seen = all.filter((s) => s.to - s.from > 50 || s.name === "goal" || s.name === "received")
+      const seen = all.filter((s) => (s.name !== "clock" && s.to - s.from > 50) || s.name === "goal" || s.name === "received")
       console.log(`missed: older messages #${i}: ${seen.map((s) => `${s.name} ${s.from.toFixed(0)}-${s.to.toFixed(0)}`).join(", ")}`)
     }
   }
@@ -129,6 +139,7 @@ try {
   console.log("| | count | p50 | p95 | max |\n|---|---|---|---|---|")
   for (const [what, list] of results)
     console.log(`| ${what} | ${list.length} | ${at(list, 0.5)} | ${at(list, 0.95)} | ${Math.max(...list).toFixed(1)} |`)
+  for (const [what, count] of dropped) console.log(`left out, the window was covered: ${what}: ${count}`)
   for (const [what, list] of results) {
     const usual = Number(at(list, 0.5))
     const slow = list.map((ms, i) => ({ ms, i })).filter((x) => x.ms > 2 * usual && x.ms > 33)

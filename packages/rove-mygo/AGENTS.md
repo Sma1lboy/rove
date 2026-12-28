@@ -61,6 +61,8 @@ Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `ap
 
 Run `bun run latency` before and after a change, on a machine with a load below 6, and give both tables. Time starts when the app gets the input and ends when the frame was handed over. It leaves out what the system takes to deliver the input and to light the screen. Compare it only with other runs of the same command.
 
+macOS draws no frames for a window that is fully covered. Test windows therefore stand beyond the lower right corner of the screen, on top, with a strip 3 points wide left showing. A sample taken while the strip was covered is left out, and the report says how many were. Do the same in any new measurement: `covered` in the spans gives the times.
+
 ## MyGo
 
 `vendor/mygo` is our fork, branch `rove`. Commit there, push it with `git -C vendor/mygo push origin HEAD:rove`, then commit the new pointer here. Pushing the pointer first breaks every other checkout.
