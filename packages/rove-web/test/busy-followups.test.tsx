@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
@@ -6,11 +7,20 @@ import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
-import { stops } from "../src/transcript/outbox-store.ts"
-import { Outbox, OutboxWaiting, type SendReply, deliver, outbox, queueRead } from "../src/transcript/outbox.tsx"
+import { since, stops } from "../src/transcript/outbox-store.ts"
+import {
+  Outbox,
+  OutboxWaiting,
+  type SendReply,
+  SentFollowUps,
+  deliver,
+  outbox,
+  queueRead,
+} from "../src/transcript/outbox.tsx"
 import { cancelFollowUp, sendFollowUpNow } from "../src/transcript/queue/follow-ups.ts"
 import { QueueList } from "../src/transcript/queue/queue-list.tsx"
 import { deliverNow, sendNow } from "../src/transcript/queue/send-now.ts"
+import { EMPTY, type Entry, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 import { toasts } from "../src/ui.ts"
 import { editLeft, removeLeft } from "../src/unsent/left-notice.tsx"
 
@@ -411,4 +421,44 @@ test("removing or editing a message waiting in a bot takes it back from the bot 
   expect(calls).toEqual([cancel, cancel])
   expect(getDraft(draftKey(taskId, tabId))).toBe("redirect")
   setDraft(draftKey(taskId, tabId), "")
+})
+
+test("a message the bot took stays in the chat until the transcript has it, and is never there twice", () => {
+  const ui = fixture(async () => ({}), "bot")
+  const words = "why does it keep asking me"
+  const sentAt = "2026-12-28T05:24:28.047Z"
+  const lines = [
+    '{"type":"user","timestamp":"2026-12-28T05:20:00.000Z","message":{"role":"user","content":"why does it keep asking me"}}',
+    '{"type":"user","timestamp":"2026-12-28T05:24:27.992Z","message":{"role":"user","content":"check the workers"}}',
+    `{"type":"queue-operation","operation":"enqueue","timestamp":"${sentAt}","content":"${words}"}`,
+    '{"type":"assistant","timestamp":"2026-12-28T05:24:34.162Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"date"}}]}}',
+    `{"type":"attachment","timestamp":"${sentAt}","attachment":{"type":"queued_command","prompt":"${words}","hostsOwnTurn":true}}`,
+    '{"type":"queue-operation","operation":"remove","reason":"absorbed_mid_turn"}',
+  ]
+  const read = (count: number): Entry[] =>
+    visibleEntries(addPage(EMPTY, parseJsonl(lines.slice(0, count).join("\n"), "s"), 0))
+  const shows = (live: HeadlessLive, entries: readonly Entry[]) => {
+    headlessLive.set({ [key]: live })
+    const props = { model: ui.model, taskId, tabId, entries }
+    const thread = renderToStaticMarkup(
+      <>
+        <Outbox {...props} />
+        <SentFollowUps {...props} sent={live.followUpsSent} />
+      </>,
+    )
+    const written = entries.filter((entry) => entry.text === words && entry.at >= sentAt).length
+    const drawn = (waitingMarkup(ui.model) + thread).match(/<li|data-tp-part="(unsent|sent-follow-up)"/g)?.length ?? 0
+    return drawn + written
+  }
+  const waiting = botLive({ followUpsWaiting: [{ id: "f-1", text: words }], took: [{ id: "f-1" }] })
+  const sent = [{ id: "f-1", text: words, at: Date.parse(sentAt) - 5 }]
+  const taken = botLive({ followUpsWaiting: [], took: [{ id: "f-1" }], followUpsSent: sent })
+  const own = { id: 1, text: words, waits: true, followUp: "f-1", at: Date.parse(sentAt) - 900 }
+  since.set(own.id, 0)
+  for (const items of [[own], [{ ...own, sending: true }], []]) {
+    outbox.set({ [key]: items })
+    expect([shows(waiting, read(1)), shows(taken, read(1)), shows(taken, read(4)), shows(taken, read(6))]).toEqual([
+      1, 1, 1, 1,
+    ])
+  }
 })

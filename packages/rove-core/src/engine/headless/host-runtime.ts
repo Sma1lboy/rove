@@ -24,6 +24,9 @@ import type { TurnPhase } from "./turn-progress.ts"
 
 const FLUSH_MS = 50
 const MOVED_MS = 1000
+const SENT_KEPT = 10
+const ENGINE_WRITES_UNREAD_AFTER_TURN_MS = 3000
+const SLASH_COMMAND = /^\/[\w:-]+(\s|$)/
 export const idleTool = { tool: null, toolId: undefined, output: "" }
 export const idleTurn = {
   working: false,
@@ -241,7 +244,14 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const stop = () => {
     if (!turn.interrupted) turn.interrupt(false)
   }
-  const pending = followUps(busy, reply, stop, ctx.followUpsPath, ctx.onFollowUps)
+  const goIn = (text: string, id: string) => {
+    if (ctx.onFollowUps && !SLASH_COMMAND.test(text))
+      live.set({
+        followUpsSent: [...(live.get().followUpsSent ?? []).slice(1 - SENT_KEPT), { id, text, at: Date.now() }],
+      })
+    reply(text)
+  }
+  const pending = followUps(busy, goIn, stop, ctx.followUpsPath, ctx.onFollowUps)
   const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending })
   return { host, turnStart, defer, reply, busy, pending }
 }
@@ -251,6 +261,14 @@ function failureDetail(engine: string, error: string): EngineActivityDetail {
   return detail.failure !== "billing" && knownFailure(engine, error)?.cause === "usageLimit"
     ? { ...detail, failure: "rate_limit" }
     : detail
+}
+
+function forgetSent(live: LiveStateStore): void {
+  const written = new Set(live.get().followUpsSent?.map((one) => one.id))
+  if (written.size === 0) return
+  setTimeout(() => {
+    live.set({ followUpsSent: live.get().followUpsSent?.filter((one) => !written.has(one.id)) })
+  }, ENGINE_WRITES_UNREAD_AFTER_TURN_MS).unref?.()
 }
 
 function buildHostCallbacks(
@@ -351,6 +369,7 @@ function buildHostCallbacks(
     update: live.set,
     turnStart: actions.turnStart,
     turnEnd: (error) => {
+      forgetSent(live)
       if (engine === "codex") asks.answerAll(ASK_REPLIED)
       else if (error || turn.interrupted) asks.answerAll("deny")
       const asking = asks.open() ? live.get().ask : null

@@ -6,7 +6,9 @@ import {
 } from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
 import type { HeadlessSession } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { typedInput } from "@sma1lboy/rove-core/engine/headless/typed-input.ts"
-import { expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vitest"
+
+afterEach(() => vi.useRealTimers())
 
 function host() {
   const sent: string[] = []
@@ -121,4 +123,30 @@ it("peer, routine, check-in and chat-app messages do not enter the follow-up wai
     ["owner-1", "owner typed this while busy"],
   ])
   expect(live.get().followUpsWaiting?.map((one) => one.id)).toEqual(["owner-1"])
+})
+
+it("names a waiting message as sent from the moment it leaves the list until the engine has had time to write it down", () => {
+  vi.useFakeTimers()
+  const { bridge, control, live, sent } = host()
+  const followUp = (id: string, text: string) => control(JSON.stringify({ op: "follow-up", id, text }))
+  const named = () => live.get().followUpsSent?.map((one) => one.id) ?? []
+  followUp("k1", "why does it keep asking me")
+  followUp("k2", "/compact")
+  followUp("k3", "never mind")
+  bridge.pending.cancel("k3")
+  expect(named()).toEqual([])
+
+  bridge.host.turnEnd()
+  expect(sent).toEqual(["why does it keep asking me"])
+  expect(live.get().followUpsWaiting?.map((one) => one.id)).toEqual(["k2"])
+  expect(live.get().followUpsSent).toEqual([{ id: "k1", text: "why does it keep asking me", at: Date.now() }])
+
+  vi.advanceTimersByTime(60_000)
+  expect(named()).toEqual(["k1"])
+  live.set({ working: false })
+  bridge.host.turnEnd()
+  expect(named()).toEqual(["k1"])
+  vi.advanceTimersByTime(5000)
+  expect(named()).toEqual([])
+  expect(sent).toEqual(["why does it keep asking me", "/compact"])
 })

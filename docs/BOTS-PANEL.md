@@ -58,7 +58,7 @@ Open a line to see every question with its answer. Hover it for the engine's own
 
 ### Messages sent while the bot is working
 
-A message you send while a bot is working waits above the Chat box. The bot's own process keeps that waiting list: every device you open the chat on shows the same messages, in the same order, with the same attachments, within a second or two. Taking a waiting message back into the box to edit it, removing it, or sending it now acts on the bot's list, so every device sees the change. Only one device can take an action on the same message; the other says it is already going in or no longer waiting. A draft you have not sent is yours alone and stays on that device.
+A message you send while a bot is working waits above the Chat box. The bot's own process keeps that waiting list: every device you open the chat on shows the same messages, in the same order, with the same attachments, within a second or two. Taking a waiting message back into the box to edit it, removing it, or sending it now acts on the bot's list, so every device sees the change. Once the bot takes a message, it moves from that list into the chat and stays there. Only one device can take an action on the same message; the other says it is already going in or no longer waiting. A draft you have not sent is yours alone and stays on that device.
 
 
 ## Per-bot connector switches

@@ -213,7 +213,7 @@ export function createSubmitter(opts: {
   return (text: string): void => {
     if (text === "/clear") {
       clears++
-      live.set({ settled: "", text: "" })
+      live.set({ settled: "", text: "", followUpsSent: [] })
       handoff?.drop()
     }
     const opened = !live.get().working && !turn.checkin
