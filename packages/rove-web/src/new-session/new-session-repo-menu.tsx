@@ -11,6 +11,7 @@ import { FolderBrowser } from "./new-session-folder-browser.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
 import { ChipPopover, SearchList } from "./new-session-menus.tsx"
 import { type RemotePick, cloneLabel, githubRepoHeld } from "./new-session-remote.ts"
+import { useTypedFolders } from "./new-session-typed-path.ts"
 import { repoChipLabel } from "./new-session.ts"
 import {
   cloneSource,
@@ -20,6 +21,7 @@ import {
   isPathInput,
   splitRepoRow,
   stripTrailingSlash,
+  tildify,
 } from "./new-task-paths.ts"
 
 interface GithubRepos {
@@ -113,24 +115,39 @@ export function RepoMenu(props: {
       checked: props.cloning?.includes(repo.nameWithOwner),
     }))
   const listed = named !== null && !/^(?:ssh:|git@)/i.test(typed) && more[0]?.text.toLowerCase() === named
-  const extra = listed
-    ? null
-    : clone
-      ? {
-          key: CLONE_PREFIX + clone,
-          text: remote
-            ? t("newSession.cloneRowOn", { source: clone, machine: remote.name })
-            : t("newSession.cloneRow", { source: clone }),
-          checked: props.cloning?.includes(clone),
-        }
-      : typedPath
-        ? { key: typedPath, text: typedPath, checked: picked.includes(typedPath) }
-        : null
+  const cloneRow = clone
+    ? {
+        key: CLONE_PREFIX + clone,
+        text: remote
+          ? t("newSession.cloneRowOn", { source: clone, machine: remote.name })
+          : t("newSession.cloneRow", { source: clone }),
+        checked: props.cloning?.includes(clone),
+        ruled: true,
+      }
+    : null
+  const under = cloneRow !== null && !listed && more.length > 0 && !clone?.includes(":")
+  const extra =
+    listed || under
+      ? null
+      : (cloneRow ??
+        (remote && typedPath ? { key: typedPath, text: typedPath, checked: picked.includes(typedPath) } : null))
+  const typedLocal = !remote && typedPath !== "" && (typed.startsWith("~") || isAbsolutePath(typedPath))
+  const found = useTypedFolders(model, typedLocal ? typed : "")
+  const folders = found.folders
+    .filter((path) => !local.includes(path))
+    .map((path) => {
+      const { base, dir } = splitRepoRow(path)
+      const where = typed.startsWith("~") ? tildify(dir, home) : dir
+      return { key: path, text: base, dim: where, dimPath: true, title: path, checked: picked.includes(path) }
+    })
 
-  const waiting =
-    github === null && typed !== "" && !remote?.blocked && !extra && ungrouped.length + projects.length === 0
+  const waiting = typedLocal
+    ? !found.settled
+    : github === null && typed !== "" && !remote?.blocked && !extra && ungrouped.length + projects.length === 0
   const enter = useHeldEnter<boolean>(query, waiting, (add) => {
-    if (more[0]) props.onClone(more[0].text, add)
+    const first = typedLocal ? (projects[0] ?? folders[0]) : undefined
+    if (first) props.onToggle(first.key, add)
+    else if (!typedLocal && more[0]) props.onClone(more[0].text, add)
   })
   const openFolder = remote ? null : { key: OPEN_FOLDER, text: t("newSession.openFolder") }
   if (browsing)
@@ -156,13 +173,20 @@ export function RepoMenu(props: {
     >
       <SearchList
         placeholder={t(remote ? "newSession.repoSearchRemote" : "newSession.repoSearch")}
-        empty={remote?.empty ?? t(github ? "newSession.repoEmpty" : "newSession.githubLoading")}
-        rows={remote?.blocked ? [] : [...ungrouped, ...projects]}
-        pinned={openFolder}
+        empty={
+          remote?.empty ??
+          (typedLocal
+            ? found.settled
+              ? t("newSession.folderMissing")
+              : ""
+            : t(github ? "newSession.repoEmpty" : "newSession.githubLoading"))
+        }
+        rows={remote?.blocked ? [] : [...ungrouped, ...projects, ...folders]}
+        pinned={typedLocal && !found.settled && projects.length + folders.length === 0 ? null : openFolder}
         query={query}
         onQuery={props.onQuery}
         extra={remote?.blocked ? null : extra}
-        more={remote?.blocked ? [] : more}
+        more={remote?.blocked ? [] : under && cloneRow ? [...more, cloneRow] : more}
         moreLabel={t("newSession.githubGroup")}
         onPick={(key, add) => {
           if (key === OPEN_FOLDER) {

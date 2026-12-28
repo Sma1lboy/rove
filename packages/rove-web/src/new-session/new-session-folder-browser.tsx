@@ -20,14 +20,8 @@ import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { WIDE_MENU } from "../ui/chat/composer.ts"
+import type { FolderListing as Listing } from "./new-session-typed-path.ts"
 import { splitRepoRow, stripTrailingSlash } from "./new-task-paths.ts"
-
-interface Listing {
-  readonly base: string
-  readonly names: readonly string[]
-  readonly git: readonly string[]
-  readonly dir: string | null
-}
 
 const UP = "\0up"
 const USE = "\0use"
