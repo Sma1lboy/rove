@@ -193,7 +193,8 @@ const RICH: Step[] = [
     await side.press("Cmd+b")
     await side.type(" plain")
   }],
-  ["HTML pasted", (side) => side.paste("x y", "<p>x <strong>y</strong></p>")],
+  ["HTML pasted", (side) =>
+    side.paste("x y", "<html><head><title>t</title><style>p > a {}</style></head><body><p>x <strong>y</strong></p><script>1 < 2</script></body></html>")],
   ["code after an empty line", async (side) => {
     await click("await", 2)(side)
     await press("Cmd+ArrowRight", "Enter", "Enter")(side)
