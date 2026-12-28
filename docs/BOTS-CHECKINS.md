@@ -62,5 +62,5 @@ Put personal rules in `SOUL.md` instead of `AGENTS.md`, because Rove rewrites `A
 
 - [Bots overview](BOTS.md)
 - [Headless engines and endpoints](BOTS-ENGINES.md)
-- [Web sidebar, faces, and Bot panel](BOTS-PANEL.md)
+- [The Bot panel](BOTS-PANEL.md)
 - [Routines](ROUTINES.md)

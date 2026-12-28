@@ -59,7 +59,7 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
 
-**PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Chat view](WEB-CHAT.md#the-message-box).
+**PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Send, hold and attach](WEB-CHAT-SENDING.md).
 
 ## Hold ctrl to reveal follow-up keys
 

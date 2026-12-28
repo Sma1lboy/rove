@@ -12,30 +12,23 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 |---|---|
 | Paperclip | Attach a file |
 | Mode | How much the engine may do without asking |
-| Engine icon | Change the engine, model or [reasoning effort](ENGINES-PICKING.md#change-a-running-session) |
-| Ring | How full the context window is. Click to see [what fills it](#what-fills-the-context) |
+| Engine icon | [Change the engine, model or effort](ENGINES-CHANGE.md) |
+| Ring | How full the context window is |
 | Arrow | Send. Shows Stop while the engine works |
 
-Attached files stay in the box while they upload, with progress on the thumbnail and in the row. If the connection drops, the row says it is waiting for the network and the upload picks up where it stopped; the finished file is checked against its SHA-256 and retried once if the bytes changed on the way. Other failures retry briefly and then stay in the box as a plain name + reason row with **Retry** and **Remove** (type and size failures only offer **Remove**), so you do not have to pick the file again. Sending waits for any file still uploading; removing it first lets the message go without it. Refreshing the page keeps the upload when the browser can hold the file; otherwise the box says the file has to be picked again. Signing out or losing device access deletes the cached upload bytes. Large phone photos are sent as they are, without resizing.
+Press `Enter` to send, also while the agent works. [Other keys](WEB-CHAT-SENDING.md) hold the message for the next turn, or stop this one.
 
-| Type | To |
-|---|---|
-| `Enter` | Send. While the engine works, the message goes in without stopping it; a bot takes it when its turn ends |
-| `Shift Enter` | Start a new line |
-| `⌘ Enter` or `Ctrl Enter` | Hold the message until this turn ends |
-| `⌥ Enter` or `Alt Enter` | Stop this turn and send the message now. With nothing running, it is a plain send |
-| `/` first | Pick one of the engine's commands |
-| `@` | Mention a file or another session. In a bot's chat, also a bot or a bot conversation |
+Type `/` first to pick one of the engine's commands.
 
-In a bot's chat, a picked bot or session becomes a badge with its live status, and the bot gets its exact id. **A mention only points the bot at it: nothing is sent to that session.** Archived sessions and sessions on a computer that is offline are not listed.
+## Mention a file, a session or a bot
 
-To reply to part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the box as a quote, after anything you typed. `Esc` hides the button.
+Type `@` to mention a file or another session. In a bot's chat, you can also pick a bot or one of its conversations. A picked session shows as a badge with its live status.
 
-Held messages wait above the box, in Chat and in the terminal view, where you can edit or remove them. Messages other sessions queued for this one are listed there too. **Check if it arrived** marks a message Rove was cut off while sending: look in the session, then remove it. If you press Stop before the engine began answering, your message goes back into the box.
+**A mention only points the agent at it: nothing is sent to that session.** Archived sessions and sessions on an offline computer are not listed.
 
-A message that comes back into the box brings its files as attachments, which you can open, remove or add to. A picture that is no longer on the computer says so.
+## Quote part of a message
 
-If the page closes before a message gets an answer, the message waits above the box the next time you open Rove, with **Send again**, **Edit** and **Remove**. Rove never sends it again by itself. It checks the transcript first, so a message that did arrive is not shown. After 10 minutes a second send can arrive twice, and the row says so.
+Select the words (hold them on a phone) and click **Quote** beside them. They go into the box after anything you typed.
 
 ## Take work back
 
@@ -44,29 +37,24 @@ Point at a message you sent:
 - **Go back to here** undoes the files and the conversation since then ([Go back to a message](WORKTREES-REWIND.md)).
 - **Fork from here** tries another way in a new session ([Fork from a message](WORKTREES-FORK-MESSAGE.md)).
 
-## What fills the context
-
-Click the ring to see how much is fixed, meaning loaded before you type anything, and how much is messages. Below that are the biggest fixed items: rule files, MCP servers and skills.
-
-Click an item to open its file. A Markdown file in the session's folder opens in Rove; anything else opens in the editor on the computer running Rove. **Full breakdown** opens the Context panel.
-
-| Engine | Where the sizes come from |
-|---|---|
-| Claude Code | Claude Code's own count |
-| Codex | Estimated from the session's log, marked with `~`. Only the total comes from Codex |
-| Others | A total at most, no breakdown |
-
 ## Answer a question
 
-A question from the agent shows as a card above the box. Click a choice, or type your own answer. Several questions share one card, with numbered tabs.
+A question from the agent shows as a card above the box. Click a choice, or type your own answer. More in [Answer a bot's questions](BOTS-QUESTIONS.md).
 
-If you send a message without answering a bot, it reads your message first and the card stays. A command you allow that way did not run yet, so the bot runs it again and asks once more.
+## Formulas, diagrams and images
 
-## Images
+- **Formulas:** LaTeX between `$…$`, `$$…$$`, `\(…\)` or `\[…\]` is drawn as math. Copying one gives you the LaTeX. Prices such as "$5 to $10" stay text.
+- **Diagrams:** a `mermaid` block is [drawn](BROWSER-PREVIEW.md). Press it to enlarge it.
+- **Images** from the session's folder show in place. One from a website loads only when you click it.
 
-An image from the session's folder shows in place. An image from a website shows as a box naming the site, and loads only when you click it. Click any picture to page through all of them.
+## What fills the context
+
+Click the ring to see what is loaded before you type anything, such as rule files, MCP servers and skills, and how much is messages. Click an item to open its file. **Full breakdown** opens the Context panel.
+
+Claude Code reports its own count. For Codex, the parts are estimated and marked with `~`. Other engines show a total at most.
 
 ## See also
 
-- [Dictation](WEB-DICTATION.md): talk instead of typing
+- [Send, hold and attach](WEB-CHAT-SENDING.md)
+- [Dictation](WEB-DICTATION.md)
 - [Bots](BOTS.md)

@@ -55,6 +55,8 @@ rove api delete --task-id <loser2> --wait
 - [Report back](ORCHESTRATION-REPORTS.md)
 - [Batch operations](ORCHESTRATION-BATCH.md)
 - [Workflows](ORCHESTRATION-WORKFLOWS.md)
+- [Write a workflow script](ORCHESTRATION-WORKFLOWS-SCRIPT.md)
+- [Continue a workflow](ORCHESTRATION-WORKFLOWS-RESUME.md)
 
 ## See also
 
