@@ -76,7 +76,8 @@ static void eval(const char* path) {
   if (error) report(me->ctx, error);
 }
 
-// The page's side of the worker: __post(json), __load(name), __timer_after, __now.
+// The page's side of the worker: __post(json), __load(name), __timer_after,
+// __timer_cancel, __now.
 static JSValueRef say(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, const JSValueRef a[], JSValueRef* e) {
   if (n > 0 && !atomic_load(&me->stop)) {
     char *data = text(c, a[0]), *json = NULL;
@@ -112,14 +113,11 @@ static void run(const char* fn, const char* json) {
 }
 static JSValueRef timer(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, const JSValueRef a[], JSValueRef* e) {
   double id = JSValueToNumber(c, a[0], NULL), ms = JSValueToNumber(c, a[1], NULL);
-  CFRunLoopTimerRef r = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent() + ms / 1000, 0, 0, 0,
-                                                        ^(CFRunLoopTimerRef fired) {
-                                                          char arg[32];
-                                                          snprintf(arg, sizeof arg, "%.0f", id);
-                                                          run("__timer", arg);
-                                                        });
-  CFRunLoopAddTimer(me->loop, r, kCFRunLoopCommonModes);
-  CFRelease(r);
+  timerStart(id, ms, ^{
+    char arg[32];
+    snprintf(arg, sizeof arg, "%.0f", id);
+    run("__timer", arg);
+  });
   return JSValueMakeUndefined(c);
 }
 static void def(const char* name, JSObjectCallAsFunctionCallback fn) {
@@ -159,6 +157,7 @@ static void* body(void* arg) {
   def("__load", load);
   def("__now", now);
   def("__timer_after", timer);
+  def("__timer_cancel", hostTimerCancel);
   CFRunLoopSourceContext sc = {0};
   CFRunLoopSourceRef keep = CFRunLoopSourceCreate(NULL, 0, &sc);
   CFRunLoopAddSource(CFRunLoopGetCurrent(), keep, kCFRunLoopCommonModes);
@@ -176,6 +175,7 @@ static void* body(void* arg) {
 
   CFRunLoopRemoveSource(CFRunLoopGetCurrent(), keep, kCFRunLoopCommonModes);
   CFRelease(keep);
+  timersEnd();
   JSGlobalContextRelease(w->ctx);
   CFRelease(w->loop);
   free(w->dir);

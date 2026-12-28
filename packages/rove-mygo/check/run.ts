@@ -22,6 +22,7 @@ import { checkSelection } from "./selection.ts"
 import { checkStart } from "./start.ts"
 import { checkStorage } from "./storage.ts"
 import { checkTerminal } from "./terminal.ts"
+import { checkTimers } from "./timers.ts"
 import { checkVisibility } from "./visibility.ts"
 import { checkWebviews } from "./webview.ts"
 import { checkWorker } from "./worker.ts"
@@ -86,6 +87,7 @@ if (!report.failed)
     wants("accessibility") && report.guard("accessibility", () => checkUse(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
     wants("digest") && report.guard("digest", () => checkDigest(report)),
+    wants("timers") && report.guard("timers", () => checkTimers(report)),
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
     report.guard("backend", withBackend),
