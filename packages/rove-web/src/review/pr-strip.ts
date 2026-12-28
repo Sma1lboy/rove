@@ -15,9 +15,13 @@ export type PrAction =
 
 const ownsWorktree = (task: TaskRow): boolean => ownsCode(task) && !task.noWorktree && !codeAway(task) && !task.archived
 
-function dirty(task: TaskRow): boolean {
+export function changedFiles(task: TaskRow): number {
   const changes = task.changes
-  return ownsWorktree(task) && !!changes && "added" in changes && changes.added + changes.deleted > 0
+  return changes && "added" in changes ? changes.added + changes.deleted : 0
+}
+
+function dirty(task: TaskRow): boolean {
+  return ownsWorktree(task) && changedFiles(task) > 0
 }
 
 function ahead(task: TaskRow): boolean {

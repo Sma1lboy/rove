@@ -12,8 +12,16 @@ afterAll(() =>
   Object.defineProperty(globalThis, "sessionStorage", { value: before, configurable: true, writable: true }),
 )
 
-const { draftText, forgetNoteDrafts, leaveNoteDraft, noteDrafts, openNoteDraft, restoreNoteDrafts, typeNoteDraft } =
-  await import("../src/review/note-drafts.ts")
+const {
+  draftText,
+  forgetNoteDrafts,
+  leaveNoteDraft,
+  noteDrafts,
+  openNoteDraft,
+  restoreNoteDrafts,
+  revealNoteBox,
+  typeNoteDraft,
+} = await import("../src/review/note-drafts.ts")
 const { getDraft, restoreDrafts, setDraft } = await import("../src/terminal/composer/term-drafts.ts")
 const NOTES = "form/review-notes"
 
@@ -84,4 +92,11 @@ test("Escape puts a note away with its text, and drops one with none", () => {
   openNoteDraft(noteDrafts.get()[0] ?? draft("missing"))
   expect(noteDrafts.get()[0]?.closed).toBeUndefined()
   expect(now()).toEqual([["typed", "half a thought"]])
+})
+
+test("opening a note brings its whole box into view, the buttons too, not only the text field", () => {
+  const asked: unknown[] = []
+  const box = { scrollIntoView: (how: unknown) => asked.push(how) }
+  revealNoteBox({ closest: (selector: string) => (selector === "[data-note-box]" ? box : null) } as never)
+  expect(asked).toEqual([{ block: "nearest" }])
 })
