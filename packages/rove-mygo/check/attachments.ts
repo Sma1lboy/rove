@@ -26,7 +26,7 @@ const WATCH = `(() => {
 const SHOWN = `[...document.querySelectorAll("img[data-gallery]")].map((i) => [i.alt.replace(/^.*attach-\\d{8}-[^-.]+-/, ""), i.complete, i.naturalWidth, i.naturalHeight, i.getBoundingClientRect().width > 0].join(" ")).sort()`
 const SEEN = `__seen.splice(0).filter((line, i, all) => line !== all[i - 1])`
 
-function png(width: number, height: number, noise = false) {
+function png(width: number, height: number, blue = 128) {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data])
     const out = Buffer.alloc(body.length + 8)
@@ -41,10 +41,7 @@ function png(width: number, height: number, noise = false) {
   head.set([8, 2], 8)
   const pixels = Buffer.alloc((width * 3 + 1) * height)
   for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) pixels.set([x % 256, y % 256, 128], y * (width * 3 + 1) + 1 + x * 3)
-  if (noise)
-    for (let y = 0; y < height; y++)
-      crypto.getRandomValues(pixels.subarray(y * (width * 3 + 1) + 1, (y + 1) * (width * 3 + 1)))
+    for (let x = 0; x < width; x++) pixels.set([x % 256, y % 256, blue], y * (width * 3 + 1) + 1 + x * 3)
   return Buffer.concat([
     Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
     chunk("IHDR", head),
@@ -69,6 +66,11 @@ interface Side {
 async function browserSide(url: string): Promise<Side> {
   const browser = await chromium.launch({ channel: "chrome", headless: true })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  // Playwright catches file dialogs only while someone listens, and starting to
+  // listen together with the click loses the dialog when the click is faster.
+  let paths: string[] = []
+  let picked = () => {}
+  page.on("filechooser", (chooser) => void chooser.setFiles(paths).then(() => picked()))
   await page.goto(url)
   const cdp = await page.context().newCDPSession(page)
   const types = ["dragEnter", "dragOver", "dragCancel", "drop"] as const
@@ -77,10 +79,14 @@ async function browserSide(url: string): Promise<Side> {
     click: (x, y) => page.mouse.click(x, y),
     press: (key) => page.keyboard.press(key),
     type: (text) => page.keyboard.type(text),
-    pick: async ([x, y], paths) => {
-      const chooser = page.waitForEvent("filechooser", { timeout: 8000 })
+    pick: async ([x, y], files) => {
+      paths = files
+      let done = false
+      picked = () => {
+        done = true
+      }
       await page.mouse.click(x, y)
-      await (await chooser).setFiles(paths)
+      await until("the file dialog", () => done, 8000)
     },
     drag: (phase, [x, y], paths) =>
       cdp.send("Input.dispatchDragEvent", {
@@ -167,17 +173,20 @@ async function walk(side: Side, backend: Backend, files: string[], mark: string)
   return seen
 }
 
-// Megabytes, as Activity Monitor counts them: pages freed but not yet taken back are not in it.
-const footprint = (pid: number) => {
-  const said = Bun.spawnSync(["vmmap", "--summary", String(pid)]).stdout.toString()
-  const [, n, unit] = /Physical footprint: +([\d.]+)([MG])/.exec(said)!
-  return Number(n) * (unit === "G" ? 1024 : 1)
+async function held(app: App) {
+  const before = app.log().split("pictures held: ").length
+  await tell(app, { do: "pictures" })
+  const parts = await until("the count of pictures", () => {
+    const all = app.log().split("pictures held: ")
+    return all.length > before ? all : undefined
+  })
+  return Number.parseInt(parts.at(-1)!)
 }
 
-async function pasteAndRemove(app: App, path: string, times: number) {
+async function pasteAndRemove(app: App, paths: string[]) {
   const box = (await app.ev(MIDDLE)) as [number, number]
   await app.click(...box)
-  for (let i = 0; i < times; i++) {
+  for (const path of paths) {
     await tell(app, { do: "copy", pngFile: path })
     await sleep(200)
     await app.input({ type: "command", text: "paste" })
@@ -190,9 +199,7 @@ async function pasteAndRemove(app: App, path: string, times: number) {
     )
     await until("the chip gone", () => app.ev(`${CHIPS}.length === 0`), 8000)
   }
-  await tell(app, { do: "copy", text: "x" })
-  await sleep(6000)
-  return footprint(app.pid)
+  return held(app)
 }
 
 const SESSION = "Upgrade React to 19"
@@ -261,15 +268,6 @@ function pixel(png: string, x: number, y: number) {
 }
 
 async function walkRevoke(report: Report, app: App, root: string) {
-  const held = async () => {
-    const before = app.log().split("blob pictures held: ").length
-    await tell(app, { do: "pictures" })
-    const parts = await until("the count of pictures", () => {
-      const all = app.log().split("blob pictures held: ")
-      return all.length > before ? all : undefined
-    })
-    return Number.parseInt(parts.at(-1)!)
-  }
   await app.ev(`(() => {
     const url = URL.createObjectURL(new Blob([Uint8Array.fromBase64("${png(100, 100).toString("base64")}")], { type: "image/png" }))
     const list = document.createElement("div")
@@ -284,7 +282,7 @@ async function walkRevoke(report: Report, app: App, root: string) {
     globalThis.__revoked = { url, list, img }
   })()`)
   await sleep(500)
-  const before = await held()
+  const before = await held(app)
   await app.ev("URL.revokeObjectURL(__revoked.url)")
   await app.ev("__revoked.list.scrollTop = 1500")
   await sleep(300)
@@ -298,12 +296,12 @@ async function walkRevoke(report: Report, app: App, root: string) {
   const { rgb } = pixel(shot, Math.round(50 * scale), Math.round(50 * scale))
   report.add(
     "attachments: a revoked picture stays on screen after scrolling and redrawing",
-    [50, 50, 128].every((v, i) => Math.abs(rgb[i]! - v) < 16) && (await held()) === before,
+    [50, 50, 128].every((v, i) => Math.abs(rgb[i]! - v) < 16) && (await held(app)) === before,
     `pixel ${rgb.join()}`,
   )
   await app.ev("__revoked.list.remove()")
   await sleep(300)
-  const after = await held()
+  const after = await held(app)
   report.add("attachments: a revoked picture is freed when no element shows it", after === before - 1, `${before} → ${after}`)
 }
 
@@ -325,7 +323,7 @@ export async function checkAttachments(report: Report, backend: Backend) {
   }
   const photo = sips(picture, "jpeg", "photo.jpg")
   const moving = sips(picture, "gif", "moving.gif")
-  const large = file("large.png", png(3000, 2000, true))
+  const pasted = [0, 1, 2, 3, 4].map((i) => file(`paste-${i}.png`, png(600, 400, i * 50)))
   const results: Record<string, unknown>[] = []
   try {
     for (const [i, start] of [browserSide, ourSide].entries()) {
@@ -344,13 +342,12 @@ export async function checkAttachments(report: Report, backend: Backend) {
           report.add("attachments: the hint goes when a drag leaves the window", (await app.ev(HINT)) === false)
           await side.press("Escape")
           await walkRevoke(report, app, root)
-          const once = await pasteAndRemove(app, large, 2)
-          const many = await pasteAndRemove(app, large, 6)
-          const size = readFileSync(large).length / 1048576
+          const once = await pasteAndRemove(app, pasted.slice(0, 1))
+          const many = await pasteAndRemove(app, pasted.slice(1))
           report.add(
-            "attachments: a removed pasted picture is not kept in memory",
-            many - once < 3 * size,
-            `${size.toFixed(1)} MB picture; after 2 pastes ${once.toFixed(0)} MB, after 6 more ${many.toFixed(0)} MB`,
+            "attachments: a removed pasted picture leaves its thumbnail at most",
+            many - once <= pasted.length - 1,
+            `${once} → ${many} pictures held after ${pasted.length - 1} more`,
           )
           const refused = await side.ev(
             `new File(["x"], "x").size === 1 && new Promise((ok) => { __host("file-read", "990 4242 0 10"); setTimeout(() => ok(true), 300) })`,

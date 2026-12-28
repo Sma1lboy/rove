@@ -64,10 +64,20 @@ func (n *node) setSVG(src string) {
 	n.svg.Set(svgs[src])
 }
 
+// loaded has the pictures of blob: URLs, until the page lets go of them.
 var loaded = map[string]ui.ImageSource{}
+
+// inline saves decoding a data: URL again. An element has its picture itself,
+// so any of these can go.
+var inline = map[string]ui.ImageSource{}
+
+const mostInline = 64
 
 func loadImage(src string) ui.ImageSource {
 	if im, ok := loaded[src]; ok {
+		return im
+	}
+	if im, ok := inline[src]; ok {
 		return im
 	}
 	head, body, ok := strings.Cut(src, ",")
@@ -81,12 +91,15 @@ func loadImage(src string) ui.ImageSource {
 		t, _ := url.PathUnescape(body)
 		b = []byte(t)
 	}
+	if len(inline) >= mostInline {
+		clear(inline)
+	}
 	if strings.Contains(head, "svg") {
 		if g, err := ui.ParseSVG(b); err == nil {
-			loaded[src] = g
+			inline[src] = g
 		}
 	} else if m, err := ui.DecodeBitmap(b); err == nil {
-		loaded[src] = m
+		inline[src] = m
 	}
-	return loaded[src]
+	return inline[src]
 }

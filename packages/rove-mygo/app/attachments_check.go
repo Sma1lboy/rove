@@ -42,13 +42,7 @@ func attachCheck(arg string) {
 	case "pictures":
 		C.free(unsafe.Pointer(paths))
 		onWindow(func() {
-			held := 0
-			for url := range loaded {
-				if strings.HasPrefix(url, "blob:") {
-					held++
-				}
-			}
-			log.Print("blob pictures held: ", held)
+			log.Print("pictures held: ", len(loaded)+len(inline))
 		})
 	case "dialog":
 		defer C.free(unsafe.Pointer(paths))
