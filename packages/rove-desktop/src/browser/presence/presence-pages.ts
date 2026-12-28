@@ -129,11 +129,15 @@ body[data-side="top"] #pill:not([data-on]) { translate: 0 -8px; }
 #pill[data-busy] #mark::after { animation: sonar 1400ms ease-out infinite; }
 @keyframes sonar { from { opacity: 0.55; scale: 1; } to { opacity: 0; scale: 2.8; } }
 #text { flex: 1 1 auto; display: grid; min-width: 0; line-height: 16px; }
-#text span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: opacity 120ms ease-out; }
-#was { opacity: 0; }
+#text span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#was { opacity: 0; pointer-events: none; }
 #pill[data-moving] #text span { text-overflow: clip; }
 #pill[data-moving] #text b { display: block; white-space: nowrap; }
-#text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; margin-top: 1px; font-weight: 400; font-size: 11.5px; line-height: 15px; color: var(--muted); }
+#text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; white-space: normal; margin-top: 1px; font-weight: 400; font-size: 11.5px; line-height: 15px; color: var(--muted); }
+#pill[data-full] #text b { display: block; max-height: var(--tall, 240px); overflow-y: auto; }
+#all { display: inline; height: auto; font-weight: 500; font-size: 11.5px; line-height: 17px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+#all:hover { color: var(--ink); }
+#pill[data-moving] #all { display: none; }
 #pill[data-note] { height: auto; min-height: ${HUD_HEIGHT}px; padding-top: 6px; padding-bottom: 6px; border-radius: ${HUD_HEIGHT / 2}px; }
 #pill[data-phase="ask"] #text { font-weight: 600; color: color-mix(in srgb, var(--warning) 70%, var(--ink)); }
 #pill[data-phase="ask"] #text b { color: var(--ink); }
@@ -174,6 +178,8 @@ function render(state) {
   flag(pill, "data-dismiss", state.dismiss)
   flag(pill, "data-small", state.small)
   flag(pill, "data-note", state.note)
+  flag(pill, "data-full", state.full)
+  if (state.tall) pill.style.setProperty("--tall", state.tall + "px")
   if (entering) document.body.setAttribute("data-side", state.side || "bottom")
   act.textContent = state.action || ""
   pill.title = state.title || ""
@@ -184,17 +190,28 @@ function render(state) {
   pill.style.width = ""
   was.replaceChildren()
   now.textContent = state.text
-  if (state.note) { const b = document.createElement("b"); b.textContent = state.note; now.append(b) }
+  if (state.note) {
+    const b = document.createElement("b")
+    b.textContent = state.note
+    now.append(b)
+    if (!state.full && state.all && b.scrollHeight > b.clientHeight + 1) {
+      const a = document.createElement("a")
+      a.id = "all"; a.href = "rove-presence:all"; a.draggable = false; a.textContent = state.all
+      now.append(a)
+    }
+  }
   const to = wide()
   const grow = to >= from
   if (!entering && said !== shown) {
-    if (!small || state.small) was.replaceChildren(...old)
+    const swap = !small || state.small
+    if (swap) was.replaceChildren(...old)
     was.style.transition = now.style.transition = "none"
     was.style.opacity = "1"; now.style.opacity = "0"
     void now.offsetWidth
-    was.style.transition = now.style.transition = ""
+    was.style.transition = "opacity 70ms ease-in"
+    now.style.transition = "opacity 120ms ease-out " + (swap ? 90 : 100) + "ms"
     was.style.opacity = ""; now.style.opacity = ""
-    wasTimer = setTimeout(() => was.replaceChildren(), 200)
+    wasTimer = setTimeout(() => was.replaceChildren(), 240)
   }
   pill.removeAttribute("data-moving")
   if (!entering && Math.abs(to - from) > 0.5) {

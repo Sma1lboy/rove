@@ -42,6 +42,7 @@ const LABELS = [
   "take",
   "back",
   "dismiss",
+  "all",
 ] as const
 
 export function presenceLook(root: HTMLElement = document.documentElement) {

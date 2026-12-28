@@ -59,6 +59,7 @@ function foldedTools(bar: Element | null): MenuItem[] {
       ...(tool.getAttribute("aria-pressed") === "true" ? { checked: true } : {}),
       ...(tool.matches(":disabled") ? { unavailable: " " } : { run: () => tool.click() }),
     }))
+    .sort((a, b) => Number("unavailable" in a) - Number("unavailable" in b))
 }
 
 export function BrowserMoreTools({ on }: { on: boolean }) {

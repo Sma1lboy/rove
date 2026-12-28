@@ -1,6 +1,6 @@
 import type { WebContents } from "electron"
 import { BROWSER_KEY_CODES } from "./action-helpers"
-import { callOnObject, cdp } from "./page-target"
+import { type Check, callOnObject, cdp } from "./page-target"
 
 const DELIVERY_MS = 10_000
 const RETRY_MS = 100
@@ -64,9 +64,10 @@ async function landed(wc: WebContents, watch: string): Promise<Landed> {
   }
 }
 
-async function deliver(wc: WebContents, what: string, send: () => Promise<Landed>): Promise<void> {
+async function deliver(wc: WebContents, what: string, check: Check, send: () => Promise<Landed>): Promise<void> {
   const end = Date.now() + DELIVERY_MS
   while (Date.now() < end) {
+    check()
     wakeForInput(wc)
     const landed = await send()
     if (landed === "hit") return
@@ -92,8 +93,8 @@ export async function dispatchMouse(wc: WebContents, type: string, at: { x: numb
   await cdp(wc, "Input.dispatchMouseEvent", { type, x: at.x, y: at.y, ...button })
 }
 
-export async function clickObject(wc: WebContents, objectId: string): Promise<void> {
-  await deliver(wc, "click", async () => {
+export async function clickObject(wc: WebContents, objectId: string, check: Check): Promise<void> {
+  await deliver(wc, "click", check, async () => {
     const watch = watchId(await cdp<Armed>(wc, "Runtime.callFunctionOn", { objectId, functionDeclaration: ARM_CLICK }))
     const at = await callOnObject<{ x: number; y: number; reachable: boolean }>(
       wc,
@@ -109,26 +110,26 @@ export async function clickObject(wc: WebContents, objectId: string): Promise<vo
   })
 }
 
-async function deliverKeys(wc: WebContents, what: string, send: () => Promise<void>): Promise<void> {
-  await deliver(wc, what, async () => {
+async function deliverKeys(wc: WebContents, what: string, check: Check, send: () => Promise<void>): Promise<void> {
+  await deliver(wc, what, check, async () => {
     const watch = watchId(await cdp<Armed>(wc, "Runtime.evaluate", { expression: ARM_KEYS }))
     await send()
     return landed(wc, watch)
   })
 }
 
-export async function insertText(wc: WebContents, text: string): Promise<void> {
-  if (text) await deliverKeys(wc, "text", () => cdp(wc, "Input.insertText", { text }).then(() => {}))
+export async function insertText(wc: WebContents, text: string, check: Check): Promise<void> {
+  if (text) await deliverKeys(wc, "text", check, () => cdp(wc, "Input.insertText", { text }).then(() => {}))
 }
 
-export async function pressKey(wc: WebContents, rawKey: string): Promise<void> {
+export async function pressKey(wc: WebContents, rawKey: string, check: Check): Promise<void> {
   const mapped = BROWSER_KEY_CODES[rawKey] ?? {
     key: rawKey,
     code: rawKey.length === 1 ? `Key${rawKey.toUpperCase()}` : rawKey,
     vk: rawKey.length === 1 ? rawKey.toUpperCase().charCodeAt(0) : 0,
     ...(rawKey.length === 1 ? { text: rawKey } : {}),
   }
-  await deliverKeys(wc, "key", async () => {
+  await deliverKeys(wc, "key", check, async () => {
     await cdp(wc, "Input.dispatchKeyEvent", {
       type: mapped.text ? "keyDown" : "rawKeyDown",
       key: mapped.key,

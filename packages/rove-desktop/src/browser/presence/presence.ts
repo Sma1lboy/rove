@@ -1,11 +1,12 @@
 import * as electron from "electron"
 import type { BrowserActionKind, BrowserBounds } from "../browser-protocol"
 import type { ManagedTab } from "../browser-tab"
-import type { PointKind } from "../page-target"
+import type { Box, PointKind } from "../page-target"
 import type { BrowserViewHost } from "../view-host"
 import type { Overlay, OverlayFactory } from "./overlay"
+import { Pointer } from "./pointer"
 import { DEFAULT_LOOK, type PresenceLook } from "./presence-look"
-import { CURSOR_PAGE, CURSOR_SIZE, CURSOR_TIP, HUD_HEIGHT, HUD_PAD, HUD_PAGE } from "./presence-pages"
+import { CURSOR_PAGE, HUD_HEIGHT, HUD_PAD, HUD_PAGE } from "./presence-pages"
 import {
   BADGE,
   ERROR_MS,
@@ -28,14 +29,19 @@ import {
 const COALESCE_MS = 40
 const BADGE_MS = 350
 const PRESS_MS = 180
+const KEY_MS = 260
 const RUSH_PRESS_MS = 50
 const RUSH_GAP_MS = 300
 const HUD_GAP = 16
 const HUD_EXIT_MS = 120
 const HUD_TALL = 100
-const ENTER = { x: 56, y: 44 }
 const DODGE = 56
-const TICK_MS = 8
+const CHIP = { width: 132, height: 26 }
+const CLEAR = 8
+
+type Slot = { readonly side: "top" | "bottom"; readonly lean: -1 | 0 | 1; readonly lift: number }
+const REST: Slot = { side: "bottom", lean: 0, lift: 0 }
+const sameSlot = (a: Slot, b: Slot) => a.side === b.side && a.lean === b.lean && a.lift === b.lift
 
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -46,21 +52,23 @@ export class BrowserPresence {
   private cursor: Overlay | null = null
   private hud: Overlay | null = null
   private current: TabState | null = null
-  private pos: Point | null = null
   private shown: Shown | null = null
   private hudBounds: BrowserBounds | null = null
-  private cursorBounds: BrowserBounds | null = null
-  private cursorOn = false
+  private snap = false
   private raised = false
-  private side: "top" | "bottom" = "bottom"
-  private drawnSide: "top" | "bottom" = "bottom"
-  private glide: ReturnType<typeof setInterval> | undefined
+  private slot: Slot = REST
+  private drawn: Slot = REST
   private wake: ReturnType<typeof setTimeout> | undefined
   private soon: ReturnType<typeof setTimeout> | undefined
   private hudExit: ReturnType<typeof setTimeout> | undefined
-  private badgeOff: ReturnType<typeof setTimeout> | undefined
   private hudSeq = 0
   private pointedAt = 0
+  private readonly pointer = new Pointer(
+    () => this.cursor,
+    () => this.scale(),
+    () => this.still(),
+    () => (this.current ? this.stageOf(this.current) : null),
+  )
 
   constructor(
     private readonly host: BrowserViewHost,
@@ -93,42 +101,63 @@ export class BrowserPresence {
       }, wait)
     if (kind === "press" || kind === "scroll") {
       this.refresh()
-      this.badge(state, kind, kind === "press" ? (KEY_NAME[detail] ?? detail.slice(0, 6)) : undefined)
+      if (kind === "scroll") this.badge(state, kind)
     } else {
       if (kind === "nav") this.badge(state, null)
       this.later()
     }
   }
 
-  async point(tab: ManagedTab, at: Point | null, kind: PointKind, name: string): Promise<void> {
+  async point(
+    tab: ManagedTab,
+    at: Point | null,
+    kind: PointKind,
+    name: string,
+    around: readonly Box[] = [],
+  ): Promise<void> {
     if (!this.create) return
     try {
       const state = this.stateOf(tab)
-      pointLabel(state, kind, name, this.look.labels)
       const stage = this.stageOf(state)
       if (!stage || tab.owner !== "agent") return
-      if (!at) {
-        this.badge(state, null)
-        this.refresh()
+      const rush = Date.now() - this.pointedAt < RUSH_GAP_MS
+      if (kind === "key") {
+        if (state !== this.current || !this.pointer.on) return
+        this.badge(state, name ? kind : null, KEY_NAME[name] ?? name.slice(0, 6))
+        if (name && !this.still()) await pause(KEY_MS)
         return
       }
+      pointLabel(state, kind, name, this.look.labels)
       const zoom = tab.view.webContents.getZoomFactor()
-      const to = { x: clamp(at.x * zoom, 0, stage.width), y: clamp(at.y * zoom, 0, stage.height) }
-      state.at = to
-      this.dodge(to, stage)
+      state.around = around.map((box) => box.map((n) => n * zoom) as unknown as Box)
+      state.at = at && { x: clamp(at.x * zoom, 0, stage.width), y: clamp(at.y * zoom, 0, stage.height) }
+      this.dodge(state, stage)
+      if (!state.at) this.badge(state, null)
       this.refresh()
-      if (this.current !== state || !this.cursor?.ready()) return
-      const rush = Date.now() - this.pointedAt < RUSH_GAP_MS
-      const took = this.moveTo(to, rush)
+      if (!state.at || this.current !== state || !this.cursor?.ready()) return
+      const took = this.pointer.moveTo(state.at, rush)
       if (took > 0) await pause(took)
       this.pointedAt = Date.now()
       if (this.current !== state) return
       if (kind !== "move") this.badge(state, BADGE[kind] ?? null)
       if (!PRESSES.has(kind)) return
-      void this.cursor.run("press()")
+      this.pointer.run("press()")
       if (!this.still()) await pause(rush ? RUSH_PRESS_MS : PRESS_MS)
       this.pointedAt = Date.now()
     } catch {}
+  }
+
+  seen(tab: ManagedTab, here: boolean, around: readonly Box[]): void {
+    const state = this.states.get(tab.id)
+    const stage = state ? this.stageOf(state) : null
+    if (!state || !stage) return
+    const zoom = tab.view.webContents.getZoomFactor()
+    const slot = this.slot
+    state.around = around.map((box) => box.map((n) => n * zoom) as unknown as Box)
+    const lost = !here && !!state.at
+    if (lost) this.lose(state)
+    if (state === this.current) this.dodge(state, stage, this.shown?.small)
+    if (lost || !sameSlot(slot, this.slot)) this.refresh()
   }
 
   follow(tab: ManagedTab): void {
@@ -148,10 +177,9 @@ export class BrowserPresence {
     if (error && tab.owner === "agent") {
       const raw = error.replace(/\s+/g, " ").trim().slice(0, 200)
       state.error = { text: explain(raw, this.look.labels), raw, until: state.settledAt + ERROR_MS }
-      if (state === this.current && this.cursorOn) void this.cursor?.run("fail()")
+      if (state === this.current && this.pointer.on) this.pointer.run("fail()")
     }
-    clearTimeout(this.badgeOff)
-    this.badgeOff = setTimeout(() => this.badge(state, null), BADGE_MS)
+    if (state === this.current) this.pointer.dropBadge(BADGE_MS)
     this.later()
   }
 
@@ -160,6 +188,12 @@ export class BrowserPresence {
     const state = this.stateOf(tab)
     state.touchedAt = Date.now()
     state.error = undefined
+    if (tab.owner === "human") {
+      state.busy = state.open = false
+      state.later = undefined
+      state.saidAt = 0
+      this.lose(state)
+    }
     this.raised = false
     this.refresh()
   }
@@ -187,7 +221,6 @@ export class BrowserPresence {
   }
 
   detach(): void {
-    this.stop()
     for (const overlay of [this.cursor, this.hud]) {
       if (!overlay) continue
       try {
@@ -195,8 +228,9 @@ export class BrowserPresence {
       } catch {}
       overlay.close()
     }
-    this.cursor = this.hud = this.current = this.pos = this.shown = null
-    this.cursorOn = this.raised = false
+    this.cursor = this.hud = this.current = this.shown = null
+    this.pointer.reset()
+    this.raised = false
   }
 
   info(): PresenceInfo {
@@ -204,15 +238,16 @@ export class BrowserPresence {
       tab: this.current?.tab.id ?? null,
       hud: this.shown,
       hudBounds: this.shown ? this.hudBounds : null,
-      side: this.drawnSide,
-      cursor: this.cursorOn,
-      cursorBounds: this.cursorOn ? this.cursorBounds : null,
+      side: this.drawn.side,
+      lean: this.drawn.lean,
+      cursor: this.pointer.on,
+      cursorBounds: this.pointer.on ? this.pointer.bounds : null,
     }
   }
 
   async capture(): Promise<{ cursor: Buffer | null; hud: Buffer | null }> {
     return {
-      cursor: this.cursorOn && this.cursor ? await this.cursor.capture() : null,
+      cursor: this.pointer.on && this.cursor ? await this.cursor.capture() : null,
       hud: this.shown && this.hud ? await this.hud.capture() : null,
     }
   }
@@ -231,8 +266,7 @@ export class BrowserPresence {
 
   private turned(state: TabState): void {
     if (this.states.get(state.tab.id) !== state) return
-    if (state === this.current) void this.cursor?.run("calm()")
-    state.at = null
+    this.lose(state)
     if (state.kind !== "nav") {
       state.saidAt = 0
       state.open = false
@@ -240,12 +274,38 @@ export class BrowserPresence {
     this.refresh()
   }
 
-  private dodge(to: Point, stage: BrowserBounds): void {
+  private lose(state: TabState): void {
+    state.at = null
+    if (state !== this.current) return
+    this.pointer.run("calm()")
+    this.snap = true
+  }
+
+  private dodge(state: TabState, stage: BrowserBounds, small = false): void {
     const scale = this.scale()
-    const band = (HUD_GAP + HUD_HEIGHT + DODGE) * scale
-    const reach = (this.hudBounds?.width ?? 320 * scale) / 2 + DODGE * scale
-    const under = stage.height >= band * 3 && Math.abs(to.x - stage.width / 2) < reach && to.y > stage.height - band
-    this.side = under ? "top" : "bottom"
+    const gap = HUD_GAP * scale
+    const wide = small ? CHIP.width : Math.max((this.hudBounds?.width ?? 0) / scale - 2 * HUD_PAD, 240)
+    const w = Math.min(wide * scale, stage.width - 2 * gap)
+    const h = (small ? CHIP.height : HUD_HEIGHT) * scale
+    const near = small || !state.at ? null : state.at
+    const reach = DODGE * scale
+    const clear = ({ side, lean, lift }: Slot) => {
+      const x = lean === 0 ? (stage.width - w) / 2 : lean > 0 ? stage.width - gap - w : gap
+      const y = side === "top" ? gap : stage.height - gap - h - lift
+      if (y < gap || lift < 0) return false
+      const hit = (box: Box, by: number) =>
+        box[0] < x + w + by && box[2] > x - by && box[1] < y + h + by && box[3] > y - by
+      if (near && hit([near.x, near.y, near.x, near.y], reach)) return false
+      return !state.around.some((box) => hit(box, CLEAR * scale))
+    }
+    const low = state.around.filter((box) => box[3] > stage.height - gap - h - CLEAR * scale).map((box) => box[1])
+    const lift = low.length ? Math.round(stage.height - gap - Math.min(...low) + CLEAR * scale) : -1
+    const top: Slot = { side: "top", lean: 0, lift: 0 }
+    const options: Slot[] = small
+      ? [REST, { side: "bottom", lean: 1, lift: 0 }, { side: "bottom", lean: -1, lift: 0 }, top]
+      : [REST, top, { side: "bottom", lean: 0, lift }]
+    const pick = stage.height >= (gap + h + reach) * 3 ? options.find(clear) : undefined
+    this.slot = pick ?? REST
   }
 
   private stageOf(state: TabState): BrowserBounds | null {
@@ -309,6 +369,9 @@ export class BrowserPresence {
     if (name === "dismiss") {
       state.dismissedAt = state.tab.handoffAt
       this.refresh()
+    } else if (name === "all") {
+      state.fullAt = state.tab.handoffAt
+      this.refresh()
     } else if (name === "more") {
       state.peekUntil = Date.now() + PEEK_MS
       this.refresh()
@@ -326,16 +389,17 @@ export class BrowserPresence {
     if (!state || !stage || !this.views()) {
       this.current = null
       this.showHud(null, null)
-      this.showCursor(null, null)
+      this.pointer.show(null, null)
       return
     }
     const cut = !!this.current && this.current !== state
     this.current = state
     const shown = shownFor(state, this.look.labels, now)
-    if (shown?.small) this.side = "bottom"
+    if (shown?.small) this.dodge(state, stage, true)
     this.showHud(shown, stage, cut)
     const pointer = shown && shown.phase !== "ask" && !shown.small ? state.at : null
-    this.showCursor(pointer, stage, cut)
+    this.pointer.show(pointer, stage, cut || this.snap)
+    this.snap = false
     const wait = deadline(state, now)
     if (wait !== null) this.wake = setTimeout(() => this.refresh(), wait + 5)
   }
@@ -358,21 +422,24 @@ export class BrowserPresence {
     }
     const scale = this.scale()
     const max = Math.max(120, Math.floor(stage.width / scale) - 2 * (HUD_PAD + 4))
+    const tall = Math.max(60, Math.floor(stage.height / scale) - 140)
     const seq = ++this.hudSeq
     const place = (width: number, height = HUD_HEIGHT + 2 * HUD_PAD) => {
       const w = Math.round(Math.min(width, max + 2 * HUD_PAD) * scale)
       const h = Math.round(height * scale)
       const inset = (HUD_GAP - HUD_PAD) * scale
+      const { side, lean, lift } = this.drawn
+      const left = lean === 0 ? (stage.width - w) / 2 : lean > 0 ? stage.width - w - inset : inset
       this.hudBounds = {
-        x: Math.round(stage.x + (stage.width - w) / 2),
-        y: Math.round(this.drawnSide === "top" ? stage.y + inset : stage.y + stage.height - h - inset),
+        x: Math.round(stage.x + left),
+        y: Math.round(side === "top" ? stage.y + inset : stage.y + stage.height - h - inset - lift),
         width: w,
         height: h,
       }
       hud.place(this.hudBounds)
       hud.show(true)
     }
-    const flip = !!was && this.drawnSide !== this.side
+    const flip = !!was && !sameSlot(this.drawn, this.slot)
     const same = !flip && was && JSON.stringify(was) === JSON.stringify(shown)
     if (same && this.hudBounds) {
       place(this.hudBounds.width / scale, this.hudBounds.height / scale)
@@ -382,8 +449,8 @@ export class BrowserPresence {
     const live = () => seq === this.hudSeq && !!this.shown
     const draw = () => {
       if (!live()) return
-      this.drawnSide = this.side
-      void hud.run(`render(${JSON.stringify({ ...this.shown, max, side: this.side })})`).then((size) => {
+      this.drawn = this.slot
+      void hud.run(`render(${JSON.stringify({ ...this.shown, max, tall, side: this.slot.side })})`).then((size) => {
         if (!live()) return
         const { width = before || max + 2 * HUD_PAD, height } = (size ?? {}) as { width?: number; height?: number }
         if (width >= before) place(width, height)
@@ -399,95 +466,7 @@ export class BrowserPresence {
     setTimeout(draw, HUD_EXIT_MS)
   }
 
-  private showCursor(at: Point | null, stage: BrowserBounds | null, cut = false): void {
-    const cursor = this.cursor
-    if (!cursor) return
-    if (!at || !stage) {
-      if (!this.cursorOn) return
-      this.cursorOn = false
-      this.stop()
-      this.pos = null
-      const park = () => {
-        if (this.cursorOn) return
-        if (stage) cursor.place({ x: stage.x, y: stage.y, width: 1, height: 1 })
-        else cursor.show(false)
-      }
-      void cursor.run("hide()")
-      if (cut || !stage) park()
-      else setTimeout(park, 200)
-      return
-    }
-    if (!this.cursorOn || cut) {
-      this.cursorOn = true
-      this.stop()
-      const from = { x: at.x + ENTER.x * this.scale(), y: at.y + ENTER.y * this.scale() }
-      this.pos = { x: Math.min(from.x, stage.width - 4), y: Math.min(from.y, stage.height - 4) }
-      this.placeCursor(this.pos, stage, true)
-      cursor.show(true)
-      void cursor.run("show()")
-    }
-    if (this.glide === undefined && this.pos && (this.pos.x !== at.x || this.pos.y !== at.y)) this.moveTo(at)
-  }
-
-  private moveTo(to: Point, rush = false): number {
-    const state = this.current
-    const stage = state ? this.stageOf(state) : null
-    if (!stage || !this.cursor) return 0
-    const from = this.pos ?? to
-    const distance = Math.hypot(to.x - from.x, to.y - from.y)
-    this.stop()
-    if (distance < 1 || this.still()) {
-      this.pos = to
-      this.placeCursor(to, stage, true)
-      return 0
-    }
-    const took = Math.round(rush ? clamp(60 + distance * 0.1, 80, 130) : clamp(130 + distance * 0.3, 170, 300))
-    const bow = Math.min(26, distance * 0.08) * (to.x >= from.x ? -1 : 1)
-    const nx = -(to.y - from.y) / distance
-    const ny = (to.x - from.x) / distance
-    const began = Date.now()
-    void this.cursor.run("shift(0, 0)")
-    this.glide = setInterval(() => {
-      const live = this.current ? this.stageOf(this.current) : null
-      const t = Math.min(1, (Date.now() - began) / took)
-      const eased = 1 - (1 - t) ** 3
-      const arc = Math.sin(Math.PI * eased) * bow
-      this.pos = { x: from.x + (to.x - from.x) * eased + nx * arc, y: from.y + (to.y - from.y) * eased + ny * arc }
-      if (!live || t >= 1) {
-        this.stop()
-        this.pos = to
-      }
-      if (live) this.placeCursor(this.pos, live, t >= 1)
-    }, TICK_MS)
-    return took
-  }
-
-  private placeCursor(at: Point, stage: BrowserBounds, settle = false): void {
-    const cursor = this.cursor
-    if (!cursor) return
-    const scale = this.scale()
-    const tip = CURSOR_TIP * scale
-    const size = CURSOR_SIZE * scale
-    const x = Math.max(0, at.x - tip)
-    const y = Math.max(0, at.y - tip)
-    this.cursorBounds = {
-      x: Math.round(stage.x + x),
-      y: Math.round(stage.y + y),
-      width: Math.max(1, Math.round(Math.min(size, stage.width - x))),
-      height: Math.max(1, Math.round(Math.min(size, stage.height - y))),
-    }
-    cursor.place(this.cursorBounds)
-    if (settle) void cursor.run(`shift(${(at.x - tip - x) / scale}, ${(at.y - tip - y) / scale})`)
-  }
-
   private badge(state: TabState, kind: string | null, text?: string): void {
-    if (state !== this.current || !this.cursorOn) return
-    clearTimeout(this.badgeOff)
-    void this.cursor?.run(`badge(${JSON.stringify(kind)}, ${JSON.stringify(text ?? "")})`)
-  }
-
-  private stop(): void {
-    clearInterval(this.glide)
-    this.glide = undefined
+    if (state === this.current) this.pointer.badge(kind, text)
   }
 }

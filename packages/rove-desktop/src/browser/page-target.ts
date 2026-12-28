@@ -5,40 +5,105 @@ export interface Target {
   readonly selector?: string
 }
 
-export type PointKind = "click" | "move" | "type" | "check" | "select" | "upload" | "scroll"
+export type PointKind = "click" | "move" | "type" | "check" | "select" | "upload" | "scroll" | "key"
+
+export type Box = readonly [left: number, top: number, right: number, bottom: number]
+
+export type Check = () => void
 
 export interface AutomationTab {
   readonly id: string
   readonly webContents: WebContents
   readonly visible?: boolean
   refs: ReadonlyMap<string, number>
-  point?: (at: { x: number; y: number } | null, kind: PointKind, name: string) => Promise<void>
+  point?: (at: { x: number; y: number } | null, kind: PointKind, name: string, around?: readonly Box[]) => Promise<void>
+  look?: (here: boolean, around: readonly Box[]) => void
+  watched?: unknown
+  pointed?: { readonly objectId: string; readonly x: number; readonly y: number; readonly lead: boolean }
 }
 
-const LOCATE = `function(scroll, lead) {
-  if (scroll) this.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+const SPOT = `
   const box = this instanceof HTMLLabelElement && this.control ? this.control.getBoundingClientRect() : null;
   const r = box && box.width + box.height > 0 ? box : this.getBoundingClientRect();
   const x = r.left + (lead ? Math.min(r.width, r.height) : r.width) / 2, y = r.top + r.height / 2;
+  const around = [];
+  const add = (el) => {
+    const b = el.getBoundingClientRect();
+    if (around.length < 8 && b.width > 0 && b.height > 0 && b.height < innerHeight * 0.4 && b.bottom > 0 && b.top < innerHeight) around.push([b.left, b.top, b.right, b.bottom]);
+  };
+  const held = document.activeElement;
+  if (held && held !== document.body && held !== document.documentElement) add(held);
+  for (const el of document.querySelectorAll('[role="status"],[role="alert"],[aria-live="polite"],[aria-live="assertive"],output')) if ((el.innerText || "").trim()) add(el);
+`
+
+const LOCATE = `function(scroll, lead) {
+  if (scroll) this.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  ${SPOT}
+  add(this);
   const typed = this instanceof HTMLInputElement && !/^(button|submit|reset)$/.test(this.type);
   const said = this.getAttribute("aria-label") || (this.labels && this.labels[0] && this.labels[0].innerText) || this.placeholder || (typed ? "" : this.innerText || this.value) || this.title || "";
-  return { x, y, seen: r.width + r.height > 0 && x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight, name: String(said).replace(/\\s+/g, " ").trim().slice(0, 40) };
+  return { x, y, around, seen: r.width + r.height > 0 && x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight, name: String(said).replace(/\\s+/g, " ").trim().slice(0, 40) };
 }`
 
-export async function pointAt(tab: AutomationTab, objectId: string, kind: PointKind, say?: string): Promise<boolean> {
+const STILL = `function(wasX, wasY, lead) {
+  ${SPOT}
+  const top = this.isConnected ? this.getRootNode().elementFromPoint(x, y) : null;
+  const mine = top && (this.contains(top) || (this.control && this.control.contains(top)) || (top instanceof HTMLLabelElement && top.control === this));
+  return { around, here: Boolean(mine) && Math.abs(x - wasX) < 4 && Math.abs(y - wasY) < 4 };
+}`
+
+const LOOKS_MS = [0, 40, 100, 180, 280, 400, 600, 900, 1400, 2000, 3000, 4000]
+
+export async function pointAt(
+  tab: AutomationTab,
+  objectId: string,
+  kind: PointKind,
+  check: Check,
+  say?: string,
+): Promise<boolean> {
   if (!tab.point || !tab.visible) return true
+  let seen = true
   try {
-    const at = await callOnObject<{ x: number; y: number; seen: boolean; name: string }>(
+    const lead = kind === "check"
+    const at = await callOnObject<{ x: number; y: number; seen: boolean; name: string; around: Box[] }>(
       tab.webContents,
       objectId,
       LOCATE,
-      [kind === "click" || kind === "upload" || kind === "scroll", kind === "check"],
+      [kind === "click" || kind === "upload" || kind === "scroll", lead],
     )
-    await tab.point(at.seen ? at : null, kind, say ?? at.name)
-    return at.seen
-  } catch {
-    return true
+    seen = at.seen
+    tab.pointed = seen ? { objectId, x: at.x, y: at.y, lead } : undefined
+    tab.watched = undefined
+    await tab.point(seen ? at : null, kind, say ?? at.name, at.around)
+  } catch {}
+  check()
+  return seen
+}
+
+export function watchPointed(tab: AutomationTab): void {
+  const mine = tab.pointed
+  if (!mine || !tab.look || !tab.visible || tab.watched === mine) return
+  tab.watched = mine
+  let here = true
+  const look = async (index: number) => {
+    const wc = tab.webContents
+    if (tab.watched !== mine || wc.isDestroyed() || !wc.debugger.isAttached()) return
+    try {
+      const now = await callOnObject<{ here: boolean; around: Box[] }>(wc, mine.objectId, STILL, [
+        mine.x,
+        mine.y,
+        mine.lead,
+      ])
+      if (tab.watched !== mine) return
+      here = here && now.here
+      tab.look?.(here, now.around)
+    } catch {
+      return
+    }
+    const next = LOOKS_MS[index + 1]
+    if (next !== undefined) setTimeout(() => void look(index + 1), next - LOOKS_MS[index]!)
   }
+  void look(0)
 }
 
 export async function ensureDebugger(wc: WebContents): Promise<void> {

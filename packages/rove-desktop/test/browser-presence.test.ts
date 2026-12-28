@@ -148,4 +148,36 @@ describe("the agent's presence over a browser tab", () => {
     presence.sync()
     expect(presence.info().hud).toMatchObject({ text: "Clicking “Next”" })
   })
+  test("content that changes under the pointer loses it at once, and a page notice moves the label away", async () => {
+    const { presence, tab, scripts } = stage()
+    const page = tab("b-1")
+    presence.act(page, "fill", "")
+    await presence.point(page, { x: 400, y: 300 }, "type", "Email", [[300, 280, 500, 320]])
+    expect(presence.info()).toMatchObject({ cursor: true, side: "bottom" })
+
+    presence.act(page, "press", "Enter")
+    await presence.point(page, null, "key", "Enter")
+    expect(scripts, "the key is on the pointer before it is sent").toContain('badge("key", "Enter")')
+
+    presence.seen(page, true, [[24, 540, 220, 580]])
+    expect(presence.info(), "a notice at the bottom left is far from the label").toMatchObject({ side: "bottom" })
+    presence.seen(page, true, [[300, 540, 520, 580]])
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(presence.info(), "a notice under the label sends it to the top").toMatchObject({ cursor: true, side: "top" })
+
+    presence.seen(page, false, [])
+    expect(presence.info()).toMatchObject({ cursor: false, hud: { text: "Pressing Enter" } })
+  })
+
+  test("a tab the person takes drops the pointer and the label, and a long reason can be opened in full", async () => {
+    const { presence, tab, links } = stage()
+    const page = tab("b-1")
+    presence.act(page, "click", "")
+    await presence.point(page, { x: 120, y: 80 }, "click", "Publish")
+    Object.assign(page, { owner: "human", handoffReason: "Sign in with your own account", handoffAt: 7 })
+    presence.changed(page)
+    expect(presence.info()).toMatchObject({ cursor: false, hud: { phase: "ask", all: "Show all", full: false } })
+    links[0]!("all")
+    expect(presence.info().hud).toMatchObject({ phase: "ask", full: true })
+  })
 })

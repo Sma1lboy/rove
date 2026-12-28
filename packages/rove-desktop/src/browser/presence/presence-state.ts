@@ -1,9 +1,9 @@
 import type { BrowserActionKind, BrowserBounds } from "../browser-protocol"
 import type { ManagedTab } from "../browser-tab"
-import type { PointKind } from "../page-target"
+import type { Box, PointKind } from "../page-target"
 import { type PresenceLabels, fill } from "./presence-look"
 
-export const HOLD_MS = 2_200
+export const HOLD_MS = 1_500
 export const QUIET_MS = 10_000
 export const LEAVE_MS = 400
 export const ERROR_MS = 8_000
@@ -23,11 +23,14 @@ export interface Shown {
   readonly dismiss?: string
   readonly more?: string
   readonly small?: boolean
+  readonly all?: string
+  readonly full?: boolean
 }
 
 export interface TabState {
   readonly tab: ManagedTab
   at: Point | null
+  around: readonly Box[]
   busy: boolean
   open: boolean
   label: string
@@ -40,6 +43,7 @@ export interface TabState {
   peekUntil: number
   error?: { readonly text: string; readonly raw: string; readonly until: number }
   dismissedAt?: number
+  fullAt?: number
 }
 
 export interface PresenceInfo {
@@ -47,6 +51,7 @@ export interface PresenceInfo {
   readonly hud: Shown | null
   readonly hudBounds: BrowserBounds | null
   readonly side: "top" | "bottom"
+  readonly lean: number
   readonly cursor: boolean
   readonly cursorBounds: BrowserBounds | null
 }
@@ -91,6 +96,7 @@ export function freshState(tab: ManagedTab, label: string): TabState {
   return {
     tab,
     at: null,
+    around: [],
     busy: false,
     open: false,
     label,
@@ -160,6 +166,8 @@ export function shownFor(state: TabState, labels: PresenceLabels, now: number): 
       busy: false,
       action: labels.back,
       dismiss: labels.dismiss,
+      all: labels.all,
+      full: state.fullAt === tab.handoffAt,
     }
   }
   if (!state.touchedAt) return null

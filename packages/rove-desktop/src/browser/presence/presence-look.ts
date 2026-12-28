@@ -24,6 +24,7 @@ export interface PresenceLabels {
   readonly take: string
   readonly back: string
   readonly dismiss: string
+  readonly all: string
 }
 
 export interface PresenceLook {
@@ -57,6 +58,7 @@ export const DEFAULT_LABELS: PresenceLabels = {
   take: "Take control",
   back: "Done, hand back",
   dismiss: "Dismiss",
+  all: "Show all",
 }
 
 export const DEFAULT_LOOK: PresenceLook = { vars: {}, labels: DEFAULT_LABELS }

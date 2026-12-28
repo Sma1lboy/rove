@@ -160,7 +160,8 @@ function Level({
 
   useLayoutEffect(() => {
     if (!state || !ref.current) return
-    setIndex(state.start ?? (state.fromKeyboard ? 0 : -1))
+    const usable = state.items.findIndex((item) => !item.unavailable)
+    setIndex(state.start ?? (state.fromKeyboard ? Math.max(0, usable) : -1))
     setSub(null)
     setInSub(false)
     const { offsetWidth: width, offsetHeight: height } = ref.current

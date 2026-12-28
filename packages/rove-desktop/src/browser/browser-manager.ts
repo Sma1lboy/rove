@@ -116,7 +116,8 @@ export class BrowserManager {
         },
       },
     )
-    tab.point = (at, kind, name) => this.presence.point(tab, at, kind, name)
+    tab.point = (at, kind, name, around) => this.presence.point(tab, at, kind, name, around)
+    tab.look = (here, around) => this.presence.seen(tab, here, around)
     this.store.add(tab)
     this.host.attachHidden(tab)
     return tab
