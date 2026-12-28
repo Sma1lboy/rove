@@ -138,6 +138,30 @@ describe("deliverHostedPrompt", () => {
     expect(result.failure).toEqual({ cause: "unknown", engine: "Claude" })
   })
 
+  it("names why the engine did not start when the first message waits to be pasted", async () => {
+    const said =
+      "Not logged in · Please run /login\r\n\r\n  ⚠ Engine exited (code 1). The lines above say why; this tab is now a shell.\r\n"
+    const rpc = {
+      request: async <T>(name: string): Promise<T> => {
+        if (name === "pty.list") return { sessions: [session("t1::tab-1", ["claude"], false)] } as T
+        if (name === "pty.open") return { replay: "", alive: true, created: true } as T
+        if (name === "pty.peek")
+          return { exists: true, alive: false, data: Buffer.from(said).toString("base64"), offset: 0 } as T
+        return {} as T
+      },
+    }
+    const result = await deliverHostedPrompt(
+      rpc,
+      { id: "t1", engineBin: "claude" },
+      "/wt/t1",
+      "go",
+      { key: "t1::tab-1", command: ["claude"], firstMessage: "line one\nline two" },
+      { snapshot: psWith("/bin/zsh") },
+    )
+    expect(result).toMatchObject({ started: true, delivered: false, reason: "Claude is not signed in" })
+    expect(result.failure).toMatchObject({ cause: "signIn", engine: "Claude" })
+  })
+
   it("delivers once when another caller wins the create race", async () => {
     const calls: Array<{ name: string; payload: unknown }> = []
     const engine = echoingPeek()

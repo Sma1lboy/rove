@@ -18,6 +18,7 @@ import { useStore } from "../store.ts"
 import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../transcript/attachments.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
+import { splitRefs } from "../transcript/uploads/refs.ts"
 import {
   type HandoffSource,
   type NewSessionStart,
@@ -83,9 +84,11 @@ export function HandoffComposer({
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
-  const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading")
+  const [status, setStatus] = useState<"loading" | "ready" | "first" | "failed" | "missing">("loading")
   const uploads = useAttachments(model, undefined, taskId)
   const { attachments, attach, ready } = uploads
+  const restore = useRef(uploads.restore)
+  restore.current = uploads.restore
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const engine = engines.find((e) => e.id === target && e.ready !== false)
   const pick = (id: string) => {
@@ -98,7 +101,12 @@ export function HandoffComposer({
     void model.client.request<{ kind: string; prompt?: string }>("tab.handoff", { taskId, tabId, review: true }).then(
       (res) => {
         if (!active) return
-        if (res.kind === "handoff" && res.prompt) {
+        if (res.kind === "first-message" && res.prompt) {
+          const said = splitRefs({ text: res.prompt })
+          setBrief(said.text)
+          restore.current(said.files)
+          setStatus("first")
+        } else if (res.kind === "handoff" && res.prompt) {
           setBrief(res.prompt)
           setStatus("ready")
         } else setStatus(res.kind === "no-transcript" ? "missing" : "failed")
@@ -138,7 +146,7 @@ export function HandoffComposer({
       setBusy(false)
     }
   }
-  const count = t("newChat.handoff", { count: prompt.length })
+  const count = status === "first" || status === "missing" ? undefined : t("newChat.handoff", { count: prompt.length })
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
       <form
@@ -176,11 +184,19 @@ export function HandoffComposer({
               .filter(Boolean)
               .join(" · ")}
             target={engine?.name ?? t("newChat.choose")}
-            hint={replace ? t("newChat.replace") : t("newChat.review")}
+            hint={
+              status === "first"
+                ? t("newChat.firstMessage")
+                : status === "missing"
+                  ? t("newChat.nothingSaid")
+                  : replace
+                    ? t("newChat.replace")
+                    : t("newChat.review")
+            }
           />
-          {(status === "failed" || status === "missing") && (
+          {status === "failed" && (
             <ErrorLine>
-              {status === "missing" ? t("newChat.transcriptMissing") : t("newChat.failed")}{" "}
+              {t("newChat.failed")}{" "}
               {!prompt && (
                 <Button variant="link" onClick={() => setStatus("loading")}>
                   {t("newSession.retry")}

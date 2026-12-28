@@ -295,6 +295,7 @@ async function handleDeliveryFailure(
       prompt,
     ])
   }
+  await persistPrompt(daemon, taskId, prompt)
   throw err
 }
 

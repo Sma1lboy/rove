@@ -1,4 +1,9 @@
-import { engineStartFailure, knownFailure, startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import {
+  engineStartFailure,
+  knownFailure,
+  startFailureHint,
+  startFailureText,
+} from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
 
@@ -35,6 +40,15 @@ describe("why an engine did not start", () => {
     expect(failure.cause).toBe(cause)
     if (fix) expect(failure.fix).toContain(fix)
     else expect(failure.fix).toBeUndefined()
+  })
+
+  it("the next step fits the cause, and only a wrong launch command says to fix the launch command", () => {
+    const hint = (lines: string[], code = 1) =>
+      startFailureHint(engineStartFailure("claude", code, [...lines, banner(code), "$ "]))
+    expect(hint(["Not logged in · Please run /login"])).toContain("sign in to Claude with `claude auth login`")
+    expect(hint(["You've hit your usage limit · resets 9pm"])).not.toContain("launch command")
+    expect(hint(["zsh:1: command not found: claude"], 127)).toMatch(/^install Claude with `/)
+    expect(hint(["error: unknown option '--x'"])).toContain("launch command")
   })
 
   it("does not guess: an unknown exit shows the engine's own last lines", () => {
