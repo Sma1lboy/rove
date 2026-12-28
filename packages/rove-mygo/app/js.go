@@ -49,6 +49,8 @@ func jsStart(on func(op, arg string)) {
 
 func jsOpen() { C.jsOpenC() }
 
+// js is for what runs once: JavaScriptCore keeps each script it has not seen
+// before. What the page is told again and again goes through jsCall.
 func js(src string) { C.post(C.CString(src)) }
 
 func jsCall(fn, arg string) { C.call(C.CString(fn), C.CString(arg), 0) }

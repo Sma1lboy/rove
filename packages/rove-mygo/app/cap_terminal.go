@@ -154,7 +154,7 @@ func (t *term) feed(b []byte, seq string) {
 			t.tell("mode", []any{m.name, on > off})
 		}
 	}
-	js("__fed(" + strconv.Itoa(t.id) + "," + seq + ")")
+	jsCall("__fed", "["+strconv.Itoa(t.id)+","+seq+"]")
 }
 
 func termOp(arg string) {

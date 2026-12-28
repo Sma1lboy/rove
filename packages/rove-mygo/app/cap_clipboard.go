@@ -15,7 +15,7 @@ var clipboard = capability{
 		"paste": func(id string) {
 			mygo.RunOnMain(func() {
 				b, _ := json.Marshal(mygo.Clipboard.ReadText())
-				js("__pasted(" + id + "," + string(b) + ")")
+				jsCall("__pasted", "["+id+","+string(b)+"]")
 			})
 		},
 		"open": func(link string) {

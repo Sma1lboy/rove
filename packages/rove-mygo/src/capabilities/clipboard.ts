@@ -13,7 +13,7 @@ export function install() {
         host("paste", String(asked))
       }),
   }
-  G.__pasted = (id: number, text: string) => {
+  G.__pasted = ([id, text]: [number, string]) => {
     readers.get(id)?.(text)
     readers.delete(id)
   }
