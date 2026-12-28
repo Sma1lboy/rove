@@ -57,6 +57,12 @@ function closer(line: string): ((next: string) => boolean) | null {
     const end = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}[ \\t\\r]*$`)
     return (next) => end.test(next)
   }
+  const tex = /^ {0,3}(\$\$|\\\[)/.exec(line)?.[1]
+  if (tex) {
+    const end = tex === "$$" ? /\$\$[ \t\r]*$/ : /\\\][ \t\r]*$/
+    // a blank line ends a formula, so it ends the wait for its closer too
+    return end.test(line.slice(line.indexOf(tex) + 2)) ? null : (next) => end.test(next) || BLANK.test(next)
+  }
   const raw = RAW.find(([open]) => open.test(line))
   return raw && !raw[1].test(line) ? (next) => raw[1].test(next) : null
 }

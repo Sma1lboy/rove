@@ -148,6 +148,10 @@ export const MD_DIAGRAM_RISE = "motion-safe:animate-fade-in"
 export const MD_DIAGRAM_TOOLS = "flex flex-none flex-col gap-0.5 touch:flex-row touch:self-end"
 export const MD_DIAGRAM_NOTE = "m-0 -mt-1 mb-2 text-meta text-muted-foreground last:mb-0"
 export const MD_CODE = "rounded-xs bg-secondary px-1 font-mono text-meta"
+export const MD_TEX_BLOCK = "block max-w-full overflow-x-auto overflow-y-hidden py-2 [&_.katex-display]:m-0"
+export const MD_TEX_SOURCE = "text-[0px] select-all"
+/** No height of its own, so the line breaks of a display formula survive a copy without taking room. */
+export const MD_TEX_SOURCE_BLOCK = "block whitespace-pre-wrap text-[0px] leading-[0] select-all"
 export const MD_LINK = "text-primary underline"
 export const MD_TABLE =
   "mb-2 block w-fit max-w-full overflow-x-auto border-collapse text-meta wrap-break-word last:mb-0 [&_a]:wrap-anywhere"
