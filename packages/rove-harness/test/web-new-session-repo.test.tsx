@@ -102,6 +102,12 @@ function repoChip(): HTMLButtonElement {
   return hit
 }
 
+function lookInside(name: string): HTMLElement {
+  const hit = document.querySelector<HTMLElement>(`button[aria-label="Look inside ${name}"]`)
+  if (!hit) throw new Error(`missing arrow of ${name}`)
+  return hit
+}
+
 function click(el: Element, init: MouseEventInit = {}) {
   return act(async () => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }))
@@ -125,7 +131,7 @@ describe("NewSessionView multi-repo picker", () => {
 
     await click(buttonByText("Open folder"))
     await flush()
-    await click(buttonByText("finda-kb-sync/"))
+    await click(lookInside("finda-kb-sync"))
     await flush()
 
     const useButton = buttonByText('Use "finda-kb-sync"')
@@ -155,7 +161,7 @@ describe("NewSessionView multi-repo picker", () => {
 
     await click(buttonByText("Open folder"))
     await flush()
-    await click(buttonByText("finda-kb-sync/"))
+    await click(lookInside("finda-kb-sync"))
     await flush()
 
     const input = document.querySelector<HTMLInputElement>('input:not([type="file"])')
@@ -261,6 +267,77 @@ describe("NewSessionView multi-repo picker", () => {
       document.documentElement.removeAttribute("data-keyboard")
       Object.defineProperty(window, "visualViewport", { configurable: true, value: prevVV })
     }
+  })
+})
+
+describe("After a folder is picked", () => {
+  async function openBrowser(pointer: "fine" | "coarse" = "fine") {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) => ({ matches: query === `(pointer: ${pointer})`, addEventListener() {}, removeEventListener() {} }) as never,
+    )
+    const { model } = setup({
+      "fs.subdirs": (args) =>
+        /^\/w\/.+\/$/.test(String(args?.path))
+          ? { base: args?.path, home: "/w", names: ["deep"], git: [], dir: String(args?.path).slice(0, -1) }
+          : { base: "/w/", home: "/w", names: ["finda-kb-sync", "notes"], git: ["finda-kb-sync"], dir: "/w" },
+    })
+    root = createRoot(container)
+    await act(async () => root?.render(<NewSessionView model={model} seed={{ ungrouped: true }} />))
+    await flush()
+    repoChip().focus()
+    await click(repoChip())
+    await flush()
+  }
+  const area = () => container.querySelector("textarea")
+
+  test("a click on a git folder uses it at once; a plain folder opens, and so does a git folder's arrow", async () => {
+    await openBrowser()
+    expect(container.textContent).toContain("Pick a folder if it works on code.")
+    await click(buttonByText("Open folder"))
+    await flush()
+    await click(buttonByText("notes/"))
+    await flush()
+    expect(buttonByText("deep/")).toBeTruthy()
+    await click(buttonByText(".."))
+    await flush()
+    await click(buttonByText("finda-kb-sync/"))
+    await flush()
+    expect(repoChip().textContent).toBe("finda-kb-sync")
+    expect(document.activeElement).toBe(area())
+    expect(container.textContent).not.toContain("Pick a folder if it works on code.")
+  })
+
+  test("the right arrow looks inside a git folder without using it", async () => {
+    await openBrowser()
+    await click(buttonByText("Open folder"))
+    await flush()
+    const filter = document.querySelector<HTMLInputElement>('input[placeholder*="ilter"]')
+    if (!filter) throw new Error("missing folder filter")
+    await press(filter, "ArrowDown")
+    await press(filter, "ArrowRight")
+    await flush()
+    expect(buttonByText('Use "finda-kb-sync"')).toBeTruthy()
+    expect(repoChip().textContent).toBe("Choose folder")
+  })
+
+  test("a workspace from the list gives the typing back to the message, Escape gives it to the button", async () => {
+    await openBrowser()
+    await click(buttonByText("finda-app"))
+    await flush()
+    expect(document.activeElement).toBe(area())
+    repoChip().focus()
+    await click(repoChip())
+    await flush()
+    await press(document.activeElement ?? document.body, "Escape")
+    await act(async () => new Promise((done) => setTimeout(done, 5)))
+    expect(document.activeElement).toBe(repoChip())
+  })
+
+  test("on a touch screen it does not bring up the keyboard", async () => {
+    await openBrowser("coarse")
+    await click(buttonByText("finda-app"))
+    await flush()
+    expect(document.activeElement).not.toBe(area())
   })
 })
 
