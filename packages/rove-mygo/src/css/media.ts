@@ -1,4 +1,5 @@
 import { window } from "../dom/document.ts"
+import { Target } from "../dom/events.ts"
 
 export const pageReduce = () => !window.__pageMotion || !!window.__reduceMotion
 
@@ -58,15 +59,35 @@ export const mediaOk = (l: string[]) =>
     return r
   })
 
-export const watched: any[] = []
+// The queries somebody listens to. One that is only asked is not kept: rove-web
+// asks before every movement, many times a second. Nothing sets onchange on one,
+// which would not count as listening here.
+export const watched = new Set<Query>()
 
-window.matchMedia = (q: string) => {
-  const m: any = Object.assign(new window.EventTarget(), {
-    media: q,
-    matches: media(q, pageReduce()),
-    addListener() {},
-    removeListener() {},
-  })
-  watched.push(m)
-  return m
+class Query extends Target {
+  was = false
+  constructor(public media: string) {
+    super()
+  }
+  get matches() {
+    return media(this.media, pageReduce())
+  }
+  addEventListener(type: string, hear: any, options?: any) {
+    super.addEventListener(type, hear, options)
+    if (watched.has(this)) return
+    this.was = this.matches
+    watched.add(this)
+  }
+  removeEventListener(type: string, hear: any, options?: any) {
+    super.removeEventListener(type, hear, options)
+    if (!this.on?.get("change")?.length) watched.delete(this)
+  }
+  addListener(hear: any) {
+    this.addEventListener("change", hear)
+  }
+  removeListener(hear: any) {
+    this.removeEventListener("change", hear)
+  }
 }
+
+window.matchMedia = (q: string) => new Query(q)
