@@ -6,7 +6,10 @@ import { S } from "./state.ts"
 hooks.geo = (el: any) => {
   prepare()
   let x = el
-  while (x && !x.bx) x = x.parentElement
+  while (x && !x.bx) {
+    if (x.C?.display === "none") return ZERO
+    x = x.parentElement
+  }
   if (!x || !el.isConnected) return ZERO
   if (S.ops.length !== S.okAt) geo.clear()
   let g = geo.get(x.bx.id)

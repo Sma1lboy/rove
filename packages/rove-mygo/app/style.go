@@ -93,6 +93,8 @@ func margin(v any) float32 {
 
 var cursors = map[any]s.CursorShape{"pointer": s.CursorPointer, "text": s.CursorText, "default": s.CursorDefault, "grab": s.CursorGrab, "not-allowed": s.CursorNotAllowed, "zoom-in": s.CursorZoomIn, "zoom-out": s.CursorZoomOut, "col-resize": s.CursorResizeColumn, "row-resize": s.CursorResizeRow}
 
+const maxLayer = 1<<14 - 1
+
 func attr(m map[string]any) s.Attr {
 	var a []s.Attr
 	add := func(x ...s.Attr) { a = append(a, x...) }
@@ -226,7 +228,7 @@ func attr(m map[string]any) s.Attr {
 		case "l":
 			add(s.Left(length(v)))
 		case "z":
-			add(s.ZIndex(int(f(v))))
+			add(s.ZIndex(int(min(max(f(v), -maxLayer), maxLayer))))
 		case "ov":
 			add(s.Overflow(map[any]s.OverflowMode{"y": s.Scroll, "x": s.ScrollX, "xy": s.ScrollBoth, "clip": s.Clip}[v]))
 		case "cu":

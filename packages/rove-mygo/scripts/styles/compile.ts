@@ -18,10 +18,11 @@ const UA = `@layer ua {
 
 export const withoutBrowserDefaults = (css: string) => css.replace(/^@layer ua\{[\s\S]*?\}\}/, "")
 
-export async function compileStyles(tailwind: string, files: string[]): Promise<string> {
+export async function compileStyles(tailwind: string, files: string[], added: string[]): Promise<string> {
   const compiler = await compile(readFileSync(tailwind, "utf8"), { base: dirname(tailwind), onDependency() {} })
   const sources = files.map((file) => ({ content: readFileSync(file, "utf8"), extension: extname(file).slice(1) }))
-  const css = UA + compiler.build(new Scanner({}).scanFiles(sources))
+  const own = added.map((file) => readFileSync(file, "utf8")).join("\n")
+  const css = `${UA}${compiler.build(new Scanner({}).scanFiles(sources))}\n${own}`
   return transform({
     filename: "rove-web.css",
     code: Buffer.from(css),

@@ -7,6 +7,7 @@ import { ruleTable } from "./styles/rule-table.ts"
 
 const SHEET = resolve(BUILD, "sheet.json")
 const JS = resolve(BUILD, "js")
+const TOASTS = Bun.resolveSync("sonner/dist/styles.css", resolve(WEB, "../rove-ui/src"))
 const styled = (path: string) =>
   /rove-(web|ui)\/src\//.test(path) && /\.tsx?$/.test(path) && !/\/(i18n|demo)\//.test(path)
 
@@ -15,10 +16,10 @@ const page = (css: string) =>
 
 export async function buildWeb() {
   mkdirSync(resolve(JS, "assets"), { recursive: true })
-  if (!existsSync(SHEET)) writeFileSync(SHEET, '{"rules":[],"sels":[],"props":{}}')
+  if (!existsSync(SHEET)) writeFileSync(SHEET, '{"rules":[],"sels":[],"props":{},"keyframes":{}}')
   const { inputs } = await bundle("src/entry/demo.tsx", true)
   const sources = inputs.filter(styled)
-  const css = await compileStyles(resolve(WEB, "src/tailwind.css"), sources)
+  const css = await compileStyles(resolve(WEB, "src/tailwind.css"), sources, [TOASTS])
   const table = ruleTable(css, (await Promise.all(sources.map((path) => Bun.file(path).text()))).join("\n"))
   writeFileSync(SHEET, JSON.stringify(table))
   const [demo, live, chromium] = await Promise.all([
