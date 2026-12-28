@@ -5,6 +5,7 @@ import { setUp } from "../scripts/setup.ts"
 import { checkAttachments } from "./attachments.ts"
 import { checkIdle } from "./idle.ts"
 import { checkInput } from "./input.ts"
+import { checkKatex } from "./katex.ts"
 import { checkLive } from "./live.ts"
 import { checkMedia } from "./media.ts"
 import { checkPages } from "./pages.ts"
@@ -58,6 +59,7 @@ if (!report.failed)
     wants("pages") && report.guard("pages", () => checkPages(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
     wants("media") && report.guard("media", () => checkMedia(report)),
+    wants("katex") && report.guard("katex", () => checkKatex(report)),
     wants("worker") && report.guard("worker", () => checkWorker(report)),
     report.guard("backend", withBackend),
   ])
