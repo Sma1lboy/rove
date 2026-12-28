@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -8,7 +8,7 @@ import {
   parseOmpModelJson,
   parsePiModelTable,
 } from "@sma1lboy/rove-core/engine/routing/model-lists.ts"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 describe("parsePiModelTable", () => {
   it("skips the header and keys each row by provider/model, labelled by the bare model", () => {
@@ -120,6 +120,23 @@ describe("listPiModels", () => {
     chmodSync(join(binDir, "pi"), 0o755)
     await expect(listPiModels()).rejects.toThrow()
     await expect(listPiModels()).rejects.toThrow()
+  })
+
+  it("asks a CLI that hangs once: callers waiting together share the run, and later ones are refused at once", async () => {
+    const runs = join(binDir, "runs")
+    writeFileSync(join(binDir, "pi"), `#!/bin/sh\necho run >> "${runs}"\nexec sleep 60\n`, { mode: 0o755 })
+    chmodSync(join(binDir, "pi"), 0o755)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      const together = Promise.allSettled([listPiModels(), listPiModels()])
+      while (!existsSync(runs)) await new Promise((turn) => setImmediate(turn))
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect((await together).map((r) => r.status)).toEqual(["rejected", "rejected"])
+      await expect(listPiModels()).rejects.toThrow(/timed out/)
+      expect(readFileSync(runs, "utf8")).toBe("run\n")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
