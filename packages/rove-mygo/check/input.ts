@@ -234,11 +234,10 @@ async function walk(side: Side, tag: string, backend: Backend) {
   await side.drag([listLeft + 60, listTop + height / 2], [left + 100, top + height / 2])
   await sleep(300)
   seen["text selected upwards, over two paragraphs"] = await side.ev(picked)
-  const lines = (text: string) => text.replace(/\n+/g, "\n")
-  const wanted = lines(await side.ev(picked))
+  const wanted = await side.ev(picked)
   if (side.copied) await side.press("Cmd+C")
   await sleep(200)
-  seen["the selection copied, but for empty lines"] = side.copied ? lines(await side.copied()) : wanted
+  seen["the selection copied"] = side.copied ? await side.copied() : wanted
   await side.click(...((await until("the quote button", () => side.ev(QUOTE))) as [number, number]))
   await sleep(500)
   seen["the selection quoted"] = { box: await side.ev(VALUE), left: await side.ev(picked) }

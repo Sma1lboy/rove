@@ -66,6 +66,8 @@ MyGo does the selecting: dragging, double and triple clicks, the highlight, Copy
 - `domPoint({id, at})` in `src/box/text-map.ts` gives the text node and its offset, `textPoint(node, offset)` goes the other way. They undo what drawing did to white space.
 - `getSelection()` follows Go, and a change made by the page goes back to Go as `select`. `Range.getClientRects()` asks Go where the text is drawn, which makes the page wait for a layout.
 
+Copy puts the texts alone on the clipboard at once, then the page writes what Chromium would, text and HTML (`selection-copy.ts`), after sending a `copy` event a handler may take over. `Selection.toString()` uses the same text rules.
+
 In MyGo these are `SelectionEnds`, `SelectTexts` and `TextRects` (`vendor/mygo/ui/textselect_points.go`).
 
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.

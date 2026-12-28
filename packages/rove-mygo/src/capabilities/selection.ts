@@ -5,6 +5,7 @@ import { document } from "../dom/document.ts"
 import { hooks } from "../dom/hooks.ts"
 import { DocumentSelection, Range } from "../dom/selection.ts"
 import { onHostEvent } from "../host/events.ts"
+import { htmlOf, plainText } from "./selection-copy.ts"
 
 const G = globalThis as any
 let fromHost = false
@@ -32,8 +33,21 @@ function rangeRects(range: Range): any[] {
   })
 }
 
+function copy(selection: DocumentSelection) {
+  if (!selection.anchorNode || selection.isCollapsed) return
+  const data = new G.DataTransfer()
+  const node = selection.anchorNode
+  const event = new G.ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data })
+  const allowed = (node.nodeType === 3 ? node.parentElement : node).dispatchEvent(event)
+  const range = selection.getRangeAt(0)
+  const text = allowed ? plainText(range) : (data.getData("text/plain"))
+  const html = allowed ? htmlOf(range) : (data.getData("text/html"))
+  if (text || html) G.__host("clipdata", JSON.stringify({ text, html }))
+}
+
 export function install() {
   const selection = new DocumentSelection()
+  selection.toString = () => (selection.anchorNode ? plainText(selection.getRangeAt(0)) : "")
   G.Range = Range
   G.Selection = DocumentSelection
   G.getSelection = () => selection
@@ -43,6 +57,7 @@ export function install() {
   })
   hooks.selection = tellHost
   hooks.rangeRects = rangeRects
+  onHostEvent("copy", () => copy(selection))
   onHostEvent("selection", (x) => {
     const [anchor, focus] = [x.a && domPoint(x.a), x.f && domPoint(x.f)]
     fromHost = true

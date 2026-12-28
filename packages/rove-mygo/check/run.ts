@@ -9,6 +9,7 @@ import { checkLive } from "./live.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
+import { checkSelection } from "./selection.ts"
 import { checkStart } from "./start.ts"
 import { checkTerminal } from "./terminal.ts"
 
@@ -33,7 +34,7 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["input", "attachments", "terminal", "live", "start"].some(wants)) return
+  if (!["input", "attachments", "terminal", "live", "start", "selection"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
@@ -45,6 +46,7 @@ async function withBackend() {
     ])
     if (wants("attachments")) await report.guard("attachments", () => checkAttachments(report, backend))
     if (wants("live")) await report.guard("live", () => checkLive(report, backend))
+    if (wants("selection")) await report.guard("selection", () => checkSelection(report, backend))
   } finally {
     await backend.stop()
   }

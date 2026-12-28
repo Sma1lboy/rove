@@ -1,15 +1,19 @@
 package main
 
 import (
+	"encoding/json"
+	"log"
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
 var selection = capability{
 	name: "selection",
-	host: map[string]func(string){"select": selectFromPage},
+	host: map[string]func(string){"select": selectFromPage, "clipdata": writeSelection},
 }
 
 type textPlace struct {
@@ -24,7 +28,7 @@ var (
 
 func (n *node) selectable() {
 	id := n.id
-	selectables[id] = n.el.Selectable()
+	selectables[id] = n.el.Selectable().CopyData(copySelection)
 	ui.Effect(func() {
 		el := selectables[id]
 		a, b, ok := el.SelectionEnds()
@@ -42,6 +46,34 @@ func (n *node) selectable() {
 		send(m)
 	})
 	ui.OnCleanup(func() { delete(selectables, id) })
+}
+
+// copySelection is what Copy puts on the clipboard at once: the texts alone.
+// The page then writes what a browser would, with HTML, which only it knows.
+func copySelection(parts []ui.SelectedText) transfer.Data {
+	send(map[string]any{"t": "copy"})
+	lines := make([]string, len(parts))
+	for i, p := range parts {
+		lines[i] = string([]rune(p.Text)[p.Start:p.End])
+	}
+	return transfer.TextData(strings.Join(lines, "\n"))
+}
+
+func writeSelection(arg string) {
+	var d struct{ Text, HTML string }
+	if err := json.Unmarshal([]byte(arg), &d); err != nil {
+		log.Print("copy: ", err)
+		return
+	}
+	mygo.RunOnMain(func() {
+		reps := []transfer.Representation{transfer.Bytes(transfer.Text, []byte(d.Text))}
+		if d.HTML != "" {
+			reps = append(reps, transfer.Bytes(transfer.HTML, []byte(d.HTML)))
+		}
+		if err := mygo.Clipboard.Write(transfer.New(transfer.NewItem(reps...))); err != nil {
+			log.Print("copy: ", err)
+		}
+	})
 }
 
 func holdsSelection() bool {
