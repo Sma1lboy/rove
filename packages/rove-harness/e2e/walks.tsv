@@ -46,6 +46,7 @@ long-drafts.chromium	chromium	web	600		bun e2e/web-file-edges.ts "long text"
 long-drafts.webkit	webkit	web webkit	460		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
+term-link-tip.chromium	chromium	web			bun e2e/web-term-link-tip.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
 late-terminal.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-late-terminal.ts
 system-back-keys.chromium	chromium	web x	510		ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
