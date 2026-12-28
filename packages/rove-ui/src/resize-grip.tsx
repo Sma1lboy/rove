@@ -48,7 +48,7 @@ export function ResizeGrip({
         if (!onResize || e.button !== 0 || e.defaultPrevented) return
         const from = down ? e.clientY : e.clientX
         let moved = false
-        e.currentTarget.setPointerCapture(e.pointerId)
+        e.currentTarget.setPointerCapture?.(e.pointerId)
         stop.current?.()
         stop.current = bindDrag(e.currentTarget, e.nativeEvent, {
           threshold: dragThreshold,
