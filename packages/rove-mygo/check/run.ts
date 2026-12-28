@@ -2,6 +2,7 @@ import { parseArgs } from "node:util"
 import { TEST_APP, buildApp } from "../scripts/build-app.ts"
 import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
+import { checkAttachments } from "./attachments.ts"
 import { checkInput } from "./input.ts"
 import { checkLive } from "./live.ts"
 import { checkPages } from "./pages.ts"
@@ -31,7 +32,7 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["input", "terminal", "live", "start"].some(wants)) return
+  if (!["input", "attachments", "terminal", "live", "start"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
@@ -41,6 +42,7 @@ async function withBackend() {
       wants("input") && report.guard("input", () => checkInput(report, backend)),
       wants("start") && report.guard("start", () => checkStart(report, backend.url)),
     ])
+    if (wants("attachments")) await report.guard("attachments", () => checkAttachments(report, backend))
     if (wants("live")) await report.guard("live", () => checkLive(report, backend))
   } finally {
     await backend.stop()
