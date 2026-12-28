@@ -142,9 +142,11 @@ func (n *node) again(lp *loop) {
 }
 
 func (n *node) fade(v float32) {
-	if loops[n.id] != nil {
+	if lp := loops[n.id]; lp != nil {
 		delete(loops, n.id)
-		n.land()
+		if lp.css || !n.rest(v) {
+			n.land()
+		}
 	}
 	if f := floats[n.id]; f != nil {
 		if v >= 0 {
@@ -184,6 +186,26 @@ func (n *node) fade(v float32) {
 		n.held = true
 		n.settle()
 	}
+}
+
+// rest puts a still layer in place of a looping one, so that a loop that ends
+// draws no frame.
+func (n *node) rest(v float32) bool {
+	f := floats[n.id]
+	if f == nil || v < 0 {
+		return false
+	}
+	clip := f.in
+	if clip == f.at {
+		clip = ui.Rect{}
+	}
+	l := layer1(f.at, clip, n.corner(f.at), hex(n.raw["bg"]), v, 0, nil)
+	if l == nil {
+		return false
+	}
+	C.layFree(f.l)
+	f.l, f.op = l, v
+	return true
 }
 
 func (n *node) dot() bool {
