@@ -82,7 +82,7 @@ async function browserCopy(page: Page): Promise<Copied> {
 }
 
 async function ourCopy(app: App): Promise<Copied> {
-  await app.ev(`(globalThis.__clipHtml = null)`)
+  await app.ev("(globalThis.__clipHtml = null)")
   await app.press("Cmd+C")
   await sleep(300)
   await app.ev(`__host("clip-html", "")`)
