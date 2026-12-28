@@ -86,7 +86,9 @@ export function tracks(v: string, fs: number): any[] | undefined {
       [lo, hi] = mm ? args(mm[1]!) : [undefined, p]
     const fr = /^([\d.]+)fr$/.exec(hi!)
     if (fr)
-      out.push(+fr[1]! ? ["fr", +fr[1]!, lo === undefined || lo === "auto" ? "min" : (trackSize(lo, fs)?.p ?? 0)] : ["px", 0])
+      out.push(
+        +fr[1]! ? ["fr", +fr[1]!, lo === undefined || lo === "auto" ? "min" : (trackSize(lo, fs)?.p ?? 0)] : ["px", 0],
+      )
     else if (/^(auto|fit-content.*|min-content|max-content)$/.test(hi!)) out.push(["fit"])
     else {
       const l = trackSize(hi!, fs)

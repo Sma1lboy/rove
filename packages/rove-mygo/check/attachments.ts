@@ -261,7 +261,12 @@ function pixel(png: string, x: number, y: number) {
   const bmp = `${png}.bmp`
   Bun.spawnSync(["sips", "-s", "format", "bmp", png, "--out", bmp])
   const b = readFileSync(bmp)
-  const [start, width, height, bytes] = [b.readUInt32LE(10), b.readInt32LE(18), b.readInt32LE(22), b.readUInt16LE(28) / 8]
+  const [start, width, height, bytes] = [
+    b.readUInt32LE(10),
+    b.readInt32LE(18),
+    b.readInt32LE(22),
+    b.readUInt16LE(28) / 8,
+  ]
   const row = height > 0 ? height - 1 - y : y
   const at = start + row * (Math.ceil((width * bytes) / 4) * 4) + x * bytes
   return { rgb: [b[at + 2]!, b[at + 1]!, b[at]!], width }
@@ -302,7 +307,11 @@ async function walkRevoke(report: Report, app: App, root: string) {
   await app.ev("__revoked.list.remove()")
   await sleep(300)
   const after = await held(app)
-  report.add("attachments: a revoked picture is freed when no element shows it", after === before - 1, `${before} → ${after}`)
+  report.add(
+    "attachments: a revoked picture is freed when no element shows it",
+    after === before - 1,
+    `${before} → ${after}`,
+  )
 }
 
 export async function checkAttachments(report: Report, backend: Backend) {

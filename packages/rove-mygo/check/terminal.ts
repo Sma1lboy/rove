@@ -56,7 +56,9 @@ const RECORD = `(() => {
 async function explain(app: App, error: unknown) {
   const read = (script: string) => app.ev(script).catch((e) => `cannot read: ${e}`)
   const lines = [String(error), `load ${loadavg()[0]!.toFixed(1)}`]
-  lines.push(`view ${JSON.stringify(await read("globalThis.__terminal?.view"))}, terminals ${await read("__terms().length")}`)
+  lines.push(
+    `view ${JSON.stringify(await read("globalThis.__terminal?.view"))}, terminals ${await read("__terms().length")}`,
+  )
   lines.push(`focus ${await read("document.activeElement?.localName + ' ' + document.activeElement?.className")}`)
   lines.push("--- screen", plain(String(await read(SCREEN))).slice(-3000))
   lines.push("--- what went through the page", ...((await read("__termLog")) as string[]))
@@ -160,9 +162,5 @@ async function walk(app: App, report: Report, root: string) {
   const up = await still()
   await app.input({ type: "wheel", x: MIDDLE[0], y: MIDDLE[1], dx: 0, dy: 9000, precise: true })
   const back = await still()
-  report.add(
-    "terminal: the wheel scrolls back and returns",
-    up < bottom && back === bottom,
-    `${bottom} → ${up}`,
-  )
+  report.add("terminal: the wheel scrolls back and returns", up < bottom && back === bottom, `${bottom} → ${up}`)
 }
