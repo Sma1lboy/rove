@@ -1,9 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { prActions, prSettled, prWait, workToReview } from "../src/review/pr-strip.ts"
+import { changedFiles, prActions, prSettled, prWait, workToReview } from "../src/review/pr-strip.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({ lifecycle: "open", checkState: "passing", ...over })
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({ id: "t", kind: "task", pr: null, ...over }) as TaskRow
+
+test("the strip's number is how many files changed, deleted ones included", () => {
+  expect(changedFiles(task({ changes: { added: 3, deleted: 1 } }))).toBe(4)
+  expect(changedFiles(task({ changes: { unreadable: true } }))).toBe(0)
+  expect(changedFiles(task())).toBe(0)
+})
 
 describe("prActions", () => {
   test("until GitHub has said there is no PR, only Commit shows", () => {
