@@ -7,15 +7,28 @@ import type { Report } from "./report.ts"
 const BOX = `[...document.querySelectorAll("textarea")].find((el) => el.placeholder && el.getBoundingClientRect().width > 100)`
 const MIDDLE = `(() => { const r = (${BOX})?.getBoundingClientRect(); return r ? [r.left + 60, r.top + r.height / 2] : null })()`
 const VALUE = `(${BOX})?.value ?? null`
+const LAST_REPLY = `(() => {
+  const thread = document.querySelector('[data-tp-part="transcript-thread"]')
+  const text = [...thread.querySelectorAll("p")].filter((el) => el.textContent.startsWith("This paragraph")).at(-1)
+  const [r, item] = [text, [...thread.querySelectorAll("li")].at(-1)].map((el) => el.getBoundingClientRect())
+  return [r.left, r.top, r.height, item.left, item.top]
+})()`
+const QUOTE = `(() => {
+  const el = document.querySelector("[data-quote-selection]")
+  const r = el?.getBoundingClientRect()
+  return el?.dataset.open === "true" ? [r.left + r.width / 2, r.top + r.height / 2] : null
+})()`
 const GAPS = [0, 0, 20, 50, 100, 200]
 
 interface Side {
   ev(script: string): Promise<any>
   click(x: number, y: number): Promise<unknown>
+  drag(from: number[], to: number[]): Promise<unknown>
   type(text: string): Promise<unknown>
   press(key: string): Promise<unknown>
   compose(text: string): Promise<unknown>
   copy(text: string): Promise<unknown>
+  copied?(): Promise<string>
   paste(text: string): Promise<unknown>
 }
 
@@ -34,6 +47,12 @@ async function browserSide(url: string): Promise<Side & { close(): Promise<void>
   return {
     ev: (script) => page.evaluate(script),
     click: (x, y) => page.mouse.click(x, y),
+    drag: async ([x, y], [u, v]) => {
+      await page.mouse.move(x!, y!)
+      await page.mouse.down()
+      await page.mouse.move(u!, v!, { steps: 5 })
+      await page.mouse.up()
+    },
     type: (text) => page.keyboard.type(text),
     press: (key) => page.keyboard.press(key),
     compose: (text) =>
@@ -48,8 +67,15 @@ async function ourSide(url: string): Promise<Side & { close(): Promise<void> }> 
   const app = await launch({ ROVE_MYGO_URL: url })
   return {
     ...app,
+    drag: async ([x, y], [u, v]) => {
+      await app.input({ type: "pointerDown", x, y })
+      for (let i = 1; i <= 5; i++)
+        await app.input({ type: "pointerMove", x: x! + ((u! - x!) * i) / 5, y: y! + ((v! - y!) * i) / 5 })
+      await app.input({ type: "pointerUp", x: u, y: v })
+    },
     compose: (text) => app.input({ type: "compose", text }),
     copy: (text) => app.ev(`navigator.clipboard.writeText(${JSON.stringify(text)})`),
+    copied: () => app.ev("navigator.clipboard.readText()"),
     paste: () => app.input({ type: "command", text: "paste" }),
   }
 }
@@ -177,6 +203,24 @@ async function walk(side: Side, tag: string, backend: Backend) {
     sent: await arrived(mark),
     box: await side.ev(VALUE),
   }
+  await open(old)
+  const [left, top, height, listLeft, listTop] = (await side.ev(LAST_REPLY)) as [number, number, number, number, number]
+  const picked = "getSelection().toString()"
+  await side.drag([left + 40, top + height / 2], [left + 560, top + height / 2])
+  await sleep(300)
+  seen["text selected with the mouse"] = await side.ev(picked)
+  await side.drag([listLeft + 60, listTop + height / 2], [left + 100, top + height / 2])
+  await sleep(300)
+  seen["text selected upwards, over two paragraphs"] = await side.ev(picked)
+  const lines = (text: string) => text.replace(/\n+/g, "\n")
+  const wanted = lines(await side.ev(picked))
+  if (side.copied) await side.press("Cmd+C")
+  await sleep(200)
+  seen["the selection copied, but for empty lines"] = side.copied ? lines(await side.copied()) : wanted
+  await side.click(...((await until("the quote button", () => side.ev(QUOTE))) as [number, number]))
+  await sleep(500)
+  seen["the selection quoted"] = { box: await side.ev(VALUE), left: await side.ev(picked) }
+  await clear()
   return seen
 }
 

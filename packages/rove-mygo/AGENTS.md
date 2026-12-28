@@ -38,7 +38,7 @@ What a file can use:
 |---|---|---|
 | Animation | `capabilities/animation.ts`, `cap_animation.go` | see "Motion" below. Repeated opacity loops run as system layers. `el.animate()` calls `hooks.animate`, which finishes at once |
 | Attachments, drag and drop | `capabilities/attachments.ts`, `cap_attachments.go` | empty; both are registered |
-| Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | `dom/selection.ts` has `Range` and `Selection`. A change calls `hooks.selection`; `hooks.rangeRects` must answer where a range is drawn. Nothing selects by mouse yet |
+| Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | dragging, double clicks, the highlight, Copy and the quote button work. See "Text selection" below |
 | Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | `tabStops(root)` gives the order, `setFocus(el)` moves the focus and tells Go. No key uses them yet |
 
 ## Motion
@@ -48,6 +48,16 @@ What a file can use:
 - `S.anim(el)` runs when an element is about to be restyled and `S.beforeSend()` before a batch is sent. Both run on every restyle or flush, so return at once when there is nothing to animate.
 - `el.animate()` and `el.getAnimations()` ask `hooks.animate` and `hooks.getAnimations`.
 - Styles follow the system's "reduce motion" setting (`__reduceMotion`). The page's own `matchMedia` still reports "reduce" until its motion is measured. `ROVE_MYGO_MOTION=less|full` replaces the system setting and `ROVE_MYGO_PAGE_MOTION=1` lets the page move. Checks run with `less`.
+
+## Text selection
+
+MyGo does the selecting: dragging, double and triple clicks, the highlight, Copy. A `user-select: text` region is one container (`n.selectable()`), and `user-select: none` inside it stays out.
+
+- Go sends `selection` with both ends as `{id, at}`: a node and an offset in its text. `at` counts UTF-16 units, and an element standing in the line counts as one.
+- `domPoint({id, at})` in `src/box/text-map.ts` gives the text node and its offset, `textPoint(node, offset)` goes the other way. They undo what drawing did to white space.
+- `getSelection()` follows Go, and a change made by the page goes back to Go as `select`. `Range.getClientRects()` asks Go where the text is drawn, which makes the page wait for a layout.
+
+In MyGo these are `SelectionEnds`, `SelectTexts` and `TextRects` (`vendor/mygo/ui/textselect_points.go`).
 
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
 

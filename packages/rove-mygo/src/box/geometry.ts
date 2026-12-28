@@ -8,6 +8,15 @@ export const ZERO = [0, 0, 0, 0, 0, 0, 0, 0]
 
 const hot = new Set<number>()
 
+export function textRects(parts: { id: number; from: number; to: number }[]): number[][] {
+  const asked = parts.map((p) => `${p.id}:${p.from}-${p.to}`).join()
+  const rects = JSON.parse(G.__sync(`${asked} ${JSON.stringify(S.ops)}`))
+  if (S.ops.length) geo.clear()
+  S.ops = []
+  S.okAt = 0
+  return rects
+}
+
 export function ask(ids: number[]) {
   if (S.ops.length) geo.clear()
   ids = ids.filter((i) => !geo.has(i))

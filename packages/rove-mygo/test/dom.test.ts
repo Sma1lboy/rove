@@ -110,3 +110,9 @@ test("btoa and atob go there and back, and refuse what a browser refuses", async
   expect(() => G.btoa("中")).toThrow()
   expect(() => G.atob("a")).toThrow()
 })
+
+test("drawn text maps back to its source, with spaces taken together", async () => {
+  const { keptOf } = await import("../src/box/text-map.ts")
+  expect(keptOf("  a \n b", "a b")).toEqual([2, 3, 6])
+  expect(keptOf("one", "ONE")).toEqual([0, 1, 2])
+})

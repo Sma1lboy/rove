@@ -25,6 +25,17 @@ function compare(a: any, ao: number, b: any, bo: number): number {
   return a.compareDocumentPosition(b) & 4 ? -1 : 1
 }
 
+const PRE = /^pre/
+const blockOf = (node: any): any => {
+  let el = node.parentElement
+  while (el?.parentElement && !/^(?!inline|contents)./.test(hooks.computed(el).display ?? "")) el = el.parentElement
+  return el
+}
+const unselectable = (node: any): boolean => {
+  const style = hooks.computed(node.parentElement)
+  return style["user-select"] === "none" || style.display === "none"
+}
+
 export class Range {
   startContainer: any
   startOffset = 0
@@ -197,7 +208,21 @@ export class DocumentSelection {
     return range.comparePoint(node.parentNode, at) === 0 && range.comparePoint(node.parentNode, at + 1) === 0
   }
   toString(): string {
-    return this.anchorNode ? this.getRangeAt(0).toString() : ""
+    if (!this.anchorNode) return ""
+    const range = this.getRangeAt(0)
+    let out = ""
+    let last: any = null
+    for (const node of range.textNodes()) {
+      const from = node === range.startContainer ? range.startOffset : 0
+      const part = node.str.slice(from, node === range.endContainer ? range.endOffset : undefined)
+      const block = blockOf(node)
+      if (!part || unselectable(node)) continue
+      if (!part.trim() && node.parentNode === block && !PRE.test(hooks.computed(block)["white-space"] ?? "")) continue
+      if (last && block !== last) out += last.localName === "p" || block.localName === "p" ? "\n\n" : "\n"
+      last = block
+      out += part
+    }
+    return out
   }
   private changed() {
     hooks.selection(this)

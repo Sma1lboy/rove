@@ -9,7 +9,7 @@ var focusing = capability{
 			later = append(later, func() {
 				if n != nil && n.takesKeys() {
 					n.el.Focus()
-				} else {
+				} else if !holdsSelection() {
 					base.Focus()
 				}
 			})

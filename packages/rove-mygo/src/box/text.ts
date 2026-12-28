@@ -7,7 +7,7 @@ import { type Item, S } from "./state.ts"
 import { textStyle } from "./text-style.ts"
 import { atomic, hoist, isText, kidsOf, outOf } from "./tree.ts"
 
-export function runs(items: Item[], base: Comp): { items: any[]; rich: boolean } {
+export function runs(items: Item[], base: Comp, drawn?: (node: any, text: string) => void): { items: any[]; rich: boolean } {
   const out: any[] = []
   let rich = false,
     space = true
@@ -26,6 +26,7 @@ export function runs(items: Item[], base: Comp): { items: any[]; rich: boolean }
       space = / $|\n$/.test(s)
       if (v["text-transform"] === "uppercase") s = s.toUpperCase()
       else if (v["text-transform"] === "capitalize") s = s.replace(/\b\w/g, (c: string) => c.toUpperCase())
+      drawn?.(x, s)
       const o: any = {}
       textStyle(o, v, C.inh.fs, base.inh.v, base.inh.fs)
       delete o.ta
@@ -63,6 +64,7 @@ export function runs(items: Item[], base: Comp): { items: any[]; rich: boolean }
     } else if (atomic(x)) {
       rich = true
       space = false
+      drawn?.(null, "\uFFFC")
       const id = x.bx && !x.bd && x.pd === "inline" ? x.bx.id : S.build(x, "inline")
       if (id) out.push([id])
     } else

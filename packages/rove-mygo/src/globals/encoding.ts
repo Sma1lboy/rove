@@ -1,6 +1,6 @@
 const G = globalThis as any
 
-const chars = (bytes: Uint8Array) => {
+export const chars = (bytes: Uint8Array) => {
   let out = ""
   for (let i = 0; i < bytes.length; i += 8192)
     out += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192) as unknown as number[])
@@ -44,5 +44,3 @@ G.atob = (text: unknown) => {
     throw outside()
   }
 }
-
-export {}

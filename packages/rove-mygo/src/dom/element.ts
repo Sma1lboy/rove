@@ -158,7 +158,8 @@ export class El extends Nd {
     return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, toJSON() {} }
   }
   getClientRects() {
-    return [this.getBoundingClientRect()]
+    const rect = this.getBoundingClientRect()
+    return rect.width || rect.height || rect.x || rect.y ? [rect] : []
   }
   get offsetWidth() {
     return Math.round(hooks.geo(this)[2]!)

@@ -76,6 +76,24 @@ export class Doc extends Nd {
   getElementById(id: string) {
     return query(this, `[id="${id}"]`, false)[0] ?? null
   }
+  createTreeWalker(root: any, show = 0xffffffff) {
+    let at = root
+    const next = (node: any) => {
+      if (node.first) return node.first
+      for (let n = node; n && n !== root; n = n.parentNode) if (n.next) return n.next
+      return null
+    }
+    return {
+      root,
+      get currentNode() {
+        return at
+      },
+      nextNode() {
+        for (let node = next(at); node; node = next(node)) if (show & (1 << (node.nodeType - 1))) return (at = node)
+        return null
+      },
+    }
+  }
   getSelection() {
     return window.getSelection()
   }

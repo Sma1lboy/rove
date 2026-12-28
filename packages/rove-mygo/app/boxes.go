@@ -71,7 +71,7 @@ func mount(id int) {
 func mountBox(n *node, flags string, style s.Attr) {
 	n.el = ui.Box().Style(style)
 	if strings.HasPrefix(flags, "b") {
-		if y, err := strconv.ParseFloat(strings.TrimRight(flags[1:], "tgsu"), 32); err == nil {
+		if y, err := strconv.ParseFloat(strings.TrimRight(flags[1:], "tgsun"), 32); err == nil {
 			n.el.Baseline(float32(y))
 		}
 	}
@@ -79,7 +79,10 @@ func mountBox(n *node, flags string, style s.Attr) {
 		n.el.Group()
 	}
 	if strings.Contains(flags, "u") {
-		n.el.Selectable()
+		n.selectable()
+	}
+	if strings.Contains(flags, "n") {
+		n.el.Unselectable()
 	}
 	if strings.Contains(flags, "s") {
 		watched[n.id] = n

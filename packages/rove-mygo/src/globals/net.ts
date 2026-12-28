@@ -1,13 +1,11 @@
+import { chars } from "./encoding.ts"
 import { host } from "./host.ts"
 const G = globalThis as any
 
-const chars = (b: any) => {
+const bodyChars = (b: any) => {
   if (b == null) return ""
   if (typeof b === "string") b = new TextEncoder().encode(b)
-  const u = new Uint8Array(b.buffer ?? b, b.byteOffset ?? 0, b.byteLength)
-  let s = ""
-  for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192))
-  return s
+  return chars(new Uint8Array(b.buffer ?? b, b.byteOffset ?? 0, b.byteLength))
 }
 
 const waits = new Map<number, any>(),
@@ -38,7 +36,7 @@ G.fetch = (u: any, o: any = {}) =>
           URL: new G.URL(u, G.location.href).href,
           Method: o.method ?? "GET",
           Headers: headers,
-          Body: chars(b),
+          Body: bodyChars(b),
         }),
       ),
     )

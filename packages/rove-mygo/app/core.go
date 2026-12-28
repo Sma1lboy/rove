@@ -124,19 +124,19 @@ func settle() {
 func syncLayout(arg string) {
 	frameHeld.Store(true)
 	ids, body, _ := strings.Cut(arg, " ")
-	var asked []int
-	for _, x := range strings.Split(ids, ",") {
-		i, _ := strconv.Atoi(x)
-		asked = append(asked, i)
-	}
+	asked := strings.Split(ids, ",")
 	if ops := decode(json.RawMessage(body)); len(ops) > 0 {
 		commit(ops)
 	}
 	onWindow(func() {
 		settle()
 		out := make([][]float32, len(asked))
-		for i, id := range asked {
-			out[i] = geometry(id)
+		for i, x := range asked {
+			if id, part, ok := strings.Cut(x, ":"); ok {
+				out[i] = textRects(whole(id), part)
+			} else {
+				out[i] = geometry(whole(id))
+			}
 		}
 		b, _ := json.Marshal(out)
 		jsAnswer(string(b))

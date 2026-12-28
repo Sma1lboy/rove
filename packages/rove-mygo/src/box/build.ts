@@ -141,7 +141,7 @@ function build0(el: any, pd: string): number {
         ? Number.parseFloat(ph.v["line-height"]!)
         : +ph.v["line-height"]! * ph.fs
 
-  const flag = `${va ? `b${(lineH / 2 + (ph?.fs ?? 0) * 0.355).toFixed(1)}` : ""}${through ? "t" : ""}${group ? "g" : ""}${o.ov && o.ov !== "clip" ? "s" : ""}${o.us === "text" ? "u" : ""}`
+  const flag = `${va ? `b${(lineH / 2 + (ph?.fs ?? 0) * 0.355).toFixed(1)}` : ""}${through ? "t" : ""}${group ? "g" : ""}${o.ov && o.ov !== "clip" ? "s" : ""}${o.us === "text" ? "u" : o.us === "none" ? "n" : ""}`
   const inner = tag === "table" ? "table" : C.display,
     flexy = /flex|grid|table$/.test(inner),
     floats = [...(el.float ?? [])] as El[]
@@ -179,6 +179,7 @@ function build0(el: any, pd: string): number {
       if (cut.one) o.nw = false
       setStyle(b, Object.assign(o, cut))
       setData(b, "t", r.items)
+      b.items = solid
       return b.id
     }
   }
@@ -189,13 +190,15 @@ function build0(el: any, pd: string): number {
   let line: Item[] = []
   const end = () => {
     if (!line.length) return
-    const r = runs(line, C)
+    const items = line
+    const r = runs(items, C)
     line = []
     if (!r.items.length) return
     const a = (anon[n] = fresh(el, anon[n], `${r.rich ? "rich" : "text"}${unhit}`))
     n++
     setStyle(a, { ...(flexy ? {} : { shrink: 0 }), ...ellipsis(C), ...(ellipsis(C).one && { nw: false }) })
     setData(a, "t", r.items)
+    a.items = items
     ids.push(a.id)
   }
   for (const k of solid) {
