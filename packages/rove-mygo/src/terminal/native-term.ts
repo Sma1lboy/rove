@@ -4,6 +4,10 @@ import { openTerminalLink } from "@web/terminal/xterm/term-open-link.ts"
 const G = globalThis as any,
   host = (head: string, body = "") => G.__host("term", `${head}\n${body}`)
 const all = new Map<number, NativeTerm>()
+const gone = new Map<number, string>()
+const pane = (o: MountOpts) => [o.taskId, o.tabId, o.leafId ?? "leaf-1"].join()
+// biome-ignore lint/suspicious/noControlCharactersInRegex: a terminal's own answers start with these
+const REPLY = /^\x1b(\[[?>=]?[\d;]*(\$y|[cnRt])|[\]P_])/
 let seq = 0
 export type Sub = { dispose(): void }
 class Signal<T> {
@@ -135,6 +139,8 @@ export class NativeTerm {
   }
   dispose() {
     all.delete(this.id)
+    gone.set(this.id, pane(this.o2))
+    if (gone.size > 16) gone.delete(gone.keys().next().value!)
     for (const answer of this.snaps.splice(0)) answer("")
     this.element.remove()
     host(`close ${this.id}`)
@@ -165,7 +171,15 @@ export class NativeTerm {
 }
 Object.defineProperty(G, "__terminal", { configurable: true, get: () => [...all.values()].at(-1) })
 
-G.__term = (x: any) => all.get(x.id)?.event(x.k, x.v)
+// rove-web throws a pane's terminal away and makes another. The app learns of
+// it a moment later, so what was typed in between comes from the old one.
+const successor = (x: any) => {
+  if (x.k !== "data" || REPLY.test(x.v)) return
+  const at = gone.get(x.id)
+  return [...all.values()].findLast((term) => pane(term.o2) === at)
+}
+
+G.__term = (x: any) => (all.get(x.id) ?? successor(x))?.event(x.k, x.v)
 G.__terms = () => [...all.values()].map((t) => new TextDecoder().decode(decode(t.last)).slice(-200))
 G.__fed = (id: number, n: number) => {
   const t = all.get(id),
