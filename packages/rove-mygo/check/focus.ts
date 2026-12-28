@@ -64,9 +64,18 @@ export const SCENARIOS: Scenario[] = [
   },
 ]
 
-export async function walkFocus(side: Side, url: string, scenario: Scenario) {
-  await side.ev(`location.reload()`).catch(() => {})
+async function reset(side: Side) {
+  for (let i = 0; i < 3 && (await side.ev(OPEN)); i++) {
+    await side.press("Escape")
+    await settle()
+  }
+  await side.ev(`(${byName("New session")}).click()`)
   await settle()
+  await side.ev(`document.activeElement?.blur()`)
+}
+
+export async function walkFocus(side: Side, url: string, scenario: Scenario) {
+  await reset(side)
   await until("the page", () => side.ev(`!!(${byName("New session")})`))
   await settle()
   const seen: string[] = []
@@ -107,6 +116,7 @@ const DRAWN: Drawn[] = [
 ]
 
 async function walkDrawn(side: Side, { focus, area = focus, prepare }: Drawn) {
+  await reset(side)
   await prepare?.(side)
   await until("the element", () => side.ev(`!!(${focus})`))
   await side.press("Tab")
@@ -119,37 +129,33 @@ async function walkDrawn(side: Side, { focus, area = focus, prepare }: Drawn) {
   await settle()
   const after = await side.shot()
   const inside = await changed([x, y, w, h], before, after)
-  const button = (text: string) =>
-  `[...document.querySelectorAll("button")].find((el) => el.textContent.trim().startsWith(${JSON.stringify(text)}) && el.getClientRects().length)`
-const around = await changed([x - 4, y - 4, w + 8, h + 8], before, after)
+  const around = await changed([x - 4, y - 4, w + 8, h + 8], before, after)
   return `inside ${inside > 0}, outside ${around > inside}`
 }
 
-async function onBoth<T>(url: string, walk: (side: Side) => Promise<T>): Promise<T[]> {
-  const out: T[] = []
-  for (const open of [browserSide, ourSide]) {
-    const side = await open(url)
-    try {
-      out.push(await walk(side))
-    } finally {
-      await side.close()
-    }
-  }
-  return out
-}
-
 export async function checkFocus(report: Report, backend: Backend) {
-  for (const drawn of DRAWN) {
-    await report.guard(`focus: ${drawn.name}`, async () => {
-      const [a, b] = await onBoth(backend.url, (side) => walkDrawn(side, drawn))
-      report.add(`focus: ${drawn.name}`, a === b, `Chromium: ${a}; here: ${b}`)
-    })
-  }
-  for (const scenario of SCENARIOS) {
-    await report.guard(`focus: ${scenario.name}`, async () => {
-      const [a, b] = await onBoth(backend.url, (side) => walkFocus(side, backend.url, scenario))
-      const off = a!.findIndex((line, i) => line !== b![i])
-      report.add(`focus: ${scenario.name}`, off < 0, off < 0 ? b!.join("; ") : `Chromium [${a![off]}], here [${b![off]}]`)
-    })
+  const sides: Side[] = []
+  try {
+    for (const open of [browserSide, ourSide]) sides.push(await open(backend.url))
+    const onBoth = async <T>(walk: (side: Side) => Promise<T>) => {
+      const out: T[] = []
+      for (const side of sides) out.push(await walk(side))
+      return out
+    }
+    for (const drawn of DRAWN) {
+      await report.guard(`focus: ${drawn.name}`, async () => {
+        const [a, b] = await onBoth((side) => walkDrawn(side, drawn))
+        report.add(`focus: ${drawn.name}`, a === b, `Chromium: ${a}; here: ${b}`)
+      })
+    }
+    for (const scenario of SCENARIOS) {
+      await report.guard(`focus: ${scenario.name}`, async () => {
+        const [a, b] = await onBoth((side) => walkFocus(side, backend.url, scenario))
+        const off = a!.findIndex((line, i) => line !== b![i])
+        report.add(`focus: ${scenario.name}`, off < 0, off < 0 ? b!.join("; ") : `Chromium [${a![off]}], here [${b![off]}]`)
+      })
+    }
+  } finally {
+    for (const side of sides) await side.close()
   }
 }
