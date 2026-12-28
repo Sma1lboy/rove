@@ -10,7 +10,8 @@ import { atomic, hoist, isText, kidsOf, outOf } from "./tree.ts"
 export function runs(items: Item[], base: Comp, drawn?: (node: any, text: string) => void): { items: any[]; rich: boolean } {
   const out: any[] = []
   let rich = false,
-    space = true
+    space = true,
+    broke = false
   const walk = (x: any, chain: any[]) => {
     if (isText(x)) {
       const host: any = chain.at(-1),
@@ -23,6 +24,7 @@ export function runs(items: Item[], base: Comp, drawn?: (node: any, text: string
         if (space) s = s.replace(/^ /, "")
       } else if (ws === "pre-line") s = s.replace(/[ \t]+/g, " ")
       if (!s) return
+      broke = false
       space = / $|\n$/.test(s)
       if (v["text-transform"] === "uppercase") s = s.toUpperCase()
       else if (v["text-transform"] === "capitalize") s = s.replace(/\b\w/g, (c: string) => c.toUpperCase())
@@ -59,11 +61,12 @@ export function runs(items: Item[], base: Comp, drawn?: (node: any, text: string
       if (p && typeof p[0] === "string" && p[1] === id && p[2] === box && p[3] === click) p[0] += s
       else out.push([s, id, box, click])
     } else if (x.localName === "br") {
+      drawn?.(null, "\n")
       out.push(["\n", 0, 0, 0])
-      space = true
+      space = broke = true
     } else if (atomic(x)) {
       rich = true
-      space = false
+      space = broke = false
       drawn?.(null, "\uFFFC")
       const id = x.bx && !x.bd && x.pd === "inline" ? x.bx.id : S.build(x, "inline")
       if (id) out.push([id])
@@ -76,6 +79,10 @@ export function runs(items: Item[], base: Comp, drawn?: (node: any, text: string
         } else hoist(c as any)
   }
   for (const x of items) walk(x, [])
+  if (broke) {
+    if (out.length > 1) out.pop()
+    else out[0] = ["\u200b", 0, 0, 0]
+  }
   const z = out.at(-1)
   if (z && typeof z[0] === "string" && /^(normal|nowrap)$/.test(base.inh.v["white-space"]!)) {
     z[0] = z[0].replace(/ $/, "")

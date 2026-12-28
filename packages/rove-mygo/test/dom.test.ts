@@ -116,3 +116,16 @@ test("drawn text maps back to its source, with spaces taken together", async () 
   expect(keptOf("  a \n b", "a b")).toEqual([2, 3, 6])
   expect(keptOf("one", "ONE")).toEqual([0, 1, 2])
 })
+
+test("spaces alone are dropped, except where they are kept as written", async () => {
+  const { blank } = await import("../src/box/tree.ts")
+  const { compute } = await import("../src/css/cascade.ts")
+  const spaces = (style: Record<string, string>) => {
+    const el = page("<div>  </div>").firstElementChild
+    el.C = compute("", new Map(Object.entries(style)), null, true)
+    return blank(el.firstChild)
+  }
+  expect(spaces({})).toBe(true)
+  expect(spaces({ "white-space": "pre" })).toBe(false)
+  expect(spaces({ "white-space": "pre", display: "flex" })).toBe(true)
+})

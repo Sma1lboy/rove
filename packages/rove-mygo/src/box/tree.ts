@@ -31,7 +31,13 @@ export const atomic = (x: any) =>
 
 export const inlineish = (x: any): boolean => !outOf(x) && (isText(x) || disp(x) === "inline" || atomic(x))
 
-export const blank = (x: any) => isText(x) && !x.str.trim()
+const KEEPS_SPACE = /^(pre|pre-wrap|break-spaces)$/
+
+export const blank = (x: any) => {
+  if (!isText(x) || x.str.trim()) return false
+  const parent: any = (x as any).parentNode?.C
+  return !x.str || !parent || /flex|grid/.test(parent.display) || !KEEPS_SPACE.test(parent.inh.v["white-space"])
+}
 
 export const hiddenBy = (x: any): any => {
   for (let p = x; p; p = p.parentElement) if (p.C?.display === "none") return p
