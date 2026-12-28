@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -32,24 +33,68 @@ func markFocus(n *node, visible bool) {
 	if n == nil || n.takesKeys() {
 		return
 	}
-	marks := []string{"sf", "sw"}
+	marks := map[*node][]string{}
+	self := []string{"sf", "sw"}
 	if visible {
-		marks = append(marks, "sv")
+		self = append(self, "sv")
 	}
-	for ; n != nil; n = nodes[n.up] {
-		if n.mark(marks) {
+	for at := n; at != nil; at = nodes[at.up] {
+		marks[at] = append(marks[at], self...)
+		self = []string{"sw"}
+		if !at.isGroup() {
+			continue
+		}
+		group := []string{"gf"}
+		if at == n {
+			group = append(group, "gs")
+			if visible {
+				group = append(group, "gv")
+			}
+		}
+		at.within(func(c *node) {
+			if c.draws(group) {
+				marks[c] = append(marks[c], group...)
+			}
+		})
+	}
+	for n, m := range marks {
+		if n.mark(m) {
 			marked = append(marked, n)
 		}
-		marks = []string{"sw"}
+	}
+}
+
+func (n *node) draws(marks []string) bool {
+	return slices.ContainsFunc(marks, func(m string) bool { return n.raw[m] != nil })
+}
+
+func (n *node) isGroup() bool {
+	_, flags, _ := strings.Cut(n.kind, ":")
+	return strings.Contains(flags, "g")
+}
+
+func (n *node) within(do func(*node)) {
+	var ids []int
+	if n.kids != nil {
+		ids = n.kids.Peek()
+	}
+	if n.runs != nil {
+		for _, r := range n.runs.Peek() {
+			if r.node != 0 {
+				ids = append(slices.Clip(ids), r.node)
+			}
+		}
+	}
+	for _, id := range ids {
+		if c := nodes[id]; c != nil {
+			do(c)
+			c.within(do)
+		}
 	}
 }
 
 func (n *node) mark(marks []string) bool {
-	draws := false
-	for _, m := range marks {
-		draws = draws || n.raw[m] != nil
-	}
-	if !draws && n.marks == nil {
+	if !n.draws(marks) && n.marks == nil {
 		return false
 	}
 	n.marks = marks
