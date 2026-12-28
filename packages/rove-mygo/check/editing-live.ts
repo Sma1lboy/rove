@@ -89,7 +89,7 @@ async function enterWhileComposing(app: App, report: Report, backend: Backend) {
 
 export async function checkEditingLive(report: Report, backend: Backend) {
   const { taskId, cwd } = backend.taskOf(SESSION)
-  const { dir } = backend.api(["doc-list", "--task-id", taskId])
+  const { dir } = backend.run("doc-list", "--task-id", taskId)
   mkdirSync(dir, { recursive: true })
   writeFileSync(`${dir}/${DOC}`, "# Plan\n\nShip the **limiter** first.\n")
   writeFileSync(`${cwd}/${FILE}`, "export const limit = 1\nexport const name = 'a'\n")
