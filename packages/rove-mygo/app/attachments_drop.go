@@ -49,7 +49,7 @@ func filesDropped(paths []string) {
 	node := hit(root.Peek(), at.X, at.Y)
 	go func() {
 		files := handOver(paths)
-		win.Update(func() {
+		onWindow(func() {
 			sendWait(map[string]any{"t": "file-drag", "k": "drop", "i": node, "x": at.X, "y": at.Y, "files": files})
 		})
 	}()
