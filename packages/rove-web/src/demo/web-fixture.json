@@ -4846,10 +4846,23 @@
       "r-ok": "dispatched",
       "r-skip": "skipped_precheck",
       "r-miss": "skipped_missed",
-      "r-bad": "dispatch_failed"
+      "r-bad": "dispatch_failed",
+      "r-off": "skipped_unavailable"
     },
     "keepsDaemonAlive": true,
-    "lastFailure": {}
+    "lastFailure": {
+      "r-miss": {
+        "at": { "$ago_min": 360 },
+        "reason": "stalled: tab state: idle",
+        "cause": "stalled",
+        "taskId": "T-WORK",
+        "tabId": "tab-1"
+      },
+      "r-off": {
+        "at": { "$ago_min": 69120 },
+        "reason": "engine binary not found on PATH"
+      }
+    }
   },
   "pendingStart.list": {
     "starts": []

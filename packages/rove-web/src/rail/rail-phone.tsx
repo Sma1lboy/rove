@@ -269,7 +269,7 @@ export function startOrResume(): void {
 function useRoutinesNeedingYou(model: AppModel): number {
   const [tick] = useReload(ROUTINES_POLL_MS)
   const reply = useRemembered<RoutinesReply>(model.client, "routine.list", undefined, { cue: tick }).value ?? null
-  return (reply?.automations ?? []).filter((routine) => routineNeedsYou(reply, routine.id)).length
+  return (reply?.automations ?? []).filter((routine) => routineNeedsYou(reply, routine)).length
 }
 
 type Tab = "sessions" | "bots" | "new" | "inbox" | "more"

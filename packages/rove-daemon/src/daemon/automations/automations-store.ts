@@ -6,6 +6,7 @@ import {
   type Automation,
   type AutomationPatch,
   type AutomationRun,
+  ROUTINE_PAUSE_AFTER_FAILURES,
   hasAutomationEventTrigger,
 } from "../contracts/contracts.ts"
 import type { Delivery } from "../contracts/delivery-contracts.ts"
@@ -382,7 +383,7 @@ export class AutomationsStore {
       const count = (previous?.count ?? 0) + 1
       const repeats = previous && previous.reason === reason ? previous.repeats + 1 : 1
       const now = this.now()
-      const paused = !!reason && current.enabled && count >= 4
+      const paused = !!reason && current.enabled && count >= ROUTINE_PAUSE_AFTER_FAILURES
       const delay = count === 1 ? 5 : count === 2 ? 15 : 60
       const retry = Math.floor(now / 60000) * 60000 + delay * 60000
       const failureStreak = reason

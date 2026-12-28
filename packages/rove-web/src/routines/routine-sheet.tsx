@@ -18,7 +18,7 @@ import { LookDots } from "../ui/status/status-dots.tsx"
 import { Delivers, type RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
-import { runErrorText } from "./routine-run-text.ts"
+import { failureText, runErrorText } from "./routine-run-text.ts"
 import { nextRunText } from "./routine-schedule.tsx"
 import { WebhookAddress } from "./routine-webhook.tsx"
 import { routineLook } from "./routines-data.ts"
@@ -32,7 +32,8 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   const cronT = useCronTranslate()
   useLocale()
   const statusText = useRunStatusText()
-  const { routine, runs, busy, when } = props
+  const { routine, runs, busy, when, failure } = props
+  const failedTask = failure?.taskId
   const [filter, setFilter] = useState<{ readonly of: string; readonly outcome: Outcome | "all" }>({
     of: routine.id,
     outcome: "all",
@@ -58,6 +59,19 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
       {() => (
         <>
           <div className={`${SHEET_LIST} gap-4 pt-1 pb-3`} data-routine-sheet>
+            {failure && (
+              <PhoneGroup inset>
+                <p className={`${CARD_TEXT} font-sans`} data-routine-failure>
+                  <span className="text-warning">{t("pages.routineFailedAt", { when: when(failure.at) })}</span>
+                  {` · ${failureText(failure)}`}
+                </p>
+                {failedTask && (
+                  <PhoneFact label={t("pages.routineOpenRun")} onClick={() => props.openRun(failedTask, failure.tabId)}>
+                    {""}
+                  </PhoneFact>
+                )}
+              </PhoneGroup>
+            )}
             <PhoneGroup inset>
               <PhoneFact label={t("pages.routineTrigger")}>{triggerLabel}</PhoneFact>
               {routine.schedule && (
@@ -254,7 +268,7 @@ function RunRow(props: {
       line2={
         <span className="min-w-0 wrap-anywhere">{[runEngineLabel(run), ...line].filter(Boolean).join(" · ")}</span>
       }
-      status={<LookDots look={routineLook(run.status, true)} />}
+      status={<LookDots look={routineLook(run.status, true, run.deliveryStatus === "missing")} />}
       disabled={!taskId}
       onClick={() => taskId && props.open(taskId, run.tabId)}
     />

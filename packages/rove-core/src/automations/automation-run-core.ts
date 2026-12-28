@@ -5,6 +5,7 @@ export {
   formatEventTrigger,
   formatEventTriggers,
   hasAutomationEventTrigger,
+  routinePausedByFailures,
   routineQueue,
   routineRunResponseState,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
