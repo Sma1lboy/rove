@@ -43,7 +43,7 @@ import { DictationButton, talksFirst, useVoiceHosted } from "../voice/dictation-
 import { voiceTouch } from "../voice/this-browser.ts"
 import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
-import { WORKTREE_KEY, seedFiles, usePromptDraft } from "./new-session-draft.ts"
+import { WORKTREE_KEY, draftPlace, keepPlace, seedFiles, usePromptDraft } from "./new-session-draft.ts"
 import { useEngineCompare } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import {
@@ -81,18 +81,21 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     seed.ungrouped ? undefined : ((seed.machine ? undefined : seed.repo) ?? fallback ?? list?.[0])
   const [saved, setSaved] = useState<readonly string[]>(lastSaved ?? [])
   const [home, setHome] = useState(() => lastReply<{ home: string }>(model, "fs.subdirs", { path: "~/" })?.home ?? "")
-  const [repos, setRepos] = useState<readonly string[]>(() => seededRepos(startOf(lastSaved), seed))
+  const [back] = useState(() => draftPlace(seed))
+  const [repos, setRepos] = useState<readonly string[]>(() => back?.repos ?? seededRepos(startOf(lastSaved), seed))
   const probes = useRepoProbes(model, repos)
-  const repoTouched = useRef(false)
-  const [ungrouped, setUngrouped] = useState(seed.ungrouped === true)
-  const [toClones, setToClones] = useState<readonly string[]>([])
+  const repoTouched = useRef(back !== null)
+  const [ungrouped, setUngrouped] = useState(seed.ungrouped === true && !back)
+  const [toClones, setToClones] = useState<readonly string[]>(back?.clones ?? [])
   const pickUngrouped = (): void => {
     repoTouched.current = true
     setUngrouped(true)
     setRepos([])
     setToClones([])
   }
-  const [bases, setBases] = useState<Readonly<Record<string, string>>>(() => seededBases(startOf(lastSaved), seed))
+  const [bases, setBases] = useState<Readonly<Record<string, string>>>(
+    () => back?.bases ?? seededBases(startOf(lastSaved), seed),
+  )
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
   const [prompt, setPrompt] = usePromptDraft(seed)
@@ -115,6 +118,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     clear,
   } = useAttachments(model, seedFiles(model, seed))
   const early = useLeaveOnOpen(model, seed, clear)
+  useEffect(() => {
+    if (seed.retryOf || seed.machine) return
+    keepPlace(prompt.trim() || attachments.length ? { repos, clones: toClones, bases } : null)
+  }, [seed.retryOf, seed.machine, repos, toClones, bases, prompt, attachments.length])
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
