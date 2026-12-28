@@ -17,6 +17,7 @@ import { checkStart } from "./start.ts"
 import { checkStorage } from "./storage.ts"
 import { checkTerminal } from "./terminal.ts"
 import { checkVisibility } from "./visibility.ts"
+import { checkWebviews } from "./webview.ts"
 
 const LIMIT = 5 * 60_000
 const { values, positionals } = parseArgs({
@@ -39,7 +40,7 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["storage", "input", "attachments", "terminal", "live", "start", "selection", "notification"].some(wants)) return
+  if (!["storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
@@ -52,6 +53,7 @@ async function withBackend() {
       wants("start") && report.guard("start", () => checkStart(report, backend.url)),
     ])
     if (wants("attachments")) await report.guard("attachments", () => checkAttachments(report, backend))
+    if (wants("webview")) await report.guard("webview", () => checkWebviews(report, backend))
     if (wants("live")) await report.guard("live", () => checkLive(report, backend))
     if (wants("selection")) await report.guard("selection", () => checkSelection(report, backend))
   } finally {
