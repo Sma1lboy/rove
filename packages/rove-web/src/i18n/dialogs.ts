@@ -401,7 +401,7 @@ export const zh: typeof en = {
     error: "{name} 传不上去：{reason}",
   },
   newSession: {
-    title: "新会话",
+    title: "新建会话",
     tagline: "描述任务。要动代码就选一个文件夹。",
     taglinePlaced: "描述任务。",
     placeholder: "描述一个任务，或提个问题",

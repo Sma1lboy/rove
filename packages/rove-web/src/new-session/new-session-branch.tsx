@@ -3,7 +3,7 @@ import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import { ComposerToggle } from "../ui/chat/composer-toggle.tsx"
 import { CHIP_WORD } from "../ui/chat/composer.ts"
-import { BranchIcon } from "./new-session-icons.tsx"
+import { WorktreeIcon, branchLabel } from "./new-session-icons.tsx"
 import { RemoteBranchChip } from "./new-session-machine.tsx"
 import { BranchesMenu, ChipPopover, SearchList } from "./new-session-menus.tsx"
 import type { ProbeResult } from "./new-session-probes.ts"
@@ -88,7 +88,12 @@ export function BranchChips(props: {
         onClick={props.onToggleWorktree}
       />
       {repos.length > 1 ? (
-        <ChipPopover field="branch" yields="high" title={t("newSession.branches")} label={t("newSession.branches")}>
+        <ChipPopover
+          field="branch"
+          yields="high"
+          title={t("newSession.branches")}
+          label={branchLabel(t("newSession.branches"))}
+        >
           {() => (
             <BranchesMenu
               repos={branchRepos}
@@ -102,7 +107,7 @@ export function BranchChips(props: {
         !inPlace &&
         probe?.ok &&
         label && (
-          <ChipPopover field="branch" yields="high" title={t("newSession.branch")} label={label}>
+          <ChipPopover field="branch" yields="high" title={t("newSession.branch")} label={branchLabel(label)}>
             {(close) => (
               <SearchList
                 placeholder={t("newSession.branchSearch")}
@@ -127,7 +132,7 @@ export function BranchChips(props: {
 function WorktreeToggle(props: { on: boolean; disabled: boolean; title: string; onClick: () => void }) {
   return (
     <ComposerToggle on={props.on} disabled={props.disabled} title={props.title} onClick={props.onClick}>
-      <BranchIcon />
+      <WorktreeIcon />
       <span className={CHIP_WORD}>{t("newSession.worktree")}</span>
     </ComposerToggle>
   )

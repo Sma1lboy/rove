@@ -11,7 +11,6 @@ import { ChipPopover } from "./new-session-menus.tsx"
 export function ComposerMore(props: {
   busy: boolean
   onLater?: (at: Date) => void
-  onInvalid: (message: string) => void
 }) {
   if (!props.onLater) return null
   return (
@@ -31,7 +30,6 @@ export function ComposerMore(props: {
         <div className={`${MENU} motion-safe:animate-fade-in`}>
           <LaterField
             onBack={close}
-            onInvalid={props.onInvalid}
             onSchedule={(at) => {
               close()
               props.onLater?.(at)

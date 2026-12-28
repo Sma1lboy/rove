@@ -133,6 +133,8 @@ export function SearchList(props: {
   footer?: ReactNode
 }) {
   const listed = [...(props.extra ? [props.extra] : []), ...props.rows, ...(props.more ?? [])]
+  const phone = usePhoneWide()
+  const oneFill = phone && listed.some((item) => item.checked)
   const row = (item: PickRow) => (
     <CommandItem
       key={item.key}
@@ -140,7 +142,9 @@ export function SearchList(props: {
       label={item.text}
       title={item.title}
       aria-current={item.checked === true}
-      className={(s) => `${rowClass({ cursor: s.highlighted, on: item.checked })} ${ITEM}`}
+      className={(s) =>
+        `${rowClass({ cursor: s.highlighted && (!oneFill || item.checked === true), on: item.checked })} ${ITEM}`
+      }
       onSelect={(e) => props.onPick(item.key, withMods(e))}
     >
       {item.detail ? (
