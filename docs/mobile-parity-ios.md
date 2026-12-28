@@ -95,7 +95,7 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 
 ## 验证手法里的坑
 
-- **这台 Mac 上不开 iOS 模拟器**（owner 的规矩；第 17 轮开了一台，当时本机负载到了 160 以上）。本机只编译，走 `/tmp/heavy.sh`。运行和截图放 GitHub Actions：推一条 `probe/…` 分支，改那条分支上的 `ios.yml`，`gh workflow run ios.yml --ref <分支>`，图片当产物上传。第 17 轮的整套脚本在 `probe/ios-r17` 分支的 `packages/rove-harness/e2e/r17/`：本机 https 中继、三台假电脑、在 app 页面里执行脚本的探针、新旧两版各走一遍。下面几条讲本机模拟器的，在那里也用得上。
+- **这台 Mac 上不开 iOS 模拟器**（owner 的规矩；第 17 轮开了一台，当时本机负载到了 160 以上）。本机只编译，走 `/tmp/heavy.sh`。运行和截图放 GitHub Actions：推一条 `probe/…` 分支，改那条分支上的 `ios.yml`，`gh workflow run ios.yml --ref <分支>`，图片当产物上传。第 17 轮的整套脚本在 [`probe/ios-r17` 分支的 `e2e/r17`](https://github.com/Sma1lboy/rove/tree/probe/ios-r17/packages/rove-harness/e2e/r17)：本机 https 中继、三台假电脑、在 app 页面里执行脚本的探针、新旧两版各走一遍。下面几条讲本机模拟器的，在那里也用得上。
 - 只查 `WKWebView` 的行为时不用模拟器：`swiftc` 编一个 macOS 命令行程序，把外壳的 Swift 文件和页面脚本直接带进去，几秒一轮。macOS 上 `navigator.serviceWorker` 存在，要先 `delete Navigator.prototype.serviceWorker`。
 - iframe 的 `load` 事件不经过 `window`，要在 `document` 上用捕获阶段听。
 - 模拟器和构建产物放外置盘：`xcrun simctl --set /Users/jacksonc/i/.simulators …`，`xcodebuild -destination 'generic/platform=iOS Simulator' -derivedDataPath /Users/jacksonc/i/.xcode-derived/rove-ios-r9`。xcodebuild 看不到这个设备集，构建完用 `simctl install`/`launch`。不带 `-derivedDataPath` 会报 `You don't have permission to save the file "repositories"`。
