@@ -4,13 +4,23 @@ import { type HostEvent, elementOf, onHostEvent } from "../host/events.ts"
 
 const G = globalThis as any
 
+const NAMED: Record<string, number> = {
+  Backspace: 8, Tab: 9, Enter: 13, Escape: 27, " ": 32, PageUp: 33, PageDown: 34, End: 35, Home: 36,
+  ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46,
+}
+
+const keyCodeOf = (x: HostEvent): number => {
+  const letter = /^(?:Key|Digit)(\w)$/.exec(x.c ?? "")?.[1]
+  return NAMED[x.k] ?? letter?.charCodeAt(0) ?? 0
+}
+
 function press(target: any, x: HostEvent) {
   const event = new G.KeyboardEvent("keydown", {
     bubbles: true,
     cancelable: true,
     key: x.k,
     code: x.c || x.k,
-    keyCode: 0,
+    keyCode: target.composing ? 229 : keyCodeOf(x),
     metaKey: !!(x.m & 8),
     ctrlKey: !!(x.m & 2),
     shiftKey: !!(x.m & 1),

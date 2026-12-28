@@ -4,6 +4,8 @@ import * as attachments from "./attachments.ts"
 import * as canvasColor from "./canvas-color.ts"
 import * as clipboard from "./clipboard.ts"
 import * as digest from "./digest.ts"
+import * as editingPointer from "./editing-pointer.ts"
+import * as editing from "./editing.ts"
 import * as focus from "./focus.ts"
 import * as history from "./history.ts"
 import * as keyboard from "./keyboard.ts"
@@ -33,6 +35,7 @@ const capabilities = [
   pointer,
   keyboard,
   textInput,
+  editingPointer,
   focus,
   selection,
   clipboard,
@@ -44,6 +47,7 @@ const capabilities = [
   media,
   worker,
   canvasColor,
+  editing,
 ]
 
 for (const capability of capabilities) capability.install()

@@ -34,6 +34,7 @@ func allCapabilities() []capability {
 		keyboardInput,
 		focusing,
 		selection,
+		editing,
 		clipboard,
 		attachments,
 		webviews,
