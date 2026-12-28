@@ -1,5 +1,4 @@
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { t } from "../i18n/index.ts"
 import { fill, useCopy } from "../mods/pages-kit.ts"
@@ -8,8 +7,8 @@ import { KICKER } from "../ui/controls/text.ts"
 import { RT_RESPONSE, RT_RESPONSE_TEXT, RT_RUN_COUNT, RT_RUN_HEAD, rtResponseClass } from "../ui/pages/routines.ts"
 import { LookDots } from "../ui/status/status-dots.tsx"
 import { groupRuns } from "./routine-run-log.ts"
-import { responseText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
+import { RunResponse } from "./run-response.tsx"
 
 export function RoutineRuns(props: {
   runs: readonly AutomationRun[]
@@ -42,7 +41,7 @@ export function RoutineRuns(props: {
       <h2 className={`${KICKER} text-muted-foreground`}>{t("pages.routineResponses")}</h2>
       <Stale key={props.of} stale={stale} className="flex flex-col gap-2">
         {responded.length === 0 ? (
-          <p className="text-muted-foreground">{props.notice ?? codeText(auto.noResponses)}</p>
+          <p className="text-muted-foreground">{props.notice ?? t("pages.phone.noResponses")}</p>
         ) : (
           groupRuns(responded).map(({ runs: same }) => {
             const run = same[0] as AutomationRun
@@ -60,9 +59,7 @@ export function RoutineRuns(props: {
                   </span>
                   <span className="text-muted-foreground">{when(run.response?.at)}</span>
                 </p>
-                <p className={`${RT_RESPONSE_TEXT} ${rtResponseClass(false)}`}>
-                  {responseText(run.response?.text ?? "")}
-                </p>
+                <RunResponse run={run} className={`${RT_RESPONSE_TEXT} ${rtResponseClass(false)}`} />
               </div>
             )
           })

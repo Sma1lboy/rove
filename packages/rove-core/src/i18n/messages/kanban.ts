@@ -37,7 +37,7 @@ export const en = {
     workspace: "WORKSPACE",
     placement: {
       worktree: "New worktree session — its own checkout",
-      project: "Workspace checkout — a new chattab, no worktree",
+      project: "Workspace checkout — a new chat tab, no worktree",
     },
     jumpLabel: "AFTER START",
     jump: {
@@ -109,7 +109,7 @@ export const zh: typeof en = {
     workspace: "工作区",
     placement: {
       worktree: "新建 worktree 会话——独立目录",
-      project: "工作区主目录——新开 chattab，不建 worktree",
+      project: "工作区主目录——新开聊天标签，不建 worktree",
     },
     jumpLabel: "启动后",
     jump: {

@@ -130,6 +130,7 @@ export function IssueDrawer(props: {
   const form = useFormDraft(key, from)
   const { title, body } = form.now
   const [status, setStatus] = useState<IssueStatus>(issue.status)
+  const [untitled, setUntitled] = useState(false)
   const [engine, setEngine] = useState(props.defaultEngine)
   const sets = useEngineSets(props.engines, engine)
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
@@ -199,6 +200,7 @@ export function IssueDrawer(props: {
   const needTitle = () => {
     if (title.trim()) return true
     refs.current.title?.focus()
+    setUntitled(true)
     return false
   }
   const commit = () => {
@@ -303,7 +305,10 @@ export function IssueDrawer(props: {
               className={INPUT}
               spellCheck={false}
               value={title}
-              onChange={(e) => form.patch({ title: e.target.value.replace(/[\r\n]+/g, " ") })}
+              onChange={(e) => {
+                setUntitled(false)
+                form.patch({ title: e.target.value.replace(/[\r\n]+/g, " ") })
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !composing(e)) {
                   e.preventDefault()
@@ -311,6 +316,7 @@ export function IssueDrawer(props: {
                 }
               }}
             />
+            {untitled && <ErrorLine as="span">{t("pages.issueNeedsTitle")}</ErrorLine>}
           </label>
           {attachments.length > 0 && (
             <AttachmentThumbs attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />

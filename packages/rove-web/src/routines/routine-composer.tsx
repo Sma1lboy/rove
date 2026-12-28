@@ -64,6 +64,8 @@ export function routineCreateArgs(draft: ComposerDraft, engine: RoutineEngine = 
 
 export type RoutineEngine = EnginePins & { readonly engine?: string }
 
+const SHOWN_AT_FIELD = new Set(["name", "repo", "target", "targetTab", "prompt"])
+
 export function RoutineComposer(props: {
   model: AppModel
   repos: readonly string[]
@@ -100,6 +102,7 @@ export function RoutineComposer(props: {
   const fresh = !editing && !draft.target
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [gap, setGap] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
   const at = (name: string) => (el: HTMLElement | null) => {
     refs.current[name] = el
@@ -111,6 +114,7 @@ export function RoutineComposer(props: {
   const patch = (next: Partial<ComposerDraft>) => {
     form.patch(next)
     setError(null)
+    setGap(null)
   }
   const triggerMode = bot ? "schedule" : draftTriggerMode(draft)
   const eventKind: AutomationEventKind = draft.eventKind ?? "ci_failed"
@@ -144,12 +148,14 @@ export function RoutineComposer(props: {
       }
       return
     }
-    const gap = firstIncompleteField(draft)
-    if (gap) {
-      refs.current[gap]?.focus()
-      setError(Reflect.get(auto.missing, gap) as string)
+    const missing = firstIncompleteField(draft)
+    if (missing) {
+      refs.current[missing]?.focus()
+      setGap(missing)
+      setError(Reflect.get(auto.missing, missing) as string)
     }
   }
+  const note = (field: string) => gap === field && <ErrorLine as="span">{error}</ErrorLine>
 
   const targets =
     draft.repo === null ? [] : props.tasks.filter((task) => repoKey(task.repo) === repoKey(draft.repo ?? ""))
@@ -173,6 +179,7 @@ export function RoutineComposer(props: {
             onChange={(e) => patch({ name: e.target.value })}
             onKeyDown={nextOnEnter(editing || bot ? "prompt" : "repo")}
           />
+          {note("name")}
         </label>
         {!editing && !bot && (
           <>
@@ -192,6 +199,7 @@ export function RoutineComposer(props: {
                   label: repo === null ? t("rail.noProject") : projectLabel(repo, props.repos),
                 }))}
               />
+              {note("repo")}
             </div>
             <div className={FIELD}>
               <span className={FIELD_LABEL}>{auto.fieldTarget}</span>
@@ -207,6 +215,7 @@ export function RoutineComposer(props: {
                   patch({ target: id ? { kind: "existing-tab", taskId: id, tabId: "tab-1" } : undefined })
                 }
               />
+              {note("target")}
             </div>
           </>
         )}
@@ -227,6 +236,7 @@ export function RoutineComposer(props: {
               onChange={(e) => draft.target && patch({ target: { ...draft.target, tabId: e.target.value } })}
               onKeyDown={nextOnEnter("prompt")}
             />
+            {note("targetTab")}
           </label>
         )}
         <label className={FIELD}>
@@ -248,6 +258,7 @@ export function RoutineComposer(props: {
               nextOnEnter(triggerMode === "schedule" ? "schedule" : editing ? "confirm" : "eventKind")(e)
             }
           />
+          {note("prompt")}
         </label>
         {!editing && !bot && (
           <div className={FIELD}>
@@ -297,7 +308,7 @@ export function RoutineComposer(props: {
             </label>
           </>
         )}
-        <ErrorLine>{error}</ErrorLine>
+        <ErrorLine>{gap && SHOWN_AT_FIELD.has(gap) ? null : error}</ErrorLine>
         {!editing && (
           <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
             <Legend text={deviceHint(auto.composerLegend)} />

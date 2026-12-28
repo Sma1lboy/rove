@@ -26,12 +26,21 @@ export function runErrorText(error: string): { summary: string; full: string } {
   }
 }
 
-export function responseText(text: string): string {
+function prettyJson(text: string): string | null {
   const trimmed = text.trim()
-  if (!/^[[{]/.test(trimmed)) return text
+  if (!/^[[{]/.test(trimmed)) return null
   try {
     return JSON.stringify(JSON.parse(trimmed), null, 2)
   } catch {
-    return text
+    return null
   }
+}
+
+export const responseText = (text: string): string => prettyJson(text) ?? text
+
+export function writtenAsMarkdown(run: {
+  readonly status: string
+  readonly response?: { readonly text: string }
+}): boolean {
+  return run.status !== "ran" && run.status !== "script_failed" && prettyJson(run.response?.text ?? "") === null
 }
