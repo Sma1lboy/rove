@@ -1,0 +1,94 @@
+import { sleep, until } from "./app.ts"
+import type { Backend } from "./backend.ts"
+import type { Report } from "./report.ts"
+import { FOCUSED, type Side, browserSide, ourSide, settle } from "./sides.ts"
+
+const byName = (name: string, nth = 0) =>
+  `[...document.querySelectorAll("button")].filter((el) => (el.getAttribute("aria-label") || el.textContent).trim() === ${JSON.stringify(name)} && el.getClientRects().length)[${nth}]`
+const OPEN = `[...document.querySelectorAll('.overlay:not(.is-leaving), dialog[aria-modal="true"], [role="menu"], [role="listbox"], [role="dialog"]')].filter((el) => el.getClientRects().length).length`
+const INSIDE = `(() => {
+  const open = [...document.querySelectorAll('.overlay:not(.is-leaving), dialog[aria-modal="true"], [role="menu"], [role="listbox"], [role="dialog"]')].filter((el) => el.getClientRects().length && !el.closest(".is-leaving"))
+  return open.length ? open.some((el) => el.contains(document.activeElement)) : null
+})()`
+
+interface Scenario {
+  name: string
+  open: (side: Side) => Promise<unknown>
+  keys: string[]
+}
+
+const enterOn = (name: string, nth = 0) => async (side: Side) => {
+  await until(name, () => side.ev(`!!(${byName(name, nth)})`))
+  await side.ev(`(${byName(name, nth)}).focus()`)
+  await side.press("Enter")
+}
+const ROW = `[...document.querySelectorAll("button")].find((el) => el.textContent.includes("Tidy the README"))`
+const around = ["Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "ArrowDown", "ArrowDown", "ArrowUp"]
+
+export const SCENARIOS: Scenario[] = [
+  { name: "menu: group and sort", open: enterOn("Group and sort"), keys: around },
+  { name: "menu: engine picker", open: enterOn("Choose an engine"), keys: around },
+  { name: "menu: folder picker", open: enterOn("Choose folder"), keys: around },
+  { name: "dialog: new group", open: enterOn("New group"), keys: around },
+  { name: "menu: Enter picks an item", open: enterOn("Group and sort"), keys: ["ArrowDown", "Enter", "ArrowDown", "Enter"] },
+  { name: "dialog: Enter on Close", open: enterOn("New group"), keys: ["Tab", "Enter"] },
+  {
+    name: "context menu of a session row",
+    open: async (side) => {
+      await side.ev(`(${ROW}).focus()`)
+      const [x, y] = await side.ev(`(() => { const r = (${ROW}).getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2] })()`)
+      await side.click(x, y, "right")
+    },
+    keys: ["ArrowDown", "ArrowDown", "ArrowUp", "Tab"],
+  },
+  { name: "add bot", open: enterOn("Add bot"), keys: around },
+  {
+    name: "command palette",
+    open: async (side) => {
+      await side.ev(`(${byName("Inbox 11")} ?? ${byName("New session")}).focus()`)
+      await side.press(process.platform === "darwin" ? "Cmd+K" : "Ctrl+K")
+    },
+    keys: around,
+  },
+]
+
+export async function walkFocus(side: Side, url: string, scenario: Scenario) {
+  await side.ev(`location.reload()`).catch(() => {})
+  await settle()
+  await until("the page", () => side.ev(`!!(${byName("New session")})`))
+  await settle()
+  const seen: string[] = []
+  const note = async (what: string) =>
+    seen.push(`${what}: ${(await side.ev(FOCUSED)).replace(/(Yuzu|Sudachi)Bots/, "a bot's chat")} | open ${await side.ev(OPEN)} inside ${await side.ev(INSIDE)}`)
+  await scenario.open(side)
+  await settle()
+  await note("opened")
+  const press = async (key: string) => {
+    await side.press(key)
+    await (key === "Enter" ? settle() : sleep(80))
+  }
+  for (const key of scenario.keys) {
+    await press(key)
+    if (key.endsWith("Tab") && (await side.ev(FOCUSED)).startsWith("body")) await press(key)
+    await note(key)
+  }
+  await side.press("Escape")
+  await settle()
+  await note("Escape")
+  return seen
+}
+
+export async function checkFocus(report: Report, backend: Backend) {
+  for (const scenario of SCENARIOS) {
+    const sides = await Promise.all([browserSide(backend.url), ourSide(backend.url)])
+    try {
+      const [a, b] = await Promise.all(sides.map((side) => walkFocus(side, backend.url, scenario)))
+      const off = a!.findIndex((line, i) => line !== b![i])
+      report.add(`focus: ${scenario.name}`, off < 0, off < 0 ? b!.join("; ") : `Chromium [${a![off]}], here [${b![off]}]`)
+    } catch (error) {
+      report.add(`focus: ${scenario.name}`, false, String(error))
+    } finally {
+      for (const side of sides) await side.close()
+    }
+  }
+}

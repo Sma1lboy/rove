@@ -36,6 +36,7 @@ function step(back: boolean) {
 }
 
 export function install() {
+  Object.assign(G.Node, { DOCUMENT_POSITION_PRECEDING: 2, DOCUMENT_POSITION_FOLLOWING: 4 })
   G.addEventListener("pointerdown", () => (byKey = false), true)
   G.addEventListener("keydown", () => (byKey = true), true)
   addDefaultAction("keydown", (_, event) => {
