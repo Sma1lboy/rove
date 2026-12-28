@@ -9,11 +9,30 @@ interface Scenario {
   prepare?: (side: Side) => Promise<unknown>
 }
 
-const SCENARIOS: Scenario[] = [{ name: "session rows", items: `[...document.querySelectorAll("[data-row][data-drag]")].filter((el) => /Tidy the README|Choose a session|Page the audit/.test(el.textContent))` }]
+const click = async (side: Side, name: string, nth = 0) => {
+  const found = `[...document.querySelectorAll("button, [role^=menuitem]")].filter((el) => (el.getAttribute("aria-label") || el.textContent).trim().startsWith(${JSON.stringify(name)}) && el.getClientRects().length)[${nth}]`
+  await until(name, () => side.ev(`!!(${found})`))
+  await side.ev(`(${found}).click()`)
+  await settle()
+}
+
+const SCENARIOS: Scenario[] = [
+  {
+    name: "session rows",
+    items: `[...document.querySelectorAll("[data-row][data-drag]")].filter((el) => /Tidy the README|Choose a session|Page the audit/.test(el.textContent))`,
+    prepare: async (side) => {
+      await click(side, "Group and sort", 1)
+      await click(side, "Sort by")
+      await click(side, "Manual")
+      await side.press("Escape")
+      await settle()
+    },
+  },
+]
 
 const read = (items: string) => `${items}.filter((el) => el.getClientRects().length).map((el) => {
   const r = el.getBoundingClientRect()
-  return { name: el.textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
+  return { name: (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
 })`
 
 interface Item {
