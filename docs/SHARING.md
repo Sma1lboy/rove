@@ -38,7 +38,7 @@ Rove does not host pages. Deploy an [artifact-share](https://github.com/Sma1lboy
 Let someone watch one session's conversation live without seeing anything else on your computer.
 
 1. Make sure `rove --web` is running on your computer.
-2. In the web or desktop client, press **Share** at the top right of the session (the share button in the top bar on a phone, or right-click the session → **Share session**), keep **Watch** picked and press **Copy link**.
+2. In the web or desktop client, press the share button at the top right of the session (in the top bar on a phone, or right-click the session → **Share session**), keep **Watch** picked and press **Copy link**.
 3. Send the link right away. Rove shows it only once; after that the button reads **Create new link**, which ends the old one.
 
 - **What a guest sees:** the session title, computer name, and live conversation (or terminal tail when Rove cannot read the engine's history). No files, diffs, other sessions, settings, or attached images.
@@ -50,7 +50,7 @@ Let someone watch one session's conversation live without seeing anything else o
 Invite up to 8 trusted colleagues into one live session so you can read, scroll, draft, and send follow-up prompts together while keeping distinct identities.
 
 1. Make sure `rove --web` is running and the session has started with an engine that supports structured history and input detection.
-2. Press **Share** on the session and pick **Work together**.
+2. Press the share button on the session and pick **Work together**.
 3. Read the warning about running commands, enter their name and press **Copy link for …**. The link is shown only once; **Invite someone else** makes one for the next person.
 
 - **Three distinct roles, checked on every server request:**

@@ -67,7 +67,6 @@ export const en = {
     endedBody: "The owner revoked this invite or it expired. You can no longer view or send messages to this session.",
   },
   share: {
-    button: "Share",
     roleLabel: "What they can do",
     watch: "Watch",
     work: "Work together",
@@ -157,7 +156,6 @@ export const zh: typeof en = {
     endedBody: "所有者已撤销你的参与权限，或链接已过期。你无法再查看或向此会话发话。",
   },
   share: {
-    button: "分享",
     roleLabel: "对方能做什么",
     watch: "只看",
     work: "一起用",
