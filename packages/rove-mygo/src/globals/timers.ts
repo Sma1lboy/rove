@@ -16,7 +16,9 @@ G.setTimeout = (fn: any, ms?: any, ...a: any[]) => arm(fn, ms, a, false)
 
 G.setInterval = (fn: any, ms?: any, ...a: any[]) => arm(fn, ms, a, true)
 
-G.clearTimeout = G.clearInterval = (id: any) => void timers.delete(id)
+G.clearTimeout = G.clearInterval = (id: any) => {
+  if (timers.delete(id)) G.__timer_cancel(id)
+}
 
 G.__timer = (id: number) => {
   const t = timers.get(id)

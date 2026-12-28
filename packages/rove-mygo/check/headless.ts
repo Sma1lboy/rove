@@ -40,6 +40,7 @@ function start() {
     __now: () => performance.now() - from,
     __random: (n: number) => [...crypto.getRandomValues(new Uint8Array(n))],
     __timer_after: (id: number, ms: number) => void setTimeout(() => context.__timer(id), ms),
+    __timer_cancel: () => {},
     __host: (op: string, arg: string) => {
       if (op === "batch") count(arg)
       else if (op === "log" && /^(error|warn):/.test(arg)) said.push(arg.slice(0, 400))

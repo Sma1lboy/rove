@@ -123,6 +123,7 @@ static void* body(void* sem) {
   def("__sync", hostSync);
   def("__now", hostNow);
   def("__timer_after", hostTimer);
+  def("__timer_cancel", hostTimerCancel);
   def("__random", hostRandom);
   CFRunLoopSourceContext sc = {0};
   CFRunLoopAddSource(mine, CFRunLoopSourceCreate(NULL, 0, &sc), kCFRunLoopCommonModes);
@@ -205,22 +206,52 @@ void call(char* fn, char* arg, int ack) {
   }, 1);
 }
 
-static JSValueRef hostTimer(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, const JSValueRef a[],
-                            JSValueRef* e) {
-  char id[24];
-  snprintf(id, sizeof id, "%.0f", JSValueToNumber(c, a[0], NULL));
-  double ms = JSValueToNumber(c, a[1], NULL);
-  char* arg = strdup(id);
-  if (ms <= 0) {
-    call(strdup("__timer"), arg, 0);
-    return JSValueMakeUndefined(c);
-  }
+// The timers still to fire, by id. Each thread that runs a page's or a worker's
+// script has its own, and only that thread touches them.
+static _Thread_local CFMutableDictionaryRef timers;
+
+void timerStart(double id, double ms, void (^fire)(void)) {
+  const void* key = (const void*)(intptr_t)id;
+  if (!timers) timers = CFDictionaryCreateMutable(NULL, 0, NULL, &kCFTypeDictionaryValueCallBacks);
   CFRunLoopTimerRef timer =
       CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent() + ms / 1000, 0, 0, 0, ^(CFRunLoopTimerRef fired) {
-        run(strdup("__timer"), arg, 0, latC ? upNow() : 0);
+        CFDictionaryRemoveValue(timers, key);
+        fire();
       });
-  CFRunLoopAddTimer(loop, timer, kCFRunLoopCommonModes);
+  CFDictionarySetValue(timers, key, timer);
+  CFRunLoopAddTimer(CFRunLoopGetCurrent(), timer, kCFRunLoopCommonModes);
   CFRelease(timer);
+}
+
+// Answers whether the timer was still to fire.
+JSValueRef hostTimerCancel(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, const JSValueRef a[], JSValueRef* e) {
+  const void* key = (const void*)(intptr_t)JSValueToNumber(c, a[0], NULL);
+  CFRunLoopTimerRef timer = timers ? (CFRunLoopTimerRef)CFDictionaryGetValue(timers, key) : NULL;
+  if (!timer) return JSValueMakeBoolean(c, false);
+  CFRunLoopTimerInvalidate(timer);
+  CFDictionaryRemoveValue(timers, key);
+  return JSValueMakeBoolean(c, true);
+}
+
+void timersEnd(void) {
+  if (timers) CFRelease(timers);
+  timers = NULL;
+}
+
+static JSValueRef hostTimer(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, const JSValueRef a[],
+                            JSValueRef* e) {
+  double id = JSValueToNumber(c, a[0], NULL), ms = JSValueToNumber(c, a[1], NULL);
+  char* (^arg)(void) = ^{
+    char* text = NULL;
+    asprintf(&text, "%.0f", id);
+    return text;
+  };
+  if (ms <= 0)
+    call(strdup("__timer"), arg(), 0);
+  else
+    timerStart(id, ms, ^{
+      run(strdup("__timer"), arg(), 0, latC ? upNow() : 0);
+    });
   return JSValueMakeUndefined(c);
 }
 
