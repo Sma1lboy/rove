@@ -25,8 +25,6 @@ var latMu sync.Mutex
 
 var latBuf strings.Builder
 
-var latCovered = func() string { return "" }
-
 var latReq = map[string]float64{}
 
 var latID = regexp.MustCompile(`^\{"id":(\d+)`)
@@ -93,7 +91,7 @@ func latOp(arg string) {
 		latMu.Unlock()
 	case "dump":
 		latMu.Lock()
-		s := fmt.Sprintf("clock\t%.3f\t%.3f\t\n", upMS(), float64(time.Now().UnixNano())/1e6) + latCovered() + latBuf.String()
+		s := fmt.Sprintf("clock\t%.3f\t%.3f\t\n", upMS(), float64(time.Now().UnixNano())/1e6) + latBuf.String()
 		latBuf.Reset()
 		latMu.Unlock()
 		os.WriteFile(latPath+"~", []byte(s), 0o600)

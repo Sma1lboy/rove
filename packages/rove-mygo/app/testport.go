@@ -19,7 +19,6 @@ import (
 	"sync"
 
 	_ "github.com/egoist/mygo/plugins/automation"
-	"unsafe"
 )
 
 const evaluate = "(async()=>(%s))().then(value=>({value}),e=>({error:String(e?.stack??e)}))" +
@@ -33,11 +32,6 @@ var (
 
 func init() {
 	C.stayQuiet()
-	latCovered = func() string {
-		times := C.coveredTimes()
-		defer C.free(unsafe.Pointer(times))
-		return C.GoString(times)
-	}
 	merge("test port", hostOps, map[string]func(string){
 		"evaluated": func(arg string) {
 			id, value, _ := strings.Cut(arg, "\n")

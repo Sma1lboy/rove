@@ -9,6 +9,7 @@ import { clear, newRoot } from "./roots.ts"
 
 const REPLY_LIMIT = 20_000
 
+export const MOTION = process.env.ROVE_MYGO_MOTION === "full" ? "full" : "less"
 export const sleep = Bun.sleep
 export const atMost = (ms: number, work: Promise<unknown>) => Promise.race([work, sleep(ms)])
 
@@ -61,7 +62,7 @@ export async function launch(env: Record<string, string> = {}) {
       ROVE_MYGO_FONTS: FONTS,
       ROVE_MYGO_LANG: "en",
       ROVE_MYGO_QUIET: "1",
-      ROVE_MYGO_MOTION: "less",
+      ROVE_MYGO_MOTION: MOTION,
       ROVE_MYGO_EVAL: `${root}/eval`,
       MYGO_AUTOMATION: `${root}/auto`,
       MYGO_GHOSTTY_VT: TERMINAL_LIBRARY,

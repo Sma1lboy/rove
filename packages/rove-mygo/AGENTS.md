@@ -71,7 +71,9 @@ Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `ap
 
 Run `bun run latency` before and after a change, on a machine with a load below 6, and give both tables. Time starts when the app gets the input and ends when the frame was handed over. It leaves out what the system takes to deliver the input and to light the screen. Compare it only with other runs of the same command.
 
-macOS draws no frames for a window that is fully covered. Test windows therefore stand beyond the lower right corner of the screen, on top, with a strip 3 points wide left showing. A sample taken while the strip was covered is left out, and the report says how many were. Do the same in any new measurement: `covered` in the spans gives the times.
+`ROVE_MYGO_MOTION=full bun run latency` measures with transitions and animations, as most users have them; without it they are off. The first line of the report says which.
+
+macOS draws no frames for a window that is fully covered, and slows an app nobody can see. The test app reports itself as visible and asks not to be slowed, so a covered window measures like an open one. It stands beyond the lower right corner of the screen, on top, with a strip 3 points wide left showing: off every screen it gets no frames at all. The app users run does neither.
 
 ## MyGo
 

@@ -4,7 +4,6 @@
 #import <objc/runtime.h>
 #include <fcntl.h>
 #include <sys/file.h>
-#include <time.h>
 #include "quiet.h"
 
 @interface QuietPasteboard : NSObject
@@ -72,37 +71,6 @@ static void showCorner(NSWindow* window) {
   [window setFrameTopLeftPoint:NSMakePoint(NSMaxX(last.frame) - STEP_X * (slot + 1), NSMinY(last.frame) + STEP_Y * (SLOTS - slot))];
 }
 
-static NSMutableString* covered;
-static double coveredSince = -1;
-
-static double upMS(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e6; }
-
-static void watchCovering(void) {
-  covered = [NSMutableString new];
-  [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeOcclusionStateNotification
-                                                  object:nil
-                                                   queue:nil
-                                              usingBlock:^(NSNotification* note) {
-                                                BOOL shows = ((NSWindow*)note.object).occlusionState & NSWindowOcclusionStateVisible;
-                                                @synchronized(covered) {
-                                                  if (!shows && coveredSince < 0) coveredSince = upMS();
-                                                  if (shows && coveredSince >= 0) {
-                                                    [covered appendFormat:@"covered\t%.3f\t%.3f\t\n", coveredSince, upMS()];
-                                                    coveredSince = -1;
-                                                  }
-                                                }
-                                              }];
-}
-
-char* coveredTimes(void) {
-  @synchronized(covered) {
-    NSMutableString* times = [covered mutableCopy] ?: [NSMutableString new];
-    [covered setString:@""];
-    if (coveredSince >= 0) [times appendFormat:@"covered\t%.3f\t%.3f\t\n", coveredSince, upMS()];
-    return strdup(times.UTF8String);
-  }
-}
-
 void stayQuiet(void) {
   if (!getenv("ROVE_MYGO_QUIET")) return;
   replace(NSApplication.class, @selector(activateIgnoringOtherApps:), ^(id app, BOOL force) {
@@ -122,7 +90,10 @@ void stayQuiet(void) {
   replace(NSWindow.class, @selector(constrainFrameRect:toScreen:), ^NSRect(NSWindow* window, NSRect frame, NSScreen* screen) {
     return frame;
   });
-  watchCovering();
+  replace(NSWindow.class, @selector(occlusionState), ^NSWindowOcclusionState(NSWindow* window) {
+    return NSWindowOcclusionStateVisible;
+  });
+  [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical reason:@"measuring"];
   QuietPasteboard* own = [QuietPasteboard new];
   own.pasteboardItems = @[];
   replace(object_getClass(NSPasteboard.class), @selector(generalPasteboard), ^id(id type) {
