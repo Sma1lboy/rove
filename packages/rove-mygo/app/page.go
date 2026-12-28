@@ -41,6 +41,7 @@ func startPage() {
 		b, _ := json.Marshal(globals)
 		js("Object.assign(globalThis," + string(b) + ")")
 		js(string(script))
+		jsOpen()
 	})
 }
 

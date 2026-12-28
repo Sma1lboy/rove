@@ -6,6 +6,7 @@ typedef struct msg {
 msg* nextMsg(void);
 void answer(char* reply);
 void jsStartC(void);
+void jsOpenC(void);
 void post(char* src);
 void latOnC(void);
 void call(char* fn, char* arg, int ack);

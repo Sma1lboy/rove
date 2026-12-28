@@ -1,6 +1,7 @@
 #include "js_thread.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+#import <Foundation/Foundation.h>
 #include <JavaScriptCore/JavaScriptCore.h>
 #include <dlfcn.h>
 #include <malloc/malloc.h>
@@ -18,6 +19,32 @@ static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static msg *head, *tail;
 static CFRunLoopRef loop;
 static JSGlobalContextRef ctx;
+static NSMutableArray *early, *held;
+static int opened;
+static void queue(dispatch_block_t block) {
+  CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, block);
+  CFRunLoopWakeUp(loop);
+}
+static void perform(dispatch_block_t block, int forPage) {
+  pthread_mutex_lock(&mu);
+  if (forPage && !opened) {
+    if (!held) held = [NSMutableArray new];
+    [held addObject:[block copy]];
+  } else if (!loop) {
+    if (!early) early = [NSMutableArray new];
+    [early addObject:[block copy]];
+  } else {
+    queue(block);
+  }
+  pthread_mutex_unlock(&mu);
+}
+void jsOpenC() {
+  pthread_mutex_lock(&mu);
+  opened = 1;
+  for (dispatch_block_t block in held) queue(block);
+  held = nil;
+  pthread_mutex_unlock(&mu);
+}
 static void out(char* op, char* arg) {
   msg* m = calloc(1, sizeof *m);
   m->op = op;
@@ -90,7 +117,7 @@ static void def(const char* name, JSObjectCallAsFunctionCallback fn) {
   JSStringRelease(n);
 }
 static void* body(void* sem) {
-  loop = CFRunLoopGetCurrent();
+  CFRunLoopRef mine = CFRunLoopGetCurrent();
   ctx = JSGlobalContextCreate(NULL);
   def("__host", host);
   def("__sync", hostSync);
@@ -98,7 +125,12 @@ static void* body(void* sem) {
   def("__timer_after", hostTimer);
   def("__random", hostRandom);
   CFRunLoopSourceContext sc = {0};
-  CFRunLoopAddSource(loop, CFRunLoopSourceCreate(NULL, 0, &sc), kCFRunLoopCommonModes);
+  CFRunLoopAddSource(mine, CFRunLoopSourceCreate(NULL, 0, &sc), kCFRunLoopCommonModes);
+  pthread_mutex_lock(&mu);
+  loop = mine;
+  for (dispatch_block_t block in early) queue(block);
+  early = nil;
+  pthread_mutex_unlock(&mu);
   out(strdup("ready"), strdup(""));
   CFRunLoopRun();
   return NULL;
@@ -112,15 +144,14 @@ void jsStartC() {
   pthread_create(&t, &a, body, NULL);
 }
 void post(char* src) {
-  CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+  perform(^{
     JSStringRef script = JSStringCreateWithUTF8CString(src);
     JSValueRef error = NULL;
     JSEvaluateScript(ctx, script, NULL, NULL, 1, &error);
     JSStringRelease(script);
     if (error) out(strdup("error"), describe(error));
     free(src);
-  });
-  CFRunLoopWakeUp(loop);
+  }, 0);
 }
 
 static int latC;
@@ -169,10 +200,9 @@ static void run(char* fn, char* arg, int ack, double posted) {
 
 void call(char* fn, char* arg, int ack) {
   double posted = latC ? upNow() : 0;
-  CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+  perform(^{
     run(fn, arg, ack, posted);
-  });
-  CFRunLoopWakeUp(loop);
+  }, 1);
 }
 
 static JSValueRef hostTimer(JSContextRef c, JSObjectRef f, JSObjectRef t, size_t n, const JSValueRef a[],
@@ -209,7 +239,7 @@ static JSValueRef hostRandom(JSContextRef c, JSObjectRef f, JSObjectRef t, size_
 }
 
 void trimC(int how) {
-  CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+  perform(^{
     if (how == 2) {
       id vm = ((id (*)(id, SEL))objc_msgSend)(
           ((id (*)(id, SEL, JSGlobalContextRef))objc_msgSend)((id)objc_getClass("JSContext"),
@@ -227,11 +257,10 @@ void trimC(int how) {
     void (*give)(void) = dlsym(RTLD_DEFAULT, "_ZN7bmalloc3api8scavengeEv");
     if (give) give();
     malloc_zone_pressure_relief(NULL, 0);
-  });
-  CFRunLoopWakeUp(loop);
+  }, 0);
 }
 void heapC() {
-  CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+  perform(^{
     JSObjectRef (*get)(JSContextRef) = dlsym(RTLD_DEFAULT, "JSGetMemoryUsageStatistics");
     if (!get) return;
     out(strdup("log"), ({
@@ -242,16 +271,14 @@ void heapC() {
           JSStringRelease(j);
           b;
         }));
-  });
-  CFRunLoopWakeUp(loop);
+  }, 0);
 }
 
 void byeC() {
-  CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+  perform(^{
     JSGlobalContextRelease(ctx);
     _exit(0);
-  });
-  CFRunLoopWakeUp(loop);
+  }, 0);
 }
 static void gcC() {
   CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
