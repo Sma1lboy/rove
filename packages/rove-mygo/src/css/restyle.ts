@@ -4,7 +4,7 @@ import { hooks } from "../dom/hooks.ts"
 import { cascade, clearComps, compute } from "./cascade.ts"
 import { type Comp } from "./computed.ts"
 import { candidates, forget, matched, spotOf } from "./match.ts"
-import { media, mediaMemo, pageReduce, watched } from "./media.ts"
+import { mediaMemo, watched } from "./media.ts"
 import { pseudos } from "./pseudo.ts"
 import { asked, hasNames, needed, relNames, seen } from "./sheet.ts"
 import { stats } from "./stats.ts"
@@ -14,10 +14,10 @@ export function resized() {
   forget()
   clearComps()
   reset()
-  for (const m of watched) {
-    const r = media(m.media, pageReduce())
-    if (r !== m.matches) {
-      m.matches = r
+  for (const m of [...watched]) {
+    const r = m.matches
+    if (r !== m.was) {
+      m.was = r
       m.dispatchEvent(new window.Event("change"))
     }
   }
