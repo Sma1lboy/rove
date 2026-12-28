@@ -1,10 +1,10 @@
 import { hooks } from "../dom/hooks.ts"
-import { html } from "../dom/html.ts"
 import { document } from "../dom/document.ts"
 import { Range } from "../dom/selection.ts"
 import { moveFocus } from "../dom/focus.ts"
 import { moved } from "./editing-move.ts"
 import { caretRect, editableAttribute, elementFromPoint, hostOf, isEditable, isText, placeFromPoint } from "./editing-place.ts"
+import { SourceDocument } from "./webview-document.ts"
 
 const G = globalThis as any
 let pointer: { x: number; y: number; el: any } | null = null
@@ -15,26 +15,6 @@ export const pointerAt = (event: any) => {
 
 export function forgetPointer() {
   if (pointer && !pointer.el.isConnected) pointer = null
-}
-
-function parsed(text: string): any {
-  const page = document.createElement("html")
-  const [head, body] = [document.createElement("head"), document.createElement("body")]
-  page.append(head, body)
-  const inner = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(text)?.[1] ?? text
-  html(body, inner.replace(/<!doctype[^>]*>|<\/?(html|head|body)\b[^>]*>/gi, ""))
-  return Object.assign(document.createDocumentFragment(), {
-    documentElement: page,
-    head,
-    body,
-    styleSheets: [],
-    createElement: (tag: string) => document.createElement(tag),
-    createElementNS: (space: string, tag: string) => document.createElementNS(space, tag),
-    createTextNode: (text: string) => document.createTextNode(text),
-    createComment: (text: string) => document.createComment(text),
-    createDocumentFragment: () => document.createDocumentFragment(),
-    createRange: () => new Range(),
-  })
 }
 
 const rect = (r: { left: number; top: number; right: number; bottom: number }) =>
@@ -71,13 +51,8 @@ function rememberChildren() {
 
 export function install() {
   rememberChildren()
-  G.DOMParser = class {
-    parseFromString(text: string) {
-      return parsed(text)
-    }
-  }
   const doc = document as any
-  doc.implementation = { createHTMLDocument: () => parsed("") }
+  doc.implementation = { createHTMLDocument: () => new SourceDocument("") }
   doc.styleSheets = []
   doc.createEvent = () => new G.Event("")
   doc.elementFromPoint = (x: number, y: number) => {
