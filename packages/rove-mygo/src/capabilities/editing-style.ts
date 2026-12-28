@@ -64,6 +64,14 @@ export function addRules(css: string): boolean {
   return fresh
 }
 
+const HIDES_WHILE_INSERTING = "[data-rich-early]"
+
+export class ConstructedSheet {
+  replaceSync(css: string) {
+    if (css && !css.includes(HIDES_WHILE_INSERTING)) console.warn("a constructed style sheet is not applied", css.slice(0, 80))
+  }
+}
+
 function remark(root: any) {
   const walk = (el: any) => {
     el.own_ = 0

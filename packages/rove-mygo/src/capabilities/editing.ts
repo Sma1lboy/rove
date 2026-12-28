@@ -10,7 +10,7 @@ import { compose, deleteRange, erase, finish, insert, picked, typeText } from ".
 import { type Unit, moved } from "./editing-move.ts"
 import * as paint from "./editing-paint.ts"
 import { hostOf } from "./editing-place.ts"
-import { addRules, readStyles } from "./editing-style.ts"
+import { ConstructedSheet, addRules, readStyles } from "./editing-style.ts"
 
 const G = globalThis as any
 const ARROWS: Record<string, [1 | -1, Unit]> = {
@@ -86,6 +86,8 @@ export function install() {
   dom.install()
   paint.install()
   addRules('[contenteditable="true"] { user-select: contain; } colgroup { display: none; }')
+  G.CSSStyleSheet = ConstructedSheet
+  ;(document as any).adoptedStyleSheets = []
   const styles = new G.MutationObserver(readStyles)
   styles.observe(document.head, { childList: true })
   G.addEventListener("keydown", (event: any) => void (lastKey = event), { capture: true })
