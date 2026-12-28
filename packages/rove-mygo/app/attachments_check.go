@@ -39,6 +39,17 @@ func attachCheck(arg string) {
 	}
 	paths := C.CString(strings.Join(q.Paths, "\n"))
 	switch q.Do {
+	case "pictures":
+		C.free(unsafe.Pointer(paths))
+		win.Update(func() {
+			held := 0
+			for url := range loaded {
+				if strings.HasPrefix(url, "blob:") {
+					held++
+				}
+			}
+			log.Print("blob pictures held: ", held)
+		})
 	case "dialog":
 		defer C.free(unsafe.Pointer(paths))
 		win.Update(func() {

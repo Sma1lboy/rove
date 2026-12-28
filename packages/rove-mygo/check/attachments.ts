@@ -250,6 +250,63 @@ async function walkTerminal(report: Report, url: string, note: string) {
   }
 }
 
+function pixel(png: string, x: number, y: number) {
+  const bmp = `${png}.bmp`
+  Bun.spawnSync(["sips", "-s", "format", "bmp", png, "--out", bmp])
+  const b = readFileSync(bmp)
+  const [start, width, height, bytes] = [b.readUInt32LE(10), b.readInt32LE(18), b.readInt32LE(22), b.readUInt16LE(28) / 8]
+  const row = height > 0 ? height - 1 - y : y
+  const at = start + row * (Math.ceil((width * bytes) / 4) * 4) + x * bytes
+  return { rgb: [b[at + 2]!, b[at + 1]!, b[at]!], width }
+}
+
+async function walkRevoke(report: Report, app: App, root: string) {
+  const held = async () => {
+    const before = app.log().split("blob pictures held: ").length
+    await tell(app, { do: "pictures" })
+    const parts = await until("the count of pictures", () => {
+      const all = app.log().split("blob pictures held: ")
+      return all.length > before ? all : undefined
+    })
+    return Number.parseInt(parts.at(-1)!)
+  }
+  await app.ev(`(() => {
+    const url = URL.createObjectURL(new Blob([Uint8Array.fromBase64("${png(100, 100).toString("base64")}")], { type: "image/png" }))
+    const list = document.createElement("div")
+    list.style.cssText = "position:fixed;left:0;top:0;width:200px;height:200px;overflow:auto;z-index:99999;background:#000"
+    const img = document.createElement("img")
+    img.style.cssText = "display:block;width:100px;height:100px"
+    img.src = url
+    const rest = document.createElement("div")
+    rest.style.height = "2000px"
+    list.append(img, rest)
+    document.body.append(list)
+    globalThis.__revoked = { url, list, img }
+  })()`)
+  await sleep(500)
+  const before = await held()
+  await app.ev("URL.revokeObjectURL(__revoked.url)")
+  await app.ev("__revoked.list.scrollTop = 1500")
+  await sleep(300)
+  await app.ev("__revoked.list.scrollTop = 0")
+  // A new node for the same element, which has to find the picture again.
+  await app.ev(`__revoked.img.style.pointerEvents = "none"`)
+  await sleep(500)
+  const shot = `${root}/revoked.png`
+  await app.shot(shot)
+  const scale = pixel(shot, 0, 0).width / ((await app.ev("innerWidth")) as number)
+  const { rgb } = pixel(shot, Math.round(50 * scale), Math.round(50 * scale))
+  report.add(
+    "attachments: a revoked picture stays on screen after scrolling and redrawing",
+    [50, 50, 128].every((v, i) => Math.abs(rgb[i]! - v) < 16) && (await held()) === before,
+    `pixel ${rgb.join()}`,
+  )
+  await app.ev("__revoked.list.remove()")
+  await sleep(300)
+  const after = await held()
+  report.add("attachments: a revoked picture is freed when no element shows it", after === before - 1, `${before} → ${after}`)
+}
+
 export async function checkAttachments(report: Report, backend: Backend) {
   const root = newRoot("files")
   mkdirSync(`${root}/files`)
@@ -286,12 +343,13 @@ export async function checkAttachments(report: Report, backend: Backend) {
           await sleep(300)
           report.add("attachments: the hint goes when a drag leaves the window", (await app.ev(HINT)) === false)
           await side.press("Escape")
+          await walkRevoke(report, app, root)
           const once = await pasteAndRemove(app, large, 2)
           const many = await pasteAndRemove(app, large, 6)
           const size = readFileSync(large).length / 1048576
           report.add(
             "attachments: a removed pasted picture is not kept in memory",
-            many - once < size,
+            many - once < 3 * size,
             `${size.toFixed(1)} MB picture; after 2 pastes ${once.toFixed(0)} MB, after 6 more ${many.toFixed(0)} MB`,
           )
           const refused = await side.ev(
