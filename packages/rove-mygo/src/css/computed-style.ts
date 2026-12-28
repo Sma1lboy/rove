@@ -7,7 +7,8 @@ import { subst } from "./variables.ts"
 
 const live = new WeakMap<object, any>()
 
-const LENGTH = /^(padding|margin|scroll-padding|border)-(top|right|bottom|left)(-width)?$|^(row-gap|column-gap|font-size)$/
+const LENGTH =
+  /^(padding|margin|scroll-padding|border)-(top|right|bottom|left)(-width)?$|^(row-gap|column-gap|font-size)$/
 const value = (c: Comp, name: string): string => {
   const said = get(c, name) ?? ""
   if (!said || !LENGTH.test(name) || !/\d/.test(said)) return said
@@ -43,7 +44,10 @@ hooks.computed = (el) => {
             ? undefined
             : k === "display"
               ? c.display
-              : value(c, k.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`))
+              : value(
+                  c,
+                  k.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`),
+                )
         },
       },
     )),
