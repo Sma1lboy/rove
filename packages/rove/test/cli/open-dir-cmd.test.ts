@@ -199,12 +199,12 @@ describe("runOpenDirectory", () => {
 })
 
 it.each([".", "./project", "/tmp/rove-audit-project"])(
-  "finalizes accepted setup after directory launch %s",
+  "finalizes accepted setup when Rove exits after directory launch %s",
   async (path) => {
     mocks.statSync.mockReturnValue({ isDirectory: () => true })
     await runOpenDirectory(path)
     expect(mocks.startTui).toHaveBeenCalledTimes(1)
-    expect(mocks.apply).toHaveBeenCalledTimes(1)
-    expect(mocks.startTui.mock.invocationCallOrder[0]).toBeLessThan(mocks.apply.mock.invocationCallOrder[0]!)
+    expect(process.listeners("exit")).toContain(mocks.apply)
+    process.removeListener("exit", mocks.apply)
   },
 )
