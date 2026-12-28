@@ -36,6 +36,10 @@ async function ask(app: App, what: Record<string, string>): Promise<any> {
 
 export const systemTree = (app: App): Promise<SystemNode[]> => ask(app, { do: "tree" })
 
+export const outline = (app: App): Promise<[of: string, name: string, asked: number][]> => ask(app, { do: "outline" })
+
+export const held = (app: App): Promise<number> => ask(app, { do: "held" })
+
 export const act = (app: App, action: string, role: string, name: string, text = ""): Promise<boolean> =>
   ask(app, { do: action, role, name, text })
 

@@ -2,12 +2,13 @@ import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { type Browser, chromium } from "playwright-core"
 import { BUILD, FONTS } from "../scripts/paths.ts"
+import { compareTrees } from "./accessibility.ts"
 import { atMost, launch, sleep, until } from "./app.ts"
 import known from "./pages.json"
 import { CHAT, RECTS, type Rect, TERMINAL_LINE, chatButton, compareRects, find, messageShown } from "./probe.ts"
 import type { Report } from "./report.ts"
 
-export const PAGES: Record<string, string | null> = {
+const PAGES: Record<string, string | null> = {
   home: null,
   bots: "Bots",
   kanban: "Kanban",
@@ -32,7 +33,7 @@ const faces = FACES.map(
     `@font-face{font-family:"JetBrains Mono";font-weight:${weight};src:url(/f/jetbrains_mono_${name}.ttf)}`,
 ).join("")
 
-export function serve() {
+function serve() {
   return Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -56,7 +57,7 @@ async function settled(read: () => Promise<Rect[]>, not = ""): Promise<Rect[]> {
   return JSON.parse(last)
 }
 
-export async function openInBrowser(browser: Browser, origin: string, name: string, open: string | null) {
+async function openInBrowser(browser: Browser, origin: string, name: string, open: string | null) {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 868 },
     deviceScaleFactor: 2,
@@ -73,13 +74,6 @@ export async function openInBrowser(browser: Browser, origin: string, name: stri
     await until("the messages in Chromium", () => page.evaluate(messageShown), 10_000)
   }
   return { page, rects: await settled(() => page.evaluate(RECTS), open ? before : "") }
-}
-
-async function browserRects(browser: Browser, origin: string, name: string, open: string | null): Promise<Rect[]> {
-  const { page, rects } = await openInBrowser(browser, origin, name, open)
-  await page.screenshot({ path: resolve(SHOTS, `${name}-chromium.png`) })
-  await page.close()
-  return rects
 }
 
 export async function openOurs(name: string, open: string | null) {
@@ -100,34 +94,38 @@ export async function openOurs(name: string, open: string | null) {
   }
 }
 
-async function ourRects(name: string, open: string | null): Promise<Rect[]> {
-  const { app, rects } = await openOurs(name, open)
-  try {
-    await app.shot(resolve(SHOTS, `${name}-mygo.png`))
-    return rects
-  } finally {
-    await app.close()
-  }
+function compareSizes(report: Report, name: string, theirs: Rect[], ours: Rect[]) {
+  const result = compareRects(theirs, ours)
+  const [differ, missing] = (known as Record<string, number[]>)[name] ?? [0, 0]
+  const fine = result.wrong <= differ! && result.missing <= missing! && result.same > 100
+  const line = `${result.same} same, ${result.wrong} differ (known ${differ}), ${result.missing} missing (known ${missing}), ${result.moved} moved`
+  report.add(`page ${name}`, fine, fine ? line : [line, ...result.details.slice(0, 12)].join("\n    "))
 }
 
-export async function checkPages(report: Report, only: string[] = []) {
+export async function checkPages(report: Report, wants: { sizes: boolean; names: boolean }) {
   mkdirSync(SHOTS, { recursive: true })
   const server = serve()
   const browser = await chromium.launch({ channel: "chrome", headless: true })
-  const names = Object.keys(PAGES).filter((name) => !only.length || only.includes(name))
+  const names = Object.keys(PAGES)
   const next = async (): Promise<void> => {
     const name = names.shift()
     if (!name) return
-    const open = PAGES[name]!
-    const [theirs, ours] = await Promise.all([
-      browserRects(browser, `http://127.0.0.1:${server.port}`, name, open),
-      ourRects(name, open),
+    const [theirs, ours] = await Promise.allSettled([
+      openInBrowser(browser, `http://127.0.0.1:${server.port}`, name, PAGES[name]!),
+      openOurs(name, PAGES[name]!),
     ])
-    const result = compareRects(theirs, ours)
-    const [differ, missing] = (known as Record<string, number[]>)[name] ?? [0, 0]
-    const fine = result.wrong <= differ! && result.missing <= missing! && result.same > 100
-    const line = `${result.same} same, ${result.wrong} differ (known ${differ}), ${result.missing} missing (known ${missing}), ${result.moved} moved`
-    report.add(`page ${name}`, fine, fine ? line : [line, ...result.details.slice(0, 12)].join("\n    "))
+    try {
+      if (theirs.status === "rejected") throw theirs.reason
+      if (ours.status === "rejected") throw ours.reason
+      const [{ page }, { app }] = [theirs.value, ours.value]
+      await page.screenshot({ path: resolve(SHOTS, `${name}-chromium.png`) })
+      await app.shot(resolve(SHOTS, `${name}-mygo.png`))
+      if (wants.sizes) compareSizes(report, name, theirs.value.rects, ours.value.rects)
+      if (wants.names) await report.guard(`accessibility ${name}`, () => compareTrees(report, name, page, app))
+    } finally {
+      if (theirs.status === "fulfilled") await theirs.value.page.close()
+      if (ours.status === "fulfilled") await ours.value.app.close()
+    }
     await next()
   }
   try {

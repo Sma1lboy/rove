@@ -3,7 +3,6 @@ import { TEST_APP, buildApp } from "../scripts/build-app.ts"
 import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
 import { checkSpeech, checkUse } from "./accessibility-use.ts"
-import { checkAccessibility } from "./accessibility.ts"
 import { checkAttachments } from "./attachments.ts"
 import { checkFocus } from "./focus.ts"
 import { checkIdle } from "./idle.ts"
@@ -82,7 +81,9 @@ async function withOwnApps() {
 if (!values["no-build"]) await report.guard("build", build)
 if (!report.failed)
   await Promise.all([
-    wants("pages") && report.guard("pages", () => checkPages(report)),
+    (wants("pages") || wants("accessibility")) &&
+      report.guard("pages", () => checkPages(report, { sizes: wants("pages"), names: wants("accessibility") })),
+    wants("accessibility") && report.guard("accessibility", () => checkUse(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
     wants("digest") && report.guard("digest", () => checkDigest(report)),
     wants("history") && report.guard("history", () => checkHistory(report)),
@@ -91,9 +92,5 @@ if (!report.failed)
     withOwnApps(),
   ])
 if (!report.failed && wants("editing")) await report.guard("editing", () => checkEditing(report))
-if (wants("accessibility")) {
-  await report.guard("accessibility", () => checkUse(report))
-  await report.guard("accessibility", () => checkAccessibility(report))
-}
 console.log(report.failed ? `${report.failed} failed` : "all fine")
 process.exit(report.failed ? 1 : 0)

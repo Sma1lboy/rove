@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"strconv"
 	"time"
 	"unsafe"
 )
@@ -20,6 +21,9 @@ import (
 func init() {
 	merge("accessibility check", hostOps, map[string]func(string){"access-check": accessCheck})
 }
+
+//export accessQuestions
+func accessQuestions() C.int { return C.int(accessCount) }
 
 func accessCheck(arg string) {
 	var q struct{ Do, To, Role, Name, Text string }
@@ -30,6 +34,7 @@ func accessCheck(arg string) {
 	onWindow(func() {
 		if q.Do == "patience" {
 			unaskedFor, _ = time.ParseDuration(q.Text)
+			time.AfterFunc(unaskedFor, accessWatch)
 		}
 		window := unsafe.Pointer(win.NativeHandle())
 		out := []byte("true")
@@ -37,6 +42,12 @@ func accessCheck(arg string) {
 			tree := C.accessDump(window)
 			out = []byte(C.GoString(tree))
 			C.free(unsafe.Pointer(tree))
+		} else if q.Do == "held" {
+			out = []byte(strconv.Itoa(len(accessNow.nodes)))
+		} else if q.Do == "outline" {
+			rows := C.accessOutline(window)
+			out = []byte(C.GoString(rows))
+			C.free(unsafe.Pointer(rows))
 		} else {
 			role, name, do, text := C.CString(q.Role), C.CString(q.Name), C.CString(q.Do), C.CString(q.Text)
 			defer C.free(unsafe.Pointer(role))

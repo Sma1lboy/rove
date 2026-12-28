@@ -1,8 +1,7 @@
-import { type Browser, type Page, chromium } from "playwright-core"
+import type { Page } from "playwright-core"
 import { type SystemNode, nameOf, settledTree } from "./accessibility-tree.ts"
 import known from "./accessibility.json"
-import { atMost } from "./app.ts"
-import { PAGES, openInBrowser, openOurs, serve } from "./pages.ts"
+import type { App } from "./app.ts"
 import type { Report } from "./report.ts"
 
 const ROLES: Record<string, string> = {
@@ -132,22 +131,8 @@ async function browserTree(page: Page): Promise<string[]> {
   return fromBrowser(nodes)
 }
 
-async function comparePage(report: Report, browser: Browser, origin: string, name: string) {
-  const open = PAGES[name]!
-  const [theirs, ours] = await Promise.all([
-    openInBrowser(browser, origin, name, open).then(async ({ page }) => {
-      const tree = await browserTree(page)
-      await page.close()
-      return tree
-    }),
-    openOurs(name, open).then(async ({ app }) => {
-      try {
-        return fromSystem(await settledTree(app))
-      } finally {
-        await app.close()
-      }
-    }),
-  ])
+export async function compareTrees(report: Report, name: string, page: Page, app: App) {
+  const [theirs, ours] = [await browserTree(page), fromSystem(await settledTree(app))]
   const { same, missing, extra } = difference(theirs, ours)
   const [lost, added] = (known.pages as Record<string, number[]>)[name] ?? [0, 0]
   const fine = missing.length <= lost! && extra.length <= added! && same > 40
@@ -157,19 +142,4 @@ async function comparePage(report: Report, browser: Browser, origin: string, nam
       ? [...missing.map((x) => `- ${x.trim()}`), ...extra.map((x) => `+ ${x.trim()}`)].slice(0, 40)
       : []
   report.add(`accessibility ${name}`, fine, [counts, ...details].join("\n    "))
-}
-
-export async function checkAccessibility(report: Report, only: string[] = []) {
-  const server = serve()
-  const browser = await chromium.launch({ channel: "chrome", headless: true })
-  const names = Object.keys(PAGES).filter((name) => !only.length || only.includes(name))
-  try {
-    for (const name of names)
-      await report.guard(`accessibility ${name}`, () =>
-        comparePage(report, browser, `http://127.0.0.1:${server.port}`, name),
-      )
-  } finally {
-    server.stop(true)
-    await atMost(5000, browser.close())
-  }
 }

@@ -1,4 +1,4 @@
-import { type SystemNode, act, everyNode, nameOf, systemTree } from "./accessibility-tree.ts"
+import { type SystemNode, act, everyNode, held, nameOf, outline, systemTree } from "./accessibility-tree.ts"
 import { type App, launch, sleep, until } from "./app.ts"
 import { type Backend, PLAIN_CHAT } from "./backend.ts"
 import { openOurs } from "./pages.ts"
@@ -7,12 +7,12 @@ import type { Report } from "./report.ts"
 
 const COUNT = `(() => {
   const host = globalThis.__host
-  globalThis.__told = { trees: 0, spoken: [] }
+  globalThis.__told = { trees: 0, spoken: [], all: "" }
   globalThis.__host = (op, arg) => {
     if (op === "access") {
       __told.trees++
-      const end = arg.indexOf('{"focus"')
-      for (const x of JSON.parse(arg.slice(0, end))) __told.spoken.push([Math.round(performance.now()), x.text])
+      __told.all += arg
+      for (const x of JSON.parse(arg).spoken ?? []) __told.spoken.push([Math.round(performance.now()), x.text])
     }
     return host(op, arg)
   }
@@ -51,6 +51,15 @@ export async function checkUse(report: Report) {
     const early = await app.ev("__told.trees")
     report.add("accessibility: nothing is made before anyone asks", early === 0, `${early} trees`)
 
+    const inner = (await outline(app)).filter(([, , asked]) => asked).map(([of, name]) => `${of} ${name}`)
+    await sleep(300)
+    const after = await app.ev("__told.trees")
+    report.add(
+      "accessibility: asking for the window's title, frame or children makes nothing",
+      !inner.length && !after,
+      inner.join(", "),
+    )
+
     await reached(report, "the first question gets a tree", async () => seek(app, "AXTextArea", PROMPT))
     await reached(
       report,
@@ -74,6 +83,8 @@ export async function checkUse(report: Report) {
     await act(app, "AXPress", "AXButton", "Mods")
     await reached(report, "a press opens a page", () => seek(app, "AXHeading", "Mods"))
     await scrolls(app, report)
+    await hides(app, report)
+    await matches(app, report, "after all that")
     await rests(app, report)
   } finally {
     await app.close()
@@ -105,6 +116,47 @@ async function scrolls(app: App, report: Report) {
   report.add("accessibility: a number steps", (await rows()) > from, `${from} to ${await rows()}`)
 }
 
+const SECRET = "hunter2-not-for-reading"
+
+async function hides(app: App, report: Report) {
+  await app.ev(`(() => {
+    const box = document.createElement("div")
+    box.setAttribute("tabindex", "0")
+    box.innerHTML = '<label for="pw">Token</label><input id="pw" type="password" value="${SECRET}"><p>beside it</p>'
+    document.body.append(box)
+    globalThis.__secret = box
+    return box.querySelector("input").value
+  })()`)
+  await until("the password box", () => seek(app, "AXTextField", "Token"), 5000).catch(() => {})
+  const box = await seek(app, "AXTextField", "Token")
+  await act(app, "value", "AXTextField", "Token", `${SECRET}-2`)
+  const set = await until(
+    "the new password",
+    () => app.ev(`__secret.querySelector("input").value === "${SECRET}-2"`),
+    3000,
+  ).catch(() => false)
+  await app.ev(`__secret.querySelector("p").textContent = "still beside it"`)
+  await sleep(500)
+  const [system, sent] = [JSON.stringify(await systemTree(app)), await app.ev("__told.all")]
+  const seen = sent.includes("still beside it") && system.includes("still beside it")
+  const leaks = [system, sent].filter((text) => text.includes(SECRET)).length
+  report.add(
+    "accessibility: a password can be set and is never told",
+    !!set && seen && !leaks && box?.Subrole === "AXSecureTextField",
+    `set ${!!set}, ${leaks} leaks, ${box?.Subrole}`,
+  )
+  await app.ev("__secret.remove(), 1")
+}
+
+async function matches(app: App, report: Report, when: string) {
+  const drift: string[][] = await app.ev("__accessDrift()")
+  report.add(
+    `accessibility: the tree kept up to date is the one made anew, ${when}`,
+    !drift.length,
+    drift.length ? JSON.stringify(drift.slice(0, 4)).slice(0, 900) : "",
+  )
+}
+
 async function rests(app: App, report: Report) {
   await act(app, "patience", "", "", "1s")
   await sleep(1500)
@@ -117,6 +169,8 @@ async function rests(app: App, report: Report) {
   }
   const after = await app.ev("__told.trees")
   report.add("accessibility: it stops when nobody asks any more", after === from, `${after - from} trees`)
+  const left = await held(app)
+  report.add("accessibility: and gives its memory back", left === 0, `${left} elements held`)
   await systemTree(app)
   await app.ev(`document.querySelector("nav h2 button").setAttribute("aria-label", "Renamed")`)
   await reached(report, "it starts again when asked", () => seek(app, "AXButton", "Renamed"))
@@ -153,6 +207,7 @@ export async function checkSpeech(report: Report, backend: Backend) {
     await app.press("Enter")
     await sleep(10_000)
     const spoken: [number, string][] = await app.ev("__told.spoken")
+    await matches(app, report, "after a streamed reply")
     const said = spoken.map(([, text]) => text).join("\n")
     const pause = Math.min(...spoken.slice(1).map(([time], i) => time - spoken[i]![0]))
     const [heard, shown] = [said.split(OPENING).length - 1, (await app.ev(count)) - before]

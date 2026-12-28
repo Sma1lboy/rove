@@ -55,6 +55,27 @@ static NSArray* top(void* window) {
   return surfaceIn(((__bridge NSWindow*)window).contentView).accessibilityChildren ?: @[];
 }
 
+char* accessOutline(void* window) {
+  NSWindow* w = (__bridge NSWindow*)window;
+  extern int accessQuestions(void);
+  NSMutableArray* rows = [NSMutableArray array];
+  void (^ask)(NSString*, id, NSString*) = ^(NSString* of, id object, NSString* name) {
+    if ([@[ @"AXSections", @"AXFocusedUIElement" ] containsObject:name]) return;
+    int before = accessQuestions();
+    id value = nil;
+    @try {
+      value = [object accessibilityAttributeValue:name];
+    } @catch (NSException* e) {
+    }
+    [rows addObject:@[ of, name, @(accessQuestions() - before) ]];
+    (void)value;
+  };
+  for (NSString* name in [NSApp accessibilityAttributeNames]) ask(@"app", NSApp, name);
+  for (NSString* name in [w accessibilityAttributeNames]) ask(@"window", w, name);
+  NSData* json = [NSJSONSerialization dataWithJSONObject:rows options:0 error:nil];
+  return strdup([[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String);
+}
+
 char* accessDump(void* window) {
   NSMutableArray* all = [NSMutableArray array];
   for (id element in top(window)) [all addObject:describe(element)];
