@@ -20,6 +20,7 @@ import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session/sessi
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { startFailureHint, startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { realPathOrSelf } from "@sma1lboy/rove-core/lib/node/real-path.ts"
+import { taskArchivedError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import {
   type GatewayEndpointEnv,
   fetchHeadlessGatewayEnv,
@@ -140,7 +141,8 @@ async function openEngineTab(
 ): Promise<RevivedTab> {
   if (requireResume) {
     const { task } = await client.request<{ task: SerializedTask }>("task.get", { taskId: target.id })
-    if (task.archived || task.deletion) throw new ApiError("The session is archived", "TASK_ARCHIVED")
+    if (task.archived) throw taskArchivedError(target.id)
+    if (task.deletion) throw new ApiError("The session is being deleted", "TASK_NOT_FOUND")
     if (replace?.exit && exitedByUser(replace.exit)) throw new ApiError("The session was closed", "TAB_NOT_FOUND")
     if (replace?.alive) {
       const presence = await enginePresence(replace.pid, tabEngineBase(target, row))
