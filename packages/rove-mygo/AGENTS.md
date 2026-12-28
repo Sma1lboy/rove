@@ -115,6 +115,16 @@ A document that is only read has a node for every paragraph, seen or not. Measur
 
 What would help, and was put off: in a long scroller, make no Go nodes for blocks far from the screen and let one box of an estimated height stand for them. That should save about 150 MB in Go and most of the first layout. It belongs in `src/box`, and it has to keep the scroll bar's length, jumps to a paragraph, and a selection that reaches into blocks not built. rove-web gives no hint here: its reader does not set `content-visibility`. The document editor hides far paragraphs itself.
 
+## Accessibility
+
+Nothing is made until the system asks the window for its elements. Then Go sends `access` and the page starts to watch the document; it stops when nobody asked for 60 seconds and VoiceOver is off.
+
+- `accessibility-name.ts` computes names and descriptions, `accessibility-tree.ts` roles, states and actions, `accessibility-live.ts` what is read out. The page sends the tree at most every 120 ms, and only when it changed.
+- `app/cap_accessibility.go` adds where things are on the screen and hands the tree to MyGo (`Context.OwnAccess`, `vendor/mygo/ui/access_own.go`). What is asked of an element comes back as `access-act`.
+- Live regions are read as `aria-live` says. rove-web marks no live region around the transcript, so new replies in it are read by finished sentences, at least 1.5 seconds apart while they stream. This goes beyond what Chromium does.
+- `bun run check accessibility` compares the tree the system gets with Chromium's on nine pages, operates controls through it and listens to a streamed reply. `check/accessibility.json` holds the known differences for each page, missing and extra. Lower a number when you fix one. Do not raise it to pass.
+- The terminal is one text field without its contents.
+
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
 
 ## Check

@@ -2,6 +2,8 @@ import { parseArgs } from "node:util"
 import { TEST_APP, buildApp } from "../scripts/build-app.ts"
 import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
+import { checkSpeech, checkUse } from "./accessibility-use.ts"
+import { checkAccessibility } from "./accessibility.ts"
 import { checkAttachments } from "./attachments.ts"
 import { checkFocus } from "./focus.ts"
 import { checkIdle } from "./idle.ts"
@@ -46,7 +48,7 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["focus", "storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview", "documents"].some(wants)) return
+  if (!["focus", "storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview", "documents", "accessibility"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
@@ -64,6 +66,7 @@ async function withBackend() {
     if (wants("documents")) await report.guard("documents", () => checkEditingLive(report, backend))
     if (wants("live")) await report.guard("live", () => checkLive(report, backend))
     if (wants("selection")) await report.guard("selection", () => checkSelection(report, backend))
+    if (wants("accessibility")) await report.guard("accessibility", () => checkSpeech(report, backend))
   } finally {
     await backend.stop()
   }
@@ -88,5 +91,9 @@ if (!report.failed)
     withOwnApps(),
   ])
 if (!report.failed && wants("editing")) await report.guard("editing", () => checkEditing(report))
+if (wants("accessibility")) {
+  await report.guard("accessibility", () => checkUse(report))
+  await report.guard("accessibility", () => checkAccessibility(report))
+}
 console.log(report.failed ? `${report.failed} failed` : "all fine")
 process.exit(report.failed ? 1 : 0)

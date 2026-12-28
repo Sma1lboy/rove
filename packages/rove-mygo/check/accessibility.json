@@ -1,0 +1,13 @@
+{
+  "pages": {
+    "home": [1, 1],
+    "bots": [0, 0],
+    "kanban": [0, 0],
+    "routines": [2, 2],
+    "issues": [0, 0],
+    "mods": [1, 1],
+    "connectors": [1, 1],
+    "settings": [1, 1],
+    "chat": [1, 1]
+  }
+}

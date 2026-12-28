@@ -7,7 +7,7 @@ import known from "./pages.json"
 import { CHAT, RECTS, type Rect, TERMINAL_LINE, chatButton, compareRects, find, messageShown } from "./probe.ts"
 import type { Report } from "./report.ts"
 
-const PAGES: Record<string, string | null> = {
+export const PAGES: Record<string, string | null> = {
   home: null,
   bots: "Bots",
   kanban: "Kanban",
@@ -32,7 +32,7 @@ const faces = FACES.map(
     `@font-face{font-family:"JetBrains Mono";font-weight:${weight};src:url(/f/jetbrains_mono_${name}.ttf)}`,
 ).join("")
 
-function serve() {
+export function serve() {
   return Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -56,7 +56,7 @@ async function settled(read: () => Promise<Rect[]>, not = ""): Promise<Rect[]> {
   return JSON.parse(last)
 }
 
-async function browserRects(browser: Browser, origin: string, name: string, open: string | null): Promise<Rect[]> {
+export async function openInBrowser(browser: Browser, origin: string, name: string, open: string | null) {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 868 },
     deviceScaleFactor: 2,
@@ -72,13 +72,17 @@ async function browserRects(browser: Browser, origin: string, name: string, open
     await page.mouse.click(...((await until("the chat button", () => page.evaluate(chatButton))) as [number, number]))
     await until("the messages in Chromium", () => page.evaluate(messageShown), 10_000)
   }
-  const rects = await settled(() => page.evaluate(RECTS), open ? before : "")
+  return { page, rects: await settled(() => page.evaluate(RECTS), open ? before : "") }
+}
+
+async function browserRects(browser: Browser, origin: string, name: string, open: string | null): Promise<Rect[]> {
+  const { page, rects } = await openInBrowser(browser, origin, name, open)
   await page.screenshot({ path: resolve(SHOTS, `${name}-chromium.png`) })
   await page.close()
   return rects
 }
 
-async function ourRects(name: string, open: string | null): Promise<Rect[]> {
+export async function openOurs(name: string, open: string | null) {
   const app = await launch({ ROVE_MYGO_QUERY: "x", ROVE_MYGO_DARK: "1" })
   try {
     await until(name, () => app.ev(find(open ?? "New session")))
@@ -89,7 +93,16 @@ async function ourRects(name: string, open: string | null): Promise<Rect[]> {
       await app.click(...((await until("the chat button", () => app.ev(chatButton))) as [number, number]))
       await until("the messages", () => app.ev(messageShown), 10_000)
     }
-    const rects = await settled(() => app.ev(RECTS), open ? before : "")
+    return { app, rects: await settled(() => app.ev(RECTS), open ? before : "") }
+  } catch (error) {
+    await app.close()
+    throw error
+  }
+}
+
+async function ourRects(name: string, open: string | null): Promise<Rect[]> {
+  const { app, rects } = await openOurs(name, open)
+  try {
     await app.shot(resolve(SHOTS, `${name}-mygo.png`))
     return rects
   } finally {
