@@ -1,4 +1,7 @@
 import { session, shell } from "electron"
+import { createAuthorizedRendererIpc } from "../shell/renderer-ipc"
+import { BROWSER_PARTITION, type BrowserManager } from "./browser-manager"
+import type { BrowserBounds, BrowserImportSourceId, BrowserOwner } from "./browser-protocol"
 import {
   checkSafariFullDiskAccess,
   clearSessionCookiesSafe,
@@ -8,9 +11,7 @@ import {
   listChromeProfilesSafe,
   summarizeSessionCookiesSafe,
 } from "./cookies/browser-cookies"
-import { BROWSER_PARTITION, type BrowserManager } from "./browser-manager"
-import type { BrowserBounds, BrowserImportSourceId, BrowserOwner } from "./browser-protocol"
-import { createAuthorizedRendererIpc } from "../shell/renderer-ipc"
+import { cleanLook } from "./presence/presence-look"
 
 const FULL_DISK_ACCESS_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 
@@ -33,6 +34,7 @@ export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigi
     manager.evaluateInTab(id, source, focus),
   )
   handle("rove-browser:focus-renderer", () => manager.focusRenderer())
+  handle("rove-browser:presence-look", (look: unknown) => manager.presence.setLook(cleanLook(look)))
   handle("rove-browser:chrome-profiles", () => listChromeProfilesSafe())
   handle(
     "rove-browser:import-chrome-cookies",

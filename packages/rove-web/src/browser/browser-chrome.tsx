@@ -1,71 +1,79 @@
 import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import type { MenuItem } from "@sma1lboy/rove-ui/menu-items.ts"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import type { MouseEvent } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { usePagePorts } from "../sessions/ports-strip.tsx"
+import { openMenu } from "../ui.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import {
-  BROWSER_ACTIVITY_DOT,
-  BROWSER_ACTIVITY_PILL,
   BROWSER_ERROR_ACTIONS,
   BROWSER_ERROR_CARD,
+  BROWSER_MORE,
+  BROWSER_OWNER,
   BROWSER_PROGRESS_BAR,
   BROWSER_PROGRESS_TRACK,
-  PANEL_BANNER,
   SIDE_EMPTY,
   SIDE_EMPTY_LIST,
 } from "../ui/shell/panel.ts"
 import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import type { ProxyFrameState } from "./browser-proxy-frame.ts"
-import { hasDesktopBrowser } from "./desktop-browser.ts"
+import { type DesktopBrowserOwner, hasDesktopBrowser } from "./desktop-browser.ts"
 import { approveProxyPort } from "./preview/approved-ports.ts"
 import type { PortHome } from "./preview/port-home.ts"
 
-export function actionLabel(action: string): string {
-  const key = action.toLowerCase()
-  if (key === "nav" || key === "navigate" || key === "goto") return t("browser.actionNav")
-  if (key === "click" || key === "hover") return t("browser.actionClick")
-  if (key === "type" || key === "fill" || key === "press" || key === "select") return t("browser.actionType")
-  if (key === "scroll") return t("browser.actionScroll")
-  if (key === "snap" || key === "snapshot" || key === "screenshot" || key === "eval" || key === "fetch") {
-    return t("browser.actionRead")
-  }
-  return t("browser.actionWorking")
-}
-
-export function BrowserActivityPill({ action }: { action: string }) {
+export function BrowserOwnerSwitch({
+  owner,
+  onPick,
+}: {
+  owner: DesktopBrowserOwner
+  onPick: (owner: DesktopBrowserOwner) => void
+}) {
   return (
-    <output className={BROWSER_ACTIVITY_PILL} data-browser-activity={action}>
-      <span className={BROWSER_ACTIVITY_DOT} aria-hidden="true" />
-      <span className="truncate">{actionLabel(action)}</span>
-    </output>
+    <div
+      className={BROWSER_OWNER}
+      data-browser-owner={owner}
+      title={t(owner === "agent" ? "browser.ownerTakeTip" : "browser.ownerBackTip")}
+    >
+      <Segmented
+        label={t("browser.owner")}
+        value={owner}
+        picks={[
+          { value: "agent", label: t("browser.ownerAgent") },
+          { value: "human", label: t("browser.ownerMe") },
+        ]}
+        onPick={onPick}
+      />
+    </div>
   )
 }
 
-export function BrowserHandoffBanner({
-  reason,
-  onHandBack,
-  onDismiss,
-}: {
-  reason: string
-  onHandBack: () => void
-  onDismiss: () => void
-}) {
+function foldedTools(bar: Element | null): MenuItem[] {
+  const folded = [...(bar?.querySelectorAll<HTMLElement>("[data-browser-tool] :is(button, a)") ?? [])]
+  return folded
+    .filter((tool) => tool.offsetParent === null)
+    .map((tool) => ({
+      label: tool.getAttribute("aria-label") ?? "",
+      ...(tool.getAttribute("aria-pressed") === "true" ? { checked: true } : {}),
+      ...(tool.matches(":disabled") ? { unavailable: " " } : { run: () => tool.click() }),
+    }))
+}
+
+export function BrowserMoreTools({ on }: { on: boolean }) {
   return (
-    <output className={PANEL_BANNER} data-browser-handoff="">
-      <span className="min-w-0 flex-1 truncate">
-        <strong className="font-medium">{t("browser.handoffBanner")}</strong>
-        {` · ${reason}`}
-      </span>
-      <div className="flex flex-none items-center gap-1">
-        <Button size="sm" tone="primary" onClick={onHandBack}>
-          {t("browser.handBackToAgent")}
-        </Button>
-        <Button variant="icon" size="sm" title={t("panel.close")} aria-label={t("panel.close")} onClick={onDismiss}>
-          <Icon name="close" size="xs" />
-        </Button>
-      </div>
-    </output>
+    <div className={BROWSER_MORE}>
+      <Button
+        variant={on ? "iconOn" : "icon"}
+        title={t("browser.moreTools")}
+        aria-label={t("browser.moreTools")}
+        aria-haspopup="menu"
+        onClick={(e: MouseEvent) => openMenu(e, foldedTools((e.currentTarget as Element).closest("form")))}
+      >
+        <Icon name="more" narrow="md" />
+      </Button>
+    </div>
   )
 }
 

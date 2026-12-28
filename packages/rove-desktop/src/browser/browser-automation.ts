@@ -20,7 +20,7 @@ import {
   hoverTarget,
   selectTarget,
 } from "./page-actions"
-import { type AutomationTab, callOnObject, cdp, resolveTargetObjectId } from "./page-target"
+import { type AutomationTab, callOnObject, cdp, pointAt, resolveTargetObjectId } from "./page-target"
 import { insertText, pressKey, restAfterInput } from "./real-input"
 
 export { type AutomationTab, navigateContents, screenshotTab }
@@ -121,6 +121,7 @@ async function scrollTarget(tab: AutomationTab, step: Extract<BatchStep, { actio
       objectId,
       `function() { this.scrollIntoView({ block: "center", inline: "center" }); }`,
     )
+    await pointAt(tab, objectId, "scroll")
     return
   }
   await evalTab(tab, `window.scrollBy(${Number(step.x ?? 0)}, ${Number(step.y ?? 400)})`)
@@ -163,7 +164,7 @@ async function runBatchStep(
     case "fill":
       return void (await fillTarget(tab, step))
     case "type":
-      if (step.ref || step.selector) await focusTarget(tab, step)
+      if (step.ref || step.selector) await focusTarget(tab, step, "type")
       return void (await insertText(wc, step.text))
     case "press":
       if (step.ref || step.selector) await focusTarget(tab, step)

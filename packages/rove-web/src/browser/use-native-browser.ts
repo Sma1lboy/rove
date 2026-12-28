@@ -1,13 +1,11 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
-import { t } from "../i18n/index.ts"
 import { panelDrag, panelExpanded } from "../panels/panel-layout.ts"
 import { railFolded, railWidth } from "../rail/rail-layout.ts"
-import { dialog, layoutMoving, menu, toast } from "../ui.ts"
-import { browserHost } from "./browser-tabs.ts"
+import { dialog, layoutMoving, menu } from "../ui.ts"
 import {
-  type DesktopBrowserActionEvent,
   type DesktopBrowserBounds,
   type DesktopBrowserBridge,
+  type DesktopBrowserOwner,
   type DesktopBrowserTabInfo,
   browserPanelKey,
   clearNativeTabTitle,
@@ -18,15 +16,15 @@ import {
   watchOverlayOcclusion,
   watchRendererFocus,
 } from "./desktop-browser.ts"
+import { watchPresenceLook } from "./presence-look.ts"
 
 export interface NativeBrowserHandle {
   readonly state: DesktopBrowserTabInfo | null
-  readonly activity: DesktopBrowserActionEvent | null
   navigate(url: string): void
   goBack(): void
   goForward(): void
   reload(): void
-  toggleHandoff(): void
+  setOwner(owner: DesktopBrowserOwner): void
   captureDataUrl(): Promise<string>
 }
 
@@ -49,22 +47,6 @@ export function sameTabInfo(a: DesktopBrowserTabInfo | null, b: DesktopBrowserTa
     a.handoffAt === b.handoffAt
   )
 }
-
-export function humanizeTabTarget(info: {
-  readonly title?: string
-  readonly url?: string
-  readonly id: string
-}): string {
-  const title = info.title?.trim()
-  if (title) return title
-  if (info.url) {
-    const host = browserHost(info.url)
-    if (host) return host
-  }
-  return t("panel.browser")
-}
-
-const ACTIVITY_TTL_MS = 1800
 
 function observeStageBounds(
   bridge: DesktopBrowserBridge,
@@ -160,7 +142,6 @@ function useNativeBrowserActions(
   idRef: RefObject<string | null>,
   lastNativeUrlRef: { current: string | null },
   pendingUrlRef: { current: string | null },
-  owner: DesktopBrowserTabInfo["owner"] | undefined,
   commitState: (info: DesktopBrowserTabInfo) => void,
 ) {
   const navigate = useCallback(
@@ -209,18 +190,13 @@ function useNativeBrowserActions(
       .catch(() => {})
   }, [bridge, idRef, commitState])
 
-  const toggleHandoff = useCallback(() => {
-    const id = idRef.current
-    if (!bridge || !id) return
-    const nextOwner = owner === "agent" ? "human" : "agent"
-    void bridge
-      .handoff(id, nextOwner)
-      .then((event) => {
-        const label = humanizeTabTarget(event)
-        toast(t(event.owner === "agent" ? "browser.handedToAgent" : "browser.handedToHuman", { id: label }), "info")
-      })
-      .catch(() => {})
-  }, [bridge, idRef, owner])
+  const setOwner = useCallback(
+    (owner: DesktopBrowserOwner) => {
+      const id = idRef.current
+      if (bridge && id) void bridge.handoff(id, owner).catch(() => {})
+    },
+    [bridge, idRef],
+  )
 
   const captureDataUrl = useCallback(async () => {
     const id = idRef.current
@@ -229,7 +205,7 @@ function useNativeBrowserActions(
     return `data:image/png;base64,${base64}`
   }, [bridge, idRef])
 
-  return { navigate, goBack, goForward, reload, toggleHandoff, captureDataUrl }
+  return { navigate, goBack, goForward, reload, setOwner, captureDataUrl }
 }
 
 export function useNativeBrowser(opts: {
@@ -246,7 +222,6 @@ export function useNativeBrowser(opts: {
   const bridge = desktopBrowser()
   const panelKey = browserPanelKey(opts.taskId, opts.tabId)
   const [state, setState] = useState<DesktopBrowserTabInfo | null>(null)
-  const [activity, setActivity] = useState<DesktopBrowserActionEvent | null>(null)
   const [occluded, setOccluded] = useState(false)
   const idRef = useRef<string | null>(null)
   const urlRef = useRef(opts.url)
@@ -268,11 +243,13 @@ export function useNativeBrowser(opts: {
     const offDialog = dialog.subscribe(notifyOverlayChange)
     const offMenu = menu.subscribe(notifyOverlayChange)
     const offFocus = watchRendererFocus(bridge)
+    const offLook = watchPresenceLook(bridge)
     return () => {
       offOcclusion()
       offDialog()
       offMenu()
       offFocus()
+      offLook()
     }
   }, [bridge, opts.enabled, opts.stage])
 
@@ -356,18 +333,9 @@ export function useNativeBrowser(opts: {
       clearNativeTabTitle(panelKey)
       setState(null)
     })
-    let actionTimer = 0
-    const offAction = bridge.onAction?.((ev) => {
-      if (ev.id !== idRef.current) return
-      setActivity(ev)
-      window.clearTimeout(actionTimer)
-      actionTimer = window.setTimeout(() => setActivity(null), ACTIVITY_TTL_MS)
-    })
     return () => {
       offState()
       offClosed()
-      offAction?.()
-      window.clearTimeout(actionTimer)
     }
   }, [bridge, opts.enabled, panelKey, commitState])
 
@@ -386,7 +354,7 @@ export function useNativeBrowser(opts: {
     return observeStageBounds(bridge, tabId, el, visibleRef)
   }, [bridge, tabId, shouldShow, opts.stage])
 
-  const actions = useNativeBrowserActions(bridge, idRef, lastNativeUrlRef, pendingUrlRef, state?.owner, commitState)
+  const actions = useNativeBrowserActions(bridge, idRef, lastNativeUrlRef, pendingUrlRef, commitState)
   if (!bridge) return null
-  return { state, activity, ...actions }
+  return { state, ...actions }
 }

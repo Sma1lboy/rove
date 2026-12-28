@@ -180,7 +180,8 @@ function Level({
       const x = state.right === undefined ? state.x : Math.max(state.right - width, 0)
       const box = state.target?.getBoundingClientRect()
       const above = box && state.y >= box.bottom ? box.top - (state.y - box.bottom) - height : undefined
-      place(flip(x, width, window.innerWidth), flip(state.y, height, window.innerHeight, above), state.x, state.y)
+      const kept = state.right === undefined ? undefined : window.innerWidth - width - 8
+      place(flip(x, width, window.innerWidth, kept), flip(state.y, height, window.innerHeight, above), state.x, state.y)
     }
     rowsIn(ref.current)
     const target = state.target

@@ -5,11 +5,40 @@ export interface Target {
   readonly selector?: string
 }
 
+export type PointKind = "click" | "move" | "type" | "check" | "select" | "upload" | "scroll"
+
 export interface AutomationTab {
   readonly id: string
   readonly webContents: WebContents
   readonly visible?: boolean
   refs: ReadonlyMap<string, number>
+  point?: (at: { x: number; y: number } | null, kind: PointKind, name: string) => Promise<void>
+}
+
+const LOCATE = `function(scroll, lead) {
+  if (scroll) this.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  const box = this instanceof HTMLLabelElement && this.control ? this.control.getBoundingClientRect() : null;
+  const r = box && box.width + box.height > 0 ? box : this.getBoundingClientRect();
+  const x = r.left + (lead ? Math.min(r.width, r.height) : r.width) / 2, y = r.top + r.height / 2;
+  const typed = this instanceof HTMLInputElement && !/^(button|submit|reset)$/.test(this.type);
+  const said = this.getAttribute("aria-label") || (this.labels && this.labels[0] && this.labels[0].innerText) || this.placeholder || (typed ? "" : this.innerText || this.value) || this.title || "";
+  return { x, y, seen: r.width + r.height > 0 && x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight, name: String(said).replace(/\\s+/g, " ").trim().slice(0, 40) };
+}`
+
+export async function pointAt(tab: AutomationTab, objectId: string, kind: PointKind, say?: string): Promise<boolean> {
+  if (!tab.point || !tab.visible) return true
+  try {
+    const at = await callOnObject<{ x: number; y: number; seen: boolean; name: string }>(
+      tab.webContents,
+      objectId,
+      LOCATE,
+      [kind === "click" || kind === "upload" || kind === "scroll", kind === "check"],
+    )
+    await tab.point(at.seen ? at : null, kind, say ?? at.name)
+    return at.seen
+  } catch {
+    return true
+  }
 }
 
 export async function ensureDebugger(wc: WebContents): Promise<void> {

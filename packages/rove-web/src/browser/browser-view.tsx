@@ -17,6 +17,8 @@ import {
   BROWSER_MACHINE,
   BROWSER_STAGE,
   BROWSER_TOOLS,
+  BROWSER_TOOLS_MID,
+  BROWSER_TOOLS_WIDE,
   BROWSER_URL,
   PANEL_BANNER,
   SIDE_EMPTY,
@@ -25,9 +27,9 @@ import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
 import {
   BlankTab,
-  BrowserActivityPill,
   BrowserErrorCard,
-  BrowserHandoffBanner,
+  BrowserMoreTools,
+  BrowserOwnerSwitch,
   BrowserProgressBar,
   ProxyErrorCard,
 } from "./browser-chrome.tsx"
@@ -100,7 +102,6 @@ export function BrowserView({
   const [iframeLoading, setIframeLoading] = useState(false)
   const [iframePainted, setIframePainted] = useState(false)
   const [iframeFailed, setIframeFailed] = useState(false)
-  const [dismissedHandoffAt, setDismissedHandoffAt] = useState<number | null>(null)
   const lastFrameSrcRef = useRef("")
   const stage = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -136,7 +137,10 @@ export function BrowserView({
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const plainDraft = far && !editing ? draft.replace(/^http:\/\/|(?<=:\d+)\/$/g, "") : draft
+  const plainDraft =
+    path === null && !editing && draft === address
+      ? draft.replace(/^https?:\/\//, "").replace(/^([^/]+)\/$/, "$1")
+      : draft
   const shownDraft = path === null || editing || !bar.current ? plainDraft : elideToBar(bar.current, draft, barWidth)
 
   const parsedUrl = verdict && url ? new URL(url) : null
@@ -292,9 +296,6 @@ export function BrowserView({
                 ? t(`browser.${problem ?? "empty"}`)
                 : null
   const retryableError = loopbackBlocked || iframeFailed || note?.key === "unreachable" || note?.key === "refuses"
-  const showHandoffBanner =
-    Boolean(native?.state && framed && native.state.owner === "human" && native.state.handoffReason) &&
-    dismissedHandoffAt !== (native?.state?.handoffAt ?? 0)
 
   const nav = (
     <>
@@ -308,16 +309,18 @@ export function BrowserView({
       >
         <Icon name="chevron-left" narrow="md" />
       </button>
-      <button
-        type="button"
-        className={iconButton({ small: true })}
-        disabled={forwardDisabled}
-        title={t("browser.forward")}
-        aria-label={t("browser.forward")}
-        onClick={() => (native && path === null ? native.goForward() : onStep(tab.at + 1))}
-      >
-        <Icon name="chevron-right" narrow="md" />
-      </button>
+      <div className={BROWSER_TOOLS_MID} data-browser-tool="">
+        <button
+          type="button"
+          className={iconButton({ small: true })}
+          disabled={forwardDisabled}
+          title={t("browser.forward")}
+          aria-label={t("browser.forward")}
+          onClick={() => (native && path === null ? native.goForward() : onStep(tab.at + 1))}
+        >
+          <Icon name="chevron-right" narrow="md" />
+        </button>
+      </div>
       <button
         type="button"
         className={iconButton({ small: true })}
@@ -337,42 +340,37 @@ export function BrowserView({
   )
   const acts = (
     <>
-      {native?.activity && framed && <BrowserActivityPill action={native.activity.action} />}
-      {native?.state && framed && (
-        <Button
-          variant="pill"
-          aria-current={native.state.owner === "agent" ? "true" : undefined}
-          title={native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
-          onClick={() => native.toggleHandoff()}
-        >
-          {native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
-        </Button>
-      )}
-      {(canCapture() || isNative) && (
-        <Button
-          variant={annotating && framed ? "iconOn" : "icon"}
-          disabled={!framed}
-          title={t("browser.annotate")}
-          aria-label={t("browser.annotate")}
-          aria-pressed={annotating && framed}
-          onClick={toggleAnnotate}
-        >
-          <Icon name="edit" narrow="md" />
-        </Button>
-      )}
-      {path === null && (
-        <PickButton
-          model={model}
-          taskId={taskId}
-          url={url}
-          nativeId={native?.state?.id}
-          frame={frame}
-          framed={framed}
-          shown={shown && !hidden}
-        />
-      )}
-      {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
-      <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />
+      {native?.state && framed && <BrowserOwnerSwitch owner={native.state.owner} onPick={native.setOwner} />}
+      <div className={BROWSER_TOOLS_MID} data-browser-tool="">
+        {(canCapture() || isNative) && (
+          <Button
+            variant={annotating && framed ? "iconOn" : "icon"}
+            disabled={!framed}
+            title={t("browser.annotate")}
+            aria-label={t("browser.annotate")}
+            aria-pressed={annotating && framed}
+            onClick={toggleAnnotate}
+          >
+            <Icon name="edit" narrow="md" />
+          </Button>
+        )}
+        {path === null && (
+          <PickButton
+            model={model}
+            taskId={taskId}
+            url={url}
+            nativeId={native?.state?.id}
+            frame={frame}
+            framed={framed}
+            shown={shown && !hidden}
+          />
+        )}
+      </div>
+      <div className={BROWSER_TOOLS_WIDE} data-browser-tool="">
+        {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
+        <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />
+      </div>
+      <BrowserMoreTools on={annotating && framed} />
     </>
   )
 
@@ -413,13 +411,6 @@ export function BrowserView({
         />
         {!narrow && acts}
       </form>
-      {showHandoffBanner && native?.state?.handoffReason && (
-        <BrowserHandoffBanner
-          reason={native.state.handoffReason}
-          onHandBack={() => native.toggleHandoff()}
-          onDismiss={() => setDismissedHandoffAt(native.state?.handoffAt ?? 0)}
-        />
-      )}
       {sealed && framed && path === null && (
         <output className={PANEL_BANNER} data-browser-sealed="">
           <span className="min-w-0 flex-1">

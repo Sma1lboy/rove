@@ -3,7 +3,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { deliverToSession, sessionTarget } from "../src/browser/browser-deliver.ts"
 import { probeLoopbackUrl } from "../src/browser/browser-loopback-probe.ts"
 import { isOverlayOccluding, rectsOverlap } from "../src/browser/desktop-browser.ts"
-import { humanizeTabTarget, sameTabInfo } from "../src/browser/use-native-browser.ts"
+import { sameTabInfo } from "../src/browser/use-native-browser.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { roveApiBrief } from "../src/mods/rove-api-brief.ts"
@@ -54,7 +54,7 @@ describe("overlay rect-intersection occlusion", () => {
 })
 
 describe("native browser state helpers", () => {
-  test("sameTabInfo shallow-compares tab snapshots and humanizeTabTarget avoids raw tab ids", () => {
+  test("sameTabInfo shallow-compares tab snapshots", () => {
     const base = {
       id: "b-1",
       panelKey: "T1:t1",
@@ -70,9 +70,6 @@ describe("native browser state helpers", () => {
     }
     expect(sameTabInfo(base, { ...base })).toBe(true)
     expect(sameTabInfo(base, { ...base, loading: true })).toBe(false)
-    expect(humanizeTabTarget(base)).toBe("localhost:5173")
-    expect(humanizeTabTarget({ ...base, title: "Dashboard" })).toBe("Dashboard")
-    expect(humanizeTabTarget({ id: "b-1", url: "" })).toBe("Browser")
   })
 })
 

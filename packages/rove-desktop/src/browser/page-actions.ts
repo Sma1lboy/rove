@@ -1,8 +1,16 @@
 import { statSync } from "node:fs"
-import { isAbsolute } from "node:path"
+import { basename, isAbsolute } from "node:path"
 import type { WebContents } from "electron"
 import type { BatchStep } from "./browser-protocol"
-import { type AutomationTab, type Target, callOnObject, cdp, resolveTargetObjectId } from "./page-target"
+import {
+  type AutomationTab,
+  type PointKind,
+  type Target,
+  callOnObject,
+  cdp,
+  pointAt,
+  resolveTargetObjectId,
+} from "./page-target"
 import { clickObject, dispatchMouse, wakeForInput } from "./real-input"
 
 type StepOf<A extends BatchStep["action"]> = Extract<BatchStep, { action: A }>
@@ -12,7 +20,12 @@ const AFTER_INPUT_MS = 100
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export async function clickTarget(tab: AutomationTab, target: Target): Promise<void> {
+export async function clickTarget(
+  tab: AutomationTab,
+  target: Target,
+  kind: PointKind = "click",
+  say?: string,
+): Promise<void> {
   const wc = tab.webContents
   const objectId = await resolveTargetObjectId(tab, target)
   await callOnObject(
@@ -20,6 +33,7 @@ export async function clickTarget(tab: AutomationTab, target: Target): Promise<v
     objectId,
     `function() { if (this.matches(":disabled")) throw new Error("element is disabled"); }`,
   )
+  await pointAt(tab, objectId, kind, say)
   await clickObject(wc, objectId)
 }
 
@@ -35,12 +49,14 @@ export async function hoverTarget(tab: AutomationTab, target: Target): Promise<v
     }`,
   )
   if (!at) throw new Error("target element has no visible box to hover")
+  await tab.point?.(at, "move", "").catch(() => {})
   wakeForInput(wc)
   await dispatchMouse(wc, "mouseMoved", at)
 }
 
-export async function focusTarget(tab: AutomationTab, target: Target): Promise<void> {
+export async function focusTarget(tab: AutomationTab, target: Target, kind: PointKind = "move"): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, target)
+  const seen = await pointAt(tab, objectId, kind)
   await callOnObject(
     tab.webContents,
     objectId,
@@ -49,10 +65,12 @@ export async function focusTarget(tab: AutomationTab, target: Target): Promise<v
       if (!this.matches(":focus-within") && this.getRootNode().activeElement !== this) throw new Error("element cannot take focus");
     }`,
   )
+  if (!seen) await pointAt(tab, objectId, kind)
 }
 
 export async function fillTarget(tab: AutomationTab, step: StepOf<"fill">): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, step)
+  const seen = await pointAt(tab, objectId, "type")
   await callOnObject(
     tab.webContents,
     objectId,
@@ -75,10 +93,12 @@ export async function fillTarget(tab: AutomationTab, step: StepOf<"fill">): Prom
     }`,
     [step.value],
   )
+  if (!seen) await pointAt(tab, objectId, "type")
 }
 
 export async function selectTarget(tab: AutomationTab, step: StepOf<"select">): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, step)
+  await pointAt(tab, objectId, "select")
   await callOnObject(
     tab.webContents,
     objectId,
@@ -101,6 +121,7 @@ export async function selectTarget(tab: AutomationTab, step: StepOf<"select">): 
 
 export async function checkTarget(tab: AutomationTab, step: StepOf<"check">): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, step)
+  await pointAt(tab, objectId, "check")
   await callOnObject(
     tab.webContents,
     objectId,
@@ -151,7 +172,12 @@ export async function guardFileChooser(wc: WebContents): Promise<ChooserGuard> {
     async upload(tab, step, assertControl) {
       const files = uploadFiles(step.files)
       choosers.length = 0
-      await clickTarget(tab, step)
+      await clickTarget(
+        tab,
+        step,
+        "upload",
+        files.length > 1 ? `${basename(files[0]!)} +${files.length - 1}` : basename(files[0]!),
+      )
       const end = Date.now() + CHOOSER_WAIT_MS
       while (choosers.length === 0 && Date.now() < end) await pause(AFTER_INPUT_MS)
       const chooser = choosers.splice(0)[0]
