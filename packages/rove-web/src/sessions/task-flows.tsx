@@ -14,9 +14,10 @@ import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { askAgent } from "../new-session/engine-prefill.ts"
+import { askAgent, engineTab, showEngine } from "../new-session/engine-prefill.ts"
 import { projectNamer } from "../rail/project-namer.ts"
 import { codeHost } from "../review/code-home.ts"
+import { commitNow } from "../review/commit-run.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
@@ -163,9 +164,15 @@ function publishPrs(probe: LandPreflight, row: TaskRow | undefined): readonly La
   return open ? [{ state: "open", number: row?.pr?.number }] : []
 }
 
+function commitInChat(model: AppModel, taskId: string): void {
+  showEngine(model, taskId, engineTab(model, taskId))
+  void commitNow(model, taskId)
+}
+
 function offerNext(model: AppModel, task: LandTarget, next: LandNext, again: () => Promise<void>): void {
   const run = () => {
     if (next.step === "again") return again()
+    if (next.step === "commit") return commitInChat(model, task.id)
     return next.step === "archive"
       ? archiveFlow(model, { id: task.id, label: task.title })
       : askAgent(model, task.id, next.step)
@@ -184,7 +191,7 @@ function offerNext(model: AppModel, task: LandTarget, next: LandNext, again: () 
 function landedToast(model: AppModel, task: LandTarget, branch: string, probe: LandPreflight, res: LandReply): void {
   const done = landedText(landText, res, branch)
   if (res.worktree && !res.worktree.removed) {
-    const commit = { label: t("files.stripCommit"), run: () => void askAgent(model, task.id, "commit") }
+    const commit = { label: t("files.stripCommit"), run: () => commitInChat(model, task.id) }
     const text = `${done}\n${keptText(probe, res.worktree.reason)}`
     toast(text, "info", probe.keeps?.why === "uncommitted" ? { ...commit, taskId: task.id } : undefined)
     return

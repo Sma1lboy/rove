@@ -1,7 +1,6 @@
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 
-export const PAGE = 4
-export const LIMIT = 12
+export const PEERS = 8
 
 function available(row: TaskRow) {
   return !row.noProject && !row.noWorktree && !row.archived && !row.deleting && !row.machine?.stale
@@ -34,34 +33,31 @@ export function revision(rows: readonly TaskRow[]) {
   return JSON.stringify(rows.map((r) => [r.id, checkout(r), r.branch, r.baseRef, r.changes]))
 }
 
-export type Match = { id: string; here: DiffFileRow; there: DiffFileRow }
+const hasWork = ({ changes }: TaskRow) =>
+  !changes || !("added" in changes) || changes.added + changes.deleted > 0 || (changes.ahead ?? 1) > 0
 
-export async function compareFiles(
+export const worthAsking = (rows: readonly TaskRow[]) => rows.filter(hasWork).slice(0, PEERS)
+
+export interface Other {
+  readonly id: string
+  readonly there: DiffFileRow
+}
+
+export async function othersChanging(
   files: readonly DiffFileRow[],
   path: string,
   ids: readonly string[],
   read: (id: string) => Promise<readonly DiffFileRow[]>,
   signal: AbortSignal,
-) {
-  const mine = new Map<string, DiffFileRow>()
-  for (const file of files) if (path === "." || file.path === path) mine.set(file.path, file)
-  const matches: Match[] = []
-  let count = 0
-  let failed = 0
-  for (const id of ids.slice(0, PAGE)) {
+): Promise<ReadonlyMap<string, readonly Other[]>> {
+  const mine = new Set(files.flatMap((file) => (path === "." || file.path === path ? [file.path] : [])))
+  const found = new Map<string, Other[]>()
+  for (const id of ids) {
     if (signal.aborted || !mine.size) break
-    try {
-      const rows = await read(id)
-      if (signal.aborted) break
-      for (const there of rows) {
-        const here = mine.get(there.path)
-        if (!here) continue
-        count++
-        if (matches.length < LIMIT) matches.push({ id, here, there })
-      }
-    } catch {
-      failed++
-    }
+    const rows = await read(id).catch(() => [])
+    if (signal.aborted) break
+    for (const there of rows)
+      if (mine.has(there.path)) found.set(there.path, [...(found.get(there.path) ?? []), { id, there }])
   }
-  return { matches, count, failed }
+  return found
 }

@@ -17,7 +17,7 @@ import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
 import { dragLayout, slideLayout } from "../ui.ts"
 import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "../ui/shell/panel.ts"
-import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
+import { ColumnDivider, PanelColumn } from "./panel-column.tsx"
 import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelDrag, panelExpanded } from "./panel-layout.ts"
 import {
   type Column,
@@ -193,8 +193,7 @@ function TaskPanel({
           aria-hidden={hidden || undefined}
           style={hidden ? undefined : { gridColumn: 2 * kinds.indexOf(col.kind) + 1 }}
         >
-          {!hidden && <ColumnHead taskId={task.id} column={col} narrow={narrow} />}
-          <ColumnView
+          <PanelColumn
             model={model}
             task={task}
             column={col}

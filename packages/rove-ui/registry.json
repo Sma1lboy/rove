@@ -1250,7 +1250,7 @@
       "title": "Phone pieces",
       "description": "What a phone screen is built from: frosted glass buttons that sit over content, a top bar with back or close, a large title, grouped cards of rows, list rows, a fact row that can open something, a bottom row of big actions, and a group heading that folds.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/dots"],
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/dots", "@rove/motion"],
       "files": [
         {
           "path": "src/phone.tsx",

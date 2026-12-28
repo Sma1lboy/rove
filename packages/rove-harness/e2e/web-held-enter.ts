@@ -297,7 +297,7 @@ async function folder({ page, check }: Scene): Promise<void> {
 async function base(scene: Scene): Promise<void> {
   const { page, check } = scene
   await go(scene, "Fix flaky refund webhook test", "Diff")
-  const scope = page.locator("button[aria-haspopup=menu]").filter({ hasText: "→" }).filter({ visible: true }).first()
+  const scope = page.locator("section[data-kind='diff'] button[aria-haspopup=menu]").filter({ visible: true }).first()
   await scope.click()
   await replies(page, "hold")
   await page.getByText(/^Compare against/).click()

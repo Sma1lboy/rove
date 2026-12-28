@@ -15,9 +15,10 @@ function dirty(task: TaskRow): boolean {
   return ownsWorktree(task) && changedFiles(task) > 0
 }
 
-function ahead(task: TaskRow): boolean {
-  return !!task.changes && "added" in task.changes && (task.changes.ahead ?? 0) > 0
-}
+export const commitsAhead = (task: TaskRow): number =>
+  task.changes && "added" in task.changes ? (task.changes.ahead ?? 0) : 0
+
+const ahead = (task: TaskRow): boolean => commitsAhead(task) > 0
 
 export function headDiffers(task: TaskRow): boolean {
   const head = task.changes && "added" in task.changes ? task.changes.head : undefined
