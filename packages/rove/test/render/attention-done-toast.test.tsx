@@ -127,6 +127,29 @@ test("a session that stops on a question for the owner asks for you instead of r
   expect(calls).toEqual([expect.objectContaining({ kind: "needs_input", taskId: "task-1" })])
 })
 
+test("an answer still waiting to reach the agent does not ask for you again", async () => {
+  const { notif, calls } = notifSpy()
+  const asks: AttentionInboxItem[] = [
+    {
+      taskId: "task-1",
+      tabId: null,
+      state: "decision_needed",
+      unread: false,
+      at: 2,
+      detail: { gate: { id: "g-1", question: "Ship it?", options: [], undelivered: true } },
+    },
+  ]
+  await renderComponent(
+    <AttentionScaleProbe tasks={[task("task-1")]} notif={notif} asks={asks} next={{ state: "idle", at: 1 }} />,
+    { width: 80, height: 24 },
+  )
+  await act(async () => {
+    pushEdge()
+  })
+  await act(async () => {})
+  expect(calls).toHaveLength(0)
+})
+
 test("a session archived or being deleted raises no alert when its engine stops", async () => {
   const shelved: Task[] = [
     { ...task("task-1"), archived: true },

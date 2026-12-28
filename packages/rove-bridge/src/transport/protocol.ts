@@ -259,6 +259,7 @@ export interface AttentionRow {
   readonly deliveryId?: string
   readonly automationId?: string
   readonly gateId?: string
+  readonly owed?: boolean
   readonly interrupted?: {
     readonly reason: "engine_exit" | "restart"
     readonly startedAt: number

@@ -158,6 +158,19 @@ describe("attention rows", () => {
     expect(rows[0]).toMatchObject({ gateId: "g-1" })
     expect(rows[1]).not.toHaveProperty("gateId")
   })
+
+  test("a gate whose answer has not reached the agent is marked owed, an open one is not", () => {
+    const row = (id: string, undelivered?: boolean) => ({
+      taskId: "T1",
+      tabId: null,
+      state: "decision_needed",
+      unread: false,
+      at: 1,
+      detail: { gate: { id, ...(undelivered ? { undelivered } : {}) } },
+    })
+    const rows = attentionRows([row("g-1", true), row("g-2")] as never, [])
+    expect(rows.map((r) => r.owed)).toEqual([true, undefined])
+  })
 })
 
 describe("legacy dismiss guard", () => {

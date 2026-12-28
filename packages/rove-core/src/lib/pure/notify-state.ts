@@ -139,6 +139,7 @@ export interface AskingEpisode {
   readonly later?: boolean
   readonly episodeKey?: string
   readonly gateId?: string
+  readonly owed?: boolean
 }
 
 export interface TaskAlert {
@@ -161,7 +162,7 @@ export function farSessions(
 }
 
 export function askingEpisodes<T extends AskingEpisode>(items: readonly T[]): T[] {
-  return items.filter((item) => item.taskId !== null && !item.later && ASKING_STATES.has(item.state))
+  return items.filter((item) => item.taskId !== null && !item.later && !item.owed && ASKING_STATES.has(item.state))
 }
 
 export function silentAlert(alert: Pick<TaskAlert, "ask">, dispatched: boolean): boolean {
