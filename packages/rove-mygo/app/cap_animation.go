@@ -23,8 +23,10 @@ var animation = capability{
 	ops: map[string]func(*node, []any){
 		"o":  func(n *node, o []any) { n.fade(f(o[2])) },
 		"lo": func(n *node, o []any) { n.loop(o[2].([]any), o[3].([]any), f(o[4])) },
+		"an": func(n *node, o []any) { n.animate(o[2].([]any)) },
 	},
-	frame: layerFrame,
+	frame: func() { layerFrame(); motionFrame() },
+	drop:  dropPlayer,
 }
 
 type floating struct {

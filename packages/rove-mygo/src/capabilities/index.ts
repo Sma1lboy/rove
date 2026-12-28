@@ -1,3 +1,4 @@
+import * as animationCss from "./animation-css.ts"
 import * as animation from "./animation.ts"
 import * as attachments from "./attachments.ts"
 import * as clipboard from "./clipboard.ts"
@@ -21,6 +22,7 @@ const capabilities = [
   clipboard,
   attachments,
   animation,
+  animationCss,
   terminal,
 ]
 
