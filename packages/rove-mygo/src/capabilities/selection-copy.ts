@@ -2,7 +2,7 @@ import { document } from "../dom/document.ts"
 import { hooks } from "../dom/hooks.ts"
 import type { Range } from "../dom/selection.ts"
 
-const PRE = /^pre/
+const PRE = /^(pre|break-spaces)/
 const KEPT = /^(p|h[1-6]|ul|ol|li|pre|code|blockquote|table|tbody|thead|tr|td|th|strong|b|em|i|del|s|a|br)$/
 
 const style = (el: any) => hooks.computed(el)
