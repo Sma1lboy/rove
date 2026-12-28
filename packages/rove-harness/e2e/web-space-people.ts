@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises"
 import { hostname } from "node:os"
 import type { BrowserContext, Page } from "@playwright/test"
 import { CARDS, COLUMNS, type Card, boardPage } from "./spaces/board.ts"
-import { type Look, type Person, arrivedWith, byOf, columnOf, columnsOf, context, drag, keepWhatArrives, linkRow, noteOf, onTopOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
+import { type Look, type Person, arrivedWith, byOf, columnOf, columnsOf, context, drag, keepWhatArrives, linkRow, noteOf, onTopOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, stopLink, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { type Home, api } from "./tour/seed.ts"
 
@@ -165,7 +165,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await check(`${name}: nothing sent to a guest names the owner's computer or device`, told.every(({ messages, found }) => messages > 0 && found.length === 0), told)
 
   await openShare(owner)
-  await linkRow(owner, "operate").getByRole("button", { name: say("guest.stop"), exact: true }).click()
+  await stopLink(owner, "operate")
   const began = Date.now()
   const ended = await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), ENDS_WITHIN_MS)
   await check(`${name}: stopping the link shuts the guest out at once (${Date.now() - began} ms)`, ended && !(await guest.page.locator("iframe[data-space-seen]").count()))
