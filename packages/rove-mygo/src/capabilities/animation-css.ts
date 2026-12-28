@@ -293,8 +293,7 @@ export function install() {
     for (const el of running.keys()) if (hidden(el)) asked.add(el)
     for (const el of parked) if (!el.isConnected || !hidden(el)) asked.add(el)
     for (const el of asked) {
-      if (el.C) update(el)
-      else parked.delete(el)
+      update(el)
       send(el)
     }
     asked.clear()

@@ -43,8 +43,8 @@ hooks.gone = (c: any) => {
 const gone: any[] = []
 
 function sweep(c: any) {
-  if (c.nodeType !== 1) return
-  for (const b of [c.bx, c.inner, c.pb?.bx, c.pa?.bx, ...(c.anon ?? [])]) if (b) drop(b)
+  if (c.nodeType !== 1 && !c.pseudo) return
+  for (const b of [c.bx, c.inner, ...(c.anon ?? [])]) if (b) drop(b)
   c.bx = c.inner = c.anon = c.C = undefined
   needs.delete(c)
   sizes.delete(c)
@@ -53,6 +53,8 @@ function sweep(c: any) {
     dirty.add(c.floats)
     c.floats = undefined
   }
+  for (const pseudo of [c.pb, c.pa]) if (pseudo) sweep(pseudo)
+  c.pb = c.pa = undefined
   for (let k = c.first; k; k = k.next) sweep(k)
 }
 
