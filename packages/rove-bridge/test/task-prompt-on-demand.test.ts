@@ -75,3 +75,23 @@ test("continuing a chat and reading its model can still find the session by its 
   expect(reads(calls)).toBe(0)
   expect(await Promise.all(origins.map((o) => o?.loadPrompt?.()))).toEqual([full.prompt, full.prompt])
 })
+
+test("a session that never got an answer hands over the message it was started with", async () => {
+  const handoff = (plan: object, tail?: string[]) => {
+    const fake = fakeApi({ "task.get": { task: full }, "read-output": { terminal: { tail: tail ?? [] } } })
+    const deps = { readTab: () => undefined, planHandoff: async () => plan } as unknown as TerminalOpDeps
+    const bridge = { ...fake.api, localTask: () => lean }
+    return terminalOps(deps)["tab.handoff"]?.run({ taskId: T, tabId: "tab-1" }, { api: bridge })
+  }
+  const first = { kind: "first-message", prompt: full.prompt }
+  expect(await handoff({ kind: "no-transcript", engine: "Codex", unmatched: true })).toEqual(first)
+  expect(await handoff({ kind: "no-transcript", engine: "Codex" })).toEqual(first)
+  const signedOut = [
+    "Error: Not logged in. Run `codex login`",
+    "",
+    "  ⚠ Engine exited (code 1). The lines above say why",
+    "% ",
+  ]
+  expect(await handoff({ kind: "no-session" }, signedOut)).toEqual(first)
+  expect(await handoff({ kind: "no-session" }, ["tests passed"])).toMatchObject({ kind: "handoff" })
+})

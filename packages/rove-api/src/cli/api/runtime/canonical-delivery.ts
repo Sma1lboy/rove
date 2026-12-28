@@ -10,7 +10,7 @@ import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-workt
 import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { isHostedTaskKey } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import { startFailureHint, startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
 import {
@@ -117,7 +117,9 @@ function assertRan(target: PromptTarget, result: DeliveredPrompt): void {
   throw sessionFailed(
     target.id,
     result.failure ? startFailureText(result.failure) : `failed to start hosted engine session for ${target.id}`,
-    "the session was created but no engine ran in it — fix the task's launch command (`api update --command`), then retry the send",
+    result.failure
+      ? startFailureHint(result.failure)
+      : "the session was created but no engine ran in it — fix the task's launch command (`api update --command`), then retry the send",
     {
       session: result.session,
       engineReady: result.engineReady,

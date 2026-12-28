@@ -181,8 +181,19 @@ async function awaitFreshLaunchOutcome(
       launchedAt,
       initMarkerPath: launch.initMarkerPath,
       initTimeoutMs: launch.initTimeoutMs,
+      snapshot,
     })
-    return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
+    const { failure } = outcome
+      ? {}
+      : await hostedStartFailure(rpc, launch.key, target.vendor ?? DEFAULT_TASK_VENDOR, launchedAt)
+    return {
+      session: launch.key,
+      pane: launch.key,
+      started,
+      ...outcomeFields(outcome),
+      ...(failure ? { failure, reason: startFailureText(failure) } : {}),
+      ...disclose,
+    }
   }
   if (open.created === false && open.respawned !== true) {
     const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, {

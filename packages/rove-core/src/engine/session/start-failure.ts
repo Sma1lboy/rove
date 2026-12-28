@@ -94,3 +94,23 @@ export function startFailureText({ cause, engine, output }: EngineStartFailure):
       return `${engine} exited as it started${last ? `: ${last}` : ""}`
   }
 }
+
+export function startFailureHint({ cause, engine, fix }: EngineStartFailure): string {
+  const run = fix ? ` with \`${fix}\`` : ""
+  switch (cause) {
+    case "notInstalled":
+      return `install ${engine}${run}, then retry`
+    case "signIn":
+      return `sign in to ${engine}${run}, then retry`
+    case "outdated":
+      return `update ${engine}${run}, then retry`
+    case "usageLimit":
+      return "wait for the limit to reset and retry, or run the prompt in another engine (`add --no-worktree --command <engine>`)"
+    case "stopped":
+      return "nothing is wrong with the engine; retry"
+    case "badCommand":
+      return "fix the task's launch command (`api update --command`), then retry"
+    case "unknown":
+      return "the engine's last lines say why; if its launch command is wrong, fix it with `api update --command`, then retry"
+  }
+}

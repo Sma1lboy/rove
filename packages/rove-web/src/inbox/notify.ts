@@ -16,11 +16,12 @@ import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
+import { showsFailureOf } from "../new-session/opening-session.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { lateFile } from "../relay/relay-transport.ts"
 import { pushState, showTaskNotice } from "../relay/web-push.ts"
 import { prefsStore } from "../settings/prefs.ts"
-import { type ToastTone, dismissGoneTaskToasts, dismissTaskToasts, toast } from "../ui.ts"
+import { type ToastTone, dismissGoneTaskToasts, dismissTaskToasts, newSession, toast } from "../ui.ts"
 import { attended, onAttended } from "./attended.ts"
 import { inboxBadge } from "./inbox.ts"
 
@@ -64,11 +65,12 @@ function noticeTitle(name: string, tabs: readonly TabRow[] | undefined, tabId: s
   return `${name} · ${tabLabel(source)}`
 }
 
-function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, state: string, tabId?: string) {
+export function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, state: string, tabId?: string) {
   const key = task.id
   const selected = model.selection.get()
   const otherTab = tabId && selected.taskId === key && selected.tabId && selected.tabId !== tabId
   if (model.isOpen(key) && !otherTab) return
+  if (newSession.get() && showsFailureOf(key)) return
   dismissTaskToasts(key, tabId, true)
   toast(`${noticeTitle(task.label, model.tabs.get()[key], tabId)} · ${state}`, TONE[kind], {
     label: t("workspace.openTask"),

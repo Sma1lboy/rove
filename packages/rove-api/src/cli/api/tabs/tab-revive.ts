@@ -17,7 +17,7 @@ import { awaitEngineProcess, hostedStartFailure } from "@sma1lboy/rove-core/engi
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session/session-identity.ts"
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import { startFailureHint, startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { realPathOrSelf } from "@sma1lboy/rove-core/lib/node/real-path.ts"
 import {
   type GatewayEndpointEnv,
@@ -280,7 +280,7 @@ export async function reviveTab(
         throw sessionFailed(
           target.id,
           failure ? startFailureText(failure) : `the engine did not start in tab ${tabId}`,
-          "check the engine's launch command",
+          failure ? startFailureHint(failure) : "check the engine's launch command",
           failure ? { tabId, failure } : { tabId },
         )
       }
