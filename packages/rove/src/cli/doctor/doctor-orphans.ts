@@ -1,8 +1,27 @@
 import { appendFileSync, readFileSync } from "node:fs"
+import { homeDir } from "@sma1lboy/rove-core/env.ts"
+import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { formatDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 const PTY_MARKER = "ROVE_TERMINAL_PTY=1"
+const HOME_VARS = ["ROVE_TERMINAL_PTY_HOME", "ROVE_HOME_DIR", "HOME"]
+
+type EnvLookup = (name: string) => string | undefined
+
+function environLookup(environ: string): EnvLookup {
+  const vars = environ.split("\0")
+  return (name) => vars.find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1)
+}
+
+function psEnvLookup(line: string): EnvLookup {
+  return (name) =>
+    [...line.matchAll(new RegExp(`\\s${name}=(.*?)(?=\\s[A-Za-z_][A-Za-z0-9_]*=|\\s*$)`, "g"))].at(-1)?.[1]
+}
+
+function fromAnotherHome(lookup: EnvLookup): boolean {
+  return isForeignDaemonHome(HOME_VARS.map(lookup).find(Boolean), homeDir())
+}
 
 export interface PsRow {
   readonly pid: number
@@ -81,7 +100,8 @@ export async function markedPids(pids: readonly number[], deps: OrphanProbeDeps 
     let refused: string | null = null
     for (const pid of pids) {
       try {
-        if (readEnviron(pid).split("\0").includes(PTY_MARKER)) marked.add(pid)
+        const environ = readEnviron(pid)
+        if (environ.split("\0").includes(PTY_MARKER) && !fromAnotherHome(environLookup(environ))) marked.add(pid)
       } catch (err) {
         const code = (err as NodeJS.ErrnoException).code
         if (code !== "ENOENT" && code !== "ESRCH") refused ??= `/proc/${pid}/environ: ${code ?? "unreadable"}`
@@ -94,7 +114,7 @@ export async function markedPids(pids: readonly number[], deps: OrphanProbeDeps 
   const marker = new RegExp(`(^|\\s)${PTY_MARKER}(\\s|$)`)
   for (const line of result.stdout.split("\n")) {
     const pid = Number.parseInt(line.trim().split(/\s+/)[0] ?? "", 10)
-    if (Number.isFinite(pid) && marker.test(line)) marked.add(pid)
+    if (Number.isFinite(pid) && marker.test(line) && !fromAnotherHome(psEnvLookup(line))) marked.add(pid)
   }
   return { marked, failed: null }
 }

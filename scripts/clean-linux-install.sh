@@ -30,6 +30,22 @@ for cc in cc gcc g++ c++ make; do
   fi
 done
 
+echo "--- scripts/install.sh, then rove in a new terminal of each shell"
+apt-get install -y -qq --no-install-recommends zsh fish >/dev/null
+fresh=$(mktemp -d)
+clean() { env -i HOME="$fresh" PATH=/usr/bin:/bin TERM=dumb "$@"; }
+for shell in bash zsh fish; do
+  for run in first second; do
+    clean SHELL="/usr/bin/$shell" sh "$(dirname "$0")/install.sh" | tee /tmp/install.out
+  done
+  clean "$shell" -ic 'rove -v'
+  clean "$shell" -lc 'rove -v' || [ "$shell" = zsh ]
+  clean "$shell" -c "$(tail -n 1 /tmp/install.out); rove -v"
+done
+for rc in .bashrc .bash_profile .zshrc .config/fish/config.fish; do
+  [ "$(grep -c '^# rove$' "$fresh/$rc" || true)" -le 1 ] || { echo "::error::$rc has the PATH line twice"; exit 1; }
+done
+
 curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz" |
   tar -xJ --strip-components=1 -C /usr/local
 curl -fsSL https://bun.sh/install | bash >/dev/null

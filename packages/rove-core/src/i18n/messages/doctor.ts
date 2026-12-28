@@ -1,4 +1,10 @@
 export const en = {
+  notStarted: {
+    daemon: "not started yet; Rove starts it when you run it",
+    ptyHost: "not started yet; the first session starts it",
+    skill: "Rove agent skill not installed yet; Rove asks about it at the first launch",
+    next: "Rove has not been started yet. Next: cd into a git repository and run `{command}`.",
+  },
   fix: {
     hint: "{count} finding(s) above have a known fix — run `{command}` to review them one by one",
     none: "fix: nothing to fix — no known remediation applies to this report",
@@ -58,6 +64,12 @@ export const en = {
 }
 
 export const zh: typeof en = {
+  notStarted: {
+    daemon: "还没启动过；运行 Rove 时会自动启动",
+    ptyHost: "还没启动过；开第一个会话时会自动启动",
+    skill: "还没安装 Rove agent skill；第一次启动 Rove 时会询问",
+    next: "Rove 还没启动过。下一步：cd 到一个 git 仓库，运行 `{command}`。",
+  },
   fix: {
     hint: "上面有 {count} 项发现存在已知修法 — 运行 `{command}` 逐条查看",
     none: "fix: 无可修项 — 本次报告没有匹配到已知修法",

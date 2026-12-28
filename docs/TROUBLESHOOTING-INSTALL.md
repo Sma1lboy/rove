@@ -2,6 +2,18 @@
 
 Fixes for missing or outdated Bun runtimes and startup rendering issues.
 
+## `rove: command not found` right after installing
+
+The `curl` installer writes Rove's directory to your shell's config, which only new terminals read. Open a new one, or run the line the installer printed last:
+
+```bash
+export PATH="$HOME/.bun/bin:$PATH"
+```
+
+In fish, that line is `set -gx PATH "$HOME/.bun/bin" $PATH`.
+
+If new terminals do not find it either, the installer could not write that file and named it: add the line there yourself.
+
 ## `rove` exits with "no Bun was found" (or `env: bun: No such file or directory`)
 
 Rove runs on [Bun](https://bun.sh) ≥ 1.3.11. First launch offers to install Bun unless running without a TTY, in CI (`CI=true`), or with `ROVE_NO_BUN_BOOTSTRAP=1`.
