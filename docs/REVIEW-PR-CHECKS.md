@@ -7,12 +7,11 @@ Once the session's branch has an open pull request, **Files** shows a **Checks**
 - **Log** beside a failed check shows its log.
 - **Refresh** re-reads the status now.
 
-The buttons above the file list, which **Diff** also shows when Files is closed, are the next steps for the branch. On a phone they are at the bottom of the screen: the first one is the large button, and the rest are beside it or behind **⋯**.
+The buttons above the file list, which **Diff** also shows when Files is closed, are the next steps for the branch. On a phone they are at the bottom of the screen: the first one is the large button, and the rest are beside it or behind **⋯**. To open a pull request, ask the agent in the chat.
 
 | Button | Shown when | What it does |
 |---|---|---|
 | **Commit** | There are uncommitted changes | Writes a prompt in the agent's input. You press Enter |
-| **Create PR** | GitHub was asked and there is no PR yet | Same |
 | **Resolve conflicts** | The PR conflicts with its base | Same |
 | **Address comments** | A reviewer requested changes | Same. The prompt includes the open threads |
 | **Fix failing checks** | Checks are failing | Sends the agent the failing checks and their logs |
@@ -25,6 +24,6 @@ When an open PR has none of these problems and still cannot merge, **Diff** in t
 
 **Merge PR** names the pull request and its target branch, and merges the way the repository merges by default. Rove reads the PR again first. If it has new commits, or a check is no longer passing, nothing is merged and the dialog says so. The button does not show for a PR without checks, or when the session's machine is stale or does not own the branch. On another online machine that owns the branch, it merges from that host with its GitHub sign-in. Rove never turns on auto-merge, and it keeps the branch.
 
-While a session without a PR has **Files** or **Diff** open, Rove asks GitHub again every 30 seconds, so a PR the agent just opened shows up. If GitHub cannot be reached, **Create PR** and **Land** still show, and the land confirmation says a PR may exist.
+While a session without a PR has **Files** or **Diff** open, Rove asks GitHub again every 30 seconds, so a PR the agent just opened shows up. If GitHub cannot be reached, **Land** still shows, and its confirmation says a PR may exist.
 
 **Fix failing checks** sends right away from every place it appears. If the agent's input already holds text you have not sent, nothing is sent and your text stays as it is. Rove can read that input for Claude Code, Codex and Antigravity sessions on this machine.

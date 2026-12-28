@@ -143,14 +143,6 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     description: "Search text in files",
   },
   {
-    id: "files.createPR",
-    scope: "global",
-    keys: [],
-    prefixKeys: ["p", "shift+p"],
-    category: "Files",
-    description: "Ask the agent to create a PR from the current task",
-  },
-  {
     id: "files.fixChecks",
     scope: "global",
     keys: [],

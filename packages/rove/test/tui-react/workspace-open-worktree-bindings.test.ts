@@ -130,8 +130,6 @@ describe("workspace open-worktree bindings", () => {
       backToPreviousTask: vi.fn(),
       openInbox: vi.fn(),
       enterMoveMode: vi.fn(),
-      createPR: vi.fn(),
-      createPRFor: vi.fn(),
       fixChecksFor: vi.fn(),
       syncBaseFor: vi.fn(),
       toggleSortMode: vi.fn(),

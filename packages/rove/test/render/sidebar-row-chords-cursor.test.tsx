@@ -73,8 +73,6 @@ function ChordHost({ spies }: { spies: Spies }) {
     backToPreviousTask: () => {},
     openInbox: () => {},
     enterMoveMode: () => {},
-    createPR: () => {},
-    createPRFor: () => {},
     fixChecksFor: () => {},
     syncBaseFor: () => {},
     toggleSortMode: () => {},

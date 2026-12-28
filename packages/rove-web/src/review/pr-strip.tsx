@@ -25,13 +25,11 @@ const PR_READ_MS = 30_000
 
 const ICON: Partial<Record<PrAction, IconName>> = {
   commit: "git-commit",
-  createPR: "git-pull-request",
   land: "git-merge",
 }
 
 const label: Record<PrAction, (task: TaskRow) => string> = {
   commit: () => t("files.stripCommit"),
-  createPR: () => t("files.stripCreate"),
   conflicts: () => t("files.stripConflicts"),
   fixCI: () => tc("tasks", "menu.fixChecks"),
   comments: () => t("files.stripComments"),
@@ -129,7 +127,7 @@ export function PrStrip({
   )
   const prRead = read.failed || (read.value !== undefined && !read.stale && !read.value.pr)
   const actions = prActions(task, prRead)
-  const reading = asks && !prRead
+  const reading = prActions(task).length > actions.length
   const waits = why && prWait(task) !== null
   if (actions.length === 0 && !reading && !waits) return null
   const run = (action: PrAction) => {

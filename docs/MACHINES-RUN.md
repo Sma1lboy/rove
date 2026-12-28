@@ -49,7 +49,7 @@ Open it like any session: terminals, **Files** and **Diff** show the other machi
 
 `land` pushes the branch and opens a pull request. A session in an existing folder there has no branch of its own, so `land` refuses.
 
-Commit, Create PR and Merge PR run there, with that machine's own `gh` login.
+Commit and Merge PR run there, with that machine's own `gh` login.
 
 ## GitHub sign-in
 
