@@ -7,7 +7,7 @@ import {
   type CIFailingChecksRead,
   buildCIPromptForWorktree,
 } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import { buildPRPrompt, severalReposNote, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
+import { severalReposNote } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import {
   expandHome,
   filterSubdirs,
@@ -44,7 +44,6 @@ const PATH_MAX = 1000
 export interface TaskOpsDeps {
   homeDir(): string
   buildCIPrompt: typeof buildCIPromptForWorktree
-  prPrompt(worktree: string): Promise<string>
   inputTyped: typeof engineInputHasText
   reorderTab(taskId: string, tabId: string, delta: -1 | 1, api: BridgeApi): Promise<boolean>
   openExternal(absPath: string): void
@@ -98,7 +97,6 @@ const realDeps: TaskOpsDeps = {
   isDir: (path) => statSync(path).isDirectory(),
   homeDir: homedir,
   buildCIPrompt: buildCIPromptForWorktree,
-  prPrompt: buildPRPrompt,
   inputTyped: engineInputHasText,
   reorderTab: reorderDaemonTab,
 }
@@ -136,7 +134,7 @@ function clearable(args: Args, name: string, check: (a: Args, n: string) => stri
 }
 
 async function codeOf(ctx: OpContext, id: string) {
-  const { task, worktree, away } = await codeWorktree<{
+  const { task, worktree } = await codeWorktree<{
     worktreePath?: string
     repo?: string
     branch?: string
@@ -146,7 +144,6 @@ async function codeOf(ctx: OpContext, id: string) {
   const { branch = "", prStatus } = task
   return {
     worktree,
-    away,
     branch,
     prNumber: prStatus?.number,
     baseRef: prStatus?.baseRef,
@@ -154,7 +151,7 @@ async function codeOf(ctx: OpContext, id: string) {
   }
 }
 
-const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments", "behind"] as const
+const PR_PROMPT_KINDS = ["commit", "conflicts", "landConflicts", "comments", "behind"] as const
 
 function conflictsPrompt(pr: string, base: string): string {
   return `${pr} has merge conflicts with ${base}. Fetch, merge ${base} into this branch, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge and push.`
@@ -258,14 +255,11 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   return { outcome: "sent" }
 }
 
-async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
+async function runTaskPrompt(a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, away, branch, prNumber, baseRef, repos } = await codeOf(ctx, id)
+  const { prNumber, baseRef, repos } = await codeOf(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
-  if (kind === "createPR") {
-    return { outcome: "ok", prompt: (away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree)) + repos }
-  }
   if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT + repos }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
   if (kind === "behind") return { outcome: "ok", prompt: behindPrompt(pr, baseRef || "its base branch") }
@@ -420,8 +414,8 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps:
-        "buildPRPrompt | rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments, behind); returns the prompt, sends nothing",
-      run: (a, ctx) => runTaskPrompt(deps, a, ctx),
+        "rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments, behind); returns the prompt, sends nothing",
+      run: (a, ctx) => runTaskPrompt(a, ctx),
     },
     "task.openEditor": {
       kind: "write",

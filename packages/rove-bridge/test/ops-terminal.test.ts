@@ -290,6 +290,14 @@ describe("tab.requestPR", () => {
     expect(calls.map((c) => c.name)).toEqual(["get-task", "send"])
     expect(calls[1]?.argv).toEqual([`--task-id=${TASK}`, "--plain", "--prompt=PR from /wt", "--tab=tab-2"])
   })
+
+  test("on another machine it names that session's branch, not what git says at that path here", async () => {
+    const { api, calls } = fakeApi({ "get-task": { task: { id: TASK, worktreePath: "/wt", branch: "feat" } } })
+    await terminalOps(deps())["tab.requestPR"]?.run({ taskId: TASK }, { api: { ...api, machineOf: () => "mac" } })
+    const prompt = calls.at(-1)?.argv?.find((arg) => arg.startsWith("--prompt=")) ?? ""
+    expect(prompt).toContain("The current branch is feat.")
+    for (const wrong of ["--base", "{{", "/wt"]) expect(prompt).not.toContain(wrong)
+  })
 })
 
 describe("tab.send", () => {

@@ -13,7 +13,6 @@ isolateTaskOpDeps()
 const deps = (over: Partial<TaskOpsDeps> = {}): TaskOpsDeps => ({
   homeDir: () => "/home/me",
   buildCIPrompt: async (wt, s) => `fix ${s.branch} in ${wt}: ${s.checks.map((c) => c.jobName).join(",")}`,
-  prPrompt: async (wt) => `open a PR from ${wt}`,
   inputTyped: async () => false,
   reorderTab: async () => true,
   openExternal: () => {},
@@ -76,17 +75,14 @@ describe("task.prompt", () => {
 
   test("returns each kind's text and never sends it", async () => {
     const info = task({ number: 7, baseRef: "develop" })
-    const [create, conflicts, comments] = await Promise.all(
-      (["createPR", "conflicts", "comments"] as const).map((kind) =>
-        run("task.prompt", { taskId: T, kind }, { "get-task": info }),
-      ),
+    const [conflicts, comments] = await Promise.all(
+      (["conflicts", "comments"] as const).map((kind) => run("task.prompt", { taskId: T, kind }, { "get-task": info })),
     )
     const prompt = (r: { result: unknown } | undefined) => (r?.result as { prompt: string }).prompt
-    expect(prompt(create)).toBe("open a PR from /wt")
     expect(prompt(conflicts)).toContain("PR #7 has merge conflicts with develop")
     expect(prompt(comments)).toContain("PR #7 has review feedback")
-    expect([create, conflicts, comments].map(prompt).some((p) => p.includes("\n"))).toBe(false)
-    expect([create, conflicts, comments].some((r) => sent(r?.calls ?? []))).toBe(false)
+    expect([conflicts, comments].map(prompt).some((p) => p.includes("\n"))).toBe(false)
+    expect([conflicts, comments].some((r) => sent(r?.calls ?? []))).toBe(false)
   })
 
   test("commit needs no PR, asks for commits and says not to push", async () => {
@@ -98,14 +94,12 @@ describe("task.prompt", () => {
     expect(sent(calls)).toBe(false)
   })
 
-  test("commit and Create PR name every repository of a session that has several", async () => {
+  test("commit names every repository of a session that has several", async () => {
     const extraRepos = [{ name: "api", repo: "/r/api", branch: "feat-2", worktreePath: "/wt-api" }]
     const info = { task: { ...task({}).task, repo: "/r/web", extraRepos } }
-    for (const kind of ["commit", "createPR"]) {
-      const { result } = await run("task.prompt", { taskId: T, kind }, { "get-task": info })
-      const { prompt } = result as { prompt: string }
-      expect(prompt).toContain("web at /wt (branch feat); api at /wt-api (branch feat-2)")
-    }
+    const { result } = await run("task.prompt", { taskId: T, kind: "commit" }, { "get-task": info })
+    const { prompt } = result as { prompt: string }
+    expect(prompt).toContain("web at /wt (branch feat); api at /wt-api (branch feat-2)")
   })
 
   test("a PR without a known base still names a base to merge", async () => {
@@ -471,17 +465,6 @@ describe("file.reveal / file.openTerminal", () => {
   test("a path that could end the typed line is refused", async () => {
     await expect(run("file.openTerminal", { taskId: T, path: "a\nrm -rf x/b" }, reply)).rejects.toThrow()
   })
-})
-
-test("Create PR for a session on another machine names its own branch, not what git says at that path here", async () => {
-  const { api } = fakeApi({ "get-task": { task: { worktreePath: "/wt", branch: "feat", baseRef: "origin/main" } } })
-  const spec = taskOps(deps())["task.prompt"]
-  const reply = await spec?.run({ taskId: T, kind: "createPR" }, { api: { ...api, machineOf: () => "mac" } })
-  const { prompt } = reply as { prompt: string }
-  expect(prompt).toContain("The current branch is feat.")
-  expect(prompt).not.toContain("--base")
-  expect(prompt).not.toContain("{{")
-  expect(prompt).not.toContain("/wt")
 })
 
 test("a file of a session on another machine opens a terminal there, and is never looked up on this disk", async () => {

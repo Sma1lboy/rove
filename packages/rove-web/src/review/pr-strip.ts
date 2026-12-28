@@ -2,16 +2,7 @@ import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { codeAway, hasNoRepo, ownsCode } from "./code-home.ts"
 
-export type PrAction =
-  | "commit"
-  | "createPR"
-  | "conflicts"
-  | "fixCI"
-  | "comments"
-  | "behind"
-  | "land"
-  | "merge"
-  | "archive"
+export type PrAction = "commit" | "conflicts" | "fixCI" | "comments" | "behind" | "land" | "merge" | "archive"
 
 const ownsWorktree = (task: TaskRow): boolean => ownsCode(task) && !task.noWorktree && !codeAway(task) && !task.archived
 
@@ -55,8 +46,7 @@ function canMerge(task: TaskRow, pr: TaskRowPr): boolean {
 function prStateActions(task: TaskRow, prRead: boolean): readonly PrAction[] {
   const pr = task.pr
   if (!pr) {
-    if (!asksForPr(task) || !prRead) return []
-    return ahead(task) ? ["createPR", "land"] : ["createPR"]
+    return asksForPr(task) && prRead && ahead(task) ? ["land"] : []
   }
   if (pr.lifecycle === "merged") return task.archived ? [] : ["archive"]
   if (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge") return []

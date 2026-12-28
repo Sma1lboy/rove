@@ -14,7 +14,6 @@ export const en = {
     changedCount: "{count} files",
     changedOne: "1 file",
     noChanges: "No changes",
-    stripCreate: "Create PR",
     stripConflicts: "Resolve conflicts",
     stripComments: "Address comments",
     stripBehind: "Update branch",
@@ -68,7 +67,6 @@ export const en = {
       reviewRequired: "Review required",
     },
     stripCommit: "Commit",
-    prRequested: "Asked the agent to create the PR",
     remoteNoExternal: "This file is on {host}; open it there",
     mentionNoEngine: "No agent running in this session — nothing to mention into.",
     menu: {
@@ -245,7 +243,6 @@ export const zh: typeof en = {
     changedCount: "{count} 个文件",
     changedOne: "1 个文件",
     noChanges: "没有改动",
-    stripCreate: "创建 PR",
     stripConflicts: "解决冲突",
     stripComments: "处理评论",
     stripBehind: "更新分支",
@@ -299,7 +296,6 @@ export const zh: typeof en = {
       reviewRequired: "需要评审",
     },
     stripCommit: "提交",
-    prRequested: "已让代理去创建 PR",
     remoteNoExternal: "这个文件在 {host} 上，请到那台机器上打开",
     mentionNoEngine: "这个会话里没有在运行的 agent——没有地方可以提及。",
     menu: {

@@ -128,14 +128,12 @@ test("with another computer's session selected, nothing is typed into the sessio
       handles?.onMention("a.ts")
       handles?.onOpenDiff("a.ts")
       handles?.onOpenFile("a.ts")
-      handles?.onCreatePR()
-      handles?.onCreatePRFor("far")
       handles?.onFixChecks("far")
       handles?.onResolveConflicts("far")
       await Bun.sleep(20)
     })
     expect(typed).toEqual([])
-    expect(said).toEqual(Array(7).fill(t("tasks.machine.onlyThere", { host: "studio" })))
+    expect(said).toEqual(Array(5).fill(t("tasks.machine.onlyThere", { host: "studio" })))
   } finally {
     setMachineHub(null)
   }

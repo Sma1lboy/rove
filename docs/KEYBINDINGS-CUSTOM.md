@@ -16,7 +16,7 @@ prefix:
 bindings:
   chat.tab.new: ctrl+t
   sidebar.select: [enter]
-  files.createPR: null   # null or [] unbinds
+  files.syncBase: null   # null or [] unbinds
 
 darwin:                  # replaces the same id's `bindings:` entry on this platform
   bindings:

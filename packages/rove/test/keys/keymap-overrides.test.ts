@@ -66,7 +66,7 @@ describe("extractKeybindingOverrides", () => {
         bindings: {
           "chat.fork.new": "ctrl+g",
           "sidebar.select": ["enter", "space"],
-          "files.createPR": null,
+          "files.syncBase": null,
         },
       },
       "darwin",
@@ -74,7 +74,7 @@ describe("extractKeybindingOverrides", () => {
     expect(warnings).toEqual([])
     expect(entries).toContainEqual({ id: "chat.fork.new", keys: ["ctrl+g"] })
     expect(entries).toContainEqual({ id: "sidebar.select", keys: ["enter", "space"] })
-    expect(entries).toContainEqual({ id: "files.createPR", keys: [] })
+    expect(entries).toContainEqual({ id: "files.syncBase", keys: [] })
   })
 
   test("platform overlay replaces the base entry wholesale", () => {
@@ -127,7 +127,7 @@ describe("applyKeymapOverrides", () => {
       { id: "sidebar.goto", scope: "sidebar", keys: ["g", "shift+g"] },
       { id: "fixed.example", scope: "workspace", keys: ["j", "k"] },
       { id: "chat.send", scope: "workspace", keys: [] },
-      { id: "files.createPR", scope: "files", keys: ["p"], hint: { keys: "p" } },
+      { id: "files.syncBase", scope: "files", keys: ["u"], hint: { keys: "u" } },
     ]
   }
 
@@ -142,9 +142,9 @@ describe("applyKeymapOverrides", () => {
 
   test("unbind ([]) clears keys AND drops the hint so legends stop advertising it", () => {
     const keymap = makeKeymap()
-    const { applied } = applyKeymapOverrides(keymap, [{ id: "files.createPR", keys: [] }])
+    const { applied } = applyKeymapOverrides(keymap, [{ id: "files.syncBase", keys: [] }])
     expect(applied[0]?.keys).toEqual([])
-    const row = keymap.find((b) => b.id === "files.createPR")
+    const row = keymap.find((b) => b.id === "files.syncBase")
     expect(row?.keys).toEqual([])
     expect(row?.hint).toBeUndefined()
   })

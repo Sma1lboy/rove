@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import { codeHome, linkedCheckouts, withCodeThere } from "../src/feeds/far/code.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
 import { prChecksOps } from "../src/ops/git/pr-checks.ts"
-import { taskOps } from "../src/ops/tasks/taskops.ts"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
 import { createRoveOps } from "../src/rove-ops.ts"
 
@@ -67,12 +66,8 @@ test("a push whose other repositories that computer could not name reaches the p
   expect(published).toMatchObject({ prUrl: URL, othersUnread: true })
 })
 
-test("Create PR, renaming the branch and the list of checks read the branch over there", async () => {
+test("renaming the branch and the list of checks reach the branch over there", async () => {
   const { api, there } = linked()
-  const { prompt } = (await taskOps()["task.prompt"]?.run({ taskId: "link", kind: "createPR" }, { api })) as {
-    prompt: string
-  }
-  expect(prompt).toContain("The current branch is feat.")
   await TASK_OPS["task.setBranch"]?.run({ taskId: "link", branch: "fix" }, { api })
   expect(there.at(-1)).toEqual(["mac", "update", { "task-id": "code", branch: "fix" }])
   const asked: string[] = []

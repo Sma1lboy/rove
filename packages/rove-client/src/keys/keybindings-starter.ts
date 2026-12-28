@@ -15,7 +15,7 @@ export const KEYBINDINGS_STARTER = `# Rove keybindings — every line below is a
 # bindings:
 #   chat.fork.new: ctrl+g       # a string = one chord
 #   sidebar.select: [enter]     # a list = several chords
-#   files.createPR: null        # null = unbind
+#   files.syncBase: null        # null = unbind
 #
 # darwin:                       # platform overlay (also: linux)
 #   bindings:

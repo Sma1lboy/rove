@@ -48,7 +48,7 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
   }
 }
 
-export type AgentAsk = "commit" | "createPR" | "conflicts" | "landConflicts" | "comments" | "behind"
+export type AgentAsk = "commit" | "conflicts" | "landConflicts" | "comments" | "behind"
 
 export async function askAgent(model: AppModel, taskId: string, kind: AgentAsk): Promise<void> {
   try {

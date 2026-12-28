@@ -90,8 +90,6 @@ function WorkspaceDriver(props: { children?: React.ReactNode; onToggleFiles?: ()
     backToPreviousTask: NOOP,
     openInbox: NOOP,
     enterMoveMode: NOOP,
-    createPR: NOOP,
-    createPRFor: NOOP,
     fixChecksFor: () => {},
     syncBaseFor: () => {},
     toggleSortMode: NOOP,
