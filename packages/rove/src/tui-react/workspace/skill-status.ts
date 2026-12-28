@@ -26,6 +26,7 @@ export function startSkillStatus(): void {
 
 export function installSkillNow(): string | null {
   const error = installSkillErrors()
-  refreshSkillStatus()
+  if (error === null) skillMissing.set([])
+  else refreshSkillStatus()
   return error
 }
