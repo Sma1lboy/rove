@@ -3,6 +3,7 @@ import { len } from "./length.ts"
 import { hooks } from "../dom/hooks.ts"
 import { get } from "./cascade.ts"
 import { type Comp } from "./computed.ts"
+import { matrix } from "./matrix.ts"
 import { subst } from "./variables.ts"
 
 const live = new WeakMap<object, any>()
@@ -11,6 +12,7 @@ const LENGTH =
   /^(padding|margin|scroll-padding|border)-(top|right|bottom|left)(-width)?$|^(row-gap|column-gap|font-size)$/
 const value = (c: Comp, name: string): string => {
   const said = get(c, name) ?? ""
+  if (name === "transform") return matrix(said)
   if (!said || !LENGTH.test(name) || !/\d/.test(said)) return said
   try {
     const l = len(said, c.inh.fs)
@@ -40,6 +42,8 @@ hooks.computed = (el) => {
               return c ? (n.startsWith("--") ? (subst(`var(${n})`, c) ?? "") : value(c, n)) : ""
             }
           const c = now()
+          if (c && k === "transformOrigin" && !get(c, "transform-origin"))
+            return `${el.offsetWidth / 2}px ${el.offsetHeight / 2}px`
           return !c
             ? undefined
             : k === "display"
