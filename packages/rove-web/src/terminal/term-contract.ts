@@ -19,6 +19,7 @@ export interface TermHandle {
   scrollToBottom(): void
   armCtrl(onUsed: (() => void) | null): void
   reattach(): Promise<void>
+  setEngine(protocol: string | undefined): void
   snapshot(): string
   rest(): void
   wake(): void

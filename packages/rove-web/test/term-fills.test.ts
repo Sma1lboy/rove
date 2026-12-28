@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { contrast } from "../src/settings/prefs-theme.ts"
-import { terminalFills } from "../src/terminal/xterm/term-fills.ts"
+import { engineFills, terminalFills } from "../src/terminal/xterm/term-fills.ts"
 import { extendedAnsi } from "../src/terminal/xterm/term-palette.ts"
 
 const bytes = (s: string) => new TextEncoder().encode(s)
@@ -31,4 +31,16 @@ test("reset discards incomplete styles and leaves other colours and shell bytes 
   expect(terminalFills(undefined)(shell)).toBe(shell)
   expect(text(paint(bytes("\x1b[48;2;57;57;56m")))).toBe("\x1b[48;5;233m")
   expect(text(paint(bytes("\x1b[48;2;48;48;47m")))).toBe("\x1b[48;5;234m")
+})
+
+test("a terminal takes up Codex's fills when its engine becomes known, and asks for its output again", () => {
+  const fills = engineFills(undefined)
+  const prompt = bytes("\x1b[48;2;245;244;240m")
+  expect(fills.follow("claude")).toBe(false)
+  expect(fills.paint(prompt)).toBe(prompt)
+  expect(fills.follow("codex")).toBe(true)
+  expect(text(fills.paint(prompt, true))).toBe("\x1b[48;5;233m")
+  expect(fills.follow("codex")).toBe(false)
+  expect(fills.follow(undefined)).toBe(true)
+  expect(fills.paint(prompt, true)).toBe(prompt)
 })
