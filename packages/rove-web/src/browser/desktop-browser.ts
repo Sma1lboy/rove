@@ -22,6 +22,7 @@ export interface DesktopBrowserTabInfo {
   readonly canGoForward: boolean
   readonly visible: boolean
   readonly active: boolean
+  readonly openerId?: string
   readonly owner: DesktopBrowserOwner
   readonly handoffReason?: string
   readonly handoffAt?: number
@@ -35,6 +36,7 @@ export interface DesktopBrowserHandoffEvent {
   readonly title: string
   readonly owner: DesktopBrowserOwner
   readonly previousOwner: DesktopBrowserOwner
+  readonly openerId?: string
   readonly reason?: string
   readonly at: number
 }

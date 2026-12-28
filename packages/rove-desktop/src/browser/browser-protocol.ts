@@ -22,6 +22,7 @@ export interface BrowserTabInfo {
   readonly canGoForward: boolean
   readonly visible: boolean
   readonly active: boolean
+  readonly openerId?: string
   readonly owner: BrowserOwner
   readonly handoffReason?: string
   readonly handoffAt?: number
@@ -35,6 +36,7 @@ export interface BrowserHandoffEvent {
   readonly title: string
   readonly owner: BrowserOwner
   readonly previousOwner: BrowserOwner
+  readonly openerId?: string
   readonly reason?: string
   readonly at: number
 }
@@ -47,6 +49,7 @@ export type BrowserActionKind =
   | "press"
   | "select"
   | "check"
+  | "upload"
   | "hover"
   | "focus"
   | "scroll"
@@ -150,6 +153,13 @@ export type BatchStep =
       readonly checked?: boolean
       readonly optional?: boolean
     }
+  | {
+      readonly action: "upload"
+      readonly ref?: string
+      readonly selector?: string
+      readonly files: readonly string[]
+      readonly optional?: boolean
+    }
   | { readonly action: "hover"; readonly ref?: string; readonly selector?: string; readonly optional?: boolean }
   | { readonly action: "focus"; readonly ref?: string; readonly selector?: string; readonly optional?: boolean }
   | {
@@ -199,6 +209,7 @@ export interface BatchResult {
   readonly completed: number
   readonly total: number
   readonly results: readonly BatchStepResult[]
+  readonly opened?: readonly BrowserTabInfo[]
 }
 
 export interface FetchResult {

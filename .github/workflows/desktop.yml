@@ -57,6 +57,9 @@ jobs:
       - run: bun install --frozen-lockfile
         env:
           ROVE_DESKTOP_ELECTRON: "1"
+      - name: Publish to a fake store in the built-in browser
+        if: runner.os == 'Linux'
+        run: timeout 600 xvfb-run -a bun packages/rove-harness/e2e/desktop-publish.ts
       - run: bun --filter rove-web build
       - name: Package
         working-directory: packages/rove-desktop
@@ -126,7 +129,7 @@ jobs:
 
   publish:
     needs: package
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

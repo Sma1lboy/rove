@@ -29,6 +29,7 @@ const {
   closeDesktopBrowserTab,
   closePanelColumn,
   focusDesktopBrowserTab,
+  keptPanel,
   launchPanel,
   openActiveBrowser,
   openBrowser,
@@ -39,6 +40,7 @@ const {
 } = await import("../src/panels/panel-state.ts")
 const { isBrowserDismissed } = await import("../src/panels/panel-marks.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
+const { columnOf } = await import("../src/panels/panel-model.ts")
 const { browserUrl } = await import("../src/browser/browser-tabs.ts")
 
 test("a task's panel is its own: another task opening or closing one changes nothing for it", () => {
@@ -220,6 +222,22 @@ test("focusDesktopBrowserTab ignores wrong-session auto-open and respects dismis
     forceOpen: true,
   })
   expect(panelOpen.get()).toBe(true)
+})
+
+test("a window a page opened gets a tab of its own, and closing it goes back to that page", () => {
+  const [page, popup] = ["http://127.0.0.1:3000/draft", "http://127.0.0.1:3000/signin"]
+  const tabs = () => {
+    const col = columnOf(keptPanel("P"), "browser")
+    return col?.kind === "browser" ? { urls: col.tabs.map(browserUrl), active: col.active } : null
+  }
+  openBrowser("P", page)
+  const shown = { taskId: "P", desktopTabId: "b-2", url: popup, hereTaskId: "P" }
+  focusDesktopBrowserTab({ ...shown, place: { newTab: true, reuseSameOrigin: false } })
+  expect(tabs()).toEqual({ urls: [page, popup], active: "t2" })
+  focusDesktopBrowserTab({ ...shown, forceOpen: true, place: { newTab: false, reuseSameOrigin: false } })
+  expect(tabs()).toEqual({ urls: [page, popup], active: "t2" })
+  closeDesktopBrowserTab({ id: "b-2", panelKey: "P:t2" })
+  expect(tabs()).toEqual({ urls: [page], active: "t1" })
 })
 
 test("closeDesktopBrowserTab removes closed native tab without leaving zombies", () => {

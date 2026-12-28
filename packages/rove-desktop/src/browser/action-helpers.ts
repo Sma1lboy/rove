@@ -24,6 +24,7 @@ const MUTATING_BATCH_ACTIONS: ReadonlySet<BatchStep["action"]> = new Set([
   "press",
   "select",
   "check",
+  "upload",
   "hover",
   "focus",
   "scroll",
@@ -50,6 +51,7 @@ export function batchStepDetail(step: BatchStep): string {
     case "hover":
     case "focus":
     case "check":
+    case "upload":
     case "select":
     case "fill":
     case "type":

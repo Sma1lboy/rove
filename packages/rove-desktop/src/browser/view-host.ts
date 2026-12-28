@@ -25,8 +25,10 @@ export class BrowserViewHost {
         }
       }
     }
+    const changed = this.window !== win
     this.window = win
     this.bridgeOrigin = bridgeOrigin
+    if (changed) for (const tab of tabs) this.attachHidden(tab)
     if (win) this.configurePartition()
   }
 
@@ -58,7 +60,21 @@ export class BrowserViewHost {
     return scaleBounds(bounds, factor)
   }
 
-  detach(win: BrowserWindow, tab: ManagedTab): void {
+  attachHidden(tab: ManagedTab): void {
+    if (!this.window || this.window.isDestroyed()) return
+    tab.view.setVisible(false)
+    this.window.contentView.addChildView(tab.view)
+  }
+
+  hide(tab: ManagedTab): void {
+    try {
+      tab.view.setVisible(false)
+    } catch {}
+    tab.visible = false
+    tab.appliedBounds = undefined
+  }
+
+  private detach(win: BrowserWindow, tab: ManagedTab): void {
     try {
       tab.view.setVisible(false)
     } catch {}

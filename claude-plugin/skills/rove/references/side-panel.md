@@ -83,6 +83,13 @@ rove api web handoff --owner human --reason "Complete 2FA login"
 
 - **Reuse the task tab**: call `web nav <url>` in place instead of spawning a
   new tab per route; combine multi-step clicks/fills into one `web batch`.
+- **Files**: `{"action":"upload","ref":"@e5","files":["dist/app.zip"]}` on the
+  button or field that asks for a file; a plain `click` there fails. Upload only
+  what the user asked to send.
+- **Sign-in windows** open as their own tab, listed in the reply's `opened`.
+  Commands without `--id` go to it until it closes, then to the page again.
+- A step without effect fails: `select` only fits a real `<select>`; for a drawn
+  dropdown, `click` it and `click` the option.
 - **Respect human control**: if the user owns the tab, mutating actions refuse
   with `OWNER_HUMAN` unless you pass `--force`. For login/2FA/CAPTCHA, run
   `web handoff --owner human --reason "…"` and pause for the user.

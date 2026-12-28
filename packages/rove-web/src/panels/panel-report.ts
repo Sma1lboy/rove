@@ -41,7 +41,8 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
   })
   const desktop = desktopBrowser()
   if (desktop) {
-    const show = (opts: { id: string; taskId?: string; panelKey?: string; url: string }, forceOpen: boolean) => {
+    type Shown = { id: string; taskId?: string; panelKey?: string; openerId?: string; url: string }
+    const show = (opts: Shown, forceOpen: boolean, first = false) => {
       const hereTaskId = model.selection.get().taskId
       const targetTaskId = opts.taskId ?? hereTaskId
       if (!targetTaskId) return
@@ -49,6 +50,7 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
         taskId: targetTaskId,
         desktopTabId: opts.id,
         panelKey: opts.panelKey,
+        ...(opts.openerId ? { place: { newTab: first, reuseSameOrigin: false } } : {}),
         url: opts.url,
         hereTaskId,
         forceOpen,
@@ -58,7 +60,7 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
       if (event.owner === "human") show(event, true)
     })
     desktop.onFocus((info) => show(info, false))
-    desktop.onReveal?.((info) => show(info, false))
+    desktop.onReveal?.((info) => show(info, false, true))
     desktop.onClosed((payload) => closeDesktopBrowserTab(payload))
     desktop.onState((info) => {
       if (info.panelKey) setNativeTabTitle(info.panelKey, info.title)

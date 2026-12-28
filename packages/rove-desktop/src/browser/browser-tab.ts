@@ -1,7 +1,7 @@
-import { WebContentsView } from "electron"
-import type { AutomationTab } from "./browser-automation"
-import { type BrowserBounds, type BrowserOwner, type BrowserTabInfo, validateBrowserUrl } from "./browser-protocol"
+import { type BrowserWindowConstructorOptions, type WebContents, WebContentsView } from "electron"
 import { browserViewShortcut } from "../shell/menu-keys"
+import { type BrowserBounds, type BrowserOwner, type BrowserTabInfo, validateBrowserUrl } from "./browser-protocol"
+import type { AutomationTab } from "./page-target"
 
 export const BROWSER_PARTITION = "persist:rove-browser"
 
@@ -9,6 +9,7 @@ export interface ManagedTab extends AutomationTab {
   readonly view: WebContentsView
   panelKey?: string
   taskId?: string
+  readonly openerId?: string
   owner: BrowserOwner
   handoffReason?: string
   handoffAt?: number
@@ -18,6 +19,8 @@ export interface ManagedTab extends AutomationTab {
   appliedBounds?: BrowserBounds
   loading: boolean
 }
+
+type PopupOptions = BrowserWindowConstructorOptions & { readonly webContents?: WebContents }
 
 export function tabInfoOf(tab: ManagedTab, activeId: string | null): BrowserTabInfo {
   const wc = tab.view.webContents
@@ -33,6 +36,7 @@ export function tabInfoOf(tab: ManagedTab, activeId: string | null): BrowserTabI
     canGoForward: destroyed ? false : wc.navigationHistory.canGoForward(),
     visible: tab.visible,
     active: activeId === tab.id,
+    ...(tab.openerId ? { openerId: tab.openerId } : {}),
     owner: tab.owner,
     ...(tab.handoffReason ? { handoffReason: tab.handoffReason } : {}),
     ...(tab.handoffAt !== undefined ? { handoffAt: tab.handoffAt } : {}),
@@ -44,6 +48,8 @@ export function createManagedTab(
     readonly id: string
     readonly panelKey?: string
     readonly taskId?: string
+    readonly openerId?: string
+    readonly webContents?: WebContents
     readonly owner: BrowserOwner
   },
   hooks: {
@@ -51,11 +57,13 @@ export function createManagedTab(
     readonly log: (message: string) => void
     readonly onState: (tab: ManagedTab) => void
     readonly onDestroyed: (tab: ManagedTab) => void
+    readonly onOpen: (opener: ManagedTab, url: string) => ((webContents?: WebContents) => WebContents) | null
     readonly onCloseRequest?: (tab: ManagedTab) => void
     readonly onReloadShortcut?: (tab: ManagedTab) => void
   },
 ): ManagedTab {
   const view = new WebContentsView({
+    ...(opts.webContents ? { webContents: opts.webContents } : {}),
     webPreferences: {
       partition: BROWSER_PARTITION,
       contextIsolation: true,
@@ -74,6 +82,7 @@ export function createManagedTab(
     refs: new Map(),
     ...(opts.panelKey ? { panelKey: opts.panelKey } : {}),
     ...(opts.taskId ? { taskId: opts.taskId } : {}),
+    ...(opts.openerId ? { openerId: opts.openerId } : {}),
     owner: opts.owner,
     visible: false,
     revealed: Boolean(opts.panelKey),
@@ -100,11 +109,9 @@ export function createManagedTab(
     }
   })
   wc.setWindowOpenHandler(({ url }) => {
-    try {
-      const valid = validateBrowserUrl(url, hooks.bridgeOrigin())
-      void wc.loadURL(valid.href)
-    } catch {}
-    return { action: "deny" }
+    const open = hooks.onOpen(tab, url)
+    if (!open) return { action: "deny" }
+    return { action: "allow", outlivesOpener: true, createWindow: (options: PopupOptions) => open(options.webContents) }
   })
   wc.on("will-navigate", (event, url) => {
     try {

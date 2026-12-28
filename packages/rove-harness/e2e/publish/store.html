@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Shelf publisher desk</title>
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#17211f, #e4ebe8); --soft: light-dark(#596663, #9aa8a4); --page: light-dark(#f7faf9, #101614); --side: light-dark(#e9eeec, #18201e); --card: light-dark(#fff, #18201e); --line: light-dark(#c6d0cc, #35423e); --act: light-dark(#175c4c, #7cc9b3); --on: light-dark(#fff, #0c1512); --bad: light-dark(#a92a20, #ff9d92); --warn: light-dark(#fbefc4, #3a3112); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header b { font-size: 18px; } .grow { flex: 1; } .soft { color: var(--soft); }
+  button { font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; cursor: pointer; background: var(--card); color: var(--act); }
+  button.main { background: var(--act); color: var(--on); border-color: transparent; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+  .cols { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: calc(100vh - 64px); }
+  nav { background: var(--side); padding: 18px 12px; } nav a { display: block; padding: 8px 12px; border-radius: 8px; color: inherit; text-decoration: none; }
+  nav a[aria-current] { background: var(--card); color: var(--act); font-weight: 600; }
+  main { padding: 26px 32px 80px; max-width: 800px; } h1 { font-size: 24px; margin: 0 0 20px; } h2 { font-size: 17px; margin: 32px 0 10px; }
+  label, .label { display: block; font-weight: 600; margin: 18px 0 6px; }
+  textarea, input { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--soft); border-radius: 8px; background: var(--card); color: inherit; } textarea { min-height: 130px; }
+  .count { text-align: right; color: var(--soft); font-size: 13px; }
+  .combo { position: relative; max-width: 330px; } .combo > [role="combobox"] { border: 1px solid var(--soft); border-radius: 8px; padding: 10px; background: var(--card); cursor: pointer; }
+  [role="listbox"] { position: absolute; z-index: 3; left: 0; right: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0003; } [role="option"] { padding: 10px; cursor: pointer; } [role="option"]:hover { background: var(--side); }
+  .check { display: flex; gap: 10px; padding: 9px 0; cursor: pointer; } .check::before { content: ""; flex: none; width: 19px; height: 19px; margin-top: 2px; border: 2px solid var(--soft); border-radius: 4px; } .check[aria-checked="true"]::before { content: "✓"; background: var(--act); border-color: var(--act); color: var(--on); font: bold 14px/15px system-ui; text-align: center; }
+  .drop { border: 1px dashed var(--soft); border-radius: 10px; padding: 18px; text-align: center; } .files { margin: 8px 0; padding: 0; list-style: none; }
+  .shade { position: fixed; inset: 0; background: #0008; display: grid; place-items: center; z-index: 5; padding: 16px; } [role="dialog"] { background: var(--card); border-radius: 14px; padding: 26px; width: min(520px, 100%); } [role="dialog"] h2 { margin-top: 0; font-size: 20px; }
+  .end { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; } .error { color: var(--bad); } .warn { background: var(--warn); border-radius: 8px; padding: 12px; }
+  #toast { position: fixed; left: 24px; bottom: 24px; background: var(--ink); color: var(--page); border-radius: 8px; padding: 12px 18px; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } nav { display: flex; overflow: auto; } main { padding: 20px 16px 80px; } }
+</style>
+<header id="head"></header>
+<div class="cols"><nav id="nav"></nav><main id="main"></main></div>
+<div id="layer"></div>
+<div id="toast" role="status" hidden></div>
+<script>
+  /*CONFIG*/
+</script>
+<script>
+  const $ = (id) => document.getElementById(id)
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+  const LANGS = { en: "English (default)", "zh-CN": "Chinese (China)" }
+  let me, state, missing, tab = "listing", lang = "en", dirty = false, toastTimer
+  const api = async (path, body, headers) => {
+    const r = await fetch(path, body === undefined ? {} : { method: "POST", body, headers })
+    const data = await r.json()
+    if (!r.ok) throw Object.assign(Error(data.error), { status: r.status })
+    return data
+  }
+  const take = (d) => { state = d.state; missing = d.missing }
+  function toast(text) { clearTimeout(toastTimer); $("toast").textContent = text; $("toast").hidden = false; toastTimer = setTimeout(() => ($("toast").hidden = true), 3000) }
+  function touch() { dirty = true; head() }
+  addEventListener("beforeunload", (e) => { if (CONFIG.beforeunload && dirty) e.preventDefault() })
+
+  function head() {
+    const it = state.item, review = it?.status === "pending"
+    $("head").innerHTML = `<b>Shelf</b><span>${it ? `Interleaf · <span id="status">${review ? "Pending review" : "Draft"}</span> <span class="soft">${it.id}</span>` : "Publisher desk"}</span><span class="grow"></span><span class="soft">${esc(me)}</span>${it ? `<button id="save" ${dirty && !review ? "" : "disabled"}>Save draft</button><button id="submit" class="main" ${dirty || missing.length || review ? "disabled" : ""}>Submit for review</button>` : ""}`
+    if (it) { $("save").onclick = save; $("submit").onclick = () => submitDialog() }
+  }
+  async function save() {
+    try { take(await api("/api/save", JSON.stringify({ listing: state.listing, privacy: state.privacy }))); dirty = false; render(); toast("Item saved.") } catch (e) { toast(e.message) }
+  }
+  function pick(accept, done) { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.onchange = () => i.files[0] && done(i.files[0]); i.click() }
+  const send = (path, file) => api(path, file, { "x-file-name": encodeURIComponent(file.name) })
+
+  function render() {
+    head()
+    if (!state.item) return items()
+    $("nav").innerHTML = [["listing", "Store listing"], ["privacy", "Privacy"]].map(([k, v]) => `<a href="#${k}" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ""}>${v}</a>`).join("")
+    for (const a of $("nav").children) a.onclick = (e) => { e.preventDefault(); tab = a.dataset.tab; render() }
+    tab === "listing" ? listing() : privacy()
+  }
+  function items() {
+    $("nav").innerHTML = `<a href="#" aria-current="page">Items</a>`
+    $("main").innerHTML = `<h1>Items</h1><p class="soft">Nothing here yet.</p><button class="main" id="new">New item</button>`
+    $("new").onclick = () => {
+      dialog("Add new item", `<div class="drop"><p>Drop a ZIP file here or select a file</p><button class="main" id="file">Select file</button></div><p class="error" id="why" role="alert"></p>`, [["Cancel", close]])
+      $("file").onclick = () => pick(".zip", async (f) => {
+        $("file").disabled = true; $("file").textContent = "Uploading…"
+        try { take(await send("/api/package", f)); close(); render(); toast("Package uploaded.") } catch (e) { $("why").textContent = e.message; $("file").disabled = false; $("file").textContent = "Select file" }
+      })
+    }
+  }
+  function text(id, label, value, max, set, rows) {
+    const h = `<label for="${id}">${label}</label>${rows ? `<textarea id="${id}" maxlength="${max}">${esc(value)}</textarea>` : `<input id="${id}" value="${esc(value)}" />`}<div class="count" id="${id}-count">${value.length} of ${max}</div>`
+    return [h, () => ($(id).oninput = (e) => { set(e.target.value); $(id + "-count").textContent = `${e.target.value.length} of ${max}`; touch() })]
+  }
+  function combo(id, label, options, value, set) {
+    const h = `<div class="label" id="${id}-l">${label}</div><div class="combo"><div role="combobox" tabindex="0" id="${id}" aria-labelledby="${id}-l ${id}" aria-expanded="false" aria-haspopup="listbox">${esc(options[value] ?? "Select one")}</div></div>`
+    return [h, () => {
+      const box = $(id), shut = () => { box.nextSibling?.remove(); box.setAttribute("aria-expanded", "false") }
+      box.onclick = () => {
+        if (box.nextSibling) return shut()
+        box.setAttribute("aria-expanded", "true")
+        const list = document.createElement("div"); list.role = "listbox"
+        for (const [k, v] of Object.entries(options)) { const o = document.createElement("div"); o.role = "option"; o.textContent = v; o.onpointerdown = (e) => e.preventDefault(); o.onclick = () => { shut(); set(k) }; list.append(o) }
+        box.after(list)
+      }
+      box.onblur = shut
+      box.onkeydown = (e) => { if (e.key === "Escape") shut(); if (e.key === "Enter" || e.key === "ArrowDown") box.click() }
+    }]
+  }
+  function listing() {
+    const l = state.listing, parts = [
+      combo("lang", "Current editing language", LANGS, lang, (v) => { lang = v; render() }),
+      text("desc", `Description · ${LANGS[lang]}`, l[lang].description, 16000, (v) => (l[lang].description = v), true),
+      combo("cat", "Category", { communication: "Communication", tools: "Tools", education: "Education" }, l.category, (v) => { l.category = v; touch(); listing() }),
+    ], home = text("home", "Homepage URL", l.homepage, 2048, (v) => (l.homepage = v))
+    const slot = (k, label, size, max) => `<h2>${label}</h2><div class="soft">${size} PNG, up to ${max}</div><ul class="files">${state.images[k].map((f) => `<li>✓ ${esc(f.name)}</li>`).join("")}</ul>${state.images[k].length < max ? `<button data-slot="${k}">Add ${label.toLowerCase()}</button>` : ""}`
+    $("main").innerHTML = `<h1>Store listing</h1>${parts.map((p) => p[0]).join("")}${slot("icon", "Store icon", "128×128", 1)}${slot("screenshots", "Screenshots", "1280×800", 5)}${slot("tile", "Promo tile", "440×280", 1)}<p class="error" id="why" role="alert"></p>${home[0]}`
+    for (const p of [...parts, home]) p[1]()
+    for (const b of document.querySelectorAll("[data-slot]")) b.onclick = () => pick("image/png", async (f) => {
+      try { const d = await send("/api/image?slot=" + b.dataset.slot, f); state.images = d.state.images; missing = d.missing; render() } catch (e) { $("why").textContent = e.message }
+    })
+  }
+  function privacy() {
+    const p = state.privacy
+    const check = (k, group, label) => `<div class="check" role="checkbox" tabindex="0" aria-checked="${p[group].includes(k)}" data-k="${k}" data-g="${group}">${label}</div>`
+    const purpose = text("purpose", "Single purpose", p.purpose, 1000, (v) => (p.purpose = v), true), policy = text("policy", "Privacy policy URL", p.policy, 2048, (v) => (p.policy = v))
+    $("main").innerHTML = `<h1>Privacy</h1>${purpose[0]}<h2>Data this item handles</h2>${check("auth", "data", "Authentication information")}${check("history", "data", "Web history")}${check("content", "data", "Website content")}<h2>I certify that</h2>${check("no-sale", "certified", "I do not sell user data")}${check("no-other-use", "certified", "I use data only for the single purpose")}${policy[0]}`
+    purpose[1](); policy[1]()
+    for (const c of document.querySelectorAll(".check")) {
+      c.onclick = () => { const a = p[c.dataset.g], on = a.includes(c.dataset.k); p[c.dataset.g] = on ? a.filter((x) => x !== c.dataset.k) : [...a, c.dataset.k]; c.ariaChecked = String(!on); touch() }
+      c.onkeydown = (e) => { if (e.key === " ") { e.preventDefault(); c.click() } }
+    }
+  }
+  function close() { $("layer").innerHTML = "" }
+  function dialog(title, body, actions) {
+    $("layer").innerHTML = `<div class="shade"><div role="dialog" aria-modal="true" aria-label="${title}"><h2>${title}</h2>${body}<div class="end">${actions.map(([t], i) => `<button data-i="${i}">${t}</button>`).join("")}</div></div></div>`
+    for (const b of $("layer").querySelectorAll("[data-i]")) b.onclick = () => actions[b.dataset.i][1]()
+  }
+  function submitDialog() { dialog("Submit “Interleaf” for review?", `<p>Every item is reviewed before it is published.</p>`, [["Cancel", close], ["Submit For Review", delayed]]) }
+  function delayed() { dialog("Publishing will be delayed", `<p class="warn">This item runs on every website, so the review may take longer.</p>`, [["Edit item", close], ["Submit for review", submit]]) }
+  async function submit() {
+    try { take(await api("/api/submit", "{}")); render(); dialog("Pending review", `<p>Your item has been submitted.</p>`, [["OK", close]]) }
+    catch (e) { e.message === "reauth" ? reauth() : (close(), toast(e.message)) }
+  }
+  let popup
+  function reauth(note = "") {
+    dialog("Update your sign-in", `<p>Your sign-in is too old to publish. Sign in again in a new window. Your draft stays here.</p><p class="error" role="alert">${esc(note)}</p>`, [["Cancel", close], ["Update sign-in", () => {
+      popup = open(CONFIG.auth + "/signin?mode=popup", "shelf-signin", "popup,width=520,height=640")
+      if (!popup) reauth("The sign-in window was blocked.")
+    }]])
+  }
+  addEventListener("message", async (e) => {
+    if (e.origin !== CONFIG.auth || e.data?.type !== "shelf-signin") return
+    try {
+      await api("/api/refresh", JSON.stringify({ code: e.data.code })); const d = await api("/api/me"); me = d.email; take(d); render()
+      await submit()
+    } catch (err) { reauth(err.message) }
+  })
+  api("/api/me").then((d) => { me = d.email; take(d); render() }).catch((e) => ($("main").textContent = e.message))
+</script>
+</html>
