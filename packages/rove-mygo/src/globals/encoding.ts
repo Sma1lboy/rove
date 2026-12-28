@@ -1,5 +1,12 @@
 const G = globalThis as any
 
+const chars = (bytes: Uint8Array) => {
+  let out = ""
+  for (let i = 0; i < bytes.length; i += 8192)
+    out += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192) as unknown as number[])
+  return out
+}
+
 G.TextEncoder = class {
   encode(s = "") {
     const u = unescape(encodeURIComponent(s))
@@ -13,8 +20,7 @@ G.TextDecoder = class {
   decode(b?: any) {
     if (!b) return ""
     const u = new Uint8Array(b.buffer ?? b, b.byteOffset ?? 0, b.byteLength)
-    let s = ""
-    for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192))
+    const s = chars(u)
     try {
       return decodeURIComponent(escape(s))
     } catch {
@@ -26,17 +32,14 @@ G.TextDecoder = class {
 const outside = () => Object.assign(new Error("The string contains invalid characters."), { name: "InvalidCharacterError" })
 
 G.btoa = (text: unknown) => {
-  const chars = String(text)
-  if (/[^\0-\xff]/.test(chars)) throw outside()
-  return (Uint8Array.from(chars, (c) => c.charCodeAt(0)) as any).toBase64()
+  const binary = String(text)
+  if (/[^\0-\xff]/.test(binary)) throw outside()
+  return (Uint8Array.from(binary, (c) => c.charCodeAt(0)) as any).toBase64()
 }
 
 G.atob = (text: unknown) => {
   try {
-    const bytes: Uint8Array = (Uint8Array as any).fromBase64(String(text))
-    let out = ""
-    for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192))
-    return out
+    return chars((Uint8Array as any).fromBase64(String(text)))
   } catch {
     throw outside()
   }
