@@ -68,7 +68,12 @@ export function useAttention(args: {
         next.set(exact, "")
         targets.set(exact, { taskId: item.taskId, tabId: item.tabId ?? "" })
       }
-      return { ...item, taskId: key ?? exact, episodeKey: attentionInboxKey(item) }
+      return {
+        ...item,
+        taskId: key ?? exact,
+        episodeKey: attentionInboxKey(item),
+        owed: item.detail?.gate?.undelivered === true,
+      }
     })
     const enabled = kv.get(CROSS_TASK_KEY, true) !== false
     const repos = [...new Set(tasks.map((t) => t.repo))]

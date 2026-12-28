@@ -148,6 +148,7 @@ export function attentionRows(items: readonly AttentionInboxItem[], tasks: reado
       ...(label ? { label } : {}),
       ...(deliveryId ? { deliveryId } : {}),
       ...(gateId ? { gateId } : {}),
+      ...(i.detail?.gate?.undelivered ? { owed: true } : {}),
       ...(automationId ? { automationId } : {}),
       ...(i.detail?.interrupted ? { interrupted: i.detail.interrupted } : {}),
     }
