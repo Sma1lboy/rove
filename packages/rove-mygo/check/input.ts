@@ -121,6 +121,22 @@ async function walk(side: Side, tag: string, backend: Backend) {
       () => true,
       () => false,
     )
+  const reads = async (what: string, wanted: string) => {
+    const from = performance.now()
+    const limit = 5000
+    const read = async () => (await side.ev(VALUE)) === wanted
+    const right = await atMost(limit, until(what, read, limit).catch(() => false))
+    const ms = performance.now() - from
+    const label = `${side.held ? "MyGo" : "Chromium"} ${what}`
+    console.log(`        ${label}: ${Math.round(ms)} ms${ms > 1000 ? ", SLOW" : ""}`)
+    if (!right || ms > limit) {
+      const state = side.held ? await side.held() : await side.ev(VALUE)
+      throw new Error(`${label} did not match within ${limit} ms: ${JSON.stringify(state)}`)
+    }
+    const value = await side.ev(VALUE)
+    if (value !== wanted) throw new Error(`${label} changed to ${JSON.stringify(value)}`)
+    return value
+  }
   const strayed = (mark: string) => backend.sent("Yuzu").some((text) => text.includes(mark))
   const hide = (text: any) => (typeof text === "string" ? text.replaceAll(new RegExp(`${tag}\\d+z`, "g"), "#") : text)
 
@@ -183,8 +199,7 @@ async function walk(side: Side, tag: string, backend: Backend) {
   await side.copy(two)
   await sleep(150)
   await side.paste(two)
-  await sleep(300)
-  seen["two lines pasted"] = hide(await side.ev(VALUE))
+  seen["two lines pasted"] = hide(await reads("two lines pasted", two))
   await side.press("Enter")
   seen["paste sent"] = { sent: await arrived(mark), box: await side.ev(VALUE) }
 
@@ -197,17 +212,14 @@ async function walk(side: Side, tag: string, backend: Backend) {
   await switched
   await pressed
   await side.paste(mark)
-  await sleep(900)
-  const pasted = await side.ev(VALUE)
-  // Whether what is missing is on the screen without the page knowing, or only late.
-  if (!pasted && side.held) {
-    const at = [await side.held()]
-    await sleep(3000)
-    console.log(`the paste that was missing: ${JSON.stringify([...at, await side.held()])}`)
-  }
-  if (pasted) await clear()
+  const pasted = await reads("pasted right after a click on another chat", mark)
+  await clear()
   await open(old)
-  seen["pasted right after a click on another chat"] = { box: hide(pasted), oldBox: await side.ev(VALUE) }
+  seen["pasted right after a click on another chat"] = {
+    box: hide(pasted),
+    oldBox: await side.ev(VALUE),
+    strayed: strayed(mark),
+  }
 
   mark = id()
   await open(next)
@@ -215,17 +227,20 @@ async function walk(side: Side, tag: string, backend: Backend) {
   await side.type(mark)
   await side.press("Shift+Enter")
   await side.type("b 0s")
-  await sleep(300)
-  const broken = await side.ev(VALUE)
+  const broken = await reads("Shift+Enter", `${mark}\nb 0s`)
   const early = backend.sent(PLAIN_CHAT).some((text) => text.includes(mark))
   await side.press("Enter")
+  const sent = await arrived(mark)
+  const left = await side.ev(VALUE)
+  await open(old)
   seen["Shift+Enter, then Enter"] = {
     broken: hide(broken),
     early,
-    sent: await arrived(mark),
-    box: await side.ev(VALUE),
+    sent,
+    box: left,
+    oldBox: await side.ev(VALUE),
+    strayed: strayed(mark),
   }
-  await open(old)
   await box()
   await until(
     "the notices to go",
