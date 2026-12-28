@@ -80,10 +80,11 @@ jobs:
         run: bun check/run.ts digest
       - name: Every part of the check, one after another
         run: |
+          set -o pipefail
           failed=""
           for part in $(grep -o 'wants("[^"]*")' check/run.ts | cut -d'"' -f2 | sort -u); do
             echo "== $part"
-            bun check/run.ts --no-build "$part" || failed="$failed $part"
+            bun check/run.ts --no-build "$part" 2>&1 | tee ".build/check-output-$part.log" || failed="$failed $part"
           done
           [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
       - uses: actions/upload-artifact@v4

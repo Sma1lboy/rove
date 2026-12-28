@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 const G = globalThis as any
 const said: string[] = []
 G.__host ??= (op: string, arg: string) => said.push(`${op} ${arg}`)
+await import("../src/dom/window.ts")
 const { NativeTerm } = await import("../src/terminal/native-term.ts")
 
 const open = (taskId: string, got: string[]) => {
