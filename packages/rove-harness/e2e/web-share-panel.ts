@@ -76,6 +76,12 @@ try {
       await page.getByRole("button", { name: "Stop", exact: true }).last().click()
       await page.locator('[data-share-row="watch"]').waitFor({ state: "detached" })
       check((await again.innerText()).startsWith("Copy link"), "after Stop the button does not offer a fresh link")
+      await press('[data-share-go="watch"]')
+      await page.locator('[data-share-row="watch"]').waitFor()
+      await settled()
+      const asks = await page.getByText("Stop this link?", { exact: false }).filter({ visible: true }).count()
+      check(asks === 0, "a link made after Stop comes with the Stop question already open")
+      await shot("made-again")
     } catch (err) {
       failures.push(`${where}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
     }

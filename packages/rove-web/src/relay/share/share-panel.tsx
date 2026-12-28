@@ -13,7 +13,7 @@ export interface ShareEntry {
   readonly note: string
   readonly action: string
   readonly prompt: string
-  readonly end: () => unknown
+  readonly end: () => Promise<boolean>
 }
 
 export function ShareLink(props: { link: string | null; role: string; note?: string; children?: ReactNode }) {
@@ -44,8 +44,13 @@ export function ShareLink(props: { link: string | null; role: string; note?: str
   )
 }
 
-export function ShareWho(props: { entries: readonly ShareEntry[]; busy: boolean; onStopAll: () => unknown }) {
+export function ShareWho(props: {
+  entries: readonly ShareEntry[]
+  busy: boolean
+  onStopAll: () => Promise<boolean>
+}) {
   const [asking, setAsking] = useState<string | null>(null)
+  const settle = (job: Promise<boolean>) => void job.then((ended) => ended && setAsking(null))
   const { entries, busy } = props
   if (entries.length === 0) return null
   return (
@@ -70,7 +75,7 @@ export function ShareWho(props: { entries: readonly ShareEntry[]; busy: boolean;
                   action={one.action}
                   busy={busy}
                   onCancel={() => setAsking(null)}
-                  onConfirm={() => void one.end()}
+                  onConfirm={() => settle(one.end())}
                 />
               </div>
             )}
@@ -84,7 +89,7 @@ export function ShareWho(props: { entries: readonly ShareEntry[]; busy: boolean;
             action={t("share.stopAll")}
             busy={busy}
             onCancel={() => setAsking(null)}
-            onConfirm={() => void props.onStopAll()}
+            onConfirm={() => settle(props.onStopAll())}
           />
         ) : (
           <div className="flex justify-end">

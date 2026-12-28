@@ -95,7 +95,7 @@ export function ShareSpaceDialog({ client, space }: { client: Client; space: str
           : t("spaces.share.opened", { time: dayClock(link.openedAt) }),
       action: t("share.stop"),
       prompt: t("share.stopPrompt"),
-      end: () => stop([of]),
+      end: async () => (await stop([of])) !== null,
     }
   })
   return (
@@ -121,7 +121,7 @@ export function ShareSpaceDialog({ client, space }: { client: Client; space: str
             <ShareWho
               entries={entries}
               busy={busy}
-              onStopAll={() => stop(entries.map((one) => one.key as SpaceLinkRole))}
+              onStopAll={async () => (await stop(entries.map((one) => one.key as SpaceLinkRole))) !== null}
             />
           </>
         )}

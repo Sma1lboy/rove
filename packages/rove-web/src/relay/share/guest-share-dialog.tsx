@@ -172,7 +172,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
             note: until(share.expiresAt),
             action: t("share.stop"),
             prompt: t("share.stopPrompt"),
-            end: stopLink,
+            end: async () => (await stopLink()) !== null,
           },
         ]
       : []),
@@ -182,7 +182,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
       note: `${t("share.work")} · ${until(one.expiresAt)}`,
       action: t("share.remove"),
       prompt: t("share.removePrompt", { name: one.name }),
-      end: () => remove(one),
+      end: async () => (await remove(one)) !== null,
     })),
   ]
   const go = () => {
@@ -251,7 +251,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
             {t(!work && share && !kept ? "guest.remakeHint" : "share.life")}
           </p>
         </ShareLink>
-        <ShareWho entries={entries} busy={busy} onStopAll={stopAll} />
+        <ShareWho entries={entries} busy={busy} onStopAll={async () => (await stopAll()) !== null} />
         {!listed && !share && <Pending rows={1} />}
         <ErrorLine>{error}</ErrorLine>
         <ShareGo role={role} label={work ? workLabel : watchLabel} disabled={stuck} done={done} onClick={go} />

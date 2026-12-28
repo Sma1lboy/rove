@@ -100,7 +100,11 @@ export async function stopLink(owner: Person, role: "view" | "operate"): Promise
   await owner.page.getByRole("button", stop).last().click()
 }
 export const openShare = ({ page }: Person) =>
-  page.getByRole("button", { name: say("spaces.share.button"), exact: true }).filter({ visible: true }).first().click()
+  page
+    .getByRole("button", { name: new RegExp(`^(${say("spaces.share.button")}|${say("spaces.share.title")})$`) })
+    .filter({ visible: true })
+    .first()
+    .click()
 
 export async function share(owner: Person, role: "view" | "operate", button = "guest.copy"): Promise<string> {
   const { page } = owner
