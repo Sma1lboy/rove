@@ -9,7 +9,8 @@ export const sign = (path: string) => Bun.$`codesign --force --sign - --entitlem
 
 export async function buildApp(out: string, options: { automation: boolean }) {
   const tags = options.automation ? "automation" : "mygo_noinspector"
-  const built = await Bun.$`go build -p ${SLOTS} -tags ${tags} -trimpath -ldflags ${"-s -w"} -o ${out} ./app`
+  const strip = options.automation ? "-w" : "-s -w"
+  const built = await Bun.$`go build -p ${SLOTS} -tags ${tags} -trimpath -ldflags ${strip} -o ${out} ./app`
     .cwd(PACKAGE)
     .quiet()
     .nothrow()
