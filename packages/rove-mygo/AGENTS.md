@@ -127,6 +127,7 @@ Nothing is made until the system asks for something inside the window. Asking fo
 - `bun check/accessibility-cost.ts` measures typing and a streamed reply in a chat of 1500 messages, with nobody asking and with the tree kept.
 - `bun run check accessibility` compares the tree the system gets with Chromium's on nine pages, operates controls through it and listens to a streamed reply. `check/accessibility.json` holds the known differences for each page, missing and extra. Lower a number when you fix one. Do not raise it to pass.
 - The terminal is one text field without its contents.
+A Go node is large too: about 2.1 KB for an empty box, 4.8 KB for a plain text and 9.7 KB for a text with a link in it (4,000 of each, measured once). Making them smaller was put off as well, because it pays only in long documents. Read from the code, not tried, it would save about 29 MB in the document above and less than 1 MB in a long chat, which has about 1,150 nodes. About 15 of the 29 MB would come from drawing a text of one style with `ui.Text` instead of `ui.Spans`; a streamed text that gains a second style then has to change over.
 
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
 
