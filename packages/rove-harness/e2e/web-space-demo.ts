@@ -98,7 +98,7 @@ async function walk(browser: Browser, app: string, under: string, phone: boolean
     const still = (await page.locator("[data-session-pick]").boundingBox())?.height
     check(`${name}: with 120 more sessions the picker shows a few, finds by typing, and keeps its size`, few === 8 && none === 0 && found.length === 3 && found.every((text) => text.startsWith("Split login page")) && Math.abs((tall ?? 0) - (still ?? 9)) < 1, { few, none, found, tall, still })
     await shot("pick")
-    await picks.nth(1).click()
+    await (phone ? picks.nth(1).tap() : picks.nth(1).click())
     const closed = await page.locator("[data-session-pick]").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false)
     if (!phone) await page.locator("[data-pinned-page] iframe[data-space-seen]").waitFor()
     check(`${name}: a session found by typing opens`, closed)
