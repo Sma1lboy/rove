@@ -26,6 +26,14 @@ const WITH_META: Partial<Record<Unit, Unit>> = { character: "lineboundary", line
 
 let lastKey: any = null
 
+function forgetRemoved() {
+  const selection = G.getSelection()
+  if (selection.anchorNode && !(selection.anchorNode.isConnected && selection.focusNode.isConnected))
+    selection.removeAllRanges()
+  if (lastKey && !lastKey.target?.isConnected) lastKey = null
+  dom.forgetPointer()
+}
+
 function move(host: any, event: any): boolean {
   const [step, plain] = ARROWS[event.key]!
   const unit = (event.metaKey ? WITH_META[plain] : event.altKey ? WITH_ALT[plain] : plain) ?? plain
@@ -108,6 +116,11 @@ export function install() {
   on("edit-blur", (host) => {
     if ((document as any).activeElement === host) hooks.focus(host)
   })
+  const { beforeSend } = S
+  S.beforeSend = () => {
+    forgetRemoved()
+    beforeSend?.()
+  }
   const { focus, selection } = hooks
   hooks.focus = (el: any) => {
     if (!el || hostOf(el) !== el) return focus(el)

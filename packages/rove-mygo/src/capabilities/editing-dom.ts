@@ -13,6 +13,10 @@ export const pointerAt = (event: any) => {
   pointer = { x: event.clientX, y: event.clientY, el: event.target }
 }
 
+export function forgetPointer() {
+  if (pointer && !pointer.el.isConnected) pointer = null
+}
+
 function parsed(text: string): any {
   const page = document.createElement("html")
   const [head, body] = [document.createElement("head"), document.createElement("body")]
