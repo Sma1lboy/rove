@@ -24,6 +24,7 @@ const plist = (version: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <key>CFBundleVersion</key><string>${version}</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>CFBundleAllowMixedLocalizations</key><true/>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
 </dict></plist>
