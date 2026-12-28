@@ -41,7 +41,7 @@ Let someone watch one session's conversation live without seeing anything else o
 2. In the web or desktop client, press the share button at the top right of the session (in the top bar on a phone, or right-click the session → **Share session**), keep **Watch** picked and press **Copy link**.
 3. Send the link right away. Rove shows it only once; after that the button reads **Create new link**, which ends the old one.
 
-- **What a guest sees:** the session title, computer name, and live conversation (or terminal tail when Rove cannot read the engine's history). No files, diffs, other sessions, settings, or attached images.
+- **What a guest sees:** the session title, computer name, and live conversation (or terminal tail when Rove cannot read the engine's history; the tail starts where the engine started, so the shell prompt and the command Rove typed to start it are left out, also for someone you invited to work together). No files, diffs, other sessions, settings, or attached images.
 - **What a guest can send:** a question up to 400 characters (at most 5 pending at a time). It arrives in your Inbox across TUI, web, iOS, and Android; **Send to the session** pastes it marked as from a guest, **Dismiss** drops it.
 - **Ending access:** links expire after 24 hours, when you press **Stop** beside the link under **Who can get in** and confirm (in any web or desktop client on that computer), when you create a new link, or when the session is archived or deleted.
 
