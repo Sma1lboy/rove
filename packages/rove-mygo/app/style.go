@@ -199,6 +199,8 @@ func attr(m map[string]any) s.Attr {
 			add(s.Shadow(l[0], l[1:]...))
 		case "op":
 			add(s.Opacity(f(v)))
+		case "tn":
+			add(transition(v.([]any))...)
 		case "inv":
 			add(s.Invisible(v.(bool)))
 		case "tr":
