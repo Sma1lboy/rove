@@ -100,7 +100,10 @@ export class Nd extends Target {
     if (c.parentNode) {
       const was = c.parentNode
       c.cut()
-      if (was !== this) hooks.kids(was)
+      if (was !== this) {
+        hooks.kids(was)
+        hooks.moved(c)
+      }
     }
     c.parentNode = this
     c.next = before ?? null

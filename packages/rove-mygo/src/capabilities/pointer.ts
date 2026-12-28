@@ -1,9 +1,7 @@
-import { moveFocus } from "../dom/focus.ts"
 import { addDefaultAction, dispatchWithDefault } from "../host/default-actions.ts"
 import { type HostEvent, elementOf, onHostEvent } from "../host/events.ts"
 
 const G = globalThis as any
-const FOCUS_KEEPERS = "textarea,input,button,a,summary,[tabindex],native-term"
 let over: any = null
 let captured: any = null
 
@@ -118,10 +116,6 @@ export function install() {
   onHostEvent("wheel", (x) => {
     const init = { bubbles: true, cancelable: true, deltaY: x.dy, deltaX: x.dx, deltaMode: 0 }
     elementOf(x)?.dispatchEvent(new G.WheelEvent("wheel", init))
-  })
-  addDefaultAction("mousedown", (target) => {
-    if (!target.closest(FOCUS_KEEPERS)) moveFocus(null)
-    return undefined
   })
   addDefaultAction("click", (target) => {
     toggleDetails(target)

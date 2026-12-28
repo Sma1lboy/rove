@@ -25,6 +25,7 @@ export interface Box {
   kids?: string
   sid?: number
   data?: string
+  edited?: number
   el: any
 }
 

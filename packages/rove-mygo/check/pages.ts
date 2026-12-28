@@ -44,11 +44,11 @@ function serve() {
   })
 }
 
-async function settled(read: () => Promise<Rect[]>): Promise<Rect[]> {
+async function settled(read: () => Promise<Rect[]>, not = ""): Promise<Rect[]> {
   let last = ""
-  for (let calm = 0, tries = 0; calm < 3 && tries < 60; tries++) {
+  for (let calm = 0, tries = 0; calm < 3 && tries < 100; tries++) {
     const now = JSON.stringify(await read())
-    calm = now === last && now.length > 100 ? calm + 1 : 0
+    calm = now === last && now !== not && now.length > 100 ? calm + 1 : 0
     last = now
     await sleep(150)
   }
@@ -65,9 +65,9 @@ async function browserRects(browser: Browser, origin: string, name: string, open
   await page.goto(`${origin}/chromium.html?x`)
   await page.addStyleTag({ content: faces })
   const at = (await until(name, () => page.evaluate(find(open ?? "New session")))) as [number, number]
-  await settled(() => page.evaluate(RECTS))
+  const before = JSON.stringify(await settled(() => page.evaluate(RECTS)))
   if (open) await page.mouse.click(...at)
-  const rects = await settled(() => page.evaluate(RECTS))
+  const rects = await settled(() => page.evaluate(RECTS), open ? before : "")
   await page.screenshot({ path: resolve(SHOTS, `${name}-chromium.png`) })
   await page.close()
   return rects
@@ -77,9 +77,9 @@ async function ourRects(name: string, open: string | null): Promise<Rect[]> {
   const app = await launch({ ROVE_MYGO_QUERY: "x", ROVE_MYGO_DARK: "1" })
   try {
     const at = (await until(name, () => app.ev(find(open ?? "New session")))) as [number, number]
-    await settled(() => app.ev(RECTS))
+    const before = JSON.stringify(await settled(() => app.ev(RECTS)))
     if (open) await app.click(...at)
-    const rects = await settled(() => app.ev(RECTS))
+    const rects = await settled(() => app.ev(RECTS), open ? before : "")
     await app.shot(resolve(SHOTS, `${name}-mygo.png`))
     return rects
   } finally {

@@ -16,7 +16,7 @@ function press(target: any, x: HostEvent) {
     shiftKey: !!(x.m & 1),
     altKey: !!(x.m & 4),
     repeat: !!x.r,
-    isComposing: false,
+    isComposing: !!target.composing,
   })
   const taken = performance.now()
   G.__keyTaken = 0

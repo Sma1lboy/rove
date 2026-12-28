@@ -103,6 +103,10 @@ hooks.attr = (el, n) => {
   }
 }
 
+hooks.moved = (c: any) => {
+  if (c.nodeType === 1 && c.C) mark(c, ALL)
+}
+
 hooks.kids = (p: any) => {
   p.kd = true
   up(p)

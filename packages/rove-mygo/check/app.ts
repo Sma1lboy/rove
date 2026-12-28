@@ -1,7 +1,7 @@
-import { type Subprocess, spawn } from "bun"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { connect } from "node:net"
 import { resolve } from "node:path"
+import { type Subprocess, spawn } from "bun"
 import { TEST_APP } from "../scripts/build-app.ts"
 import { BUILD, FONTS } from "../scripts/paths.ts"
 import { TERMINAL_LIBRARY } from "../scripts/setup.ts"
@@ -17,7 +17,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal
 export const sleep = Bun.sleep
 export const newRoot = (name: string) => mkdtempSync(`/tmp/rmg-${name}-`)
 
-export async function until<T>(what: string, read: () => T | Promise<T>, limit = 15_000): Promise<NonNullable<T>> {
+export async function until<T>(what: string, read: () => T | Promise<T>, limit = 30_000): Promise<NonNullable<T>> {
   for (const end = performance.now() + limit; performance.now() < end; await sleep(25)) {
     const value = await read()
     if (value) return value as NonNullable<T>

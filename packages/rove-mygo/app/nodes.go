@@ -20,32 +20,34 @@ type run struct {
 }
 
 type node struct {
-	id           int
-	kind         string
-	style        *ui.Signal[s.Attr]
-	op           *ui.Signal[float32]
-	kids         *ui.Signal[[]int]
-	runs         *ui.Signal[[]run]
-	text         *ui.Signal[string]
-	svg          *ui.Signal[*ui.SVG]
-	img          *ui.Signal[ui.ImageSource]
-	ph           *ui.Signal[string]
-	dots         []any
-	el           ui.Element
-	area         textField
-	on           bool
-	layer        layer
-	ras          *raster
-	raw          map[string]any
-	up           int
-	at           ui.Rect
-	fades        int
-	faded        time.Time
-	held         bool
-	pend         float32
-	fromJS       string
-	obs          bool
-	w, h, sx, sy float32
+	id            int
+	kind          string
+	style         *ui.Signal[s.Attr]
+	op            *ui.Signal[float32]
+	kids          *ui.Signal[[]int]
+	runs          *ui.Signal[[]run]
+	text          *ui.Signal[string]
+	svg           *ui.Signal[*ui.SVG]
+	img           *ui.Signal[ui.ImageSource]
+	ph            *ui.Signal[string]
+	dots          []any
+	el            ui.Element
+	area          textField
+	on            bool
+	layer         layer
+	ras           *raster
+	raw           map[string]any
+	up            int
+	at            ui.Rect
+	fades         int
+	faded         time.Time
+	held          bool
+	pend          float32
+	edited        int
+	told          string
+	toldComposing bool
+	obs           bool
+	w, h, sx, sy  float32
 }
 
 type layer struct {

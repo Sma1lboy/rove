@@ -49,7 +49,7 @@ export const setData = (b: Box, op: string, v: any) => {
   const k = JSON.stringify(v)
   if (k !== b.data) {
     b.data = k
-    if (op === "t" && b.kind === "text" && S.born?.[0] === b && S.born[2] === S.ops && S.born[1].length === 4)
+    if (op === "t" && b.kind.startsWith("text") && S.born?.[0] === b && S.born[2] === S.ops && S.born[1].length === 4)
       S.born[1].push(v)
     else S.ops.push([op, b.id, v])
   }

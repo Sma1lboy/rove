@@ -75,7 +75,7 @@ func view() {
 	ctx.HoldFrames(frameHeld.Load)
 	ctx.HoldInput(func() bool { return jsBusy > 0 && time.Since(busySince) < longestInputHold })
 	root = ui.NewSignal(0)
-	base = ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Focusable().ObserveInput(onInput).ObserveMoves(onInput).AutoFocus()
+	base = ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Focusable().KeepFocus().ObserveInput(onInput).ObserveMoves(onInput).AutoFocus()
 	base.Children(func() { ui.DynamicOn(root.Get, mount) })
 	ui.AfterFrame(afterFrame)
 	size := ctx.Size()

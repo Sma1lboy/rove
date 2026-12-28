@@ -25,7 +25,10 @@ function findFile(node: any, target: string): any {
 }
 
 async function fetchTerminalLibrary() {
-  const file = findFile(JSON.parse(readFileSync(PLUGIN, "utf8")), `darwin-${process.arch === "x64" ? "amd64" : "arm64"}`)
+  const file = findFile(
+    JSON.parse(readFileSync(PLUGIN, "utf8")),
+    `darwin-${process.arch === "x64" ? "amd64" : "arm64"}`,
+  )
   if (!file) throw new Error(`no terminal library for ${process.arch} in ${PLUGIN}`)
   if (existsSync(TERMINAL_LIBRARY) && sha256(TERMINAL_LIBRARY) === file.sha256) return
   const cached = resolve(CACHE, `${file.sha256}.dylib`)

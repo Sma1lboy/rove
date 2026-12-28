@@ -161,6 +161,8 @@ export class NativeTerm {
     else if (k === "failed") this.o2.setNotice({ kind: "failed", message: v })
   }
 }
+Object.defineProperty(G, "__terminal", { configurable: true, get: () => [...all.values()].at(-1) })
+
 G.__term = (x: any) => all.get(x.id)?.event(x.k, x.v)
 G.__terms = () => [...all.values()].map((t) => new TextDecoder().decode(decode(t.last)).slice(-200))
 G.__fed = (id: number, n: number) => {

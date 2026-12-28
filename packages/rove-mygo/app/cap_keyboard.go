@@ -59,6 +59,7 @@ func observedKey(ev ui.InputEvent) {
 		if ev.Mods&^ui.Shift == 0 && !fn || areaKeys[ev.Key] != "" {
 			return
 		}
+		n.tellChange()
 	}
 	sendKey(ev.Key, ev.Physical, ev.Mods, ev.Repeat, true)
 }

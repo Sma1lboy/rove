@@ -62,6 +62,9 @@ func mount(id int) {
 	})
 	base, flags, _ := strings.Cut(n.kind, ":")
 	nodeKinds[base].mount(n, flags, style)
+	if base != "term" && strings.Contains(flags, "t") {
+		n.el.PassThrough(true)
+	}
 	n.on = true
 }
 
@@ -71,9 +74,6 @@ func mountBox(n *node, flags string, style s.Attr) {
 		if y, err := strconv.ParseFloat(strings.TrimRight(flags[1:], "tgsu"), 32); err == nil {
 			n.el.Baseline(float32(y))
 		}
-	}
-	if strings.Contains(flags, "t") {
-		n.el.PassThrough(true)
 	}
 	if strings.Contains(flags, "g") {
 		n.el.Group()

@@ -33,6 +33,13 @@ export const row = (text: string) => `(() => {
   return r ? [r.left + 20, r.top + r.height / 2] : null
 })()`
 
+export const reveal = (text: string) => `(() => {
+  const el = [...document.querySelectorAll("[data-row] *")]
+    .find((el) => el.childElementCount === 0 && el.textContent.trim() === ${JSON.stringify(text)})
+  el?.scrollIntoView({ block: "center" })
+  return !!el
+})()`
+
 export function compareRects(browser: Rect[], ours: Rect[]) {
   const mine = new Map(ours.filter((r) => r[5]).map((r) => [r[0], r]))
   const theirs = new Map(browser.map((r) => [r[0], r]))

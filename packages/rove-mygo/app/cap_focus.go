@@ -1,11 +1,13 @@
 package main
 
+import "strings"
+
 var focusing = capability{
 	name: "focus",
 	ops: map[string]func(*node, []any){
 		"f": func(n *node, _ []any) {
 			later = append(later, func() {
-				if n != nil {
+				if n != nil && n.takesKeys() {
 					n.el.Focus()
 				} else {
 					base.Focus()
@@ -14,6 +16,8 @@ var focusing = capability{
 		},
 	},
 }
+
+func (n *node) takesKeys() bool { return n.area != nil || strings.HasPrefix(n.kind, "term") }
 
 func focusedOn(id int, on bool) {
 	if on {

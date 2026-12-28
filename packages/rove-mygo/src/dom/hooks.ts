@@ -2,6 +2,7 @@ export const hooks = {
   attr(_el: any, _name: string) {},
   kids(_p: any) {},
   gone(_c: any) {},
+  moved(_c: any) {},
   text(_t: any) {},
   geo(_el: any): number[] {
     return [0, 0, 0, 0, 0, 0, 0, 0]

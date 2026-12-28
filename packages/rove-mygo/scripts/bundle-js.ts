@@ -47,7 +47,6 @@ export async function bundle(entry: string, native: boolean): Promise<{ code: st
     minify: { syntax: true, whitespace: true, identifiers: !process.env.KEEP_NAMES },
     define: {
       "process.env.NODE_ENV": '"production"',
-      __ROVE_WEB_BUILD__: '"mygo"',
       "import.meta.env.DEV": "false",
       "import.meta.env.BASE_URL": '"/"',
       "import.meta.env": "{}",

@@ -64,11 +64,13 @@ function build0(el: any, pd: string): number {
     o.mh = 0
     delete o.shrink
   }
+  const through = C.inh.v["pointer-events"] === "none"
+  const unhit = through ? ":t" : ""
   if (tag === "svg") {
     const src = svg(el, typeof o.w === "number" ? o.w : +el.at.get("width")),
       ras = /<(image|text)\b/.test(src),
       own = ras || /(fill|stroke)="#/.test(src),
-      b = (el.bx = fresh(el, el.bx, ras ? "svgr" : own ? "svgi" : "svg"))
+      b = (el.bx = fresh(el, el.bx, `${ras ? "svgr" : own ? "svgi" : "svg"}${unhit}`))
     const w = +el.at.get("width"),
       h = +el.at.get("height")
     if (o.w === undefined && w) o.w = w
@@ -84,7 +86,7 @@ function build0(el: any, pd: string): number {
     return b.id
   }
   if (tag === "img") {
-    const b = (el.bx = fresh(el, el.bx, "img"))
+    const b = (el.bx = fresh(el, el.bx, `img${unhit}`))
     setStyle(b, o)
     setData(b, "i", [el.at.get("src") ?? "", get(C, "object-fit") ?? "fill"])
     return b.id
@@ -98,7 +100,7 @@ function build0(el: any, pd: string): number {
     setData(b, "ph", el.placeholder)
     if (b.kids === undefined) {
       b.kids = ""
-      if (el.value) S.ops.push(["v", b.id, el.value])
+      if (el.value) S.ops.push(["v", b.id, el.value, 0])
     }
     return b.id
   }
@@ -111,7 +113,7 @@ function build0(el: any, pd: string): number {
     } else o.bg ??= "#80808033"
   }
   if (tag === "canvas") {
-    const b = (el.bx = fresh(el, el.bx, "canvas")),
+    const b = (el.bx = fresh(el, el.bx, `canvas${unhit}`)),
       x = el.ctx
     setStyle(b, o)
     if (x && !x.sent) {
@@ -127,9 +129,8 @@ function build0(el: any, pd: string): number {
   if (tag === "input" && el.type === "file") return 0
   const kids = kidsOf(el),
     flow = kids.filter((k) => !outOf(k) || (hoist(k as El), (k as El).floats === el))
-  const through = C.inh.v["pointer-events"] === "none",
-    group =
-      [...(el.classSet ?? [])].some((c: any) => groups.has(c)) || ["textarea", "input"].some((t) => el.localName === t)
+  const group =
+    [...(el.classSet ?? [])].some((c: any) => groups.has(c)) || ["textarea", "input"].some((t) => el.localName === t)
   const va = pd === "inline" && /^(top|bottom|middle|text-bottom|text-top)$/.test(g0(C, "vertical-align")),
     ph = parent?.inh
   const lineH = !ph
@@ -191,7 +192,7 @@ function build0(el: any, pd: string): number {
     const r = runs(line, C)
     line = []
     if (!r.items.length) return
-    const a = (anon[n] = fresh(el, anon[n], r.rich ? "rich" : "text"))
+    const a = (anon[n] = fresh(el, anon[n], `${r.rich ? "rich" : "text"}${unhit}`))
     n++
     setStyle(a, { ...(flexy ? {} : { shrink: 0 }), ...ellipsis(C), ...(ellipsis(C).one && { nw: false }) })
     setData(a, "t", r.items)
