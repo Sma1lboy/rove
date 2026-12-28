@@ -101,10 +101,11 @@ export async function checkWorker(report: Report) {
       after = footprint(app.pid)
     }
     const waited = ((performance.now() - stopped) / 1000).toFixed(0)
+    const machines = [...app.log().matchAll(/machine freed, (\d+) left/g)].at(-1)?.[1]
     report.add(
       "worker: a stopped one gives its memory back",
-      after - calm < 80 && threads(app.pid) === 0,
-      `${calm.toFixed(0)} → ${after.toFixed(0)} MB after 8 more, read ${waited} s later, ${threads(app.pid)} threads left`,
+      after - calm < 80 && threads(app.pid) === 0 && machines === "0",
+      `${calm.toFixed(0)} → ${after.toFixed(0)} MB after 8 more, read ${waited} s later, ${threads(app.pid)} threads and ${machines} machines left`,
     )
   } catch (error) {
     report.add(
