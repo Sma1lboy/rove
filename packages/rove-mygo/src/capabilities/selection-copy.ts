@@ -34,9 +34,11 @@ export function plainText(range: Range): string {
   const add = (node: any) => {
     const part = slice(range, node)
     const up = chain(node)
-    if (!part || unselectable(node) || up.some(gone)) return
+    // A range that ends before a block's first character still ends the line before it.
+    const ends = !part && node === range.endContainer && node !== range.startContainer
+    if ((!part && !ends) || unselectable(node) || up.some(gone)) return
     const block = up.find(isBlock)
-    if (!part.trim() && node.parentNode === block && !PRE.test(style(block)["white-space"] ?? "")) return
+    if (!ends && !part.trim() && node.parentNode === block && !PRE.test(style(block)["white-space"] ?? "")) return
     if (last) {
       const before = last.find(isBlock)
       if (before !== block) {
