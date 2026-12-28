@@ -6,6 +6,7 @@ import { type Side, browserSide, ourSide, settle } from "./sides.ts"
 interface Scenario {
   name: string
   items: string
+  local?: boolean
   prepare?: (side: Side) => Promise<unknown>
 }
 
@@ -30,6 +31,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "panel tabs",
+    local: true,
     items: `[...document.querySelectorAll('[role="tablist"] [data-tab]')]`,
     prepare: async (side) => {
       const tabs = () => side.ev(`document.querySelectorAll('[role="tablist"] [data-tab]').length`)
@@ -69,7 +71,7 @@ interface Item {
 
 async function drag(side: Side, items: string, from: number, to: number) {
   const before: Item[] = await side.ev(read(items))
-  const [a, b] = [before[from]!, before[to]!]
+  const [a, b] = [before[from]!, before[Math.min(to, before.length - 1)]!]
   await side.down(a.x, a.y)
   for (let i = 1; i <= 8; i++) {
     await side.move(a.x + ((b.x - a.x) * i) / 8, a.y + ((b.y - a.y) * i) / 8)
@@ -89,41 +91,56 @@ async function drag(side: Side, items: string, from: number, to: number) {
   }
 }
 
-async function walk(side: Side, { items, prepare }: Scenario) {
-  const ready = async () => {
+const stored = (names: string[]) => `(() => {
+  const names = ${JSON.stringify(names)}
+  const value = Object.values({ ...localStorage }).find((v) => names.every((name) => v.includes(name))) ?? ""
+  return [...names].sort((a, b) => value.indexOf(a) - value.indexOf(b))
+})()`
+
+async function onPage<T>(open: () => Promise<Side>, { items, prepare }: Scenario, use: (side: Side) => Promise<T>) {
+  const side = await open()
+  try {
     await until("the page", () => side.ev(`!!document.querySelector("button")`))
     await settle()
     await prepare?.(side)
-    await until("two things to drag", () => side.ev(`${items}.length > 2`))
+    await until("things to drag", () => side.ev(`${items}.filter((el) => el.getClientRects().length).length > 1`))
     await settle()
+    return await use(side)
+  } finally {
+    await side.close()
   }
-  await ready()
-  const { before, moved, after } = await drag(side, items, 0, 2)
-  await side.ev(`globalThis.__old = true`)
-  await side.ev(`location.reload()`).catch(() => {})
-  await sleep(1500)
-  await ready()
-  const reloaded = !(await side.ev(`!!globalThis.__old`))
-  const kept: string[] = (await side.ev(read(items))).map((item: Item) => item.name)
-  await drag(side, items, kept.indexOf(before[0]!), 0)
+}
+
+async function walk(open: () => Promise<Side>, scenario: Scenario) {
+  const { items, local } = scenario
+  const first = await onPage(open, scenario, async (side) => {
+    const done = await drag(side, items, 0, 2)
+    return { ...done, saved: local ? ((await side.ev(stored(done.before))) as string[]) : undefined }
+  })
+  const { before, moved, after } = first
+  const kept =
+    first.saved ??
+    (await onPage(open, scenario, async (side) => {
+      const names: string[] = (await side.ev(read(items))).map((item: Item) => item.name)
+      await drag(side, items, names.indexOf(before[0]!), 0)
+      return names
+    }))
   const places = (names: string[]) => names.map((name) => before.indexOf(name))
-  return { reloaded, changed: after.join() !== before.join(), moved, after: places(after), kept: places(kept) }
+  return { changed: after.join() !== before.join(), moved, after: places(after), kept: places(kept) }
 }
 
 export async function checkDrag(report: Report, backend: Backend) {
   for (const scenario of SCENARIOS) {
     await report.guard(`drag: ${scenario.name}`, async () => {
       const got = []
-      for (const open of [browserSide, ourSide]) {
-        const side = await open(backend.url)
-        try {
-          got.push(await walk(side, scenario))
-        } finally {
-          await side.close()
-        }
-      }
+      for (const [who, open] of Object.entries({ Chromium: browserSide, here: ourSide }))
+        got.push(
+          await walk(() => open(backend.url), scenario).catch((error) => {
+            throw new Error(`${who}: ${error}`)
+          }),
+        )
       const [a, b] = got.map((x) => JSON.stringify(x))
-      report.add(`drag: ${scenario.name}`, a === b && got[0]!.changed, a === b ? b : `Chromium ${a}, here ${b}`)
+      report.add(`drag: ${scenario.name}`, a === b && got[0]!.changed && got[0]!.after.join() === got[0]!.kept.join(), a === b ? b : `Chromium ${a}, here ${b}`)
     })
   }
 }
