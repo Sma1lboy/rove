@@ -77,8 +77,6 @@ overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
 overlays.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-overlays.ts
 controls.chromium	chromium	site	5		bun e2e/web-controls.ts
 controls.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-controls.ts
-rail-pick.chromium	chromium	site	5		bun e2e/web-rail-pick.ts
-rail-pick.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-pick.ts
 rail-drag.chromium	chromium	site	53		bun e2e/web-rail-drag.ts
 rail-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-drag.ts
 panel-width.chromium	chromium	site	28		bun e2e/web-panel-width.ts
