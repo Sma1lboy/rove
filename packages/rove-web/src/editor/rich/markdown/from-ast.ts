@@ -1,6 +1,6 @@
 import type { Mark, Node as PmNode, Schema } from "@tiptap/pm/model"
 import type { BlockContent, DefinitionContent, List, ListItem, PhrasingContent, RootContent, Table } from "mdast"
-import { type IslandKind, autolinked, isChip, islandKind, rawOf } from "./ast.ts"
+import { type IslandKind, autolinked, isChip, islandKind, rawOf, texRaw } from "./ast.ts"
 
 export interface Origin {
   readonly raw?: string
@@ -59,6 +59,8 @@ function inline(reader: Reader, nodes: readonly PhrasingContent[], marks: readon
       return [N.chip?.create({ source: rawOf(node, src) || ("value" in node ? node.value : "") }, null, marks)].filter(
         (one): one is PmNode => one !== undefined,
       )
+    const tex = texRaw(node)
+    if (tex !== null) return words(tex, marks)
     switch (node.type) {
       case "text":
         return words(node.value, marks)
@@ -183,6 +185,7 @@ export function block(reader: Reader, node: Flow, quoted = false): PmNode {
 
 function flow(reader: Reader, nodes: readonly (BlockContent | DefinitionContent)[], quoted: boolean): PmNode[] {
   const made = nodes.map((node, i) => {
+    if (islandKind(node, reader.src) === "tex") throw new Whole("tex")
     const one = block(reader, node, quoted)
     reader.origins.set(one, {
       raw: quoted || node.type === "table" ? undefined : dedent(node, reader.src),

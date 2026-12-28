@@ -4,8 +4,9 @@ import { gfmFromMarkdown } from "mdast-util-gfm"
 import { cjkFriendlyExtension } from "micromark-extension-cjk-friendly"
 import { gfmStrikethroughCjkFriendly } from "micromark-extension-cjk-friendly-gfm-strikethrough"
 import { gfm } from "micromark-extension-gfm"
+import { texFromMarkdown, texSyntax } from "../../../transcript/markdown/tex-syntax.ts"
 
-export type IslandKind = "html" | "frontmatter" | "definition" | "footnote" | "table" | "reference" | "comment"
+export type IslandKind = "html" | "frontmatter" | "definition" | "footnote" | "table" | "reference" | "comment" | "tex"
 
 const BARE_TASK = /^\[( |x|X)\]$/
 
@@ -23,8 +24,8 @@ function readBareTasks(node: Nodes): void {
 
 export function parseAst(text: string): Root {
   const root = fromMarkdown(text, {
-    extensions: [gfm(), cjkFriendlyExtension(), gfmStrikethroughCjkFriendly()],
-    mdastExtensions: [gfmFromMarkdown()],
+    extensions: [gfm(), cjkFriendlyExtension(), gfmStrikethroughCjkFriendly(), texSyntax],
+    mdastExtensions: [gfmFromMarkdown(), texFromMarkdown],
   })
   readBareTasks(root)
   return root
@@ -47,8 +48,28 @@ export function rawOf(node: Nodes, src: string): string {
 const chips = (node: Nodes): Nodes[] =>
   isChip(node) ? [node] : "children" in node ? (node.children as Nodes[]).flatMap(chips) : []
 
+export const texRaw = (node: Nodes): string | null =>
+  (node.type as string) === "tex" ? String((node.data as { hProperties: { raw: string } }).hProperties.raw) : null
+
+export function formulasIn(text: string): string[] {
+  if (!text.includes("$")) return []
+  const found = (node: Nodes): string[] => {
+    const raw = texRaw(node)
+    if (raw !== null) return [raw]
+    return "children" in node ? (node.children as Nodes[]).flatMap(found) : []
+  }
+  return found(parseAst(text))
+}
+
+const escapeWouldEat = (node: Nodes): boolean => {
+  const raw = texRaw(node)
+  if (raw !== null) return /[\\\n]/.test(raw)
+  return "children" in node && (node.children as Nodes[]).some(escapeWouldEat)
+}
+
 export function islandKind(node: RootContent, src: string): IslandKind | null {
   if (node.type === "html") return node.value.startsWith("<!--") ? "comment" : "html"
+  if ((node.type as string) === "tex") return "tex"
   if (node.type === "definition") return "definition"
   if (node.type === "footnoteDefinition") return "footnote"
   if (node.type === "table") {
@@ -61,6 +82,7 @@ export function islandKind(node: RootContent, src: string): IslandKind | null {
       if (kind) return kind
     }
   if (node.type === "paragraph" || node.type === "heading" || node.type === "table") {
+    if (escapeWouldEat(node)) return "tex"
     const long = chips(node).find((chip) => rawOf(chip, src).includes("\n"))
     if (long) return long.type === "html" ? "html" : "reference"
   }
@@ -92,7 +114,9 @@ function flatten(nodes: readonly PhrasingContent[], src: string, marks: string[]
   }
   for (const node of nodes) {
     const mark = MARKS[node.type]
-    if (node.type === "text") put(node.value)
+    const tex = texRaw(node)
+    if (tex !== null) put(tex)
+    else if (node.type === "text") put(node.value)
     else if (node.type === "inlineCode") put(node.value.replaceAll("\n", " "), "c")
     else if (node.type === "break") put("\u0001", "!")
     else if (node.type === "image") put(JSON.stringify([node.url, node.alt ?? "", node.title ?? ""]), "m")
