@@ -3,6 +3,7 @@ import { TEST_APP, buildApp } from "../scripts/build-app.ts"
 import { buildWeb } from "../scripts/build-web.ts"
 import { setUp } from "../scripts/setup.ts"
 import { checkAttachments } from "./attachments.ts"
+import { checkIdle } from "./idle.ts"
 import { checkInput } from "./input.ts"
 import { checkLive } from "./live.ts"
 import { checkPages } from "./pages.ts"
@@ -53,6 +54,7 @@ if (!values["no-build"]) await report.guard("build", build)
 if (!report.failed)
   await Promise.all([
     wants("pages") && report.guard("pages", () => checkPages(report)),
+    wants("idle") && report.guard("idle", () => checkIdle(report)),
     report.guard("backend", withBackend),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")

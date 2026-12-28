@@ -36,7 +36,7 @@ What a file can use:
 
 | Ability | Files | What is there |
 |---|---|---|
-| Animation | `capabilities/animation.ts`, `cap_animation.go` | see "Motion" below. Repeated opacity loops run as system layers. `el.animate()` calls `hooks.animate`, which finishes at once |
+| Animation | `capabilities/animation.ts`, `cap_animation.go` | see "Motion" below. Transitions, `@keyframes` and `el.animate()` run in Go; repeated opacity loops run as system layers |
 | Attachments, drag and drop | `capabilities/attachments.ts`, `cap_attachments.go` | empty; both are registered |
 | Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | dragging, double clicks, the highlight, Copy and the quote button work. See "Text selection" below |
 | Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | Tab and Shift+Tab move the focus in the page's order. The page decides where it is; Go draws `:focus`, `:focus-visible` and `:focus-within` on the node it is told (`markFocus`). `peer` and `group` focus styles are not drawn |
@@ -47,7 +47,15 @@ What a file can use:
 - The style table keeps `@keyframes` as `keyframes[name]`, pairs of `[at, values]` with `at` from 0 to 1.
 - `S.anim(el)` runs when an element is about to be restyled and `S.beforeSend()` before a batch is sent. Both run on every restyle or flush, so return at once when there is nothing to animate.
 - `el.animate()` and `el.getAnimations()` ask `hooks.animate` and `hooks.getAnimations`.
-- Styles follow the system's "reduce motion" setting (`__reduceMotion`). The page's own `matchMedia` still reports "reduce" until its motion is measured. `ROVE_MYGO_MOTION=less|full` replaces the system setting and `ROVE_MYGO_PAGE_MOTION=1` lets the page move. Checks run with `less`.
+- Styles follow the system's "reduce motion" setting (`__reduceMotion`). The page's own `matchMedia` still reports "reduce" until its motion is measured. `ROVE_MYGO_MOTION=less|full` replaces the system setting and `ROVE_MYGO_PAGE_MOTION=1` lets the page move. Checks run with `less`, except the idle check.
+
+What does not move, or moves differently from a browser:
+
+- Keyframes of background colour (`row-new`, `pane-flash`), grid rows (`row-in`, `row-out`, `fold-in`, `fold-out`), margin, filter and clip path.
+- Large placeholders, the breathing of an icon that has children, the shimmer (still, in the gradient's first colour), `browser-load`, and a fade-in of an element whose own opacity is 0.
+- Motion the page drives with `requestAnimationFrame` is off. AgentGlyph, decode-text, the character reveal and dither-wave were not measured.
+- An element has one duration and easing for all its transitioning properties: those of the first one that can move. Easing per keyframe is ignored. Of endless animations only opacity moves.
+- A measurement taken during a transition can be old when the transition was added in the same restyle as the value, or when only layout changed the size.
 
 ## Text selection
 
@@ -63,7 +71,7 @@ Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `ap
 
 ## Check
 
-`bun run check` builds, compares nine pages with Chromium element by element, types and pastes right after clicking another chat, uses the terminal, streams a reply, drops the connection, and starts the packed app in Chinese and English. It fails after 5 minutes. Each run has its own directory under `/private/tmp/rmg-*`, its own server and its own ports, so several can run at once; it ends every process it started, and a later run clears what a killed one left.
+`bun run check` builds, compares nine pages with Chromium element by element, types and pastes right after clicking another chat, uses the terminal, streams a reply, drops the connection, and starts the packed app in Chinese and English, and leaves a chat with looping dots alone for 20 seconds, expecting no frames (one is allowed for the sidebar's minute label). It fails after 5 minutes. Each run has its own directory under `/private/tmp/rmg-*`, its own server and its own ports, so several can run at once; it ends every process it started, and a later run clears what a killed one left.
 
 `check/pages.json` holds, for each page, how many elements are known to have another size than in Chromium and how many are known to be missing. Lower a number when you fix one. Do not raise it to pass. An inline element without a box of its own counts as missing.
 
