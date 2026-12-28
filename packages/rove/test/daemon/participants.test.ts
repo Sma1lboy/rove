@@ -10,11 +10,19 @@ import {
   participantPrompt,
   readParticipantPrompt,
 } from "@sma1lboy/rove-daemon/daemon/contracts/participant-contracts.ts"
-import { PARTICIPANT_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-participants.ts"
+import {
+  PARTICIPANT_HANDLERS,
+  participantWait,
+} from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-participants.ts"
 import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-queue.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { Participants } from "@sma1lboy/rove-daemon/daemon/stores/participants/participants.ts"
-import { DROPPED, PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
+import {
+  DROPPED,
+  PromptQueue,
+  type QueueRow,
+  type QueuedPrompt,
+} from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []
@@ -338,5 +346,18 @@ describe("participant lifecycle, queueing and revocation", () => {
     expect(readParticipantPrompt(resaved.items[1]!.text)?.text).toBe(rawText)
     expect(readParticipantPrompt(resaved.items[2]!.text)?.text).toBe(spoofText)
     await restarted.close()
+  })
+
+  it("tells a participant why a message has not gone in yet, in terms that say nothing about the owner's computer", () => {
+    const row = (waits: QueueRow["waits"], more: Partial<QueueRow> = {}) =>
+      participantWait({ waits, ...more } as QueueRow)
+    expect(row("sending")).toBe("sending")
+    expect(row("sending", { lastError: "not sent: no message box in tab-1 of task t1" })).toBe("retrying")
+    expect(row("engine", { lastError: "not sent: no message box in tab-1 of task t1" })).toBe("held")
+    expect(row("commands")).toBe("held")
+    expect(row("turn")).toBe("working")
+    expect(row("limit")).toBe("limit")
+    expect(row("answer")).toBe("waiting-owner")
+    expect(row("line")).toBeUndefined()
   })
 })
