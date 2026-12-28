@@ -219,7 +219,7 @@ const PARTS = {
     const expected = await m.spots()
     const pictures = await send(seat)
     const seen = await Promise.all(pictures.map((png) => marksIn(page, png, color)))
-    check("each mark is in a picture, the current view first", pictures.length >= 3 && pictures.length <= 4 && seen.slice(1).every((one) => one.marked > 80), { seen, expected })
+    check("each marked place has a picture of its own", pictures.length === 4 && new Set(pictures.map((png) => png.toString("base64"))).size === 4 && seen.slice(1).every((one) => one.marked > 80), { seen, expected })
     check("the pictures show the page and not the bar's edge", seen.every((one) => one.width > 300 && Math.abs(one.width / one.height - b.width / b.height) < 0.05), seen)
     check("the page is back where it was", m.near(place, [await m.top(), await m.top("#log")]), [place, await m.top(), await m.top("#log")])
     check("nothing is left in the page", await m.until("a clean page", async () => (await (await m.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)) === 0))

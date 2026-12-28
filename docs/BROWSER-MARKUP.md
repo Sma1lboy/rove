@@ -18,7 +18,7 @@ The screenshot lands in the session's prompt, unsent, so you can type a note bes
 
 A mark stays on what you drew it over. It scrolls with the page, with a box that scrolls by itself, or stays put with a fixed header. If the page reloads, its marks come back; on another address they are gone.
 
-**Add to chat** sends what you see now. Marks you have scrolled away from are not dropped: Rove scrolls to each one, adds a picture of it, and returns the page to where it was. Marks that fit on one screen share a picture. If something you marked is no longer shown, Rove tells you how many marks are missing.
+**Add to chat** sends what you see now. Marks you have scrolled away from are not dropped: Rove scrolls to each one, adds a picture of it, and returns the page to where it was. Marks that fit on one screen share a picture. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing.
 
 Limits:
 

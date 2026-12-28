@@ -181,12 +181,15 @@ export function BrowserAnnotate({
   const pictures = async (el: HTMLElement): Promise<File[]> => {
     const capture = nativeId ? null : await openCapture()
     const files: File[] = []
+    let late = 0
     const take = async () => {
       const name = `browser-${browserHost(url)}${files.length > 0 ? `-${files.length + 1}` : ""}.png`
-      await capture?.settled()
-      files.push(
-        await (capture ? capture.shot(el.getBoundingClientRect(), name) : captureNative(nativeId as string, name)),
-      )
+      const box = el.getBoundingClientRect()
+      if (capture && !(await capture.settled(box))) {
+        late++
+        return
+      }
+      files.push(await (capture ? capture.shot(box, name) : captureNative(nativeId as string, name)))
     }
     try {
       let shot = live ? await shoot("now") : null
@@ -195,7 +198,7 @@ export function BrowserAnnotate({
         shot = await shoot("next")
         if (shot?.seen) await take()
       }
-      const missed = shot ? shot.missed : live ? onPage : 0
+      const missed = late + (shot ? shot.missed : live ? onPage : 0)
       if (missed > 0) toast(t("browser.marksMissed", { count: missed }), "error")
       return files
     } finally {
