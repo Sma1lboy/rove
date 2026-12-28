@@ -61,7 +61,7 @@ export function bindPickDismiss(): () => void {
   const frameTookFocus = () => {
     if (document.activeElement?.tagName === "IFRAME") clearPick()
   }
-  const escape = (e: KeyboardEvent) => {
+  const onEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.isComposing || dialog.get() !== null || menu.get() !== null) return
     if (focusOwner(document.activeElement as HTMLElement | null) === "terminal") return
     clearPick()
@@ -69,11 +69,11 @@ export function bindPickDismiss(): () => void {
     e.stopPropagation()
   }
   document.addEventListener("pointerdown", press, true)
-  window.addEventListener("keydown", escape, true)
+  window.addEventListener("keydown", onEscape, true)
   window.addEventListener("blur", frameTookFocus)
   return () => {
     document.removeEventListener("pointerdown", press, true)
-    window.removeEventListener("keydown", escape, true)
+    window.removeEventListener("keydown", onEscape, true)
     window.removeEventListener("blur", frameTookFocus)
   }
 }
