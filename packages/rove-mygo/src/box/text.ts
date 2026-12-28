@@ -7,7 +7,11 @@ import { type Item, S } from "./state.ts"
 import { textStyle } from "./text-style.ts"
 import { atomic, hoist, isText, kidsOf, outOf } from "./tree.ts"
 
-export function runs(items: Item[], base: Comp, drawn?: (node: any, text: string) => void): { items: any[]; rich: boolean } {
+export function runs(
+  items: Item[],
+  base: Comp,
+  drawn?: (node: any, text: string) => void,
+): { items: any[]; rich: boolean } {
   const out: any[] = []
   let rich = false,
     space = true,

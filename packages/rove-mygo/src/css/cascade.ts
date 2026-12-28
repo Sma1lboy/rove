@@ -32,14 +32,19 @@ const expandInline = (p: string, v: string): [string, string][] =>
             ["overflow-x", v],
             ["overflow-y", v],
           ]
-        : p === "background"
-          ? [["background-color", v]]
-          : p === "grid-column" || p === "grid-row"
-            ? [
-                [`${p}-start`, v.split("/")[0]!.trim()],
-                [`${p}-end`, v.split("/")[1]?.trim() ?? "auto"],
-              ]
-            : [[p, v]]
+        : p === "gap"
+          ? [
+              ["row-gap", v.split(" ")[0]!],
+              ["column-gap", v.split(" ")[1] ?? v],
+            ]
+          : p === "background"
+            ? [["background-color", v]]
+            : p === "grid-column" || p === "grid-row"
+              ? [
+                  [`${p}-start`, v.split("/")[0]!.trim()],
+                  [`${p}-end`, v.split("/")[1]?.trim() ?? "auto"],
+                ]
+              : [[p, v]]
 
 const comps = new Map<string, Map<number, Comp>>(),
   inhs = new Map<string, Inh>()

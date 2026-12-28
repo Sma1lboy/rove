@@ -5,8 +5,20 @@ import { MONO } from "./text-style.ts"
 
 const drawn = new Map<string, string>()
 
-export function svg(el: any, w: number): string {
-  let k = `${el.C.id}|${w}|`
+// A picture as high as its box and cut off at the right, as KaTeX's root signs,
+// 400 em long, are: only as much of it is drawn as a formula may be wide.
+const LONGEST = 2000
+
+export function cropped(el: any, h: unknown): { w: number; view: string } | undefined {
+  if (el.at.get("preserveAspectRatio") !== "xMinYMin slice" || typeof h !== "number" || !h) return
+  const [x, y, vw, vh] = (el.at.get("viewBox") ?? "").split(/[\s,]+/).map(Number)
+  if (!vw || !vh) return
+  const w = Math.min(LONGEST, (h * vw) / vh)
+  return { w, view: `${x} ${y} ${(w * vh) / h} ${vh}` }
+}
+
+export function svg(el: any, w: number, view?: string): string {
+  let k = `${el.C.id}|${w}|${view ?? ""}|`
   const add = (e: any) => {
     if (e.nodeType === 3) {
       k += e.str
@@ -23,12 +35,12 @@ export function svg(el: any, w: number): string {
   let v = drawn.get(k)
   if (v === undefined) {
     if (drawn.size > 2000) drawn.clear()
-    drawn.set(k, (v = svg0(el, w)))
+    drawn.set(k, (v = svg0(el, w, view)))
   }
   return v
 }
 
-function svg0(el: El, w: number): string {
+function svg0(el: El, w: number, view?: string): string {
   const box = +(el.at.get("viewBox")?.split(/[\s,]+/)[2] ?? 0),
     still = w > 0 && box > 0 ? box / w : 1
   const cur = el.C!.inh.v
@@ -77,6 +89,7 @@ function svg0(el: El, w: number): string {
       own.delete("width")
       own.delete("height")
       own.set("xmlns", "http://www.w3.org/2000/svg")
+      if (view) own.set("viewBox", view)
       if (!own.has("viewBox")) own.set("viewBox", `0 0 ${el.at.get("width") ?? 24} ${el.at.get("height") ?? 24}`)
     }
     return `<${e.localName}${[...own].map(([k, v]) => ` ${k}="${esc(v)}"`).join("")}>${e.childNodes.map(one).join("")}</${e.localName}>`

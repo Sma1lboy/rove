@@ -109,6 +109,7 @@ function boxStyle(C: Comp, pd: string, ref: Comp | null, only?: Map<string, stri
     } else {
       o.dir = "v"
       o.ai = "stretch"
+      if (d === "table-cell" && g("vertical-align") === "bottom") o.jc = "end"
     }
     const rg = px("row-gap"),
       cg = px("column-gap")

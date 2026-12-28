@@ -9,10 +9,10 @@ import { drop, fresh, setData, setKids, setStyle } from "./ops.ts"
 import { mix } from "./sizes.ts"
 import { type Box, type Item, S, needs, selfs } from "./state.ts"
 import { styleFor } from "./style.ts"
-import { svg } from "./svg.ts"
+import { cropped, svg } from "./svg.ts"
 import { normal } from "./text-style.ts"
 import { ellipsis, runs } from "./text.ts"
-import { REPLACED, atomic, blank, hiddenBy, hoist, inlineish, isText, kidsOf, outOf } from "./tree.ts"
+import { REPLACED, atomic, blank, disp, hiddenBy, hoist, inlineish, isText, kidsOf, outOf } from "./tree.ts"
 
 const g0 = (C: Comp, p: string) => get(C, p) ?? ""
 
@@ -24,6 +24,26 @@ export function build(el: any, pd: string): number {
 
 S.build = build
 
+// What a box inherits comes from the nearest element with a box: an inline one
+// around it gives its style to letters only, a table's row to nothing.
+function boxed(el: any): Comp | null {
+  while (el?.parentElement && /^(inline|contents|table-row|table-row-group)$/.test(el.C?.display ?? ""))
+    el = el.parentElement
+  return el?.C ?? null
+}
+
+// The margins of inline elements around a box at their very start or end.
+function edges(el: any): [number, number] {
+  const px = (C: Comp, side: string) => len(get(C, `margin-${side}`), C.inh.fs)?.p ?? 0
+  const reach = (side: string, next: string) => {
+    let sum = 0
+    for (let at = el; !at[next] && at.parentElement?.C?.display === "inline"; at = at.parentElement)
+      sum += px(at.parentElement.C, side)
+    return sum
+  }
+  return [reach("left", "prev"), reach("right", "next")]
+}
+
 function widthInScroller(o: any, pd: string) {
   const share = typeof o.w === "string" && o.w.endsWith("%") ? o.w : undefined
   if (share) {
@@ -31,6 +51,36 @@ function widthInScroller(o: any, pd: string) {
     o.mw ??= share
     o.xw ??= share
   } else if (o.w === undefined && BLOCK.test(pd)) o.mw ??= "100%"
+}
+
+// A text inside a text is taken as letters of the outer one, which would lose
+// the boxes in it.
+const holdsBox = (x: any): boolean => atomic(x) || (!isText(x) && disp(x) === "inline" && kidsOf(x).some(holdsBox))
+
+// An inline table is laid out by its first column alone, one cell under the
+// other, on the baseline CSS gives it: its first row's lowest edge, for cells
+// at the bottom of their rows. It is what KaTeX stacks a formula's parts with;
+// the narrow cell it puts beside them is counted as width.
+function columnOf(el: any, o: any): { cells: Item[]; base?: number } {
+  const all = kidsOf(el) as any[]
+  const cells = all.filter((cell) => cell.parentElement?.firstElementChild === cell)
+  const px = (cell: any, side: string) => len(get(cell.C, side), cell.C.inh.fs)?.p ?? 0
+  const beside = all.filter(
+    (cell) => !cells.includes(cell) && !isText(cell) && cell.parentElement === all[0].parentElement,
+  )
+  if (beside.length)
+    o.m = [
+      o.m?.[0] ?? 0,
+      (o.m?.[1] ?? 0) + beside.reduce((w, cell) => w + px(cell, "width"), 0),
+      o.m?.[2] ?? 0,
+      o.m?.[3] ?? 0,
+    ]
+  const first = cells[0]
+  return {
+    cells,
+    base:
+      first && get(first.C, "vertical-align") === "bottom" && get(first.C, "height") ? px(first, "height") : undefined,
+  }
 }
 
 function build0(el: any, pd: string): number {
@@ -47,7 +97,9 @@ function build0(el: any, pd: string): number {
   mix.on = mix.self = false
   S.sizing = el
   S.gapNow = len(get(C, "column-gap"), C.inh.fs)?.p ?? 0
-  const o = styleFor(C, pd, outOf(el) ? null : parent, el)
+  const o = styleFor(C, pd, outOf(el) || pd === "root" ? null : boxed(el.pseudo ? el.up : el.parentElement), el)
+  const [before, after] = pd === "inline" && !el.pseudo ? edges(el) : [0, 0]
+  if (before || after) o.m = [o.m?.[0] ?? 0, (o.m?.[1] ?? 0) + after, o.m?.[2] ?? 0, (o.m?.[3] ?? 0) + before]
   if (needBase || mix.on) {
     needs.add(el)
     mix.n++
@@ -77,7 +129,9 @@ function build0(el: any, pd: string): number {
   const through = C.inh.v["pointer-events"] === "none"
   const unhit = through ? ":t" : ""
   if (tag === "svg") {
-    const src = svg(el, typeof o.w === "number" ? o.w : +el.at.get("width")),
+    const cut = cropped(el, o.h)
+    if (cut) o.w = cut.w
+    const src = svg(el, typeof o.w === "number" ? o.w : +el.at.get("width"), cut?.view),
       ras = /<(image|text)\b/.test(src),
       own = ras || /(fill|stroke)="#/.test(src),
       b = (el.bx = fresh(el, el.bx, `${ras ? "svgr" : own ? "svgi" : "svg"}${unhit}`))
@@ -143,7 +197,8 @@ function build0(el: any, pd: string): number {
     return b.id
   }
   if (tag === "input" && el.type === "file") return 0
-  const kids = kidsOf(el),
+  const table = tag && C.display === "inline-table" ? columnOf(el, o) : undefined
+  const kids = table?.cells ?? kidsOf(el),
     flow = kids.filter((k) => !outOf(k) || (hoist(k as El), (k as El).floats === el))
   const group =
     [...(el.classSet ?? [])].some((c: any) => groups.has(c)) || ["textarea", "input"].some((t) => el.localName === t)
@@ -157,7 +212,9 @@ function build0(el: any, pd: string): number {
         ? Number.parseFloat(ph.v["line-height"]!)
         : +ph.v["line-height"]! * ph.fs
 
-  const flag = `${va ? `b${(lineH / 2 + (ph?.fs ?? 0) * 0.355).toFixed(1)}` : ""}${through ? "t" : ""}${group ? "g" : ""}${o.ov && o.ov !== "clip" ? "s" : ""}${o.us === "text" ? "u" : o.us === "none" ? "n" : ""}`
+  const rise = pd === "inline" && typeof o.h === "number" ? len(g0(C, "vertical-align"), C.inh.fs) : null
+  const base = table?.base ?? (rise && !rise.c ? o.h + rise.p : undefined)
+  const flag = `${base !== undefined ? `b${base.toFixed(2)}` : va ? `b${(lineH / 2 + (ph?.fs ?? 0) * 0.355).toFixed(1)}` : ""}${through ? "t" : ""}${group ? "g" : ""}${o.ov && o.ov !== "clip" ? "s" : ""}${o.us === "text" ? "u" : o.us === "none" ? "n" : ""}`
   const inner = tag === "table" ? "table" : C.display,
     flexy = /flex|grid|table$/.test(inner),
     floats = [...(el.float ?? [])] as El[]
@@ -187,7 +244,8 @@ function build0(el: any, pd: string): number {
     solid.every((x) => inlineish(x) && !outOf(x)) &&
     !(solid.length === 1 && atomic(solid[0]) && /%/.test(get((solid[0] as any).C, "height") ?? "")) &&
     !o.grad &&
-    !REPLACED.test(tag ?? "")
+    !REPLACED.test(tag ?? "") &&
+    !(pd === "inline" && solid.some(holdsBox))
   ) {
     const r = runs(solid, C)
     if (r.items.length) {
@@ -250,7 +308,7 @@ function build0(el: any, pd: string): number {
     const id = f.bx && !f.bd ? f.bx.id : build(f, "float")
     if (id) ids.push(id)
   }
-  if (/s/.test(flag.replace(/^b[\d.]+/, "")) && /flex|grid/.test(C.display)) {
+  if (/s/.test(flag.replace(/^b-?[\d.]+/, "")) && /flex|grid/.test(C.display)) {
     const inner: any = o.ov === "x" ? { mw: "100%", grow: 1, shrink: 1, mh: 0 } : { shrink: 0, mh: "100%" },
       outer: any = { ...o, dir: "v", ai: "stretch" }
     for (const k of [
