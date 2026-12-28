@@ -8,9 +8,8 @@ import { disablePush, enablePush, pushNow, pushState } from "../relay/web-push.t
 import { useStore } from "../store.ts"
 import { Choice } from "../ui/controls/settings-rows.tsx"
 import { type PrefKey, type Prefs, choicesOf, prefsStore, setPref, usePrefs } from "./prefs.ts"
-import { ts } from "./settings-copy.ts"
 
-function PushToggle({ client }: { client: BridgeClient }) {
+function PushToggle({ client, off }: { client: BridgeClient; off: boolean }) {
   const state = useStore(pushNow)
   const [failed, setFailed] = useState<string | null>(null)
   useEffect(() => {
@@ -35,7 +34,7 @@ function PushToggle({ client }: { client: BridgeClient }) {
       label={t("prefs.push")}
       hint={hint}
       checked={state === "on"}
-      disabled={state === null || state === "unsupported" || state === "blocked"}
+      disabled={off || state === null || state === "unsupported" || state === "blocked"}
       onChange={flip}
     />
   )
@@ -46,19 +45,37 @@ export function NotificationsSection({ model }: { model: AppModel }) {
   const state = usePrefs()
   const { prefs } = state
   const set = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
+  const off = !prefs.crossTask
   return (
     <Group>
       <Toggle
+        settingId="notifications.crossTask"
+        label={t("settings.notifications.all")}
+        hint={t("settings.notifications.allHint")}
+        checked={prefs.crossTask}
+        onChange={(next) => set("crossTask", next)}
+      />
+      <Toggle
+        settingId="notifications.finishedAlerts"
+        label={t("settings.notifications.finished")}
+        hint={t("settings.notifications.finishedHint")}
+        checked={prefs.finishedAlerts}
+        disabled={off}
+        onChange={(next) => set("finishedAlerts", next)}
+      />
+      <Toggle
         settingId="notifications.toast"
-        label={ts("general.toast")}
+        label={t("settings.notifications.popup")}
         checked={prefs.toast}
+        disabled={off}
         onChange={(next) => set("toast", next)}
       />
       <Toggle
         settingId="notifications.sound"
-        label={ts("general.sound")}
+        label={t("settings.notifications.sound")}
         hint={t("prefs.soundHint")}
         checked={prefs.sound}
+        disabled={off}
         onChange={(next) => {
           if (next) allowDesktopNotices()
           set("sound", next)
@@ -77,21 +94,7 @@ export function NotificationsSection({ model }: { model: AppModel }) {
           set("soundVolume", next)
         }}
       />
-      <Toggle
-        settingId="notifications.crossTask"
-        label={ts("general.crossTask")}
-        hint={ts("general.crossTaskHint")}
-        checked={prefs.crossTask}
-        onChange={(next) => set("crossTask", next)}
-      />
-      <Toggle
-        settingId="notifications.finishedAlerts"
-        label={ts("general.finishedAlerts")}
-        hint={ts("general.finishedAlertsHint")}
-        checked={prefs.finishedAlerts}
-        onChange={(next) => set("finishedAlerts", next)}
-      />
-      <PushToggle client={client} />
+      <PushToggle client={client} off={off} />
     </Group>
   )
 }

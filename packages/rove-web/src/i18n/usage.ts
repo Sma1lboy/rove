@@ -5,6 +5,7 @@ export const en = {
     total: "Total tokens",
     thanks: "Thank you, burn again soon",
     open: "Open usage",
+    found: "Quota left, tokens and cost, on their own page.",
     turnScope:
       "Turns recorded in the last {days} days, {count} at most. Tokens are input + output, and cost also counts cache.",
     perDay: "Per day",
@@ -119,6 +120,7 @@ export const zh: typeof en = {
     total: "合计 token",
     thanks: "谢谢惠顾，欢迎再烧",
     open: "打开用量",
+    found: "剩余额度、token 和花费，在单独一页。",
     turnScope: "最近 {days} 天记录的轮次，最多 {count} 轮。token 为输入加输出，费用另含缓存。",
     perDay: "按天",
     byModel: "按引擎和模型，最近 {days} 天",

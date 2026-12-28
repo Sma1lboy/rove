@@ -1,4 +1,4 @@
-import { PREFIX_KEY_ID, type Recording, recordStroke } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
+import { PREFIX_KEY_ID, type Recording } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { groupBindings } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { recordSlotLabels } from "@sma1lboy/rove-client/keys/keymap-overrides.ts"
@@ -11,7 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
-import { chordCandidates, storable } from "../keys/chord.ts"
+import { recordPress } from "../keys/chord.ts"
 import { actionDesc, categoryName } from "../keys/keymap-text.ts"
 import { type UserKeys, loadUserKeys, userKeys } from "../keys/user-keys.ts"
 import { toast } from "../ui.ts"
@@ -27,6 +27,7 @@ export interface BindingEditor {
   readonly recording: Recording | null
   readonly notice: { id: string; lines: readonly string[] } | null
   record(id: string): void
+  cancel(): void
   save(id: string, change: Change): void
 }
 
@@ -57,7 +58,9 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
       const now = live.current
       if (!now || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return
       const prefixStrokes = now.id === PREFIX_KEY_ID ? [] : userKeys.get().prefix.firstStrokes
-      const step = recordStroke(now, storable(chordCandidates(e)), prefixStrokes)
+      const step = recordPress(now, e, prefixStrokes)
+      if (step.kind === "refused") return setNotice({ id: now.id, lines: [t("keys.refused", { keys: step.keys })] })
+      setNotice(null)
       if (step.kind === "more") return setRecording(step.recording)
       setRecording(null)
       if (step.kind !== "done") return
@@ -74,6 +77,10 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
     record: (id) => {
       setNotice(null)
       setRecording({ id, slots: Math.max(1, recordSlotLabels(id).length), got: [], prefixArmed: false })
+    },
+    cancel: () => {
+      setNotice(null)
+      setRecording(null)
     },
     save: (id, change) => void save(id, change),
   }
@@ -99,7 +106,7 @@ export function BindingCaps(props: {
   const label = t("keys.recordFor", { name: props.name })
   if (editor.recording?.id === id) {
     return (
-      <Keycap tone="active" label={label} onPress={record}>
+      <Keycap tone="active" label={label} onPress={editor.cancel}>
         {prompt(editor.recording, props.prefixName)}
       </Keycap>
     )
