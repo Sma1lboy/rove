@@ -75,6 +75,13 @@ What does not move, or moves differently from a browser:
 - An element has one duration and easing for all its transitioning properties: those of the first one that can move. Easing per keyframe is ignored. Of endless animations only opacity moves.
 - A measurement taken during a transition can be old when the transition was added in the same restyle as the value, or when only layout changed the size.
 
+## Workers
+
+`new Worker` runs rove-web's data, find and Mermaid scripts, each in its own JavaScriptCore machine on its own thread (`app/worker.m`), made when asked for. Messages are JSON with tags (`src/worker/clone.ts`).
+
+- `terminate` stops a script that never returns with `JSContextGroupSetExecutionTimeLimit`, which JavaScriptCore exports but does not document. Without it such a script keeps its thread and a core until the app quits.
+- KaTeX formulas are not laid out right: superscripts, fractions, roots and matrix cells are missing (`check/katex.ts`).
+
 ## Text selection
 
 MyGo does the selecting: dragging, double and triple clicks, the highlight, Copy. A `user-select: text` region is one container (`n.selectable()`), and `user-select: none` inside it stays out.

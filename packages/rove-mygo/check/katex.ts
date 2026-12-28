@@ -12,6 +12,9 @@ const FORMULAS = [
   "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
   "\\mathbb{R} \\to \\mathcal{F}",
 ]
+// The box engine does not lay out KaTeX's vertical lists yet, so superscripts,
+// fractions, roots and matrix cells are missing. Lower it, never raise it.
+const KNOWN_WRONG = 6
 const SIZES = `[...document.querySelectorAll("#katex-check > div")].map((d) => {
   const r = d.querySelector(".katex-html").getBoundingClientRect()
   return [Math.round(r.width), Math.round(r.height)]
@@ -59,12 +62,10 @@ export async function checkKatex(report: Report) {
       (await app.ev(size)) === (await page.evaluate(size)) && /KaTeX fonts: 20/.test(app.log()),
       String(await app.ev(size)),
     )
-    // Not asserted: the box engine does not lay out KaTeX's vertical lists yet,
-    // so superscripts, fractions, roots and matrix cells are missing.
-    const same = theirs.filter(([w, h], i) => Math.abs(ours[i]![0]! - w!) <= 2 && Math.abs(ours[i]![1]! - h!) <= 2)
+    const wrong = theirs.filter(([w, h], i) => Math.abs(ours[i]![0]! - w!) > 2 || Math.abs(ours[i]![1]! - h!) > 2)
     report.add(
-      `katex: sizes, Chromium/ours (${same.length} of ${theirs.length} match, known)`,
-      true,
+      `katex: no more formulas with other sizes than Chromium's than are known (${wrong.length}, known ${KNOWN_WRONG})`,
+      wrong.length <= KNOWN_WRONG,
       theirs.map(([w, h], i) => `${w}x${h}/${ours[i]!.join("x")}`).join(" "),
     )
   } catch (error) {
