@@ -25,7 +25,7 @@ export const en = {
       browser: "Import cookies from your local browsers into Rove Desktop's embedded browser.",
       notifications: "When Rove tells you a session finished or needs you.",
       widgets: "Put a mod from this computer on your iPhone's Home or Lock Screen.",
-      keys: "Rebind chords in your own file, and how the prefix guide behaves.",
+      keys: "Every shortcut, and how to change it.",
       engines: "The coding agents Rove can start, and how it plugs into them.",
       voice: "Dictation: the recognizer that turns what you say into prompts.",
       connectors: "Work from your tools, chats and devices.",
@@ -68,6 +68,12 @@ export const en = {
     appearance: appearanceEn,
     notifications: {
       volume: "Chime volume",
+      all: "Notify me",
+      allHint: "When a session you are not looking at finishes, needs you or fails.",
+      finished: "Also when a session finishes",
+      finishedHint: "Off: only questions, approvals and errors notify you.",
+      popup: "Pop-up on this page",
+      sound: "Sound and desktop notification",
     },
     about: aboutEn,
     engines: {
@@ -115,10 +121,10 @@ export const en = {
     },
   },
   prefs: {
-    soundHint: "Chime, plus a desktop notification while you are in another tab or app",
+    soundHint: "The desktop notification shows while you are in another tab or app.",
     push: "Notify when this page is closed",
     pushHint:
-      "This browser gets a notification when a session finishes, needs you or fails, even with no Rove page open. Follows the cross-session switch.",
+      "This browser gets a notification when a session finishes, needs you or fails, even with no Rove page open.",
     pushUnsupported:
       "This browser can't receive push here: it needs https (or localhost), and on iPhone/iPad the page added to the home screen.",
     pushBlocked: "Notifications are blocked for this site; allow them in the browser's site settings.",
@@ -159,7 +165,10 @@ export const en = {
     keysYaml: "The file is read on the Mac; changes apply when you come back to this page.",
   },
   keys: {
-    editHint: "Click a key, then press the new one. Press the prefix first to put it behind the prefix.",
+    editHint:
+      "Click a key, then press the new one, or click it again to cancel. Press the prefix first to put it behind the prefix.",
+    prefixHint: "Press {prefix}, then a second key within {seconds} seconds.",
+    refused: "{keys} can't be a shortcut. Try another key.",
     reset: "Reset",
     recordFor: "Record a key for {name}",
     removeFor: "Remove the key for {name}",
@@ -273,7 +282,7 @@ export const zh: typeof en = {
       browser: "从本机浏览器导入登录态到 Rove Desktop 内置浏览器，并管理已保存的 Cookie。",
       notifications: "会话完成或需要你时，Rove 怎么提醒。",
       widgets: "把这台电脑上的 Mod 放到 iPhone 的主屏或锁屏。",
-      keys: "在你自己的文件里重绑快捷键，以及前缀引导的行为。",
+      keys: "所有快捷键，以及怎么改。",
       engines: "Rove 能启动的编码智能体，以及它如何接入它们。",
       voice: "口述：把你说的话变成提示词的识别器。",
       connectors: "从你的工具、聊天和设备接着工作。",
@@ -314,6 +323,12 @@ export const zh: typeof en = {
     appearance: appearanceZh,
     notifications: {
       volume: "提示音音量",
+      all: "通知我",
+      allHint: "你没在看的会话完成、需要你或出错时。",
+      finished: "会话完成时也通知",
+      finishedHint: "关掉后，只有等你回答、等你批准和出错会通知。",
+      popup: "在页面上弹出提示",
+      sound: "提示音和桌面通知",
     },
     about: aboutZh,
     engines: {
@@ -360,9 +375,9 @@ export const zh: typeof en = {
     },
   },
   prefs: {
-    soundHint: "提示音；你在别的标签页或应用里时，另发桌面通知",
+    soundHint: "桌面通知只在你去了别的标签页或应用时出现。",
     push: "页面关闭时也通知",
-    pushHint: "会话完成、需要你或出错时，即使没有打开任何 Rove 页面，这个浏览器也会收到通知。跟随「跨会话通知」开关。",
+    pushHint: "会话完成、需要你或出错时，即使没有打开任何 Rove 页面，这个浏览器也会收到通知。",
     pushUnsupported: "这个浏览器在这里收不到推送：需要 https（或 localhost），iPhone/iPad 上还要先把页面添加到主屏幕。",
     pushBlocked: "这个网站的通知被浏览器屏蔽了，去浏览器的网站设置里允许。",
     pushFailed: "没能开启：{error}",
@@ -400,7 +415,9 @@ export const zh: typeof en = {
     keysYaml: "该文件在 Mac 上读取，改动会在你回到本页时生效。",
   },
   keys: {
-    editHint: "点一个键，再按新的键。要放到前缀键后面，就先按前缀键。",
+    editHint: "点一个键，再按新的键；再点一次就取消。要放到前缀键后面，就先按前缀键。",
+    prefixHint: "先按 {prefix}，再在 {seconds} 秒内按第二个键。",
+    refused: "{keys} 不能用作快捷键，换一个键。",
     reset: "恢复默认",
     recordFor: "为「{name}」录入按键",
     removeFor: "删掉「{name}」的按键",

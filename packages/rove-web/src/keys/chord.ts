@@ -1,3 +1,5 @@
+import { type RecordStep, type Recording, recordStroke } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
+
 export interface KeyPress {
   readonly key: string
   readonly code?: string
@@ -51,3 +53,12 @@ export function strokeText(chord: string): string {
 
 export const storable = (candidates: readonly string[]): readonly string[] =>
   candidates.filter((chord) => !/\+shift\+.$/.test(chord))
+
+export type PressStep = RecordStep | { kind: "refused"; keys: string }
+
+export function recordPress(now: Recording, e: KeyPress, prefixStrokes: readonly string[]): PressStep {
+  const candidates = storable(chordCandidates(e))
+  if (candidates.length > 0) return recordStroke(now, candidates, prefixStrokes)
+  const mods = [e.ctrlKey && "ctrl", e.metaKey && "cmd", e.altKey && "alt", e.shiftKey && "shift"].filter(Boolean)
+  return { kind: "refused", keys: [...mods, nameOf(e)].join("+") }
+}

@@ -17,10 +17,10 @@ import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { backPanel, backSwiping } from "../shell/back/back-swipe.ts"
 import { beforeLayer } from "../shell/back/layers.ts"
-import { narrowPane, useNarrow } from "../shell/layout.ts"
+import { narrowPane, openPage, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
-import { closeDialog, settingsAt } from "../ui.ts"
+import { type PageId, closeDialog, settingsAt } from "../ui.ts"
 import {
   SETTINGS_BODY,
   SETTINGS_CLOSE,
@@ -73,6 +73,11 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   about: (m) => <AboutSection client={m.client} />,
   feedback: (m) => <FeedbackSection model={m} />,
   dev: (m) => <DevSection client={m.client} />,
+}
+
+function leaveFor(page: PageId): void {
+  closeDialog()
+  openPage(page)
 }
 
 const FLASH_DURATION_MS = 1800
@@ -188,6 +193,7 @@ export function SettingsSearchPane({ model }: { model: AppModel }) {
 
   const pickResult = (hit: WebSettingHit) => {
     clearSettingsSearch()
+    if (hit.page) return leaveFor(hit.page)
     settingsAt.set({ section: hit.section, focus: hit.id })
   }
 
@@ -249,7 +255,7 @@ export function SettingsDialog({
 
   const searching = query.trim() !== ""
   // biome-ignore lint/correctness/useExhaustiveDependencies: locale change refreshes localized labels/hints
-  const results = useMemo(() => searchWebSettings(query, engines), [query, engines, locale])
+  const results = useMemo(() => searchWebSettings(query, engines, narrow), [query, engines, narrow, locale])
   const activeIndex = Math.min(selected, Math.max(0, results.length - 1))
 
   const clearSearch = () => {
@@ -258,6 +264,7 @@ export function SettingsDialog({
   }
 
   const pickResult = (hit: WebSettingHit) => {
+    if (hit.page) return leaveFor(hit.page)
     if (!searching) beforeLayer()
     clearSearch()
     setView({ section: hit.section, drilled: true })
