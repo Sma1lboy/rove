@@ -73,6 +73,22 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 
+it("an answer cannot open a fresh conversation or replace the shell left by the owner", async () => {
+  host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+  const resume = (row: object) => {
+    const daemon = tabsDaemon({ seed: { t: state(row) }, extra: { "task.get": () => ({ task: target() }) } })
+    return defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, {
+      requireResume: true,
+      replaceExited: true,
+    })
+  }
+  await expect(resume(engineRow())).rejects.toThrow("original conversation")
+  host.screen = "Engine ended. This tab is a shell in the same folder now; run the engine again to continue."
+  await expect(resume(engineRow({ sessionId: "abc", spawned: true }))).rejects.toThrow("closed")
+  expect(opened()).toBeUndefined()
+  expect(host.calls.some(({ name }) => name === "pty.kill")).toBe(false)
+})
+
 it("a tab with a running PTY is left alone", async () => {
   host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
   const daemon = tabsDaemon({ seed: { t: state(engineRow({ sessionId: "abc", spawned: true })) } })

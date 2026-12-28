@@ -61,8 +61,19 @@ export interface Gate {
   readonly handoff?: "delivered" | "undelivered"
   readonly sending?: boolean
   readonly unsure?: boolean
+  readonly wait?: GateWait
   readonly createdAt: string
 }
+
+export type GateWaitReason = "busy" | "draft" | "menu" | "closed" | "stopped" | "archived" | "failed"
+
+export interface GateWait {
+  readonly reason: GateWaitReason
+  readonly detail?: string
+}
+
+export const gateWaitRetries = (wait: GateWait | undefined): boolean =>
+  wait?.reason === "busy" || wait?.reason === "draft" || wait?.reason === "menu"
 
 export interface GateInboxDetail {
   readonly id: string
@@ -71,6 +82,9 @@ export interface GateInboxDetail {
   readonly recommended?: string
   readonly context?: string
   readonly undelivered?: boolean
+  readonly unsure?: boolean
+  readonly sending?: boolean
+  readonly wait?: GateWait
   readonly held?: boolean
 }
 

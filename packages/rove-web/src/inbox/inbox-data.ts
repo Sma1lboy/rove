@@ -30,7 +30,7 @@ export interface Card {
   readonly subtitle: string
   readonly at: number
   readonly attention?: AttentionRow
-  readonly owed?: boolean
+  readonly owed?: GateRow
   readonly bot?: TaskRow
   readonly task?: TaskRow
 }
@@ -81,7 +81,7 @@ function buildAttentionCards(
       const bot = row.taskId ? owners.get(row.taskId) : undefined
       if (botId && bot?.id !== botId) return []
       const gate = gateOf(row)
-      const owed = gate?.status === "answered"
+      const owed = gate?.status === "answered" ? gate : undefined
       const group = owed ? undefined : gate?.group
       if (group && shownGroups.has(group)) return []
       if (group) shownGroups.add(group)

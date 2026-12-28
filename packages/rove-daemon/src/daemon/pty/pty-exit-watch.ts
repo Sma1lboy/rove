@@ -144,7 +144,7 @@ export function engineDeathOf(record: PtyExitRecord): {
   return { taskId, tabId, exit: { code: record.code, signal: record.signal, ...(lastLine ? { lastLine } : {}) }, at }
 }
 
-function isEngineQuit(record: PtyExitRecord): boolean {
+export function isEngineQuit(record: PtyExitRecord): boolean {
   return exitedByUser(record) || (record.layer === "engine" && record.code === null && record.signal === null)
 }
 

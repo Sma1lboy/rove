@@ -151,6 +151,20 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       client.close()
     }
   },
+  async reopenTab(socketPath, taskId, tabId) {
+    if (botOfTask(taskId)?.paused) return "closed"
+    const [{ defaultApiRuntime }, { wakeExitedTab }] = await Promise.all([
+      import("@sma1lboy/rove-api/cli/api-cmd.ts"),
+      import("@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"),
+    ])
+    const client = new RoveDaemonClient(socketPath)
+    try {
+      const { task } = await client.request<{ task: SerializedTask }>("task.get", { taskId })
+      return await wakeExitedTab(client, defaultApiRuntime, task, tabId, true)
+    } finally {
+      client.close()
+    }
+  },
   async deliverToBot(socketPath, binding, prompt, source) {
     const [{ RoveDaemonClient }, { BOT_TAB }, { ensureBotSession }, { recordInbound }, { createRoveOps }] =
       await Promise.all([

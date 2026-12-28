@@ -1,6 +1,6 @@
-import { orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
+import { gateWaitRetries, orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
 import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
-import type { AttentionRow, TabRow, TasksPayload } from "rove-bridge/protocol"
+import type { AttentionRow, GateRow, TabRow, TasksPayload } from "rove-bridge/protocol"
 import type { Tone } from "../rail/rail-glyphs.ts"
 
 export interface InboxBadge {
@@ -10,7 +10,12 @@ export interface InboxBadge {
   readonly stateKey: string
 }
 
-export function inboxBadge(state: string, interrupted = false, owed = false): InboxBadge {
+export function inboxBadge(state: string, interrupted = false, owed?: GateRow): InboxBadge {
+  if (owed?.sending) return { glyph: "…", mark: "clock", tone: "attention", stateKey: "chatbar.sending" }
+  if (owed?.wait && gateWaitRetries(owed.wait))
+    return { glyph: "◷", mark: "clock", tone: "attention", stateKey: `inbox.state.answer_${owed.wait.reason}` }
+  if (owed?.wait?.reason === "closed" || owed?.wait?.reason === "archived")
+    return { glyph: "!", mark: "alert", tone: "warning", stateKey: `inbox.state.answer_${owed.wait.reason}` }
   if (owed) return { glyph: "!", mark: "alert", tone: "warning", stateKey: "inbox.state.answerWaiting" }
   if (interrupted) return { glyph: "!", mark: "alert", tone: "attention", stateKey: "inbox.state.interrupted" }
   switch (state) {

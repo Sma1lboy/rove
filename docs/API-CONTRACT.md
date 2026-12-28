@@ -56,6 +56,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a session with no interrupted turn |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
 | `TASK_NOT_FOUND` | Named session ID not found on this computer or any registered machine, all of which answered |
+| `TASK_ARCHIVED` | The session is archived. Unarchive it before sending a prompt or reopening a tab. A saved gate answer stays in the Inbox until delivery. |
 | `TAB_NOT_FOUND` | Named `--tab` missing or dead |
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |

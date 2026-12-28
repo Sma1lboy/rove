@@ -19,6 +19,8 @@ export async function readTail(client: BridgeClient, taskId: string, tabId: stri
   )
 }
 
+export const SHOW_PICK_MS = 300
+
 export const gateDraftKey = (gateId: string): string => `gate/${gateId}`
 
 interface SendReply {

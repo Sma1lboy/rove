@@ -65,7 +65,7 @@ export const GATE_VERBS: readonly VerbSpec[] = [
     name: "gate-answer",
     group: "drive",
     summary:
-      "Answer an open decision gate. The answer is saved first, then pasted into the gate's tab; with no live engine the gate is answered but `handoff: undelivered`, and the next `send` to that tab (or routine firing into it) carries it. A prompt typed into the TUI, or a TUI revive, does not. Pass --option (must be one of the gate's keys), --text, or both. Returns { gate, delivered }.",
+      "Answer an open decision gate. The answer is saved first. Rove resumes the original conversation if its engine exited unexpectedly. A busy turn, draft or menu defers delivery until input is ready. A closed or archived session stays closed. Check gate.wait for the reason and gate.unsure before retrying. Pass --option (must be one of the gate's keys), --text, or both. Returns { gate, delivered }.",
     flags: [
       {
         name: "gate",
@@ -92,7 +92,7 @@ export const GATE_VERBS: readonly VerbSpec[] = [
     name: "gates",
     group: "read",
     summary:
-      "List decision gates. Default: the open ones — questions waiting on the owner. `--status answered` shows answered gates, whose `.handoff` says whether the engine has the answer (`undelivered` = it rides the next `send` or routine firing into that tab).",
+      "List decision gates. Default: the open ones — questions waiting on the owner. `--status answered` shows answered gates, whose `.handoff` says whether the engine has the answer (`undelivered` includes answers waiting for a turn, draft or menu to clear, see .wait and .unsure).",
     flags: [
       F.repo(false),
       F.taskId(false),

@@ -1,4 +1,5 @@
 import type { AttentionInboxItem, RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { gateDeliveryText, gateWaitRetries } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -10,6 +11,7 @@ import type { KVContext } from "../../context/kv"
 import { useAccessor } from "../../lib/use-accessor"
 import { useLatest } from "../../lib/use-latest"
 import type { DialogContext } from "../../ui/dialog"
+import { DialogChoice } from "../../ui/dialog-choice"
 import { activeTabIdFor, requestTabActivation, tabsRevision, taskTabExists } from "../tabs/terminal-tabs-shared"
 import { AttentionInboxDialog } from "./AttentionInboxPane"
 import {
@@ -42,6 +44,7 @@ type InboxHostArgs = {
   openAutomations: () => void
   focusWorkspace: () => void
   notifyError: (message: string) => void
+  notifyInfo: (message: string) => void
 }
 
 function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, knownAvailable?: boolean): void {
@@ -69,7 +72,10 @@ function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, know
       }
       orch
         .answerGate(gate.id, answer)
-        .then(sent)
+        .then(() => {
+          sent()
+          args.notifyInfo(t("workspace.inbox.delivery.saved"))
+        })
         .catch((err) => args.notifyError(t("gates.toast.answerFailed", { error: userFacingErrorMessage(err) })))
     })
     return
@@ -82,10 +88,31 @@ function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, know
     knownAvailable ?? isAttentionInboxItemAvailable(item, task, (tabId) => taskTabExists(args.kv, taskId, tabId))
 
   if (!requestInboxItemOpen(item, available, orch, args.notifyError)) return
-  if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
-  args.selectTask(taskId)
-  if (item.tabId) requestTabActivation(taskId, item.tabId, item.detail?.pane)
-  args.focusWorkspace()
+  const open = () => {
+    if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
+    args.selectTask(taskId)
+    if (item.tabId) requestTabActivation(taskId, item.tabId, item.detail?.pane)
+    args.focusWorkspace()
+  }
+  if (!gate?.undelivered || gate.sending || gateWaitRetries(gate.wait)) {
+    open()
+    return
+  }
+  void DialogChoice.show(args.dialog, {
+    title: gate.question,
+    message: gateDeliveryText(gate, (key, params) => t(`workspace.${key}`, params)),
+    options: [
+      { value: "open", label: t("workspace.inbox.delivery.open") },
+      { value: "resend", label: t("workspace.inbox.delivery.resend") },
+    ],
+  }).then((choice) => {
+    if (choice === "open") open()
+    if (choice !== "resend") return
+    void orch
+      .resendGate(gate.id)
+      .then(() => args.notifyInfo(t("workspace.inbox.delivery.retry")))
+      .catch((err) => args.notifyError(t("gates.toast.answerFailed", { error: userFacingErrorMessage(err) })))
+  })
 }
 
 export function useInboxHost(args: InboxHostArgs) {

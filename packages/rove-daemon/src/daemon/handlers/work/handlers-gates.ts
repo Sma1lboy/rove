@@ -8,7 +8,9 @@ import {
   type GateLook,
   type GateOption,
   type GateStatus,
+  type GateWait,
 } from "../../contracts/gate-contracts.ts"
+import { refusedAtMenu } from "../../contracts/protocol.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { workOf } from "../../spaces/space-jobs.ts"
@@ -17,6 +19,7 @@ import { formatGateAnswer, takeUndeliveredGateAnswers } from "../../stores/gate-
 import type { GateSendEnd } from "../../stores/gates-store.ts"
 import { optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import { heldBack } from "../session/handlers-queue.ts"
 
 const SURFACES: readonly GateAnswerSurface[] = ["tui", "bridge", "weixin", "cli"]
 const STATUS_FILTERS: readonly (GateStatus | "all")[] = ["open", "answered", "withdrawn", "all"]
@@ -42,9 +45,9 @@ function optionalLook(payload: Record<string, unknown>): { look?: GateLook } {
 
 const deliveryChains = new Map<string, Promise<unknown>>()
 
-function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boolean> {
+function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate, explicit = true): Promise<boolean> {
   const tail = deliveryChains.get(gate.taskId) ?? Promise.resolve()
-  const run = tail.then(() => pasteGateAnswer(ctx, gate))
+  const run = tail.then(() => pasteGateAnswer(ctx, gate, explicit))
   const next = run.catch(() => {})
   deliveryChains.set(gate.taskId, next)
   void next.then(() => {
@@ -53,40 +56,149 @@ function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boole
   return run
 }
 
-async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate): Promise<boolean> {
+const RETRY_MS = 5_000
+const SETTLE_MS = 300
+const WAIT_DETAIL_MAX = 240
+
+const detailOf = (value: unknown): { detail?: string } =>
+  typeof value === "string" && value.trim() ? { detail: value.trim().slice(0, WAIT_DETAIL_MAX) } : {}
+
+async function reopened(ctx: DaemonHandlerContext, taskId: string, tabId: string): Promise<GateWait | undefined> {
+  if (!ctx.runtime.reopenTab) return { reason: "failed" }
+  try {
+    const result = await ctx.runtime.reopenTab(ctx.daemon.socketPath, taskId, tabId)
+    return result === "reopened" || result === "alive" ? undefined : { reason: result }
+  } catch (err) {
+    if (err instanceof Error && "code" in err) {
+      if (err.code === "TAB_NOT_FOUND") return { reason: "closed" }
+      if (err.code === "TASK_ARCHIVED") return { reason: "archived" }
+    }
+    if (refusedAtMenu(err)) return { reason: "menu", ...detailOf((err as { data?: { needs?: unknown } }).data?.needs) }
+    logDaemonError("gate-answer-reopen", err)
+    return { reason: "failed", ...detailOf(err instanceof Error ? err.message : String(err)) }
+  }
+}
+
+async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate, explicit: boolean): Promise<boolean> {
   let ids = [id]
   let end: GateSendEnd = "undelivered"
+  let wait: GateWait | undefined
   let armed: GateAnswerDelivery | null = null
   try {
     const gate = ctx.gates.get(id)
-    const task = gate && ctx.orch.getTask(gate.taskId)
-    if (!task || task.deletion || !task.worktreePath || gate.handoff !== "undelivered" || gate.status === "open")
+    if (!gate || gate.handoff !== "undelivered" || gate.status === "open") return false
+    const task = ctx.orch.getTask(gate.taskId)
+    if (!task || task.deletion || task.archived || !task.worktreePath) {
+      wait = { reason: task?.archived ? "archived" : "failed" }
       return false
-    const owed = [...ctx.gates.undeliveredFor(gate.taskId, gate.tabId), gate]
-    ids = owed.map((g) => g.id)
+    }
+    const tabId = gate.tabId ?? "tab-1"
     const target = {
       id: task.id,
       vendor: task.vendor,
       command: task.command,
       worktreePath: task.worktreePath,
       scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
+      tabId,
+      guarded: true,
+      hold: () => heldBack(ctx, { taskId: task.id, tabId }),
+      once: `gate-${id}-${gate.createdAt}`,
     }
+    const owed = await ctx.gates.startSending(gate)
+    ids = owed.map((g) => g.id)
     armed = gate.forward === undefined ? await armGateAnswerDelivery(ctx, task, gate) : null
     const text = [...owed.map(formatGateAnswer), ...(armed ? [armed.footer] : [])].join("\n\n")
-    await ctx.gates.startSending(ids)
+    const send = () => ctx.runtime.deliverPromptToLiveEngineTabDetailed(target, text)
     end = "unsure"
-    const result = gate.tabId
-      ? await ctx.runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId: gate.tabId }, text)
-      : await ctx.runtime.deliverPromptToLiveEngineDetailed(target, text)
-    end = result.outcome === "delivered" ? "delivered" : "undelivered"
-    if (armed && result.outcome === "delivered") await ctx.deliveries.setTab(armed.deliveryId, result.tabId)
+    let result = await send()
+    end = "undelivered"
+    if (result.outcome === "no-engine" || result.outcome === "no-session") {
+      if (!explicit || gate.skipped) {
+        wait = { reason: "stopped" }
+        return false
+      }
+      wait = await reopened(ctx, task.id, tabId)
+      if (ctx.orch.getTask(task.id)?.archived) wait = { reason: "archived" }
+      if (wait) return false
+      end = "unsure"
+      result = await send()
+      end = "undelivered"
+    }
+    if (result.outcome === "delivered") {
+      end = "delivered"
+      if (armed) await ctx.deliveries.setTab(armed.deliveryId, result.tabId)
+    } else if (result.outcome === "awaiting-permission") {
+      wait = {
+        reason: "menu",
+        ...detailOf(result.needs ?? (gate.wait?.reason === "menu" ? gate.wait.detail : undefined)),
+      }
+    } else if (result.outcome === "busy" || result.outcome === "draft") {
+      wait = { reason: result.outcome }
+    } else wait = { reason: "failed" }
   } catch (err) {
     logDaemonError("gate-answer-delivery", err)
   } finally {
     if (armed && end !== "delivered") await ctx.deliveries.cancel(armed.deliveryId).catch(() => {})
-    await ctx.gates.endSending(ids, end)
+    await ctx.gates.endSending(ids, end, wait)
   }
   return end === "delivered"
+}
+
+export function watchWaitingAnswers(ctx: DaemonHandlerContext): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let closed = false
+  let running = false
+  const retry = async () => {
+    for (const gate of ctx.gates.waitingToSend()) {
+      if (closed) return
+      const blocked = heldBack(ctx, { taskId: gate.taskId, tabId: gate.tabId ?? "tab-1" })
+      if (
+        blocked &&
+        !ctx.orch.getTask(gate.taskId)?.archived &&
+        (blocked === "busy" ? gate.wait?.reason === "busy" : gate.wait?.reason === "menu")
+      )
+        continue
+      const claimed = await ctx.gates.claimAgain(gate.id, true).catch(() => null)
+      if (claimed) await deliverGateAnswer(ctx, claimed, false)
+    }
+  }
+  const schedule = (soon = false) => {
+    if (closed || running || (timer && !soon) || !ctx.gates.waitingToSend().length) return
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(
+      () => {
+        running = true
+        const work = retry()
+          .catch((err) => logDaemonError("gate-answer-retry", err))
+          .finally(() => {
+            running = false
+            timer = undefined
+            schedule()
+          })
+        ctx.track?.(work)
+      },
+      soon ? SETTLE_MS : RETRY_MS,
+    )
+    timer.unref()
+  }
+  const off = ctx.bus.onPublish(({ channel, payload }) => {
+    if (channel === "gates") schedule()
+    if (
+      timer &&
+      channel === "engine-state" &&
+      "taskId" in payload &&
+      "state" in payload &&
+      (payload.state === "idle" || payload.state === "turn_complete") &&
+      ctx.gates.waitingToSend().some((gate) => gate.taskId === payload.taskId)
+    )
+      schedule(true)
+  })
+  schedule()
+  return () => {
+    closed = true
+    off()
+    if (timer) clearTimeout(timer)
+  }
 }
 
 function sendInBackground(ctx: DaemonHandlerContext, gate: Gate): void {
