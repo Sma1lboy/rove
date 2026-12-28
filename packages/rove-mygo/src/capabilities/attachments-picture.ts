@@ -43,6 +43,17 @@ const urls = new Map<string, [number, number]>()
 let made = 0
 const revoked = new Set<string>()
 let watching = false
+let due = false
+
+// Many nodes go in one batch; the document is searched once for all of them.
+function releaseSoon() {
+  if (due || !revoked.size) return
+  due = true
+  queueMicrotask(() => {
+    due = false
+    release()
+  })
+}
 
 // A browser keeps showing a picture whose URL was revoked, so the app keeps it
 // until no <img> in the document has that URL.
@@ -63,7 +74,7 @@ function revokeObjectURL(url: string) {
     const gone = hooks.gone
     hooks.gone = (child: any) => {
       gone(child)
-      if (revoked.size) queueMicrotask(release)
+      releaseSoon()
     }
   }
   revoked.add(String(url))
@@ -112,7 +123,7 @@ export function install() {
     El.prototype.setAttribute.call(this, name, value)
     if (name !== "src") return
     measure(this, String(value))
-    if (revoked.size) queueMicrotask(release)
+    releaseSoon()
   }
   G.URL.createObjectURL = createObjectURL
   G.URL.revokeObjectURL = revokeObjectURL
