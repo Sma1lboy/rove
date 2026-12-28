@@ -1,6 +1,7 @@
 import { Ctx } from "../dom/canvas.ts"
 import { El } from "../dom/element.ts"
 import { Img } from "../dom/fields.ts"
+import { hooks } from "../dom/hooks.ts"
 import { host } from "../globals/host.ts"
 import { onHostEvent } from "../host/events.ts"
 import { Bytes, fromBase64, toBase64 } from "./attachments-file.ts"
@@ -40,6 +41,34 @@ export function sizeOf(b: Uint8Array): [number, number] | undefined {
 
 const urls = new Map<string, [number, number]>()
 let made = 0
+const revoked = new Set<string>()
+let watching = false
+
+// A browser keeps showing a picture whose URL was revoked, so the app keeps it
+// until no <img> in the document has that URL.
+function release() {
+  if (!revoked.size) return
+  const shown = new Set([...G.document.querySelectorAll("img")].map((img: any) => img.getAttribute("src")))
+  for (const url of revoked) {
+    if (shown.has(url)) continue
+    revoked.delete(url)
+    urls.delete(url)
+    host("file-url-end", url)
+  }
+}
+
+function revokeObjectURL(url: string) {
+  if (!watching) {
+    watching = true
+    const gone = hooks.gone
+    hooks.gone = (child: any) => {
+      gone(child)
+      if (revoked.size) queueMicrotask(release)
+    }
+  }
+  revoked.add(String(url))
+  release()
+}
 
 // src/dom says every image is complete and has no size, which rove-web reads as
 // broken.
@@ -79,11 +108,10 @@ export function install() {
   }
   Img.prototype.setAttribute = function (this: Img, name: string, value: any) {
     El.prototype.setAttribute.call(this, name, value)
-    if (name === "src") measure(this, String(value))
+    if (name !== "src") return
+    measure(this, String(value))
+    if (revoked.size) queueMicrotask(release)
   }
   G.URL.createObjectURL = createObjectURL
-  G.URL.revokeObjectURL = (url: string) => {
-    urls.delete(url)
-    host("file-url-end", String(url))
-  }
+  G.URL.revokeObjectURL = revokeObjectURL
 }
