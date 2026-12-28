@@ -37,6 +37,7 @@ func allCapabilities() []capability {
 		clipboard,
 		attachments,
 		animation,
+		media,
 		terminals,
 		network,
 		storage,

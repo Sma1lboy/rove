@@ -33,5 +33,6 @@ export async function buildWeb() {
   writeFileSync(resolve(JS, "chromium.html"), page(withoutBrowserDefaults(css)))
   for (const name of readdirSync(`${bloub}/assets`).filter((name) => name.endsWith(".webp")))
     cpSync(`${bloub}/assets/${name}`, resolve(JS, "assets", name))
+  cpSync(resolve(WEB, "../rove-client/src/assets/pulse.wav"), resolve(JS, "assets/pulse.wav"))
   return { sources: sources.length, rules: table.rules.length, selectors: table.sels.length }
 }
