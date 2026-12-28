@@ -327,7 +327,7 @@ export function createRoveOps(
   api: BridgeApi = createBridgeApi(client),
   probeStatus: (id: VendorId) => Promise<EngineStatus | null> = (id) => tryRead(() => detectEngineStatus(id)),
 ): RoveOps {
-  const { engines, cachedRows } = createEngineCache(api, probeStatus)
+  const { engines, offerable, cachedRows } = createEngineCache(api, probeStatus)
   let cachedLocalRef: readonly SerializedTask[] | null = null
   let cachedLocalMap = new Map<string, SerializedTask>()
   const localTaskById = (taskId: string): SerializedTask | undefined => {
@@ -419,7 +419,7 @@ export function createRoveOps(
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),
 
     async newTab(taskId, tab) {
-      if (tab.kind === "handoff") validateHandoffTarget(tab, await engines({ fresh: true }))
+      if (tab.kind === "handoff") validateHandoffTarget(tab, tab.engine ? await offerable(tab.engine) : undefined)
       const call = newTabInvocation(taskId, tab)
       const res = await api.verb<{ tabId?: string; session?: string; taskId?: string; childTaskId?: string }>(
         call.verb,

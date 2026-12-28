@@ -4,6 +4,7 @@ import { watchChatConnectors } from "./connectors/chat-health.ts"
 import { useDesktopMenu } from "./desktop/desktop-menu.ts"
 import { followIosShell } from "./desktop/ios-widget.ts"
 import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
+import { ModelsFrom } from "./engine-pick/ask-models.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { pendingCount } from "./inbox/inbox.ts"
 import { useEscapeInterrupt } from "./keys/esc-interrupt.ts"
@@ -104,7 +105,9 @@ export function App({ model }: { model: AppModel }) {
   if (conn.hello === null && conn.failures >= 2) return <RejectedScreen />
   return (
     <ThemePackageBoundary>
-      <Shell model={model} />
+      <ModelsFrom.Provider value={model}>
+        <Shell model={model} />
+      </ModelsFrom.Provider>
     </ThemePackageBoundary>
   )
 }

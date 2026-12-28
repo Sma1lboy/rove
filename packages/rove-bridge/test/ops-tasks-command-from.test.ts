@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
-import { REPO, T, fakeApi, isolateTaskOpDeps, refused, run } from "./task-ops-harness.ts"
+import { NEVER_LISTS_MODELS, REPO, T, fakeApi, isolateTaskOpDeps, refused, run } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()
 
@@ -21,7 +21,7 @@ describe("task.spawn commandFrom", () => {
 
   test("a different engine than the source's runs is refused before anything is created", async () => {
     const { api, calls } = fakeApi({
-      "engine-list": { engines: [{ id: "claude" }, { id: "codex" }] },
+      ...NEVER_LISTS_MODELS,
       ...SOURCE,
       ...ADD,
     })

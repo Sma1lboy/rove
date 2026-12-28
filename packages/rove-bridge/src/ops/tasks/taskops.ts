@@ -290,7 +290,7 @@ async function runTaskOpenEditor(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
 
 async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const home = deps.homeDir()
-  const picked = optStr(a, "engine") === undefined ? undefined : await engineId(a, "engine", ctx)
+  const picked = optStr(a, "engine") === undefined ? undefined : engineId(a, "engine")
   const mdl = optModel(a)
   const effort = optEffort(a)
   const title = optStr(a, "title")
@@ -355,7 +355,7 @@ async function runTaskSyncBase(a: Args, api: BridgeApi) {
 
 async function runTaskSetEngine(a: Args, ctx: OpContext) {
   const id = taskId(a)
-  const vendor = await engineId(a, "engine", ctx)
+  const vendor = engineId(a, "engine")
   const effort = clearable(a, "effort", (args, n) => effortLevel(args, n))
   const mdl = clearable(a, "model", (args, n) => model(args, n))
   await ctx.api.rpc("task.setVendor", {
