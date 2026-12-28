@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -122,7 +122,7 @@ describe("listPiModels", () => {
     await expect(listPiModels()).rejects.toThrow()
   })
 
-  it("asks a CLI that hangs once: callers waiting together share the run, later ones are refused at once, and a model menu asks again", async () => {
+  it("asks a CLI that hangs once: callers waiting together share the run, later ones are refused at once, a model menu asks again, and a list once known outlives a hang", async () => {
     const runs = join(binDir, "runs")
     writeFileSync(
       join(binDir, "pi"),
@@ -141,8 +141,16 @@ describe("listPiModels", () => {
 
       writeFileSync(join(binDir, "signed-in"), "")
       await expect(listPiModels()).rejects.toThrow(/timed out/)
-      expect(await listPiModels(true)).toEqual([{ id: "p/m1", label: "m1" }])
+      expect(await listPiModels("again")).toEqual([{ id: "p/m1", label: "m1" }])
       expect(await listPiModels()).toEqual([{ id: "p/m1", label: "m1" }])
+
+      rmSync(join(binDir, "signed-in"))
+      utimesSync(join(binDir, "pi"), 1_700_000_200, 1_700_000_200)
+      expect(await listPiModels("kept")).toEqual([{ id: "p/m1", label: "m1" }])
+      const hung = listPiModels()
+      while (readFileSync(runs, "utf8") !== "run\nrun\nrun\n") await new Promise((turn) => setImmediate(turn))
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(await hung).toEqual([{ id: "p/m1", label: "m1" }])
     } finally {
       vi.useRealTimers()
     }

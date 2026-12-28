@@ -53,7 +53,7 @@ async function listAllEnginePresets() {
   )
 }
 
-async function enginePresetsInList() {
+export async function enginePresetsInList() {
   ensureModEnginesLoaded()
   const presets = [...listEnginePresets()]
   const seen = new Set(presets.map((p) => p.id))

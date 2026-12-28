@@ -58,7 +58,7 @@ async function engineIdOf(t: GetTaskResult["task"], ctx: OpContext): Promise<str
 async function engineModels(args: Args): Promise<unknown> {
   const id = engineId(args, "engine")
   const list = engineSpec(getEngineProtocol(id) ?? GENERIC_PROTOCOL).listModels
-  return { models: list ? await list(true).catch(() => null) : null }
+  return { models: list ? await list("again").catch(() => null) : null }
 }
 
 async function codePlace(id: string, api: OpContext["api"]) {

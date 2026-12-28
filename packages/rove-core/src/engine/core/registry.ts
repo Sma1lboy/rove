@@ -72,6 +72,8 @@ export interface EngineHistoryReader {
   cutter?(): Promise<ConversationCutter>
 }
 
+export type ModelAsk = "again" | "kept"
+
 export interface EngineModel {
   readonly id: string
   readonly label?: string
@@ -91,7 +93,7 @@ export interface EngineRegistryEntry {
   readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
-  readonly listModels?: (again?: boolean) => Promise<readonly EngineModel[]>
+  readonly listModels?: (ask?: ModelAsk) => Promise<readonly EngineModel[]>
   readonly modelArgv?: (base: readonly string[], model: string) => readonly string[]
   readonly defaultModel?: string
   readonly ownPinArg?: RegExp
