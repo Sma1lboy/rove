@@ -95,7 +95,11 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   await settled()
   set("item/b", "beta")
   await has("alpha,beta", "", "both items are there")
-  await press(page.getByRole("button", { name: "Versions", exact: true }))
+  const openVersions = async () => {
+    if (phone) await press(page.locator('[data-nav="space-more"]'))
+    await press(phone ? page.getByText("Versions", { exact: true }).filter({ visible: true }) : page.getByRole("button", { name: "Versions", exact: true }))
+  }
+  await openVersions()
   const rows = () => page.locator("[data-version]").evaluateAll((all) => all.map((el) => (el as HTMLElement).innerText.replace(/\n/g, " ")))
   const back = async (version: number | null, both: boolean) => {
     const row = version === null ? page.locator("[data-version]").first() : page.locator(`[data-version="${version}"]`)
@@ -136,7 +140,7 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   await said.waitFor()
   const why = await readable(said)
   check(/here/.test(why), "the space's page says why its newest version failed", why)
-  await press(page.getByRole("button", { name: "Versions", exact: true }))
+  await openVersions()
   await page.locator(`[data-version="${listed().version}"]`).waitFor()
   await page.waitForTimeout(600)
   check(/Hasn't opened yet/.test((await rows())[0] ?? ""), "the list says it has not opened yet", await rows())
@@ -161,7 +165,7 @@ async function clearShared(page: Page, home: Home, made: Made): Promise<void> {
     await page.locator("dialog").waitFor({ state: "detached" })
   }
   const clear = async () => {
-    await press(page.getByRole("button", { name: "Versions", exact: true }))
+    await openVersions()
     await press(page.locator("[data-shared-data] button"))
     const sure = page.getByRole("button", { name: "Clear shared data", exact: true })
     await page.getByText("What you wrote after sharing goes too").waitFor()

@@ -45,6 +45,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `web.rail.sort` | `activity` \| `recent` \| `attention` \| `name` \| `default` | `"recent"` | Web rail sort order (`t` cycles) |
 | `web.rail.group` | `project` \| `state` \| `latest` | `"project"` | Web rail grouping mode |
 | `web.rail.pins` | `string[]` | `[]` | Order of pinned sessions in the web rail's **Latest** view, as you dragged them |
+| `web.rail.hidden` | `string[]` | `[]` | Spaces and mod pages you hid from the web sidebar, as `space:<mod>/<space>` or `mod:<mod>` |
 | `web.rail.views` | `{ [groupId]: { group?, sort? } }` | `{}` | Web per-workspace group/sort overrides |
 | `hints.keyboard.enabled` | boolean | `true` | Show keyboard shortcut hints |
 | `hints.keyboard.prefixTapPresentation` | `local` \| `guide` | `"local"` | Prefix tap shows inline badges or guide |

@@ -10,6 +10,7 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { ago } from "../lib/when.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
 import { Chip } from "../ui/controls/chip.tsx"
@@ -46,15 +47,13 @@ export const restoreOf = (space: string, { version, rev }: SpaceVersion, back: B
   data: back === "both" && rev !== undefined,
 })
 
+export const openVersions = ({ client, info }: Props): void =>
+  dialog.set(<VersionsDialog client={client} space={info.space} />)
+
 export function SpaceVersions({ client, info }: Props) {
   useLocale()
-  return (
-    <SpaceTool
-      icon="history"
-      label={t("spaces.versions.name")}
-      onClick={() => dialog.set(<VersionsDialog client={client} space={info.space} />)}
-    />
-  )
+  if (useNarrow()) return null
+  return <SpaceTool icon="history" label={t("spaces.versions.name")} onClick={() => openVersions({ client, info })} />
 }
 
 function VersionsDialog({ client, space }: { client: BridgeClient; space: string }) {

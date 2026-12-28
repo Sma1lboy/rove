@@ -1,5 +1,12 @@
 export const en = {
   rail: {
+    hidden: {
+      hide: "Hide from sidebar",
+      show: "Show in sidebar",
+      done: "“{title}” is hidden. The Mods page can bring it back.",
+      undo: "Undo",
+      section: "Hidden from the sidebar",
+    },
     markNotice: "Session rows now start with the engine's icon. Change it in Settings → Appearance.",
     markNoticeUndo: "Old look",
     termEngineModalTitle: "New terminal renderer",
@@ -150,6 +157,13 @@ export const en = {
 
 export const zh: typeof en = {
   rail: {
+    hidden: {
+      hide: "从侧栏隐藏",
+      show: "放回侧栏",
+      done: "「{title}」已从侧栏隐藏，在「模组」页能放回来。",
+      undo: "撤销",
+      section: "已从侧栏隐藏",
+    },
     markNotice: "会话行现在以引擎图标开头。可在设置 → 外观里更改。",
     markNoticeUndo: "换回旧样式",
     termEngineModalTitle: "全新终端渲染器",

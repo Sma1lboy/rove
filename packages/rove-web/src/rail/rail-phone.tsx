@@ -24,7 +24,7 @@ import { openComputers } from "../machines/computers-dialog.tsx"
 import { nameCurrentComputer } from "../machines/computers.ts"
 import { CloudMark } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
-import { usePageNav } from "../mods/pages-host.tsx"
+import { type PageLink, linkMenu, usePageNav } from "../mods/pages-host.tsx"
 import { useReload } from "../mods/pages-kit.ts"
 import { skillMissing } from "../mods/skill-status.ts"
 import { chatAtMenu, narrowView } from "../panels/panel-layout.ts"
@@ -59,6 +59,7 @@ import { CHILD_INDENT, guideClass, projectHead } from "../ui/rail/rail.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { modPane, morePages, sessionLine2 } from "./phone-rows.ts"
 import { agentless } from "./rail-glyphs.ts"
+import { railHidden } from "./rail-hidden.ts"
 import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
@@ -354,11 +355,20 @@ export function MorePage({ model }: { model: AppModel }) {
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
   const chatsDown = useChatsDown(model.client)
-  const pages = morePages(usePageNav(model), useStore(model.mods), (key) => {
+  const hidden = useStore(railHidden)
+  const panes = useStore(model.mods).filter((pane) => !hidden.includes(`mod:${pane.plugin}`))
+  const pages = morePages(usePageNav(model), panes, (key) => {
     modPane.set(key)
     openPage("mods")
   })
-  const row = (key: string, icon: IconName | ReactNode, label: string, run: () => void, note?: ReactNode) => (
+  const row = (
+    key: string,
+    icon: IconName | ReactNode,
+    label: string,
+    run: () => void,
+    note?: ReactNode,
+    more?: PageLink["menu"],
+  ) => (
     <PhoneNavRow
       key={key}
       data-more-row={key}
@@ -366,6 +376,7 @@ export function MorePage({ model }: { model: AppModel }) {
       label={label}
       note={note}
       onClick={run}
+      onContextMenu={linkMenu({ menu: more })}
     />
   )
   const own = (
@@ -398,6 +409,7 @@ export function MorePage({ model }: { model: AppModel }) {
           ) : link.id === "connectors" && chatsDown ? (
             <span className="flex-none font-sans text-meta text-primary">{t("rail.connectorCue")}</span>
           ) : undefined,
+          link.menu,
         ),
       )}
     </PhoneGroup>

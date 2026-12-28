@@ -56,6 +56,8 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
   chat". Only they can, so tell them where. There it is 400 to 900 px wide and as low
   as 160 px, so make the page fill its window and follow `resize`. Data of its own for each session goes under a prefix
   such as `s/${rove.session?.id ?? "main"}/`.
+- The user says a space is gone, but `space-list` has it? They may have hidden it from the sidebar: it still works, and **Mods**, then Installed,
+  has "Show in sidebar".
 - A whole space holds 5 MB. Drawings fill it: round the points before you store them, and shrink a picture and split it
   into keys of about 24 KB.
 - **Data outlives the page.** Add a field: give it a default where it is missing. Never rename a key or

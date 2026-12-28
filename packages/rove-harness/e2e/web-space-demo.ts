@@ -72,6 +72,15 @@ async function walk(browser: Browser, app: string, under: string, phone: boolean
       const typed = await box.inputValue()
       check(`${name}: above a chat, each side gets its own keys, and F4 goes back to the message box`, back && typed === "one two", { back, typed })
       await shot("pinned")
+      const own = page.locator(".rail-nav-row").filter({ hasText: "Dispatch" })
+      await own.click({ button: "right" })
+      await page.getByText("Hide from sidebar", { exact: true }).click()
+      await own.waitFor({ state: "detached" })
+      await page.locator(".rail-nav-row").filter({ hasText: "Mods" }).click()
+      await page.getByText("Installed", { exact: true }).first().click()
+      await page.locator('[data-hidden-page="mod:demo.dispatch"]').getByText("Show in sidebar").click()
+      await own.waitFor()
+      check(`${name}: a mod's own page can be hidden and put back`, true)
     }
     check(`${name}: nothing the demo asked for is missing`, missing.length === 0, missing)
   } catch (err) {

@@ -264,3 +264,5 @@ space-pinned.chromium	chromium	web	60		ROVE_WALK_BROWSER=chromium bun e2e/web-sp
 space-pinned.webkit	webkit	web webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-pinned.ts --out /tmp/shots
 chat-math.chromium	chromium	site web			bun e2e/web-chat-math.ts
 chat-math.webkit	webkit	site web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-math.ts
+space-hidden.chromium	chromium	web	60		ROVE_WALK_BROWSER=chromium bun e2e/web-space-hidden.ts --out /tmp/shots
+space-hidden.webkit	webkit	web webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-hidden.ts --out /tmp/shots

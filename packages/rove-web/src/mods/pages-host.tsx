@@ -1,9 +1,10 @@
 import { modRailRows } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { type ReactNode, Suspense, memo } from "react"
+import { type MouseEvent, type ReactNode, Suspense, memo } from "react"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { railHidden, railHideItem } from "../rail/rail-hidden.ts"
 import { openConnectors, openPage, openSpace } from "../shell/layout.ts"
 import {
   BotsView,
@@ -20,10 +21,11 @@ import {
   UpdateView,
   UsageView,
 } from "../shell/lazy-views.tsx"
+import { spaceMenu } from "../spaces/pinned/space-menu.tsx"
 import { SpaceIcon } from "../spaces/space-icon.tsx"
 import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
-import { type PageId, modFocus, page, spaceFocus, startNewTask } from "../ui.ts"
+import { type MenuItem, type PageId, modFocus, openMenu, page, spaceFocus, startNewTask } from "../ui.ts"
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { RAIL_NAV, RAIL_NAV_BADGE, RAIL_NAV_CUE } from "../ui/shell/page.ts"
@@ -45,14 +47,27 @@ const NAV: readonly NavItem[] = [
   { id: "issues", label: "issues", icon: "circle-dot", mod: "issues" },
 ]
 
-export function usePageNav(model: AppModel): {
-  id: string
-  label: string
-  icon: IconName
-  mark?: (size: "md" | "lg") => ReactNode
-  active: boolean
-  onOpen: () => void
-}[] {
+export interface PageLink {
+  readonly id: string
+  readonly label: string
+  readonly icon: IconName
+  readonly mark?: (size: "md" | "lg") => ReactNode
+  readonly active: boolean
+  readonly onOpen: () => void
+  readonly menu?: () => readonly MenuItem[]
+}
+
+export const usePageNav = (model: AppModel): PageLink[] => {
+  const hidden = useStore(railHidden)
+  return useEveryPage(model).filter((link) => !hidden.includes(link.id))
+}
+
+export const useHiddenPages = (model: AppModel): PageLink[] => {
+  const hidden = useStore(railHidden)
+  return useEveryPage(model).filter((link) => link.menu && hidden.includes(link.id))
+}
+
+function useEveryPage(model: AppModel): PageLink[] {
   const { nav } = useCopy()
   const open = useStore(page)
   const focus = useStore(modFocus)
@@ -100,6 +115,7 @@ export function usePageNav(model: AppModel): {
       mark: (size: "md" | "lg") => <SpaceIcon icon={info.icon} size={size} />,
       active: open === "space" && space === info.space,
       onOpen: () => openSpace(info.space),
+      menu: () => spaceMenu(model, info),
     })),
     ...mods.map((mod) => ({
       id: `mod:${mod.mod}`,
@@ -107,6 +123,7 @@ export function usePageNav(model: AppModel): {
       icon: "puzzle" as const,
       active: open === "mods" && focus === mod.mod,
       onOpen: openMods(mod.mod),
+      menu: () => [railHideItem(`mod:${mod.mod}`, mod.name)],
     })),
     {
       id: MODS_NAV.id,
@@ -117,6 +134,8 @@ export function usePageNav(model: AppModel): {
     },
   ]
 }
+
+export const linkMenu = ({ menu }: Pick<PageLink, "menu">) => menu && ((e: MouseEvent) => openMenu(e, menu()))
 
 export function PhoneBotsLink() {
   return (
@@ -138,7 +157,14 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
         {t("rail.newTask")}
       </RailNavRow>
       {items.map((item) => (
-        <RailNavRow key={item.id} icon={item.icon} mark={item.mark?.("md")} active={item.active} onSelect={item.onOpen}>
+        <RailNavRow
+          key={item.id}
+          icon={item.icon}
+          mark={item.mark?.("md")}
+          active={item.active}
+          onSelect={item.onOpen}
+          onContextMenu={linkMenu(item)}
+        >
           {item.label}
           {item.id === "bots" && <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>}
           {item.id === "connectors" && chatsDown && (

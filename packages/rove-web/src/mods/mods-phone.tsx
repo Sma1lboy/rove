@@ -8,6 +8,7 @@ import { type ReactNode, type Ref, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { showInRail } from "../rail/rail-hidden.ts"
 import {
   type BuiltinModRow,
   InstallForm,
@@ -28,6 +29,7 @@ import { PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_SUB } from "../ui/shell/page.ts"
 import { about, modMeta, openWidgets, widgetCount } from "./mod-facts.tsx"
 import { BUILTIN_GLYPH, FLOW_REF, type Featured, type MarketRow, ModMark, boardOf, hasFlow } from "./mod-market.tsx"
+import { useHiddenPages } from "./pages-host.tsx"
 
 const m = (key: string, params?: Record<string, string | number>): string => t(`mods.manage.${key}`, params)
 
@@ -290,6 +292,18 @@ function PhoneMarket({ model, mods, builtin, reload }: ListProps) {
 
 function PhoneInstalled({ model, mods, builtin, reload, stale }: ListProps & { stale: boolean }) {
   const github = useGithubRow(model, reload)
+  const hidden = useHiddenPages(model).map(
+    (link): Detail => ({
+      key: link.id,
+      name: link.label,
+      mark: link.mark?.("lg") ?? <Icon name={link.icon} size="lg" />,
+      line: "",
+      about: "",
+      meta: "",
+      primary: { label: t("rail.hidden.show"), run: () => showInRail(link.id) },
+      others: [{ label: m("open"), run: link.onOpen }],
+    }),
+  )
   const own: Detail[] = (mods ?? []).map((p) => ({
     key: p.id,
     name: p.name ?? p.id,
@@ -315,6 +329,7 @@ function PhoneInstalled({ model, mods, builtin, reload, stale }: ListProps & { s
               rows: (builtin.mods ?? []).map((mod) => builtinDetail(builtin, mod)),
             },
             { label: m("installed"), rows: own },
+            { label: t("rail.hidden.section"), rows: hidden },
           ]}
         />
       </div>
