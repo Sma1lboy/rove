@@ -96,7 +96,6 @@ export function BrowserView({
   const [, setApprovalTick] = useState(0)
   const [spins, setSpins] = useState(0)
   const [annotating, setAnnotating] = useState(false)
-  const [nativeBackdrop, setNativeBackdrop] = useState<string | undefined>(undefined)
   const [iframeLoading, setIframeLoading] = useState(false)
   const [iframePainted, setIframePainted] = useState(false)
   const [iframeFailed, setIframeFailed] = useState(false)
@@ -191,7 +190,6 @@ export function BrowserView({
     enabled: isNative && path === null && framed,
     shown,
     hidden,
-    paused: annotating,
     stage,
     onUrlSync: onNavigate,
   })
@@ -243,28 +241,6 @@ export function BrowserView({
     setIframeFailed(false)
     setSpins((n) => n + 1)
     reload()
-  }
-
-  const toggleAnnotate = () => {
-    if (annotating) {
-      setAnnotating(false)
-      setNativeBackdrop(undefined)
-      return
-    }
-    if (native) {
-      void native.captureDataUrl().then(
-        (dataUrl) => {
-          setNativeBackdrop(dataUrl)
-          setAnnotating(true)
-        },
-        () => {
-          setNativeBackdrop(undefined)
-          setAnnotating(false)
-        },
-      )
-      return
-    }
-    setAnnotating(true)
   }
 
   const backDisabled = native && path === null ? !native.state?.canGoBack : tab.at <= 0
@@ -355,7 +331,7 @@ export function BrowserView({
           title={t("browser.annotate")}
           aria-label={t("browser.annotate")}
           aria-pressed={annotating && framed}
-          onClick={toggleAnnotate}
+          onClick={() => setAnnotating(!annotating)}
         >
           <Icon name="edit" narrow="md" />
         </Button>
@@ -374,6 +350,19 @@ export function BrowserView({
       {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
       <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />
     </>
+  )
+
+  const markup = annotating && (
+    <BrowserAnnotate
+      key={native ? reloads : `${reloads}#${loads}#${frameSrc}`}
+      model={model}
+      taskId={taskId}
+      url={url}
+      stage={stage}
+      frame={frame}
+      nativeId={native?.state?.id}
+      onClose={() => setAnnotating(false)}
+    />
   )
 
   return (
@@ -475,20 +464,7 @@ export function BrowserView({
               }}
             />
           )}
-          {annotating && (
-            <BrowserAnnotate
-              key={reloads}
-              model={model}
-              taskId={taskId}
-              url={url}
-              target={stage}
-              backdrop={nativeBackdrop}
-              onClose={() => {
-                setAnnotating(false)
-                setNativeBackdrop(undefined)
-              }}
-            />
-          )}
+          {!native && markup}
         </div>
       ) : verdict === "proxy" && proxy.status === "confirm" ? (
         <div className={SIDE_EMPTY}>
@@ -526,6 +502,7 @@ export function BrowserView({
       ) : message ? (
         <BrowserErrorCard message={message} retryable={retryableError} externalHref={externalHref} onRetry={retry} />
       ) : null}
+      {native && framed && path === null && markup}
       {narrow && !barless && url && (
         <div className={BROWSER_TOOLS} data-browser-tools="">
           {nav}

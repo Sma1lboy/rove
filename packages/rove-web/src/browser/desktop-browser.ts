@@ -468,3 +468,9 @@ export function watchRendererFocus(bridge: DesktopBrowserBridge): () => void {
     }
   }
 }
+
+export async function captureNative(id: string, name: string, rect?: DesktopBrowserBounds): Promise<File> {
+  const base64 = await desktopBrowser()?.capture(id, rect)
+  if (!base64) throw new Error("the page gave no picture")
+  return new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type: "image/png" })
+}

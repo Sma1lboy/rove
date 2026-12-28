@@ -1,0 +1,143 @@
+import { type ChildProcess, spawn } from "node:child_process"
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises"
+import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { type Browser, type Page, chromium } from "@playwright/test"
+import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { browserColumn } from "./browser-place/site.ts"
+import { lesson, lessonAt } from "./markup/lesson.ts"
+import { marksIn } from "./markup/picture.ts"
+import { button, openShadows, tools } from "./markup/tools.ts"
+import { expect } from "./steps.ts"
+import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
+import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const SHOTS = process.env.ROVE_MARKUP_SHOTS
+const desktop = join(REPO, "packages/rove-desktop")
+const electron = createRequire(join(desktop, "package.json"))("electron") as unknown as string
+const root = await mkdtemp(join(tmpdir(), PREFIX))
+await sweepStale(tmpdir(), console.log)
+claim(root)
+let home: Home | null = null
+let bridge: Bridge | null = null
+let browser: Browser | null = null
+let host: ChildProcess | null = null
+let failed: unknown = null
+
+async function found<T>(what: string, look: () => Promise<T | null | undefined> | T | null | undefined): Promise<T> {
+  for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(100)) {
+    const got = await Promise.resolve(look()).catch(() => null)
+    if (got) return got
+  }
+  throw new Error(`never: ${what}`)
+}
+
+try {
+  for (const [entry, name] of [[join(import.meta.dirname, "markup/desktop-host.ts"), "host.cjs"], [join(desktop, "src/preload.ts"), "preload.cjs"]] as const) {
+    const built = await Bun.build({ entrypoints: [entry], outdir: root, naming: name, target: "node", format: "cjs", external: ["electron"] })
+    if (!built.success) throw new AggregateError(built.logs, `${name} did not build`)
+  }
+  const roveDir = join(REPO, "packages/rove")
+  const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
+  home = await seedHome("full", root, roveDir, version)
+  const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
+  const task = tasks.find((t) => t.title === "Fix login redirect loop")?.id as string
+  bridge = await startBridge(home)
+  const port = await freePort()
+  const data = join(root, "electron")
+  await mkdir(data)
+  const flags = process.platform === "linux" ? ["--no-sandbox"] : []
+  const child = spawn(electron, [...flags, `--remote-debugging-port=${port}`, join(root, "host.cjs")], {
+    env: { ...process.env, MARKUP_URL: bridge.url, MARKUP_DATA: data, MARKUP_PRELOAD: join(root, "preload.cjs") },
+    stdio: ["pipe", "pipe", "inherit"],
+  })
+  host = child
+  await new Promise<void>((ready, fail) => {
+    child.stdout?.on("data", (chunk) => String(chunk).includes("host ready") && ready())
+    child.once("exit", (code) => fail(new Error(`the host exited with ${code}`)))
+  })
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
+  const pages = () => (browser as Browser).contexts().flatMap((context) => context.pages())
+  const rove = await found("Rove's window", () => pages().find((page) => page.url() === "about:blank"))
+  rove.setDefaultTimeout(15_000)
+  await rove.addInitScript(
+    ([id, column]) => {
+      if (localStorage.getItem("rove.web.panels")) return
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [column], weights: {} } }))
+      localStorage.setItem("rove.web.panelOpen", "1")
+    },
+    [task, browserColumn(lessonAt("/"))] as const,
+  )
+  await rove.goto(bridge.url)
+  await rove.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
+  const page: Page = await found("the page's own view", () => pages().find((one) => one.url() === lessonAt("/")))
+  await page.evaluate(openShadows)
+  const size = () => page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }))
+  const m = tools({ page, bar: rove, frame: async () => page.mainFrame(), box: size })
+  await found("the page on screen", async () => (await size()).width > 200 && (await size()).width < 1200)
+  expect(await m.begin(), "the live page takes marks").toBe(true)
+  await page.waitForTimeout(300)
+  const all = await m.box()
+  await page.mouse.move(all.width / 2, all.height / 2)
+  await page.mouse.wheel(0, 500)
+  await page.waitForTimeout(400)
+  expect(await m.rest(), "the wheel scrolls the page while marking").toBe(500)
+  await m.circle("#h2", [Math.min(150, all.width / 3), 24])
+  expect((await m.spots()).length).toBe(1)
+  const mark = await m.off(0, "#h2")
+  await page.keyboard.press("PageDown")
+  await page.waitForTimeout(500)
+  expect(await m.rest(), "Page Down scrolls it").toBeGreaterThan(700)
+  expect(m.near(mark, await m.off(0, "#h2")), "the mark stays on its heading").toBe(true)
+  await page.evaluate(() => document.querySelector("#h9")!.scrollIntoView({ block: "center", behavior: "instant" }))
+  await m.use("Box")
+  const [x, y] = await m.middle("#h9")
+  await m.drag([[x - 60, y - 16], [x + 60, y + 16]])
+  expect((await m.spots()).length).toBe(2)
+  await page.evaluate(() => location.reload())
+  await page.waitForLoadState()
+  await page.evaluate(openShadows).catch(() => {})
+  await found("the marks after a reload", async () => (await page.evaluate(() => document.querySelectorAll("[data-rove-marks]").length)) === 2)
+  await page.evaluate(() => document.querySelector("#h9")!.scrollIntoView({ block: "center", behavior: "instant" }))
+  await page.waitForTimeout(300)
+  if (SHOTS) {
+    await mkdir(SHOTS, { recursive: true })
+    await rove.screenshot({ path: join(SHOTS, "desktop-bar.png") })
+  }
+  const place = await m.top()
+  const color = await rove.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"))
+    probe.className = "text-primary"
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  })
+  await button(rove, "Add to chat").click()
+  const dir = join(home.home, ".rove", "attachments")
+  await rove.locator('button[aria-label="Mark up this page"][aria-pressed="false"]').filter({ visible: true }).waitFor({ timeout: 30_000 })
+  const names = (await readdir(dir)).filter((name) => name.endsWith(".png"))
+  names.sort((a, b) => a.length - b.length || a.localeCompare(b))
+  const pictures = await Promise.all(names.map((name) => readFile(join(dir, name))))
+  if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `desktop-sent-${i + 1}.png`), png)
+  const seen = await Promise.all(pictures.map((png) => marksIn(rove, png, color)))
+  console.log(JSON.stringify(seen))
+  expect(pictures.length, "one picture for each place with marks").toBe(2)
+  expect(seen.every((one) => one.marked > 80), "each has its mark").toBe(true)
+  expect(await m.top(), "the page is back where it was").toBe(place)
+  expect(await page.evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)).toBe(0)
+  console.log("desktop markup: all steps passed")
+} catch (err) {
+  failed = err
+  console.error(err)
+} finally {
+  await browser?.close().catch(() => {})
+  host?.removeAllListeners("exit")
+  host?.kill()
+  if (bridge) await stopBridge(bridge)
+  if (home) stopHome(home)
+  lesson.stop(true)
+  for (const problem of await release(root, false)) console.log(`cleanup: ${problem}`)
+}
+process.exit(failed ? 1 : 0)
