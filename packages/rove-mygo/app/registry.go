@@ -41,6 +41,7 @@ func allCapabilities() []capability {
 		network,
 		storage,
 		windowState,
+		visibility,
 		latency,
 		repaints,
 	}
