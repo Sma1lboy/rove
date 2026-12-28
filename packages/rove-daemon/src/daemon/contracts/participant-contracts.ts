@@ -26,7 +26,15 @@ export interface Participant extends ParticipantKey {
 export type PublicParticipant = Omit<Participant, "code" | "sha256">
 
 export type ParticipantSessionState = "working" | "waiting-owner" | "idle" | "stopped"
-export type ParticipantRowWait = "sending" | "waiting-owner" | "draft" | "unsure"
+export type ParticipantRowWait =
+  | "sending"
+  | "retrying"
+  | "waiting-owner"
+  | "draft"
+  | "unsure"
+  | "working"
+  | "limit"
+  | "held"
 
 export interface ParticipantQueueRow {
   readonly id: string

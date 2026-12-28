@@ -63,6 +63,8 @@ function stateDot(live: boolean, state: ParticipantSessionState): string {
   return "bg-success"
 }
 
+const HELD: ReadonlySet<ParticipantQueueRow["waits"]> = new Set(["retrying", "limit", "held"])
+
 function rowWaitLabel(row: ParticipantQueueRow): string {
   switch (row.waits) {
     case "sending":
@@ -73,6 +75,14 @@ function rowWaitLabel(row: ParticipantQueueRow): string {
       return t("participant.queueDraft")
     case "unsure":
       return t("participant.queueUnsure")
+    case "retrying":
+      return t("participant.queueRetrying")
+    case "working":
+      return t("participant.queueWorking")
+    case "limit":
+      return t("participant.queueLimit")
+    case "held":
+      return t("participant.queueHeld")
     default:
       return t("participant.queueQueued")
   }
@@ -178,13 +188,18 @@ function ParticipantComposer(props: {
   return (
     <div className="pb-1">
       {!live && (
-        <output className="mb-2 px-1 text-meta text-warning" data-participant-reconnecting>
+        <output className="mb-2 block px-1 text-meta text-warning" data-participant-reconnecting>
           {t("participant.reconnecting")}
         </output>
       )}
       {note && (
-        <output className="mb-2 px-1 text-meta text-muted-foreground">
+        <output className="mb-2 block px-1 text-meta text-muted-foreground">
           {note.error ? <ErrorLine as="span">{note.text}</ErrorLine> : note.text}
+        </output>
+      )}
+      {rows.some((row) => row.from === "me" && row.waits !== "sending" && !row.unsure) && (
+        <output className="mb-2 block px-1 text-meta text-muted-foreground" data-participant-held>
+          {t("participant.heldNote")}
         </output>
       )}
       {rows.length > 0 && (
@@ -198,7 +213,8 @@ function ParticipantComposer(props: {
               return {
                 label: `${rowSenderLabel(row)} · ${rowWaitLabel(row)}`,
                 plain: false,
-                warn: row.unsure === true || row.waits === "waiting-owner" || row.waits === "draft",
+                warn:
+                  row.unsure === true || row.waits === "waiting-owner" || row.waits === "draft" || HELD.has(row.waits),
               }
             }}
             fixed={(item) => {

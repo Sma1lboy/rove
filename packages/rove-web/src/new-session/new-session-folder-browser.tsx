@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
 import {
@@ -27,6 +28,9 @@ const UP = "\0up"
 const USE = "\0use"
 const USE_TYPED = "\0use-typed"
 const BACK = "\0back"
+const INTO =
+  "absolute inset-y-0 right-0 grid w-9 place-items-center rounded-item text-muted-foreground touch:w-12 w-narrow:w-12"
+const BEFORE_INTO = "pr-9 touch:pr-12 w-narrow:pr-12"
 
 function isPasted(text: string): boolean {
   return /^(?:[~/'"]|file:|[A-Za-z]:[\\/]|\\\\)/i.test(text.trim())
@@ -113,9 +117,10 @@ export function FolderBrowser(props: {
   const open = (key: string, add: boolean) => {
     if (key === UP) return go(parentOf(base))
     if (key === USE || key === USE_TYPED || key === BACK) return pick(key, add)
-    if (add) return pick(key, true)
-    go(base + key + (base.endsWith("\\") ? "\\" : "/"))
+    if (add || list?.git.includes(key)) return pick(key, add)
+    lookInto(key)
   }
+  const lookInto = (name: string) => go(base + name + (base.endsWith("\\") ? "\\" : "/"))
   const pick = (key: string, add: boolean) => {
     if (key === BACK) return props.onBack()
     if (key === UP) return go(parentOf(base))
@@ -128,7 +133,7 @@ export function FolderBrowser(props: {
     const row = rows[held ? 0 : at]
     if (!row || (held && (!text || row.key === USE))) return
     if (!into) pick(row.key, add)
-    else if (!row.key.startsWith("\0")) open(row.key, false)
+    else if (!row.key.startsWith("\0")) lookInto(row.key)
   })
 
   return (
@@ -181,6 +186,7 @@ export function FolderBrowser(props: {
       <div className={ROWS}>
         {rows.map((row, i) => {
           const target = rowPath(row.key)
+          const folder = !row.key.startsWith("\0")
           const checked = target !== null && picked.includes(target)
           return (
             <Fragment key={row.key}>
@@ -190,24 +196,42 @@ export function FolderBrowser(props: {
                   <div className={RULE} />
                 </>
               )}
-              <Button
-                variant="row"
-                aria-current={checked}
-                ref={i === at ? active : undefined}
-                tabIndex={-1}
-                title={row.key.startsWith("\0") ? undefined : base + row.key}
-                className={rowClass({ cursor: i === at })}
-                onMouseMove={() => setCursor(i)}
-                onClick={(e) => open(row.key, withAdd(e))}
-              >
-                <span className={NAME}>{row.text}</span>
-                {row.dim && <span className={`${DIM} text-muted-foreground`}>{row.dim}</span>}
-                {checked && (
-                  <span className={row.dim ? CHECK_AFTER : CHECK} aria-hidden="true">
-                    <Mark is="check" />
+              <div className="relative flex-none" onMouseMove={() => setCursor(i)}>
+                <Button
+                  variant="row"
+                  aria-current={checked}
+                  ref={i === at ? active : undefined}
+                  tabIndex={-1}
+                  title={folder ? base + row.key : undefined}
+                  className={`${rowClass({ cursor: i === at })} ${folder ? BEFORE_INTO : ""}`}
+                  onClick={(e) => open(row.key, withAdd(e))}
+                >
+                  <span className={NAME}>{row.text}</span>
+                  {row.dim && <span className={`${DIM} text-muted-foreground`}>{row.dim}</span>}
+                  {checked && (
+                    <span className={row.dim ? CHECK_AFTER : CHECK} aria-hidden="true">
+                      <Mark is="check" />
+                    </span>
+                  )}
+                </Button>
+                {folder && row.dim && (
+                  <Button
+                    variant="row"
+                    tabIndex={-1}
+                    aria-label={t("newSession.folderInto", { name: row.key })}
+                    title={t("newSession.folderInto", { name: row.key })}
+                    className={`${INTO} hover:bg-selected hover:text-foreground active:bg-selected`}
+                    onClick={() => lookInto(row.key)}
+                  >
+                    <Chevron right />
+                  </Button>
+                )}
+                {folder && !row.dim && (
+                  <span className={`${INTO} pointer-events-none`} aria-hidden="true">
+                    <Chevron right />
                   </span>
                 )}
-              </Button>
+              </div>
             </Fragment>
           )
         })}

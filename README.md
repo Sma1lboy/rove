@@ -29,11 +29,12 @@ Rove is an agentic development environment (ADE) for your terminal. [Claude Code
 
 ```bash
 curl -fsSL https://rove.run/install.sh | sh
+export PATH="$HOME/.bun/bin:$PATH"
 cd your-repo
 rove
 ```
 
-Press `n` to create your first task. You need git and at least one agent CLI on `PATH`. The script covers macOS, Linux and WSL; for npm, bun, npx and native Windows see [Install](#install).
+The script puts Rove on the `PATH` of new terminals; the `export` line does it for the one you are in. Press `n` to create your first task. You need git and at least one agent CLI on `PATH`. The script covers macOS, Linux and WSL; for npm, bun, npx and native Windows see [Install](#install).
 
 ## Why more than one agent
 

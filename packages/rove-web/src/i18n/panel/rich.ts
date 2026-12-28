@@ -80,6 +80,7 @@ export const en = {
       footnote: "Footnote",
       table: "Table with extra cells, kept as written",
       reference: "Kept as written",
+      tex: "Formula",
     },
   },
 }
@@ -166,6 +167,7 @@ export const zh: typeof en = {
       footnote: "脚注",
       table: "单元格多出来的表格，按原样保留",
       reference: "按原样保留",
+      tex: "公式",
     },
   },
 }

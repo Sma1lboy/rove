@@ -196,6 +196,8 @@ export function useSessionSubmit(input: SessionSubmitInput) {
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
+      if (!at && !sandbox && !shellOn && clones.length === 0 && (ungrouped || checkout !== null))
+        early.hold(checkout ?? undefined, first)
       if (sandbox)
         created = await spawnInSandbox(model, request, sandbox, sandboxRepo, remoteBase, engineId, first, pins)
       else if (shellOn) {

@@ -40,4 +40,25 @@ describe("engine availability in bridge data layer", () => {
       else process.env.ROVE_HOME_DIR = prev
     }
   })
+
+  test("a handoff checks only the engine it goes to, without listing any engine's models", async () => {
+    const verbs: string[] = []
+    const api: BridgeApi = {
+      verb: async <T>(name: string) => {
+        verbs.push(name)
+        return { taskId: "T2", session: "T2::tab-1" } as T
+      },
+      rpc: () => Promise.reject(new Error("unused")),
+    }
+    const probe = async (id: string) => ({
+      vendor: id,
+      binary: id === "codex" ? { found: true as const, path: "/bin/codex" } : { found: false as const, error: "none" },
+      account: null,
+    })
+    const ops = createRoveOps({} as RoveDaemonClient, undefined, api, probe)
+    const handoff = { kind: "handoff" as const, prompt: "go on" }
+    await expect(ops.newTab("T1", { ...handoff, engine: "bob" })).rejects.toThrow("Handoff target unavailable")
+    expect(await ops.newTab("T1", { ...handoff, engine: "codex" })).toEqual({ tabId: "tab-1", taskId: "T2" })
+    expect(verbs).toEqual(["add"])
+  })
 })

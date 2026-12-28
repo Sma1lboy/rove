@@ -321,7 +321,7 @@ describe("task edits", () => {
   ]
   test.each(cases)("%s %p makes exactly one call and returns {}", async (op, args, call) => {
     const { result, calls } = await run(op, args)
-    expect(calls.filter((c) => !("verb" in c && c.verb === "engine-list"))).toEqual([call])
+    expect(calls).toEqual([call])
     expect(result).toEqual({})
   })
 

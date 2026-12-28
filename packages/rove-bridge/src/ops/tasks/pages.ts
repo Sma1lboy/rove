@@ -281,7 +281,7 @@ export const pagesOps: OpTable = {
       if (hasTask !== hasTab) throw new BridgeError("BAD_ARGS", "targetTask and targetTab go together")
       if (hasTask)
         argv.push(flag("target-task", taskId(args, "targetTask")), flag("target-tab", tabId(args, "targetTab")))
-      if (optStr(args, "engine") !== undefined) argv.push(flag("vendor", await engineId(args, "engine", ctx)))
+      if (optStr(args, "engine") !== undefined) argv.push(flag("vendor", engineId(args, "engine")))
       const pinned = optModel(args)
       const effort = optEffort(args)
       if (pinned) argv.push(flag("model", pinned))
@@ -331,7 +331,7 @@ export const pagesOps: OpTable = {
       "rove api routine-update --vendor --model --effort (all three every time; an absent or '' model/effort clears that pin)",
     async run(args, ctx) {
       const id = taskId(args, "id")
-      const vendor = await engineId(args, "engine", ctx)
+      const vendor = engineId(args, "engine")
       const fallback = args.engineFallback === "" ? "" : optStr(args, "engineFallback")
       const pinned = optStr(args, "model") ? model(args) : ""
       const effort = optStr(args, "effort") ? effortLevel(args, "effort") : ""

@@ -1,3 +1,5 @@
+import { GENERIC_PROTOCOL, getEngineProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import type { TaskExtraRepo, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { rollupPr } from "@sma1lboy/rove-daemon/task-tree.ts"
@@ -7,7 +9,7 @@ import type { EngineRow } from "../../rove-ops.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { codeWorktree, flag, taskId } from "../args.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
-import { knownRepo, taskOpDeps } from "./tasks-shared.ts"
+import { engineId, knownRepo, taskOpDeps } from "./tasks-shared.ts"
 import { TASK_WRITE_OPS } from "./tasks-write.ts"
 
 const TAIL_MAX = 2000
@@ -50,13 +52,13 @@ async function engineIdOf(t: GetTaskResult["task"], ctx: OpContext): Promise<str
     const there = await ctx.api.verb<{ engines?: EngineRow[] }>("engine-list", [], away)
     return engineFor(t as SerializedTask, there.engines ?? [])?.id ?? t.vendor
   }
-  const cmd = t.command.trim()
-  const known = knownEngineRows()
-  if (known.some((e) => e.id === cmd || e.command === cmd)) {
-    return engineFor(t as SerializedTask, known)?.id ?? t.vendor
-  }
-  const res = await ctx.api.verb<{ engines?: EngineRow[] }>("engine-list", []).catch(() => undefined)
-  return engineFor(t as SerializedTask, res?.engines ?? [])?.id ?? t.vendor
+  return engineFor(t as SerializedTask, knownEngineRows())?.id ?? t.vendor
+}
+
+async function engineModels(args: Args): Promise<unknown> {
+  const id = engineId(args, "engine")
+  const list = engineSpec(getEngineProtocol(id) ?? GENERIC_PROTOCOL).listModels
+  return { models: list ? await list(true).catch(() => null) : null }
 }
 
 async function codePlace(id: string, api: OpContext["api"]) {
@@ -217,6 +219,10 @@ async function worktreeLegacyAdopted(_args: Args, ctx: OpContext): Promise<unkno
 export const TASK_OPS: OpTable = {
   "task.get": read("verb get-task --task-id", taskGet),
   "task.info": read("verb collect --task-ids (first row, trimmed)", taskInfo),
+  "engine.models": read(
+    "the engine's own model list; asks its CLI again after a timeout or an empty list",
+    engineModels,
+  ),
   "repo.branches": read("helpers listLocalBranches + getCurrentBranch", repoBranches),
   "notes.list": read("verb note-list --repo", notesList),
   "worktree.adoptable": read("rpc worktree.discoverAdoptable", worktreeAdoptable),

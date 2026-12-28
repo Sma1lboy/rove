@@ -44,7 +44,7 @@ Re-run `autostart on` if you move the Rove install. Sessions still reopen on dem
 rove doctor [--report] [--fix] [--kill-orphans]
 ```
 
-Checks install integrity, Bun version, terminal kitty-protocol support, git, engine CLIs/logins/hooks, daemon, PTY host, orphan processes, agent skill, and state files.
+Checks install integrity, Bun version, terminal kitty-protocol support, git, engine CLIs/logins/hooks, daemon, PTY host, orphan processes, agent skill, and state files. Orphans that belong to another `ROVE_HOME_DIR` are left out. In a home Rove has never started in, the daemon, PTY host and agent skill are reported as not started or not installed yet, not as faults.
 
 - `--report`: saves a diagnostic bundle (diagnosis, logs, env) for bug reports.
 - `--fix`: prompts `y/N` for each safe remedy (never runs destructive steps automatically or without a TTY).

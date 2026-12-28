@@ -3,6 +3,7 @@ import { gfmToMarkdown } from "mdast-util-gfm"
 import { type Handle, type Options, defaultHandlers, toMarkdown } from "mdast-util-to-markdown"
 import { cjkFriendlyToMarkdown } from "mdast-util-to-markdown-cjk-friendly"
 import { cjkFriendlyGfmStrikethroughToMarkdown } from "mdast-util-to-markdown-cjk-friendly-gfm-strikethrough"
+import { formulasIn } from "./ast.ts"
 import type { Kept } from "./to-ast.ts"
 
 export interface Grid {
@@ -105,6 +106,23 @@ function inlineCode(plain: Handle): Handle {
   }
 }
 
+function aroundFormulas(plain: Handle): Handle {
+  return (node: Text, parent, state, info) => {
+    let rest = node.value
+    let out = ""
+    const escaped = (value: string, after: string) =>
+      value ? plain({ ...node, value }, parent, state, { ...info, before: out.at(-1) ?? info.before, after }) : ""
+    for (const raw of formulasIn(node.value)) {
+      const at = rest.indexOf(raw)
+      if (at < 0) continue
+      out += escaped(rest.slice(0, at), "$")
+      out += raw
+      rest = rest.slice(at + raw.length)
+    }
+    return out + escaped(rest, info.after)
+  }
+}
+
 function link(plain: Handle): Handle {
   return (node: Link, parent, state, info) => {
     const auto = (node.data as { auto?: string } | undefined)?.auto
@@ -119,7 +137,8 @@ const delimiterCell = (align: string | null | undefined): string =>
 
 export const delimiterRow = (align: Table["align"]): string => `| ${(align ?? []).map(delimiterCell).join(" | ")} |`
 
-const escapedText: Handle = (node: Text) => node.value.replace(/[!-/:-@[-`{-~]/g, "\\$&")
+const escapedText: Handle = (node: Text) =>
+  node.value.replace(/[!-/:-@[-`{-~]/g, (one) => (one === "(" ? one : one === "[" ? "&#91;" : `\\${one}`))
 
 const ruleCell = (align: string | null | undefined, size: number): string => {
   const left = align === "left" || align === "center" ? ":" : ""
@@ -184,7 +203,7 @@ function optionsFor(style: Style): Options {
       list: reusing(list(style)),
       listItem: reusing(listItem),
       link: link(find("link")),
-      ...(style.escapeAll ? { text: escapedText } : {}),
+      text: style.escapeAll ? escapedText : aroundFormulas(find("text")),
       ...(style.oneLineCode ? {} : { inlineCode: inlineCode(find("inlineCode")) }),
       break: (node, parent, state, info) => {
         const value = defaultHandlers.break(node, parent, state, info)

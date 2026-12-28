@@ -1,3 +1,4 @@
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import type { PtyChild, PtyExit, PtySpawnRequest } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
 import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import type { PtySessionEndInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-observability.ts"
@@ -40,6 +41,7 @@ describe("PtyHost driver seam", () => {
     expect(rec.requests[0]?.cols).toBe(90)
     expect(rec.requests[0]?.env.TERM).toBe("xterm-256color")
     expect(rec.requests[0]?.env.ROVE_TERMINAL_PTY).toBe("1")
+    expect(rec.requests[0]?.env.ROVE_TERMINAL_PTY_HOME).toBe(resolveDaemonHomeDir())
 
     host.write("t::tab-1", "ls\r")
     host.resize("t::tab-1", 100, 40)

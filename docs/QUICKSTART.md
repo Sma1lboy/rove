@@ -10,8 +10,12 @@ Installs [Bun](https://bun.sh) (≥ 1.3.11) if missing, then Rove:
 
 ```bash
 curl -fsSL https://rove.run/install.sh | sh
+export PATH="$HOME/.bun/bin:$PATH"
+```
 
-# pin a version
+The script adds Rove to your shell's config (`~/.zshrc`, bash's `~/.bashrc` and login file, or fish's `config.fish`), says which file it wrote, and prints the line for the terminal you are in last. New terminals need nothing. To pin a version:
+
+```bash
 curl -fsSL https://rove.run/install.sh | sh -s -- <version>
 ```
 
@@ -38,7 +42,7 @@ Install and sign in to at least one engine CLI, then run:
 rove doctor
 ```
 
-Confirm git and your engine pass. Rove does not supply an account or subscription ([Engines](ENGINES.md)).
+Check that `git` and your engine have a ✓. Before the first launch the daemon, PTY host and agent skill say `not started yet` or `not installed yet`; that is normal. Rove does not supply an account or subscription ([Engines](ENGINES.md)).
 
 ## First launch
 
@@ -49,9 +53,9 @@ cd your-repo
 rove
 ```
 
-The welcome dialog checks your engines and offers shell completions and the agent skill (`j`/`k` move, `enter` confirm, `esc` skip).
+The welcome dialog checks your engines, then offers shell completions and the agent skill (`↑`/`↓` select, `enter` confirm, `esc` close).
 
-With no sessions yet, click **Start a session with a prompt** to create a worktree and launch your engine right away, or press `n` for the full **New session** page.
+With no sessions yet, click **Start a session with a prompt** to create a worktree and launch your engine right away, or press `n` in the sidebar for the full **New session** page.
 
 **Using Codex?** Open `/hooks` in the Codex pane and approve the Rove hook command so activity badges update.
 
@@ -59,10 +63,13 @@ With no sessions yet, click **Start a session with a prompt** to create a worktr
 
 ## Your first session
 
-1. Press `ctrl+q` to focus the sidebar, then `n`. Pick your repo, base branch, and engine, keeping **a new session worktree**.
-2. Press `r` on the new row to rename it, then `enter` to open its engine tab.
-3. Ask the engine to create a test file (for example `rove-onboarding-a.txt`).
-4. Press `ctrl+a` `z` to open **Files**, select the changed file, and press `d` to read its diff.
+1. Press `n` in the sidebar, or `ctrl+a` `n` from any pane, to open **New session**.
+2. Click **Choose folder** and pick your repo (**+ Open folder…** browses for it). Chips for its base branch and the engine sit below the message box. For a workspace already in the sidebar there is also a **Worktree** chip; leave it on **Worktree**.
+3. Type a first message, for example `Create rove-onboarding-a.txt with one line in it`, and press `enter` or click **Create**. The session's engine tab opens.
+4. Press `ctrl+a` `z` to open **Files**, click **Changes**, select the file, and press `d` to read what changed.
+5. Press `ctrl+q` to go back to the sidebar. There, `r` renames the session and `enter` opens it again.
+
+`ctrl+q` pressed in the sidebar itself quits the TUI; your sessions keep running.
 
 ![Rove's three panes: sessions on the left, the engine session in the middle, changed files on the right](assets/workspace.png)
 
@@ -70,15 +77,15 @@ Click any pane to focus it, and press `F1` for the shortcuts that apply there.
 
 ## Run a second session in parallel
 
-Press `ctrl+q`, then `n`, and create another managed session from the same base branch. It gets a separate worktree and branch, so its files never collide with the first session.
+Press `ctrl+a` `n` and create another session from the same workspace and base branch. It gets a separate worktree and branch, so its files never collide with the first session.
 
-**Isolation boundary:** each managed session gets its own worktree. Extra tabs (for example **New shell** or `ctrl+a` `c`) and splits inside a session share that session's directory; directory sessions (`rove .`) run in place without a worktree.
+**Isolation boundary:** each **Worktree** session gets its own worktree. Extra tabs (for example **New shell** in the session's right-click menu, or `ctrl+a` `c`) and splits inside a session share that session's directory; directory sessions (`rove .`) run in place without a worktree.
 
 ## Detach and return
 
 While an engine runs in another session, its sidebar mark spins, turns `●` when a turn finishes unread, and shows `!` when it needs you. Press `ctrl+a` `i` for the [Inbox](TUI-INBOX.md), or `F7` to jump to the next item.
 
-Press `ctrl+q` twice to quit the TUI. Quitting or dropping SSH only detaches: running engines keep working while the host stays awake. Run `rove` again to reattach ([Sessions](SESSIONS.md)).
+Press `ctrl+q` twice to quit the TUI (once if the sidebar already has the focus). Quitting or dropping SSH only detaches: running engines keep working while the host stays awake. Run `rove` again to reattach ([Sessions](SESSIONS.md)).
 
 <a id="install-the-agent-skill" />
 

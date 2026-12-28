@@ -179,7 +179,7 @@ const exitTex: Handle = function (token) {
   this.exit(token)
 }
 
-const texFromMarkdown = {
+export const texFromMarkdown = {
   enter: { tex: enterTex },
   exit: { tex: exitTex, texData: exitData },
 } as FromMarkdown

@@ -88,7 +88,7 @@ export const ANNOTATE_INPUT =
   "absolute min-w-24 rounded-xs border-hairline border-primary bg-background px-1 font-sans text-body text-primary focus:outline-none"
 export const ANNOTATE_PLACE =
   "pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2 *:pointer-events-auto"
-export const ANNOTATE_DOCK = "flex h-9 flex-none items-center justify-center"
+export const ANNOTATE_DOCK = "flex h-10 flex-none items-center justify-center"
 export const ANNOTATE_NOTE =
   "max-w-full rounded-overlay border-hairline border-border bg-popover px-3 py-1.5 text-center text-body text-foreground shadow-popover"
 export const ANNOTATE_BAR =
