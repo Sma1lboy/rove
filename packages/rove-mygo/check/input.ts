@@ -231,13 +231,13 @@ async function walk(side: Side, tag: string, backend: Backend) {
   const early = backend.sent(PLAIN_CHAT).some((text) => text.includes(mark))
   await side.press("Enter")
   const sent = await arrived(mark)
-  const left = await side.ev(VALUE)
+  const afterEnter = await side.ev(VALUE)
   await open(old)
   seen["Shift+Enter, then Enter"] = {
     broken: hide(broken),
     early,
     sent,
-    box: left,
+    box: afterEnter,
     oldBox: await side.ev(VALUE),
     strayed: strayed(mark),
   }
