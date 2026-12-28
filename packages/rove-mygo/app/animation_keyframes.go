@@ -15,7 +15,7 @@ type keyframed struct {
 	id                     string
 	start                  time.Time
 	duration, delay, count float64
-	ease                   ui.Easing
+	ease, over             ui.Easing
 	direction, fill        string
 	tracks                 map[string]track
 }
@@ -42,6 +42,9 @@ func parseKeyframed(v any, now time.Time) keyframed {
 		duration: num("duration"), delay: num("delay"), count: num("count"),
 		ease: cssEasing(str("easing")), direction: str("direction"), fill: str("fill"),
 		tracks: map[string]track{},
+	}
+	if x := str("over"); x != "" {
+		a.over = cssEasing(x)
 	}
 	tracks, _ := m["f"].(map[string]any)
 	for name, points := range tracks {
@@ -183,6 +186,9 @@ func shown(list []keyframed, now time.Time, reduce bool, own map[string]float64)
 		if !shows {
 			continue
 		}
+		if a.over != nil {
+			p = float64(a.over(float32(p)))
+		}
 		for name, t := range a.tracks {
 			v[name] = t.at(p, a.ease, rest[name])
 		}
@@ -289,9 +295,18 @@ func tick(now time.Time) bool {
 
 var toldReduce bool
 
+func relook() {
+	for id, p := range players {
+		if n := nodes[id]; n != nil {
+			n.systemLoop(p.list)
+		}
+	}
+}
+
 func motionFrame() {
 	if reduce := ctx.Preferences().ReduceMotion; reduce != toldReduce {
 		toldReduce = reduce
+		relook()
 		send(map[string]any{"t": "motion", "reduce": reduce})
 	}
 }

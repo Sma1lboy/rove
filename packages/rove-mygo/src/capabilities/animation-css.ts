@@ -9,6 +9,7 @@ import { subst } from "../css/variables.ts"
 import { hooks } from "../dom/hooks.ts"
 import { onHostEvent } from "../host/events.ts"
 import { type Spec, animations } from "./animation-parse.ts"
+import { Anim, type Frame, framesOf, timing } from "./animation-waapi.ts"
 
 type Tracks = Record<string, [number, number][]>
 
@@ -26,6 +27,9 @@ const keyframes = ((sheet as any).keyframes ?? {}) as Record<string, [number, Re
 const running = new Map<any, Run[]>()
 const sent = new Map<any, string>()
 const asked = new Set<any>()
+const parked = new Set<any>()
+const scripted = new Map<any, { anim: Anim; frames: Frame[]; spec: ReturnType<typeof timing> }[]>()
+let seq = 0
 const G = globalThis as any
 
 G.CSSAnimation ??= class CSSAnimation {}
@@ -78,9 +82,9 @@ function values(decl: Record<string, string>, C: Comp): Record<string, number> {
   return out
 }
 
-function tracks(name: string, C: Comp): Tracks {
+function tracks(frames: [number, Record<string, string>][], C: Comp): Tracks {
   const out: Tracks = {}
-  for (const [offset, decl] of keyframes[name]!) {
+  for (const [offset, decl] of frames) {
     for (const [p, v] of Object.entries(values(decl, C))) (out[p] ??= []).push([offset, v])
   }
   return out
@@ -115,7 +119,7 @@ function cancel(el: any, run: Run) {
 function begin(el: any, spec: Spec, C: Comp): Run {
   const run: Run = {
     spec,
-    tracks: tracks(spec.name, C),
+    tracks: tracks(keyframes[spec.name]!, C),
     start: performance.now(),
     state: "running",
     timers: [],
@@ -155,7 +159,11 @@ function wanted(el: any): Spec[] {
 
 function update(el: any) {
   const was = running.get(el) ?? []
-  const next = hidden(el) ? [] : wanted(el).map((s) => was.find((r) => r.spec.name === s.name) ?? begin(el, s, el.C))
+  const specs = wanted(el)
+  const gone = hidden(el)
+  if (gone && specs.length && el.isConnected) parked.add(el)
+  else parked.delete(el)
+  const next = gone ? [] : specs.map((s) => was.find((r) => r.spec.name === s.name) ?? begin(el, s, el.C))
   for (const run of was) if (!next.includes(run)) cancel(el, run)
   if (next.length) running.set(el, next)
   else running.delete(el)
@@ -163,18 +171,57 @@ function update(el: any) {
 
 function send(el: any) {
   const id = el.bx?.id
-  const list = running.get(el) ?? []
-  const key = id === undefined ? "" : `${id}:${list.map((r) => `${r.spec.name}@${r.start}`)}`
+  const css = running.get(el) ?? []
+  const js = (scripted.get(el) ?? []).filter((r) => r.anim.playState !== "idle")
+  const key =
+    id === undefined
+      ? ""
+      : `${id}:${css.map((r) => `${r.spec.name}@${r.start}`)}:${js.map((r) => `${r.anim.start}${r.anim.playState}`)}`
   if (key === (sent.get(el) ?? "")) return
-  if (id !== undefined) {
+  if (id !== undefined && el.C) {
+    const now = performance.now()
     S.ops.push([
       "an",
       id,
-      list.map((r) => ({ ...r.spec, id: `${r.spec.name}@${r.start}`, at: performance.now() - r.start, f: r.tracks })),
+      [
+        ...css.map((r) => ({ ...r.spec, id: `${r.spec.name}@${r.start}`, at: now - r.start, f: r.tracks })),
+        ...js.map((r, i) => ({
+          ...r.spec,
+          easing: "linear",
+          id: `js${r.anim.start}.${i}`,
+          at: r.anim.playState === "finished" ? r.spec.delay + r.spec.duration * r.spec.count : now - r.anim.start,
+          f: tracks(
+            r.frames.map((f) => [f.offset, f.values]),
+            el.C,
+          ),
+        })),
+      ],
     ])
   }
-  if (list.length) sent.set(el, key)
+  if (css.length || js.length) sent.set(el, key)
   else sent.delete(el)
+}
+
+function animate(el: any, keyframes: any, options: any): Anim {
+  const spec = timing(options)
+  const anim: Anim = new Anim(spec.count < 0 ? Infinity : spec.delay + spec.duration * spec.count, () => {
+    const list = scripted.get(el)
+    if (!list) return
+    const left = list.filter(
+      (r) =>
+        r.anim.playState === "running" || (r.anim.playState === "finished" && /forwards|both/.test(r.spec.fill)),
+    )
+    if (left.length) scripted.set(el, left)
+    else scripted.delete(el)
+    asked.add(el)
+    later()
+  })
+  const list = scripted.get(el) ?? []
+  list.push({ anim, frames: framesOf(keyframes), spec })
+  scripted.set(el, list)
+  asked.add(el)
+  later()
+  return anim
 }
 
 function handle(el: any, run: Run) {
@@ -205,18 +252,21 @@ function handle(el: any, run: Run) {
 }
 
 export function install() {
+  hooks.animate = animate as any
   onHostEvent("motion", (x) => {
     G.__reduceMotion = x.reduce
     resized()
   })
   S.anim = (el: any) => {
     if (el.pseudo) return
-    if (running.has(el) || sent.has(el) || (el.C && get(el.C, "animation") !== undefined)) asked.add(el)
+    if (running.has(el) || sent.has(el) || scripted.has(el) || (el.C && get(el.C, "animation") !== undefined)) asked.add(el)
   }
   S.beforeSend = () => {
     for (const el of running.keys()) if (hidden(el)) asked.add(el)
+    for (const el of parked) if (!el.isConnected || !hidden(el)) asked.add(el)
     for (const el of asked) {
-      update(el)
+      if (el.C) update(el)
+      else parked.delete(el)
       send(el)
     }
     asked.clear()
@@ -231,6 +281,8 @@ export function install() {
         if (run.state === "running" || (run.state === "finished" && /forwards|both/.test(run.spec.fill)))
           out.push(handle(target, run))
     }
+    for (const [target, list] of scripted)
+      if (target === el || (options?.subtree && el.contains(target))) out.push(...list.map((r) => r.anim))
     return out
   }
 }

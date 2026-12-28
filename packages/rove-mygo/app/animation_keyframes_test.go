@@ -114,3 +114,24 @@ func TestKeyframesReplaceTheElementsOwnValuesAndHandThemBack(t *testing.T) {
 		}
 	}
 }
+
+func TestLoopsStopAndStartAsTheSystemSettingChanges(t *testing.T) {
+	players, loops, nodes = map[int]*player{}, map[int]*loop{}, map[int]*node{}
+	var n *node
+	tester := ui.NewTester(func() {
+		ctx = ui.Current()
+		n = &node{id: 1, op: ui.NewSignal[float32](-1)}
+	}, 40, 40)
+	defer tester.Close()
+	nodes[1] = n
+	players[1] = &player{list: []keyframed{{start: time.Now(), duration: 1000, count: -1, ease: ui.Linear, direction: "normal",
+		tracks: map[string]track{"o": {{0.5, 0.3}}}}}}
+	for _, reduce := range []bool{false, true, false} {
+		tester.SetPreferences(ui.Preferences{ReduceMotion: reduce})
+		tester.Frame()
+		relook()
+		if running := loops[1] != nil; running == reduce {
+			t.Fatal("reduce", reduce, "loop runs", running)
+		}
+	}
+}
