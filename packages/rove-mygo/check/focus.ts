@@ -91,6 +91,7 @@ export async function walkFocus(side: Side, url: string, scenario: Scenario) {
 }
 
 const TOGGLE = `document.querySelector('button[aria-label="Collapse acme-api"]')`
+const INWARD = button("Kanban")
 
 interface Drawn {
   name: string
@@ -101,6 +102,8 @@ interface Drawn {
 
 const DRAWN: Drawn[] = [
   { name: "a group's chevron shows with its button focused", focus: TOGGLE, area: `${TOGGLE}.querySelector("svg")` },
+  { name: "the ring of a session row", focus: ROW },
+  { name: "a ring with a negative offset", focus: INWARD },
 ]
 
 async function walkDrawn(side: Side, { focus, area = focus, prepare }: Drawn) {
