@@ -6,6 +6,7 @@ import * as focus from "./focus.ts"
 import * as history from "./history.ts"
 import * as keyboard from "./keyboard.ts"
 import * as layout from "./layout.ts"
+import * as notification from "./notification.ts"
 import * as pointer from "./pointer.ts"
 import * as selection from "./selection.ts"
 import * as storageCaches from "./storage-caches.ts"
@@ -22,6 +23,7 @@ const capabilities = [
   history,
   storageDb,
   storageCaches,
+  notification,
   pointer,
   keyboard,
   textInput,

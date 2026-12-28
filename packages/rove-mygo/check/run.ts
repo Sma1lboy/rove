@@ -7,6 +7,7 @@ import { checkIdle } from "./idle.ts"
 import { checkHistory } from "./history.ts"
 import { checkInput } from "./input.ts"
 import { checkLive } from "./live.ts"
+import { checkNotification } from "./notification.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
@@ -36,12 +37,13 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["storage", "input", "attachments", "terminal", "live", "start"].some(wants)) return
+  if (!["notification", "storage", "input", "attachments", "terminal", "live", "start"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
   try {
     await Promise.all([
+      wants("notification") && report.guard("notification", () => checkNotification(report, backend)),
       wants("storage") && report.guard("storage", () => checkStorage(report, backend)),
       wants("terminal") && report.guard("terminal", () => checkTerminal(report, backend)),
       wants("input") && report.guard("input", () => checkInput(report, backend)),
