@@ -210,6 +210,7 @@ async function walk(side: Side, tag: string, backend: Backend) {
   }
   await open(old)
   await box()
+  await until("the notices to go", async () => !(await side.ev(`!!document.querySelector("[data-pill-toast]")`)), 15_000)
   const stops: string[] = []
   for (let i = 0; i < 14; i++) {
     const step = async () => {
