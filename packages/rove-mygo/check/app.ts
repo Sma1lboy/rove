@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { connect } from "node:net"
+import { loadavg } from "node:os"
 import { resolve } from "node:path"
 import { spawn } from "bun"
 import { TEST_APP } from "../scripts/build-app.ts"
@@ -21,7 +22,47 @@ export async function until<T>(what: string, read: () => T | Promise<T>, limit =
   throw new Error(`gave up waiting for ${what}`)
 }
 
-async function lines(path: string) {
+const output = async (...command: string[]) => {
+  const run = spawn(command, { stdout: "pipe", stderr: "pipe" })
+  const late = setTimeout(() => run.kill("SIGKILL"), 15_000)
+  const said = await new Response(run.stdout).text()
+  clearTimeout(late)
+  return said
+}
+
+// What the app and the computer were doing when no reply came.
+async function explainSilence(pid: number, log: string, asked: string) {
+  const file = resolve(BUILD, `check-no-reply-${pid}.txt`)
+  const load = loadavg()
+    .map((n) => n.toFixed(1))
+    .join(" ")
+  const [all] = await Promise.all([
+    output("ps", "-Ao", "pid,stat,%cpu,time,comm", "-r"),
+    output("sample", String(pid), "2", "-mayDie", "-file", file),
+  ])
+  const [head, ...rows] = all.split("\n")
+  const own = rows.filter((row) => row.trim().startsWith(`${pid} `))
+  const stacks = existsSync(file) ? readFileSync(file, "utf8") : "no sample was taken"
+  console.log(
+    [
+      `--- no reply from ${pid} to ${asked}`,
+      `load ${load}`,
+      head,
+      ...own,
+      ...rows.slice(0, 8),
+      "--- its log",
+      readFileSync(log, "utf8").slice(-3000),
+      `--- its stacks, whole in ${file}`,
+      ...stacks
+        .split("\n")
+        .slice(0, 200)
+        .map((line) => line.slice(0, 180)),
+      `--- end of ${pid}`,
+    ].join("\n"),
+  )
+}
+
+async function lines(path: string, silent: (asked: string) => Promise<unknown>) {
   await until(path, () => existsSync(path))
   const socket = connect(path)
   const waiting: ((line: string) => void)[] = []
@@ -37,7 +78,10 @@ async function lines(path: string) {
   return {
     ask: (line: string) =>
       new Promise<string>((ok, no) => {
-        const late = setTimeout(() => no(new Error(`no reply in 20 s to ${line.slice(0, 80)}`)), REPLY_LIMIT)
+        const late = setTimeout(async () => {
+          await silent(line.slice(0, 80)).catch((error) => console.log(`no sample: ${error}`))
+          no(new Error(`no reply in 20 s to ${line.slice(0, 80)}`))
+        }, REPLY_LIMIT)
         waiting.push((reply) => {
           clearTimeout(late)
           ok(reply)
@@ -77,8 +121,10 @@ export async function launch(env: Record<string, string> = {}) {
     app.kill("SIGKILL")
     clear(root)
   }
-  const scripts = await lines(`${root}/eval`)
-  const port = await lines(`${root}/auto`)
+  let told: Promise<unknown> | undefined
+  const silent = (asked: string) => (told ??= explainSilence(app.pid, log, asked))
+  const scripts = await lines(`${root}/eval`, silent)
+  const port = await lines(`${root}/auto`, silent)
   let id = 0
   const call = async (method: string, params: unknown = {}): Promise<any> => {
     const reply = JSON.parse(await port.ask(JSON.stringify({ id: ++id, method, params })))
