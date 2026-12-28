@@ -25,6 +25,10 @@ function parsed(text: string): any {
     body,
     styleSheets: [],
     createElement: (tag: string) => document.createElement(tag),
+    createElementNS: (space: string, tag: string) => document.createElementNS(space, tag),
+    createTextNode: (text: string) => document.createTextNode(text),
+    createComment: (text: string) => document.createComment(text),
+    createDocumentFragment: () => document.createDocumentFragment(),
     createRange: () => new Range(),
   })
 }

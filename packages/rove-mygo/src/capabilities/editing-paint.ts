@@ -1,4 +1,3 @@
-import { later } from "../box/flush.ts"
 import { S } from "../box/state.ts"
 import { textPoint } from "../box/text-map.ts"
 import { colour } from "../css/colour.ts"
@@ -67,9 +66,7 @@ export function paint() {
 export function install() {
   const before = S.beforeSend
   S.beforeSend = () => {
-    if (drawn || hostOf((document as any).activeElement)) paint()
+    if (drawn || (document as any).active?.at.has("contenteditable")) paint()
     before?.()
   }
 }
-
-export const repaint = later

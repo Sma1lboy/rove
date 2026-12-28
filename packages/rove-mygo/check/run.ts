@@ -89,5 +89,6 @@ if (!report.failed)
     report.guard("backend", withBackend),
     withOwnApps(),
   ])
+if (!report.failed && wants("editing")) await report.guard("editing", () => checkEditing(report))
 console.log(report.failed ? `${report.failed} failed` : "all fine")
 process.exit(report.failed ? 1 : 0)

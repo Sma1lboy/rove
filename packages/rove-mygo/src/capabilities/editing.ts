@@ -87,7 +87,7 @@ export function install() {
   paint.install()
   addRules('[contenteditable="true"] { user-select: contain; } colgroup { display: none; }')
   const styles = new G.MutationObserver(readStyles)
-  styles.observe(document.head, { childList: true, characterData: true, subtree: true })
+  styles.observe(document.head, { childList: true })
   G.addEventListener("keydown", (event: any) => void (lastKey = event), { capture: true })
   addDefaultAction("keydown", keyed)
   on("edit-text", (host, x) => {

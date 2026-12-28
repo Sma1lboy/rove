@@ -7,6 +7,7 @@ import { document } from "../dom/document.ts"
 
 const STATE = /^(hover|active|focus|focus-visible|focus-within)$/
 const added = new Set<string>()
+const watched = new WeakSet<any>()
 
 function put(map: Map<string, Entry[]>, key: string, entry: Entry) {
   const all = map.get(key)
@@ -72,10 +73,12 @@ function remark(root: any) {
   walk(root)
 }
 
-export function readStyles(records: any[]) {
+export function readStyles(records: any[], observer: any) {
   const tags = new Set<any>()
   for (const { target, addedNodes } of records)
-    for (const el of [target, target.parentElement, ...addedNodes]) if (el?.localName === "style") tags.add(el)
+    for (const el of [target, ...addedNodes]) if (el.localName === "style") tags.add(el)
+  for (const el of tags) if (!watched.has(el)) observer.observe(el, { childList: true })
+  for (const el of tags) watched.add(el)
   const fresh = [...tags].map((el) => addRules(el.textContent)).some(Boolean)
   if (!fresh) return
   forget()
