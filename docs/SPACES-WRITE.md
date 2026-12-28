@@ -29,6 +29,7 @@ title = "Release board"
 icon = "rocket"   # a Rove icon name
 dir = "web"       # holds index.html
 sessions = "own"  # own | repo:<absolute path> | all
+# placement = "chat"  # see "One page for each session"
 
 [process]         # optional: brings outside data in
 command = ["node", "data.mjs"]
@@ -59,7 +60,18 @@ The page has no network, and no access to your files, your login or the rest of 
 
 ### One page for each session
 
-A space can be shown [above a chat](SPACES.md#keep-it-above-a-chat). `rove.session` is then `{ id }`, and `null` when the space is opened from the sidebar. Put the id in the key to keep each session's data apart:
+A space can be shown [above a chat](SPACES.md#keep-it-above-a-chat) if its manifest says so:
+
+```toml
+[[spaces]]
+placement = "chat"
+```
+
+Add it only when the space is for use while you look at a session, such as scratch paper. Without it, sessions do not offer the space.
+
+`placement` needs Rove 0.9.356. Versions 0.9.347 to 0.9.355 refuse the whole manifest, so set `min_rove_version = "0.9.356"`. Later versions warn about a `[[spaces]]` key they do not know and ignore it.
+
+`rove.session` is then `{ id }`, and `null` when the space is opened from the sidebar. Put the id in the key to keep each session's data apart:
 
 ```js
 const mine = `s/${rove.session?.id ?? "main"}/`

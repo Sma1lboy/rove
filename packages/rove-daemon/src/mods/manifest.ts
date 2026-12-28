@@ -246,7 +246,7 @@ function parseCanonicalModManifest(text: string): ParsedModManifest {
   const engines = parseModEngines(raw.engines, LOCAL_ID_RE, RESERVED_ENGINE_IDS)
   const proc = parseModProcess(raw.process, warnings)
   const widgets = parseModWidgets(raw.widgets, LOCAL_ID_RE)
-  const spaces = parseModSpaces(raw.spaces)
+  const spaces = parseModSpaces(raw.spaces, warnings)
 
   return {
     manifest: {

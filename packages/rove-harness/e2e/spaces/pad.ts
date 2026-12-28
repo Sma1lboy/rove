@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs"
+
 export const PAD = `<!doctype html><meta name="viewport" content="width=device-width">
 <style>html,body{margin:0;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}canvas{display:block;touch-action:none}
 #say{position:fixed;left:10px;top:8px;font:12px system-ui;opacity:.6}</style>
@@ -28,3 +30,8 @@ canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); now = [[e
 canvas.onpointermove = (e) => { if (!now) return; now.push([Math.round(e.offsetX), Math.round(e.offsetY)]); draw() }
 canvas.onpointerup = () => { const done = now; now = null; strokes = [...strokes, done]; draw(); rove.data.set(at + Date.now(), done, { keep: true }) }
 </script>`
+
+export function aboveChat(manifest: string, yes: boolean): void {
+  const text = readFileSync(manifest, "utf8").replace('placement = "chat"\n', "")
+  writeFileSync(manifest, yes ? text.replace('dir = "web"\n', 'dir = "web"\nplacement = "chat"\n') : text)
+}

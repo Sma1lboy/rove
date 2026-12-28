@@ -52,8 +52,10 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
   lost connection, a reload or a closed page, and says above the page when it cannot be saved. The promise resolves once
   it is saved. Use it for what the user cannot type again: a drawing, a long note. Write as soon as a stroke or a
   sentence is done. Not together with `ifRev`.
-- The user can show any space above a session's chat: ⋯ at the top right of the session, then "Show … above the
-  chat". Only they can, so tell them where. There it is 400 to 900 px wide and as low
+- `placement = "chat"` under `[[spaces]]` lets the user show the space above a session's chat: ⋯ at the top right of the
+  session, then "Show … above the chat". Only they can, so tell them where. Add it only for something used while looking
+  at a session (scratch paper, notes on the conversation), not for a board or a dashboard. Without it no session offers the
+  space. It needs Rove 0.9.356: 0.9.347 to 0.9.355 refuse the whole manifest. There it is 400 to 900 px wide and as low
   as 160 px, so make the page fill its window and follow `resize`. Data of its own for each session goes under a prefix
   such as `s/${rove.session?.id ?? "main"}/`.
 - The user says a space is gone, but `space-list` has it? They may have hidden it from the sidebar: it still works, and **Mods**, then Installed,

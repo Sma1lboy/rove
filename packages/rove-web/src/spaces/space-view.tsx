@@ -17,8 +17,8 @@ import { SpaceVersions, openVersions } from "./space-versions.tsx"
 function pageMenu(model: AppModel, info: SpaceInfo): MenuItem[] {
   const { client } = model
   const versions = { label: t("spaces.versions.name"), section: "open", run: () => openVersions({ client, info }) }
-  const [first, ...rest] = spaceMenu(model, info)
-  return isNarrow() && first ? [first, versions, ...rest] : spaceMenu(model, info)
+  const items = spaceMenu(model, info)
+  return isNarrow() ? [...items.slice(0, -1), versions, ...items.slice(-1)] : items
 }
 
 export function SpaceView({ model }: { model: AppModel }) {

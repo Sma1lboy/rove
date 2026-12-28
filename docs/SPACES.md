@@ -35,19 +35,21 @@ rove api space-create --title "Release board" --icon rocket \
 
 ## Keep it above a chat
 
+Some spaces are made to use next to a conversation, such as scratch paper. Only those can go above a chat: ask the agent to allow it for the space.
+
 Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. From the space's own page, press **⋯** and **Show above a chat…**, then pick a session or type to find one. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
 
 - Drag its lower edge to resize it. Click its name to fold it, and the **×** to take it away.
 - Rove remembers this for each session, in this browser.
 - **F4** goes from the space back to the message box.
 
-On a phone, **⋯** at the top opens the space over the whole screen. The button is there once you have a space.
+On a phone, **⋯** at the top opens the space over the whole screen. The button is there once you have a space that can go above a chat.
 
 A space can keep something different for each session, such as a sheet of scratch paper. That is up to the page: see [Write a space by hand](SPACES-WRITE.md).
 
 ## Take it out of the sidebar
 
-Right-click its row, or press **⋯** on its page, and choose **Hide from sidebar**. Only the row goes: the space, its data and its links keep working, and **⋯** in a session still lists it. Pages that other mods add can be hidden the same way.
+Right-click its row, or press **⋯** on its page, and choose **Hide from sidebar**. Only the row goes: the space, its data and its links keep working, and a space that can go above a chat is still offered there. Pages that other mods add can be hidden the same way.
 
 To bring one back, open **Mods**, then **Installed**: hidden pages are listed there with **Show in sidebar**. This is for the web page, and it is the same in every browser you use with this computer. The terminal still lists everything.
 

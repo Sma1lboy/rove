@@ -54,6 +54,7 @@ title = "Release board"
 icon = "rocket"                           # a Rove icon name
 dir = "web"                               # holds index.html
 sessions = "own"                          # own (default) | repo:<absolute path> | all
+placement = "chat"                        # optional: may be kept above a session's chat; needs Rove 0.9.356
 
 [[settings]]                              # rendered in Settings → Mods, saved to .env
 key = "YOU_EXAMPLE_MODE"

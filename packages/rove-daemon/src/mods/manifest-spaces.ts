@@ -94,12 +94,17 @@ function onlyOnce(ids: readonly string[], at: string): void {
   if (twice !== undefined) fail(`duplicate id \`${twice}\` in \`${at}\``)
 }
 
-export function parseModSpaces(raw: unknown): SpaceDeclaration[] {
+const SPACE_KEYS = ["id", "title", "icon", "dir", "sessions", "placement", "jobs"]
+
+export function parseModSpaces(raw: unknown, warnings: string[]): SpaceDeclaration[] {
   const tables = asTableArray(raw, "spaces")
   if (tables.length > SPACE_LIMITS.spacesPerMod) fail(`a mod has at most ${SPACE_LIMITS.spacesPerMod} spaces`)
   const spaces = tables.map((t, i): SpaceDeclaration => {
     const at = `spaces[${i}]`
-    onlyKeys(t, ["id", "title", "icon", "dir", "sessions", "jobs"], at)
+    for (const key of Object.keys(t))
+      if (!SPACE_KEYS.includes(key)) warnings.push(`${at} has no key \`${key}\` in this version of Rove; ignoring it`)
+    if (t.placement !== undefined && t.placement !== "chat")
+      warnings.push(`${at} placement \`${String(t.placement)}\` is not supported; ignoring it`)
     const dir = asString(t.dir ?? "web", `${at}.dir`)
     if (!insideMod(dir) || normalize(dir).replace(/[\\/]+$/, "") === ".")
       fail(`\`${at}.dir\` must be a folder inside the mod`)
@@ -116,6 +121,7 @@ export function parseModSpaces(raw: unknown): SpaceDeclaration[] {
       ...(t.icon === undefined ? {} : { icon: parseIcon(t.icon, `${at}.icon`) }),
       dir,
       sessions: parseScope(t.sessions, `${at}.sessions`),
+      ...(t.placement === "chat" ? { placement: "chat" } : {}),
       jobs: parsed,
     }
   })

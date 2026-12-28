@@ -1,3 +1,4 @@
+import type { SpaceInfo } from "@sma1lboy/rove-mod-sdk/contract"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
@@ -8,11 +9,13 @@ import { pins, setPin } from "./pins.ts"
 
 export const canPin = (): boolean => CSS.supports("anchor-name", "--a")
 
+export const goesAboveChat = ({ placement }: SpaceInfo): boolean => placement === "chat"
+
 export function pinItems(model: AppModel, task: TaskRow): MenuItem[] {
-  const spaces = knownSpaces(model.client)
   const phone = isNarrow()
-  if (spaces.length === 0 || task.archived || !(phone || canPin())) return []
+  if (task.archived || !(phone || canPin())) return []
   const pinned = pins.get()[task.id]?.space
+  const spaces = knownSpaces(model.client).filter((info) => goesAboveChat(info) || (!phone && info.space === pinned))
   return spaces.map(({ space, title }) => {
     if (phone) return { label: t("spaces.pin.open", { title }), run: () => openSpace(space, task.id) }
     const on = space === pinned

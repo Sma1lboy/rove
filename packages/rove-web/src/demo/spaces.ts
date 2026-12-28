@@ -51,7 +51,8 @@ let news: { event: string; data: unknown }[] = []
 function info(): SpaceInfo {
   const icon = { name: "rocket" }
   const good = versions.find((one) => one.good)?.version ?? 0
-  return { space: SPACE, title: "Release board", icon, version: versions[0]?.version ?? 0, good, shared }
+  const version = versions[0]?.version ?? 0
+  return { space: SPACE, title: "Release board", icon, placement: "chat", version, good, shared }
 }
 
 const listed = () => ({ spaces: query.has("bots") ? [info()] : [] })

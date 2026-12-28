@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PAD } from "./spaces/pad.ts"
+import { PAD, aboveChat } from "./spaces/pad.ts"
 import { context, say, shot as shoot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { api } from "./tour/seed.ts"
 
 const TITLE = "Scratchpad"
+const OTHER = "Usage"
 const HERE = "Fix login redirect loop"
 const THERE = "Upgrade React to 19"
 const named = (key: string) => say(key).replace("{title}", TITLE)
@@ -76,12 +77,23 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
     }) as typeof JSON.stringify
   })
   const page = await look.newPage()
-  const { dock, frame, row, read, strokes, stroke, pin, tall, choose } = desk(page)
+  const { dock, frame, row, read, strokes, stroke, pin, tall, dots, choose } = desk(page)
   await page.goto(url)
   await row(HERE).click()
   await page.locator(".split-leaf, .term-host").first().waitFor()
   await check("a session nobody pinned anything to shows nothing new", (await dock.count()) === 0)
   await shot(page, "before")
+  const settled = () => page.waitForTimeout(1_000)
+  await settled()
+  await check("with two spaces and neither made for it, there is no button at the top right", (await dots.count()) === 0)
+  aboveChat(manifest, true)
+  await dots.waitFor()
+  await dots.click()
+  const offered = page.getByText(/above the chat$/).filter({ visible: true })
+  await offered.first().waitFor()
+  await check("once one says it goes above a chat, the button offers that one only", (await offered.allInnerTexts()).join() === named("spaces.pin.add"), await offered.allInnerTexts())
+  await shot(page, "offered")
+  await page.keyboard.press("Escape")
 
   await pin(HERE)
   const session = await read("session")
@@ -181,8 +193,19 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
   })
   await check("a small window leaves room for the session", rest >= 330, rest)
   await shot(again, "small")
+  aboveChat(manifest, false)
+  await next.row(THERE).click()
+  await next.choose("remove")
+  await next.dock.waitFor({ state: "detached" })
+  await next.dots.waitFor({ state: "detached" })
+  await next.row(HERE).click()
+  await next.frame.waitFor()
+  await check("a space that stops saying so stays where it was put, and can be taken away for good", await next.dock.isVisible())
   await next.dock.getByRole("button", { name: named("spaces.pin.remove"), exact: true }).click()
   await next.dock.waitFor({ state: "detached" })
+  await check("then the button is gone", await until(async () => (await next.dots.count()) === 0))
+  aboveChat(manifest, true)
+  await next.dots.waitFor()
   await check("it is taken away with its page", (await again.locator("[data-pinned-page]").count()) <= 1)
 }
 
@@ -203,13 +226,16 @@ async function onPhone({ browser }: Stage, url: string, opened: BrowserContext[]
   await check("and nothing is pinned above the chat", (await page.locator("[data-pinned-space]").count()) === 0)
 }
 
+let manifest = ""
 await walk(
   async (at, url) => {
     await step("desktop", (opened) => onDesktop(at, url, opened))
     await step("phone", (opened) => onPhone(at, url, opened))
   },
   (home) => {
-    const { page } = api(home, ["space-create", "--title", TITLE, "--id", "scratchpad", "--icon", "pencil"]) as { page: string }
-    writeFileSync(page, PAD)
+    const made = api(home, ["space-create", "--title", TITLE, "--id", "scratchpad", "--icon", "pencil"]) as Record<"page" | "manifest", string>
+    manifest = made.manifest
+    writeFileSync(made.page, PAD)
+    api(home, ["space-create", "--title", OTHER, "--id", "usage"])
   },
 )

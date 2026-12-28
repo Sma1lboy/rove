@@ -132,6 +132,9 @@ export interface SpaceJob {
 /** `own`: sessions this space started. `repo:<absolute path>`: that workspace's. `all`: every one. */
 export type SpaceSessionScope = "own" | "all" | `repo:${string}`
 
+/** Where a space may be shown besides its own page. */
+export type SpacePlacement = "chat"
+
 /** One `[[spaces]]` entry of `rove-mod.toml`. */
 export interface SpaceDeclaration {
   readonly id: string
@@ -141,6 +144,8 @@ export interface SpaceDeclaration {
   /** Folder inside the mod; the page is its `index.html`. */
   readonly dir: string
   readonly sessions: SpaceSessionScope
+  /** `chat`: the user may keep it above a session's chat. Left out: it is only a page of its own. */
+  readonly placement?: SpacePlacement
   readonly jobs: readonly SpaceJob[]
 }
 
@@ -157,6 +162,8 @@ export interface SpaceInfo {
   readonly space: string
   readonly title: string
   readonly icon?: { readonly name: string } | { readonly svg: string }
+  /** As declared in the manifest. */
+  readonly placement?: SpacePlacement
   /** Newest version of the page, and the newest one an owner's client opened without an error; 0 means none. */
   readonly version: number
   readonly good: number

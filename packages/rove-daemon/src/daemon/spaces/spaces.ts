@@ -197,7 +197,8 @@ export class Spaces {
   }
 
   private async infoOf(live: LiveSpace): Promise<SpaceInfo> {
-    const named = { space: live.space, title: live.said.title, ...live.icon }
+    const { title, placement } = live.said
+    const named = { space: live.space, title, ...live.icon, ...(placement ? { placement } : {}) }
     try {
       const store = await this.store(live)
       const versions = store.versions()

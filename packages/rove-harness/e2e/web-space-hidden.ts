@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PAD } from "./spaces/pad.ts"
+import { PAD, aboveChat } from "./spaces/pad.ts"
 import { context, say, shot as shoot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { api } from "./tour/seed.ts"
@@ -67,6 +67,8 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
   await linkGone(PADS)
   await link(LIST).click()
   await page.locator("[data-space-more]").click()
+  await seen(page, HIDE).waitFor()
+  await check("a space that does not say it goes above a chat does not offer it on its page", (await seen(page, say("spaces.pin.to")).count()) === 0)
   await seen(page, HIDE).click()
   await check("the last one can be hidden from its own page, which stays open", (await linkGone(LIST)) && (await page.locator(".page [data-space]").isVisible()))
   const kept = () => (api(at.home, ["space-list"]).spaces as { title: string }[]).map(({ title }) => title).sort().join()
@@ -78,7 +80,8 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
 
   await row(HERE).click()
   await page.locator("[data-spaces-open]").click()
-  await seen(page, say("spaces.pin.add").replace("{title}", LIST)).waitFor()
+  await seen(page, say("spaces.pin.add").replace("{title}", PADS)).waitFor()
+  await check("nor in a session", (await seen(page, say("spaces.pin.add").replace("{title}", LIST)).count()) === 0)
   await seen(page, say("spaces.pin.add").replace("{title}", PADS)).click()
   await pinned.waitFor()
   await check("a hidden space still opens above a session", true)
@@ -161,8 +164,9 @@ await walk(
     await step("phone", (opened) => onPhone(stage, url, opened))
   },
   (home) => {
-    const { page } = api(home, ["space-create", "--title", PADS, "--id", "scratchpad", "--icon", "pencil"]) as { page: string }
+    const { page, manifest } = api(home, ["space-create", "--title", PADS, "--id", "scratchpad", "--icon", "pencil"]) as Record<"page" | "manifest", string>
     writeFileSync(page, PAD)
+    aboveChat(manifest, true)
     api(home, ["space-create", "--title", LIST, "--id", "reading-list"])
   },
 )
