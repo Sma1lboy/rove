@@ -230,8 +230,14 @@ export const answerGateOp = async (
   gateId: string,
   answer: GateAnswer,
 ): Promise<{ delivered: boolean }> => ({
-  delivered: (await client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer, by: "tui" })).delivered,
+  delivered: (
+    await client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer, by: "tui", background: true })
+  ).delivered,
 })
+
+export const resendGateOp = async (client: RoveDaemonClient, gateId: string): Promise<void> => {
+  await client.request("gate.resend", { gateId })
+}
 
 export const skipGateOp = async (client: RoveDaemonClient, gateId: string): Promise<void> => {
   await client.request("gate.skip", { gateIds: [gateId] })

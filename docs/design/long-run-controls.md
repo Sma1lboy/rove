@@ -299,7 +299,7 @@ stateDiagram-v2
   [*] --> open: rove api gate-raise
   open --> answered: owner answers (TUI / bridge / weixin / cli)
   open --> withdrawn: agent or owner withdraws, or task deleted
-  answered --> answered: undelivered → delivered (rides the next send or routine firing into the tab)
+  answered --> answered: undelivered → delivered (retry or next message to the tab)
   answered --> withdrawn: owner closes an undelivered answer, or task deleted
   answered --> [*]
   withdrawn --> [*]
@@ -319,15 +319,17 @@ stateDiagram-v2
   ```
 
   through the same delivery path as `send` (arming a delivery when the task
-  requires reports). No live engine → `handoff: "undelivered"`. There is no
-  queue and no retry timer (see #959): the answer is prepended to the **next**
-  `rove api send` or routine firing into that tab, and nothing else. A prompt
-  typed into the TUI, a TUI revive and `session.deliver` do not carry it, and
-  nothing pastes on session start. Should-run returns `run: true` for a task
-  whose only gate is answered but undelivered, so the next tick carries it.
-  Until then the gate list and the owner's surfaces show "answered, engine not
-  running".
-- **Send again:** rove-web passes `background: true`, so `gate.answer` returns
+  requires reports). An answer or **Send again** can resume an unexpectedly
+  exited engine in its original conversation. If Rove cannot resume that
+  conversation, the answer stays in the Inbox. A closed or archived session
+  stays closed. Skipping and background retries never start an engine.
+  A busy turn, a draft and an open menu leave the answer saved in
+  `gates.json` with `handoff: "undelivered"` and a `wait` reason. The daemon
+  checks again on idle and periodically, including after a daemon restart.
+  A menu can carry its highlighted option in `wait.detail`. Only the user
+  can choose it. The next send or routine for the tab can still carry a
+  pending answer. The paste, retry and carry paths share the gate claim.
+- **Send again:** rove-web and the TUI pass `background: true`, so `gate.answer` returns
   once the answer is saved and the paste runs afterwards. An answer that did not
   land shows above the message box and in the Inbox with **Send again** (RPC
   `gate.resend`). If the daemon stopped during the paste the answer is `unsure`:

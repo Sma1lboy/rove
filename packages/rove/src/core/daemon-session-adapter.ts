@@ -12,6 +12,7 @@ import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/h
 import { hearsFromItsHook } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import { hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import { foregroundEngine } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { highlightedOption } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -290,6 +291,11 @@ export async function deliverPromptToLiveEngineAdapter(
   }
 }
 
+function menuNeeds(err: unknown): { needs?: string } {
+  const needs = (err as { data?: { needs?: unknown } }).data?.needs
+  return typeof needs === "string" && needs ? { needs } : {}
+}
+
 function tabIdFromHostedKey(key: string): string {
   return key.split("::")[1] ?? "tab-1"
 }
@@ -384,19 +390,22 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     readonly scope?: PtyScope
     readonly once?: string
     readonly guarded?: boolean
+    readonly hold?: () => "busy" | "awaiting-permission" | null
   },
   prompt: string,
 ): Promise<
   | { outcome: "delivered"; tabId: string }
   | { outcome: "no-session" | "busy" | "draft" }
-  | { outcome: "awaiting-permission"; error?: string }
+  | { outcome: "awaiting-permission"; error?: string; needs?: string }
   | { outcome: "no-engine"; tabId: string }
 > {
   if (target.once !== undefined) {
     const live = readHeadlessLive(headlessLivePath(target.id, target.tabId))
-    if (live?.ask) return { outcome: "awaiting-permission" }
+    if (live?.ask) return { outcome: "awaiting-permission", needs: live.ask.title }
     if (live?.working) return { outcome: "busy" }
     if (live?.took) {
+      const hold = target.hold?.()
+      if (hold) return { outcome: hold }
       const outcome = await handOver(target.id, target.tabId, { id: target.once, text: prompt, ask: "" })
       if (outcome === "unknown") throw new Error("the session did not say whether it took this message")
       return outcome === "taken" ? { outcome: "delivered", tabId: target.tabId } : { outcome: "awaiting-permission" }
@@ -421,15 +430,22 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     })
     const presence = await enginePresence(session.pid, engineArgv)
     if (presence.kind !== "engine") return { outcome: "no-engine", tabId: target.tabId }
+    const vendor = presence.vendor ?? target.vendor
+    const hold = target.hold?.()
+    if (hold === "busy") return { outcome: hold }
+    if (hold === "awaiting-permission") {
+      const needs = await highlightedOption(host.rpc, key, vendor).catch(() => undefined)
+      return { outcome: hold, needs }
+    }
     const delivered = await deliverToHostedKey(host.rpc, key, prompt, {
-      vendor: presence.vendor ?? target.vendor,
+      vendor,
       engineBin: engineArgv,
-      guarded: target.guarded,
+      guarded: target.guarded && (!target.hold || hasEngineInput(sessionProtocol(vendor))),
     })
     return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId: target.tabId }
   } catch (err) {
     if (refusedAtDraft(err)) return { outcome: "draft" }
-    if (refusedAtMenu(err)) return { outcome: "awaiting-permission", error: (err as Error).message }
+    if (refusedAtMenu(err)) return { outcome: "awaiting-permission", error: (err as Error).message, ...menuNeeds(err) }
     if (engineGone(err)) return { outcome: "no-engine", tabId: target.tabId }
     throw err
   } finally {

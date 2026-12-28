@@ -1,3 +1,7 @@
+import type { GateInboxDetail } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+
+export { gateWaitRetries } from "@sma1lboy/rove-daemon/daemon/contracts/gate-contracts.ts"
+
 export const INBOX_SECTIONS = ["decisions", "exceptions", "review", "later"] as const
 export type InboxSection = (typeof INBOX_SECTIONS)[number]
 
@@ -65,4 +69,21 @@ export function handoffOf(
   const deleted = pr?.deletions ?? 0
   const files = sized || !changes ? 0 : changes.added + changes.deleted
   return summary || added || deleted || files ? { summary, added, deleted, files } : null
+}
+
+export function gateDeliveryText(
+  gate: Pick<GateInboxDetail, "sending" | "wait" | "unsure">,
+  translate: (key: string, params?: Record<string, string>) => string,
+): string {
+  const { wait } = gate
+  const key = gate.sending
+    ? "sending"
+    : gate.unsure
+      ? "unsure"
+      : wait?.reason === "menu" && wait.detail
+        ? "menuAt"
+        : wait?.reason === "failed" && wait.detail
+          ? "failedWhy"
+          : (wait?.reason ?? "owed")
+  return translate(`inbox.delivery.${key}`, { detail: wait?.detail ?? "" })
 }

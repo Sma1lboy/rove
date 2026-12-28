@@ -7,6 +7,8 @@ import { ENGINE } from "./cross/page.ts"
 import { PHONE, WIDE, address, check, home, pick, shoot, until, walk } from "./docs/stand.ts"
 import { api } from "./tour/seed.ts"
 
+process.env.ROVE_STAND_IN_BOX = "1"
+
 const SLOW_MS = 5_000
 const AT_ONCE_MS = 1_500
 
@@ -118,23 +120,29 @@ async function answerStopped(context: BrowserContext, A: string, phone: boolean,
   check(`${at}: with no engine running, the answer says it was not delivered`, said, await line.allTextContents())
   if (!phone) {
     const label = (await row.textContent()) ?? ""
-    check(`${at}: the Inbox does not ask for a decision already made`, label.includes("Answer waiting to send"), label)
+    check(`${at}: the Inbox does not ask for a decision already made`, label.includes("Session closed"), label)
     check(`${at}: the line is above the message box too`, (await owed(page).count()) === 2, await owed(page).count())
   }
-  await page.waitForTimeout(400)
+  check(`${at}: the session stays closed and the next step is shown`, (await line.innerText()).includes("Reopen it"))
+  await page.locator('[data-tp-part="gate-ask"]').filter({ visible: true }).first().waitFor({ state: "hidden" })
+  await line.evaluate(async (el) => {
+    const moving = el.closest("dialog") ?? el.parentElement?.parentElement
+    await Promise.allSettled((moving?.getAnimations({ subtree: true }) ?? [])
+      .filter((a) => a.effect?.getTiming().iterations === 1).map((a) => a.finished))
+  })
   await shoot(page, `${at}-not-delivered`)
   const again = line.getByRole("button", { name: "Send again" })
   const size = await again.boundingBox()
   check(`${at}: Send again can be pressed`, !!size && (!phone || size.height >= 43.5), size)
   await (phone ? again.tap() : again.click())
-  await page.waitForTimeout(1500)
-  check(`${at}: still no engine, so it says so again`, await until(async () => (await line.count()) === 1, 10_000))
+  check(`${at}: Send again responds immediately`, await until(async () => (await line.getAttribute("data-owed-state")) === "sending", 1000))
+  check(`${at}: it explains why the answer still waits`, await until(async () => (await line.allTextContents()).join().includes("You closed this session"), 10_000))
   check(`${at}: and nothing was sent`, (await reached(gate)) === 0)
   api(home, ["gate-withdraw", "--gate", gate])
   check(`${at}: withdrawing the answer takes the line away`, await until(async () => (await owed(page).count()) === 0, 5000))
 }
 
-async function quitEngine(task: string): Promise<void> {
+async function quitEngine(task: string, crash = false): Promise<void> {
   const token = (await readFile(join(home.home, ".rove", "web-token"), "utf8")).trim()
   const ws = new WebSocket(`ws://${new URL(address()).host}/ws`, ["rove.v1", `rove.bearer.${token}`])
   const attached = Promise.withResolvers<void>()
@@ -148,24 +156,41 @@ async function quitEngine(task: string): Promise<void> {
   }
   try {
     await attached.promise
-    ws.send(JSON.stringify({ id: 3, op: "term.input", args: { stream: `${task}::tab-1`, data: "\x03" } }))
-    await Bun.sleep(1000)
+    ws.send(JSON.stringify({ id: 3, op: "term.input", args: { stream: `${task}::tab-1`, data: crash ? "\x1c" : "\x03" } }))
+    const exited = await until(async () => {
+      const tab = (api(home, ["get-task", "--task-id", task]) as { tabs: { alive?: boolean; engineAlive?: boolean }[] }).tabs[0]
+      return tab?.alive === false || tab?.engineAlive === false
+    })
+    check(crash ? "the engine crashed" : "the engine quit", exited)
   } finally {
     ws.close()
   }
 }
 
+const crash = async (context: BrowserContext, task: string) => {
+  const page = await openChat(context, task, true)
+  const gate = raise(task, "Resume this conversation?")
+  await card(page).waitFor()
+  const original = (api(home, ["get-task", "--task-id", task]) as { tabs: { sessionId?: string }[] }).tabs[0]?.sessionId
+  check("the original conversation has history", !!original && (await written()).includes("Check the phone"))
+  await quitEngine(task, true)
+  await card(page).getByRole("button", { name: "It is unlocked, check again", exact: true }).tap()
+  check("a phone answer resumes the exited engine", await until(async () => (await reached(gate)) > 0, 25_000), await owed(page).allTextContents())
+  const accepted = (await written()).split("\n").filter((row) => row.includes(`[ROVE GATE ${gate} answered]`))
+  check("one answer went to the original conversation", accepted.length === 1 && JSON.parse(accepted[0]!).sessionId === original)
+  check("the answer no longer needs retrying", await until(async () => (await owed(page).count()) === 0))
+  await shoot(page, `${ENGINE}-390-resumed`)
+}
+
 const leave = async (_: BrowserContext, A: string) => {
   await quitEngine(A)
-  const tab = () => (api(home, ["get-task", "--task-id", A]) as { tabs: { alive?: boolean; engineAlive?: boolean }[] }).tabs[0]
-  const down = await until(async () => tab()?.alive === false || tab()?.engineAlive === false, 10_000)
-  check("the stand-in engine has quit", down, tab())
 }
 
 await walk(
   [
     ["slow", WIDE, slow(false)],
     ["slow-phone", PHONE, slow(true)],
+    ["crash", PHONE, crash],
     ["leave", WIDE, leave],
     ["stopped", WIDE, stopped(false)],
     ["stopped-phone", PHONE, stopped(true)],

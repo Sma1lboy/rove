@@ -75,6 +75,17 @@ describe("gate rows", () => {
     ])
   })
 
+  test("the answer card sees the send in progress and the highlighted choice when held", () => {
+    const owed = { status: "answered", handoff: "undelivered" } as const
+    const wait = { reason: "menu", detail: "Trust this folder" } as const
+    expect(
+      gateRows([gate({ ...owed, id: "g-1", sending: true }), gate({ ...owed, id: "g-2", wait })], tasks),
+    ).toMatchObject([
+      { id: "g-1", sending: true },
+      { id: "g-2", wait },
+    ])
+  })
+
   test("oldest first, ids ordered numerically; a task the list lost falls back to its id", () => {
     const rows = gateRows(
       [

@@ -10,6 +10,7 @@ import { demoMediaReply } from "./demo-media.ts"
 import { demoDocs } from "./docs.ts"
 import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./files.ts"
 import { demoFollowUps, demoLiveHooks } from "./follow-ups.ts"
+import { demoGates } from "./gates.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -40,7 +41,7 @@ const longDemo = query.has("long") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
 also("tasks.subscribe", "tasks", moreSessions)
 if (query.has("bots")) {
-  const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
+  const extra = bots as unknown as { tasks: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
     ...extra.tasks,
     {
@@ -76,25 +77,9 @@ if (query.has("bots")) {
       pr: { number: 82, lifecycle: "merged", url: "https://github.com/example/payments-api/pull/82" },
     },
   ])
-  also("tasks.subscribe", "gates", extra.gates)
-  also(
-    "tasks.subscribe",
-    "attention",
-    extra.gates.flatMap((gate) =>
-      isObj(gate) && typeof gate.id === "string"
-        ? [
-            {
-              taskId: gate.taskId,
-              tabId: gate.tabId,
-              state: "decision_needed",
-              gateId: gate.id,
-              at: isObj(gate.createdAt) ? { ...gate.createdAt, $as: "ms" } : Date.now(),
-              unread: true,
-            },
-          ]
-        : [],
-    ),
-  )
+  const questions = demoGates(bots.gates, query)
+  also("tasks.subscribe", "gates", questions.gates as unknown as Json[])
+  also("tasks.subscribe", "attention", questions.attention)
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"]))
     ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] }, "T-OPENING": { tabs: [] } }

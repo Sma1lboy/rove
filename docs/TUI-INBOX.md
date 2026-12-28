@@ -12,4 +12,6 @@ Web and TUI show decisions and permission prompts first, then exceptions, then f
 - Press `d` to mark one item handled. `D` handles active items together. Both leave decision gates and pending answer deliveries intact. Answer a gate in its dialog, skip it there with the last row, or explicitly withdraw it with `rove api gate-withdraw`. A skipped question counts as no option picked, and a permission prompt cannot be skipped.
 - **PROPOSED:** Press `s` to move an item to Later or return it to its group. Later stays visible across restarts, outside the rail count, `F7` cycle and bulk handling. Gates stay in Decisions.
 
+An answer that is still waiting shows why on its Inbox row. If the session is busy, the answer follows the turn. Send or clear a draft, or make your own choice in the terminal menu, and the answer follows automatically. For a failed delivery, Enter opens **Open session** and **Send again**. A session you closed or archived stays closed until you reopen it.
+
 The daemon stores read and Later status in `attention-inbox.json` and the gate read flag in `gates.json`. Web and TUI send `attention.update` with the episode key or gate ID and original timestamp. A stale action cannot handle a newer episode on that tab. Reports and routine failures have separate keys. Reading a missing report leaves the delivery blocked.

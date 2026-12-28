@@ -60,8 +60,10 @@ export function gatesHarness(dirs: string[]) {
 
     const delivered: Delivery[] = []
     const engine = opts.engine ?? "live"
-    const deliver = async (target: { tabId?: string }, text: string) => {
+    const deliver = async (target: { tabId?: string; hold?: () => string | null }, text: string) => {
       if (engine === "none") return { outcome: "no-session" as const }
+      const held = target.hold?.()
+      if (held) return { outcome: held, needs: "Approve changes" }
       delivered.push({ ...(target.tabId ? { tabId: target.tabId } : {}), text })
       return { outcome: "delivered" as const, tabId: target.tabId ?? "tab-1" }
     }
@@ -72,11 +74,14 @@ export function gatesHarness(dirs: string[]) {
     })
     const ctx: DaemonHandlerContext = {
       ...base.ctx,
+      bus,
+      activity: Object.assign(base.ctx.activity, { stateOf: () => undefined }),
       inbox,
       gates,
       deliveries,
       runtime: {
         ...base.ctx.runtime,
+        reopenTab: async () => "failed",
         deliverPromptToLiveEngineTabDetailed: deliver,
         deliverPromptToLiveEngineDetailed: (_task: unknown, text: string) => deliver({}, text),
       } as unknown as DaemonHandlerContext["runtime"],

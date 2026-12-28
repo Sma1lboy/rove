@@ -7,7 +7,7 @@ import type {
   TaskEngineState,
   WorktreeChangesMap,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { type Handoff, handoffOf, itemStateKey } from "@sma1lboy/rove-client/lib/inbox.ts"
+import { type Handoff, gateDeliveryText, handoffOf, itemStateKey } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { approxCharCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
@@ -355,21 +355,34 @@ export function AttentionInboxPane(props: {
             const resumeNote = quotaResumeNote(item.state, task, t) ?? reportMissingNote(item)
             const contextLine = resumeNote ? `${title} · ${resumeNote}` : title
             const project = task ? sidebarProjectLabel(task.repo, repos) : ""
+            const identity = tab.label ? `${project} › ${tab.label}` : project || title
             return (
               <InboxCard
                 key={row.id}
                 identity={
                   routine
                     ? `${t("automations.title")} › ${routine.name}`
-                    : tab.label
-                      ? `${project} › ${tab.label}`
-                      : project || title
+                    : gate?.undelivered
+                      ? `${identity} · ${gate.question}`
+                      : identity
                 }
-                subtitle={routine ? (routine.error ?? routine.status) : gate ? gate.question : contextLine}
+                subtitle={
+                  routine
+                    ? (routine.error ?? routine.status)
+                    : gate?.undelivered && !gate.sending
+                      ? gateDeliveryText(gate, (key, params) => t(`workspace.${key}`, params))
+                      : gate
+                        ? gate.question
+                        : contextLine
+                }
                 handoff={routine || gate ? null : handoff(task)}
                 badge={{
                   glyph: gate?.undelivered ? glyphs.done : itemGlyph(item.state, glyphs),
-                  label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state, item.detail)),
+                  label: gate?.undelivered
+                    ? gate.sending
+                      ? t("workspace.inbox.delivery.sending")
+                      : t(GATE_ANSWERED_STATE_KEY)
+                    : t(itemStateKey(item.state, item.detail)),
                   color: itemColor(item.state, theme),
                 }}
                 age={`${item.unread ? "• " : ""}${relativeAge(item.at, now)}`}

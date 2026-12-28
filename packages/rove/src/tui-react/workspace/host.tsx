@@ -126,6 +126,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     selectTask,
     openAutomations: () => pages.openPage("automations"),
     focusWorkspace: () => focus.setFocused("workspace"),
+    notifyInfo,
     notifyError,
   })
 

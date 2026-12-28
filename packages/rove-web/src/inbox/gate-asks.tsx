@@ -39,7 +39,7 @@ import {
 import { halfRowCut } from "../ui/chat/half-row.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { skipGates, useUnskipped } from "./gates/gate-skip.ts"
-import { answerGate } from "./inbox-peek.ts"
+import { SHOW_PICK_MS, answerGate } from "./inbox-peek.ts"
 import { OwedAnswer, pickedText } from "./owed-answer.tsx"
 
 type GateAnswer = { readonly option: string } | { readonly text: string }
@@ -52,8 +52,6 @@ function shownLook(gate: GateRow | undefined): BotLook | undefined {
   }
 }
 type Answered = GateAnswer & { readonly gate: GateRow }
-
-const SHOW_PICK_MS = 300
 
 const raised = (a: GateRow, b: GateRow): number =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, undefined, { numeric: true })

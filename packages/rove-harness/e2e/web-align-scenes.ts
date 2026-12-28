@@ -32,6 +32,7 @@ const ALL: readonly Scene[] = [
   { name: "archive", steps: ["payments-api", "Archived 1"] },
   { name: "archive-active", steps: ["payments-api", "Select"] },
   { name: "archived-session", steps: ["payments-api", "Archived 1", "Spike a ledger rewrite"] },
+  { name: "answer-menu", steps: ["Alfred"], query: "&answer=menu", shows: "Trust this folder" },
   { name: "bot-chat", steps: ["Alfred"] },
   { name: "bot-updating", steps: ["Yuzu"], query: "&updating", shows: "Updating bot…" },
   { name: "bot-message-menu", steps: ["Alfred", "menu:Confirm item 1."] },

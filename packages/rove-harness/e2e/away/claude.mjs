@@ -85,6 +85,7 @@ function tty() {
           line = ""
           process.stdout.write(prompt)
         } else if (ch === "\x03") process.exit(0)
+        else if (ch === "\x1c") process.exit(42)
         else if (ch === "\x7f") line = line.slice(0, -1)
         else if (ch >= " ") {
           line += ch
