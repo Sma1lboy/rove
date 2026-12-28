@@ -10,8 +10,10 @@ import { resized } from "../css/restyle.ts"
 import { subst } from "../css/variables.ts"
 import { hooks } from "../dom/hooks.ts"
 import { onHostEvent } from "../host/events.ts"
-import { type Spec, animations, settles } from "./animation-parse.ts"
+import { type Spec, animations, changes, settles } from "./animation-parse.ts"
 import { Anim, type Frame, framesOf, timing } from "./animation-waapi.ts"
+
+const MOVES = "translate scale rotate transform width height left top right bottom inset-inline-start".split(" ")
 
 type Tracks = Record<string, [number, number][]>
 
@@ -264,9 +266,15 @@ export function install() {
     if (wait === undefined) waits.set(C, (wait = hasTransition(C) ? settles(transitionsOf(C)) : 0))
     return wait
   }
-  const remeasure = (C: Comp) => {
-    const wait = waitOf(C)
-    if (!wait) return
+  const moved = changes()
+  const shape = (C: Comp) =>
+    MOVES.map((p) => {
+      const x = get(C, p)
+      return x === undefined ? "" : subst(x, C)
+    }).join("|")
+  const remeasure = (el: any) => {
+    const wait = waitOf(el.C)
+    if (!wait || !moved(el, shape(el.C))) return
     movingUntil = Math.max(movingUntil, performance.now() + wait + 200)
     forget ??= setInterval(() => {
       geo.clear()
@@ -277,7 +285,7 @@ export function install() {
   }
   S.anim = (el: any) => {
     if (el.pseudo) return
-    if (el.C && !G.__reduceMotion) remeasure(el.C)
+    if (el.C && !G.__reduceMotion) remeasure(el)
     if (running.has(el) || sent.has(el) || scripted.has(el) || (el.C && get(el.C, "animation") !== undefined))
       asked.add(el)
   }

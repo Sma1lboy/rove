@@ -30,12 +30,18 @@ export function settles([properties, durations, , delays]: readonly string[] = [
   const moves = /^(all|transform|translate|scale|rotate|width|height|left|top|right|bottom|inset-inline-start)$/
   const d = durations?.split(", ") ?? [],
     wait = delays?.split(", ") ?? []
-  return Math.max(
-    0,
-    ...(properties?.split(", ") ?? []).map((p, i) =>
-      moves.test(p) && ms(d[i]!) > 0 ? ms(d[i]!) + Math.max(ms(wait[i]!), 0) : 0,
-    ),
-  )
+  const names = properties?.split(", ") ?? []
+  if (!names.some((p, i) => moves.test(p) && ms(d[i]!) > 0)) return 0
+  return Math.max(...names.map((_, i) => ms(d[i]!) + Math.max(ms(wait[i]!), 0)))
+}
+
+export function changes() {
+  const seen = new WeakMap<object, string>()
+  return (key: object, value: string) => {
+    const was = seen.get(key)
+    seen.set(key, value)
+    return was !== undefined && was !== value
+  }
 }
 
 export function animations(shorthand: string, longhand: Partial<Record<keyof Spec, string>> = {}): Spec[] {
