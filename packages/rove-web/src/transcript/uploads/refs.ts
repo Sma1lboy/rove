@@ -12,7 +12,7 @@ const STORED =
 
 export const isStored = (path: string): boolean => STORED.test(path)
 
-const storedFile = (path: string, kind?: string): StoredFile => ({
+export const storedFile = (path: string, kind?: string): StoredFile => ({
   path,
   name: (path.split(/[\\/]/).pop() ?? path).replace(/^attach-\d{8}-[^-.]+-/, ""),
   kind: kind ?? (/\.(?:png|jpe?g|gif|webp)$/i.test(path) ? "image" : /\.pdf$/i.test(path) ? "pdf" : "file"),

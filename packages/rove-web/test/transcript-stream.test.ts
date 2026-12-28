@@ -5,7 +5,6 @@ import {
   addPage,
   foldToolRuns,
   isTranscriptUpdateEvent,
-  splitImageRefs,
   toolSummary,
 } from "../src/transcript/transcript-data.ts"
 import { type TranscriptState, applyTranscriptUpdate, subscribeTranscript } from "../src/transcript/transcript-load.ts"
@@ -151,19 +150,6 @@ test("a call folded into an earlier message keeps the time it was made, so its d
   const page = [call("a", "2026-12-01T00:00:00Z"), call("b", "2026-12-01T00:00:28Z")]
   const [row] = foldToolRuns(addPage(EMPTY, page, 0).entries)
   expect(row?.tools.map((tool) => tool.at)).toEqual(["2026-12-01T00:00:00Z", "2026-12-01T00:00:28Z"])
-})
-
-test("a message's `images[N]: /path` lines come out of its words as image paths", () => {
-  expect(splitImageRefs("look\n\nimages[0]: /h/.rove/attachments/a.png\nimages[1]: /h/b c.jpg")).toEqual({
-    text: "look",
-    images: ["/h/.rove/attachments/a.png", "/h/b c.jpg"],
-    files: [],
-  })
-  expect(splitImageRefs("images[0] is the first one")).toEqual({
-    text: "images[0] is the first one",
-    images: [],
-    files: [],
-  })
 })
 
 test("an image block is the message's picture, also when the message says nothing else", () => {

@@ -31,10 +31,11 @@ import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups
 import { midTurn, sendNow } from "./queue/send-now.ts"
 import { RefText } from "./refs/ref-text.tsx"
 import { refsAsText } from "./refs/session-refs.ts"
-import { type Entry, attachedName, splitImageRefs } from "./transcript-data.ts"
+import type { Entry } from "./transcript-data.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { FileThumbs } from "./transcript-via.tsx"
+import { quoteOf, splitRefs } from "./uploads/refs.ts"
 
 export {
   type SendReply,
@@ -51,13 +52,15 @@ export {
 
 const STUCK_MS = 4000
 
-const withFileNames = (said: ReturnType<typeof splitImageRefs>) => ({
-  ...said,
-  text: [said.text, said.files.map(attachedName).join(", ")].filter(Boolean).join("\n"),
-})
+export function attached(text: string): { text: string; images: string[]; files: string[] } {
+  const said = splitRefs({ text })
+  const paths = (image: boolean) =>
+    said.files.filter((file) => (file.kind === "image") === image).map((file) => file.path)
+  return { text: said.text, images: paths(true), files: paths(false) }
+}
 
 function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) {
-  const said = splitImageRefs(text)
+  const said = attached(text)
   return (
     <>
       {said.text !== "" && <MarkdownView source={said.text} />}
@@ -271,7 +274,7 @@ export function OutboxWaiting({
   const sharedRows: WaitingRow[] = (shared ?? [])
     .filter((item) => !sendingIds.has(item.id))
     .map((item) => {
-      const said = withFileNames(splitImageRefs(item.text))
+      const said = { text: quoteOf(item), images: attached(item.text).images }
       return {
         id: item.id,
         text: refsAsText(said.text),
@@ -293,7 +296,7 @@ export function OutboxWaiting({
         (shared === undefined || (!sharedIds.has(followUpKey(item) ?? "") && !takenIds.has(followUpKey(item) ?? ""))),
     )
     .map((item) => {
-      const said = withFileNames(splitImageRefs(item.text))
+      const said = { text: quoteOf({ text: item.text }), images: attached(item.text).images }
       return {
         id: String(item.id),
         text: refsAsText(said.text),
