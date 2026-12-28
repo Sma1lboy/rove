@@ -15,6 +15,9 @@ struct PageOpen: Equatable {
 /// soft keyboard (`viewport.ts`) and its own back swipe; this view only keeps WebKit's browser habits out of the way.
 struct WebShellView: UIViewRepresentable {
     var computer: ShellComputer
+    /// Every paired computer, for a link that names one, and what brings that one on screen.
+    var computers: [ShellComputer] = []
+    var onUse: (ShellComputer) -> Void = { _ in }
     /// Bumped to reload the page (retry after a failed load).
     var reloadToken: Int
     var onFail: (String?) -> Void
@@ -74,6 +77,10 @@ struct WebShellView: UIViewRepresentable {
         // The computer's localhost ports in the Browser panel, when the page came through the relay.
         config.userContentController.addUserScript(PageScript.relayPorts.script(.atDocumentEnd))
         config.userContentController.add(context.coordinator.ports, name: "port")
+        // Recordings that play while they load, when the page came through the relay.
+        config.setURLSchemeHandler(context.coordinator.media, forURLScheme: MediaFeed.scheme)
+        config.userContentController.addUserScript(PageScript.media.script(.atDocumentEnd))
+        config.userContentController.add(context.coordinator.media, name: "media")
         config.userContentController.add(context.coordinator, name: "clipboard")
         // The widgets this computer's mods draw (rove-web `widget-feed.ts`). The page shows its Widgets settings only
         // where this channel exists, so the demo, which has no computer to keep them current, goes without.
@@ -131,8 +138,11 @@ struct WebShellView: UIViewRepresentable {
         /// The page on screen belongs to `parent.computer`: false from a switch until the new page replaces the old,
         /// which may still be talking.
         private var committed = false
+        /// The query of a tapped space's address, for the load it causes.
+        private var landing: String?
         let abilities = PageAbilities()
         let ports = PortFrames()
+        let media = MediaFeed()
         let pdfs = PdfFrames()
         let picture = HeldPicture()
 
@@ -144,7 +154,8 @@ struct WebShellView: UIViewRepresentable {
             dropPageState()
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
-            let url = parent.computer.url
+            let url = parent.computer.url.with(query: landing)
+            landing = nil
             // A relay link opens the loader built into the app, at the relay's own address (same storage and
             // permissions as before); the relay then only carries the tunnel. A retry's reload fetches the relay's.
             if RelayShell.opens(url), let html = RelayShell.html {
@@ -246,6 +257,10 @@ struct WebShellView: UIViewRepresentable {
                 OutsideLink.open(url, from: web)
                 return decisionHandler(.cancel)
             }
+            if mainFrame, action.navigationType == .linkActivated, HomeLink(url) != nil {
+                follow(action.request, from: web)
+                return decisionHandler(.cancel)
+            }
             decisionHandler(.allow)
         }
 
@@ -326,7 +341,21 @@ struct WebShellView: UIViewRepresentable {
                 if !pdfs.read(url, from: web) { web.startDownload(using: request) { $0.delegate = self } }
             } else if isPort(url) {
                 ports.present(url, from: web)
-            } else if sameOrigin(url) { web.load(request) } else { OutsideLink.open(url, from: web) }
+            } else if sameOrigin(url) { visit(url, request, from: web) } else { OutsideLink.open(url, from: web) }
+        }
+
+        /// A link to Rove itself. Someone's shared session or space comes with its own credential, which this page
+        /// would drop or sign in with: it opens over the app, in Safari's own storage. A space's address opens here,
+        /// on the computer it names.
+        private func visit(_ url: URL, _ request: URLRequest, from web: WKWebView) {
+            switch HomeLink(url) {
+            case .shared: OutsideLink.open(url, from: web)
+            case .space(let on):
+                guard let owner = parent.computers.first(where: { $0.linkId == on }) else { web.load(request); return }
+                landing = url.query(percentEncoded: true)
+                if owner.url == parent.computer.url { load(web) } else { parent.onUse(owner) }
+            case nil: web.load(request)
+            }
         }
 
         /// Hold-to-talk: the page's own origin gets the mic; iOS still asks the user once (NSMicrophoneUsageDescription).
@@ -456,6 +485,12 @@ extension WebShellView {
 enum RelayShell {
     static let html: String? = Bundle.main.url(forResource: "relay-shell", withExtension: "html", subdirectory: "DemoWeb")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        .map(playing)
+
+    /// The page's own policy lets a player load only what the page holds; in the app it may also ask `MediaFeed`.
+    static func playing(_ html: String) -> String {
+        html.replacingOccurrences(of: "media-src ", with: "media-src \(MediaFeed.scheme): ")
+    }
 
     /// A relay pairing: `#code=…` in the fragment (`ShellLink`).
     static func opens(_ url: URL) -> Bool {
