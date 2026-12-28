@@ -43,6 +43,18 @@ describe("lastRoutineFailure", () => {
     expect(lastRoutineFailure(runs.slice(2), failed)).toEqual({ at: runs[2]?.at, reason: "target engine exited" })
   })
 
+  it("a run that reported back, or a script that passed, ends an older failure", () => {
+    const failed = run(1, { status: "script_failed", error: "script exited 1" })
+    const reported = deliveries({
+      "d-2": {
+        report: { outcome: "done", summary: "3 packages behind", evidence: [], at: "2026-11-01T02:09:00.000Z" },
+      },
+    })
+    expect(lastRoutineFailure([run(2, { deliveryId: "d-2" }), failed], reported)).toBeUndefined()
+    expect(lastRoutineFailure([run(2, { status: "ran" }), failed], deliveries({}))).toBeUndefined()
+    expect(lastRoutineFailure([run(2, { deliveryId: "d-9" }), failed], deliveries({}))?.reason).toBe("script exited 1")
+  })
+
   it("a firing held on an unreported tick is one", () => {
     const held = run(1, {
       status: "skipped_blocked",

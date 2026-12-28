@@ -109,7 +109,6 @@ export function Card(props: {
   column: IssueBoardColumn["key"]
   selected: boolean
   badge: { label: string; tone: string } | null
-  onSelect: () => void
   onOpen: () => void
   onMenu: (x: number, y: number) => void
 }) {
@@ -120,7 +119,7 @@ export function Card(props: {
     <div
       data-issue={issue.id}
       className={kbCardClass({ selected: props.selected, attention: props.badge?.tone === "text-error" })}
-      onClick={() => (props.selected ? props.onOpen() : props.onSelect())}
+      onClick={props.onOpen}
       onContextMenu={(e) => {
         e.preventDefault()
         props.onMenu(e.clientX, e.clientY)

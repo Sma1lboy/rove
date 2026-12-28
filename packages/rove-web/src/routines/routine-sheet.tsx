@@ -18,10 +18,11 @@ import { LookDots } from "../ui/status/status-dots.tsx"
 import { Delivers, type RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
-import { responseText, runErrorText } from "./routine-run-text.ts"
+import { runErrorText } from "./routine-run-text.ts"
 import { nextRunText } from "./routine-schedule.tsx"
 import { WebhookAddress } from "./routine-webhook.tsx"
 import { routineLook } from "./routines-data.ts"
+import { RunResponse } from "./run-response.tsx"
 
 const SHOWN = 20
 const CARD_TEXT = "m-0 px-4 py-2 text-body whitespace-pre-wrap wrap-anywhere text-ink"
@@ -168,9 +169,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 responded.map((run) => (
                   <div key={run.id} className={`flex flex-col gap-1 px-4 py-2 ${staleClass(props.runsStale === true)}`}>
                     <span className="font-sans text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
-                    <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
-                      {responseText(run.response?.text ?? "")}
-                    </p>
+                    <RunResponse run={run} className="m-0 font-sans text-body wrap-anywhere text-ink" />
                   </div>
                 ))
               )}

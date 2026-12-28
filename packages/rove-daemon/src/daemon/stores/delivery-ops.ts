@@ -67,6 +67,7 @@ export function lastRoutineFailure(
     if (delivery?.report?.outcome === "failed") return { at: delivery.report.at, reason: delivery.report.summary }
     const missing = delivery?.missing
     if (missing && missing.cause !== "rate-limited") return { at: missing.at, reason: missingText(missing) }
+    if (run.status === "ran" || delivery?.report) return undefined
   }
   return undefined
 }
