@@ -33,6 +33,11 @@ export const inlineish = (x: any): boolean => !outOf(x) && (isText(x) || disp(x)
 
 export const blank = (x: any) => isText(x) && !x.str.trim()
 
+export const hiddenBy = (x: any): any => {
+  for (let p = x; p; p = p.parentElement) if (p.C?.display === "none") return p
+  return null
+}
+
 export function hoist(x: El): boolean {
   const fixed = get(x.C!, "position") === "fixed"
   let p: any = x.parentElement

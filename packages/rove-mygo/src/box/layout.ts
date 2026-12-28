@@ -1,15 +1,14 @@
 import { hooks } from "../dom/hooks.ts"
 import { later, prepare } from "./flush.ts"
 import { ZERO, ask, geo } from "./geometry.ts"
+import { hiddenBy } from "./tree.ts"
 import { S } from "./state.ts"
 
 hooks.geo = (el: any) => {
   prepare()
+  if (hiddenBy(el)) return ZERO
   let x = el
-  while (x && !x.bx) {
-    if (x.C?.display === "none") return ZERO
-    x = x.parentElement
-  }
+  while (x && !x.bx) x = x.parentElement
   if (!x || !el.isConnected) return ZERO
   if (S.ops.length !== S.okAt) geo.clear()
   let g = geo.get(x.bx.id)

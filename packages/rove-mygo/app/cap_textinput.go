@@ -70,7 +70,7 @@ func (n *node) textKey(k ui.TextKey) bool {
 		tell = sendWait
 	}
 	tell(map[string]any{"t": "key", "i": n.id, "k": name, "m": mods(k.Mods)})
-	return k.Key == ui.KeyEnter || k.Key == ui.KeyEscape
+	return k.Key == ui.KeyEnter || k.Key == ui.KeyEscape || k.Key == ui.KeyTab
 }
 
 func (n *node) tellText(t string, a, z int, composing bool) {

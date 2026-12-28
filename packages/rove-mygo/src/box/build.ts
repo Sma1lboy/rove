@@ -12,7 +12,7 @@ import { styleFor } from "./style.ts"
 import { svg } from "./svg.ts"
 import { normal } from "./text-style.ts"
 import { ellipsis, runs } from "./text.ts"
-import { REPLACED, atomic, blank, hoist, inlineish, isText, kidsOf, outOf } from "./tree.ts"
+import { REPLACED, atomic, blank, hiddenBy, hoist, inlineish, isText, kidsOf, outOf } from "./tree.ts"
 
 const g0 = (C: Comp, p: string) => get(C, p) ?? ""
 
@@ -145,7 +145,11 @@ function build0(el: any, pd: string): number {
   const inner = tag === "table" ? "table" : C.display,
     flexy = /flex|grid|table$/.test(inner),
     floats = [...(el.float ?? [])] as El[]
-  for (const f of floats) if (!f.isConnected || f.C?.display === "none" || f.floats !== el) el.float.delete(f)
+  for (const f of floats as any[])
+    if (!f.isConnected || f.floats !== el || hiddenBy(f)) {
+      el.float.delete(f)
+      if (f.floats === el) f.floats = undefined
+    }
   const live = floats.filter((f) => el.float.has(f) && !flow.includes(f))
   const solid = flow.filter(
     (x, i) =>

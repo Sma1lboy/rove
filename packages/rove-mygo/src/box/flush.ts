@@ -10,7 +10,7 @@ import { build } from "./build.ts"
 import { ask, geo } from "./geometry.ts"
 import { drop } from "./ops.ts"
 import { S, dirty, needs, selfs, sizes, times } from "./state.ts"
-import { hoist, outOf } from "./tree.ts"
+import { hiddenBy, hoist, outOf } from "./tree.ts"
 const G = globalThis as any
 
 onRestyled((el, was) => {
@@ -86,14 +86,10 @@ export function prepare() {
         S.ops.push(["root", e.bx!.id])
         continue
       }
-      let up = e.parentElement,
-        hid = false
-      for (let p = e; p; p = p.parentElement)
-        if (p.C?.display === "none") {
-          hid = true
-          break
-        }
-      if (hid) {
+      let up = e.parentElement
+      if (hiddenBy(e)) {
+        for (let p = up; p; p = p.parentElement)
+          if (p.float?.size && [...p.float].some((f: any) => e.contains(f))) dirty.add(p)
         if (e.bx)
           for (; up; up = up.parentElement)
             if (up.bx) {
@@ -108,7 +104,7 @@ export function prepare() {
           /^(contents|table-row.*)$/.test(e.C.display) || (/^inline$/.test(e.C.display) && !e.bx)
             ? 0
             : build(e, outOf(e) ? "float" : (e.pd ?? up?.C?.display ?? "root"))
-      if (now !== id || !now) {
+      if (now !== id || !now || (outOf(e) && !e.floats)) {
         const q = outOf(e) ? (hoist(e), e.floats) : up
         let p = q
         while (p.parentElement && !p.bx) p = p.parentElement

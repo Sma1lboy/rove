@@ -37,6 +37,7 @@ type node struct {
 	layer         layer
 	ras           *raster
 	raw           map[string]any
+	marks         []string
 	up            int
 	at            ui.Rect
 	fades         int

@@ -55,10 +55,16 @@ func mount(id int) {
 		return
 	}
 	style := s.Dynamic(func() s.Attr {
+		st := n.style.Get()
 		if v := n.op.Get(); v >= 0 {
-			return s.Of(n.style.Get(), s.Opacity(v))
+			st = s.Of(st, s.Opacity(v))
 		}
-		return n.style.Get()
+		for _, mark := range n.marks {
+			if v, ok := n.raw[mark].(map[string]any); ok {
+				st = s.Of(st, attr(v))
+			}
+		}
+		return st
 	})
 	base, flags, _ := strings.Cut(n.kind, ":")
 	nodeKinds[base].mount(n, flags, style)

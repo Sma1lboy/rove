@@ -18,6 +18,11 @@ const QUOTE = `(() => {
   const r = el?.getBoundingClientRect()
   return el?.dataset.open === "true" ? [r.left + r.width / 2, r.top + r.height / 2] : null
 })()`
+const FOCUSED = `(() => {
+  const el = document.activeElement
+  const name = el.getAttribute("aria-label") || el.placeholder || el.textContent || ""
+  return el.localName + " " + name.trim().replace(/\\d+/g, "").slice(0, 20)
+})()`
 const GAPS = [0, 0, 20, 50, 100, 200]
 
 interface Side {
@@ -204,6 +209,22 @@ async function walk(side: Side, tag: string, backend: Backend) {
     box: await side.ev(VALUE),
   }
   await open(old)
+  await box()
+  const stops: string[] = []
+  for (let i = 0; i < 14; i++) {
+    const step = async () => {
+      await side.press(i < 10 ? "Tab" : "Shift+Tab")
+      await sleep(40)
+      return side.ev(FOCUSED)
+    }
+    const stop = await step()
+    stops.push(stop.startsWith("body") ? await step() : stop)
+  }
+  seen["Tab and Shift+Tab"] = stops.join(", ")
+  seen["the name shown for a focused button is gone once the focus moved on"] = await side.ev(
+    `document.getElementById("rove-tip")?.getClientRects().length ?? 0`,
+  )
+
   const [left, top, height, listLeft, listTop] = (await side.ev(LAST_REPLY)) as [number, number, number, number, number]
   const picked = "getSelection().toString()"
   await side.drag([left + 40, top + height / 2], [left + 560, top + height / 2])

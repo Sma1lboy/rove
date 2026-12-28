@@ -11,7 +11,8 @@ export function tabStops(root: any): any[] {
   const stops: any[] = []
   const walk = (parent: any) => {
     for (let c = parent.firstElementChild; c; c = c.nextElementSibling) {
-      if (tabIndexOf(c) >= 0 && canFocus(c)) stops.push(c)
+      if (c.C?.display === "none" || c.at.has("inert")) continue
+      if (tabIndexOf(c) >= 0 && canFocus(c) && c.C?.inh.v.visibility !== "hidden") stops.push(c)
       walk(c)
     }
   }

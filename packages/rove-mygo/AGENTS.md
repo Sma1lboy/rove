@@ -39,7 +39,7 @@ What a file can use:
 | Animation | `capabilities/animation.ts`, `cap_animation.go` | see "Motion" below. Repeated opacity loops run as system layers. `el.animate()` calls `hooks.animate`, which finishes at once |
 | Attachments, drag and drop | `capabilities/attachments.ts`, `cap_attachments.go` | empty; both are registered |
 | Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | dragging, double clicks, the highlight, Copy and the quote button work. See "Text selection" below |
-| Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | `tabStops(root)` gives the order, `setFocus(el)` moves the focus and tells Go. No key uses them yet |
+| Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | Tab and Shift+Tab move the focus in the page's order. The page decides where it is; Go draws `:focus`, `:focus-visible` and `:focus-within` on the node it is told (`markFocus`). `peer` and `group` focus styles are not drawn |
 
 ## Motion
 
