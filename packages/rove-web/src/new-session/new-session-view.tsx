@@ -351,9 +351,11 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                   if (add) return setRepos((now) => toggleRepo(now, path, REPO_CAP - toClones.length))
                   setToClones([])
                   setRepos([path])
+                  setRepoQuery("")
                   return close()
                 }
                 setRemotePick({ ref: path, clone: false })
+                setRepoQuery("")
                 close()
               }}
               onClone={(source, add, close) => {
