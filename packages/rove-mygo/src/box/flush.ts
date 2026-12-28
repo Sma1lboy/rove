@@ -205,6 +205,7 @@ export function flush() {
     }
     if (dirty.size) prepare()
   }
+  S.beforeSend?.()
   if (S.ops.length) {
     if (G.__whyOn) note()
     const t = performance.now()

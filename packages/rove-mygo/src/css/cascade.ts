@@ -5,13 +5,18 @@ import { byRank, props, rules } from "./sheet.ts"
 import { stats } from "./stats.ts"
 import { subst } from "./variables.ts"
 
+function put(m: Map<string, string>, p: string, v: string) {
+  if (p === "transition" || p === "animation") for (const k of m.keys()) if (k.startsWith(`${p}-`)) m.delete(k)
+  m.set(p, v)
+}
+
 export function cascade(ranks: string, inline?: Map<string, string>): Map<string, string> {
   const m = new Map<string, string>()
   let imp: Map<string, string> | undefined
   for (const r of ranks.split(" "))
-    if (r) for (const [p, v, i] of rules[byRank[+r]!.rule]!) i ? (imp ??= new Map()).set(p, v) : m.set(p, v)
-  if (inline) for (const [p, v] of inline) if (p !== "opacity") for (const [a, b] of expandInline(p, v)) m.set(a, b)
-  if (imp) for (const [p, v] of imp) m.set(p, v)
+    if (r) for (const [p, v, i] of rules[byRank[+r]!.rule]!) put(i ? (imp ??= new Map()) : m, p, v)
+  if (inline) for (const [p, v] of inline) if (p !== "opacity") for (const [a, b] of expandInline(p, v)) put(m, a, b)
+  if (imp) for (const [p, v] of imp) put(m, p, v)
   return m
 }
 

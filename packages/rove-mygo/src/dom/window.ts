@@ -43,6 +43,33 @@ Object.assign(G, {
   HTMLFieldSetElement: class {},
   KeyframeEffect: class {},
 })
+G.NodeFilter = { SHOW_ALL: 0xffffffff, SHOW_ELEMENT: 1, SHOW_TEXT: 4 }
+G.DOMRect = class {
+  constructor(
+    public x = 0,
+    public y = 0,
+    public width = 0,
+    public height = 0,
+  ) {}
+  get left() {
+    return this.x
+  }
+  get top() {
+    return this.y
+  }
+  get right() {
+    return this.x + this.width
+  }
+  get bottom() {
+    return this.y + this.height
+  }
+  toJSON() {
+    return { x: this.x, y: this.y, width: this.width, height: this.height }
+  }
+}
+G.Animation = class extends Target {}
+G.CSSAnimation = class extends G.Animation {}
+G.CSSTransition = class extends G.Animation {}
 
 for (const [n, t] of [
   ["HTMLAnchorElement", "a"],

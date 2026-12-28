@@ -35,10 +35,18 @@ What a file can use:
 
 | Ability | Files | What is there |
 |---|---|---|
-| Animation | `capabilities/animation.ts`, `cap_animation.go` | repeated opacity loops run as system layers. `el.animate()` calls `hooks.animate`, which finishes at once. `REDUCE` in `css/media.ts` tells the page to move less |
+| Animation | `capabilities/animation.ts`, `cap_animation.go` | see "Motion" below. Repeated opacity loops run as system layers. `el.animate()` calls `hooks.animate`, which finishes at once |
 | Attachments, drag and drop | `capabilities/attachments.ts`, `cap_attachments.go` | empty; both are registered |
 | Selecting and quoting text | `capabilities/selection.ts`, `cap_selection.go` | `dom/selection.ts` has `Range` and `Selection`. A change calls `hooks.selection`; `hooks.rangeRects` must answer where a range is drawn. Nothing selects by mouse yet |
 | Tab and the focus ring | `capabilities/focus.ts`, `cap_focus.go` | `tabStops(root)` gives the order, `setFocus(el)` moves the focus and tells Go. No key uses them yet |
+
+## Motion
+
+- An element with a transition has `tn` in its node's style: `[properties, durations, easings, delays]`, four comma-separated lists of the same length, times in `ms`. A transition of nothing but variables is left out, because rove-web puts one on every element for its scrollbars.
+- The style table keeps `@keyframes` as `keyframes[name]`, pairs of `[at, values]` with `at` from 0 to 1.
+- `S.anim(el)` runs when an element is about to be restyled and `S.beforeSend()` before a batch is sent. Both run on every restyle or flush, so return at once when there is nothing to animate.
+- `el.animate()` and `el.getAnimations()` ask `hooks.animate` and `hooks.getAnimations`.
+- Styles follow the system's "reduce motion" setting (`__reduceMotion`). The page's own `matchMedia` still reports "reduce" until its motion is measured. `ROVE_MYGO_MOTION=less|full` replaces the system setting and `ROVE_MYGO_PAGE_MOTION=1` lets the page move. Checks run with `less`.
 
 Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `app/boxes.go`, `app/nodes.go` and `app/registry.go`. When an ability cannot be done without changing one, say so and leave the change to the session that owns them.
 
@@ -46,7 +54,7 @@ Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `ap
 
 `bun run check` builds, compares nine pages with Chromium element by element, types and pastes right after clicking another chat, uses the terminal, streams a reply, drops the connection, and starts the packed app in Chinese and English. It fails after 5 minutes. Each run has its own directory under `/private/tmp/rmg-*`, its own server and its own ports, so several can run at once; it ends every process it started, and a later run clears what a killed one left.
 
-`check/pages.json` holds how many elements of each page are known to have another size than in Chromium. Lower a number when you fix one. Do not raise it to pass.
+`check/pages.json` holds, for each page, how many elements are known to have another size than in Chromium and how many are known to be missing. Lower a number when you fix one. Do not raise it to pass. An inline element without a box of its own counts as missing.
 
 ## Latency
 

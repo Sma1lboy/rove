@@ -19,7 +19,10 @@ export const hooks = {
   rangeRects(_range: any): any[] {
     return []
   },
-  animate(_el: any): any {
+  getAnimations(_el: any, _options?: { subtree?: boolean }): any[] {
+    return []
+  },
+  animate(_el: any, _frames?: any, _options?: any): any {
     return {
       cancel() {},
       finish() {},

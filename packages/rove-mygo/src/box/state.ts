@@ -14,6 +14,8 @@ export const S: any = {
   build: null,
   watch: null,
   fade: null,
+  anim: null,
+  beforeSend: null,
 }
 
 export type Item = El | { pseudo: true; C: Comp; text: string; up: El; bx?: Box } | Txt
@@ -26,6 +28,7 @@ export interface Box {
   sid?: number
   data?: string
   edited?: number
+  items?: Item[]
   el: any
 }
 

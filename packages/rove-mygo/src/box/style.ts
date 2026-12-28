@@ -2,6 +2,7 @@ import { get, withState } from "../css/cascade.ts"
 import { colour } from "../css/colour.ts"
 import { type Comp } from "../css/computed.ts"
 import { len, needBase } from "../css/length.ts"
+import { hasTransition, transitionsOf } from "../css/motion.ts"
 import { ALIGN } from "./align.ts"
 import { gradient, shadows } from "./paint.ts"
 import { mix, size, tracks } from "./sizes.ts"
@@ -10,6 +11,7 @@ import { ROOTREF, textStyle } from "./text-style.ts"
 import { outOf } from "./tree.ts"
 
 export function styleFor(C: any, pd: string, ref: Comp | null, el: any): any {
+  S.anim?.(el)
   if (el.C !== C || el.pseudo || el.inline?.size) return boxStyle(C, pd, ref, undefined, el)
   const memo: Map<string, any> = (C.bs ??= new Map()),
     k = `${pd}|${ref?.id ?? el.parentElement?.C?.id}`,
@@ -305,6 +307,10 @@ function boxStyle(C: Comp, pd: string, ref: Comp | null, only?: Map<string, stri
   if (C.sp.has("cursor") && has("cursor")) {
     const c = g("cursor")
     if (c && c !== "auto" && c !== "inherit") o.cu = c
+  }
+  if (!only && hasTransition(C)) {
+    const transitions = transitionsOf(C)
+    if (transitions) o.tn = transitions
   }
   const deco = g("text-decoration-line")
   if (deco && has("text-decoration-line")) o.td = deco

@@ -22,13 +22,15 @@ func startPage() {
 	win.Update(func() {
 		z := ctx.Size().Peek()
 		globals := map[string]any{
-			"__dark":  os.Getenv("ROVE_MYGO_DARK") != "" || mygo.Theme.IsDark(),
-			"__shell": bundled,
-			"__store": json.RawMessage(storeLoad()),
-			"__size":  []float32{float32(z.Width), float32(z.Height)},
-			"__url":   os.Getenv("ROVE_MYGO_URL"),
-			"__query": os.Getenv("ROVE_MYGO_QUERY"),
-			"__lang":  locale(),
+			"__dark":         os.Getenv("ROVE_MYGO_DARK") != "" || mygo.Theme.IsDark(),
+			"__shell":        bundled,
+			"__store":        json.RawMessage(storeLoad()),
+			"__size":         []float32{float32(z.Width), float32(z.Height)},
+			"__url":          os.Getenv("ROVE_MYGO_URL"),
+			"__query":        os.Getenv("ROVE_MYGO_QUERY"),
+			"__lang":         locale(),
+			"__reduceMotion": reduceMotion(),
+			"__pageMotion":   os.Getenv("ROVE_MYGO_PAGE_MOTION") != "",
 		}
 		if latOn {
 			globals["__lat"] = []any{}
@@ -78,4 +80,14 @@ func tellMoved() {
 	if l != nil {
 		send(map[string]any{"t": "geo", "l": l})
 	}
+}
+
+func reduceMotion() bool {
+	switch os.Getenv("ROVE_MYGO_MOTION") {
+	case "less":
+		return true
+	case "full":
+		return false
+	}
+	return mygo.Theme.Preferences().ReduceMotion
 }

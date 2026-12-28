@@ -1,8 +1,8 @@
 import { window } from "../dom/document.ts"
 
-const REDUCE = true
+export const pageReduce = () => !window.__pageMotion || !!window.__reduceMotion
 
-export function media(q: string): boolean {
+export function media(q: string, reduce = !!window.__reduceMotion): boolean {
   return q.split(",").some((one) =>
     one
       .trim()
@@ -36,7 +36,7 @@ export function media(q: string): boolean {
                 "any-hover": "hover",
                 pointer: "fine",
                 "any-pointer": "fine",
-                "prefers-reduced-motion": REDUCE ? "reduce" : "no-preference",
+                "prefers-reduced-motion": reduce ? "reduce" : "no-preference",
                 "prefers-color-scheme": window.__dark ? "dark" : "light",
                 "display-mode": "browser",
               } as any
@@ -63,7 +63,7 @@ export const watched: any[] = []
 window.matchMedia = (q: string) => {
   const m: any = Object.assign(new window.EventTarget(), {
     media: q,
-    matches: media(q),
+    matches: media(q, pageReduce()),
     addListener() {},
     removeListener() {},
   })

@@ -270,11 +270,11 @@ export class El extends Nd {
   click() {
     this.dispatchEvent(new G.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, button: 0 }))
   }
-  animate(): any {
-    return hooks.animate(this)
+  animate(frames?: any, options?: any): any {
+    return hooks.animate(this, frames, options)
   }
-  getAnimations() {
-    return []
+  getAnimations(options?: { subtree?: boolean }): any[] {
+    return hooks.getAnimations(this, options)
   }
   setPointerCapture() {}
   releasePointerCapture() {}
