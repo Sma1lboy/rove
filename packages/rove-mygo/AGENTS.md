@@ -30,6 +30,7 @@ What a file can use:
 | Change a drawn node | `S.ops.push(["op", el.bx.id, …])`, then `later()` | `ops: {"op": …}` |
 | What the browser does unless prevented | `addDefaultAction("keydown", …)`; return `true` when done | |
 | A new kind of element | `src/box/build.ts` | `kinds: {"kind": …}` |
+| An element the app draws itself, chosen at run time | set `S.native = (el) => "kind:flags"`, or nothing for an ordinary element | `kinds: {"kind": …}` |
 | After every frame, when a node goes, at start, at quit | | `frame`, `drop`, `start`, `quit` |
 
 ## Prepared places

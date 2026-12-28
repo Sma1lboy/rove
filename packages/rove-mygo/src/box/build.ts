@@ -85,6 +85,12 @@ function build0(el: any, pd: string): number {
     setStyle(b, o)
     return b.id
   }
+  const native = S.native?.(el)
+  if (native) {
+    const b = (el.bx = fresh(el, el.bx, `${native}${unhit}`))
+    setStyle(b, o)
+    return b.id
+  }
   if (tag === "img") {
     const b = (el.bx = fresh(el, el.bx, `img${unhit}`))
     setStyle(b, o)

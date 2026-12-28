@@ -14,6 +14,7 @@ export const S: any = {
   build: null,
   watch: null,
   fade: null,
+  native: null,
   anim: null,
   beforeSend: null,
 }
