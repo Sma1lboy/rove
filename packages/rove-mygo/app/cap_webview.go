@@ -30,6 +30,10 @@ var webviews = capability{
 		"web-frame": withWeb(openFrame),
 		"web-tell":  withWeb(func(q webAsk) { q.web.tell(q.Script) }),
 		"web-back":  withWeb(func(q webAsk) { q.web.back = q.Color; q.web.view.SetBackgroundColor(q.Color) }),
+		"web-tab":   withWeb(openTab),
+		"web-go":    withWeb(goTab),
+		"web-eval":  withWeb(evalTab),
+		"web-shot":  withWeb(shootTab),
 		"web-focus": withWeb(func(q webAsk) { q.web.view.Focus() }),
 		"web-wheel": withWeb(func(q webAsk) {
 			C.webWheelUp(unsafe.Pointer(q.web.view.Page().NativeHandle()), unsafe.Pointer(win.NativeHandle()), C.double(q.DX), C.double(q.DY))
@@ -77,6 +81,8 @@ func withWeb(do func(webAsk)) func(string) {
 		onWindow(func() {
 			if q.web = webs[q.ID]; q.web != nil || q.Origin != "" {
 				do(q)
+			} else if q.Req != 0 {
+				answerWeb(q.Req, nil, errNoWeb)
 			}
 		})
 	}
@@ -140,7 +146,7 @@ func mountWeb(n *node, flags string, style s.Attr) {
 		return
 	}
 	focus, was := ui.NewSignal(false), false
-	n.el = ui.WebView(w.view).Style(style).FocusBind(focus, true)
+	n.el = ui.WebView(w.view).Style(style).FocusBind(focus, true).OnKey(func(ev ui.KeyEvent) bool { return tabKey(w, ev) })
 	ui.Effect(func() {
 		if on := focus.Get(); on != was {
 			was = on
