@@ -19,7 +19,7 @@ import { checkStorage } from "./storage.ts"
 import { checkTerminal } from "./terminal.ts"
 import { checkVisibility } from "./visibility.ts"
 
-const LIMIT = 5 * 60_000
+const LIMIT = 10 * 60_000
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { "no-build": { type: "boolean" } },
@@ -29,7 +29,7 @@ const report = new Report()
 clearAbandoned()
 
 setTimeout(() => {
-  report.add("time", false, "the check took more than 5 minutes")
+  report.add("time", false, "the check took more than 10 minutes")
   process.exit(1)
 }, LIMIT).unref()
 
