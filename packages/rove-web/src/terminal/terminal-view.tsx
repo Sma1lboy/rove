@@ -121,7 +121,7 @@ function WebTerminal(props: TerminalViewProps) {
           tabId,
           leafId,
           engine: termEngine,
-          engineProtocol: props.engineProtocol,
+          engineProtocol: latest.current.engineProtocol,
           cancelled: () => cancelled,
           shown: () => latest.current.shown !== false,
           focusOnMount: () =>
@@ -188,7 +188,9 @@ function WebTerminal(props: TerminalViewProps) {
       setHandle(null)
       leased?.release()
     }
-  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol, mounts])
+  }, [client, taskId, tabId, leafId, termEngine, mounts])
+
+  useEffect(() => handle?.setEngine(props.engineProtocol), [handle, props.engineProtocol])
 
   const coverPref = useStore(coverEngineInput)
   const covering = useNarrow() && coverPref && props.composer === true

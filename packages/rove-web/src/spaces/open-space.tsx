@@ -15,6 +15,7 @@ import { type Loaded, SpaceFrame } from "./space-frame.tsx"
 import { type LiveSpace, holdSpace } from "./space-live.ts"
 import { type Stage, nextVersion, swapIn } from "./space-stage.ts"
 import { watchTheme } from "./space-theme.ts"
+import { UnsavedLine } from "./unsaved-line.tsx"
 
 const FADE_MS = 200
 const NOTHING_SHOWN: Stage = { shown: null, broken: {} }
@@ -154,6 +155,7 @@ function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { l
             }}
           />
         ))}
+        <UnsavedLine kept={live.kept} />
       </div>
     </>
   )

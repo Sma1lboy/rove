@@ -21,7 +21,7 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | rove-mod-sdk, rove-relay, rove-landing, promo-kit | if touched | if touched | yes | yes | yes |
 | rove-desktop | if touched | if touched | no | no | no |
 | rove unit (`test:fast`) | affected | yes | rove | yes | yes |
-| rove architecture guards (part of rove unit) | yes | yes | rove | yes | yes |
+| rove architecture guards (part of rove unit; they scan every package) | yes | yes | yes | yes | yes |
 | rove daemon socket (`test:socket`) | affected | yes | rove | yes | yes |
 | rove render track, Linux half | no | yes (host OS) | rove, 2 shards | no | yes, 8 shards |
 | rove render track, macOS ratchet list and PTY half | no | yes on macOS | no | no | yes |

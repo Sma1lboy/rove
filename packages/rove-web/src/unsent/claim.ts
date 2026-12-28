@@ -4,6 +4,7 @@ import { botTab } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { claimSpaceWrites } from "../spaces/kept-writes.ts"
 import { getDraft } from "../terminal/composer/term-drafts.ts"
 import {
   type KeptChat,
@@ -172,6 +173,7 @@ export function watchUnsent(model: AppModel): void {
   holdPage()
   const look = async () => {
     await claimPages(take)
+    await claimSpaceWrites(model.client)
     window.setTimeout(() => Object.keys(outbox.get()).forEach(checked), CHECK_MS)
     if (model.client.conn.get().state === "open") await settle(model)
   }

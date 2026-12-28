@@ -27,7 +27,7 @@ import {
 } from "../term-wire.ts"
 import { attachCopy } from "./term-copy.ts"
 import { createCover } from "./term-cover.ts"
-import { terminalFills } from "./term-fills.ts"
+import { engineFills } from "./term-fills.ts"
 import { OverlayFitAddon } from "./term-fit.ts"
 import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachKittyImages } from "./term-images.ts"
@@ -142,7 +142,7 @@ function nudgeXtermRepaint(
 function createXtermStream(d: XtermStreamDeps) {
   const { o, expected, term, images, cover, ownership, painted } = d
   const { client } = o
-  const paintFills = terminalFills(o.engineProtocol)
+  const fills = engineFills(o.engineProtocol)
   let replayed = false
   let stream: string | null = null
   let alive = false
@@ -162,7 +162,7 @@ function createXtermStream(d: XtermStreamDeps) {
   })
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
     images.push(bytes)
-    term.write(paintFills(bytes, !!parsed), () => {
+    term.write(fills.paint(bytes, !!parsed), () => {
       parsed?.()
       acks.parsed(chars)
     })
@@ -205,7 +205,7 @@ function createXtermStream(d: XtermStreamDeps) {
       images.resetCursorImages()
       const bytes = decode(res.replay)
       images.push(bytes)
-      term.write(withReset(paintFills(bytes, true)), () => {
+      term.write(withReset(fills.paint(bytes, true)), () => {
         scroller.endReplay()
         parsed()
         painted(true)
@@ -255,6 +255,9 @@ function createXtermStream(d: XtermStreamDeps) {
     isAlive: () => alive,
     replies,
     attach,
+    setEngine(protocol: string | undefined) {
+      if (fills.follow(protocol) && stream) void attach()
+    },
     lapse: ownership.lapse,
     dispose() {
       offEvents()
@@ -428,6 +431,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     scrollToBottom: () => scroller.userScroll(() => term.scrollToBottom()),
     armCtrl: input.armCtrl,
     reattach: io.attach,
+    setEngine: io.setEngine,
     snapshot: cover.snapshot,
     rest: renderer.suspend,
     wake() {

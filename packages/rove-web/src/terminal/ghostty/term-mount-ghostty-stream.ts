@@ -13,7 +13,7 @@ import {
   requestTermAttach,
   streamPayload,
 } from "../term-wire.ts"
-import { terminalFills } from "../xterm/term-fills.ts"
+import { engineFills } from "../xterm/term-fills.ts"
 import type { MountOpts } from "../xterm/term-mount.ts"
 import { createReplyGate } from "../xterm/term-replies.ts"
 import type { createGhosttyCover } from "./term-ghostty-cover.ts"
@@ -101,7 +101,7 @@ function lowerCoverSoon(d: GhosttyStreamDeps): void {
 
 function replayGhosttyBytes(
   d: GhosttyStreamDeps,
-  paintFills: ReturnType<typeof terminalFills>,
+  fills: ReturnType<typeof engineFills>,
   replies: ReturnType<typeof createReplyGate>,
   replay: string,
   onReady: () => void,
@@ -110,7 +110,7 @@ function replayGhosttyBytes(
   replies.replay((parsed) => {
     const bytes = decode(replay)
     void gterm
-      .writeAsync(withReset(paintFills(bytes, true)))
+      .writeAsync(withReset(fills.paint(bytes, true)))
       .then(() => {
         if (isDisposed()) return
         reveal.painted(true)
@@ -150,7 +150,7 @@ function finalizeAttachPaint(
 export function createGhosttyStream(d: GhosttyStreamDeps) {
   const { o, expected, gterm, cover, ownership, reveal, smooth, sized, isDisposed, onWrote } = d
   const { client } = o
-  const paintFills = terminalFills(o.engineProtocol)
+  const fills = engineFills(o.engineProtocol)
   let replayed = false
   let stream: string | null = null
   let alive = false
@@ -171,7 +171,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
   })
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
     void gterm
-      .writeAsync(paintFills(bytes, !!parsed))
+      .writeAsync(fills.paint(bytes, !!parsed))
       .then(() => {
         if (isDisposed()) return
         acks.parsed(chars)
@@ -231,7 +231,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
         (res.rows !== undefined && res.rows !== current.rows) ||
         requestedCols !== current.cols ||
         requestedRows !== current.rows
-      replayGhosttyBytes(d, paintFills, replies, res.replay, () => {
+      replayGhosttyBytes(d, fills, replies, res.replay, () => {
         if (!res.alive || !sizeMismatch || current.rows <= 2) lowerCoverSoon(d)
       })
       for (const h of queue) writeAcked(h.bytes, h.chars)
@@ -260,6 +260,9 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     isAlive: () => alive,
     replies,
     attach,
+    setEngine(protocol: string | undefined) {
+      if (fills.follow(protocol) && stream) void attach()
+    },
     lapse: ownership.lapse,
     noteRendered: () => {},
     dispose() {

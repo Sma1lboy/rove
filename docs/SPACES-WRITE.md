@@ -57,6 +57,20 @@ It talks to Rove through `window.rove`:
 
 The page has no network, and no access to your files, your login or the rest of Rove. Types for `window.rove` are `SpaceApi` in [the mod SDK](MOD-SDK.md).
 
+### Changes that must not get lost
+
+```js
+await rove.data.set("stroke/1", points, { keep: true })
+```
+
+With `keep`, Rove holds the change in the browser until it is saved. A lost connection, a reload or a closed tab only delays it: Rove sends it again the next time it is open. If it cannot be saved, a note on the page says so.
+
+`rove.data.write([...], { keep: true })` changes up to 100 keys at once.
+
+### Large apps
+
+A page can be a whole app, such as Excalidraw. Bundle it into one script and one stylesheet next to `index.html`, with its fonts as `data:` URLs: the page has no network to load more parts from. Everything together may be 60 files and 20 MB.
+
 ## Data from outside
 
 **`data.mjs` is an ordinary program on your computer**, like any [mod](MOD-AUTHORING.md). Rove runs it while the space is installed.

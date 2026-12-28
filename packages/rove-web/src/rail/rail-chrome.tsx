@@ -143,6 +143,7 @@ export function NarrowBackBar({
   title,
   onTitle,
   action,
+  extra,
   center,
   onBack = narrowBack,
   root = false,
@@ -156,6 +157,7 @@ export function NarrowBackBar({
   title?: string
   onTitle?: (e: MouseEvent) => void
   action?: ReactNode
+  extra?: ReactNode
   center?: ReactNode
   onBack?: () => void
   root?: boolean
@@ -184,6 +186,7 @@ export function NarrowBackBar({
     >
       {onTitle && title && <PhoneBarTitle title={title} onMenu={onTitle} />}
       {action}
+      {!action && extra}
       {taskId && !action && (
         <GlassButton
           kind="view"

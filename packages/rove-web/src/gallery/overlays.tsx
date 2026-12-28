@@ -16,6 +16,7 @@ import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/controls/dialogs.tsx"
 import { MoreButton } from "../ui/controls/more-button.tsx"
 import { DialogClose } from "../ui/controls/nav-button.tsx"
+import { RolePick } from "../ui/controls/role-pick.tsx"
 import { Tile } from "./tile.tsx"
 
 const wait = () => new Promise<void>((done) => setTimeout(done, 400))
@@ -215,6 +216,7 @@ function Popovers() {
   const [branch, setBranch] = useState("fix/refund-rounding")
   const [base, setBase] = useState("main")
   const [chip, setChip] = useState("worktree")
+  const [role, setRole] = useState("watch")
   const [depth, setDepth] = useState(1)
   return (
     <>
@@ -283,6 +285,19 @@ function Popovers() {
             />
           )}
         </ChipPopover>
+      </Tile>
+      <Tile name="RolePick" from="role-pick.tsx">
+        <div className="w-96">
+          <RolePick
+            label="What they can do"
+            value={role}
+            onChange={setRole}
+            choices={[
+              { id: "watch", label: "Watch", note: "They see the conversation live." },
+              { id: "work", label: "Work together", note: "They also message the agent themselves." },
+            ]}
+          />
+        </div>
       </Tile>
       <Tile name="ChipRow, MenuBackRow" from="chip-row.tsx, packages/rove-ui/src/option-list.tsx">
         <ChipRow

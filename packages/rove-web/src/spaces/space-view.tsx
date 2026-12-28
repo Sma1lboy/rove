@@ -33,7 +33,8 @@ export function SpaceView({ model }: { model: AppModel }) {
             <SpaceVersions client={client} info={info} />
             <SpaceTool
               icon="share"
-              label={t("spaces.share.button")}
+              label={t("spaces.share.title")}
+              text={t("spaces.share.button")}
               onClick={() => dialog.set(<ShareSpaceDialog client={client} space={info.space} />)}
             />
           </>
