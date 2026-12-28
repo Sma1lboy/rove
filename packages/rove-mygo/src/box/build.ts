@@ -1,0 +1,266 @@
+import { get } from "../css/cascade.ts"
+import { colour } from "../css/colour.ts"
+import { type Comp } from "../css/computed.ts"
+import { clearBase, len, needBase } from "../css/length.ts"
+import { groups } from "../css/sheet.ts"
+import { El } from "../dom/element.ts"
+import { BLOCK, flowMargins } from "./margins.ts"
+import { drop, fresh, setData, setKids, setStyle } from "./ops.ts"
+import { mix } from "./sizes.ts"
+import { type Box, type Item, S, needs, selfs } from "./state.ts"
+import { styleFor } from "./style.ts"
+import { svg } from "./svg.ts"
+import { normal } from "./text-style.ts"
+import { ellipsis, runs } from "./text.ts"
+import { REPLACED, atomic, blank, hoist, inlineish, isText, kidsOf, outOf } from "./tree.ts"
+
+const g0 = (C: Comp, p: string) => get(C, p) ?? ""
+
+export function build(el: any, pd: string): number {
+  const id = build0(el, pd)
+  if (id && el.inline) S.fade(el)
+  return id
+}
+
+S.build = build
+
+function build0(el: any, pd: string): number {
+  const C: Comp = el.C,
+    tag = el.localName as string | undefined
+  el.bd = false
+  el.pd = pd
+  if (el.floats && !outOf(el)) {
+    el.floats.float.delete(el)
+    el.floats = undefined
+  }
+  const parent: Comp | null = el.pseudo ? el.up.C : pd === "root" ? null : (el.parentElement?.C ?? null)
+  clearBase()
+  mix.on = mix.self = false
+  S.sizing = el
+  S.gapNow = len(get(C, "column-gap"), C.inh.fs)?.p ?? 0
+  const o = styleFor(C, pd, outOf(el) ? null : parent, el)
+  if (needBase || mix.on) {
+    needs.add(el)
+    mix.n++
+  }
+  if (mix.self) selfs.add(el)
+  if (BLOCK.test(pd) && !el.pseudo && !outOf(el) && el.parentElement?.C && BLOCK.test(el.parentElement.C.display)) {
+    const [t, b] = flowMargins(el)
+    el.fm = `${t},${b}`
+    const m = o.m ?? [0, 0, 0, 0]
+    if (m[0] !== t || m[2] !== b) o.m = [t, m[1], b, m[3]]
+    if (o.m && !o.m.some((v: any) => v)) delete o.m
+  } else el.fm = undefined
+  if (
+    tag &&
+    REPLACED.test(tag) &&
+    o.h === "100%" &&
+    !/flex|grid|table|inline|float|root/.test(pd) &&
+    !get(parent!, "height")
+  ) {
+    delete o.h
+    o.grow = 1
+    o.basis = 0
+    o.mh = 0
+    delete o.shrink
+  }
+  if (tag === "svg") {
+    const src = svg(el, typeof o.w === "number" ? o.w : +el.at.get("width")),
+      ras = /<(image|text)\b/.test(src),
+      own = ras || /(fill|stroke)="#/.test(src),
+      b = (el.bx = fresh(el, el.bx, ras ? "svgr" : own ? "svgi" : "svg"))
+    const w = +el.at.get("width"),
+      h = +el.at.get("height")
+    if (o.w === undefined && w) o.w = w
+    if (o.h === undefined && h) o.h = h
+    if (pd === "inline" || /flex/.test(pd)) o.shrink ??= 1
+    setStyle(b, o)
+    setData(b, "g", own ? src.replace(/currentcolor/gi, C.inh.v.color!) : src)
+    return b.id
+  }
+  if (tag === "native-term") {
+    const b = (el.bx = fresh(el, el.bx, `term:${el.tid}`))
+    setStyle(b, o)
+    return b.id
+  }
+  if (tag === "img") {
+    const b = (el.bx = fresh(el, el.bx, "img"))
+    setStyle(b, o)
+    setData(b, "i", [el.at.get("src") ?? "", get(C, "object-fit") ?? "fill"])
+    return b.id
+  }
+  if (tag === "textarea" || (tag === "input" && !/^(checkbox|radio|file|hidden|button|submit)$/.test(el.type))) {
+    const b = (el.bx = fresh(el, el.bx, tag === "textarea" ? "area" : "field")),
+      pp: Comp | undefined = el.pp
+    o.caret = colour(C.inh.v["caret-color"], C.inh.v.color!) ?? C.inh.v.color
+    o.ph = colour(pp ? pp.inh.v.color : C.inh.v.color, C.inh.v.color!)
+    setStyle(b, o)
+    setData(b, "ph", el.placeholder)
+    if (b.kids === undefined) {
+      b.kids = ""
+      if (el.value) S.ops.push(["v", b.id, el.value])
+    }
+    return b.id
+  }
+  if (tag && /^(canvas|iframe|video|audio)$/.test(tag)) {
+    if (tag === "canvas") {
+      const w = +(el.at.get("width") ?? 300),
+        h = +(el.at.get("height") ?? 150)
+      if (o.h === undefined && h) o.ar = w / h
+      if (o.w === undefined) o.w = w
+    } else o.bg ??= "#80808033"
+  }
+  if (tag === "canvas") {
+    const b = (el.bx = fresh(el, el.bx, "canvas")),
+      x = el.ctx
+    setStyle(b, o)
+    if (x && !x.sent) {
+      x.sent = true
+      S.ops.push([
+        "c",
+        b.id,
+        [el.width, el.height, x.out.map(([c, a, r]: any) => [colour(c, C.inh.v.color!) ?? "#000", a, r])],
+      ])
+    }
+    return b.id
+  }
+  if (tag === "input" && el.type === "file") return 0
+  const kids = kidsOf(el),
+    flow = kids.filter((k) => !outOf(k) || (hoist(k as El), (k as El).floats === el))
+  const through = C.inh.v["pointer-events"] === "none",
+    group =
+      [...(el.classSet ?? [])].some((c: any) => groups.has(c)) || ["textarea", "input"].some((t) => el.localName === t)
+  const va = pd === "inline" && /^(top|bottom|middle|text-bottom|text-top)$/.test(g0(C, "vertical-align")),
+    ph = parent?.inh
+  const lineH = !ph
+    ? 0
+    : ph.v["line-height"] === "normal"
+      ? normal(ph.fs, ph.v["font-family"]!)
+      : ph.v["line-height"]!.endsWith("px")
+        ? Number.parseFloat(ph.v["line-height"]!)
+        : +ph.v["line-height"]! * ph.fs
+
+  const flag = `${va ? `b${(lineH / 2 + (ph?.fs ?? 0) * 0.355).toFixed(1)}` : ""}${through ? "t" : ""}${group ? "g" : ""}${o.ov && o.ov !== "clip" ? "s" : ""}${o.us === "text" ? "u" : ""}`
+  const inner = tag === "table" ? "table" : C.display,
+    flexy = /flex|grid|table$/.test(inner),
+    floats = [...(el.float ?? [])] as El[]
+  for (const f of floats) if (!f.isConnected || f.C?.display === "none" || f.floats !== el) el.float.delete(f)
+  const live = floats.filter((f) => el.float.has(f) && !flow.includes(f))
+  const solid = flow.filter(
+    (x, i) =>
+      outOf(x) ||
+      !(
+        blank(x) &&
+        (flexy ||
+          !inlineish(flow[i - 1] ?? el) ||
+          !inlineish(flow[i + 1] ?? el) ||
+          flow.every((y) => blank(y) || !inlineish(y)))
+      ),
+  )
+
+  if (
+    !flexy &&
+    !live.length &&
+    !flag &&
+    solid.length &&
+    solid.every((x) => inlineish(x) && !outOf(x)) &&
+    !(solid.length === 1 && atomic(solid[0]) && /%/.test(get((solid[0] as any).C, "height") ?? "")) &&
+    !o.grad &&
+    !REPLACED.test(tag ?? "")
+  ) {
+    const r = runs(solid, C)
+    if (r.items.length) {
+      const b = (el.bx = fresh(el, el.bx, r.rich ? "rich" : "text"))
+      delete o.dir
+      delete o.ai
+      if (o.ov === "clip") o.ov = "clip"
+      const cut = ellipsis(C)
+      if (cut.one) o.nw = false
+      setStyle(b, Object.assign(o, cut))
+      setData(b, "t", r.items)
+      return b.id
+    }
+  }
+  const b = (el.bx = fresh(el, el.bx, `box${flag && ":"}${flag}`)),
+    ids: number[] = [],
+    anon: Box[] = el.anon ?? []
+  let n = 0
+  let line: Item[] = []
+  const end = () => {
+    if (!line.length) return
+    const r = runs(line, C)
+    line = []
+    if (!r.items.length) return
+    const a = (anon[n] = fresh(el, anon[n], r.rich ? "rich" : "text"))
+    n++
+    setStyle(a, { ...(flexy ? {} : { shrink: 0 }), ...ellipsis(C), ...(ellipsis(C).one && { nw: false }) })
+    setData(a, "t", r.items)
+    ids.push(a.id)
+  }
+  for (const k of solid) {
+    if (outOf(k)) {
+      const x = k as any
+      ids.push(x.bx && !x.bd ? x.bx.id : build(x, "float"))
+      continue
+    }
+    if (
+      flexy
+        ? isText(k)
+        : inlineish(k) && !(solid.length === 1 && atomic(k) && /%/.test(get((k as any).C, "height") ?? ""))
+    ) {
+      line.push(k)
+      continue
+    }
+    end()
+    const x = k as any,
+      id =
+        x.bx && !x.bd && x.pd === inner && (x.fm === undefined || x.fm === flowMargins(x).join())
+          ? x.bx.id
+          : build(k, inner)
+    if (id) ids.push(id)
+  }
+  end()
+  for (const x of anon.splice(n)) drop(x)
+  el.anon = anon.length ? anon : undefined
+  for (const f of live) {
+    const id = f.bx && !f.bd ? f.bx.id : build(f, "float")
+    if (id) ids.push(id)
+  }
+  if (/s/.test(flag.replace(/^b[\d.]+/, "")) && /flex|grid/.test(C.display)) {
+    const inner: any = { shrink: 0, [o.ov === "x" ? "mw" : "mh"]: "100%" },
+      outer: any = { ...o, dir: "v", ai: "stretch" }
+    for (const k of [
+      "dir",
+      "rev",
+      "wrap",
+      "ai",
+      "jc",
+      "ac",
+      "cols",
+      "rows",
+      "arows",
+      "acols",
+      "flow",
+      "ji",
+      "gx",
+      "gy",
+      "p",
+    ]) {
+      if (o[k] !== undefined) inner[k] = o[k]
+      if (k !== "dir" && k !== "ai") delete outer[k]
+    }
+    const box = (el.inner = fresh(el, el.inner, "box"))
+    setStyle(box, inner)
+    setKids(box, ids)
+    setStyle(b, outer)
+    setKids(b, [box.id])
+    return b.id
+  }
+  if (el.inner) {
+    drop(el.inner)
+    el.inner = undefined
+  }
+  setStyle(b, o)
+  setKids(b, ids)
+  return b.id
+}

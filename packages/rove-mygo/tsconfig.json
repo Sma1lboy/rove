@@ -1,0 +1,11 @@
+{
+  "extends": "../rove-web/tsconfig.json",
+  "include": ["src/**/*", "scripts/**/*", "check/**/*", "test/**/*"],
+  "compilerOptions": {
+    "types": ["bun"],
+    "paths": { "@web/*": ["../rove-web/src/*"] },
+    "resolveJsonModule": true,
+    "noUnusedLocals": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-mygo.tsbuildinfo"
+  }
+}
