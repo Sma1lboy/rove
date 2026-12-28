@@ -4,7 +4,7 @@ import { Img } from "../dom/fields.ts"
 import { hooks } from "../dom/hooks.ts"
 import { host } from "../globals/host.ts"
 import { onHostEvent } from "../host/events.ts"
-import { Bytes, fromBase64, toBase64 } from "./attachments-file.ts"
+import { Bytes } from "./attachments-file.ts"
 
 const G = globalThis as any
 const waiting = new Map<number, { ok: (bitmap: any) => void; no: (error: Error) => void }>()
@@ -16,7 +16,7 @@ function createImageBitmap(source: unknown) {
   if (!(source instanceof Bytes)) return Promise.reject(new TypeError("createImageBitmap takes a blob here"))
   return new Promise((ok, no) => {
     waiting.set(++asked, { ok, no })
-    const what = source.memory ? { data: toBase64(source.memory) } : { id: source.id }
+    const what = source.memory ? { data: (source.memory as any).toBase64() } : { id: source.id }
     host("file-picture", JSON.stringify({ req: asked, ...what }))
   })
 }
@@ -74,7 +74,9 @@ function revokeObjectURL(url: string) {
 // broken.
 function measure(img: any, src: string) {
   const data = /^data:image\/(?:png|jpeg|gif|webp);base64,/.exec(src)
-  const size = data ? sizeOf(fromBase64(src.slice(data[0].length, data[0].length + (1 << 18)))) : urls.get(src)
+  const size = data
+    ? sizeOf((Uint8Array as any).fromBase64(src.slice(data[0].length, data[0].length + (1 << 18))))
+    : urls.get(src)
   img.naturalWidth = size?.[0] ?? 0
   img.naturalHeight = size?.[1] ?? 0
 }
@@ -87,7 +89,7 @@ function createObjectURL(blob: any) {
   if (blob.memory) {
     const size = sizeOf(blob.memory)
     if (size) urls.set(url, size)
-    host("file-url", `${url} 0\n${toBase64(blob.memory)}`)
+    host("file-url", `${url} 0\n${blob.memory.toBase64()}`)
   } else host("file-url", `${url} ${blob.id}\n`)
   return url
 }
