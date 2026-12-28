@@ -34,5 +34,8 @@ export async function buildWeb() {
   for (const name of readdirSync(`${bloub}/assets`).filter((name) => name.endsWith(".webp")))
     cpSync(`${bloub}/assets/${name}`, resolve(JS, "assets", name))
   cpSync(resolve(WEB, "../rove-client/src/assets/pulse.wav"), resolve(JS, "assets/pulse.wav"))
+  cpSync(Bun.resolveSync("mermaid/dist/mermaid.min.js", resolve(WEB, "src")), resolve(JS, "assets/mermaid.min.js"))
+  for (const name of ["data", "find", "mermaid"])
+    writeFileSync(resolve(JS, `worker-${name}.js`), asciiOnly((await bundle(`src/worker/${name}.ts`, true)).code))
   return { sources: sources.length, rules: table.rules.length, selectors: table.sels.length }
 }
