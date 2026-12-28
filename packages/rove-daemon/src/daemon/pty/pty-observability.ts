@@ -15,6 +15,7 @@ export interface PtySessionInfo {
   readonly contexts?: readonly import("./osc-signals").OscContext[]
   readonly title: string
   readonly totalBytes?: number
+  readonly lastActiveAt?: number
   readonly parked?: boolean
   readonly parkedScreenBytes?: number
   readonly exit?: PtySessionExit | null
@@ -34,6 +35,7 @@ export function sessionInfo(s: {
   programStatusEvent?: import("../activity/program-status-event").ProgramStatusEvent
   oscSignals?: import("./osc-signals").OscSignals
   totalBytes: number
+  lastActiveAt?: number
   parked: boolean
   parkedScreenBytes: number
   exit: PtySessionExit | null
@@ -44,7 +46,7 @@ export function sessionInfo(s: {
   return {
     key: s.key,
     generation: s.generation,
-    alive: s.alive,
+    alive: s.alive && !s.evicted,
     pid: s.proc?.pid ?? null,
     command: s.command,
     launchRunning: (s.alive && s.launchFile !== undefined && existsSync(s.launchFile)) || undefined,
@@ -53,10 +55,11 @@ export function sessionInfo(s: {
     programStatus: s.oscSignals?.records.get(""),
     contexts: s.oscSignals?.contexts,
     totalBytes: s.totalBytes,
+    lastActiveAt: s.lastActiveAt,
     parked: s.parked,
     parkedScreenBytes: s.parkedScreenBytes,
     exit: s.exit,
-    restored: s.restored || undefined,
+    restored: s.restored || s.evicted || undefined,
     evicted: s.evicted || undefined,
     interruptedAt: s.interruptedAt,
   }

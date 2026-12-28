@@ -21,11 +21,16 @@ export async function evictPtySession(
   homeDir: string | undefined,
   key: string,
   expectedGeneration: string,
+  expectedOffset: number,
 ): Promise<{ evicted: boolean; reason?: string }> {
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
     await client.connect()
-    return await client.request<{ evicted: boolean; reason?: string }>("pty.evict", { key, expectedGeneration })
+    return await client.request<{ evicted: boolean; reason?: string }>("pty.evict", {
+      key,
+      expectedGeneration,
+      expectedOffset,
+    })
   } catch (err) {
     return { evicted: false, reason: err instanceof Error ? err.message : String(err) }
   } finally {
@@ -91,7 +96,9 @@ export async function listObservedPtyHost(
         pid?: number | null
         title?: string
         totalBytes?: number
+        lastActiveAt?: number
         restored?: boolean
+        evicted?: boolean
         generation?: string
         command?: readonly unknown[]
         programStatusEvent?: import("./program-status-event").ProgramStatusEvent
@@ -107,7 +114,9 @@ export async function listObservedPtyHost(
       pid: typeof s.pid === "number" ? s.pid : null,
       title: typeof s.title === "string" ? s.title : "",
       totalBytes: typeof s.totalBytes === "number" ? s.totalBytes : 0,
+      lastActiveAt: typeof s.lastActiveAt === "number" ? s.lastActiveAt : undefined,
       restored: s.restored === true,
+      evicted: s.evicted === true,
       generation: typeof s.generation === "string" ? s.generation : undefined,
       exit: s.exit,
       interruptedAt: s.interruptedAt,

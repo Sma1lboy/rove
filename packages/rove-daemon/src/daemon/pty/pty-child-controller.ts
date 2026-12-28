@@ -151,6 +151,7 @@ export class PtyChildController {
     status: import("./osc-signals").ProgramStatus | null,
     reset?: true,
   ): void {
+    if (session.evicted) return
     const at = Date.now()
     const event = {
       key: session.key,
@@ -217,6 +218,7 @@ export class PtyChildController {
     session.chunks.push(buf)
     session.bytes += buf.byteLength
     session.totalBytes += buf.byteLength
+    session.lastActiveAt = Date.now()
     while (
       (session.bytes - session.ringImageBytes > this.deps.scrollbackCap || session.ringImageBytes > RING_IMAGE_CAP) &&
       session.chunks.length > 1

@@ -104,6 +104,16 @@ export async function inputBoxShown(
   return engineWaits(protocol, (await hostedScreenRows(rpc, key)) ?? [])?.for === "input"
 }
 
+export async function inputBoxEmpty(
+  rpc: HostedSessionRpc,
+  key: string,
+  vendor: VendorId | null | undefined,
+): Promise<boolean> {
+  const protocol = sessionProtocol(vendor ?? undefined)
+  const rows = (await hostedScreenRows(rpc, key)) ?? []
+  return engineWaits(protocol, rows)?.for === "input" && !engineInputTyped(protocol, rows)
+}
+
 export async function refuseUnclearInput(
   rpc: HostedSessionRpc,
   key: string,

@@ -36,6 +36,7 @@ export interface FrozenPtySession {
   readonly exit: PtySessionExit | null
   readonly ringB64: string
   readonly ringModes?: unknown
+  readonly evicted?: boolean
   readonly updatedAt: string
 }
 
@@ -57,6 +58,7 @@ export interface FreezeableSession {
   readonly chunks: readonly Buffer[]
   readonly bytes: number
   readonly ringModes?: TerminalModeTrack
+  readonly evicted?: boolean
 }
 
 export function freezeSession(session: FreezeableSession, now = new Date()): FrozenPtySession {
@@ -73,6 +75,7 @@ export function freezeSession(session: FreezeableSession, now = new Date()): Fro
     exit: session.exit,
     ringB64: ring.subarray(session.ringModes ? replayStart(session.ringModes, ring) : 0).toString("base64"),
     ...(session.ringModes ? { ringModes: session.ringModes.modes } : {}),
+    ...(session.evicted ? { evicted: true } : {}),
     updatedAt: now.toISOString(),
   }
 }
@@ -108,6 +111,7 @@ export function thawSession(record: FrozenPtySession, cap: number): PtySessionSt
     chunks: [...ring.chunks],
     bytes: ring.bytes,
     totalBytes: Math.max(record.totalBytes, ring.bytes),
+    lastActiveAt: updatedAtMs(record),
     cols: record.cols,
     rows: record.rows,
     command: record.command,
@@ -125,6 +129,7 @@ export function thawSession(record: FrozenPtySession, cap: number): PtySessionSt
     parkedScreenBytes: 0,
     exit: record.exit,
     restored: record.exit === null,
+    evicted: record.exit === null && record.evicted === true,
     lastFreezeAtMs: 0,
   }
 }

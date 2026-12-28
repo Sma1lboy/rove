@@ -8,6 +8,7 @@ interface Session {
   pid: number | null
   alive: boolean
   restored?: boolean
+  evicted?: boolean
   command: string[]
 }
 const host = vi.hoisted(() => ({
@@ -105,6 +106,21 @@ it.each([
   expect(host.opened[0]).toContain(`--resume ${OLD}`)
   expect(host.opened[0]).toContain("go on")
   expect(savedId(daemon)).toBe(OLD)
+})
+
+it("a send to a session whose first tab was put away goes to that tab, not to another one that is running", async () => {
+  host.sessions = [
+    { key: "t::tab-1", pid: null, alive: false, restored: true, evicted: true, command: ["claude"] },
+    { key: "t::tab-2", pid: 9, alive: true, command: ["claude"] },
+  ]
+  const daemon = daemonWith()
+  writeFileSync(join(home, ".config/rove/state.json"), JSON.stringify({ "terminalTabs.t": daemon.tabs("t") }))
+
+  expect(await send(daemon)).toMatchObject({ session: "t::tab-1", respawned: true, delivered: true })
+
+  expect(host.opened).toHaveLength(1)
+  expect(host.opened[0]).toContain(`--resume ${OLD}`)
+  expect(host.typed).toEqual(["go on"])
 })
 
 it("when the old conversation cannot be reopened, the reply says a new one started and names the old id", async () => {

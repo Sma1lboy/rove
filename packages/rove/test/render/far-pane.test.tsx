@@ -2,6 +2,7 @@
 import { afterAll, expect, mock, test } from "bun:test"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import * as forward from "@sma1lboy/rove-core/machines/forward.ts"
+import { joinTaskTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { useFocus } from "../../src/tui-react/context/focus"
 import { Terminal } from "../../src/tui-react/panes/terminal/Terminal"
 import { type UseEditorHandlesResult, useEditorHandles } from "../../src/tui-react/workspace/hooks/use-editor-handles"
@@ -23,7 +24,7 @@ mock.module("@sma1lboy/rove-core/machines/forward.ts", () => ({
 }))
 afterAll(() => void mock.module("@sma1lboy/rove-core/machines/forward.ts", () => original))
 
-const { RemoteTerminalTabs } = await import("../../src/tui-react/workspace/tabs/remote-terminal-tabs")
+const { RemoteTerminalTabs, farTabLabel } = await import("../../src/tui-react/workspace/tabs/remote-terminal-tabs")
 const { requestNewTab } = await import("../../src/tui-react/workspace/tabs/terminal-tabs-shared")
 
 class FarPty extends MockTaskPty {
@@ -81,6 +82,22 @@ test("New shell on another computer's session opens the shell there", async () =
   )
   await act(async () => {})
   expect(asked).toContainEqual(["studio", "tab-new", { "task-id": "a", kind: "shell" }])
+})
+
+test("a tab put away to save memory on another computer is not marked as ended", () => {
+  const [asleep, ended] = joinTaskTabs(
+    {
+      tabs: [1, 2].map((n) => ({ kind: "engine" as const, id: `tab-${n}`, title: `t${n}`, ordinal: n })),
+      activeId: "tab-1",
+      nextOrdinal: 3,
+    } as never,
+    "a",
+    [
+      { key: "a::tab-1", alive: false, evicted: true, exit: null },
+      { key: "a::tab-2", alive: false },
+    ],
+  )
+  expect([farTabLabel(asleep, 0), farTabLabel(ended, 1)]).toEqual(["1 t1", "2 t2 ✕"])
 })
 
 test("with another computer's session selected, nothing is typed into the session shown before it", async () => {

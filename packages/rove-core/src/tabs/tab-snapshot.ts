@@ -38,6 +38,7 @@ export interface TaskTabRow {
   readonly liveTitle: string | null
   readonly autoTitle: string | null
   readonly alive: boolean | null
+  readonly evicted?: true
   readonly engineAlive: boolean | null
   readonly updating?: { readonly remainingMs: number }
   readonly exit: TabExit | null
@@ -55,6 +56,7 @@ export function taskEngineArgv(task: { readonly command?: string; readonly vendo
 export interface TaskSessionRow {
   readonly key: string
   readonly alive?: boolean
+  readonly evicted?: boolean
   readonly exit?: PtySessionExit | null
   readonly command?: readonly string[]
   readonly title?: string
@@ -199,6 +201,7 @@ export function joinTaskTabs(
   const unknown = sessions === null
   const rows0 = sessions ?? []
   const alive = aliveKeysOf(rows0)
+  const putAway = new Set(rows0.filter((s) => s.evicted).map((s) => s.key))
   const sessionExits = new Map(rows0.map((s) => [s.key, s.exit]))
   const liveTitles = new Map(rows0.filter((s) => s.alive && s.title?.trim()).map((s) => [s.key, s.title as string]))
   const deadExit = (key: string): TaskTabRow["exit"] => {
@@ -244,6 +247,7 @@ export function joinTaskTabs(
       liveTitle: liveTitles.get(key) ?? null,
       autoTitle: t.autoTitle ?? null,
       alive: isAlive,
+      ...(putAway.has(key) ? { evicted: true as const } : {}),
       engineAlive: engineIsAlive,
       ...(t.kind === "engine" && t.updating === true && remainingMs > 0 && { updating: { remainingMs } }),
       exit: isAlive === false ? deadExit(key) : engineIsAlive === false ? engineExit(key) : null,

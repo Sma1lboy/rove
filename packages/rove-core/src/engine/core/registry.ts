@@ -131,6 +131,11 @@ export interface EngineRegistryEntry {
     readonly transcriptPath?: string
   }) => Promise<EngineActivityDetail | null>
   readonly backgroundCommands?: (messages: readonly Message[]) => readonly BackgroundCommand[]
+  readonly resumeChanges?: (session: {
+    readonly transcriptPath: string
+    readonly argv: readonly string[]
+    readonly screen: string
+  }) => Promise<string | null>
   readonly screenManifest?: EngineScreenManifest
   readonly promptScreen?: EngineScreenManifest
   readonly errorLine?: RegExp

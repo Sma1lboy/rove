@@ -5,7 +5,6 @@ import { sessionProtocol } from "../core/engine-presets.ts"
 import { protocolEntry } from "../core/registry.ts"
 
 const TIMER_TOOLS = ["CronCreate", "CronDelete", "ScheduleWakeup"]
-const READ_BYTES = 8 * 1024 * 1024
 
 export function timersWaiting(messages: readonly Message[], since: number, now: number): boolean {
   const results = new Map<string, string>()
@@ -40,15 +39,6 @@ export function timersWaiting(messages: readonly Message[], since: number, now: 
 
 export async function sessionTimers(vendor: string, sessionId: string, since: number): Promise<boolean> {
   if (sessionProtocol(vendor) !== "claude") return false
-  const reader = protocolEntry("claude" as VendorId).history
-  const messages = reader.readHistoryWindow
-    ? (
-        await reader.readHistoryWindow(sessionId, {
-          limit: 400,
-          readBudget: READ_BYTES,
-          match: TIMER_TOOLS.map((name) => name.toLowerCase()),
-        })
-      ).messages
-    : await reader.readHistory(sessionId)
+  const messages = await protocolEntry("claude" as VendorId).history.readHistory(sessionId)
   return timersWaiting(messages, since, Date.now())
 }

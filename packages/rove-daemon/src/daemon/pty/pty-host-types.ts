@@ -48,6 +48,7 @@ export interface PtySessionState {
   chunks: Buffer[]
   bytes: number
   totalBytes: number
+  lastActiveAt: number
   cols: number
   rows: number
   command: readonly string[]
@@ -106,6 +107,7 @@ export function freshSessionState(key: string, spec: PtySpawnSpec, argv: readonl
     chunks: [],
     bytes: 0,
     totalBytes: 0,
+    lastActiveAt: Date.now(),
     cols: spec.cols ?? 80,
     rows: spec.rows ?? 24,
     command: argv,

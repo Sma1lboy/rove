@@ -3,7 +3,7 @@ import { watchProgramStatus } from "../activity/program-status-watch"
 import { sessionClosed } from "../pty/pty-exit-watch"
 
 import type { DaemonRpcClient } from "../../client/rpc.ts"
-import { createActivityObserverIo, evictPtySession } from "../activity/activity-observer-io.ts"
+import { createActivityObserverIo } from "../activity/activity-observer-io.ts"
 import { startActivityObserver } from "../activity/activity-observer.ts"
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import { DEFAULT_CONTEXT_USAGE_TICK_MS, startContextUsageCollector } from "../activity/context-usage-collector.ts"
@@ -29,9 +29,8 @@ import { makePrRefreshReader } from "../pr/pr-refresh-setting.ts"
 import { DEFAULT_PR_STATUS_POLL_MS, type PrSettledListener, startPrStatusPoller } from "../pr/pr-status-collector.ts"
 import type { PtyOwnerResolver } from "../pty/pty-exit-watch.ts"
 import { DEFAULT_AUTO_TITLE_POLL_MS, pinnedConversation, startAutoTitlePoller } from "../quota/auto-title-poller.ts"
-import { evictIdleEngines, tabResumes } from "../quota/engine-idle-evict.ts"
-import { idleEvictConfig } from "../quota/engine-lifecycle-config.ts"
 import { syncEngineTitle } from "../quota/engine-title-sync.ts"
+import { idleEvictorFor } from "../quota/idle-evict-guards.ts"
 import { DEFAULT_QUOTA_RESUME_TICK_MS, startQuotaResumeRunner } from "../quota/quota-resume.ts"
 import { type QuotaUsageCache, startQuotaUsagePoller } from "../quota/quota-usage-cache.ts"
 import { DEFAULT_SCHEDULED_START_TICK_MS, startScheduledStartRunner } from "../quota/scheduled-start.ts"
@@ -61,6 +60,7 @@ const DEFAULT_UPDATE_POLL_MS = 6 * 60 * 60 * 1000
 export interface DaemonCollectorOptions {
   readonly homeDir?: string
   readonly isViewed?: (taskId: string) => boolean
+  readonly inUse?: (taskId: string, tabId: string) => boolean
   readonly checkUpdate?: () => Promise<UpdateInfo | null>
   readonly updatePollMs?: number
   readonly autoTitlePollMs?: number
@@ -93,7 +93,8 @@ export interface AutomationCollectorDeps {
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
   readonly mods?: () => import("../../mods/runtime.ts").ModRuntime | null
   readonly inbox?: import("../automations/automation-runner.ts").RunnerInbox
-  readonly gates?: import("../stores/gate-handoff.ts").GateLedger
+  readonly gates?: import("../stores/gate-handoff.ts").GateLedger &
+    Pick<import("../stores/gates-store.ts").GatesStore, "list">
   readonly runnability?: DispatchRunnability
   readonly dispatches?: import("../automations/automation-runner.ts").RunnerDeps["dispatches"]
   readonly pendingStarts?: import("../stores/pending-starts-store.ts").PendingStartsStore
@@ -204,6 +205,22 @@ function startActivityCollectors(
             title,
           ).catch((err) => logDaemonError("engine-title-sync", err))
       : undefined
+  const evictIdle =
+    activity && automations && tabsOf
+      ? idleEvictorFor({
+          homeDir: options.homeDir,
+          orch,
+          runtime,
+          activity,
+          automations: automations.store,
+          deliveries: automations.deliveryDeps.deliveries,
+          tabsOf,
+          gates: automations.gates,
+          inbox,
+          turns: options.turns,
+          inUse: options.inUse,
+        })
+      : undefined
   const stopActivityObserver = activity
     ? startActivityObserver(
         activity,
@@ -233,23 +250,7 @@ function startActivityCollectors(
             const link = typeof automations.link === "function" ? automations.link() : automations.link
             await link.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked, since })
           },
-          onLiveEngines: (engines, now) =>
-            evictIdleEngines(engines, now, {
-              config: () => idleEvictConfig(defaultUiPrefsStatePath(options.homeDir)),
-              guards: {
-                isIdle: (taskId, tabId) => activity.stateOf(taskId, tabId) === undefined,
-                hasPendingWork: (taskId, tabId) =>
-                  (automations?.deliveryDeps.deliveries.awaitingOn(taskId, tabId).length ?? 0) > 0 ||
-                  (automations?.store.list().some((a) => a.sessionTaskId === taskId) ?? true),
-                isPinned: (taskId) => orch.getTask(taskId)?.pinned === true,
-                canResume: (taskId, tabId) => {
-                  const tab = tabsOf?.(taskId)?.tabs.find((t) => t.id === tabId)
-                  return tab !== undefined && tabResumes(runtime, tab, orch.getTask(taskId)?.vendor)
-                },
-              },
-              evict: (key, generation) => evictPtySession(options.homeDir, key, generation),
-              log: logDaemonInfo,
-            }),
+          onLiveEngines: evictIdle,
         },
         () => hasSubscribersFor("engine-state"),
         { ownerOf },
