@@ -105,8 +105,8 @@ test("archiving several names what goes, what goes along, what stops and what is
   expect(box?.title).toBe(t("menu.archiveAsk", { count: 3 }))
   expect(box?.body).toContain(`${t("menu.archiveAlong")}\nkid`)
   expect(box?.body).toContain(t("menu.archiveStopsOne"))
-  expect(box?.body).toContain(`${t("menu.archiveLost")}\na`)
-  expect(box?.body).toContain(`${t("menu.archiveBackgroundUnknown")}\na`)
+  expect(box?.body).toContain(`${t("menu.archiveLostAndUnknown")}\na`)
+  expect(box?.body.split("\n").filter((line) => line === "a")).toHaveLength(1)
   expect(box?.body).toContain(`busy · ${t("menu.archiveBackground")}`)
 
   await box?.onConfirm()
@@ -122,6 +122,26 @@ test("archiving several names what goes, what goes along, what stops and what is
   ])
   await Bun.sleep(0)
   expect(selected).toEqual([["a", "tab-1"]])
+})
+
+test("a session with something to warn about is named under that warning only", async () => {
+  const { model, tasks } = fixture(
+    [{ id: "gone" }, { id: "unsure" }, { id: "fine" }],
+    [
+      { taskId: "gone", live: 0, lost: true },
+      { taskId: "unsure", live: 1, backgroundUnknown: true },
+      { taskId: "fine", live: 0 },
+    ],
+  )
+  await archiveMany(model, tasks)
+  expect(asked()?.body).toBe(
+    [
+      "fine",
+      t("menu.archiveStopsOne"),
+      `${t("menu.archiveLost")}\ngone`,
+      `${t("menu.archiveBackgroundUnknown")}\nunsure`,
+    ].join("\n\n"),
+  )
 })
 
 test("nothing is sent when every picked session is busy", async () => {

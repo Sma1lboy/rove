@@ -225,11 +225,11 @@ describe("Desktop Ghostty paint notification and live screen chat", () => {
 })
 
 describe("Chat composer Stop button, Phone Send button, Escape interrupt, and WebKit IME", () => {
-  function modelFor(status: "running" | "idle") {
+  function modelFor(status: "running" | "idle", connector?: string) {
     return {
       remote: createStore([]),
       tasks: createStore({
-        tasks: [{ id: "T1", label: "Fix login", tabStatus: { "tab-1": { kind: status } } }],
+        tasks: [{ id: "T1", label: "Fix login", connector, tabStatus: { "tab-1": { kind: status } } }],
         gates: [],
       }),
       tabs: createStore({ T1: [{ id: "tab-1", kind: "engine" }] }),
@@ -244,6 +244,14 @@ describe("Chat composer Stop button, Phone Send button, Escape interrupt, and We
     const html = renderToStaticMarkup(<TermComposer model={modelFor("running")} taskId="T1" tabId="tab-1" chat />)
     expect(html).toContain('aria-label="Stop"')
     expect(html).toContain('type="submit"')
+  })
+
+  test("the send button of a working chat says what plain Enter does, which is another thing for a bot", () => {
+    setDraft(draftKey("T1", "tab-1"), "and the tests")
+    const label = (connector?: string) =>
+      renderToStaticMarkup(<TermComposer model={modelFor("running", connector)} taskId="T1" tabId="tab-1" chat />)
+    expect(label()).toContain("Send\nEnter: now, without stopping this turn")
+    expect(label("bot")).toContain("Send\nEnter: when this turn ends")
   })
 
   test("phone Chat composer with typed text renders a visible enabled Send button", () => {

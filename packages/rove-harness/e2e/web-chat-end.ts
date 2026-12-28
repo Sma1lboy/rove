@@ -13,6 +13,56 @@ const TURNS = Array.from({ length: 24 }, (_, i) => ({
   blocks: [{ type: "text", text: `Message ${i + 1}. The plan cards have no height until their fonts arrive, so everything below moves.${i === 23 ? DIAGRAM : ""}` }],
 }))
 
+const SHORT = TURNS.slice(0, 2)
+
+async function allInView(browser: Browser, origin: string, shots?: string): Promise<string[]> {
+  const failures: string[] = []
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" })
+  await context.addInitScript((id) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify([id])), TASK)
+  const page = await context.newPage()
+  page.setDefaultTimeout(STEP_MS)
+  const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true })
+  try {
+    await page.goto(`${origin}/demo.html?bots`)
+    await page.waitForFunction(() => Reflect.get(window, "__roveDemo"))
+    await page.evaluate(
+      ({ messages, taskId, title }) => {
+        const demo = Reflect.get(window, "__roveDemo")
+        const hit = { taskId, title, tabId: "tab-1", role: "assistant", at: messages[1]?.timestamp, snippet: "Message 2. The plan cards" }
+        demo.put("output.read", { source: "history", history: { messages, firstIndex: 0, totalMessages: 2 }, cursor: "c", olderCursor: null })
+        demo.put("task.tabs", { $by: "taskId", "*": { tabs: [{ id: "tab-1", kind: "engine", title: "claude", engineName: "Claude", alive: true, engineAlive: true }] } })
+        demo.put("sessions.search", { matches: [hit], skipped: [], truncated: false })
+      },
+      { messages: SHORT, taskId: TASK, title: ROW },
+    )
+    await page.getByRole("button", { name: ROW }).filter({ visible: true }).first().waitFor()
+    await page.keyboard.press("ControlOrMeta+k")
+    await page.locator(".palette input").fill("Message 2")
+    await page.locator(".palette button").filter({ hasText: "Message 2." }).click()
+    await thread.getByText("Message 2.").waitFor()
+    await page.evaluate(
+      ({ messages, taskId }) =>
+        Reflect.get(window, "__roveDemo").push("transcript.update", {
+          taskId,
+          reset: true,
+          source: "history",
+          history: { messages, firstIndex: 0, totalMessages: messages.length },
+          cursor: "d",
+        }),
+      { messages: TURNS.slice(0, 3), taskId: TASK },
+    )
+    await thread.getByText("Message 3.").waitFor()
+    await page.waitForTimeout(300)
+    if (shots) await page.screenshot({ path: `${shots}/chat-end-in-view.png` })
+    if (await page.getByText("New messages", { exact: true }).filter({ visible: true }).count())
+      failures.push("a short chat opened from a search: New messages shows while the whole chat is on screen")
+  } catch (err) {
+    failures.push(`a short chat opened from a search: ${String(err).split("\n").slice(0, 3).join(" ")}`)
+  }
+  await context.close()
+  return failures
+}
+
 export async function chatEnd(browser: Browser, origin: string, shots?: string): Promise<string[]> {
   const failures: string[] = []
   const fail = (text: string) => failures.push(`a session's chat on a phone: ${text}`)
@@ -75,7 +125,7 @@ export async function chatEnd(browser: Browser, origin: string, shots?: string):
     fail(String(err).split("\n").slice(0, 4).join(" "))
   }
   await context.close()
-  return failures
+  return [...failures, ...(await allInView(browser, origin, shots))]
 }
 
 if (import.meta.main) {
