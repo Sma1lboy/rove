@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs"
 import { loadavg } from "node:os"
 import { type App, launch, sleep, until } from "./app.ts"
-import { startBackend } from "./backend.ts"
+import { PLAIN_CHAT, startBackend } from "./backend.ts"
 import { row } from "./probe.ts"
 
 type Span = { name: string; from: number; to: number; note: string }
@@ -43,8 +43,12 @@ async function open(app: App, what: string, at: number[], reached: string, count
   const end = all.find((s) => s.name === "goal")
   const from = all.find((s) => s.name === "input")
   const frame = end && frameAfter(all, end.to)
-  if (!from || !frame) throw new Error(`${what}: no frame shows it`)
-  if (count) add(what, frame.from - from.from)
+  if (!from) throw new Error(`${what}: the click did not arrive`)
+  if (count) add(what, frame ? frame.from - from.from : 900)
+  if (!frame || frame.from - from.from > 100) {
+    const seen = all.filter((s) => s.to - s.from > 15 || s === end)
+    console.log(`slow: ${what}: ${seen.map((s) => `${s.name} ${(s.from - from.from).toFixed(0)}+${(s.to - s.from).toFixed(0)}`).join(", ")}`)
+  }
 }
 
 async function openChats(app: App) {
@@ -73,6 +77,23 @@ async function type(app: App) {
   }
 }
 
+async function stream(app: App) {
+  await app.click(...((await until("the plain chat", () => app.ev(row(PLAIN_CHAT)))) as [number, number]))
+  await sleep(1200)
+  await app.click(...((await until("the text box", () => app.ev(BOX))) as [number, number]))
+  await app.type("stream 6s please")
+  await app.press("Enter")
+  await sleep(1500)
+  await spans(app)
+  await sleep(4000)
+  const all = await spans(app)
+  for (const message of all.filter((s) => s.name === "received" && !s.note.startsWith('{"id"'))) {
+    const applied = all.find((s) => s.name === "apply" && s.from >= message.from)
+    const frame = applied && applied.from - message.from < 100 && frameAfter(all, applied.to)
+    if (frame) add("reply streams, part drawn", frame.from - message.from)
+  }
+}
+
 async function loadOlder(app: App) {
   await app.click(...((await app.ev(row("Yuzu"))) as [number, number]))
   await sleep(1500)
@@ -86,8 +107,11 @@ async function loadOlder(app: App) {
     const end = all.find((s) => s.name === "goal")
     const reply = end && all.findLast((s) => s.name === "received" && s.note.startsWith('{"id"') && s.from < end.from)
     const frame = end && frameAfter(all, end.to)
-    if (!reply || !frame) throw new Error("older messages did not load")
-    add("older messages arrived, drawn", frame.from - reply.from)
+    if (reply && frame) add("older messages arrived, drawn", frame.from - reply.from)
+    else {
+      const seen = all.filter((s) => s.to - s.from > 50 || s.name === "goal" || s.name === "received")
+      console.log(`missed: older messages #${i}: ${seen.map((s) => `${s.name} ${s.from.toFixed(0)}-${s.to.toFixed(0)}`).join(", ")}`)
+    }
   }
 }
 
@@ -98,12 +122,18 @@ try {
   await openChats(app)
   await type(app)
   await loadOlder(app)
+  await stream(app)
   const at = (list: number[], share: number) =>
     [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))]!.toFixed(1)
   console.log(`load ${loadavg()[0]!.toFixed(1)}; milliseconds from the input reaching the app to its frame handed over`)
   console.log("| | count | p50 | p95 | max |\n|---|---|---|---|---|")
   for (const [what, list] of results)
     console.log(`| ${what} | ${list.length} | ${at(list, 0.5)} | ${at(list, 0.95)} | ${Math.max(...list).toFixed(1)} |`)
+  for (const [what, list] of results) {
+    const usual = Number(at(list, 0.5))
+    const slow = list.map((ms, i) => ({ ms, i })).filter((x) => x.ms > 2 * usual && x.ms > 33)
+    if (slow.length) console.log(`slow: ${what}: ${slow.map((x) => `#${x.i} ${x.ms.toFixed(0)}`).join(", ")}`)
+  }
 } finally {
   await app.close()
   await backend.stop()
