@@ -1,6 +1,7 @@
 import { type MagpieDeps, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/core/magpie.ts"
 import { quotaSlot } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { exhaustedResetAtMs } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
 import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota/quota-usage-cache.ts"
 import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
@@ -156,6 +157,42 @@ describe("Magpie quota pool", () => {
     const second = cacheWith(null, withGood)
     await second.cache.refreshOverlay()
     expect(second.published.at(-1)?.usage.antigravity?.windows.map((w) => w.percent)).toEqual([40])
+  })
+
+  it("a window Magpie has not read since it restarted is unknown, not unused", async () => {
+    const unread = { name: "7 days", used: 0, remaining: 100, notReadSince: "2026-12-03T07:27:00Z" }
+    const { cache, published } = cacheWith(
+      null,
+      deps({
+        cards: [
+          card("agy-cli", "gone@x.dev", 0, { windows: [unread] }),
+          card("claude", "gone@x.dev", 0, { windows: [unread] }),
+          card("claude", "read@x.dev", 60),
+          card("codex", "part@x.dev", 0, { windows: [unread, { name: "5 hours", used: 20 }] }),
+        ],
+      }),
+    )
+    await cache.refreshOverlay()
+    const usage = published.at(-1)?.usage
+    expect(usage?.antigravity?.windows).toEqual([])
+    expect(usage?.antigravity?.accounts?.map((a) => [a.windows, a.error])).toEqual([
+      [[], "not read since 2026-12-03T07:27:00Z"],
+    ])
+    expect(usage?.claude?.windows.map((w) => w.percent)).toEqual([60])
+    expect(usage?.codex?.windows.map((w) => w.percent)).toEqual([20])
+  })
+
+  it("a spent account beside an unread one does not call the engine out of quota", async () => {
+    const unread = { name: "5 hours", used: 0, notReadSince: "2026-12-06T07:00:00Z" }
+    const spent = card("claude", "spent@x.dev", 100)
+    const env = { ANTHROPIC_BASE_URL: "http://127.0.0.1:3425" }
+    const reading = async (cards: unknown[]) => {
+      const { cache } = cacheWith(null, deps({ cards, env }))
+      await cache.refreshOverlay()
+      return exhaustedResetAtMs(cache.peek("claude") as EngineQuotaUsage, NOW)
+    }
+    expect(await reading([spent])).toBe(Date.parse(LATER))
+    expect(await reading([spent, card("claude", "gone@x.dev", 0, { windows: [unread] })])).toBeNull()
   })
 
   it("a reading taken more than a day ago is marked old and loses to a fresh one", async () => {

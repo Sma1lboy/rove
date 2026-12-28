@@ -16,6 +16,7 @@ interface MagpieWindow {
   readonly name?: unknown
   readonly used?: unknown
   readonly resetsAt?: unknown
+  readonly notReadSince?: unknown
 }
 
 export interface MagpieCard {
@@ -93,7 +94,7 @@ export function magpieGateway(deps: MagpieDeps): { readonly port: number; readon
 export const localMagpieGateway = (): ReturnType<typeof magpieGateway> => magpieGateway(defaultDeps())
 
 function windowOf(raw: MagpieWindow, nowMs: number): EngineQuotaWindow | null {
-  if (typeof raw.name !== "string" || typeof raw.used !== "number") return null
+  if (typeof raw.name !== "string" || typeof raw.used !== "number" || raw.notReadSince) return null
   const resetsAt = typeof raw.resetsAt === "string" ? Date.parse(raw.resetsAt) || null : null
   if (resetsAt != null && resetsAt <= nowMs) return null
   const plain = /^(\d+) (hour|day)s?$/.exec(raw.name)
@@ -112,11 +113,13 @@ export function magpieAccounts(
   const pools = new Map<string, EngineQuotaAccount[]>()
   for (const card of cards) {
     if (typeof card.provider !== "string") continue
-    const error = [card.error, card.readError].find((v): v is string => typeof v === "string" && v !== "")
+    let error = [card.error, card.readError].find((v): v is string => typeof v === "string" && v !== "")
     const capturedAt = [card.asOf, card.readAt]
       .map((v) => (typeof v === "string" ? Date.parse(v) : Number.NaN))
       .find((ms) => !Number.isNaN(ms))
     const windows = error ? [] : (card.windows ?? []).flatMap((w) => windowOf(w, opts.nowMs) ?? [])
+    const unread = windows.length === 0 && card.windows?.find((w) => w.notReadSince)?.notReadSince
+    if (!error && unread) error = `not read since ${unread}`
     if (windows.length === 0 && !error) continue
     const stale = opts.stale || (capturedAt != null && opts.nowMs - capturedAt > OLD_READING_MS)
     const vendor = VENDOR_OF[card.provider] ?? card.provider
@@ -131,6 +134,7 @@ export function magpieAccounts(
       ...(card.last === true && opts.routed.has(vendor) ? { active: true } : {}),
       ...(stale ? { stale: true } : {}),
       ...(error ? { error } : {}),
+      ...(unread ? { unread: true } : {}),
       windows,
       capturedAt: capturedAt ?? opts.nowMs,
     })

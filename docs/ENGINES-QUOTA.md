@@ -21,7 +21,9 @@ If an engine sends its requests through Magpie, the bar shows the pool's best ac
 | You see | It means |
 |---|---|
 | **old reading** | More than a day old, or Magpie is not running |
-| **couldn't read** | Magpie could not read this account. Refresh it there |
+| **couldn't read** | Magpie could not read this account, or has not read it since its window restarted. Refresh it there |
+
+A window that restarted and has not been read since shows no number. The account's other windows still show.
 
 Rove reads the plan, the usage and the reset times. It never reads Magpie's credentials.
 
