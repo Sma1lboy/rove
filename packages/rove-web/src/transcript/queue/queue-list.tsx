@@ -8,7 +8,6 @@ import { everyVisible } from "../../lib/every-visible.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
 import { useSelector } from "../../store.ts"
-import { draftKey, getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
 import { toast } from "../../ui.ts"
 import { quoteOf, splitRefs } from "../attachments.tsx"
 import { liveKey } from "../headless-live.ts"
@@ -20,6 +19,7 @@ import { clearAside, isPlaced } from "../rewind/set-aside.ts"
 import { parseNotice } from "../transcript-data.ts"
 import { attachmentRead } from "../transcript-image-store.ts"
 import { ImageRef } from "../transcript-image.tsx"
+import { backToComposer } from "../uploads/refs.ts"
 
 const QUEUE_POLL_MS = 4_000
 
@@ -144,7 +144,6 @@ const RELAYED = /^\s*\[rove /i
 
 export async function reclaimQueued(model: AppModel, taskId: string, tabId: string): Promise<void> {
   const { items = [] } = await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId })
-  const box = draftKey(taskId, tabId)
   const own = items.filter(
     (item) =>
       item.tabId === tabId &&
@@ -156,7 +155,7 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
   )
   for (const { id, text } of own.reverse()) {
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
-    if (reply?.cancelled) setDraft(box, [text, getDraft(box)].filter(Boolean).join("\n"))
+    if (reply?.cancelled) backToComposer(model, taskId, tabId, [{ text }])
   }
 }
 

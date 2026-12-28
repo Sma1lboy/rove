@@ -1,14 +1,18 @@
 import { type Place, holdScroll, isPlace, trackScroll } from "../../lib/kept/scroll-hold.ts"
 import { type PickedElement, pickInPage, reactOf, selectorOf } from "../browser-pick-page.ts"
 import type { FrameMove } from "../browser-tabs.ts"
+import { type MarkAsk, type MarkSaid, markInPage } from "../markup/mark-page.ts"
+import { placesIn } from "../markup/mark-places.ts"
+import { shotsOf } from "../markup/mark-shots.ts"
 
 export type FromPage =
   | { readonly at: string; readonly how: string }
   | { readonly moved: string; readonly how: FrameMove; readonly place?: Place }
   | { readonly scrolled: Place }
   | { readonly picked: PickedElement | null }
+  | { readonly marked: MarkSaid }
 
-export type ToPage = { readonly hold: Place } | { readonly pick: boolean }
+export type ToPage = { readonly hold: Place } | { readonly pick: boolean } | { readonly mark: MarkAsk }
 
 type Navigated = Event & { readonly navigationType?: string | null }
 
@@ -39,6 +43,7 @@ export function runPageAgent(
   const here = () => `${win.location.pathname}${win.location.search}${win.location.hash}`
   const load = win.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
   let last = here()
+  let marking: ((asked: MarkAsk) => void) | null = null
   let holding: Place | null = null
   let stopHold: (() => void) | null = null
   const place = () => holding ?? track.place()
@@ -73,6 +78,8 @@ export function runPageAgent(
     win.addEventListener("hashchange", onHash)
   }
   const unwrap = entries ? () => {} : followHistory(win.history, follow)
+  const onTouch = () => stopHold?.()
+  for (const touch of ["pointerdown", "keydown"]) win.addEventListener(touch, onTouch, true)
   doc.addEventListener("scroll", onScroll, { capture: true, passive: true })
   tell({ at: last, how: load?.type ?? "" })
   return {
@@ -80,6 +87,11 @@ export function runPageAgent(
       if ("pick" in asked) {
         if (asked.pick) void pickInPage(win, selectorOf, reactOf).then((picked) => tell({ picked }))
         else (win as unknown as { __rovePick?: { cancel(): void } }).__rovePick?.cancel()
+        return
+      }
+      if ("mark" in asked) {
+        marking ??= markInPage(win, selectorOf, placesIn, shotsOf, (marked) => tell({ marked }))
+        marking(asked.mark)
         return
       }
       if (!("hold" in asked) || !isPlace(asked.hold)) return
@@ -98,11 +110,13 @@ export function runPageAgent(
     },
     stop() {
       stopHold?.()
+      marking?.({ stop: true })
       if (entries) entries.removeEventListener("currententrychange", onEntry)
       else {
         win.removeEventListener("popstate", onPop)
         win.removeEventListener("hashchange", onHash)
       }
+      for (const touch of ["pointerdown", "keydown"]) win.removeEventListener(touch, onTouch, true)
       unwrap()
       doc.removeEventListener("scroll", onScroll, true)
     },

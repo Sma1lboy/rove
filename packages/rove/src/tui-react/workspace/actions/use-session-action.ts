@@ -3,8 +3,10 @@ import { useLayoutEffect, useRef } from "react"
 export function useSessionAction(source: string | null) {
   const pending = useRef<AbortController | null>(null)
   useLayoutEffect(() => {
-    const owner = source
-    return () => pending.current?.abort(owner)
+    const sessionLeft = source
+    return () => {
+      if (sessionLeft !== null) pending.current?.abort(sessionLeft)
+    }
   }, [source])
   return () => {
     pending.current?.abort()

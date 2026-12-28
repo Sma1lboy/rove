@@ -39,6 +39,7 @@ export interface Prefs {
   readonly railGroup: "project" | "state" | "latest"
   readonly railViews: WorkspaceViews
   readonly railPins: readonly string[]
+  readonly railHidden: readonly string[]
   readonly toast: boolean
   readonly sound: boolean
   readonly soundVolume: number
@@ -155,6 +156,7 @@ const DEFAULTS: Prefs = {
   railGroup: "project",
   railViews: {},
   railPins: [],
+  railHidden: [],
   toast: true,
   sound: true,
   soundVolume: 0.4,

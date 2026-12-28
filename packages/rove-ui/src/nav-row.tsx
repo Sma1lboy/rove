@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import { cn } from "./cn"
 import { Icon, type IconName } from "./icon"
 
@@ -10,6 +10,7 @@ export const NAV_ROW_ICON = "mr-2 size-4 flex-none"
 export function NavRow({
   active = false,
   onSelect,
+  onContextMenu,
   plus = false,
   icon,
   mark,
@@ -18,6 +19,7 @@ export function NavRow({
 }: {
   active?: boolean
   onSelect: () => void
+  onContextMenu?: (e: MouseEvent) => void
   plus?: boolean
   icon?: IconName
   mark?: ReactNode
@@ -30,6 +32,7 @@ export function NavRow({
       className={cn(navRowClass(active), className)}
       aria-current={active ? "page" : undefined}
       onClick={onSelect}
+      onContextMenu={onContextMenu}
     >
       {mark ? (
         <span className={cn(NAV_ROW_ICON, "grid place-items-center")}>{mark}</span>

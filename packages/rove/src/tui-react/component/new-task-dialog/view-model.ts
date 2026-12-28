@@ -10,6 +10,7 @@ import {
   type Field,
   type NewTaskInput,
   firstFieldFor,
+  isBlankText,
   nextDialogTab,
   nextField,
   offersProjectIntent,
@@ -111,7 +112,10 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     pickerRows,
     focused: active && tab === "existing" && field === "repo",
     onChanged: () => setIntent("task"),
-    onAnswered: (answer) => setField(advanceField("repo", answer.trim() === NO_FOLDER)),
+    onAnswered: (answer) => {
+      const next = advanceField("repo", answer.trim() === NO_FOLDER)
+      setField(next === "confirm" ? messageOrCreate() : next)
+    },
   })
   const expandedRepo = repoField.expandedRepo
   const noFolder = tab === "existing" && repoField.repo.trim() === ""
@@ -123,8 +127,8 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     pickerRows,
     defaultRepo: props.defaultRepo,
     initialBaseRef: props.initialBaseRef,
-    onResolved: () => setField("confirm"),
-    onPicked: () => setField("confirm"),
+    onResolved: () => setField(messageOrCreate()),
+    onPicked: () => setField(messageOrCreate()),
   })
 
   const extras = useExtraRepos({ savedRepos: props.savedRepos, primary: expandedRepo, pickerRows })
@@ -188,6 +192,9 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     effortVisible: effortChoices.length > 0,
     modelVisible,
   })
+
+  const messageOrCreate = (): Field =>
+    isBlankText(prompt) && !(intent === "project" && canOpenProject) ? "prompt" : "confirm"
 
   const advanceField = (from: Field, toNoFolder = noFolder): Field =>
     advanceNewTaskField({ from, tab, toNoFolder, intent, canOpenProject, focusStops: focusStopsFor(tab) })

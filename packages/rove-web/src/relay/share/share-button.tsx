@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
@@ -21,9 +22,16 @@ export function ShareButton({ model, task, narrow }: { model: AppModel; task: Ta
       </GlassButton>
     )
   return (
-    <Button title={t("guest.menuShare")} aria-haspopup="dialog" data-share-open onClick={() => openShare(model, task)}>
-      <Icon name="share" />
-      {t("share.button")}
+    <Button
+      variant="row"
+      className={iconButton()}
+      title={t("guest.menuShare")}
+      aria-label={t("guest.menuShare")}
+      aria-haspopup="dialog"
+      data-share-open
+      onClick={() => openShare(model, task)}
+    >
+      <Icon name="share" size="md" />
     </Button>
   )
 }

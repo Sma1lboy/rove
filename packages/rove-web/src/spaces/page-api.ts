@@ -11,6 +11,7 @@ import type {
   SpaceTheme,
 } from "@sma1lboy/rove-mod-sdk/contract"
 import { spacePageForms } from "./page-forms.ts"
+import { spacePageKeys } from "./page-keys.ts"
 
 export function spacePageApi(port: MessagePort): void {
   type Said = Record<string, unknown>
@@ -28,6 +29,7 @@ export function spacePageApi(port: MessagePort): void {
   let runs: readonly SpaceRun[] = []
   let jobs: readonly SpaceJobView[] = []
   let look: SpaceTheme = { mode: "light", colors: {} }
+  let session: SpaceApi["session"] = null
   let started = false
   let asked = 0
   let typedAt = 0
@@ -103,6 +105,9 @@ export function spacePageApi(port: MessagePort): void {
     get me() {
       return me
     },
+    get session() {
+      return session
+    },
     data: {
       get: (key) => rows.get(key),
       list,
@@ -144,6 +149,7 @@ export function spacePageApi(port: MessagePort): void {
     switch (said.type) {
       case "start":
         me = said.me
+        session = said.session === null ? null : { id: said.session }
         for (const row of said.rows) rows.set(row.key, row)
         sessions = said.sessions
         runs = said.runs
@@ -205,4 +211,4 @@ export function spacePageApi(port: MessagePort): void {
   window.addEventListener("pointermove", (event) => event.buttons > 0 && typing(), true)
 }
 
-export const SPACE_PAGE_API = `(${spacePageForms})();(${spacePageApi})(port)`
+export const SPACE_PAGE_API = `(${spacePageForms})();(${spacePageKeys})(port);(${spacePageApi})(port)`

@@ -3,6 +3,8 @@ import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { createStore } from "../store.ts"
+import type { MenuItem } from "../ui.ts"
+import { railHideItem } from "./rail-hidden.ts"
 
 export function sessionLine2(task: Pick<TaskRow, "branch" | "changes">): { branch: string; behind: string | null } {
   const behind = task.changes && "behind" in task.changes ? (task.changes.behind ?? 0) : 0
@@ -17,11 +19,19 @@ export interface MoreLink {
   readonly icon: IconName
   readonly mark?: (size: "md" | "lg") => ReactNode
   readonly onOpen: () => void
+  readonly menu?: () => readonly MenuItem[]
 }
+
 export function morePages(links: readonly MoreLink[], panes: readonly ModPaneView[], openPane: (key: string) => void) {
   const own = panes.map((pane): MoreLink => {
     const key = `${pane.plugin}/${pane.id}`
-    return { id: `pane:${key}`, label: pane.title, icon: "puzzle", onOpen: () => openPane(key) }
+    return {
+      id: `pane:${key}`,
+      label: pane.title,
+      icon: "puzzle",
+      onOpen: () => openPane(key),
+      menu: () => [railHideItem(`mod:${pane.plugin}`, pane.name ?? pane.plugin)],
+    }
   })
   const kept = links.filter((link) => link.id !== "bots" && !link.id.startsWith("mod:"))
   const mods = kept.findIndex((link) => link.id === "mods")

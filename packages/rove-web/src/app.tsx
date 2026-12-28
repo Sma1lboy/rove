@@ -15,7 +15,7 @@ import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
 import { requireChunk } from "./lib/chunk-load.ts"
 import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
-import { usePageNav } from "./mods/pages-host.tsx"
+import { useHiddenPages, usePageNav } from "./mods/pages-host.tsx"
 import { checkSkill } from "./mods/skill-status.ts"
 import {
   type NarrowView,
@@ -61,6 +61,7 @@ import {
 import {
   ConnectScreen,
   LoginScreen,
+  PinnedPages,
   SettingsDialog,
   SpaceChecks,
   openInbox,
@@ -275,6 +276,7 @@ function Shell({ model }: { model: AppModel }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the package is the trigger
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
+  const hiddenPages = useHiddenPages(model)
   const unread = useSelector(model.tabs, (tabs) => pendingCount(payload, tabs))
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
   const panelPinned = panelDragged && panelDragged.taskId === task?.id ? panelDragged.px : taskPanel.width
@@ -316,6 +318,7 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
+      {!narrow && <PinnedPages model={model} />}
       {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remote={remoteTask?.machine} />}
       <PrefixHud model={model} />
@@ -348,7 +351,9 @@ function Shell({ model }: { model: AppModel }) {
     ? {
         ...shell,
         pane: surface === "sidebar" ? "list" : pageOn !== null || composing ? "page" : viewOn ? "view" : "session",
-        title: pages.find((link) => link.active)?.label ?? (pageOn === null && !composing ? (task?.label ?? "") : ""),
+        title:
+          [...pages, ...hiddenPages].find((link) => link.active)?.label ??
+          (pageOn === null && !composing ? (task?.label ?? "") : ""),
         onShowList: backToTasks,
         onShowSession: () => {
           page.set(null)

@@ -149,6 +149,17 @@ const bool = (key: string, fallback: boolean): PrefDef => ({
   write: ((v: boolean) => ({ [key]: v })) as Shared["write"],
 })
 
+const idList = (key: string): PrefDef => ({
+  kind: "custom",
+  read: (s) => pinIds(s[key]) ?? [],
+  check: (name, raw) => {
+    const ids = pinIds(raw)
+    if (!ids) throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_PINS} ids`)
+    return ids
+  },
+  write: ((v: string[]) => ({ [key]: v.length === 0 ? undefined : v })) as Shared["write"],
+})
+
 const choice = (
   key: string,
   choices: readonly Scalar[],
@@ -346,16 +357,8 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
       "web.rail.views": Object.keys(v).length === 0 ? undefined : v,
     })) as Shared["write"],
   },
-  railPins: {
-    kind: "custom",
-    read: (s) => pinIds(s["web.rail.pins"]) ?? [],
-    check: (name, raw) => {
-      const ids = pinIds(raw)
-      if (!ids) throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_PINS} session ids`)
-      return ids
-    },
-    write: ((v: string[]) => ({ "web.rail.pins": v.length === 0 ? undefined : v })) as Shared["write"],
-  },
+  railPins: idList("web.rail.pins"),
+  railHidden: idList("web.rail.hidden"),
   toast: bool("notifications.toast.enabled", true),
   sound: bool("notifications.sound.enabled", true),
   soundVolume: choice(SOUND_VOLUME_KEY, SOUND_VOLUME_STEPS, (raw) => normalizeSoundVolume(raw ?? DEFAULT_SOUND_VOLUME)),

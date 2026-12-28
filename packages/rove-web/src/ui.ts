@@ -182,6 +182,9 @@ export const groupAt = createStore<{ readonly group: string; readonly from?: str
 )
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
 export const spaceFocus = keptAcrossReload<string>("rove.web.space", (raw) => (typeof raw === "string" ? raw : null))
+export const spaceSession = keptAcrossReload<string>("rove.web.spaceSession", (raw) =>
+  typeof raw === "string" ? raw : null,
+)
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
   typeof raw === "string" ? raw : null,
 )

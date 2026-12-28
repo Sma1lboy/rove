@@ -49,6 +49,7 @@ export async function readBridgeOutput<T = unknown>(
     readonly source?: "auto" | "history" | "terminal"
     readonly cursor?: string
     readonly limit?: number
+    readonly visitor?: boolean
   },
 ): Promise<T> {
   const trace = process.env.ROVE_PERF_TRACE === "1"
@@ -69,6 +70,7 @@ export async function readBridgeOutput<T = unknown>(
             ...(opts.source ? { source: opts.source } : {}),
             ...(opts.cursor ? { cursor: opts.cursor } : {}),
             ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
+            ...(opts.visitor ? { visitor: true } : {}),
             skipLiveness: true,
           },
         ),
@@ -84,7 +86,8 @@ export async function readBridgeOutput<T = unknown>(
   const argv = [flag("task-id", opts.taskId)]
   if (opts.tab) argv.push(flag("tab", opts.tab))
   if (opts.session) argv.push(flag("session", opts.session))
-  if (opts.source) argv.push(flag("source", opts.source))
+  if (opts.visitor) argv.push(flag("source", "history"))
+  else if (opts.source) argv.push(flag("source", opts.source))
   if (opts.cursor) argv.push(flag("cursor", opts.cursor))
   if (opts.limit !== undefined) argv.push(flag("limit", opts.limit))
   const res = await api.verb<T>("read-output", argv)
@@ -103,7 +106,8 @@ export const insightOps: OpTable = {
       const source = optOneOf(args, "source", ["auto", "history", "terminal"] as const)
       const cursor = optCursor(args)
       const limit = optInt(args, "limit", 1, 50)
-      return readBridgeOutput(api, { taskId: id, tab, session: optSession(args), source, cursor, limit })
+      const visitor = args.visitor === true
+      return readBridgeOutput(api, { taskId: id, tab, session: optSession(args), source, cursor, limit, visitor })
     },
   },
   "repo.digest": {

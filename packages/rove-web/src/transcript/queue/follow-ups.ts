@@ -2,10 +2,11 @@ import { t } from "../../i18n/index.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
 import { wroteUnder } from "../../terminal/composer/question-hold.ts"
-import { draftKey, getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
+import { draftKey, getDraft } from "../../terminal/composer/term-drafts.ts"
 import { toast } from "../../ui.ts"
 import { liveKey } from "../headless-live.ts"
 import { edit } from "../outbox-store.ts"
+import { backToComposer } from "../uploads/refs.ts"
 
 export const followUpKey = (item: { readonly followUp?: string; readonly once?: string }): string | undefined =>
   item.followUp ?? item.once
@@ -14,11 +15,10 @@ export function dropFollowUp(key: string, id: string): void {
   edit(key, (items) => items.filter((item) => followUpKey(item) !== id))
 }
 
-export function putBack(taskId: string, tabId: string, text: string, ask?: string): void {
+export function putBack(model: AppModel, taskId: string, tabId: string, text: string, ask?: string): void {
   const box = draftKey(taskId, tabId)
   if (ask !== undefined && !getDraft(box).trim()) wroteUnder(box, ask)
-  const typed = getDraft(box)
-  setDraft(box, typed.trim() ? `${typed.trimEnd()}\n${text}` : text)
+  backToComposer(model, taskId, tabId, [{ text }], { after: true })
 }
 
 export async function cancelFollowUp(model: AppModel, taskId: string, tabId: string, id: string): Promise<boolean> {

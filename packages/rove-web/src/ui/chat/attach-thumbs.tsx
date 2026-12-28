@@ -5,11 +5,13 @@ export function AttachThumbs(props: {
   items: readonly Thumb[]
   onRemove?: (id: string) => void
   onRetry?: (id: string) => void
+  onOpen?: (id: string) => void
 }) {
   return (
     <BaseAttachThumbs
       {...props}
       removeLabel={(name) => t("newSession.removeAttachment", { name })}
+      openLabel={(name) => t("attach.open", { name })}
       retryLabel={() => t("attach.retry")}
       removeActionLabel={t("attach.remove")}
     />

@@ -7,7 +7,7 @@ import type { AppModel } from "../model.ts"
 import { forgetNoteDrafts } from "../review/note-drafts.ts"
 import { createStore, useSelector } from "../store.ts"
 import { tellQuestionMoved } from "../terminal/composer/question-hold.ts"
-import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
+import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { failureLine, startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
 import { dropSends, keepChat, onceKey, recordSend } from "../unsent/log.ts"
@@ -16,6 +16,7 @@ import { liveKey } from "./headless-live.ts"
 import { engineStarting } from "./live/engine-start.ts"
 import type { Entry } from "./transcript-data.ts"
 import { leaveEarlierChat, showChat } from "./transcript-focus.ts"
+import { backToComposer } from "./uploads/refs.ts"
 
 export interface Unsent {
   readonly id: number
@@ -175,7 +176,13 @@ const questionChanged = (err: unknown): boolean => err instanceof BridgeRequestE
 export const keyAfter = (err: unknown, once: string): string =>
   err instanceof BridgeRequestError && err.detail?.spent === true ? onceKey() : once
 
-export function backToBox(taskId: string, tabId: string, prompt: string, moved = true): void {
+export function backToBox(
+  model: Pick<AppModel, "client">,
+  taskId: string,
+  tabId: string,
+  prompt: string,
+  moved = true,
+): void {
   const draft = draftKey(taskId, tabId)
   recordSend({
     once: onceKey(),
@@ -185,7 +192,7 @@ export function backToBox(taskId: string, tabId: string, prompt: string, moved =
     box: draft,
     failed: true,
   })
-  setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
+  backToComposer(model, taskId, tabId, [{ text: prompt }], { after: true })
   if (moved) tellQuestionMoved(draft)
 }
 
@@ -203,7 +210,7 @@ export async function sendPlain(client: BridgeClient, to: Target, prompt: string
       ? fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
       : true
   } catch (err) {
-    if (questionChanged(err)) backToBox(to.taskId, tabId, prompt)
+    if (questionChanged(err)) backToBox({ client }, to.taskId, tabId, prompt)
     else if (!unconfirmed(err)) return fail(sendError(err))
     else
       leaveUnsent(to.taskId, tabId, {
@@ -396,7 +403,7 @@ export async function deliver(
     else if (!wake && !toBox)
       return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed, sending: false } : item)))
     edit(key, (items) => items.filter((item) => item.id !== id))
-    backToBox(taskId, tabId, prompt, toBox && !notStarted)
+    backToBox(model, taskId, tabId, prompt, toBox && !notStarted)
     if (notStarted) void model.refreshTabsNow(taskId)
     else if (!toBox) toast(failed, "error")
   }

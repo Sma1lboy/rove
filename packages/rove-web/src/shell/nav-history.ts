@@ -20,6 +20,7 @@ import {
   page,
   settingsAt,
   spaceFocus,
+  spaceSession,
   temporarySession,
 } from "../ui.ts"
 import { keepPlaces, keptPlaces } from "./back/kept-places.ts"
@@ -28,7 +29,7 @@ import { backToTasks, isNarrow, narrowPane, openPage, openSpace } from "./layout
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
-  | { readonly kind: "page"; readonly id: PageId; readonly space?: string }
+  | { readonly kind: "page"; readonly id: PageId; readonly space?: string; readonly session?: string }
   | { readonly kind: "new"; readonly start: NewSessionStart }
   | { readonly kind: "settings"; readonly section: SettingsSection }
 
@@ -36,7 +37,7 @@ const MAX = 50
 
 export function samePlace(a: NavPlace, b: NavPlace): boolean {
   if (a.kind === "task" && b.kind === "task") return a.taskId === b.taskId
-  if (a.kind === "page" && b.kind === "page") return a.id === b.id && a.space === b.space
+  if (a.kind === "page" && b.kind === "page") return a.id === b.id && a.space === b.space && a.session === b.session
   if (a.kind === "settings" && b.kind === "settings") return true
   return a.kind === "new" && b.kind === "new" && !temporarySession(a.start) && !temporarySession(b.start)
 }
@@ -91,7 +92,8 @@ function currentPlace(model: AppModel): NavPlace | null {
   if (at) return { kind: "settings", section: at.section }
   const id = page.get()
   const space = id === "space" ? spaceFocus.get() : null
-  if (id) return { kind: "page", id, ...(space ? { space } : {}) }
+  const session = space ? spaceSession.get() : null
+  if (id) return { kind: "page", id, ...(space ? { space } : {}), ...(session ? { session } : {}) }
   const start = newSession.get()
   if (start) return { kind: "new", start }
   const { taskId, tabId } = model.selection.get()
@@ -140,6 +142,10 @@ function behind(): { readonly label: string; readonly open: () => void } | null 
     }
     return { label: title || workspaceText("narrowBack"), open }
   }
+  const prev = navState.get().entries[navState.get().at - 1]
+  const session = page.get() === "space" ? spaceSession.get() : null
+  if (session && prev?.kind === "task" && prev.taskId === session)
+    return { label: rowOf(model, session)?.label ?? workspaceText("narrowBack"), open: () => go(model, -1) }
   const tab = fromTab()
   const view = row && !(tab && isOpenedByPage()) && viewBehind(row.id, chatsAsBot(row))
   if (row && view)
@@ -174,6 +180,7 @@ export function trackNav(model: AppModel): () => void {
     model.selection.subscribe(record),
     page.subscribe(record),
     spaceFocus.subscribe(record),
+    spaceSession.subscribe(record),
     newSession.subscribe(record),
     settingsAt.subscribe(record),
     narrowPane.subscribe(() => {
@@ -204,7 +211,7 @@ export function go(model: AppModel, dir: -1 | 1): void {
     } else if (place.kind === "page") {
       settingsAt.set(null)
       newSession.set(null)
-      if (place.space) openSpace(place.space)
+      if (place.space) openSpace(place.space, place.session)
       else openPage(place.id)
     } else {
       settingsAt.set(null)

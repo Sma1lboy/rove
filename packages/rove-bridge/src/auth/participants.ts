@@ -253,12 +253,13 @@ export class ParticipantLinks {
         const { tab: _tab, session: _session, ...rest } = a
         const spec = AREA_OPS["output.read"]
         if (!spec) throw new BridgeError("UNKNOWN_OP", "output.read")
-        return spec.run({ ...rest, taskId }, { api: this.deps.api })
+        return spec.run({ ...rest, taskId, visitor: true }, { api: this.deps.api })
       }
       case "transcript.subscribe": {
         visitor.release(taskId)
-        const unsub = this.deps.transcripts.subscribe({ taskId, cursor: optStr(a, "cursor") ?? null }, (update) =>
-          visitor.push("transcript.update", update),
+        const unsub = this.deps.transcripts.subscribe(
+          { taskId, cursor: optStr(a, "cursor") ?? null, visitor: true },
+          (update) => visitor.push("transcript.update", update),
         )
         visitor.hold(taskId, unsub)
         return { streaming: true }

@@ -17,6 +17,7 @@ import { showsView } from "../review/code-home.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
+import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { useStore } from "../store.ts"
 import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
@@ -57,6 +58,7 @@ export function TabStrip({
       {!narrow && (
         <div className={TAB_STRIP_RIGHT}>
           <PanelLauncher model={model} taskId={task.id} />
+          <PinButton model={model} task={task} />
           <ShareButton model={model} task={task} />
         </div>
       )}

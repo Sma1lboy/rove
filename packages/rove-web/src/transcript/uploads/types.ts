@@ -14,6 +14,8 @@ export interface Attachment {
   readonly canRetry?: boolean
   readonly uploadId?: string
   readonly offset?: number
+  readonly gone?: true
+  readonly sentFrom?: string
 }
 
 export interface StoredFile {

@@ -9,6 +9,7 @@ import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.t
 import { liveKey } from "../transcript/headless-live.ts"
 import { type Unsent, deliver, edit, lost, outbox, unanswered } from "../transcript/outbox-store.ts"
 import { RefText } from "../transcript/refs/ref-text.tsx"
+import { backToComposer } from "../transcript/uploads/refs.ts"
 import { UNSENT_NOTICE } from "../ui/shell/shell.ts"
 import { settleChat, wordsOf } from "./claim.ts"
 import { type Send, dropSend, onceKey, recordSend, sends } from "./log.ts"
@@ -30,7 +31,7 @@ export function removeLeft(model: AppModel, taskId: string, tabId: string, item:
 export function editLeft(model: AppModel, taskId: string, tabId: string, item: Unsent): void {
   const box = draftKey(taskId, tabId)
   if (item.ask !== undefined && !getDraft(box).trim()) wroteUnder(box, item.ask)
-  typeBack(box, item.text)
+  backToComposer(model, taskId, tabId, [{ text: item.text }])
   removeLeft(model, taskId, tabId, item)
 }
 

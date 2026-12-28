@@ -31,6 +31,7 @@ import {
 import { FieldNotesDialog } from "../sessions/taskops-dialogs.tsx"
 import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
+import { pinMenu } from "../spaces/pinned/pin-menu.ts"
 import { splitMenu } from "../split/split-actions.tsx"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
 import {
@@ -473,6 +474,17 @@ export function sessionTabMenu(model: AppModel, task: TaskRow, tab: TabRow, phon
 }
 
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
+  return withPinItem(model, task, sessionMenu(model, task, tab))
+}
+
+function withPinItem(model: AppModel, task: TaskRow, items: MenuItem[]): MenuItem[] {
+  const pin = pinMenu(model, task)
+  const at = items.findIndex((item) => item.section === "copy" || item.section === "danger")
+  if (!pin) return items
+  return at < 0 ? [...items, pin] : [...items.slice(0, at), pin, ...items.slice(at)]
+}
+
+function sessionMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items = tab ? tabMenuItems(model, task, tab) : []
   if (isBot(task)) return [...items, ...botMenu(model, task)]
   if (isConversation(task)) {

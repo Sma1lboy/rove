@@ -38,6 +38,8 @@ import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
 import { openTab } from "../sessions/task-dialogs.tsx"
 import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
+import { PinButton } from "../spaces/pinned/pin-button.tsx"
+import { PinnedDock } from "../spaces/pinned/pinned-dock.tsx"
 import { SplitPane } from "../split/split-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
 import { useStore } from "../store.ts"
@@ -354,7 +356,14 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                         )
                     : undefined
                 }
-                extra={task && !bot ? <ShareButton model={model} task={task} narrow /> : undefined}
+                extra={
+                  task && !bot ? (
+                    <>
+                      <PinButton model={model} task={task} narrow />
+                      <ShareButton model={model} task={task} narrow />
+                    </>
+                  ) : undefined
+                }
                 action={
                   task && browserTab ? (
                     <PhoneBrowserMore
@@ -390,6 +399,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
         {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
       </div>
+      {task && !narrow && <PinnedDock model={model} session={task.id} />}
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
           {task && !isConversation(task) && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}

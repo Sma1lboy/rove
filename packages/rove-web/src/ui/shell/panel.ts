@@ -41,7 +41,7 @@ export const PTAB_LABEL = "truncate"
 export const ptabCloseClass = (active: boolean): string =>
   `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-icon border-none p-0 font-mono text-title leading-none text-subtle-foreground hover:bg-accent hover:text-foreground touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-background opacity-0 group-data-lifted/ptab:invisible group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
 
-export const TAB_STRIP_RIGHT = "ml-auto flex min-w-0 items-center gap-1"
+export const TAB_STRIP_RIGHT = "ml-auto flex min-w-0 items-center gap-0.5"
 export const PANEL_LAUNCH = "flex gap-0.5"
 
 export const SIDE_DIVIDER = `relative row-1 cursor-col-resize touch-none ${PANE_HAIRLINE.dividerBefore} after:absolute after:inset-x-[-3px] after:inset-y-0 after:content-['']`
@@ -88,5 +88,10 @@ export const ANNOTATE_LAYER =
   "absolute inset-0 size-full cursor-crosshair touch-none fill-none stroke-primary [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.5]"
 export const ANNOTATE_INPUT =
   "absolute min-w-24 rounded-xs border-hairline border-primary bg-background px-1 font-sans text-body text-primary focus:outline-none"
+export const ANNOTATE_PLACE =
+  "pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2 *:pointer-events-auto"
+export const ANNOTATE_DOCK = "flex h-9 flex-none items-center justify-center"
+export const ANNOTATE_NOTE =
+  "max-w-full rounded-overlay border-hairline border-border bg-popover px-3 py-1.5 text-center text-body text-foreground shadow-popover"
 export const ANNOTATE_BAR =
-  "absolute bottom-3 left-1/2 flex w-max -translate-x-1/2 items-center whitespace-nowrap gap-0.5 rounded-[max(var(--radius-overlay),var(--radius-control))] border-hairline border-border bg-popover p-1 shadow-popover [&_svg]:flex-none"
+  "flex w-max items-center whitespace-nowrap gap-0.5 rounded-[max(var(--radius-overlay),var(--radius-control))] border-hairline border-border bg-popover p-1 shadow-popover [&_svg]:flex-none"

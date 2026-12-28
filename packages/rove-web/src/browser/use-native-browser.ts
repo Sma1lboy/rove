@@ -25,7 +25,6 @@ export interface NativeBrowserHandle {
   goForward(): void
   reload(): void
   setOwner(owner: DesktopBrowserOwner): void
-  captureDataUrl(): Promise<string>
 }
 
 export function sameTabInfo(a: DesktopBrowserTabInfo | null, b: DesktopBrowserTabInfo | null): boolean {
@@ -198,14 +197,7 @@ function useNativeBrowserActions(
     [bridge, idRef],
   )
 
-  const captureDataUrl = useCallback(async () => {
-    const id = idRef.current
-    if (!bridge || !id) throw new Error("native browser tab is not ready")
-    const base64 = await bridge.capture(id)
-    return `data:image/png;base64,${base64}`
-  }, [bridge, idRef])
-
-  return { navigate, goBack, goForward, reload, setOwner, captureDataUrl }
+  return { navigate, goBack, goForward, reload, setOwner }
 }
 
 export function useNativeBrowser(opts: {
@@ -215,7 +207,6 @@ export function useNativeBrowser(opts: {
   readonly enabled: boolean
   readonly shown: boolean
   readonly hidden?: boolean
-  readonly paused: boolean
   readonly stage: RefObject<HTMLDivElement | null>
   readonly onUrlSync: (url: string) => void
 }): NativeBrowserHandle | null {
@@ -340,7 +331,7 @@ export function useNativeBrowser(opts: {
   }, [bridge, opts.enabled, panelKey, commitState])
 
   const tabId = state?.id ?? null
-  const shouldShow = Boolean(bridge && opts.enabled && opts.shown && !opts.hidden && !opts.paused && !occluded && tabId)
+  const shouldShow = Boolean(bridge && opts.enabled && opts.shown && !opts.hidden && !occluded && tabId)
   useEffect(() => {
     if (!bridge || !tabId) return
     const el = opts.stage.current

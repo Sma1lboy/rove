@@ -18,6 +18,7 @@ import {
   sessionsTab,
   settingsAt,
   spaceFocus,
+  spaceSession,
   toast,
 } from "../ui.ts"
 import { beforeLayer, layerDepth, takePrePushed } from "./back/layers.ts"
@@ -90,7 +91,8 @@ export function openConnectors(focus?: string): void {
   closeDialog()
   openPage("connectors")
 }
-export function openSpace(space: string): void {
+export function openSpace(space: string, session?: string): void {
+  spaceSession.set(session ?? null)
   spaceFocus.set(space)
   openPage("space")
 }

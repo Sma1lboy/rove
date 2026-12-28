@@ -93,14 +93,24 @@ export const byOf = (person: Person, card: Card) => cardOf(person, card).locator
 export const columnsOf = ({ board }: Person) => board.locator("h2").allInnerTexts()
 export const noteOf = ({ board }: Person) => board.locator("#note").innerText()
 
-export const linkRow = ({ page }: Person, role: "view" | "operate") => page.locator(`[data-share-role="${role}"]`)
+export const linkRow = ({ page }: Person, role: "view" | "operate") => page.locator(`[data-share-row="${role}"]`)
+export async function stopLink(owner: Person, role: "view" | "operate"): Promise<void> {
+  const stop = { name: say("share.stop"), exact: true }
+  await linkRow(owner, role).getByRole("button", stop).click()
+  await owner.page.getByRole("button", stop).last().click()
+}
 export const openShare = ({ page }: Person) =>
-  page.getByRole("button", { name: say("spaces.share.button"), exact: true }).filter({ visible: true }).first().click()
+  page
+    .getByRole("button", { name: new RegExp(`^(${say("spaces.share.button")}|${say("spaces.share.title")})$`) })
+    .filter({ visible: true })
+    .first()
+    .click()
 
-export async function share(owner: Person, role: "view" | "operate", button = "guest.make"): Promise<string> {
-  const row = linkRow(owner, role)
-  await row.getByRole("button", { name: say(button), exact: true }).click()
-  const link = row.locator("input")
+export async function share(owner: Person, role: "view" | "operate", button = "guest.copy"): Promise<string> {
+  const { page } = owner
+  await page.locator(`[data-role="${role}"]`).click()
+  await page.locator(`[data-share-go="${role}"]`).filter({ hasText: say(button) }).click()
+  const link = page.locator(`[data-share-created="${role}"] input`)
   await until(async () => (await link.inputValue()).startsWith("http"))
   return link.inputValue()
 }

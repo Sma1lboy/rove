@@ -19,9 +19,13 @@ import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
+import type { GallerySlide } from "./image-gallery.tsx"
 import { type ImageRead, findScrollContainer, imageKey, imageLoaderFor } from "./transcript-image-store.ts"
 
 const ImageGallery = lazy(() => requireChunk(import("./image-gallery.tsx")).then((m) => ({ default: m.ImageGallery })))
+
+export const openSlides = (slides: readonly GallerySlide[], index: number): void =>
+  dialog.set(<ImageGallery slides={slides} index={index} />)
 
 export function openGallery(from: HTMLImageElement): void {
   const scope = findScrollContainer(from) ?? document
@@ -29,11 +33,9 @@ export function openGallery(from: HTMLImageElement): void {
     (img) => img === from || (img.complete && img.naturalWidth > 0),
   )
   if (!shown.includes(from)) shown.splice(0, shown.length, from)
-  dialog.set(
-    <ImageGallery
-      slides={shown.map((img) => ({ src: img.currentSrc || img.src, alt: img.alt }))}
-      index={shown.indexOf(from)}
-    />,
+  openSlides(
+    shown.map((img) => ({ src: img.currentSrc || img.src, alt: img.alt })),
+    shown.indexOf(from),
   )
 }
 

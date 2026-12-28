@@ -1,42 +1,27 @@
-import { beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({ start: vi.fn(), apply: vi.fn() }))
 vi.mock("../../src/tui/index.tsx", () => ({ startTui: mocks.start }))
 vi.mock("../../src/cli/onboarding/onboarding.ts", () => ({ runPendingWelcomeInstalls: mocks.apply }))
-import { launchTui, trackWelcomeWrite } from "../../src/cli/onboarding/launch-tui.ts"
-beforeEach(() => {
-  vi.clearAllMocks()
-  trackWelcomeWrite(Promise.resolve())
-})
-it("waits for renderer release and accepted-choice persistence before installing", async () => {
+import { launchTui } from "../../src/cli/onboarding/launch-tui.ts"
+
+const atQuit = () => process.listeners("exit").filter((listener) => listener === mocks.apply)
+beforeEach(() => vi.clearAllMocks())
+afterEach(() => process.removeListener("exit", mocks.apply))
+
+it("applies a queued welcome install when Rove quits, and a leftover one before the TUI takes the screen", async () => {
   const order: string[] = []
-  let release!: () => void
-  mocks.start.mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        release = resolve
-      }),
-  )
+  mocks.start.mockImplementation(async () => {
+    order.push("tui mounted")
+  })
   mocks.apply.mockImplementation(() => order.push("install"))
-  const run = launchTui()
-  await vi.waitFor(() => expect(release).toBeDefined())
-  let save!: () => void
-  trackWelcomeWrite(
-    new Promise<void>((resolve) => {
-      save = resolve
-    }),
-  )
-  expect(mocks.apply).not.toHaveBeenCalled()
-  release()
-  await Promise.resolve()
-  expect(mocks.apply).not.toHaveBeenCalled()
-  order.push("saved")
-  save()
-  await run
-  expect(order).toEqual(["saved", "install"])
-  expect(mocks.apply).toHaveBeenCalledTimes(1)
+  await launchTui()
+  expect(order).toEqual(["install", "tui mounted"])
+  for (const quit of atQuit()) quit(0)
+  expect(order).toEqual(["install", "tui mounted", "install"])
 })
-it("does not run terminal installers if the TUI fails to start", async () => {
+
+it("leaves nothing to run at quit if the TUI fails to start", async () => {
   mocks.start.mockRejectedValue(new Error("renderer failed"))
   await expect(launchTui()).rejects.toThrow("renderer failed")
-  expect(mocks.apply).not.toHaveBeenCalled()
+  expect(atQuit()).toEqual([])
 })
