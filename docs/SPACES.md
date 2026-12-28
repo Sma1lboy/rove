@@ -35,7 +35,7 @@ rove api space-create --title "Release board" --icon rocket \
 
 ## Keep it above a chat
 
-Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. From the space's own page, press **⋯** and **Show above a chat…**, then pick a session. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
+Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. From the space's own page, press **⋯** and **Show above a chat…**, then pick a session or type to find one. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
 
 - Drag its lower edge to resize it. Click its name to fold it, and the **×** to take it away.
 - Rove remembers this for each session, in this browser.

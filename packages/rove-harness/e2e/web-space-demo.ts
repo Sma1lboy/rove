@@ -82,6 +82,26 @@ async function walk(browser: Browser, app: string, under: string, phone: boolean
       await own.waitFor()
       check(`${name}: a mod's own page can be hidden and put back`, true)
     }
+    await page.goto(`${server.url.origin}${under}/demo.html?bots&sessions=120`)
+    if (phone) await page.locator('[data-phone-tabs] [data-tab="more"]').click()
+    await page.getByText("Release board", { exact: true }).filter({ visible: true }).first().click()
+    await page.locator(phone ? '[data-nav="space-more"]' : "[data-space-more]").filter({ visible: true }).click()
+    await page.getByText(phone ? "Open for a session…" : "Show above a chat…").click()
+    const picks = page.locator("[data-session-pick]").getByRole("option")
+    await picks.first().waitFor()
+    const [few, tall] = [await picks.count(), (await page.locator("[data-session-pick]").boundingBox())?.height]
+    await page.locator("[data-session-pick] input").fill("split billing work/77")
+    const none = await picks.count()
+    await page.locator("[data-session-pick] input").fill("split login")
+    await picks.nth(8).waitFor({ state: "detached" })
+    const found = await picks.allInnerTexts()
+    const still = (await page.locator("[data-session-pick]").boundingBox())?.height
+    check(`${name}: with 120 more sessions the picker shows a few, finds by typing, and keeps its size`, few === 8 && none === 0 && found.length === 3 && found.every((text) => text.startsWith("Split login page")) && Math.abs((tall ?? 0) - (still ?? 9)) < 1, { few, none, found, tall, still })
+    await shot("pick")
+    await picks.nth(1).click()
+    const closed = await page.locator("[data-session-pick]").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false)
+    if (!phone) await page.locator("[data-pinned-page] iframe[data-space-seen]").waitFor()
+    check(`${name}: a session found by typing opens`, closed)
     check(`${name}: nothing the demo asked for is missing`, missing.length === 0, missing)
   } catch (err) {
     check(`${name}: the walk got to its end`, false, { err: String(err).slice(0, 400), missing })

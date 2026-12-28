@@ -38,7 +38,7 @@ const { narrowViewsFor } = await import("../src/rail/rail-chrome.tsx")
 const { hasNoRepo } = await import("../src/review/code-home.ts")
 const { freezeRowOrder } = await import("../src/rail/rail-slide.ts")
 const { allCommands } = await import("../src/shell/commands.ts")
-const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette-view.tsx")
+const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette/rank.ts")
 const { closeDialogWithoutRestore, dialog } = await import("../src/ui.ts")
 const { SETTINGS_DIALOG, SETTINGS_OVERLAY } = await import("../src/ui/pages/settings.ts")
 
