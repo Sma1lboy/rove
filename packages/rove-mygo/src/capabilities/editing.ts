@@ -27,9 +27,6 @@ const WITH_META: Partial<Record<Unit, Unit>> = { character: "lineboundary", line
 let lastKey: any = null
 
 function forgetRemoved() {
-  const selection = G.getSelection()
-  if (selection.anchorNode && !(selection.anchorNode.isConnected && selection.focusNode.isConnected))
-    selection.removeAllRanges()
   if (lastKey && !lastKey.target?.isConnected) lastKey = null
   dom.forgetPointer()
 }
