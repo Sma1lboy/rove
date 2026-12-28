@@ -71,6 +71,25 @@ export function compute(
     stats.reused++
     return c
   }
+  c = computeFresh(ranks, inline, parent, blockify, inhs)
+  if (!own_) {
+    if (!tied.has(ranks) && [...c.sp].some(([p, v]) => v === "inherit" && !inherits.has(p))) {
+      tied.add(ranks)
+      shelf.set(-(parent?.id ?? 0) * 2 - +blockify - 1, c)
+    } else shelf.set(key, c)
+  }
+  stats.comps++
+  return c
+}
+
+export function computeFresh(
+  ranks: string,
+  inline: Map<string, string> | undefined,
+  parent: Comp | null,
+  blockify: boolean,
+  cache?: Map<string, Inh>,
+): Comp {
+  const up = parent?.inh ?? ROOT
   const [base, ...more] = ranks.split("|") as [string, ...string[]]
   const sp = cascade(base, inline),
     own = new Map<string, string>()
@@ -109,10 +128,14 @@ export function compute(
   let inh = up
   if (k || inhVars.size) {
     const ik = `${up.id}#${k}#${inhVars.size ? [...inhVars].join(";") : ""}`
-    inh = inhs.get(ik)!
-    if (!inh) inhs.set(ik, (inh = { id: ++cid, v, fs, vars }))
+    const saved = cache?.get(ik)
+    if (saved) inh = saved
+    else {
+      inh = { id: ++cid, v, fs, vars }
+      cache?.set(ik, inh)
+    }
   }
-  c = { id: ++cid, sp, own, inh, up, r: new Map(), states: [], display: "", parent }
+  const c: Comp = { id: ++cid, sp, own, inh, up, r: new Map(), states: [], display: "", parent }
   let d = get(c, "display") ?? "inline"
   if (blockify && d.startsWith("inline")) d = d === "inline" || d === "inline-block" ? "block" : d.slice(7)
   c.display = d
@@ -130,13 +153,6 @@ export function compute(
     if (diff.size) c.states.push([m.slice(0, i), diff])
   }
 
-  if (!own_) {
-    if (!tied.has(ranks) && [...sp].some(([p, v]) => v === "inherit" && !inherits.has(p))) {
-      tied.add(ranks)
-      shelf.set(-(parent?.id ?? 0) * 2 - +blockify - 1, c)
-    } else shelf.set(key, c)
-  }
-  stats.comps++
   return c
 }
 

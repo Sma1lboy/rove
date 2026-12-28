@@ -14,20 +14,29 @@ interface Cand {
   fixed?: string
   memo: boolean
   odd: Entry[]
+  spots?: Map<number, string>
+  stale?: true
 }
 
-const cands = new Map<string, Cand>()
+const cands = new Map<string, Cand>(),
+  waiting = new Map<string, Set<string>>()
 
 const owns = new Map<string, number>(),
   spots = new Map<number, number>()
 
-let byOwn: Record<string, Cand>[] = [],
-  byspot = new Map<number, string>()
+let byOwn: Record<string, Cand>[] = []
 
 export const forget = () => {
   cands.clear()
+  waiting.clear()
   byOwn = []
-  byspot.clear()
+}
+
+export function invalidate(name: string) {
+  const keys = waiting.get(name)
+  if (!keys) return
+  for (const key of keys) cands.get(key)!.stale = true
+  waiting.delete(name)
 }
 
 function ownOf(el: any): number {
@@ -49,15 +58,23 @@ export function spotOf(el: any, up: number): number {
 export function candidates(el: El, which?: string): Cand {
   const o = ownOf(el),
     l = (byOwn[o] ??= {}),
-    w = which ?? "self"
-  return (l[w] ??= gather(el, which))
+    w = which ?? "self",
+    c = l[w]
+  return c && !c.stale ? c : (l[w] = gather(el, which))
 }
 
-function gather(el: El, which?: string): Cand {
+function gather(el: El, which?: string, fresh = false): Cand {
   const cls = el.at.get("class") ?? "",
     key = which ? `${which}|${cls}` : `${el.localName}|${cls}`
-  let c = cands.get(key)
-  if (c) return c
+  let c = fresh ? undefined : cands.get(key)
+  if (c && !c.stale) return c
+  const available = (name: string) => {
+    if (seen.has(name)) return true
+    let keys = waiting.get(name)
+    if (!keys) waiting.set(name, (keys = new Set()))
+    keys.add(key)
+    return false
+  }
   const list: Entry[] = [],
     src = which ? pseudoOf[which]! : { byClass, rest }
   for (const k of el.classSet) for (const e of src.byClass.get(k) ?? []) list.push(e)
@@ -68,7 +85,7 @@ function gather(el: El, which?: string): Cand {
     .filter(
       (e) =>
         (top || !e.s.s[0]!.p?.some((p) => p[0] === "root")) &&
-        e.need.every((n) => seen.has(n)) &&
+        (fresh || e.need.every(available)) &&
         (!e.media || mediaOk(e.media)),
     )
     .sort((a, b) => a.rank - b.rank)
@@ -82,8 +99,12 @@ function gather(el: El, which?: string): Cand {
     memo: ok.every((e) => !(e.struct || e.has || e.odd || e.cq) || !e.state.length),
   }
   if (ok.every((e) => e.simple && !e.cq)) c.fixed = ok.map((e) => `${e.rank} `).join("")
-  cands.set(key, c)
+  if (!fresh) cands.set(key, c)
   return c
+}
+
+export function matchFresh(el: El, which?: string) {
+  return matchAll(el, gather(el, which, true), which)
 }
 
 export const asksWidth = new Set<any>()
@@ -111,11 +132,11 @@ export function matched(el: El, which?: string): string {
       ? (el as any).spot * 4 + (which ? (which === "before" ? 1 : which === "after" ? 2 : 3) : 0)
       : 0
   if (at) {
-    const m = byspot.get(at)
+    const m = c.spots?.get(at)
     if (m !== undefined) return m
   }
   const m = matchAll(el, c, which)
-  if (at) byspot.set(at, m)
+  if (at) (c.spots ??= new Map()).set(at, m)
   return m
 }
 

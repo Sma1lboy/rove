@@ -88,8 +88,7 @@ function must(s: Selector, out: string[]) {
   }
 }
 
-export const needed = new Set<string>(),
-  seen = new Set<string>()
+export const seen = new Set<string>()
 
 type Bucket = Map<string, Entry[]>
 
@@ -122,7 +121,6 @@ export const pseudoOf: Record<string, { byClass: Bucket; rest: Entry[] }> = {
     e.rel.push("@")
   }
   must(s, e.need)
-  for (const n of e.need) needed.add(n)
   scan(s, e, false)
   e.simple = s.s.length === 1 && x.c?.length === 1 && !x.t && !x.i && !x.a && !x.p
   const put = (m: Bucket, k: string) => {

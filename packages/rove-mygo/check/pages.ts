@@ -3,12 +3,12 @@ import { resolve } from "node:path"
 import { type Browser, chromium } from "playwright-core"
 import { BUILD, FONTS } from "../scripts/paths.ts"
 import { compareTrees } from "./accessibility.ts"
-import { atMost, launch, sleep, until } from "./app.ts"
+import { type App, atMost, launch, sleep, until } from "./app.ts"
 import known from "./pages.json"
 import { CHAT, RECTS, type Rect, TERMINAL_LINE, chatButton, compareRects, find, messageShown } from "./probe.ts"
 import type { Report } from "./report.ts"
 
-const PAGES: Record<string, string | null> = {
+export const PAGES: Record<string, string | null> = {
   home: null,
   bots: "Bots",
   kanban: "Kanban",
@@ -76,17 +76,20 @@ async function openInBrowser(browser: Browser, origin: string, name: string, ope
   return { page, rects: await settled(() => page.evaluate(RECTS), open ? before : "") }
 }
 
+export async function goTo(app: App, open: string) {
+  await app.click(...((await until(open, () => app.ev(find(open)))) as [number, number]))
+  if (open !== CHAT) return
+  await until("the session's terminal", async () => (await app.ev(SCREEN)).includes(TERMINAL_LINE), 10_000)
+  await app.click(...((await until("the chat button", () => app.ev(chatButton))) as [number, number]))
+  await until("the messages", () => app.ev(messageShown), 10_000)
+}
+
 export async function openOurs(name: string, open: string | null) {
   const app = await launch({ ROVE_MYGO_QUERY: "x", ROVE_MYGO_DARK: "1" })
   try {
     await until(name, () => app.ev(find(open ?? "New session")))
     const before = JSON.stringify(await settled(() => app.ev(RECTS)))
-    if (open) await app.click(...((await app.ev(find(open))) as [number, number]))
-    if (open === CHAT) {
-      await until("the session's terminal", async () => (await app.ev(SCREEN)).includes(TERMINAL_LINE), 10_000)
-      await app.click(...((await until("the chat button", () => app.ev(chatButton))) as [number, number]))
-      await until("the messages", () => app.ev(messageShown), 10_000)
-    }
+    if (open) await goTo(app, open)
     return { app, rects: await settled(() => app.ev(RECTS), open ? before : "") }
   } catch (error) {
     await app.close()

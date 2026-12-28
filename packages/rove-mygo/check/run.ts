@@ -19,6 +19,7 @@ import { checkNotification } from "./notification.ts"
 import { checkPages } from "./pages.ts"
 import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
+import { checkRestyle } from "./restyle.ts"
 import { checkSelection } from "./selection.ts"
 import { checkStart } from "./start.ts"
 import { checkStorage } from "./storage.ts"
@@ -89,6 +90,7 @@ if (!report.failed)
     wants("accessibility") && report.guard("accessibility", () => checkUse(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
     wants("digest") && report.guard("digest", () => checkDigest(report)),
+    wants("restyle") && report.guard("restyle", () => checkRestyle(report)),
     wants("timers") && report.guard("timers", () => checkTimers(report)),
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),

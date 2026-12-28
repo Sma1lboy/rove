@@ -3,10 +3,10 @@ import { El } from "../dom/element.ts"
 import { hooks } from "../dom/hooks.ts"
 import { cascade, clearComps, compute } from "./cascade.ts"
 import { type Comp } from "./computed.ts"
-import { candidates, forget, matched, spotOf } from "./match.ts"
+import { candidates, forget, invalidate, matched, spotOf } from "./match.ts"
 import { mediaMemo, watched } from "./media.ts"
 import { pseudos } from "./pseudo.ts"
-import { asked, hasNames, needed, relNames, seen } from "./sheet.ts"
+import { asked, hasNames, relNames, seen } from "./sheet.ts"
 import { stats } from "./stats.ts"
 
 export function resized() {
@@ -71,7 +71,7 @@ hooks.attr = (el, n) => {
     for (const c of el.classSet)
       if (!seen.has(c)) {
         seen.add(c)
-        if (needed.has(c)) forget()
+        invalidate(c)
       }
   if (n === "class" || n === "style" || n === "checked" || asked.has(n) || !n.startsWith("aria-")) {
     let names: string[]
@@ -135,7 +135,7 @@ function visit(el: El, parent: Comp | null, forced: boolean, down0: Names | null
   const mk0 = el.mk
   if (el.sd || sub || !was) el.mk = one(matched(el))
   if (el.sd || sub || !was || forced) {
-    const flex = (!!parent && /flex|grid/.test(parent.display)) || /absolute|fixed/.test(posOf(el.mk!, parent))
+    const flex = blockify(el.mk!, parent)
     if (!was || sub || forced || el.si || el.mk !== mk0) el.C = compute(el.mk!, el.inline, parent, flex)
     el.si = false
     pseudos(el)
@@ -161,10 +161,11 @@ const strings = new Map<string, string>(),
 
 const posMemo = new Map<string, string>()
 
-function posOf(mk: string, _p: Comp | null) {
+export function blockify(mk: string, parent: Comp | null) {
+  if (parent && /flex|grid/.test(parent.display)) return true
   let p = posMemo.get(mk)
   if (p === undefined) posMemo.set(mk, (p = cascade(mk.split("|")[0]!).get("position") ?? ""))
-  return p
+  return /absolute|fixed/.test(p)
 }
 
 export function flushStyle() {

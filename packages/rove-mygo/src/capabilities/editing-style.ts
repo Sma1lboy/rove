@@ -2,7 +2,7 @@ import { expand } from "../../scripts/styles/expand.ts"
 import { forget } from "../css/match.ts"
 import { mark } from "../css/restyle.ts"
 import { type Selector, parse } from "../css/selector-parse.ts"
-import { type Entry, byClass, byRank, byTag, needed, pseudoOf, relNames, rest, rules } from "../css/sheet.ts"
+import { type Entry, byClass, byRank, byTag, pseudoOf, relNames, rest, rules } from "../css/sheet.ts"
 import { document } from "../dom/document.ts"
 
 const STATE = /^(hover|active|focus|focus-visible|focus-within)$/
@@ -33,7 +33,6 @@ function addSelector(s: Selector, rule: number) {
     rel,
   }
   byRank.push(entry)
-  for (const c of need) needed.add(c)
   for (const name of rel) relNames.add(name)
   if (s.e) {
     const pseudo = pseudoOf[s.e]!
