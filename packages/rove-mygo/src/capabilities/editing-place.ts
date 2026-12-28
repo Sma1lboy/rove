@@ -90,8 +90,10 @@ function lineHeight(el: any): number {
   return said === "normal" ? normal(fs, v["font-family"]) : said.endsWith("px") ? Number.parseFloat(said) : +said * fs
 }
 
-export const drawnLength = (box: Box): number =>
-  runs(box.items!, box.el.C).items.reduce((n, r) => n + (r.length === 1 ? 1 : r[0].length), 0)
+const drawnText = (box: Box): string =>
+  runs(box.items!, box.el.C)
+    .items.map((r) => (r.length === 1 ? "\uFFFC" : r[0]))
+    .join("")
 
 export function spotOf(place: Place): Spot | null {
   const { node, offset } = nearText(place)
@@ -114,7 +116,7 @@ export function spotOf(place: Place): Spot | null {
     const boxes = boxesOf(up)
     const box = offset > 0 ? boxes.at(-1) : boxes[0]
     if (box) {
-      const all = offset > 0 && childAt(node, offset - 1)?.localName !== "br" ? drawnLength(box) : 0
+      const all = offset > 0 && childAt(node, offset - 1)?.localName !== "br" ? drawnText(box).length : 0
       return inBox(box, all)
     }
     if (up.bx) return { id: up.bx.id, at: 0, ...edges(up), height: lineHeight(up) }
@@ -170,7 +172,8 @@ export function caretRect(place: Place): Rect | null {
 }
 
 export function placeInBox(box: Box, x: number, y: number): Place {
-  const n = drawnLength(box)
+  const text = drawnText(box)
+  const n = text.length
   const nothing = { node: box.el, offset: 0 }
   if (!n) return nothing
   const chunks = n > CHUNK * 4 ? partsOf(box.id, 0, n, CHUNK) : [{ id: box.id, from: 0, to: n }]
@@ -193,8 +196,7 @@ export function placeInBox(box: Box, x: number, y: number): Place {
     if (d < gap) [best, gap] = [c, d]
   }
   const past = x > (best.rect.left + best.rect.right) / 2
-  const breaks = best.rect.right - best.rect.left < 0.5 && best.to === n
-  return domPoint({ id: box.id, at: past && !breaks ? best.to : best.at }) ?? nothing
+  return domPoint({ id: box.id, at: past && text[best.at] !== "\n" ? best.to : best.at }) ?? nothing
 }
 
 interface Part {

@@ -69,7 +69,11 @@ func (n *node) editable() {
 	}
 	e := &editor{host: n, marks: map[int][]textMark{}}
 	editors[n.id] = e
-	n.el.TextClient(e).OnKey(func(k ui.KeyEvent) bool { return k.Mods&ui.Super == 0 }).OnFocus(e.focus)
+	n.el.TextClient(e).OnKey(typesNothing).OnFocus(e.focus)
+}
+
+func typesNothing(k ui.KeyEvent) bool {
+	return k.Mods&ui.Super == 0 && (k.Key == ui.KeyTab || len(domKeys[k.Key][0]) > 1)
 }
 
 func (n *node) editFocus() {
