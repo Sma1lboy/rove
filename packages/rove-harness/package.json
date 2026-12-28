@@ -22,7 +22,6 @@
     "e2e:space-demo": "bun e2e/web-space-demo.ts",
     "e2e:space-versions": "bun e2e/web-space-versions.ts",
     "e2e:space-computers": "bun e2e/web-space-computers.ts",
-    "e2e:rail-pick": "bun e2e/web-rail-pick.ts",
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:bot-avatars": "bun e2e/web-bot-avatars.ts",
     "e2e:panel-width": "bun e2e/web-panel-width.ts",

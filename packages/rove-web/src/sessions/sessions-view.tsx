@@ -39,7 +39,7 @@ import {
   pgRowNameClass,
 } from "../ui/shell/page.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
-import { ArchiveFlags } from "./archive/archive-button.tsx"
+import { ArchiveFlags } from "./archive/archive-flags.tsx"
 import { archiveFlow, archiveLabel, archiveMany } from "./archive/archive-flow.tsx"
 import { archivePlan, togglePick } from "./archive/archive-plan.ts"
 import {

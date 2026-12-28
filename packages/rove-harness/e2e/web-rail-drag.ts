@@ -193,7 +193,12 @@ try {
   await row("T-LAND").click({ modifiers: ["ControlOrMeta"] })
   const unpicked = await page.locator("[data-rail-body] [data-row].bg-primary-soft").count()
   expect("cmd-click toggles one", unpicked === picked - 1, { picked, unpicked })
+  await row("T-REV").click({ button: "right" })
+  expect("a picked row opens the menu for all of them", await page.getByRole("menuitem", { name: /^Archive \d+ sessions$/ }).isVisible(), picked)
   await page.keyboard.press("Escape")
+  await row("T-LAND").click({ modifiers: ["ControlOrMeta"] })
+  await page.keyboard.press("Escape")
+  expect("escape clears the pick", (await page.locator("[data-rail-body] [data-row].bg-primary-soft").count()) === 0, picked)
   await row("T-WAIT").click()
 
   from = await mark()
