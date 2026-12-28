@@ -104,6 +104,7 @@ rove-web's own editors run here: ProseMirror for documents, CodeMirror for files
 - An editable element's selection, caret, highlight and Copy are its own; the selection goes to no `Selectable` container.
 - `editing-place.ts` finds the text at a point and the point of a text, `editing-move.ts` moves by letter, word, line and paragraph.
 - `editing-style.ts` adds the rules CodeMirror writes into `<style>` when it starts. It reads only `<style>` elements in `<head>`.
+- `new CSSStyleSheet()` exists but its rules are not applied. The document editor needs it to exist: only then does it keep paragraphs far from the screen out of the layout, which it does with inline styles. Without that, 300 KB of Markdown took seconds to lay out. Any other rule given to one is reported in the log.
 - `bun run check editing` does the same steps in Chromium and here, `bun run check documents` saves and reopens on a real server, and `bun check/editing-big.ts` measures 10,000 lines of source and 300 KB of Markdown.
 
 Spelling is not checked, and a real input method was not tried, only composition sent by a script.

@@ -49,7 +49,24 @@ function inlineRects(el: any): any[] | null {
   return range.getClientRects()
 }
 
+function rememberChildren() {
+  const proto = G.HTMLElement.prototype
+  const { get } = Object.getOwnPropertyDescriptor(G.Node.prototype, "children")!
+  Object.defineProperty(proto, "children", {
+    configurable: true,
+    get(this: any) {
+      return (this.childList ??= get!.call(this))
+    },
+  })
+  const { kids } = hooks
+  hooks.kids = (parent: any) => {
+    parent.childList = undefined
+    kids(parent)
+  }
+}
+
 export function install() {
+  rememberChildren()
   G.DOMParser = class {
     parseFromString(text: string) {
       return parsed(text)
@@ -118,6 +135,8 @@ export function install() {
   }
   Object.assign(Range.prototype, { detach() {} })
   G.scrollBy = () => {}
+  G.HTMLOListElement = class {}
+  Object.defineProperty(G.HTMLOListElement, Symbol.hasInstance, { value: (x: any) => x?.localName === "ol" })
   G.Window = class {}
   Object.defineProperty(G.Window, Symbol.hasInstance, { value: (x: any) => x === G })
   G.Selection.prototype.modify = function (this: any, how: string, direction: string, unit: string) {
