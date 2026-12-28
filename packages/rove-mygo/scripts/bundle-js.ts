@@ -34,6 +34,12 @@ function resolver(native: boolean): BunPlugin {
         contents: `export default ${JSON.stringify(`asset:${a.path}`)}`,
         loader: "js",
       }))
+      if (native)
+        // Its rules are in the style table; loading it asks for its fonts.
+        b.onLoad({ filter: /\/katex\.min\.css$/ }, () => ({
+          contents: `globalThis.__host?.("katex-fonts", "")`,
+          loader: "js",
+        }))
       b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }))
       // A worker has no module loader: what it imports by address is read and run.
       b.onLoad({ filter: /\/mermaid-worker\.ts$/ }, async (a) => {
