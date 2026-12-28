@@ -28,11 +28,35 @@ const SCENARIOS: Scenario[] = [
       await settle()
     },
   },
+  {
+    name: "panel tabs",
+    items: `[...document.querySelectorAll('[role="tablist"] [data-tab]')]`,
+    prepare: async (side) => {
+      const tabs = () => side.ev(`document.querySelectorAll('[role="tablist"] [data-tab]').length`)
+      if (!(await tabs())) {
+        await click(side, "CTidy the README")
+        await side.press("Cmd+K")
+        await settle()
+        await side.type("browser")
+        await side.press("Enter")
+        await settle()
+      }
+      while ((await tabs()) < 3) await click(side, "New tab")
+    },
+  },
+  {
+    name: "engines",
+    items: `[...document.querySelectorAll("[data-engine]")]`,
+    prepare: async (side) => {
+      await click(side, "Settings")
+      await click(side, "Engines")
+    },
+  },
 ]
 
 const read = (items: string) => `${items}.filter((el) => el.getClientRects().length).map((el) => {
   const r = el.getBoundingClientRect()
-  return { name: (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
+  return { name: el.dataset.tab ?? (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
 })`
 
 interface Item {
@@ -75,12 +99,15 @@ async function walk(side: Side, { items, prepare }: Scenario) {
   }
   await ready()
   const { before, moved, after } = await drag(side, items, 0, 2)
+  await side.ev(`globalThis.__old = true`)
   await side.ev(`location.reload()`).catch(() => {})
   await sleep(1500)
   await ready()
+  const reloaded = !(await side.ev(`!!globalThis.__old`))
   const kept: string[] = (await side.ev(read(items))).map((item: Item) => item.name)
   await drag(side, items, kept.indexOf(before[0]!), 0)
-  return { changed: after.join() !== before.join(), moved, after, kept }
+  const places = (names: string[]) => names.map((name) => before.indexOf(name))
+  return { reloaded, changed: after.join() !== before.join(), moved, after: places(after), kept: places(kept) }
 }
 
 export async function checkDrag(report: Report, backend: Backend) {
