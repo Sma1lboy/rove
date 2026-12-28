@@ -39,7 +39,8 @@ function loops(el: any, b: Box, v: number): boolean {
     l.v.shift()
   }
   const m = l.t.length - 1
-  for (let n = 2; 2 * n <= m; n++) {
+  // The oldest value counts as no step: a dot begins anywhere in its loop.
+  for (let n = 2; 2 * n < m; n++) {
     let same = true
     for (let i = 0; i <= n && same; i++) same = near(l.v[m - i], l.v[m - i - n])
     if (!same) continue
