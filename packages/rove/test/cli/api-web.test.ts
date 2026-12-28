@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { type Server, createServer } from "node:net"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { normalizeWebArgv } from "@sma1lboy/rove-api/cli/api/handlers/session/handlers-web.ts"
 import { defaultDesktopBrowserSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
@@ -273,5 +273,38 @@ describe("rove api web", () => {
     expect(defaultDesktopBrowserSocketPath("C:\\Users\\alice", "win32")).toMatch(
       /^\\\\\.\\pipe\\rove-[0-9a-f]{8}-desktop-browser$/,
     )
+  })
+})
+
+describe("uploading a file with web batch", () => {
+  const upload = (...files: string[]) => JSON.stringify([{ action: "upload", ref: "@e1", files }])
+  const batch = (steps: string, caller?: { cli: boolean; insideWorktree?: string }) =>
+    invokeVerb("web", ["batch", steps], { client: null, runtime: stubRuntime(), ...(caller ? { caller } : {}) })
+
+  it("sends absolute paths, and refuses callers that may not read this computer's files", async () => {
+    const { socketPath, requests } = await startFakeDesktopIpc(() => ({
+      ok: true,
+      results: [{ index: 0, action: "upload", ok: true, value: { files: 1 } }],
+    }))
+    vi.stubEnv("ROVE_DESKTOP_BROWSER_SOCKET_PATH", socketPath)
+    await batch(upload("package.zip"))
+    expect(requests[0]?.params.steps).toEqual([{ action: "upload", ref: "@e1", files: [resolve("package.zip")] }])
+
+    await expectApiError(
+      () => batch(upload("/etc/hosts"), { cli: false, insideWorktree: "mcp:standard" }),
+      "MCP_FORBIDDEN",
+    )
+    await expectApiError(() => batch(upload("package.zip"), { cli: false }), "BAD_FLAG")
+    await expectApiError(() => batch(upload()), "BAD_FLAG")
+    expect(requests).toHaveLength(1)
+  })
+
+  it("does not report success when an older Rove Desktop skipped the upload", async () => {
+    const { socketPath } = await startFakeDesktopIpc(() => ({
+      ok: true,
+      results: [{ index: 0, action: "upload", ok: true }],
+    }))
+    vi.stubEnv("ROVE_DESKTOP_BROWSER_SOCKET_PATH", socketPath)
+    await expectApiError(() => batch(upload("package.zip")), "BROWSER_ERROR")
   })
 })

@@ -19,7 +19,7 @@ function setup(down = false) {
   const listeners = new Map<string, (data: unknown) => void>()
   const asked: [string, Record<string, unknown>][] = []
   const line = { muted: false, down, jobs: [] as unknown[] }
-  let reopen = () => {}
+  const hooks = new Set<() => void>()
   const push = (event: string, data: unknown) => listeners.get(event)?.(data)
   stops.push(space.on((rev, changes) => line.muted || push("space.data", { space: SPACE, rev, changes })))
   const client = {
@@ -28,9 +28,9 @@ function setup(down = false) {
       return () => void listeners.delete(event)
     },
     onOpen: (hook: () => void) => {
-      reopen = hook
+      hooks.add(hook)
       hook()
-      return () => {}
+      return () => hooks.delete(hook)
     },
     request: async (op: string, args: Record<string, unknown> = {}) => {
       asked.push([op, args])
@@ -52,9 +52,12 @@ function setup(down = false) {
       return {}
     },
   } as unknown as BridgeClient
+  const reopen = () => {
+    for (const hook of hooks) hook()
+  }
   const live = new LiveSpace(client, SPACE)
   stops.push(() => live.stop())
-  return { space, live, client, asked, line, push, reopen: () => reopen() }
+  return { space, live, client, asked, line, push, reopen }
 }
 
 function page(live: LiveSpace, held = false) {
@@ -239,4 +242,47 @@ test("a new version is tried once, after the one known to be good, and waits for
   const waits = [swapIn(10_000, 9_000, 11_000), swapIn(10_000, 9_000, 13_000), swapIn(0, 90_000, 90_000)]
   expect(waits).toEqual([2_000, 0, 0])
   expect([swapIn(38_000, 10_000, 38_000), swapIn(40_000, 10_000, 40_000)]).toEqual([2_000, 0])
+})
+
+test("a page can have Rove keep a write until it is saved, and still sees it when it is opened again meanwhile", async () => {
+  const { space, live, line, reopen } = setup()
+  await live.open()
+  const { rove } = page(live)
+  await rove.ready
+  line.down = true
+  let answered = false
+  const kept = rove.data.set("el/1", { points: [1, 2] }, { keep: true }).then((row) => {
+    answered = true
+    return row
+  })
+  await until(() => live.kept.unsaved.get().count === 1)
+  const again = page(live).rove
+  await again.ready
+  expect([answered, again.data.get("el/1")?.value]).toEqual([false, { points: [1, 2] }])
+  line.down = false
+  reopen()
+  expect((await kept).value).toEqual({ points: [1, 2] })
+  expect(space.open()).toMatchObject({ rev: 1 })
+})
+
+test("writes sent together land together or not at all", async () => {
+  const { space, live } = setup()
+  await live.open()
+  const { rove } = page(live)
+  await rove.ready
+  const err = await refused(
+    rove.data.write([
+      { key: "a", value: 1 },
+      { key: "ext/b", value: 2 },
+    ]),
+  )
+  expect([(err as { code: string }).code, space.open().rev]).toEqual(["SPACE_FORBIDDEN", 0])
+  const changes = await rove.data.write(
+    [
+      { key: "a", value: 1 },
+      { key: "b", value: 2 },
+    ],
+    { keep: true },
+  )
+  expect([changes.map(({ key }) => key), space.open().rev]).toEqual([["a", "b"], 2])
 })

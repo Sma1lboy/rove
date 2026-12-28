@@ -11,6 +11,8 @@ import type { AppModel } from "../model.ts"
 import { narrowView } from "../panels/panel-layout.ts"
 import { ICONS } from "../panels/panel-tabs.tsx"
 import { showNarrowView } from "../rail/rail-chrome.tsx"
+import { PinButton } from "../spaces/pinned/pin-button.tsx"
+import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
 import {
@@ -74,16 +76,21 @@ export function PhoneBotHead(props: { model: AppModel; task: TaskRow; title?: st
 export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
   const { tabId } = useStore(model.selection)
   const view = useStore(narrowView)
+  const next = nextBotReply(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
+  const spaces = (useStore(spacesOf(model.client)) ?? []).length > 0
+  const start = { label: t("bots.newConversation"), run: () => startConversation(model, task) }
+  const tucked = !!next && spaces
   return (
     <>
-      <NextBotReply model={model} />
+      {next && <NextBotReply model={model} next={next} />}
       {view !== "files" && (
         <GlassButton kind="bot-files" label={t("panel.files")} onClick={() => showNarrowView(task.id, tabId, "files")}>
           <Icon name={ICONS.files} size="lg" />
         </GlassButton>
       )}
-      {!task.machine && (
-        <GlassButton kind="bot-new" label={t("bots.newConversation")} onClick={() => startConversation(model, task)}>
+      <PinButton model={model} task={task} narrow also={tucked && !task.machine ? [start] : []} />
+      {!task.machine && !tucked && (
+        <GlassButton kind="bot-new" label={start.label} onClick={start.run}>
           <Icon name="message-plus" size="lg" />
         </GlassButton>
       )}
@@ -91,9 +98,7 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   )
 }
 
-function NextBotReply({ model }: { model: AppModel }) {
-  const next = nextBotReply(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
-  if (!next) return null
+function NextBotReply({ model, next }: { model: AppModel; next: NonNullable<ReturnType<typeof nextBotReply>> }) {
   const { bot, tabId, count } = next
   return (
     <GlassButton

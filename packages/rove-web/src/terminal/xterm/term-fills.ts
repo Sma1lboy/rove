@@ -66,3 +66,17 @@ export function terminalFills(protocol?: string): (data: Uint8Array, reset?: boo
     return out.subarray(0, written + data.length - start)
   }
 }
+
+export function engineFills(protocol?: string) {
+  let codex = protocol === "codex"
+  let paint = terminalFills(protocol)
+  return {
+    paint: (data: Uint8Array, reset?: boolean) => paint(data, reset),
+    follow(next?: string): boolean {
+      if ((next === "codex") === codex) return false
+      codex = !codex
+      paint = terminalFills(next)
+      return true
+    },
+  }
+}

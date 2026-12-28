@@ -51,7 +51,6 @@ interface Slot {
 interface Entry {
   readonly key: string
   readonly engine: TermEngine
-  readonly engineProtocol?: string
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
@@ -219,13 +218,7 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
   const key = streamKey(o.taskId, o.tabId, o.leafId)
   const engine = o.engine ?? activeTermEngine()
   const existing = pool.entries.get(key)
-  if (
-    existing &&
-    existing.slot.parkedAt !== null &&
-    (existing.engine !== engine || existing.engineProtocol !== o.engineProtocol)
-  ) {
-    drop(pool, existing, false)
-  }
+  if (existing && existing.slot.parkedAt !== null && existing.engine !== engine) drop(pool, existing, false)
   const parked = pool.entries.get(key)
   if (parked && parked.slot.parkedAt !== null) return wakeParked(pool, parked, o, binding)
 
@@ -269,7 +262,6 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
   const leased: Entry = {
     key,
     engine,
-    engineProtocol: o.engineProtocol,
     handle,
     box,
     slot,
@@ -283,12 +275,15 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
   return { handle, release: () => park(pool, leased) }
 }
 
+const endHoverUnderStillPointer = (box: HTMLElement) => box.dispatchEvent(new Event("mouseleave"))
+
 function park(pool: Pool, entry: Entry): void {
   const { slot } = entry
   if (pool.entries.get(entry.key) !== entry || slot.parkedAt !== null) return
   slot.binding?.onFocusChange(false)
   slot.binding = null
   entry.handle.term.blur()
+  endHoverUnderStillPointer(entry.box)
   slot.parkedAt = performance.now()
   parkingLot().append(entry.box)
   pool.left = slot.shown() ? entry : null

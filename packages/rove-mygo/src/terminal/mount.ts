@@ -24,7 +24,7 @@ import {
   resetPayload,
   streamPayload,
 } from "@web/terminal/term-wire.ts"
-import { terminalFills } from "@web/terminal/xterm/term-fills.ts"
+import { engineFills } from "@web/terminal/xterm/term-fills.ts"
 import { reclaimTerminalSize } from "@web/terminal/xterm/term-focus.ts"
 import type { MountOpts } from "@web/terminal/xterm/term-mount.ts"
 import { withExtendedAnsi } from "@web/terminal/xterm/term-palette.ts"
@@ -51,7 +51,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     x = term as any
   el.append(term.element)
   const own = holdStream(client, name),
-    fills = terminalFills(o.engineProtocol)
+    fills = engineFills(o.engineProtocol)
   let stream: string | null = null,
     alive = false,
     dead = false,
@@ -71,13 +71,13 @@ export function mountTerminal(o: MountOpts): TermHandle {
     acks = createAcks((chars) => {
       if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
     })
-  const live = (b64: string) => term.write(fills(decode(b64)), () => acks.parsed(b64.length))
+  const live = (b64: string) => term.write(fills.paint(decode(b64)), () => acks.parsed(b64.length))
   const RIS = new Uint8Array([27, 99])
   const replay = (b64: string, then: () => void) =>
     replies.replay((parsed) => {
       term.write(RIS)
       term.palette()
-      term.write(fills(decode(b64), true), () => {
+      term.write(fills.paint(decode(b64), true), () => {
         parsed()
         then()
       })
@@ -217,6 +217,9 @@ export function mountTerminal(o: MountOpts): TermHandle {
       armed = f
     },
     reattach: attach,
+    setEngine: (protocol) => {
+      if (fills.follow(protocol) && stream) void attach()
+    },
     snapshot: () => "",
     rest() {},
     wake: () => sizeOwner.reclaim(),

@@ -118,6 +118,7 @@ function createHarness() {
           toPNG: () => makePng(320, 240),
         }),
         executeJavaScript: async () => "ok",
+        setBackgroundThrottling: () => {},
         debugger: {
           isAttached: () => state.debuggerAttached,
           attach: () => {
@@ -126,6 +127,8 @@ function createHarness() {
           detach: () => {
             state.debuggerAttached = false
           },
+          on: () => {},
+          off: () => {},
           sendCommand: async (method: string, params?: Record<string, unknown>) => {
             if (method === "Accessibility.getFullAXTree") {
               return {
@@ -141,11 +144,15 @@ function createHarness() {
             }
             if (method === "Runtime.evaluate") {
               const expr = String(params?.expression ?? "")
-              if (expr.includes("querySelector")) return { result: { objectId: "obj-1" } }
+              if (expr.includes("querySelector") || expr.includes("landed")) return { result: { objectId: "obj-1" } }
               return { result: { type: "number", value: 42 } }
             }
             if (method === "DOM.resolveNode") return { object: { objectId: "obj-1" } }
-            if (method === "Runtime.callFunctionOn") return { result: { value: { x: 10, y: 20 } } }
+            if (method === "Runtime.callFunctionOn") {
+              if (!params?.returnByValue) return { result: { objectId: "obj-1" } }
+              const landed = String(params.functionDeclaration).includes("this.landed")
+              return { result: { value: landed ? "hit" : { x: 10, y: 20, reachable: true } } }
+            }
             return {}
           },
         },
@@ -201,6 +208,11 @@ describe("BrowserManager", () => {
     const h = createHarness()
     const info = await h.manager.attachPanelTab({ panelKey: "t1:tab1", taskId: "t1", url: "https://example.com" })
 
+    expect(h.viewOps, "a hidden tab stays in the window, or Linux drops its input").toEqual([
+      `setVisible:${info.id}:false`,
+      `addChildView:${info.id}`,
+    ])
+    h.viewOps.length = 0
     h.manager.setBounds(info.id, { x: 800, y: 40, width: 500, height: 700 })
     expect(h.viewOps).toEqual([
       `setBounds:${info.id}:800,40,500,700`,
@@ -213,7 +225,7 @@ describe("BrowserManager", () => {
     expect(h.viewOps).toEqual([])
 
     h.manager.setVisible(info.id, false)
-    expect(h.viewOps).toEqual([`setVisible:${info.id}:false`, `removeChildView:${info.id}`])
+    expect(h.viewOps).toEqual([`setVisible:${info.id}:false`])
 
     h.viewOps.length = 0
     h.manager.setVisible(info.id, true)

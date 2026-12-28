@@ -12,10 +12,12 @@ import { VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { stateOf } from "../rail/rail-states.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { sessionTabMenu } from "../rail/row-actions.tsx"
+import { ShareButton } from "../relay/share/share-button.tsx"
 import { showsView } from "../review/code-home.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
+import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { useStore } from "../store.ts"
 import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
@@ -56,6 +58,8 @@ export function TabStrip({
       {!narrow && (
         <div className={TAB_STRIP_RIGHT}>
           <PanelLauncher model={model} taskId={task.id} />
+          <PinButton model={model} task={task} />
+          <ShareButton model={model} task={task} />
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { useEffect, useMemo } from "react"
@@ -17,6 +18,8 @@ import {
   edit,
   landed,
   lost,
+  markShown,
+  notWritten,
   outbox,
   pending,
   sendError,
@@ -85,6 +88,7 @@ export function Outbox({
   entries,
   idle,
   dead,
+  working,
   refresh,
   ask,
 }: {
@@ -94,6 +98,7 @@ export function Outbox({
   entries: readonly Entry[]
   idle?: boolean
   dead?: boolean
+  working?: boolean
   refresh?: () => Promise<void>
   ask?: string
 }) {
@@ -105,7 +110,7 @@ export function Outbox({
   useEffect(() => {
     if (ask && ahead) void model.client.request("live.control", { taskId, tabId, op: "yield", id: ask }).catch(() => {})
   }, [ask, ahead, model, taskId, tabId])
-  const done = useMemo(() => landed(all ?? [], since, entries), [all, entries])
+  const done = useMemo(() => landed(all ?? [], since, entries, working), [all, entries, working])
   useEffect(() => {
     tip.set(key, entries.at(-1)?.index ?? -1)
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
@@ -172,6 +177,34 @@ export function Outbox({
           />
         </div>
       )}
+    </article>
+  ))
+}
+
+export function SentFollowUps({
+  model,
+  taskId,
+  tabId,
+  sent,
+  entries,
+}: {
+  model: AppModel
+  taskId: string
+  tabId: string
+  sent: HeadlessLive["followUpsSent"]
+  entries: readonly Entry[]
+}) {
+  const own = useStore(outbox)[liveKey(taskId, tabId)]
+  const drawn = new Set((own ?? []).filter((item) => item.sending && item.failed === undefined).map(followUpKey))
+  const items = useMemo(() => notWritten(sent ?? [], entries), [sent, entries]).filter((item) => !drawn.has(item.id))
+  useEffect(() => {
+    for (const item of sent ?? []) markShown(item.text)
+  }, [sent])
+  return items.map((item) => (
+    <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="sent-follow-up">
+      <div className={s.chatBubble(false)}>
+        <Sent model={model} taskId={taskId} text={item.text} />
+      </div>
     </article>
   ))
 }

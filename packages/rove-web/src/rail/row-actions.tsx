@@ -14,7 +14,7 @@ import { prefixHint } from "../keys/user-keys.ts"
 import { everyRow } from "../lib/every-row.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
+import { canShare, openShare } from "../relay/share/share-button.tsx"
 import { canFork, codeHost, ownsCode } from "../review/code-home.ts"
 import { prSettled } from "../review/pr-strip.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
@@ -31,6 +31,7 @@ import {
 import { FieldNotesDialog } from "../sessions/taskops-dialogs.tsx"
 import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
+import { pinMenu } from "../spaces/pinned/pin-menu.ts"
 import { splitMenu } from "../split/split-actions.tsx"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
 import {
@@ -445,12 +446,11 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
     copies.push({ label: t("menu.copyWhat.branch"), run: () => void copy(task.branch, t("menu.what.branch")) })
   copies.push({ label: t("menu.copyWhat.path"), run: () => copyPath(model, task, t("menu.what.path")) })
   items.push({ label: t("menu.copy"), section: "copy", children: copies })
-  if (!task.archived && !task.machine) {
+  if (canShare(task)) {
     items.push({
       label: t("guest.menuShare"),
       section: "copy",
-      rare: true,
-      run: () => dialog.set(<GuestShareDialog model={model} task={task} />),
+      run: () => openShare(model, task),
     })
   }
   items.push({
@@ -474,6 +474,17 @@ export function sessionTabMenu(model: AppModel, task: TaskRow, tab: TabRow, phon
 }
 
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
+  return withPinItem(model, task, sessionMenu(model, task, tab))
+}
+
+function withPinItem(model: AppModel, task: TaskRow, items: MenuItem[]): MenuItem[] {
+  const pin = pinMenu(model, task)
+  const at = items.findIndex((item) => item.section === "copy" || item.section === "danger")
+  if (!pin) return items
+  return at < 0 ? [...items, pin] : [...items.slice(0, at), pin, ...items.slice(at)]
+}
+
+function sessionMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items = tab ? tabMenuItems(model, task, tab) : []
   if (isBot(task)) return [...items, ...botMenu(model, task)]
   if (isConversation(task)) {

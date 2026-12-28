@@ -6,9 +6,13 @@ import type { EngineModel } from "../core/registry.ts"
 
 const LIST_TIMEOUT_MS = 15_000
 
+class ListTimedOut extends Error {}
+
 async function stdoutOf(bin: string, args: readonly string[]): Promise<string> {
   const { code, stdout } = await probe(bin, args, LIST_TIMEOUT_MS)
-  if (code !== 0) throw new Error(`${[bin, ...args].join(" ")}: ${code === null ? "timed out" : `exit ${code}`}`)
+  const command = [bin, ...args].join(" ")
+  if (code === null) throw new ListTimedOut(`${command}: timed out`)
+  if (code !== 0) throw new Error(`${command}: exit ${code}`)
   return stdout
 }
 
@@ -26,21 +30,24 @@ function binaryKey(bin: string): string {
   return `${bin}:unknown`
 }
 
-function readCache(key: string): readonly EngineModel[] | null {
+type Listed = { readonly models: readonly EngineModel[] } | { readonly timedOut: true }
+
+function readCache(key: string): Listed | null {
   try {
     const parsed = JSON.parse(readFileSync(join(roveStateDir(), "model-lists.json"), "utf8")) as Record<
       string,
-      { at?: unknown; models?: unknown } | undefined
+      { at?: unknown; models?: unknown; timedOut?: unknown } | undefined
     >
     const hit = parsed[key]
     if (!hit || typeof hit.at !== "number" || Date.now() - hit.at > CACHE_TTL_MS) return null
-    return Array.isArray(hit.models) ? (hit.models as readonly EngineModel[]) : null
+    if (hit.timedOut === true) return { timedOut: true }
+    return Array.isArray(hit.models) ? { models: hit.models as readonly EngineModel[] } : null
   } catch {
     return null
   }
 }
 
-function writeCache(key: string, models: readonly EngineModel[]): void {
+function writeCache(key: string, listed: Listed): void {
   const path = join(roveStateDir(), "model-lists.json")
   try {
     mkdirSync(dirname(path), { recursive: true })
@@ -49,24 +56,40 @@ function writeCache(key: string, models: readonly EngineModel[]): void {
       const parsed: unknown = JSON.parse(readFileSync(path, "utf8"))
       if (parsed && typeof parsed === "object") all = parsed as Record<string, unknown>
     } catch {}
-    all[key] = { at: Date.now(), models }
+    all[key] = { at: Date.now(), ...listed }
     const tmp = `${path}.tmp-${process.pid}`
     writeFileSync(tmp, JSON.stringify(all))
     renameSync(tmp, path)
   } catch {}
 }
 
+const asking = new Map<string, Promise<readonly EngineModel[]>>()
+
 async function cachedModelList(
   bin: string,
   args: readonly string[],
   parse: (stdout: string) => readonly EngineModel[],
 ): Promise<readonly EngineModel[]> {
-  const key = `${bin} ${args.join(" ")} ${binaryKey(bin)}`
+  const command = `${bin} ${args.join(" ")}`
+  const key = `${command} ${binaryKey(bin)}`
   const hit = readCache(key)
-  if (hit) return hit
-  const models = parse(await stdoutOf(bin, args))
-  writeCache(key, models)
-  return models
+  if (hit && "timedOut" in hit) throw new ListTimedOut(`${command}: timed out earlier`)
+  if (hit) return hit.models
+  const pending =
+    asking.get(key) ??
+    stdoutOf(bin, args)
+      .then((stdout) => {
+        const models = parse(stdout)
+        writeCache(key, { models })
+        return models
+      })
+      .catch((err: unknown) => {
+        if (err instanceof ListTimedOut) writeCache(key, { timedOut: true })
+        throw err
+      })
+      .finally(() => asking.delete(key))
+  asking.set(key, pending)
+  return pending
 }
 
 export const CLAUDE_MODELS: readonly EngineModel[] = [{ id: "fable" }, { id: "opus" }, { id: "sonnet" }]

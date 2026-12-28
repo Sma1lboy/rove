@@ -1,3 +1,4 @@
+import type { HeadlessSentFollowUp } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -84,6 +85,7 @@ export function keptOutbox(raw: string | null): { items: Held; since: [number, n
 const kept = keptOutbox(disk?.getItem(KEPT) ?? null)
 export const outbox = createStore<Held>(kept.items)
 const shown = new Set<string>()
+export const markShown = (text: string): void => void shown.add(squash(text))
 export const since = new Map<number, number>(kept.since)
 export const tip = new Map<string, number>()
 const squash = (text: string): string => text.replace(/\s+/g, "")
@@ -224,7 +226,14 @@ const same = (said: string, text: string): boolean => {
 export const saidSince = (text: string, at: string | number | undefined, item: Pick<Unsent, "text" | "at">): boolean =>
   same(text, item.text) && !((typeof at === "string" ? Date.parse(at) : (at ?? Number.NaN)) < (item.at ?? 0))
 
-export function landed(waiting: readonly Unsent[], from: Map<number, number>, entries: readonly Entry[]) {
+const opensTurn = (entry: Entry): boolean => entry.role === "user" || entry.notice !== undefined || !!entry.scheduled
+
+export function landed(
+  waiting: readonly Unsent[],
+  from: Map<number, number>,
+  entries: readonly Entry[],
+  working = false,
+) {
   const last = entries.at(-1)?.index ?? -1
   const used = new Set<number>()
   const gone = waiting.filter((item) => {
@@ -243,9 +252,13 @@ export function landed(waiting: readonly Unsent[], from: Map<number, number>, en
       if (said) used.add(said.index)
       return said !== undefined
     }
+    const others = working ? after.findIndex(opensTurn) : -1
     return after.some(
-      (entry) =>
-        (entry.role === "assistant" && !item.waits && !(mark < 0 && Date.parse(entry.at) < (item.at ?? 0))) ||
+      (entry, i) =>
+        (entry.role === "assistant" &&
+          !item.waits &&
+          (others < 0 || i < others) &&
+          !(mark < 0 && Date.parse(entry.at) < (item.at ?? 0))) ||
         (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
         (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
     )
@@ -256,6 +269,20 @@ export function landed(waiting: readonly Unsent[], from: Map<number, number>, en
     if (mark) from.set(item.id, Math.max(from.get(item.id) ?? -1, mark.index))
   }
   return gone
+}
+
+export function notWritten(
+  sent: readonly HeadlessSentFollowUp[],
+  entries: readonly Entry[],
+): readonly HeadlessSentFollowUp[] {
+  const used = new Set<number>()
+  return sent.filter((item) => {
+    const said = entries.find(
+      ({ index, role, text, at }) => role === "user" && !used.has(index) && saidSince(text, at, item),
+    )
+    if (said) used.add(said.index)
+    return said === undefined
+  })
 }
 
 export function queueRead(key: string, seen: readonly Unsent[]): void {

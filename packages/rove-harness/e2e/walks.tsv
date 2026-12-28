@@ -46,8 +46,11 @@ long-drafts.chromium	chromium	web	600		bun e2e/web-file-edges.ts "long text"
 long-drafts.webkit	webkit	web webkit	460		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
+term-link-tip.chromium	chromium	web			bun e2e/web-term-link-tip.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
 late-terminal.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-late-terminal.ts
+engine-known.chromium	chromium	web			bun e2e/web-engine-known.ts
+engine-known.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-engine-known.ts
 system-back-keys.chromium	chromium	web x	510		ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
 linux-keys.chromium	chromium	web wayland	60	8	ROVE_LINUX_KEYS_SHOTS=/tmp/shots bash e2e/linux-keys/desktop.sh bun e2e/web-linux-keys.ts
 align.chromium	chromium	site	103		ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
@@ -60,6 +63,10 @@ chat-start.chromium	chromium	site	60	6	ROVE_START_SHOTS=/tmp/shots bun e2e/web-c
 chat-start.webkit	webkit	site webkit	70	6	ROVE_WALK_BROWSER=webkit ROVE_START_SHOTS=/tmp/shots bun e2e/web-chat-start.ts
 bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
+share-panel.chromium	chromium	site		22	bun e2e/web-share-panel.ts
+share-panel.webkit	webkit	site webkit		22	ROVE_WALK_BROWSER=webkit bun e2e/web-share-panel.ts
+session-people.chromium	chromium	web		22	ROVE_WALK_BROWSER=chromium bun e2e/web-session-people.ts --out /tmp/shots
+session-people.webkit	webkit	web webkit		22	ROVE_WALK_BROWSER=webkit bun e2e/web-session-people.ts --out /tmp/shots
 bot-faces.chromium	chromium	site	90	16	ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/web-bot-faces.ts
 bot-faces.webkit	webkit	site webkit	120	16	ROVE_WALK_BROWSER=webkit ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/web-bot-faces.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
@@ -77,8 +84,6 @@ overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
 overlays.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-overlays.ts
 controls.chromium	chromium	site	5		bun e2e/web-controls.ts
 controls.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-controls.ts
-rail-pick.chromium	chromium	site	5		bun e2e/web-rail-pick.ts
-rail-pick.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-pick.ts
 rail-drag.chromium	chromium	site	53		bun e2e/web-rail-drag.ts
 rail-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-drag.ts
 panel-width.chromium	chromium	site	28		bun e2e/web-panel-width.ts
@@ -237,6 +242,8 @@ space-people.chromium	chromium	web	100		ROVE_WALK_BROWSER=chromium bun e2e/web-s
 space-people.webkit	webkit	web webkit	240		ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
 space-jobs.chromium	chromium	web	32		ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
 space-jobs.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
+space-versions.chromium	chromium	web		15	bun e2e/web-space-versions.ts --out /tmp/shots
+space-versions.webkit	webkit	web webkit		15	bun e2e/web-space-versions.ts --browser webkit --out /tmp/shots
 ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
 phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
@@ -253,3 +260,7 @@ attach.chromium	chromium	web	240		ROVE_WALK_BROWSER=chromium bun e2e/web-attach.
 attach.webkit	webkit	web webkit	240		ROVE_WALK_BROWSER=webkit bun e2e/web-attach.ts
 image-gallery.chromium	chromium	web			ROVE_WALK_BROWSER=chromium bun e2e/web-image-gallery.ts
 image-gallery.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-image-gallery.ts
+space-pinned.chromium	chromium	web	60		ROVE_WALK_BROWSER=chromium bun e2e/web-space-pinned.ts --out /tmp/shots
+space-pinned.webkit	webkit	web webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-pinned.ts --out /tmp/shots
+chat-math.chromium	chromium	site web			bun e2e/web-chat-math.ts
+chat-math.webkit	webkit	site web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-math.ts

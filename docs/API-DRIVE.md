@@ -60,7 +60,7 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
   - `web snap [--id ID] [--interactive] [--root @eN] [--max-nodes N]`
   - `web screenshot [<path>] [--id ID] [--out PATH]` (writes PNG and returns `{ id, url, path, width?, height? }`)
   - `web eval <expr> [--id ID] [--await false] [--force]` (`--expr`)
-  - `web batch <json> | --steps-file PATH [--id ID] [--force]` (`--steps`)
+  - `web batch <json> | --steps-file PATH [--id ID] [--force]` (`--steps`). Actions: `nav`, `click`, `fill`, `type`, `press`, `select`, `check`, `upload`, `hover`, `focus`, `scroll`, `wait`, `eval`, `snap`, `screenshot`. A step without effect fails. `upload` takes `files` (paths on this computer, relative to where you run it) and is refused for callers held to one worktree. The reply's `opened` lists the tabs the page opened ([details](BROWSER-AGENT.md#forms-files-and-sign-in-windows)).
   - `web fetch <url> [--id ID] [--method GET] [--headers JSON] [--body TEXT]`
   - `web handoff [<id>] [--owner human|agent] [--reason TEXT]`
 - `notify --title TEXT [--body TEXT] [--kind KIND] [--task-id ID] [--source TAG] [--push]`: shows a toast in attached UIs (`done`, `needs_input`, `error`, or neutral; `clients: 0` = headless). `--push` also sends it to every phone and browser that turned on Web Push ([Phone](WEB-PHONE.md)), even while a Rove page is open, with no chat app reply window. The notification is titled by `--source`, or the calling session's title (a bot's name). Each sender gets 6 pushes an hour and all senders 20; past that the toast still shows and the reply is `pushed: false` with `throttled`.

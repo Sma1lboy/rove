@@ -11,6 +11,7 @@ import type {
   SpaceTheme,
 } from "@sma1lboy/rove-mod-sdk/contract"
 import { spacePageForms } from "./page-forms.ts"
+import { spacePageKeys } from "./page-keys.ts"
 
 export function spacePageApi(port: MessagePort): void {
   type Said = Record<string, unknown>
@@ -28,6 +29,7 @@ export function spacePageApi(port: MessagePort): void {
   let runs: readonly SpaceRun[] = []
   let jobs: readonly SpaceJobView[] = []
   let look: SpaceTheme = { mode: "light", colors: {} }
+  let session: SpaceApi["session"] = null
   let started = false
   let asked = 0
   let typedAt = 0
@@ -74,16 +76,15 @@ export function spacePageApi(port: MessagePort): void {
   }
   const newestRuns = () => [...runs].sort((a, b) => b.at - a.at)
 
-  const write = async (one: Said, ifRev: number | undefined): Promise<readonly SpaceChange[]> => {
-    const said = await ask<{ changes: readonly SpaceChange[] }>({
-      type: "write",
-      writes: [ifRev === undefined ? one : { ...one, ifRev }],
-    })
+  const plain = (value: unknown) => JSON.parse(JSON.stringify(value) ?? "") as unknown
+  const write = async (writes: readonly Said[], keep = false): Promise<readonly SpaceChange[]> => {
+    const said = await ask<{ changes: readonly SpaceChange[] }>({ type: "write", writes, ...(keep ? { keep } : {}) })
     return said.changes
   }
+  const one = (said: Said, options: { ifRev?: number; keep?: boolean } = {}) =>
+    write([options.ifRev === undefined ? said : { ...said, ifRev: options.ifRev }], options.keep)
   const set: SpaceApi["data"]["set"] = async (key, value, options) => {
-    const plain = JSON.parse(JSON.stringify(value) ?? "") as unknown
-    const changes = await write({ key, value: plain }, options?.ifRev)
+    const changes = await one({ key, value: plain(value) }, options)
     return (changes.find((change) => change.key === key) ?? rows.get(key)) as SpaceRow
   }
   const update: SpaceApi["data"]["update"] = async (key, change) => {
@@ -104,11 +105,19 @@ export function spacePageApi(port: MessagePort): void {
     get me() {
       return me
     },
+    get session() {
+      return session
+    },
     data: {
       get: (key) => rows.get(key),
       list,
       set,
-      remove: async (key, options) => void (await write({ key, remove: true }, options?.ifRev)),
+      remove: async (key, options) => void (await one({ key, remove: true }, options)),
+      write: (writes, options) =>
+        write(
+          writes.map((said) => ("remove" in said ? { ...said } : { ...said, value: plain(said.value) })),
+          options?.keep,
+        ),
       update,
       on(prefix, hear) {
         const mine = { prefix, hear }
@@ -140,6 +149,7 @@ export function spacePageApi(port: MessagePort): void {
     switch (said.type) {
       case "start":
         me = said.me
+        session = said.session === null ? null : { id: said.session }
         for (const row of said.rows) rows.set(row.key, row)
         sessions = said.sessions
         runs = said.runs
@@ -201,4 +211,4 @@ export function spacePageApi(port: MessagePort): void {
   window.addEventListener("pointermove", (event) => event.buttons > 0 && typing(), true)
 }
 
-export const SPACE_PAGE_API = `(${spacePageForms})();(${spacePageApi})(port)`
+export const SPACE_PAGE_API = `(${spacePageForms})();(${spacePageKeys})(port);(${spacePageApi})(port)`

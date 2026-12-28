@@ -102,3 +102,58 @@ test("a quick task is titled from its first message and records it as the brief"
   ])
   expect(briefs).toEqual([["child", "Fix the login redirect"]])
 })
+
+test("a session started from an empty sidebar opens after the sidebar selects it", async () => {
+  const entered: string[] = []
+  const briefs: Array<[string, string]> = []
+  const child = { id: toTaskId("child"), repo: "/fixture", worktreePath: "" } as Task
+  const asked = Promise.withResolvers<void>()
+  const answer = Promise.withResolvers<Task>()
+  const orch = {
+    createTask: () => {
+      asked.resolve()
+      return answer.promise
+    },
+    setPrompt: async (id: string, prompt: string) => {
+      briefs.push([id, prompt])
+    },
+  } as unknown as QuickForkOrchestrator
+  let create: () => unknown = () => {}
+  let sidebarSelects: (id: string) => void = () => {}
+  function Host() {
+    const [selectedId, setSelectedId] = useState<string | null>(null)
+    sidebarSelects = setSelectedId
+    const quick = useQuickFork(orch, {
+      selectedId,
+      selectTask: setSelectedId,
+      enterTask: async (id) => {
+        entered.push(id)
+      },
+      notify: () => {},
+      notifyError: () => {},
+      t: (key) => key,
+    })
+    create = () =>
+      quick.onQuickFork("/fixture", {
+        prompt: "Add a hello file",
+        vendor: "codex",
+        baseRef: "main",
+        attachments: [],
+        attempts: 1,
+      })
+    return <text>{selectedId ?? "empty"}</text>
+  }
+  await renderComponent(<Host />)
+  let started: unknown
+  await act(async () => {
+    started = create()
+    await asked.promise
+  })
+  await act(async () => sidebarSelects("child"))
+  await act(async () => {
+    answer.resolve(child)
+    await started
+  })
+  expect(entered).toEqual(["child"])
+  expect(briefs).toEqual([["child", "Add a hello file"]])
+})

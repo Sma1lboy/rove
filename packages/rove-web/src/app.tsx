@@ -61,6 +61,7 @@ import {
 import {
   ConnectScreen,
   LoginScreen,
+  PinnedPages,
   SettingsDialog,
   SpaceChecks,
   openInbox,
@@ -316,6 +317,7 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
+      {!narrow && <PinnedPages model={model} />}
       {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remote={remoteTask?.machine} />}
       <PrefixHud model={model} />

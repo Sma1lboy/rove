@@ -7,6 +7,7 @@ import { type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { claim, release, within } from "./away/cleanup.ts"
 import { localRelay } from "./away/relay.ts"
 import { readable } from "./readable.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -27,6 +28,7 @@ const out = resolve(flags.out as string)
 mkdirSync(out, { recursive: true })
 const failures: string[] = []
 const check = (ok: boolean, what: string, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "ok  " : "FAIL"} ${name}: ${what}${ok ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }
@@ -153,7 +155,7 @@ async function clearShared(page: Page, home: Home, made: Made): Promise<void> {
   }
   const inside = (of: Page) => of.locator("[data-space-seen]").last().contentFrame().locator("iframe").contentFrame()
   const mine = inside(page)
-  const share = page.locator('[data-share-role="operate"]')
+  const row = page.locator('[data-share-row="operate"]')
   const close = async () => {
     await press(page.getByRole("button", { name: "Close", exact: true }))
     await page.locator("dialog").waitFor({ state: "detached" })
@@ -167,9 +169,10 @@ async function clearShared(page: Page, home: Home, made: Made): Promise<void> {
     await (phone ? sure.last().tap() : sure.last().click())
   }
   await press(page.getByRole("button", { name: "Share", exact: true }))
-  await press(share.getByRole("button", { name: "Create link" }))
-  const link = share.getByRole("textbox")
-  await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[data-share-role="operate"] input')?.value)
+  await press(page.locator('[data-role="operate"]'))
+  await press(page.locator('[data-share-go="operate"]'))
+  const link = page.locator('[data-share-created="operate"] input')
+  await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[data-share-created="operate"] input')?.value)
   const address = await link.inputValue()
   await close()
 
@@ -193,8 +196,9 @@ async function clearShared(page: Page, home: Home, made: Made): Promise<void> {
   await page.screenshot({ path: join(out, `${name}-link-open.png`) })
   await close()
   await press(page.getByRole("button", { name: "Share", exact: true }))
-  await press(share.getByRole("button", { name: "Stop sharing" }))
-  await share.getByRole("button", { name: "Create link" }).waitFor()
+  await press(row.getByRole("button", { name: "Stop", exact: true }))
+  await press(page.getByRole("button", { name: "Stop", exact: true }).last())
+  await row.waitFor({ state: "detached" })
   await close()
 
   await clear()

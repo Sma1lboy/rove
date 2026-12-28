@@ -65,6 +65,23 @@ test("a resize grip tells a press from a drag, puts a drag back on Escape, and s
   expect(seen.splice(0)).toEqual(["step -16"])
 })
 
+test("a grip on a bottom edge follows up and down, and holds the pointer from the press on", async () => {
+  const seen: string[] = []
+  await mount(
+    <ResizeGrip edge="bottom" title="Resize" onResize={(dy) => seen.push(`move ${dy}`)} onNudge={(dy) => seen.push(`step ${dy}`)} />,
+  )
+  const grip = container.querySelector('[role="separator"]')!
+  Object.assign(grip, { setPointerCapture: (id: number) => seen.push(`hold ${id}`) })
+  await pointer(grip, "pointerdown", 0, 100)
+  expect(seen.splice(0)).toEqual(["hold 1"])
+  await pointer(document, "pointermove", 0, 60)
+  await pointer(document, "pointerup", 0, 60)
+  expect(seen.splice(0)).toContain("move -40")
+  await key(grip, "ArrowUp")
+  await key(grip, "ArrowLeft")
+  expect(seen.splice(0)).toEqual(["step -16"])
+})
+
 test("keys on a focused grip stay off the list around it, except Tab, Escape and shortcut chords", async () => {
   const outer: string[] = []
   await mount(

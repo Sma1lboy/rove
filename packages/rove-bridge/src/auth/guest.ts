@@ -205,12 +205,13 @@ export class GuestLinks {
         const { tab: _tab, session: _session, ...rest } = a
         const spec = AREA_OPS["output.read"]
         if (!spec) throw new BridgeError("UNKNOWN_OP", "output.read")
-        return withoutFileNews(await spec.run({ ...rest, taskId }, { api: this.deps.api }))
+        return withoutFileNews(await spec.run({ ...rest, taskId, visitor: true }, { api: this.deps.api }))
       }
       case "transcript.subscribe": {
         visitor.release(taskId)
-        const unsub = this.deps.transcripts.subscribe({ taskId, cursor: optStr(a, "cursor") ?? null }, (update) =>
-          visitor.push("transcript.update", withoutFileNews(update)),
+        const unsub = this.deps.transcripts.subscribe(
+          { taskId, cursor: optStr(a, "cursor") ?? null, visitor: true },
+          (update) => visitor.push("transcript.update", withoutFileNews(update)),
         )
         visitor.hold(taskId, unsub)
         return { streaming: true }

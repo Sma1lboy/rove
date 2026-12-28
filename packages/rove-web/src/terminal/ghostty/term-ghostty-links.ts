@@ -1,6 +1,7 @@
 import type { RenderCell, TerminalBufferRow, TerminalBufferSnapshot } from "@gespenst/core/headless"
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
-import { TERM_LINK_BAR } from "../../ui/shell/shell.ts"
+import { hideTipOn, showTip } from "../../lib/tooltip.ts"
+import { TERM_LINK_ANCHOR, TERM_LINK_BAR } from "../../ui/shell/shell.ts"
 import { type Rows, linksAt } from "../xterm/term-links.ts"
 
 export interface GhosttyLinkHit {
@@ -136,6 +137,27 @@ function appendLinkBars(
   return out
 }
 
+function appendLinkAnchor(
+  el: HTMLElement,
+  hit: GhosttyLinkHit,
+  row: number,
+  g: NonNullable<ReturnType<typeof measureGrid>>,
+): HTMLDivElement {
+  const origin = el.getBoundingClientRect()
+  const sx = row === hit.startY ? hit.startX : 0
+  const ex = row === hit.endY ? hit.endX : g.cols
+  const anchor = document.createElement("div")
+  anchor.className = TERM_LINK_ANCHOR
+  anchor.style.left = `${g.box.left - origin.left + sx * g.cw}px`
+  anchor.style.top = `${g.box.top - origin.top + row * g.ch}px`
+  anchor.style.width = `${(ex - sx) * g.cw}px`
+  anchor.style.height = `${g.ch}px`
+  el.append(anchor)
+  return anchor
+}
+
+const TIP_AFTER_MS = 500
+
 class GhosttyLinkController {
   private cached: LinkViewportLike | null = null
   private fetching = false
@@ -147,6 +169,8 @@ class GhosttyLinkController {
   private touched = false
   private waiting: MouseEvent | null = null
   private readonly bars: HTMLDivElement[] = []
+  private tipTimer: ReturnType<typeof setTimeout> | undefined
+  private tipAnchor: HTMLDivElement | null = null
 
   constructor(
     private readonly el: HTMLElement,
@@ -163,17 +187,31 @@ class GhosttyLinkController {
   private clearHover(): void {
     this.hovered = null
     this.gterm.element.style.cursor = ""
-    if (this.gterm.element.title) this.gterm.element.removeAttribute("title")
+    this.hideAddress()
     for (const bar of this.bars.splice(0)) bar.remove()
   }
 
-  private showHover(hit: GhosttyLinkHit, underlined: boolean): void {
+  private hideAddress(): void {
+    clearTimeout(this.tipTimer)
+    if (!this.tipAnchor) return
+    hideTipOn(this.tipAnchor)
+    this.tipAnchor.remove()
+    this.tipAnchor = null
+  }
+
+  private showHover(hit: GhosttyLinkHit, row: number, underlined: boolean): void {
     this.clearHover()
     this.hovered = hit
     this.gterm.element.style.cursor = "pointer"
-    this.gterm.element.title = hit.uri
     const g = measureGrid(this.gterm)
-    if (!g || underlined) return
+    if (!g) return
+    if (!this.touched) {
+      this.tipTimer = setTimeout(() => {
+        this.tipAnchor = appendLinkAnchor(this.gterm.element, hit, row, g)
+        showTip(this.tipAnchor, hit.uri)
+      }, TIP_AFTER_MS)
+    }
+    if (underlined) return
     this.bars.push(...appendLinkBars(this.gterm.element, hit, g))
   }
 
@@ -204,7 +242,7 @@ class GhosttyLinkController {
       this.hovered.startY !== hit.startY
     ) {
       const underlined = (viewport.rows[row]?.cells.find((c) => c.x === col)?.style.underline ?? 0) !== 0
-      this.showHover(hit, underlined)
+      this.showHover(hit, row, underlined)
     }
   }
 
@@ -249,6 +287,7 @@ class GhosttyLinkController {
 
   private onDown = (e: PointerEvent): void => {
     this.touched = e.pointerType === "touch"
+    this.hideAddress()
     this.waiting = null
     this.downAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : null
   }

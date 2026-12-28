@@ -54,7 +54,7 @@ export function takeFollowUp(path: string, id: string): boolean {
 
 export function followUps(
   busy: () => boolean,
-  submit: (text: string) => void,
+  submit: (text: string, id: string) => void,
   interrupt: () => void,
   path: string | null = null,
   changed?: (waiting: readonly WaitingFollowUp[]) => void,
@@ -81,7 +81,7 @@ export function followUps(
     sending.delete(next.id)
     save()
     tell()
-    submit(next.text)
+    submit(next.text, next.id)
   }
   const moveFront = (index: number): void => {
     const [next] = waiting.splice(index, 1)

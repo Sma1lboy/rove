@@ -1,4 +1,6 @@
+import { stripVTControlCharacters } from "node:util"
 import type { CanUseTool, Options, PermissionMode, Query } from "@anthropic-ai/claude-agent-sdk"
+import { logClient } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { magpieChildEnv } from "../../core/magpie-sessions.ts"
 import {
   APPROVAL_DEFERRED,
@@ -46,7 +48,23 @@ export type SdkMessage = {
   errors?: readonly string[]
 }
 
-export function createClaudeCanUseTool(host: HeadlessHost): CanUseTool {
+type UntypedAskReason = Pick<Parameters<CanUseTool>[2], "decisionReason" | "matchedAskRule"> & {
+  readonly decisionReasonType?: string
+  readonly decisionReasonCode?: string
+}
+
+export function bypassVerdict(o: UntypedAskReason): "ask" | "allow" | "rewrite" {
+  if (o.decisionReasonType !== "safetyCheck" || o.matchedAskRule) return "ask"
+  const reason = o.decisionReason ?? ""
+  if (/Dangerous rm operation on (critical path|working directory|mounted drive)/.test(reason)) return "ask"
+  if (reason.includes("Dangerous rm operation on")) return "rewrite"
+  return o.decisionReasonCode === "wide_removal" ? "ask" : "allow"
+}
+
+const rewriteRemoval = (reason: string): string =>
+  `This did not run, and nobody was asked: ${reason}. Rewrite the command so the folder it removes is certain (a literal path, or "\${VAR:?}"), then run it again.`
+
+export function createClaudeCanUseTool(host: HeadlessHost, mode: () => HeadlessMode | null): CanUseTool {
   return async (name, input, o) => {
     const id = o.toolUseID
     if (name === "AskUserQuestion" && Array.isArray(input.questions)) {
@@ -83,11 +101,21 @@ export function createClaudeCanUseTool(host: HeadlessHost): CanUseTool {
     }
     const always = o.suggestions && o.suggestions.length > 0
     const plan = typeof input.plan === "string" ? input.plan.split("\n") : null
+    const why: UntypedAskReason = o
+    const reason = stripVTControlCharacters(o.decisionReason ?? "")
+    const verdict = mode() === "bypassPermissions" && !plan ? bypassVerdict(why) : "ask"
+    const kind = [why.decisionReasonType, why.decisionReasonCode, o.matchedAskRule && "askRule"].filter(Boolean)
+    logClient(
+      "claude-permission",
+      `${verdict} ${name} ${id} mode=${mode()} type=${kind.join("/") || "none"} reason=${JSON.stringify(reason)}`,
+    )
+    if (verdict === "allow") return { behavior: "allow", updatedInput: input }
+    if (verdict === "rewrite") return { behavior: "deny", message: rewriteRemoval(reason) }
     const key = await host.ask(
       {
         id,
         title: o.title ?? `Allow ${o.displayName ?? name}?`,
-        body: plan ?? [toolLabel(name, input), ...(o.description ? [o.description] : [])],
+        body: plan ?? [toolLabel(name, input), ...(o.description ? [o.description] : []), ...(reason ? [reason] : [])],
         options: [
           { key: "allow", label: "Allow" },
           ...(always ? [{ key: "always", label: "Always allow" }] : []),

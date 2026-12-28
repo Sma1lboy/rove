@@ -9,6 +9,8 @@ const TAB = "tab-1"
 const FIRST = "check the logs after the tests"
 const SECOND = "and run the unit suite again"
 const THIRD = "then open the PR draft"
+const BEFORE = "The tests are still running."
+const AFTER = "The logs are clean."
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const DESKTOP = { viewport: { width: 1440, height: 900 } }
 
@@ -37,6 +39,39 @@ const pushLive = (page: Page, live: unknown) =>
     },
     { taskId: TASK, tabId: TAB, live },
   )
+
+const write = (page: Page, firstIndex: number, role: string, text: string) =>
+  page.evaluate(
+    ({ taskId, tab, firstIndex, role, text }) => {
+      const messages = [{ role, timestamp: new Date().toISOString(), blocks: [{ type: "text", text }] }]
+      const data = { taskId, tab, source: "history", history: { messages, firstIndex }, cursor: `c-${firstIndex}` }
+      Reflect.get(globalThis, "__roveDemo").push("transcript.update", data)
+    },
+    { taskId: TASK, tab: TAB, firstIndex, role, text },
+  )
+
+const countEachFrame = (page: Page, text: string) =>
+  page.evaluate((text) => {
+    const seen: number[] = []
+    Reflect.set(globalThis, "__timesDrawn", seen)
+    const look = () => {
+      const chat = [...document.querySelectorAll('[data-tp-part="transcript"]')].find((el) => el.clientHeight > 0)
+      const leaving = [...(chat?.querySelectorAll('li[aria-hidden="true"]') ?? [])]
+      const times = (el?: Element) => (el?.textContent ?? "").split(text).length - 1
+      const count = times(chat) - leaving.reduce((sum, el) => sum + times(el), 0)
+      if (seen.at(-1) !== count) seen.push(count)
+      requestAnimationFrame(look)
+    }
+    look()
+  }, text)
+
+async function below(page: Page, upper: string, lower: string): Promise<boolean> {
+  const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true })
+  const [top, bottom] = await Promise.all(
+    [upper, lower].map((text) => thread.getByText(text, { exact: true }).last().boundingBox({ timeout: 2000 }).catch(() => null)),
+  )
+  return !!top && !!bottom && top.y < bottom.y
+}
 
 async function mirror(from: Page, to: readonly Page[]): Promise<unknown> {
   const live = await from.evaluate(
@@ -130,14 +165,32 @@ export async function botQueue(browser: Browser, origin: string, shots?: string)
     if (!(await waitQueue(b.page, FIRST, true, 500))) fail("the row vanished after the refused Send now")
 
     step()
-    const taken = { ...live, followUpsWaiting: [] }
-    await pushLive(a.page, taken)
-    await pushLive(b.page, taken)
-    for (const [name, page] of [
+    const waiting = (live as { followUpsWaiting: { id: string; text: string }[] }).followUpsWaiting
+    const sent = waiting.map(({ id, text }) => ({ id, text, at: Date.now() }))
+    const taken = { ...(live as object), followUpsWaiting: [], followUpsSent: sent, settled: "", text: BEFORE }
+    const both = [
       ["desktop", a.page],
       ["phone", b.page],
-    ] as const) {
-      if (!(await waitQueue(page, FIRST, false))) fail(`${name}: "${FIRST}" stayed after the engine took it`)
+    ] as const
+    for (const [, page] of both) await countEachFrame(page, FIRST)
+    for (const [name, page] of both) {
+      await pushLive(page, taken)
+      if (!(await waitQueue(page, FIRST, false))) fail(`${name}: "${FIRST}" stayed in the list after the bot took it`)
+      await page.waitForTimeout(300)
+      if (shots) await page.screenshot({ path: `${shots}/${name}-taken.png` })
+      const early = await below(page, BEFORE, FIRST)
+      await write(page, 900, "assistant", BEFORE)
+      await pushLive(page, { ...taken, text: "" })
+      await page.waitForTimeout(300)
+      await write(page, 901, "user", FIRST)
+      await write(page, 902, "assistant", AFTER)
+      await page.waitForTimeout(300)
+      if (shots) await page.screenshot({ path: `${shots}/${name}-written.png` })
+      if (!early || !(await below(page, BEFORE, FIRST)))
+        fail(`${name}: "${FIRST}" moved past what the bot said before it read it`)
+      if (!(await below(page, FIRST, AFTER))) fail(`${name}: the answer to "${FIRST}" is not under it`)
+      const counts = await page.evaluate(() => Reflect.get(globalThis, "__timesDrawn") as number[])
+      if (counts.join() !== "1") fail(`${name}: "${FIRST}" was drawn ${counts.join(", then ")} times on its way in`)
     }
 
     step()

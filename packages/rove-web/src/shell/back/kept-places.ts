@@ -17,7 +17,12 @@ function read(raw: unknown): NavPlace | null {
     return { kind: "task", taskId: place.taskId, tabId: typeof place.tabId === "string" ? place.tabId : null }
   const id = pageId(place.id)
   if (place.kind === "page" && id)
-    return { kind: "page", id, ...(typeof place.space === "string" ? { space: place.space } : {}) }
+    return {
+      kind: "page",
+      id,
+      ...(typeof place.space === "string" ? { space: place.space } : {}),
+      ...(typeof place.session === "string" ? { session: place.session } : {}),
+    }
   const section = settingsSection(place.section)
   if (place.kind === "settings" && section) return { kind: "settings", section }
   if (place.kind === "new" && place.start && typeof place.start === "object")

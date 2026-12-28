@@ -74,13 +74,11 @@ afterEach(() => {
 })
 
 describe("version, help, launch, and unknown commands", () => {
-  test("a first run still launches the TUI, and deferred welcome installs run after it exits", async () => {
+  test("a first run still launches the TUI, and deferred welcome installs wait for the process to exit", async () => {
     await runCli()
-    await vi.waitFor(() => expect(spies.pendingWelcomeInstalls).toHaveBeenCalled())
+    await vi.waitFor(() => expect(process.listeners("exit")).toContain(spies.pendingWelcomeInstalls))
     expect(spies.startTui).toHaveBeenCalled()
-    expect(spies.startTui.mock.invocationCallOrder[0]).toBeLessThan(
-      spies.pendingWelcomeInstalls.mock.invocationCallOrder[0] as number,
-    )
+    process.removeListener("exit", spies.pendingWelcomeInstalls)
   })
 
   test.each(["--tmux", "--puretui", "reload", "kill-sessions"])(

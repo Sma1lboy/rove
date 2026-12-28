@@ -338,6 +338,7 @@ function buildGhosttyHandle(d: {
     scrollToBottom: () => userScroll(() => gterm.scrollToBottom()),
     armCtrl: input.armCtrl,
     reattach: io.attach,
+    setEngine: io.setEngine,
     snapshot: cover.snapshot,
     rest: () => cover.captureNow(),
     wake: () => {

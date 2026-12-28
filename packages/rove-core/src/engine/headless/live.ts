@@ -41,6 +41,12 @@ export interface HeadlessFollowUp {
   readonly sending?: true
 }
 
+export interface HeadlessSentFollowUp {
+  readonly id: string
+  readonly text: string
+  readonly at: number
+}
+
 export interface HeadlessFollowUpAck {
   readonly token: string
   readonly ok: boolean
@@ -69,6 +75,7 @@ export interface HeadlessLive {
   readonly followUps?: boolean
   readonly followUpsKept?: boolean
   readonly followUpsWaiting?: readonly HeadlessFollowUp[]
+  readonly followUpsSent?: readonly HeadlessSentFollowUp[]
   readonly followUpAcks?: readonly HeadlessFollowUpAck[]
   readonly defersCards?: boolean
   readonly took?: readonly HeadlessTaken[]

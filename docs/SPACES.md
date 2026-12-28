@@ -33,6 +33,18 @@ rove api space-create --title "Release board" --icon rocket \
 | Phone | Under **More**, full screen |
 | Terminal | The row says how to open it in a browser |
 
+## Keep it above a chat
+
+Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
+
+- Drag its lower edge to resize it. Click its name to fold it, and the **×** to take it away.
+- Rove remembers this for each session, in this browser.
+- **F4** goes from the space back to the message box.
+
+On a phone, **⋯** at the top opens the space over the whole screen. The button is there once you have a space.
+
+A space can keep something different for each session, such as a sheet of scratch paper. That is up to the page: see [Write a space by hand](SPACES-WRITE.md).
+
 ## Go back
 
 Press **Versions** above the page, then **Go back** on the one you want. Choose only the page, or the page and its data. Going back is itself a new version, so you can undo it.

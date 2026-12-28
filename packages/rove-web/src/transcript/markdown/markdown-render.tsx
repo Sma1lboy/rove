@@ -57,6 +57,8 @@ import {
 } from "./markdown-body.tsx"
 import { PaperCode } from "./paper-code.tsx"
 import type { Part, Piece } from "./pieces.ts"
+import { remarkTex } from "./tex-syntax.ts"
+import { Tex } from "./tex-view.tsx"
 
 const Source = createContext("")
 
@@ -277,6 +279,16 @@ function Check({ done }: { done: boolean }) {
 
 const isTask = (node?: Element) => (node?.properties.className as string[] | undefined)?.includes("task-list-item")
 
+function TexBox({ node }: { node?: Element }) {
+  const { tex, raw, display } = (node?.properties ?? {}) as { tex?: string; raw?: string; display?: boolean }
+  if (tex === undefined || raw === undefined) return null
+  return (
+    <span className={display ? "block" : undefined} data-tex={tex}>
+      <Tex source={tex} raw={raw} display={display === true} />
+    </span>
+  )
+}
+
 const COMPONENTS: Components = {
   h1: (p) => heading("h3", 1, p),
   h2: (p) => heading("h3", 2, p),
@@ -311,9 +323,25 @@ const COMPONENTS: Components = {
   sup: "sup",
   sub: "sub",
   section: "section",
+  "rove-tex": TexBox,
 }
 
-const LINED = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "pre", "blockquote", "td", "th", "hr"] as const
+const LINED = [
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "li",
+  "pre",
+  "blockquote",
+  "td",
+  "th",
+  "hr",
+  "rove-tex",
+] as const
 
 type Drawn = (props: { node?: Element }) => ReactNode
 
@@ -438,7 +466,10 @@ export const SHARED: StreamdownProps = {
   prefix: "sd",
 }
 
+const REMARK: StreamdownProps["remarkPlugins"] = [...(SHARED.remarkPlugins ?? []), remarkTex]
+
 const REMEND: StreamdownProps["remend"] = { katex: false, inlineKatex: false }
+const REMEND_TEX: StreamdownProps["remend"] = { ...REMEND, links: false, images: false }
 
 export function MarkdownRender({ source, lines = false }: { source: string; lines?: boolean }) {
   const streaming = useContext(Rise)
@@ -448,10 +479,11 @@ export function MarkdownRender({ source, lines = false }: { source: string; line
     <Source.Provider value={source}>
       <Streamdown
         {...SHARED}
+        remarkPlugins={REMARK}
         components={lines ? LINED_COMPONENTS : COMPONENTS}
         urlTransform={paths ? pathTarget : linkTarget}
         mode={streaming || pieces ? "streaming" : "static"}
-        remend={REMEND}
+        remend={/\\[[(]/.test(source) ? REMEND_TEX : REMEND}
         BlockComponent={pieces ? PartsBlock : BlockWithSource}
         {...(pieces ? { parseIncompleteMarkdown: false, parseMarkdownIntoBlocksFn: asOne } : {})}
       >

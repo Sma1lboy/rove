@@ -24,6 +24,7 @@ vi.mock("rove-web/src/terminal/term-pool.ts", async (original) => ({
     handle: {
       stream: "T1::tab-1",
       reattach: async () => {},
+      setEngine() {},
       armCtrl() {},
       term: { hasSelection: () => false, onSelectionChange: () => ({ dispose() {} }), focus() {}, blur() {} },
     },

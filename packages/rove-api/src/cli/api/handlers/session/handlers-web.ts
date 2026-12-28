@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { refused } from "../../runtime/file-limit.ts"
 import { requestDesktopBrowser } from "../../runtime/web-ipc.ts"
@@ -102,7 +102,29 @@ function readBatchSteps(ctx: VerbContext): unknown[] {
     throw new ApiError("batch steps must be a JSON array", "BAD_FLAG", helpStep("web"))
   }
   if (parsed.some((step) => step?.out !== undefined)) refuseOutput(ctx)
-  return parsed
+  return parsed.map((step) => (step?.action === "upload" ? withUploadPaths(ctx, step) : step))
+}
+
+function withUploadPaths(ctx: VerbContext, step: { files?: unknown }): unknown {
+  const limit = ctx.caller.insideWorktree
+  if (limit !== undefined) throw refused("a file on this computer cannot be uploaded to a web page", limit)
+  const files = step.files
+  if (!Array.isArray(files) || files.length === 0 || files.some((file) => typeof file !== "string" || !file)) {
+    throw new ApiError("an upload step requires files: an array of paths", "BAD_FLAG", helpStep("web"))
+  }
+  const paths = files.map((file: string) => expandTilde(file))
+  if (!ctx.caller.cli && paths.some((path) => !isAbsolute(path))) {
+    throw new ApiError("an upload step needs absolute paths here", "BAD_FLAG", helpStep("web"))
+  }
+  return { ...step, files: paths.map((path) => resolve(path)) }
+}
+
+function checkUploads(reply: unknown): unknown {
+  const { results } = (reply ?? {}) as { results?: { action?: string; ok?: boolean; value?: unknown }[] }
+  if (results?.some((step) => step.action === "upload" && step.ok && !step.value)) {
+    throw new ApiError("this Rove Desktop cannot upload files yet, so nothing was uploaded: update it", "BROWSER_ERROR")
+  }
+  return reply
 }
 
 function refuseOutput(ctx: VerbContext): void {
@@ -252,10 +274,12 @@ async function handleWeb(ctx: VerbContext): Promise<unknown> {
       )
     }
     case "batch":
-      return requestDesktopBrowser(
-        "batch",
-        { id, taskId, steps: readBatchSteps(ctx), ...(force ? { force: true } : {}) },
-        rpcOpts,
+      return checkUploads(
+        await requestDesktopBrowser(
+          "batch",
+          { id, taskId, steps: readBatchSteps(ctx), ...(force ? { force: true } : {}) },
+          rpcOpts,
+        ),
       )
     case "fetch":
       return handleWebFetch(ctx, id, taskId, rpcOpts)
@@ -349,7 +373,7 @@ export const WEB_VERB: VerbSpec = {
       file: "output",
       placeholder: "JSON",
       description:
-        "With `batch`: JSON array of steps ({action: nav|click|fill|type|press|select|check|hover|focus|scroll|wait|eval|snap, ...}).",
+        "With `batch`: JSON array of steps ({action: nav|click|fill|type|press|select|check|upload|hover|focus|scroll|wait|eval|snap, ...}).",
     },
     {
       name: "steps-file",

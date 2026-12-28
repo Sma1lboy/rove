@@ -12,7 +12,6 @@ import { useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { PageNav, PhoneBotsLink } from "../mods/pages-host.tsx"
 import { LaunchRows, useLaunches } from "../new-session/launches.tsx"
-import { ArchiveButton } from "../sessions/archive/archive-button.tsx"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { ResumeActions } from "../sessions/resume-actions.tsx"
 import { prefsStore } from "../settings/prefs.ts"
@@ -41,7 +40,7 @@ import { RailHead } from "./rail-head.tsx"
 import { openTaskRow, useRailFilters, useRailKeys } from "./rail-keys.ts"
 import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PhoneRailNote, PhoneSearchButton } from "./rail-phone.tsx"
-import { clearPick, pickEscape, railPick } from "./rail-pick.tsx"
+import { bindPickDismiss, railPick } from "./rail-pick.tsx"
 import { railPins } from "./rail-pins.ts"
 import { buildRailModel, railStops, useRailRowHandlers } from "./rail-row-handlers.ts"
 import { RailDragBody, RailRowList } from "./rail-row-list.tsx"
@@ -97,6 +96,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   )
   const moving = useStore(moveMode)
   const picked = useStore(railPick).ids
+  const picking = picked.size > 0
+  useEffect(() => (picking ? bindPickDismiss() : undefined), [picking])
   const grouping = useStore(railGroup)
   const views = useStore(railViews)
   const pins = useStore(railPins)
@@ -252,7 +253,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onMouseEnter={folded ? () => peekRail(true) : undefined}
       onMouseLeave={folded ? () => peekRail(false) : undefined}
       tabIndex={settingsOn ? undefined : 0}
-      onKeyDown={settingsOn ? blurSettingsField : (e) => pickEscape(e) || keys.onKeyDown(e)}
+      onKeyDown={settingsOn ? blurSettingsField : keys.onKeyDown}
     >
       {settingsOn ? (
         <SettingsRail section={settingsOpen.section} onClose={closeSettings} />
@@ -356,7 +357,6 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
               </RailDragBody>
             </DndContext>
             {narrow && allTasks.length > 0 && <PhoneSearchButton />}
-            <ArchiveButton model={model} picked={picked} clear={clearPick} />
           </div>
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
         </>

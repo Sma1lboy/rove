@@ -27,7 +27,7 @@ import {
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
-import { Outbox } from "./outbox.tsx"
+import { Outbox, SentFollowUps } from "./outbox.tsx"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import type { Entry, ToolLine, Transcript } from "./transcript-data.ts"
@@ -111,6 +111,7 @@ function buildHeadlessResult(o: {
           tabId={engineTab}
           entries={entries}
           refresh={o.refresh}
+          working={headless.working}
           idle={!headless.working && !compacting && !headless.ask}
           ask={headless.ask?.id}
         />
@@ -136,6 +137,13 @@ function buildHeadlessResult(o: {
             show={NOTE_SHOW}
           />
         )}
+        <SentFollowUps
+          model={model}
+          taskId={task.id}
+          tabId={engineTab}
+          sent={headless.followUpsSent}
+          entries={entries}
+        />
         {headless.error && !headless.working && !headless.ask && (
           <FailedTurn
             model={model}
@@ -320,7 +328,15 @@ export function useLiveChat(o: {
           </ChatRow>
         )}
         {sendTab && (
-          <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} dead={dead} refresh={o.refresh} />
+          <Outbox
+            model={model}
+            taskId={task.id}
+            tabId={sendTab}
+            entries={entries}
+            working={terminalBusy}
+            dead={dead}
+            refresh={o.refresh}
+          />
         )}
         {tail && (
           <ScreenBlocks

@@ -171,8 +171,9 @@ export class NativeTerm {
 }
 Object.defineProperty(G, "__terminal", { configurable: true, get: () => [...all.values()].at(-1) })
 
-// rove-web throws a pane's terminal away and makes another. The app learns of
-// it a moment later, so what was typed in between comes from the old one.
+// Choosing the other terminal engine in the settings makes a new terminal for a
+// pane. The app learns of it a moment later, so what was typed in between comes
+// from the old one.
 const successor = (x: any) => {
   if (x.k !== "data" || REPLY.test(x.v)) return
   const at = gone.get(x.id)

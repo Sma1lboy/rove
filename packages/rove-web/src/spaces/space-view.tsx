@@ -1,7 +1,8 @@
 import { t, useLocale } from "../i18n/index.ts"
+import { pageKeys } from "../keys/page-keys.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
-import { dialog, page, spaceFocus } from "../ui.ts"
+import { dialog, page, spaceFocus, spaceSession } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { OpenSpace } from "./open-space.tsx"
@@ -14,6 +15,7 @@ export function SpaceView({ model }: { model: AppModel }) {
   useLocale()
   const { client } = model
   const focus = useStore(spaceFocus)
+  const session = useStore(spaceSession) ?? undefined
   const spaces = useStore(spacesOf(client))
   const info = spaces?.find(({ space }) => space === focus)
   const openSession = (id: string): void => {
@@ -23,7 +25,7 @@ export function SpaceView({ model }: { model: AppModel }) {
   if (info)
     return (
       <Page
-        key={info.space}
+        key={`${info.space} ${session}`}
         title={info.title}
         fill
         wide
@@ -33,13 +35,14 @@ export function SpaceView({ model }: { model: AppModel }) {
             <SpaceVersions client={client} info={info} />
             <SpaceTool
               icon="share"
-              label={t("spaces.share.button")}
+              label={t("spaces.share.title")}
+              text={t("spaces.share.button")}
               onClick={() => dialog.set(<ShareSpaceDialog client={client} space={info.space} />)}
             />
           </>
         }
       >
-        <OpenSpace client={client} info={info} onSession={openSession} />
+        <OpenSpace client={client} info={info} session={session} keys={pageKeys(model)} onSession={openSession} />
       </Page>
     )
   return (

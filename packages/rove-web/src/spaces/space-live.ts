@@ -11,9 +11,9 @@ import type {
   SpaceSession,
   SpaceTheme,
 } from "@sma1lboy/rove-mod-sdk/contract"
-import { spaceErrorOf } from "@sma1lboy/rove-mod-sdk/contract"
 import type { BridgeClient } from "../bridge.ts"
 import { createStore } from "../store.ts"
+import { type KeptWrites, keptWrites, spaceSaid } from "./kept-writes.ts"
 
 type Client = Pick<BridgeClient, "request" | "on" | "onOpen">
 
@@ -26,6 +26,9 @@ interface Opened {
 }
 
 export interface PageHost {
+  readonly session?: string
+  readonly keys?: () => readonly string[]
+  readonly key?: (chord: string) => void
   readonly theme: () => SpaceTheme
   readonly open: (target: string) => void
   readonly run: (job: string, params: Readonly<Record<string, unknown>>) => Promise<unknown>
@@ -64,9 +67,9 @@ function webAddress(target: string): string | null {
 }
 
 function refusal(id: number, err: unknown): SpaceReply {
-  const { code, detail } = err as { code?: string; detail?: Record<string, unknown> }
+  const { code } = err as { code?: string }
   const message = err instanceof Error ? err.message : String(err)
-  const known = spaceErrorOf({ data: { ...detail, code } })
+  const known = spaceSaid(err)
   if (known) return { type: "reply", id, ok: false, code: known.code, message, data: known.data }
   return { type: "reply", id, ok: false, code: code === "NOT_CONNECTED" ? "OFFLINE" : "FAILED", message }
 }
@@ -76,6 +79,7 @@ export class LiveSpace {
   private readonly rows = new Map<string, SpaceRow>()
   private rev: number | null = null
   private me = OWNER
+  readonly kept: KeptWrites
   readonly sessions = createStore<readonly SpaceSession[]>([])
   private runs: readonly SpaceRun[] = []
   jobs: readonly SpaceJobView[] = []
@@ -98,7 +102,9 @@ export class LiveSpace {
         const said = data as SpaceChannels[Name]
         if (said.space === space) hear(said)
       })
+    this.kept = keptWrites(client, space)
     this.offs = [
+      this.kept.onSaved((written) => this.hear(written)),
       mine("space.data", (said) => this.hear(said)),
       mine("space.sessions", ({ sessions }) => {
         this.sessions.set(sessions)
@@ -135,6 +141,7 @@ export class LiveSpace {
       this.failed.set(null)
     } catch (err) {
       if ((err as { code?: string }).code !== "NOT_CONNECTED") this.failed.set((err as Error).message)
+      for (const page of this.pages) this.start(page)
     } finally {
       this.opening = false
     }
@@ -154,7 +161,7 @@ export class LiveSpace {
     if ("snapshot" in data) {
       this.rows.clear()
       for (const row of data.snapshot.rows) this.rows.set(row.key, row)
-      this.tell({ type: "rows", rev: data.rev, rows: data.snapshot.rows })
+      this.tell({ type: "rows", rev: data.rev, rows: this.kept.over(this.rows) })
     } else this.apply(data.rev, data.changes)
     this.rev = data.rev
     this.tell({ type: "sessions", sessions })
@@ -199,11 +206,13 @@ export class LiveSpace {
       type: "start",
       me,
       rev,
-      rows: [...this.rows.values()],
+      rows: this.kept.over(this.rows),
       sessions: this.sessions.get(),
       runs,
       jobs,
       theme: page.host.theme(),
+      session: page.host.session ?? null,
+      keys: page.host.keys?.() ?? [],
     }
     page.port.postMessage(event)
     if (page.loaded) page.host.loaded()
@@ -225,6 +234,7 @@ export class LiveSpace {
         return
       }
       if (said.type === "typing") return host.typing()
+      if (said.type === "key") return host.key?.(String(said.chord))
       if (said.type === "error") return host.failed(String(said.message).slice(0, 500))
       const { id } = said
       if (typeof id !== "number" || !Number.isSafeInteger(id)) return
@@ -258,6 +268,10 @@ export class LiveSpace {
 
   private async act(page: Page, said: Record<string, unknown>): Promise<unknown> {
     if (said.type === "write") {
+      if (said.keep === true) {
+        const { changes } = await this.kept.add(writesOf(said.writes), (key) => this.rows.get(key)?.rev ?? 0)
+        return { changes }
+      }
       const written = await this.client.request<{ rev: number; changes: readonly SpaceChange[] }>("space.write", {
         space: this.space,
         writes: writesOf(said.writes),

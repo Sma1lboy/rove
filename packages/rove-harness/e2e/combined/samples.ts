@@ -7,7 +7,7 @@ export const WORD = "quokka"
 const lines = (count: number, at: number, line: (n: number) => string, hit: string): string =>
   Array.from({ length: count }, (_, i) => (i + 1 === at ? hit : line(i + 1))).join("\n")
 
-function png(size: number): Buffer {
+export function png(width: number, height = width): Buffer {
   const chunk = (type: string, body: Buffer) => {
     const named = Buffer.concat([Buffer.from(type), body])
     const out = Buffer.alloc(body.length + 12)
@@ -17,11 +17,11 @@ function png(size: number): Buffer {
     return out
   }
   const head = Buffer.alloc(13)
-  head.writeUInt32BE(size, 0)
-  head.writeUInt32BE(size, 4)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
   head.set([8, 0, 0, 0, 0], 8)
-  const rows = Buffer.alloc((size + 1) * size, 120)
-  for (let y = 0; y < size; y++) rows[y * (size + 1)] = 0
+  const rows = Buffer.alloc((width + 1) * height, 120)
+  for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0
   const mark = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
   return Buffer.concat([mark, chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))])
 }

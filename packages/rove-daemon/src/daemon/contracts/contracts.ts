@@ -97,6 +97,7 @@ export interface EngineQuotaAccount {
   readonly active?: boolean
   readonly stale?: boolean
   readonly error?: string
+  readonly unread?: boolean
   readonly windows: readonly EngineQuotaWindow[]
   readonly capturedAt: number
 }

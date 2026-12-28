@@ -35,10 +35,12 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
 | | |
 |---|---|
 | `rove.me` | `{ id, name, role }`; hide what writes when `role` is `view` |
+| `rove.session` | `{ id }` of the session the page is shown for, `null` when opened from the sidebar |
 | `rove.data.on(prefix, fn)` | calls `fn(rows)` now and after every change; a row is `{ key, value, rev, by, at }` |
 | `rove.data.get(key)`, `.list(prefix)` | the same rows, at once |
 | `rove.data.set(key, value)`, `.remove(key)` | write or take out one row |
 | `rove.data.update(key, fn)` | read, change, write back; safe when two people do it at once |
+| `rove.data.write(list, options)` | up to 100 of `{ key, value }` or `{ key, remove: true }`: all land or none |
 | `rove.sessions.on(fn)` | sessions it may see: id, title, state, pull request |
 | `rove.run(job, params)`, `rove.runs.on(fn)` | press a declared button, and hear how it goes ([below](#a-button-that-starts-work)) |
 | `rove.open(target)` | a session id or an https address |
@@ -46,6 +48,16 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
 
 - One key per thing (`card/<id>`), never one big value: two people changing two cards must not
   overwrite each other. A value holds up to 32 KB.
+- `set`, `remove` and `write` take `{ keep: true }`: Rove holds the change in the browser, sends it again after a
+  lost connection, a reload or a closed page, and says above the page when it cannot be saved. The promise resolves once
+  it is saved. Use it for what the user cannot type again: a drawing, a long note. Write as soon as a stroke or a
+  sentence is done. Not together with `ifRev`.
+- The user can show any space above a session's chat: ⋯ at the top right of the session, then "Show … above the
+  chat". Only they can, so tell them where. There it is 400 to 900 px wide and as low
+  as 160 px, so make the page fill its window and follow `resize`. Data of its own for each session goes under a prefix
+  such as `s/${rove.session?.id ?? "main"}/`.
+- A whole space holds 5 MB. Drawings fill it: round the points before you store them, and shrink a picture and split it
+  into keys of about 24 KB.
 - **Data outlives the page.** Add a field: give it a default where it is missing. Never rename a key or
   a field that is in use, and never clear data to make a change fit.
 - Keep the sample's `<style>`: its colours are Rove's (`--paper`, `--inset`, `--line`, `--ink`, `--subtle`,
@@ -54,6 +66,8 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
 - Dragging with pointer events of your own? Put `user-select: none` (and `-webkit-user-select`) on `body`, not only
   on the cards, or Safari takes the next drag for one of selected text and the page never gets `pointerup`. Give
   inputs `user-select: text` (and `-webkit-user-select`), or Safari may not let people type.
+- A large app runs too (Excalidraw does): bundle it into **one** script and one stylesheet, up to 20 MB with everything.
+  There is nothing to fetch from, so no code splitting, fonts as `data:` URLs, and workers from a `blob:`.
 - Text from data goes in with `textContent`, never `innerHTML`: others may have written it.
 - It runs in a sandbox: no network, cookies, `localStorage`, `alert`, `confirm` or `prompt`. Rove already
   shows the space's name above the page.
