@@ -1,4 +1,5 @@
-import type { BrowserWindow } from "electron"
+import type { BrowserWindow, WebContents } from "electron"
+import { isMutatingBatchStep, ownerHumanError, summarizeExpr } from "./action-helpers"
 import { batchTab, evalTab, navigateContents, screenshotTab, snapTab } from "./browser-automation"
 import { fetchFromTab } from "./browser-fetch"
 import {
@@ -19,11 +20,12 @@ import {
   validateBrowserUrl,
 } from "./browser-protocol"
 import { BROWSER_PARTITION, type ManagedTab, createManagedTab } from "./browser-tab"
-import { isMutatingBatchStep, ownerHumanError, summarizeExpr } from "./action-helpers"
 import { BrowserTabStore } from "./tab-store"
 import { BrowserViewHost } from "./view-host"
 
 export { BROWSER_PARTITION }
+
+const MAX_OPENED_PER_TAB = 5
 
 export interface BrowserManagerHooks {
   readonly createTab?: typeof createManagedTab
@@ -79,18 +81,21 @@ export class BrowserManager {
   private createTab(opts: {
     readonly panelKey?: string
     readonly taskId?: string
+    readonly openerId?: string
+    readonly webContents?: WebContents
     readonly owner: BrowserOwner
   }): ManagedTab {
     this.host.configurePartition()
     const id = `b-${this.nextNum++}`
     const factory = this.hooks.createTab ?? createManagedTab
     const tab = factory(
-      { id, panelKey: opts.panelKey, taskId: opts.taskId, owner: opts.owner },
+      { id, ...opts },
       {
         bridgeOrigin: () => this.host.bridgeOrigin,
         log: this.log,
         onState: (next) => this.pushState(next),
         onDestroyed: (dead) => this.forgetTab(dead),
+        onOpen: (opener, url) => this.openerFor(opener, url),
         onReloadShortcut: () => this.host.markShortcutReload(),
         onCloseRequest: (target) => {
           this.host.markShortcutClose()
@@ -100,7 +105,28 @@ export class BrowserManager {
       },
     )
     this.store.add(tab)
+    this.host.attachHidden(tab)
     return tab
+  }
+
+  private openerFor(opener: ManagedTab, url: string): ((webContents?: WebContents) => WebContents) | null {
+    if (url && url !== "about:blank") {
+      try {
+        validateBrowserUrl(url, this.host.bridgeOrigin)
+      } catch {
+        return null
+      }
+    }
+    if (this.store.openedBy(opener.id).length >= MAX_OPENED_PER_TAB) return null
+    return (webContents) => {
+      const { taskId, owner } = opener
+      const tab = this.createTab({ taskId, owner, openerId: opener.id, webContents })
+      const wc = tab.view.webContents
+      wc.on("did-navigate", (_event, at) => {
+        if (opener.revealed && !at.startsWith("about:")) this.maybeReveal(tab)
+      })
+      return wc
+    }
   }
 
   private resolveTab(id?: string, taskId?: string): ManagedTab {
@@ -172,7 +198,7 @@ export class BrowserManager {
     const tab = this.store.get(id)
     if (!tab || !this.host.hasLiveWindow()) return
     if (!visible) {
-      if (tab.visible) this.host.detachCurrent(tab)
+      if (tab.visible) this.host.hide(tab)
       return
     }
     if (tab.bounds.width <= 0 || tab.bounds.height <= 0) return
@@ -323,6 +349,7 @@ export class BrowserManager {
       title: destroyed ? "" : wc.getTitle(),
       owner,
       previousOwner,
+      ...(tab.openerId ? { openerId: tab.openerId } : {}),
       ...(opts.reason ? { reason: opts.reason } : {}),
       at,
     }
@@ -417,7 +444,8 @@ export class BrowserManager {
   }): Promise<BatchResult> {
     const tab = this.resolveTab(opts.id, opts.taskId)
     if (!opts.force && opts.steps.some(isMutatingBatchStep)) this.assertAgentControl(tab, false)
-    return batchTab(tab, opts.steps, {
+    const before = new Set(this.store.openedBy(tab.id))
+    const result = await batchTab(tab, opts.steps, {
       bridgeOrigin: this.host.bridgeOrigin,
       onAction: (action, detail) => this.emitAction(tab, action, detail),
       assertControl: (step) => {
@@ -425,6 +453,8 @@ export class BrowserManager {
       },
       capturePngBase64: (id, rect) => this.capturePngBase64(id, rect),
     })
+    const opened = this.store.openedBy(tab.id).filter((one) => !before.has(one))
+    return opened.length > 0 ? { ...result, opened: opened.map((one) => this.infoOf(one)) } : result
   }
 
   async fetch(opts: {

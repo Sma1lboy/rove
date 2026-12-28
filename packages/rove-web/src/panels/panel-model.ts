@@ -124,7 +124,7 @@ export function autoScope(changes: RowChanges | undefined, was: DiffScope): Diff
 export function showBrowser(
   panel: TaskPanel,
   url: string,
-  opts?: { readonly newTab?: boolean; readonly place?: FilePlace },
+  opts?: { readonly newTab?: boolean; readonly reuseSameOrigin?: boolean; readonly place?: FilePlace },
 ): TaskPanel {
   const open = columnOf(panel, "browser")
   const shown = openUrl(open?.kind === "browser" ? open : blankBrowser(), url, opts)

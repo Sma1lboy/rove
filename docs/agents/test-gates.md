@@ -37,13 +37,14 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | side panel width per session (`e2e:panel-width`) | if the side panel's layout or storage, `app.tsx`, the native Browser's placement or the check changed | same | no | no | no |
 | Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
 | Browser tab drag (`e2e:tab-drag`) | if the Browser tab strip, the shared drag helpers or the check changed | same | no | no | no |
+| publishing in Desktop's browser (`e2e:desktop-publish`) | no | no | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
 | typecheck | tsgo | tsgo | tsc and tsgo | tsc and tsgo | tsc and tsgo |
 | lint | yes | yes | yes | yes | yes |
 | clean Linux install | no | no | no | no | yes |
 | Windows harness PTY lifetime | on Windows | on Windows | no | no | yes |
 
-`release.yml` (the tag) repeats rove unit, socket, behavior, render and visual; `nightly.yml` does the same. Both run the whole render track in one process on macOS, which no other gate does: a test that only passes in its own shard fails there first. `mod-windows.yml` runs the mod acceptance against the checked-out head only. `ios.yml`, `android.yml`, `desktop.yml`, `mod-windows.yml` and `docs-site.yml` have their own path filters; `mod-windows.yml` and `docs-site.yml` also run in `pre-pr` when their paths change (mod acceptance only with `--full` on Windows). `web:shots`, `web:gpu-flicker`, `e2e:browser-place`, `e2e:files`, `perf:measure` and `playwright test` without `ROVE_VISUAL` are in no gate.
+`release.yml` (the tag) repeats rove unit, socket, behavior, render and visual; `nightly.yml` does the same. Both run the whole render track in one process on macOS, which no other gate does: a test that only passes in its own shard fails there first. `mod-windows.yml` runs the mod acceptance against the checked-out head only. `ios.yml`, `android.yml`, `desktop.yml`, `mod-windows.yml` and `docs-site.yml` have their own path filters; `desktop.yml` runs `e2e:desktop-publish` on Linux, and you run it by hand (about 90 s, no visible window) before a PR that touches `packages/rove-desktop/src/browser`; `mod-windows.yml` and `docs-site.yml` also run in `pre-pr` when their paths change (mod acceptance only with `--full` on Windows). `web:shots`, `web:gpu-flicker`, `e2e:browser-place`, `e2e:files`, `perf:measure` and `playwright test` without `ROVE_VISUAL` are in no gate.
 
 The browser walks (`web:align` and the `e2e:*` ones) open a production build of rove-web, not a dev server. `pre-pr` builds it once per run into that run's own temp directory and every walk of the run opens that copy; a walk started by hand builds its own. No build outlives its run, so a walk never sees an older one. `e2e/web-site.ts` owns this.
 

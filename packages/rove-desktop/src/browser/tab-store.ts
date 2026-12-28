@@ -1,6 +1,6 @@
+import { normalizeComparableUrl } from "./action-helpers"
 import type { BrowserTabInfo } from "./browser-protocol"
 import { type ManagedTab, tabInfoOf } from "./browser-tab"
-import { normalizeComparableUrl } from "./action-helpers"
 
 export class BrowserTabStore {
   private readonly tabs = new Map<string, ManagedTab>()
@@ -23,6 +23,10 @@ export class BrowserTabStore {
 
   values(): ManagedTab[] {
     return [...this.tabs.values()]
+  }
+
+  openedBy(id: string): ManagedTab[] {
+    return this.values().filter((tab) => tab.openerId === id)
   }
 
   add(tab: ManagedTab): void {
@@ -131,13 +135,14 @@ export class BrowserTabStore {
 
   remove(tab: ManagedTab): boolean {
     if (!this.tabs.delete(tab.id)) return false
+    const opener = tab.openerId ? this.tabs.get(tab.openerId) : undefined
     if (tab.panelKey && this.byPanelKey.get(tab.panelKey) === tab.id) this.byPanelKey.delete(tab.panelKey)
     if (tab.taskId && this.activeByTask.get(tab.taskId) === tab.id) {
-      const next = this.values().find((t) => t.taskId === tab.taskId)
+      const next = opener?.taskId === tab.taskId ? opener : this.values().find((t) => t.taskId === tab.taskId)
       if (next) this.activeByTask.set(tab.taskId, next.id)
       else this.activeByTask.delete(tab.taskId)
     }
-    if (this.activeId === tab.id) this.activeId = this.tabs.keys().next().value ?? null
+    if (this.activeId === tab.id) this.activeId = opener?.id ?? this.tabs.keys().next().value ?? null
     return true
   }
 

@@ -366,6 +366,7 @@ export function focusDesktopBrowserTab(opts: {
   readonly taskId: string
   readonly desktopTabId: string
   readonly panelKey?: string
+  readonly place?: { readonly newTab: boolean; readonly reuseSameOrigin: boolean }
   readonly url: string
   readonly hereTaskId?: string | null
   readonly forceOpen?: boolean
@@ -380,7 +381,7 @@ export function focusDesktopBrowserTab(opts: {
         return editBrowser(panel, (c) => activateTab(c, tabId))
       }
     }
-    return opts.url ? showBrowser(panel, opts.url) : showKind(panel, "browser")
+    return opts.url ? showBrowser(panel, opts.url, opts.place) : showKind(panel, "browser")
   }
 
   if (!matchesActive) {
