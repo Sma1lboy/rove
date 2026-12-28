@@ -187,10 +187,10 @@ describe("settings + file handlers", () => {
 
   it("takes a space's placement, and only warns about what it does not know there", () => {
     const space = (extra: string) => parseModManifest(`${VALID}[[spaces]]\nid = "pad"\ntitle = "Pad"\n${extra}`)
-    const said = space('placement = "chat"')
-    expect([said.manifest.spaces[0]?.placement, said.warnings]).toEqual(["chat", []])
+    const said = space('placement = ["chat", "sidebar"]')
+    expect([said.manifest.spaces[0]?.placement, said.warnings]).toEqual([["sidebar", "chat"], []])
     expect(space("").manifest.spaces[0]).not.toHaveProperty("placement")
-    const later = space('placement = "corner"\nfrom_later = 1')
+    const later = space('placement = ["corner"]\nfrom_later = 1')
     expect(later.manifest.spaces[0]).toMatchObject({ id: "pad", title: "Pad" })
     expect(later.manifest.spaces[0]).not.toHaveProperty("placement")
     expect(later.warnings).toEqual([expect.stringContaining("from_later"), expect.stringContaining("corner")])

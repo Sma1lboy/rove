@@ -2,4 +2,4 @@
 "@sma1lboy/rove": patch
 ---
 
-[web] A space now has one place. With `placement = "chat"` in its manifest it goes above a session's chat and has no sidebar row; without it, it has a row and sessions do not offer it. One you already put above a chat stays until you take it away. The new arrows on it open it as a page.
+[web] A space says where it is shown: `placement = ["chat"]`, `["sidebar"]` or both in its manifest. Without it, a space has its sidebar row and is no longer offered above a session's chat; one you already put there stays until you take it away. New arrows on a space above a chat open it as a page.

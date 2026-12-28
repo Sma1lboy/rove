@@ -31,7 +31,8 @@ canvas.onpointermove = (e) => { if (!now) return; now.push([Math.round(e.offsetX
 canvas.onpointerup = () => { const done = now; now = null; strokes = [...strokes, done]; draw(); rove.data.set(at + Date.now(), done, { keep: true }) }
 </script>`
 
-export function aboveChat(manifest: string, yes: boolean): void {
-  const text = readFileSync(manifest, "utf8").replace('placement = "chat"\n', "")
-  writeFileSync(manifest, yes ? text.replace('dir = "web"\n', 'dir = "web"\nplacement = "chat"\n') : text)
+export function placeSpace(manifest: string, ...places: ("sidebar" | "chat")[]): void {
+  const text = readFileSync(manifest, "utf8").replace(/^placement = .*\n/m, "")
+  const line = places.length > 0 ? `placement = ${JSON.stringify(places)}\n` : ""
+  writeFileSync(manifest, text.replace('dir = "web"\n', `dir = "web"\n${line}`))
 }

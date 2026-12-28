@@ -10,7 +10,9 @@ import { pins, setPin } from "./pins.ts"
 export const canPin = (): boolean => CSS.supports("anchor-name", "--a")
 
 const canPlace = (): boolean => isNarrow() || canPin()
-export const goesAboveChat = ({ placement }: SpaceInfo): boolean => placement === "chat" && canPlace()
+export const goesAboveChat = ({ placement }: SpaceInfo): boolean => canPlace() && !!placement?.includes("chat")
+export const inSidebar = ({ placement }: SpaceInfo): boolean =>
+  !canPlace() || !placement || placement.includes("sidebar")
 
 export function pinItems(model: AppModel, task: TaskRow): MenuItem[] {
   const phone = isNarrow()

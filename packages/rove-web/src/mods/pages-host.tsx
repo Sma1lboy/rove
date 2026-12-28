@@ -21,7 +21,7 @@ import {
   UpdateView,
   UsageView,
 } from "../shell/lazy-views.tsx"
-import { goesAboveChat } from "../spaces/pinned/pin-menu.ts"
+import { inSidebar } from "../spaces/pinned/pin-menu.ts"
 import { spaceMenu } from "../spaces/pinned/space-menu.tsx"
 import { SpaceIcon } from "../spaces/space-icon.tsx"
 import { spacesOf } from "../spaces/space-list.ts"
@@ -109,17 +109,15 @@ function useEveryPage(model: AppModel): PageLink[] {
           ]
         : []),
     ]),
-    ...spaces
-      .filter((info) => !goesAboveChat(info))
-      .map((info) => ({
-        id: `space:${info.space}`,
-        label: info.title,
-        icon: "planet" as const,
-        mark: (size: "md" | "lg") => <SpaceIcon icon={info.icon} size={size} />,
-        active: open === "space" && space === info.space,
-        onOpen: () => openSpace(info.space),
-        menu: () => spaceMenu(model, info),
-      })),
+    ...spaces.filter(inSidebar).map((info) => ({
+      id: `space:${info.space}`,
+      label: info.title,
+      icon: "planet" as const,
+      mark: (size: "md" | "lg") => <SpaceIcon icon={info.icon} size={size} />,
+      active: open === "space" && space === info.space,
+      onOpen: () => openSpace(info.space),
+      menu: () => spaceMenu(model, info),
+    })),
     ...mods.map((mod) => ({
       id: `mod:${mod.mod}`,
       label: mod.name,

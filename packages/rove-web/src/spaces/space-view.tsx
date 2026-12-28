@@ -20,7 +20,8 @@ function pageMenu(model: AppModel, info: SpaceInfo): MenuItem[] {
   const versions = { label: t("spaces.versions.name"), section: "open", run: () => openVersions({ client, info }) }
   const items = spaceMenu(model, info)
   if (!isNarrow()) return items
-  return goesAboveChat(info) ? [...items, versions] : [versions, ...items]
+  const at = goesAboveChat(info) ? 1 : 0
+  return [...items.slice(0, at), versions, ...items.slice(at)]
 }
 
 export function SpaceView({ model }: { model: AppModel }) {

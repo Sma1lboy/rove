@@ -89,9 +89,9 @@ describe("a space in a running daemon", () => {
     const said = async () => (await ask("space.list", {})).spaces[0]
     expect(await said()).not.toHaveProperty("placement")
     await hub.close()
-    appendFileSync(join(root, "rove-mod.toml"), 'placement = "chat"\n')
+    appendFileSync(join(root, "rove-mod.toml"), 'placement = ["chat"]\n')
     hub = await boot()
-    await expect.poll(said, { timeout: 8000 }).toMatchObject({ space, placement: "chat" })
+    await expect.poll(said, { timeout: 8000 }).toMatchObject({ space, placement: ["chat"] })
   })
 
   it("serves a saved page as a new version, to guests only once the owner's client opened it", async () => {

@@ -18,7 +18,7 @@ g.localStorage ??= {
 g.sessionStorage ??= g.localStorage
 g.location ??= { hash: "", search: "", pathname: "/", origin: "http://localhost", href: "http://localhost/" }
 g.CSS = { ...(g.CSS as object), supports: () => true }
-const { pinItems } = await import("../src/spaces/pinned/pin-menu.ts")
+const { inSidebar, pinItems } = await import("../src/spaces/pinned/pin-menu.ts")
 const { spaceMenu } = await import("../src/spaces/pinned/space-menu.tsx")
 const { pins, setPin } = await import("../src/spaces/pinned/pins.ts")
 const { spacesOf } = await import("../src/spaces/space-list.ts")
@@ -31,7 +31,8 @@ const info = (space: string, title: string, more: Partial<SpaceInfo> = {}): Spac
   shared: false,
   ...more,
 })
-const pad = info("local.pad/board", "Scratchpad", { placement: "chat" })
+const pad = info("local.pad/board", "Scratchpad", { placement: ["chat"] })
+const both = info("local.notes/board", "Notes", { placement: ["sidebar", "chat"] })
 const usage = info("local.usage/board", "Usage")
 const task = { id: "t1", title: "Fix login" } as TaskRow
 
@@ -55,8 +56,10 @@ test("one put there before that rule can still be taken away", () => {
   expect(labels(usage)).toEqual(["Take “Usage” away from the chat"])
 })
 
-test("a space above a chat has no sidebar row to hide, and the others are not offered a chat", () => {
+test("the sidebar and the chat are two separate places", () => {
   const names = (space: SpaceInfo) => spaceMenu({} as AppModel, space).map(({ label }) => label)
-  expect(names(pad)).toEqual(["Show above a chat…"])
+  expect([usage, pad, both].map(inSidebar)).toEqual([true, false, true])
   expect(names(usage)).toEqual(["Hide from sidebar"])
+  expect(names(pad)).toEqual(["Show above a chat…"])
+  expect(names(both)).toEqual(["Show above a chat…", "Hide from sidebar"])
 })

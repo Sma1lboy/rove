@@ -29,7 +29,7 @@ title = "Release board"
 icon = "rocket"   # a Rove icon name
 dir = "web"       # holds index.html
 sessions = "own"  # own | repo:<absolute path> | all
-# placement = "chat"  # see "One page for each session"
+# placement = ["sidebar", "chat"]  # where it is shown; left out: only the sidebar
 
 [process]         # optional: brings outside data in
 command = ["node", "data.mjs"]
@@ -64,10 +64,10 @@ A space can be shown [above a chat](SPACES.md#keep-it-above-a-chat) if its manif
 
 ```toml
 [[spaces]]
-placement = "chat"
+placement = ["chat"]   # or ["sidebar", "chat"] for both
 ```
 
-The space is then found under **⋯** in every session and has no row in the sidebar. Without `placement` it is the other way round: a row in the sidebar, and sessions do not offer it. Add it only when the space is for use while you look at a session, such as scratch paper.
+`"sidebar"` gives it a row in the sidebar, and `"chat"` offers it under **⋯** in every session. The two are separate; without `placement` it is only in the sidebar. Add `"chat"` only when the space is for use while you look at a session, such as scratch paper.
 
 `placement` needs Rove 0.9.356. Versions 0.9.347 to 0.9.355 refuse the whole manifest, so set `min_rove_version = "0.9.356"`. Later versions warn about a `[[spaces]]` key they do not know and ignore it.
 

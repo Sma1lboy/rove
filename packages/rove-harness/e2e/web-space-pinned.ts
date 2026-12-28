@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PAD, aboveChat } from "./spaces/pad.ts"
+import { PAD, placeSpace } from "./spaces/pad.ts"
 import { context, say, shot as shoot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { api } from "./tour/seed.ts"
@@ -88,7 +88,7 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
   await check("with two spaces and neither made for it, there is no button at the top right", (await dots.count()) === 0)
   const link = (title: string) => page.locator(".rail-nav-row").filter({ hasText: title })
   await link(TITLE).waitFor()
-  aboveChat(manifest, true)
+  placeSpace(manifest, "chat")
   await dots.waitFor()
   await check("and it leaves the sidebar, where the other one stays", (await until(async () => (await link(TITLE).count()) === 0)) && (await link(OTHER).count()) === 1)
   await dots.click()
@@ -213,7 +213,7 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
   })
   await check("a small window leaves room for the session", rest >= 330, rest)
   await shot(again, "small")
-  aboveChat(manifest, false)
+  placeSpace(manifest)
   await next.row(THERE).click()
   await next.choose("remove")
   await next.dock.waitFor({ state: "detached" })
@@ -224,7 +224,7 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
   await next.dock.getByRole("button", { name: named("spaces.pin.remove"), exact: true }).click()
   await next.dock.waitFor({ state: "detached" })
   await check("then the button is gone", await until(async () => (await next.dots.count()) === 0))
-  aboveChat(manifest, true)
+  placeSpace(manifest, "chat")
   await next.dots.waitFor()
   await check("it is taken away with its page", (await again.locator("[data-pinned-page]").count()) <= 1)
 }

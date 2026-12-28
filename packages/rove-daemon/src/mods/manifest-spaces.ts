@@ -2,9 +2,11 @@ import { isAbsolute, normalize } from "node:path"
 import {
   SPACE_LIMITS,
   SPACE_LOCAL_ID,
+  SPACE_PLACEMENTS,
   type SpaceDeclaration,
   type SpaceJob,
   type SpaceParam,
+  type SpacePlacement,
   type SpaceSessionScope,
   spaceJobProblem,
 } from "@sma1lboy/rove-mod-sdk/contract"
@@ -94,6 +96,14 @@ function onlyOnce(ids: readonly string[], at: string): void {
   if (twice !== undefined) fail(`duplicate id \`${twice}\` in \`${at}\``)
 }
 
+function parsePlacement(value: unknown, at: string, warnings: string[]): SpacePlacement[] {
+  const said = asStringArray(value, at) ?? []
+  for (const place of said)
+    if (!(SPACE_PLACEMENTS as readonly string[]).includes(place))
+      warnings.push(`${at} \`${place}\` is not supported; ignoring it`)
+  return SPACE_PLACEMENTS.filter((place) => said.includes(place))
+}
+
 const SPACE_KEYS = ["id", "title", "icon", "dir", "sessions", "placement", "jobs"]
 
 export function parseModSpaces(raw: unknown, warnings: string[]): SpaceDeclaration[] {
@@ -103,8 +113,7 @@ export function parseModSpaces(raw: unknown, warnings: string[]): SpaceDeclarati
     const at = `spaces[${i}]`
     for (const key of Object.keys(t))
       if (!SPACE_KEYS.includes(key)) warnings.push(`${at} has no key \`${key}\` in this version of Rove; ignoring it`)
-    if (t.placement !== undefined && t.placement !== "chat")
-      warnings.push(`${at} placement \`${String(t.placement)}\` is not supported; ignoring it`)
+    const placement = parsePlacement(t.placement, `${at}.placement`, warnings)
     const dir = asString(t.dir ?? "web", `${at}.dir`)
     if (!insideMod(dir) || normalize(dir).replace(/[\\/]+$/, "") === ".")
       fail(`\`${at}.dir\` must be a folder inside the mod`)
@@ -121,7 +130,7 @@ export function parseModSpaces(raw: unknown, warnings: string[]): SpaceDeclarati
       ...(t.icon === undefined ? {} : { icon: parseIcon(t.icon, `${at}.icon`) }),
       dir,
       sessions: parseScope(t.sessions, `${at}.sessions`),
-      ...(t.placement === "chat" ? { placement: "chat" } : {}),
+      ...(placement.length > 0 ? { placement } : {}),
       jobs: parsed,
     }
   })
