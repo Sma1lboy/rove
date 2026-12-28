@@ -13,6 +13,7 @@ import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contract
 import { launchSessionRecorder } from "@sma1lboy/rove-daemon/daemon/quota/launch-session-recorder.ts"
 import { TabsStore } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { SAID, SAID_AT, recordConversation } from "../engine/history-fixtures.ts"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 const cwd = "/repo/shared"
@@ -110,6 +111,56 @@ it("records the launch on its engine tab", async () => {
   launchSessionRecorder({ getTask: () => task }, daemonRuntime, tabs)(task.id, tab.id, "antigravity")
   await vi.waitFor(() => expect(tabs.get(task.id).state?.tabs[0]).toMatchObject({ sessionId: "own", spawned: true }))
 })
+
+function readAfterReplacement() {
+  const original = { ...task, vendor: "claude", prompt: SAID, createdAt: SAID_AT }
+  const client = new FakeClient({
+    "task.get": () => ({ task: original }),
+    "task.list": () => ({ tasks: [original] }),
+    "agentTurn.list": () => ({ turns: [{ taskId: task.id, vendor: "antigravity", sessionId: "past" }] }),
+  })
+  return (...flags: string[]) =>
+    invokeVerb("read-output", ["--task-id", task.id, "--source", "history", ...flags], {
+      client,
+      runtime: stubRuntime(),
+    })
+}
+
+it("reads the replacement engine's first turn without a tab and keeps that cursor on the same conversation", async () => {
+  const home = process.env.HOME!
+  vi.stubEnv("CODEX_HOME", join(home, ".codex"))
+  const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+  recordConversation.codex(home, cwd, id)
+  const read = readAfterReplacement()
+  patchStateFile({ "terminalTabs.t1": { ...state, tabs: [{ ...tab, vendor: "codex" }] } })
+  const expected = {
+    source: "history",
+    history: { sessionId: id, messages: [{ role: "user", blocks: [{ text: SAID }] }] },
+  }
+  expect(await read("--tab", tab.id)).toMatchObject(expected)
+  const page = (await read()) as { cursor: string }
+  expect(page).toMatchObject(expected)
+  expect(await read("--cursor", page.cursor)).toMatchObject({ history: { sessionId: id, messages: [] } })
+  await expectApiError(() => read("--cursor", page.cursor, "--tab", tab.id), "CURSOR_INVALID")
+  recordConversation.codex(home, cwd, "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee")
+  await expectApiError(() => read(), "HISTORY_REQUIRED")
+})
+
+it("follows the canonical replacement's pin without reading a view, a sibling tab or the newest session", async () => {
+  const read = readAfterReplacement()
+  const tabs = [
+    { ...tab, ptyTask: { id: "child" } },
+    { ...tab, id: "tab-3", ordinal: 3, vendor: "antigravity", sessionId: "own" },
+    { ...tab, id: "tab-4", ordinal: 4, vendor: "antigravity", sessionId: "other" },
+  ]
+  patchStateFile({ "terminalTabs.t1": { tabs, activeId: "tab-4", nextOrdinal: 5 } })
+  expect(await read("--tab", "tab-4")).toMatchObject({ history: { sessionId: "other" } })
+  expect(await read()).toMatchObject({ history: { sessionId: "own" } })
+  brain("past", "earlier")
+  expect(await read("--session", "past")).toMatchObject({ history: { sessionId: "past" } })
+  await expectApiError(() => read("--session", "unrelated"), "HISTORY_REQUIRED")
+})
+
 it("forks the matching rollout when two share the directory", async () => {
   const ids = ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"]
   ids.forEach((id, i) =>
