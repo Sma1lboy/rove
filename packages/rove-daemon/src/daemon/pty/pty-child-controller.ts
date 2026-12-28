@@ -7,6 +7,7 @@ import path from "node:path"
 import { filterAutomationEnv } from "../automations/automation-env.ts"
 import type { PtySessionExit } from "../contracts/protocol.ts"
 import { ImageBytes, RING_IMAGE_CAP } from "../infra/image-bytes.ts"
+import { resolveDaemonHomeDir } from "../infra/paths.ts"
 import { resolveSessionShell } from "../infra/platform-shell.js"
 import { foldDefaultColorQueries, formatDefaultColorReply } from "../tasks/terminal-colors.ts"
 import { scanTerminalModes } from "../tasks/terminal-modes.ts"
@@ -69,6 +70,7 @@ export class PtyChildController {
         LINES: String(session.rows),
         BASH_SILENCE_DEPRECATION_WARNING: "1",
         ROVE_TERMINAL_PTY: "1",
+        ROVE_TERMINAL_PTY_HOME: resolveDaemonHomeDir(),
         ...(process.env.SHELL?.trim() ? {} : { SHELL: resolveSessionShell() }),
       })
       session.proc = (this.deps.driver ?? bunTerminalDriver())({

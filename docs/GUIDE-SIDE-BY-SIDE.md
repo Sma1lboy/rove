@@ -16,8 +16,8 @@ rove doctor     # confirms git and each engine CLI are found
 ## Two agents on two tasks
 
 1. `cd` into your repo and run `rove`.
-2. Press `ctrl+q` to focus the sidebar, then `n`. Pick the base branch, choose **Claude Code**, and keep **a new session worktree**.
-3. Press `n` again and create a second session with **Codex**.
+2. Press `ctrl+a` `n`. Click **Choose folder** to pick your repo, then pick the base branch and **claude** in the chips below the message box, and press **Create**.
+3. Press `ctrl+a` `n` again and create a second session with **codex**.
 
 Each session gets its own worktree and branch from the same base. Its sidebar row spins while the agent works, turns `●` when a turn finishes, and shows `!` when the agent is waiting for you. Press `ctrl+a` `z` in either session to read its diff.
 

@@ -44,7 +44,7 @@ Include the counts (and `cwd` fields if one repo dominates) in a bug report. Whe
 
 If an engine or PTY host is killed externally (`kill -9`, OOM, crash), child processes (dev servers, test runners, browsers) can reparent to init and keep running.
 
-Check for orphans with `rove doctor`:
+Check for orphans with `rove doctor`, which lists the ones started from the current Rove home:
 
 ```bash
 rove doctor

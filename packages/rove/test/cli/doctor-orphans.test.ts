@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
+  collectOrphans,
   killOrphanGroups,
   orphanCandidates,
   orphanDoctorLines,
@@ -60,6 +61,41 @@ describe("orphanCandidates", () => {
 
   it("spares our own process group", () => {
     expect(pids).not.toContain(700)
+  })
+})
+
+describe("collectOrphans", () => {
+  const MINE = "/Users/a b"
+  const table = [1, 2, 3, 4, 5].map((n) => `  ${n}00     1   ${n}50   01:00   1024   node server.js`).join("\n")
+  const environs: Record<number, string[]> = {
+    100: ["ROVE_TERMINAL_PTY=1", `HOME=${MINE}`],
+    200: ["ROVE_TERMINAL_PTY=1", "HOME=/tmp/other"],
+    300: ["ROVE_TERMINAL_PTY=1", `HOME=${MINE}`, "ROVE_HOME_DIR=/tmp/sandbox"],
+    400: ["ROVE_TERMINAL_PTY=1", `ROVE_TERMINAL_PTY_HOME=${MINE}`, "HOME=/tmp/other", "ROVE_HOME_DIR=/tmp/sandbox"],
+    500: [`HOME=${MINE}`],
+  }
+  const deps = {
+    readEnviron: (pid: number) => (environs[pid] ?? []).join("\0"),
+    run: async (argv: readonly string[]) => {
+      if (argv.includes("eww")) {
+        const lines = Object.entries(environs).map(([pid, env]) => `  ${pid} node server.js ${env.join(" ")} TERM=x`)
+        return { code: 0, stdout: lines.join("\n") }
+      }
+      return { code: 0, stdout: argv.includes("-A") ? table : "9" }
+    },
+  }
+
+  it.each(["linux", "darwin"])("leaves out what another Rove home started on %s", async (platform) => {
+    const saved = process.env.ROVE_HOME_DIR
+    process.env.ROVE_HOME_DIR = MINE
+    try {
+      const { orphans, error } = await collectOrphans(new Set(), { ...deps, platform })
+      expect(error).toBeNull()
+      expect(orphans.map((row) => row.pid)).toEqual([100, 400])
+    } finally {
+      if (saved === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+      else process.env.ROVE_HOME_DIR = saved
+    }
   })
 })
 

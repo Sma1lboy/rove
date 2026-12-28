@@ -127,7 +127,9 @@ function describeInstall(): { line: string; ok: boolean } {
 async function appendStoppedProcess(out: string[], label: string, pidPath: string, socketPath: string): Promise<void> {
   const pid = await readPidFile(pidPath)
   if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} could not be verified)`)
-  else out.push(`${label}: ✗ not running (no pidfile)`)
+  else if (label === "pty host" && !existsSync(socketPath)) {
+    out.push(`${label}: – ${t("doctor.notStarted.ptyHost")}`)
+  } else out.push(`${label}: ✗ not running (no pidfile)`)
   if (existsSync(socketPath)) out.push(`          orphan socket file present: ${socketPath}`)
 }
 
@@ -136,6 +138,7 @@ async function appendDaemonDoctor(
   fixes: DoctorFix[],
   daemonSocket: string,
   daemonLog: string,
+  neverStarted: boolean,
 ): Promise<void> {
   const daemon = await requestIfReachable<Record<string, unknown>>(daemonSocket, "daemon.status")
   if (daemon) {
@@ -169,6 +172,7 @@ async function appendDaemonDoctor(
     const pidPath = defaultDaemonPidPath()
     const issue = await unavailableDaemonMessage(daemonSocket, pidPath)
     if (issue) out.push(`daemon : ✗ WEDGED — ${issue}`)
+    else if (neverStarted) out.push(`daemon : – ${t("doctor.notStarted.daemon")}`)
     else {
       await appendStoppedProcess(out, "daemon ", pidPath, daemonSocket)
       fixes.push(daemonRestartFix(CLI_NAME, "daemonDown"))
@@ -223,7 +227,6 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
       fixes.push(resetManualFix(CLI_NAME, "resetPty"))
     } else {
       await appendStoppedProcess(out, "pty host", pidPath, ptySocket)
-      out.push("         starts on demand — the first task tab launches it; nothing to fix")
     }
   }
   if (process.platform === "win32") {
@@ -244,11 +247,13 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
   return inventory
 }
 
-function appendSkillDoctor(out: string[], fixes: DoctorFix[]): void {
+function appendSkillDoctor(out: string[], fixes: DoctorFix[], neverStarted: boolean): void {
   const skill = skillOverview()
   const installCommand = `${CLI_NAME} skill install`
   if (skill.targets.length === 0) {
     out.push("skill:   – no coding agent with a known skills dir found")
+  } else if (!skill.installed && neverStarted) {
+    out.push(`skill:   – ${t("doctor.notStarted.skill")}`)
   } else if (!skill.installed) {
     out.push("skill:   ✗ Rove agent skill not installed", `         → ${installCommand}`)
     fixes.push(skillInstallFix(installCommand, false))
@@ -262,7 +267,12 @@ function appendSkillDoctor(out: string[], fixes: DoctorFix[]): void {
   out.push("")
 }
 
-async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; orphans: Orphan[] }> {
+async function collectDoctor(): Promise<{
+  lines: string[]
+  fixes: DoctorFix[]
+  orphans: Orphan[]
+  neverStarted: boolean
+}> {
   const daemonSocket = defaultDaemonSocketPath()
   const daemonLog = defaultDaemonLogPath()
   const ptySocket = defaultPtyHostSocketPath()
@@ -273,6 +283,9 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
   const usingLegacyTasks = !existsSync(canonicalTasks) && readableLegacy !== undefined && existsSync(readableLegacy)
   const tasksPath = usingLegacyTasks ? legacyTasks : canonicalTasks
   const statePath = kvStatePath()
+  const neverStarted = ![daemonSocket, defaultDaemonPidPath(), daemonLog, ptyLog, canonicalTasks, legacyTasks].some(
+    existsSync,
+  )
   const fixes: DoctorFix[] = []
   const git = await probeGit()
   if (!git.found) fixes.push(humanOnlyFix("git"))
@@ -299,7 +312,7 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     "",
   ]
 
-  await appendDaemonDoctor(out, fixes, daemonSocket, daemonLog)
+  await appendDaemonDoctor(out, fixes, daemonSocket, daemonLog, neverStarted)
   const inventory = await appendPtyHostDoctor(out, fixes, ptySocket)
 
   const liveSessionPids = new Set<number>()
@@ -314,7 +327,7 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
   out.push(...legacyTmuxDoctorLines(legacy), "")
   if (legacy.sessions.length > 0) fixes.push(resetManualFix(CLI_NAME, "resetLegacy"))
 
-  appendSkillDoctor(out, fixes)
+  appendSkillDoctor(out, fixes, neverStarted)
 
   const count = taskCount(tasksPath)
   out.push(
@@ -325,7 +338,7 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
   out.push(`state.json: ${describeFile(statePath)}`)
   out.push(`daemon.log: ${describeFile(daemonLog)}`)
   out.push(`pty.log: ${describeFile(ptyLog)}`)
-  return { lines: out, fixes, orphans: orphaned.orphans }
+  return { lines: out, fixes, orphans: orphaned.orphans, neverStarted }
 }
 
 async function sweepOrphans(orphans: readonly Orphan[]): Promise<string[]> {
@@ -372,10 +385,11 @@ export async function runDoctorSubcommand(argv: readonly string[] = []): Promise
     process.exit(2)
   }
 
-  const { lines, fixes, orphans } = await collectDoctor()
+  const { lines, fixes, orphans, neverStarted } = await collectDoctor()
   if (!fix && fixes.length > 0) {
     lines.push("", t("doctor.fix.hint", { count: fixes.length, command: `${CLI_NAME} doctor --fix` }))
   }
+  if (neverStarted) lines.push("", t("doctor.notStarted.next", { command: CLI_NAME }))
   console.log(lines.join("\n"))
   if (kill) console.log(`\n${(await sweepOrphans(orphans)).join("\n")}`)
   if (fix) await applyFixes(fixes, defaultFixRuntime())
