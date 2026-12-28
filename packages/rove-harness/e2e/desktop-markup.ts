@@ -4,7 +4,7 @@ import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type Page, chromium } from "@playwright/test"
-import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { PREFIX, claim, release, sweepStale, within } from "./away/cleanup.ts"
 import { browserColumn } from "./browser-place/site.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
 import { marksIn } from "./markup/picture.ts"
@@ -25,6 +25,11 @@ let bridge: Bridge | null = null
 let browser: Browser | null = null
 let host: ChildProcess | null = null
 let failed: unknown = null
+const late = setTimeout(() => {
+  console.error("desktop markup took over three minutes")
+  host?.kill()
+  void browser?.close()
+}, 180_000)
 
 async function found<T>(what: string, look: () => Promise<T | null | undefined> | T | null | undefined): Promise<T> {
   for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(100)) {
@@ -41,7 +46,7 @@ try {
   }
   const roveDir = join(REPO, "packages/rove")
   const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-  home = await seedHome("full", root, roveDir, version)
+  home = await seedHome("full", root, roveDir, version, undefined, `node ${join(import.meta.dirname, "away/claude.mjs")}`)
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const task = tasks.find((t) => t.title === "Fix login redirect loop")?.id as string
   bridge = await startBridge(home)
@@ -54,10 +59,11 @@ try {
     stdio: ["pipe", "pipe", "inherit"],
   })
   host = child
-  await new Promise<void>((ready, fail) => {
+  const up = new Promise<void>((ready, fail) => {
     child.stdout?.on("data", (chunk) => String(chunk).includes("host ready") && ready())
     child.once("exit", (code) => fail(new Error(`the host exited with ${code}`)))
   })
+  await within(up, 30_000, "Electron to start")
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
   const pages = () => (browser as Browser).contexts().flatMap((context) => context.pages())
   const rove = await found("Rove's window", () => pages().find((page) => page.url() === "about:blank"))
@@ -96,10 +102,11 @@ try {
   const [x, y] = await m.middle("#h9")
   await m.drag([[x - 60, y - 16], [x + 60, y + 16]])
   expect((await m.spots()).length).toBe(2)
-  await page.evaluate(() => location.reload())
-  await page.waitForLoadState()
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.reload())])
   await page.evaluate(openShadows).catch(() => {})
   await found("the marks after a reload", async () => (await page.evaluate(() => document.querySelectorAll("[data-rove-marks]").length)) === 2)
+  await page.mouse.wheel(0, -100)
+  await page.waitForTimeout(400)
   await page.evaluate(() => document.querySelector("#h9")!.scrollIntoView({ block: "center", behavior: "instant" }))
   await page.waitForTimeout(300)
   if (SHOTS) {
@@ -132,7 +139,8 @@ try {
   failed = err
   console.error(err)
 } finally {
-  await browser?.close().catch(() => {})
+  clearTimeout(late)
+  await within(browser?.close() ?? Promise.resolve(), 5000, "the browser to close").catch(() => {})
   host?.removeAllListeners("exit")
   host?.kill()
   if (bridge) await stopBridge(bridge)

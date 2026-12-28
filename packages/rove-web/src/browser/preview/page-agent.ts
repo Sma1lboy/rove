@@ -78,6 +78,8 @@ export function runPageAgent(
     win.addEventListener("hashchange", onHash)
   }
   const unwrap = entries ? () => {} : followHistory(win.history, follow)
+  const onTouch = () => stopHold?.()
+  for (const touch of ["pointerdown", "keydown"]) win.addEventListener(touch, onTouch, true)
   doc.addEventListener("scroll", onScroll, { capture: true, passive: true })
   tell({ at: last, how: load?.type ?? "" })
   return {
@@ -114,6 +116,7 @@ export function runPageAgent(
         win.removeEventListener("popstate", onPop)
         win.removeEventListener("hashchange", onHash)
       }
+      for (const touch of ["pointerdown", "keydown"]) win.removeEventListener(touch, onTouch, true)
       unwrap()
       doc.removeEventListener("scroll", onScroll, true)
     },

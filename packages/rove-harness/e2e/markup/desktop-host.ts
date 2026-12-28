@@ -1,4 +1,4 @@
-import { BrowserWindow, app } from "electron"
+import { BrowserWindow, app, ipcMain } from "electron"
 import { BrowserManager } from "../../../rove-desktop/src/browser/browser-manager"
 import { registerBrowserRendererIpc } from "../../../rove-desktop/src/browser/browser-renderer-ipc"
 
@@ -7,6 +7,10 @@ const { origin } = new URL(url)
 
 app.setPath("userData", data)
 app.dock?.hide()
+for (const channel of ["rove-term:available", "rove-term:force-enabled"])
+  ipcMain.on(channel, (event) => {
+    event.returnValue = false
+  })
 app.on("window-all-closed", () => {})
 process.stdin.on("close", () => app.exit()).resume()
 void app.whenReady().then(async () => {

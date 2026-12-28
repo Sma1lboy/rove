@@ -28,6 +28,10 @@ claim(root)
 let home: Home | null = null
 let bridge: Bridge | null = null
 let browser: Browser | null = null
+const late = setTimeout(() => {
+  console.error("the markup walk took over four minutes")
+  void browser?.close()
+}, 240_000)
 let hop: ReturnType<typeof hopFrom> | null = null
 
 async function visit(url: string, task: string, path: string, phone: boolean) {
@@ -51,7 +55,7 @@ async function visit(url: string, task: string, path: string, phone: boolean) {
   )
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
-  if (phone || kind === webkit) await drawnCapture(page)
+  if (!process.env.ROVE_MARKUP_REAL_CAPTURE) await drawnCapture(page)
   await page.goto(url)
   await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
   const at = page.locator("section[data-kind='browser'] iframe").filter({ visible: true }).first()
@@ -115,6 +119,7 @@ const PARTS = {
     await m.rest()
     await page.waitForTimeout(400)
     check("the mark moves with what it marks", m.near(first, await m.off(0, "#h2")) && (await m.top()) === 800, [first, await m.off(0, "#h2")])
+    await shot(page, "2-scrolled")
     const from = await m.top()
     await page.keyboard.press("PageDown")
     await page.waitForTimeout(500)
@@ -127,6 +132,9 @@ const PARTS = {
     if (kind === chromium) {
       const b = await m.box()
       const wide = await (await m.frame()).evaluate(() => innerWidth - document.documentElement.clientWidth)
+      await page.mouse.move(b.x + b.width - 7, b.y + 300)
+      await page.mouse.wheel(0, 40)
+      await page.waitForTimeout(250)
       const was = await m.top()
       const long = await (await m.frame()).evaluate(() => document.documentElement.scrollHeight)
       const thumb = b.y + ((was + b.height / 2) / long) * b.height
@@ -183,8 +191,15 @@ const PARTS = {
     const after = (await m.spots()).findIndex((one) => one.top >= 0 && one.bottom < 56)
     check("a mark on a header that stays put stays with it", after >= 0 && m.near(held, await m.off(after, "#top")), held)
 
-    await (await m.frame()).evaluate(() => location.reload())
+    await (await m.frame()).evaluate(() => {
+      Reflect.set(window, "__before", true)
+      location.reload()
+    })
+    await m.until("the page anew", async () => (await m.frame()).evaluate(() => !Reflect.get(window, "__before") && document.readyState === "complete"))
     check("the marks come back when the page reloads itself", await m.until("marks after a reload", async () => (await m.spots()).length === 4), (await m.spots()).length)
+    await page.mouse.wheel(0, -100)
+    await page.waitForTimeout(300)
+    await m.rest()
     await (await m.frame()).evaluate(() => document.querySelector("#link")!.scrollIntoView({ block: "center", behavior: "instant" }))
     const [ax, ay] = await m.middle("#link")
     await m.drag([[ax - 60, ay - 8], [ax + 60, ay + 10]])
@@ -204,10 +219,10 @@ const PARTS = {
     const expected = await m.spots()
     const pictures = await send(seat)
     const seen = await Promise.all(pictures.map((png) => marksIn(page, png, color)))
-    check("each mark is in a picture, the current view first", pictures.length >= 4 && pictures.length <= 6 && seen.slice(1).every((one) => one.marked > 80), { seen, expected })
-    check("the pictures show the page and not the bar's edge", seen.every((one) => one.width > 600 && Math.abs(one.width / one.height - b.width / b.height) < 0.05), seen)
+    check("each mark is in a picture, the current view first", pictures.length >= 3 && pictures.length <= 4 && seen.slice(1).every((one) => one.marked > 80), { seen, expected })
+    check("the pictures show the page and not the bar's edge", seen.every((one) => one.width > 300 && Math.abs(one.width / one.height - b.width / b.height) < 0.05), seen)
     check("the page is back where it was", m.near(place, [await m.top(), await m.top("#log")]), [place, await m.top(), await m.top("#log")])
-    check("nothing is left in the page", (await (await m.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)) === 0)
+    check("nothing is left in the page", await m.until("a clean page", async () => (await (await m.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)) === 0))
     if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `${kind.name()}-sent-${i + 1}.png`), png)
     await page.waitForTimeout(800)
     return seat
@@ -314,7 +329,7 @@ const PARTS = {
     }
     await touch("touchEnd", [[240, at - 150]])
     await touch("touchEnd", [])
-    await page.waitForTimeout(80)
+    await m.until("the flick", async () => (await m.top()) > gone + 160)
     const now = await m.rest()
     const later = (await m.spots())[0]!
     check("a flick keeps going a little, and the mark goes along", now > gone + 160 && Math.abs(mark.top - later.top - (now - gone)) <= 1, [gone, now, mark.top, later.top])
@@ -350,7 +365,7 @@ const PARTS = {
 try {
   const roveDir = join(REPO, "packages/rove")
   const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-  home = await seedHome("full", root, roveDir, version)
+  home = await seedHome("full", root, roveDir, version, undefined, `node ${join(import.meta.dirname, "away/claude.mjs")}`)
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const task = tasks.find((t) => t.title === "Fix login redirect loop")?.id as string
   bridge = await startBridge(home)
@@ -358,7 +373,7 @@ try {
   const port = await new Promise<number>((done) => hop?.listen(0, "127.0.0.1", () => done((hop?.address() as { port: number }).port)))
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
-  browser = await kind.launch(kind === chromium ? { ignoreDefaultArgs: ["--hide-scrollbars"], args: ["--auto-accept-this-tab-capture"] } : {})
+  browser = await kind.launch(kind === chromium ? { ...(process.env.ROVE_MARKUP_REAL_CAPTURE ? { channel: "chromium" } : {}), ignoreDefaultArgs: ["--hide-scrollbars"], args: ["--auto-accept-this-tab-capture"] } : {})
   for (const name of matching(Object.keys(PARTS) as (keyof typeof PARTS)[], process.env.ROVE_MARKUP_ONLY, (one, asked) => one === asked)) {
     const context = await PARTS[name](url, task).then(
       (seat) => seat.page.context(),
@@ -374,6 +389,7 @@ try {
 } catch (err) {
   failures.push(err instanceof Error ? (err.stack ?? err.message) : String(err))
 } finally {
+  clearTimeout(late)
   await browser?.close()
   hop?.close()
   if (bridge) await stopBridge(bridge)

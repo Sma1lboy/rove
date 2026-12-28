@@ -31,6 +31,13 @@ export function shotsOf(
       ((left >= -2 && right <= innerWidth + 2) || right - left > root().clientWidth)
     )
   }
+  const covered = (piece: Piece) => {
+    const { left, right, top, bottom } = boundsOf(piece)
+    const { el } = piece.spot
+    const over = win.document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+    return !!over && !!el && !el.contains(over) && !over.contains(el)
+  }
+  const clear = (piece: Piece) => shown(piece) && !covered(piece)
   const painted = () =>
     new Promise<void>((done) => {
       const late = win.setTimeout(done, 200)
@@ -42,6 +49,7 @@ export function shotsOf(
       )
     })
   const reveal = (piece: Piece) => {
+    const hid = covered(piece)
     for (const box of [...piece.spot.boxes, root()]) {
       const r = boundsOf(piece)
       const b =
@@ -49,7 +57,7 @@ export function shotsOf(
           ? { left: 0, top: 0, right: box.clientWidth, bottom: box.clientHeight }
           : box.getBoundingClientRect()
       const off = (near: number, far: number, from: number, to: number) =>
-        near >= from && far <= to ? 0 : (near + far - from - to) / 2
+        !hid && near >= from && far <= to ? 0 : (near + far - from - to) / 2
       const by = { left: off(r.left, r.right, b.left, b.right), top: off(r.top, r.bottom, b.top, b.bottom) }
       if (!by.left && !by.top) continue
       if (!kept.has(box)) kept.set(box, [box.scrollLeft, box.scrollTop])
@@ -74,7 +82,7 @@ export function shotsOf(
         const n = Math.max(1, Math.ceil(spot.shape.getBoundingClientRect().height / (root().clientHeight * 0.8)))
         return Array.from({ length: n }, (_, i) => ({ spot, from: i / n, to: (i + 1) / n }))
       })
-      pending = pending.filter((piece) => !shown(piece))
+      pending = pending.filter((piece) => !clear(piece))
     }
     while (!seen && pending.length > 0) {
       const [piece] = pending as [Piece, ...Piece[]]
@@ -82,7 +90,7 @@ export function shotsOf(
       await painted()
       seen = shown(piece)
       if (!seen) missed++
-      pending = pending.filter((one) => one !== piece && !shown(one))
+      pending = pending.filter((one) => one !== piece && !clear(one))
     }
     return { seen, left: pending.length, missed }
   }
