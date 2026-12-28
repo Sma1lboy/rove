@@ -329,7 +329,7 @@ function boxStyle(C: Comp, pd: string, ref: Comp | null, only?: Map<string, stri
           y[k] = x[k]
       const name =
         where === "up"
-          ? { hover: "gh", active: "ga", "focus-within": "gf" }[kind]
+          ? { hover: "gh", active: "ga", focus: "gs", "focus-visible": "gv", "focus-within": "gf" }[kind]
           : { hover: "sh_", active: "sa", focus: "sf", "focus-visible": "sv", "focus-within": "sw" }[kind]
       if (name && Object.keys(y).length) o[name] = { ...o[name], ...y }
     }

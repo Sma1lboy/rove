@@ -51,7 +51,8 @@ function svg0(el: El, w: number): string {
       "stroke-dashoffset",
     ]) {
       const v = e.C?.sp.has(p) || e.inline?.has(p) ? (get(e.C, p) ?? e.inline?.get(p)) : undefined
-      if (v) own.set(p, /^#|currentcolor|none|^[\d.]/i.test(v) ? v : (colour(v, cur.color!) ?? v))
+      if (v && e === el && p === "opacity") own.delete(p)
+      else if (v) own.set(p, /^#|currentcolor|none|^[\d.]/i.test(v) ? v : (colour(v, cur.color!) ?? v))
     }
     if (e.localName === "text") {
       const i = e.C?.inh,
