@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "fake-indexeddb": "^6.2.9",
     "rove-web": "workspace:*"
   },
   "devDependencies": {

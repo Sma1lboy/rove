@@ -8,6 +8,8 @@ import * as keyboard from "./keyboard.ts"
 import * as layout from "./layout.ts"
 import * as pointer from "./pointer.ts"
 import * as selection from "./selection.ts"
+import * as storageCaches from "./storage-caches.ts"
+import * as storageDb from "./storage-db.ts"
 import * as terminal from "./terminal.ts"
 import * as textInput from "./text-input.ts"
 import * as visibility from "./visibility.ts"
@@ -18,6 +20,8 @@ const capabilities = [
   windowState,
   visibility,
   history,
+  storageDb,
+  storageCaches,
   pointer,
   keyboard,
   textInput,

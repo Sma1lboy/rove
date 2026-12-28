@@ -12,6 +12,7 @@ import { Report } from "./report.ts"
 import { clearAbandoned } from "./roots.ts"
 import { checkSelection } from "./selection.ts"
 import { checkStart } from "./start.ts"
+import { checkStorage } from "./storage.ts"
 import { checkTerminal } from "./terminal.ts"
 import { checkVisibility } from "./visibility.ts"
 
@@ -36,12 +37,13 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["input", "attachments", "terminal", "live", "start", "selection"].some(wants)) return
+  if (!["storage", "input", "attachments", "terminal", "live", "start", "selection"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
   try {
     await Promise.all([
+      wants("storage") && report.guard("storage", () => checkStorage(report, backend)),
       wants("terminal") && report.guard("terminal", () => checkTerminal(report, backend)),
       wants("input") && report.guard("input", () => checkInput(report, backend)),
       wants("start") && report.guard("start", () => checkStart(report, backend.url)),
