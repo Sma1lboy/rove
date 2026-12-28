@@ -17,7 +17,7 @@ let asked = 0
 
 export function fromBase64(text: string): Uint8Array {
   if ((Uint8Array as any).fromBase64) return (Uint8Array as any).fromBase64(text)
-  const binary = atob(text)
+  const binary = G.atob(text)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
   return bytes
@@ -49,6 +49,13 @@ function btoa(text: unknown) {
 }
 
 function atob(text: unknown): string {
+  if ((Uint8Array as any).fromBase64) {
+    const bytes = (Uint8Array as any).fromBase64(String(text)) as Uint8Array
+    let out = ""
+    for (let i = 0; i < bytes.length; i += 8192)
+      out += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192) as any)
+    return out
+  }
   let clean = String(text).replace(/\s+/g, "")
   if (clean.length % 4 === 0) clean = clean.replace(/==?$/, "")
   if (clean.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(clean)) throw new Error("InvalidCharacterError")
