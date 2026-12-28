@@ -84,9 +84,8 @@ beforeEach(async () => {
       runtime: {
         ...daemonRuntime,
         foregroundEngines: async (pids) => new Map(pids.map((pid) => [pid, { vendor: "claude" as const, pid }])),
-        sessionTranscript: async () => "/saved.jsonl",
         commandsRunning: async () => false,
-        screenAsks: async () => false,
+        lostByStopping: async () => null,
       },
     },
   })

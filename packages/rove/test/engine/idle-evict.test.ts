@@ -123,8 +123,7 @@ function guardsWith(over: Over = {}) {
       canResumeEngine: () => true,
       commandsRunning: async () => false,
       timersWaiting: async () => false,
-      screenAsks: async () => false,
-      sessionTranscript: async () => "/saved.jsonl",
+      lostByStopping: async () => null,
       ...runtime,
     },
     activity,
@@ -197,8 +196,7 @@ describe("idleEvictGuards", () => {
     ["runs a background command", { commandsRunning: async () => true }],
     ["cannot say whether a command runs", { commandsRunning: async () => "unknown" }],
     ["waits on a timer", { timersWaiting: async () => true }],
-    ["shows a question on its screen", { screenAsks: async () => true }],
-    ["has no saved conversation", { sessionTranscript: async () => null }],
+    ["would lose something it shows", { lostByStopping: async () => "with text in its input box" }],
   ])("keeps an engine that %s", async (_label, runtime) => {
     expect(await guardsWith().busyInside(engine("a"))).toBeNull()
     expect(await guardsWith({ runtime }).busyInside(engine("a"))).not.toBeNull()

@@ -18,7 +18,7 @@ export interface IdleEvictGuardDeps {
   readonly orch: Pick<DaemonOrchestrator, "getTask" | "listTasks">
   readonly runtime: Pick<
     DaemonRuntimeAdapter,
-    "canResumeEngine" | "commandsRunning" | "timersWaiting" | "screenAsks" | "sessionTranscript" | "defaultTaskVendor"
+    "canResumeEngine" | "commandsRunning" | "timersWaiting" | "lostByStopping" | "defaultTaskVendor"
   >
   readonly activity: Pick<DaemonActivityRegistry, "stateOf" | "tablessOf">
   readonly automations: Pick<AutomationsStore, "list">
@@ -88,12 +88,11 @@ export function idleEvictGuards(deps: IdleEvictGuardDeps): Pick<IdleEvictDeps, "
       const tab = tabOf(taskId, tabId)
       if (!task?.worktreePath || typeof tab?.sessionId !== "string") return "cannot be resumed"
       const vendor = typeof tab.vendor === "string" ? tab.vendor : (task.vendor ?? runtime.defaultTaskVendor)
-      if (runtime.sessionTranscript && !(await runtime.sessionTranscript(vendor, tab.sessionId, task.worktreePath)))
-        return "without a saved conversation"
-      if (await runtime.screenAsks?.(vendor, key, deps.homeDir, true)) return "asking on screen"
       const running = await runtime.commandsRunning?.(task, [tab])
       if (running !== false)
         return running ? "running a background command" : "in an engine that does not list its background commands"
+      const lost = runtime.lostByStopping ? await runtime.lostByStopping(task, tab, key, deps.homeDir) : "not checked"
+      if (lost) return lost
       const waits = await runtime.timersWaiting?.(vendor, tab.sessionId, Date.now() - TIMER_LIFE_MS)
       return waits ? "waiting on a timer" : null
     },

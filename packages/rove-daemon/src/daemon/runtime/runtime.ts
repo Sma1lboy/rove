@@ -125,6 +125,7 @@ export interface DaemonRuntimeAdapter {
   ): Promise<import("../contracts/contracts.ts").EngineActivityDetail | null> | undefined
   signInCommand?(vendor: VendorId | undefined, note: string): string | null
   screenAsks?(vendor: VendorId, key: string, homeDir?: string, announced?: boolean): Promise<boolean | null>
+  lostByStopping?(task: DaemonTask, tab: EngineTabRef, key: string, homeDir?: string): Promise<string | null>
   sessionProtocol(vendor: VendorId | undefined): VendorId
   resolveProtocolUpgrade?(
     task: Pick<DaemonTask, "vendor" | "command">,
