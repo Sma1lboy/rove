@@ -10,7 +10,7 @@ export const normal = (fs: number, family: string) =>
 
 export const MONO = /mono|menlo|courier|consolas/i
 
-const font = (f: string) => (MONO.test(f) ? "JetBrains Mono, Menlo" : "")
+const font = (f: string) => /KaTeX_\w+/.exec(f)?.[0] ?? (MONO.test(f) ? "JetBrains Mono, Menlo" : "")
 
 export function textStyle(o: any, v: any, fs: number, ref: any, rfs: number) {
   if (v.color !== ref.color) o.color = v.color
