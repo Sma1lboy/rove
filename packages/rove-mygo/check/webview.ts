@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { type App, launch, sleep, until } from "./app.ts"
 import type { Backend } from "./backend.ts"
 import { CHAT, chatButton, find, reveal, row } from "./probe.ts"
@@ -248,14 +248,82 @@ async function pages(app: App, report: Report, backend: Backend, space: string) 
   report.add("webview: the widget's page is gone with its chat", await ended(widget?.PID))
 }
 
+const middle = (selector: string) =>
+  `(() => { const r = document.querySelector(${seen(selector)})?.getBoundingClientRect(); return r?.width ? [r.left + Math.min(r.width / 2, 40), r.top + r.height / 2] : null })()`
+
+// Each page asks for a picture no page may load. rove-web then names it
+// beside the page, so its name says the script ran and was held back.
+const ASKS = (name: string) => `<script>new Image().src = "https://held.invalid/${name}"</script>`
+const OUTPUT = `<div style="height:240px">output</div>${ASKS("cell")}`
+const NOTEBOOK = {
+  nbformat: 4,
+  nbformat_minor: 5,
+  metadata: { language_info: { name: "python" } },
+  cells: [
+    {
+      cell_type: "code",
+      execution_count: 1,
+      metadata: {},
+      source: "chart()",
+      outputs: [{ output_type: "display_data", metadata: {}, data: { "text/html": OUTPUT } }],
+    },
+  ],
+}
+
+async function files(app: App, report: Report, backend: Backend) {
+  const { webs, go } = eyes(app)
+  const task = backend.run("list").tasks.find(({ title }: { title: string }) => title === SESSION)
+  writeFileSync(`${task.worktreePath}/page.html`, `<!doctype html><h1>Page</h1>${ASKS("page")}`)
+  writeFileSync(`${task.worktreePath}/report.ipynb`, seen(NOTEBOOK))
+  const { dir } = backend.run("doc-list", "--task-id", task.id)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(`${dir}/plan.md`, "# Release plan\n\nShip it.\n")
+  const state = `${backend.root}/home/.config/rove/state.json`
+  writeFileSync(state, seen({ ...JSON.parse(readFileSync(state, "utf8")), "pages.server": "http://127.0.0.1:9" }))
+
+  await until(SESSION, () => app.ev(reveal(SESSION)))
+  await sleep(300)
+  await go("the session", row(SESSION))
+  await go("the browser button", find("Browser"))
+  const show = async (name: string, asked: string, fits: (web: Web) => boolean) => {
+    await go("the address bar", middle(".browser-url"))
+    await sleep(200)
+    await app.input({ type: "command", text: "selectAll" })
+    await app.input({ type: "text", text: `${task.worktreePath}/${name}` })
+    await sleep(300)
+    await app.press("Enter")
+    const held = `[...document.querySelectorAll("[title]")].some((el) => el.getAttribute("title").includes("https://held.invalid/${asked}"))`
+    const ran = await until("its script", () => app.ev(held), 10_000).catch(() => false)
+    const web = await until("its page", async () => (await webs()).find((w) => w.Shown && w.Opacity === 1 && fits(w)), 5000).catch(
+      () => null,
+    )
+    report.add(`webview: ${name} shows, its script runs and reaches no network`, ran && !!web, seen([ran, web]))
+  }
+  await show("page.html", "page", (web) => web.At[3] > 300)
+  await show("report.ipynb", "cell", (web) => Math.abs(web.At[3] - 240) < 2)
+
+  await go("the files button", find("Files"))
+  const doc = `(() => {
+    const r = [...document.querySelectorAll("[data-docs] button")].find((b) => b.textContent.includes("plan.md"))?.getBoundingClientRect()
+    return r?.width ? [r.left + 30, r.top + r.height / 2] : null
+  })()`
+  const [x, y] = (await until("the document", () => app.ev(doc))) as Point
+  await app.input({ type: "click", x, y, button: "right" })
+  await go("Share…", find("Share…"))
+  const box = `(() => { const r = document.querySelector('iframe[sandbox=""]')?.getBoundingClientRect(); return r?.width ? [r.x, r.y] : null })()`
+  const at = (await until("the preview", () => app.ev(box), 10_000)) as Point
+  const shared = await until("its page", async () => (await webs()).find((w) => w.Shown && near(w.At.slice(0, 2), at)), 5000).catch(
+    () => null,
+  )
+  report.add("webview: the page a document would be shared as shows in its dialog", !!shared, seen([shared, at]))
+}
+
 async function browser(app: App, report: Report, other: ReturnType<typeof site>) {
   const { webs, go } = eyes(app)
   await until(SESSION, () => app.ev(reveal(SESSION)))
   await sleep(300)
   await go("the session", row(SESSION))
   await go("the browser button", find("Browser"))
-  const middle = (selector: string) =>
-    `(() => { const r = document.querySelector(${seen(selector)})?.getBoundingClientRect(); return r?.width ? [r.left + Math.min(r.width / 2, 40), r.top + r.height / 2] : null })()`
   await go("the address bar", middle(".browser-url"))
   await sleep(200)
   await app.input({ type: "text", text: `${other.url}/one` })
@@ -292,10 +360,20 @@ async function browser(app: App, report: Report, other: ReturnType<typeof site>)
   await go("Reload", middle('form button[aria-label="Reload"]'))
   const again = await until("a reload", () => other.asked.length > before, 5000).catch(() => false)
   report.add("webview: browser, reload asks the site again", again)
+  const { port } = new URL(await app.ev("location.origin"))
   const refused = await app.ev(
-    `roveDesktop.browser.navigate(${stage}.getAttribute("data-native-browser"), location.href).then(() => "opened", () => "refused")`,
+    `Promise.all(["127.0.0.1", "localhost"].map((host) => roveDesktop.browser.navigate(${stage}.getAttribute("data-native-browser"), "http://" + host + ":${port}/").then(() => "opened", () => "refused")))`,
   )
-  report.add("webview: browser, Rove's own address is refused", refused === "refused")
+  await run(`setTimeout(() => open("http://localhost:${port}/"))`)
+  await run(`setTimeout(() => (location.href = "http://localhost:${port}/"))`)
+  await sleep(500)
+  const stays = await run("location.port")
+  report.add(
+    "webview: browser, Rove's own address is refused by either name, and to a page's script",
+    refused.join() === "refused,refused" && stays === new URL(other.url).port,
+    seen([refused, stays]),
+  )
+  await becomes("a refused address leaves the tab as it was", "/pushed,true,false")
   const shot: string = await app.ev(`roveDesktop.browser.capture(${stage}.getAttribute("data-native-browser"))`)
   report.add("webview: browser, the page can be captured", shot.startsWith("iVBOR") && shot.length > 1000)
 
@@ -322,6 +400,7 @@ export async function checkWebviews(report: Report, backend: Backend) {
     await frames(app, report, other)
     await pages(app, report, backend, space)
     await browser(app, report, other)
+    await files(app, report, backend)
     await still(report)
   } finally {
     await app.close()
