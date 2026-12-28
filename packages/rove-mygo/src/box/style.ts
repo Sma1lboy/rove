@@ -1,5 +1,5 @@
 import { get, withState } from "../css/cascade.ts"
-import { colour } from "../css/colour.ts"
+import { args, colour } from "../css/colour.ts"
 import { type Comp } from "../css/computed.ts"
 import { len, needBase } from "../css/length.ts"
 import { hasTransition, transitionsOf } from "../css/motion.ts"
@@ -257,6 +257,13 @@ function boxStyle(C: Comp, pd: string, ref: Comp | null, only?: Map<string, stri
       if (m) o.rot = +m[1]!
       const y = /scaleY\(([\d.]+)\)/.exec(tf)
       if (y) o.sy = +y[1]!
+      const move = /translate([XY]?)\(((?:[^()]|\([^()]*\))*)\)/.exec(tf)
+      if (move) {
+        const [first, second = "0"] = args(move[2]!)
+        const [x, down] = (move[1] === "Y" ? ["0", first] : [first, second]).map((v) => len(v, fs))
+        const was = o.tr ?? [0, 0, 0, 0]
+        if (x && down) o.tr = [was[0] + x.p, was[1] + down.p, was[2] + x.c, was[3] + down.c]
+      }
     }
   }
   if (!only) {
