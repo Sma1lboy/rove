@@ -53,15 +53,20 @@ async function withBackend() {
   }
 }
 
+// One after another, so they add one app at a time to those above.
+async function withOwnApps() {
+  if (wants("media")) await report.guard("media", () => checkMedia(report))
+  if (wants("katex")) await report.guard("katex", () => checkKatex(report))
+  if (wants("worker")) await report.guard("worker", () => checkWorker(report))
+}
+
 if (!values["no-build"]) await report.guard("build", build)
 if (!report.failed)
   await Promise.all([
     wants("pages") && report.guard("pages", () => checkPages(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
-    wants("media") && report.guard("media", () => checkMedia(report)),
-    wants("katex") && report.guard("katex", () => checkKatex(report)),
-    wants("worker") && report.guard("worker", () => checkWorker(report)),
     report.guard("backend", withBackend),
+    withOwnApps(),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")
 process.exit(report.failed ? 1 : 0)
