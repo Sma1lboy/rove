@@ -14,7 +14,7 @@ import { prefixHint } from "../keys/user-keys.ts"
 import { everyRow } from "../lib/every-row.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
+import { canShare, openShare } from "../relay/share-button.tsx"
 import { canFork, codeHost, ownsCode } from "../review/code-home.ts"
 import { prSettled } from "../review/pr-strip.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
@@ -445,12 +445,11 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
     copies.push({ label: t("menu.copyWhat.branch"), run: () => void copy(task.branch, t("menu.what.branch")) })
   copies.push({ label: t("menu.copyWhat.path"), run: () => copyPath(model, task, t("menu.what.path")) })
   items.push({ label: t("menu.copy"), section: "copy", children: copies })
-  if (!task.archived && !task.machine) {
+  if (canShare(task)) {
     items.push({
       label: t("guest.menuShare"),
       section: "copy",
-      rare: true,
-      run: () => dialog.set(<GuestShareDialog model={model} task={task} />),
+      run: () => openShare(model, task),
     })
   }
   items.push({

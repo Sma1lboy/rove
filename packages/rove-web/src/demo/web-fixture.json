@@ -5276,7 +5276,34 @@
     "device": "demo-mac"
   },
   "guest.list": { "links": [] },
-  "participant.list": { "participants": [], "offered": true },
+  "participant.list": {
+    "participants": [
+      {
+        "id": "demo-kai",
+        "taskId": "demo",
+        "name": "Kai",
+        "createdAt": "2026-01-12T09:00:00.000Z",
+        "expiresAt": "2026-01-13T09:00:00.000Z"
+      }
+    ],
+    "offered": true,
+    "skipsPrompts": true
+  },
+  "guest.share": {
+    "taskId": "demo",
+    "expiresAt": "2026-01-13T09:00:00.000Z",
+    "link": "https://relay.example.com/#code=demo-watch"
+  },
+  "participant.invite": {
+    "participant": {
+      "id": "demo-sam",
+      "taskId": "demo",
+      "name": "Sam",
+      "createdAt": "2026-01-12T09:00:00.000Z",
+      "expiresAt": "2026-01-13T09:00:00.000Z"
+    },
+    "link": "https://relay.example.com/#code=demo-work"
+  },
   "worktrees.list": {
     "projects": [
       {
