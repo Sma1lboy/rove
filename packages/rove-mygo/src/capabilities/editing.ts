@@ -91,11 +91,14 @@ export function install() {
   G.addEventListener("keydown", (event: any) => void (lastKey = event), { capture: true })
   addDefaultAction("keydown", keyed)
   on("edit-text", (host, x) => {
-    const taken = lastKey?.defaultPrevented
+    const taken = lastKey?.defaultPrevented && lastKey.key.length === 1
     lastKey = null
     if (!taken) typeText(host, x)
   })
-  on("edit-compose", compose)
+  on("edit-compose", (host, x) => {
+    lastKey = null
+    compose(host, x)
+  })
   on("edit-compose-end", () => finish(null))
   on("edit-copy", (host) => hand(host, "copy"))
   on("edit-cut", (host) => hand(host, "cut"))

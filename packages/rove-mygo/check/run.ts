@@ -7,6 +7,7 @@ import { checkFocus } from "./focus.ts"
 import { checkIdle } from "./idle.ts"
 import { checkDigest } from "./digest.ts"
 import { checkHistory } from "./history.ts"
+import { checkEditing } from "./editing.ts"
 import { checkInput } from "./input.ts"
 import { checkKatex } from "./katex.ts"
 import { checkLive } from "./live.ts"
@@ -81,6 +82,7 @@ if (!report.failed)
     wants("digest") && report.guard("digest", () => checkDigest(report)),
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
+    wants("editing") && report.guard("editing", () => checkEditing(report)),
     report.guard("backend", withBackend),
     withOwnApps(),
   ])
