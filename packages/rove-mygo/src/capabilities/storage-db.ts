@@ -1,52 +1,54 @@
 import "./storage-exception.ts"
-import { IDBCursor, IDBDatabase, IDBFactory, IDBKeyRange, IDBObjectStore, indexedDB } from "fake-indexeddb"
+import { IDBCursor, IDBDatabase, IDBFactory, IDBIndex, IDBKeyRange, IDBObjectStore, indexedDB } from "fake-indexeddb"
 import { host } from "../globals/host.ts"
+import { held, lift, readOnDemand } from "./storage-blobs.ts"
+import { clone, pack, unpack } from "./storage-clone.ts"
 
 const G = globalThis as any
 const SCHEMA = "$schema"
 
-function clone(x: any): any {
-  if (typeof x !== "object" || x === null) return x
-  if (ArrayBuffer.isView(x)) return new (x.constructor as any)((x as any).slice().buffer)
-  if (x instanceof ArrayBuffer) return x.slice(0)
-  if (x instanceof Date) return new Date(x.getTime())
-  if (Array.isArray(x)) return x.map(clone)
-  const out: any = {}
-  for (const k in x) out[k] = clone(x[k])
-  return out
-}
-
-const pack = (value: any) =>
-  JSON.stringify(value, (_, x) => (x instanceof Uint8Array ? { $b: (x as any).toBase64() } : x))
-const unpack = (text: string) =>
-  JSON.parse(text, (_, x) => (typeof x?.$b === "string" ? (Uint8Array as any).fromBase64(x.$b) : x))
-
 const pending = new WeakMap<object, string[]>()
 const restoring = new WeakSet<object>()
+const blobs = new WeakMap<object, string[]>()
+let persists = false
 
 const save = (db: string, store: string, key: string, record: string) =>
   `${JSON.stringify([db, store])}\n${key}\n${record}`
 
-function later(tx: any, line: string) {
-  if (restoring.has(tx)) return
+function watch(tx: any) {
   let lines = pending.get(tx)
-  if (!lines) {
-    const all: string[] = (lines = [])
-    pending.set(tx, all)
-    tx.addEventListener("complete", () => {
-      for (const one of all) host("idb", one)
-    })
-  }
-  lines.push(line)
+  if (lines) return lines
+  const all: string[] = (lines = [])
+  const taken: string[] = []
+  pending.set(tx, all)
+  blobs.set(tx, taken)
+  const forget = () => taken.forEach((id) => held.delete(id))
+  tx.addEventListener("complete", () => {
+    for (const id of taken) host("idb-blob", `${id} ${held.get(id)}`)
+    for (const one of all) host("idb", one)
+    forget()
+  })
+  tx.addEventListener("abort", forget)
+  return all
 }
+
+const later = (tx: any, line: string) => void (restoring.has(tx) || watch(tx).push(line))
 
 function record() {
   const Store = IDBObjectStore.prototype as any
   for (const name of ["put", "add"]) {
     const real = Store[name]
     Store[name] = function (value: any, ...key: any[]) {
-      const text = restoring.has(this.transaction) ? "" : pack(value)
-      const request = real.call(this, value, ...key)
+      let stored = value
+      let text = ""
+      if (!restoring.has(this.transaction)) {
+        if (persists) {
+          watch(this.transaction)
+          stored = lift(value, blobs.get(this.transaction)!)
+        }
+        text = pack(stored)
+      }
+      const request = real.call(this, stored, ...key)
       request.addEventListener("success", () =>
         later(this.transaction, save(this.transaction.db.name, this.name, JSON.stringify(request.result), text)),
       )
@@ -81,20 +83,51 @@ function record() {
     request.addEventListener("success", () => later(store.transaction, save(store.transaction.db.name, store.name, key, "")))
     return request
   }
+  for (const source of [Store, IDBIndex.prototype as any])
+    for (const [name, many] of [
+      ["get", false],
+      ["getAll", true],
+    ] as const) {
+      const real = source[name]
+      source[name] = function (...args: any[]) {
+        return readOnDemand(real.apply(this, args), many)
+      }
+    }
   const Database = IDBDatabase.prototype as any
-  const create = Database.createObjectStore
-  Database.createObjectStore = function (name: string, options?: any) {
-    host("idb", save(this.name, SCHEMA, JSON.stringify(name), JSON.stringify(options?.keyPath ?? null)))
-    return create.call(this, name, options)
+  const dropStore = Database.deleteObjectStore
+  Database.deleteObjectStore = function (name: string) {
+    host("idb", save(this.name, name, "", ""))
+    return dropStore.call(this, name)
   }
 }
 
-type Saved = { stores: Map<string, any>; rows: [store: string, key: any, value: any][] }
+function saveSchema(db: any) {
+  const names = [...db.objectStoreNames]
+  const tx = names.length ? db.transaction(names) : undefined
+  const stores = names.map((name: any) => {
+    const store = tx!.objectStore(name)
+    const indexes = [...store.indexNames].map((index: any) => {
+      const x = store.index(index)
+      return [index, x.keyPath, x.unique, x.multiEntry]
+    })
+    return [name, { keyPath: store.keyPath, autoIncrement: store.autoIncrement, indexes }]
+  })
+  host("idb", save(db.name, SCHEMA, '"schema"', pack({ version: db.version, stores })))
+}
 
-function restore(name: string, { stores, rows }: Saved, done: () => void) {
-  const open = indexedDB.open(name, 1)
+type Schema = { version: number; stores: [string, { keyPath: any; autoIncrement: boolean; indexes: any[][] }][] }
+type Saved = { schema?: Schema; rows: [store: string, key: any, value: any][] }
+
+function restore(name: string, { schema, rows }: Saved, done: () => void) {
+  if (!schema) return done()
+  const stores = new Map(schema.stores)
+  const open = indexedDB.open(name, schema.version)
   open.onupgradeneeded = () => {
-    for (const [store, keyPath] of stores) open.result.createObjectStore(store, keyPath === null ? {} : { keyPath })
+    for (const [store, { keyPath, autoIncrement, indexes }] of stores) {
+      const made = open.result.createObjectStore(store, { keyPath, autoIncrement })
+      for (const [index, path, unique, multiEntry] of indexes)
+        made.createIndex(index as string, path, { unique: !!unique, multiEntry: !!multiEntry })
+    }
   }
   open.onerror = done
   open.onsuccess = () => {
@@ -103,8 +136,10 @@ function restore(name: string, { stores, rows }: Saved, done: () => void) {
     if (names.length) {
       const tx = db.transaction(names, "readwrite")
       restoring.add(tx)
-      for (const [store, key, value] of rows)
-        if (stores.has(store)) tx.objectStore(store).put(value, stores.get(store) === null ? key : undefined)
+      for (const [store, key, value] of rows) {
+        const schema = stores.get(store)
+        if (schema) tx.objectStore(store).put(value, schema.keyPath === null ? key : undefined)
+      }
     }
     db.close()
     done()
@@ -115,8 +150,9 @@ let loaded: (() => void) | undefined
 const ready = new Promise<void>((done) => (loaded = done))
 const saved = new Map<string, Saved>()
 
-G.__idb = (text: string | null) => {
-  if (text === null) {
+G.__idb = (text: string | boolean) => {
+  if (typeof text === "boolean") {
+    persists = text
     let left = saved.size + 1
     const one = () => --left || loaded!()
     for (const [name, data] of saved) restore(name, data, one)
@@ -129,8 +165,8 @@ G.__idb = (text: string | null) => {
   const key = JSON.parse(text.slice(at + 1, next))
   const value = unpack(text.slice(next + 1))
   let db = saved.get(name)
-  if (!db) saved.set(name, (db = { stores: new Map(), rows: [] }))
-  if (store === SCHEMA) db.stores.set(key, value)
+  if (!db) saved.set(name, (db = { rows: [] }))
+  if (store === SCHEMA) db.schema = value
   else db.rows.push([store, key, value])
 }
 
@@ -149,8 +185,14 @@ function gated(method: "open" | "deleteDatabase", args: any[]) {
   }
   ready.then(() => {
     real = (indexedDB as any)[method](...args)
+    let upgraded = false
     for (const type of ["upgradeneeded", "success", "error", "blocked"])
-      real[`on${type}`] = (event: any) => request[`on${type}`]?.(event)
+      real[`on${type}`] = (event: any) => {
+        if (type === "upgradeneeded") upgraded = true
+        if (type === "success" && method === "open" && upgraded) saveSchema(real.result)
+        if (type === "success" && method === "deleteDatabase") host("idb", save(args[0], "", "", ""))
+        request[`on${type}`]?.(event)
+      }
   })
   return request
 }
