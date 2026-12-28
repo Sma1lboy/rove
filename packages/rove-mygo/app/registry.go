@@ -45,6 +45,7 @@ func allCapabilities() []capability {
 		pageHistory,
 		database,
 		notification,
+		digest,
 		latency,
 		repaints,
 	}
