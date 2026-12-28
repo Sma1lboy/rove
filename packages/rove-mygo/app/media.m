@@ -54,32 +54,35 @@ static NSMutableDictionary<NSNumber*, MygoMedia*>* all;
 static void onMain(void (^work)(void)) { dispatch_async(dispatch_get_main_queue(), work); }
 
 void medLoad(int ident, const char* src, int mute) {
-  NSString* at = @(src);
-  onMain(^{
-    if (!all) all = [NSMutableDictionary new];
-    [all[@(ident)] close];
-    NSURL* url = [at hasPrefix:@"/"] ? [NSURL fileURLWithPath:at] : [NSURL URLWithString:at];
-    MygoMedia* m = [MygoMedia new];
-    m.ident = ident;
-    m.mute = mute;
-    AVPlayerItem* item = [AVPlayerItem playerItemWithURL:url];
-    m.player = [AVPlayer playerWithPlayerItem:item];
-    m.player.muted = mute;
-    m.player.actionAtItemEnd = AVPlayerActionAtItemEndPause;
-    all[@(ident)] = m;
-    [item addObserver:m forKeyPath:@"status" options:0 context:NULL];
-    [NSNotificationCenter.defaultCenter addObserver:m
-                                           selector:@selector(ended:)
-                                               name:AVPlayerItemDidPlayToEndTimeNotification
-                                             object:item];
-    __weak MygoMedia* weak = m;
-    // Fires only while time moves, so a paused player draws no frames.
-    m.tick = [m.player addPeriodicTimeObserverForInterval:CMTimeMake(1, 4)
-                                                    queue:dispatch_get_main_queue()
-                                               usingBlock:^(CMTime t) {
-                                                 [weak tell:"time" a:CMTimeGetSeconds(t) b:weak.player.rate c:0];
-                                               }];
-  });
+  // Called on a Go thread, which has no pool of its own.
+  @autoreleasepool {
+    NSString* at = @(src);
+    onMain(^{
+      if (!all) all = [NSMutableDictionary new];
+      [all[@(ident)] close];
+      NSURL* url = [at hasPrefix:@"/"] ? [NSURL fileURLWithPath:at] : [NSURL URLWithString:at];
+      MygoMedia* m = [MygoMedia new];
+      m.ident = ident;
+      m.mute = mute;
+      AVPlayerItem* item = [AVPlayerItem playerItemWithURL:url];
+      m.player = [AVPlayer playerWithPlayerItem:item];
+      m.player.muted = mute;
+      m.player.actionAtItemEnd = AVPlayerActionAtItemEndPause;
+      all[@(ident)] = m;
+      [item addObserver:m forKeyPath:@"status" options:0 context:NULL];
+      [NSNotificationCenter.defaultCenter addObserver:m
+                                             selector:@selector(ended:)
+                                                 name:AVPlayerItemDidPlayToEndTimeNotification
+                                               object:item];
+      __weak MygoMedia* weak = m;
+      // Fires only while time moves, so a paused player draws no frames.
+      m.tick = [m.player addPeriodicTimeObserverForInterval:CMTimeMake(1, 4)
+                                                      queue:dispatch_get_main_queue()
+                                                 usingBlock:^(CMTime t) {
+                                                   [weak tell:"time" a:CMTimeGetSeconds(t) b:weak.player.rate c:0];
+                                                 }];
+    });
+  }
 }
 void medPlay(int ident) {
   onMain(^{

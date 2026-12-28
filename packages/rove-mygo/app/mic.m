@@ -108,22 +108,25 @@ static void begin(int ask, NSString* wanted, int fake) {
 }
 
 void micStart(int ask, const char* device, int fake) {
-  NSString* wanted = @(device);
-  if (fake) {
-    dispatch_async(queue(), ^{
-      begin(ask, wanted, 1);
-    });
-    return;
+  // Called on a Go thread, which has no pool of its own.
+  @autoreleasepool {
+    NSString* wanted = @(device);
+    if (fake) {
+      dispatch_async(queue(), ^{
+        begin(ask, wanted, 1);
+      });
+      return;
+    }
+    [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
+                             completionHandler:^(BOOL allowed) {
+                               dispatch_async(queue(), ^{
+                                 if (allowed)
+                                   begin(ask, wanted, 0);
+                                 else
+                                   reply(ask, "error", @"NotAllowedError");
+                               });
+                             }];
   }
-  [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
-                           completionHandler:^(BOOL allowed) {
-                             dispatch_async(queue(), ^{
-                               if (allowed)
-                                 begin(ask, wanted, 0);
-                               else
-                                 reply(ask, "error", @"NotAllowedError");
-                             });
-                           }];
 }
 
 void micStop(int ident) {
