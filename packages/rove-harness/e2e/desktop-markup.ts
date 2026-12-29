@@ -145,7 +145,7 @@ try {
     return seen
   }
   const seen = await send("sent")
-  const dense = (seen[0]?.width ?? 0) / width
+  const dense = (seen[0]?.width ?? 0) / (await page.evaluate(() => document.documentElement.clientWidth))
   expect(seen.length, "one picture for each place with marks").toBe(2)
   expect(seen.every((one) => one.marked > 80), "each has its mark").toBe(true)
   expect(seen.every((one) => one.height < (all.height * dense) / 2), "and only the rows around it").toBe(true)
