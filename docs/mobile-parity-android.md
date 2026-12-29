@@ -2,7 +2,7 @@
 
 The web client at 390 wide (`packages/rove-web`, narrow layout below 560 px) is the reference for what `packages/rove-android` should offer. A routine updates this page each run; open `[routine] parity-android:` PRs carry the work in progress. The iOS page is [`mobile-parity-ios.md`](mobile-parity-ios.md).
 
-Last run: run 15, 2026-12-21, compared at `acea3a6e7`. "Before" below is run 14's `main`.
+Last run: run 17, 2026-12-28, compared at `69d7365b8`. "Before" below is the app on that `main`.
 
 ## What is compared changed
 
@@ -12,7 +12,9 @@ This page therefore tracks two things: the screens the shell draws itself, and t
 
 The run 9 tables (what the native screens lacked, op by op) stopped being updated. They are in git history at `2f7288a04` of this file.
 
-Since run 14 the web phone layout has a bottom tab bar: Sessions, Bots, +, Inbox, More. The bar's highlight slides between tabs. Inbox and More became pages, and Bots lost its back button (#3709, #3717, #3719, #3721). Chat now renders Markdown with Streamdown (#3743), and phones reconnect after being away (#3734). The app gets all of this as is. The one thing that needed the shell was Back: on those tabs there is no back button to press, so Back closed the app. [#3759](https://github.com/Sma1lboy/rove/pull/3759) (**PR**) fixes that.
+Since run 15 the web phone layout changed on nearly every page, and the app has all of it as is: one title, list and tab bar for every page (#3807), forms that sit on the bottom edge (#3821), New bot as one full screen (#3817), Machines as a list (#3852), a session's title that opens its menu (#3839), spaces (#4035, #4059), going back to a message (#3891), recordings and Mermaid in Chat (#3888, #3879), and a setting that opens sessions in Chat (#4129).
+
+Run 17 looked for what stops working inside the app, and for what gives away that it is a web page. [#4391](https://github.com/Sma1lboy/rove/pull/4391) (**PR**) covers what it found: PDFs, downloads, held pictures, held links, links to other sites, and a page that stood still during the Back gesture while the system bars stayed bright around an open sheet.
 
 ## Screens the shell draws
 
@@ -38,18 +40,22 @@ Status: **wired**, **PR** (open), **missing** (the shell can do it), **needs bac
 | Microphone for hold to talk | `voice/` | wired: granted to the paired origin only, Android asks once. Since #3661 also on a LAN `http://` page, where the app records for the page |
 | Haptics | `rove-ui/src/haptic.ts` → `messageHandlers.haptic` | wired |
 | Switch computer, computer name | `rail-phone.tsx`, `relay-shell.ts` → `messageHandlers.shell` | wired |
+| The system bars under an open sheet | `rove-ui/src/sheet.tsx`, `dialog-recipes.ts` (`--scrim`) | **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): the status and gesture bars dim with the page. Before, they stayed the page's colour |
 | Page colour on the system bars | `theme-color` meta | wired. The sign-in page names no colour, so #3661 falls back to the page's background; that let a site in the Browser panel colour the bars too, fixed in #3662 |
-| Links to other sites | `window.open`, `target=_blank` | wired: the system browser |
-| Downloads | `<a download>`, blob links | wired: the share sheet |
+| Links to other sites | `window.open`, `target=_blank` | wired: the system browser. **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): the app that claims the link, else a Custom Tab over Rove |
+| Held link | `<a href>` | **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): open, copy, share. Before, nothing happened |
+| Held picture | `<img>` in Files, Chat and the picture viewer | **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): share, save to Pictures › Rove, copy. Before, nothing happened |
+| PDF in Files | `artifact-view.tsx`, `<iframe src="blob:…">` | **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): drawn in place with `PdfRenderer`, with pinch and double-tap zoom; Open uses the phone's reader. Before, the page said it could not show a PDF, and Open did nothing |
+| Downloads | `<a download>`, blob links | **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): saved to Downloads, with Open. Before, nothing happened on a paired computer: its content policy blocks the `fetch(blob:)` the shell used |
 | Copy | `navigator.clipboard.writeText` | wired, including on a LAN `http://` page where WebView leaves `navigator.clipboard` out |
 | Attach › Photos, Files | `rove-ui/src/attach.tsx`, `<input type=file>` | wired since #3661. Run 13 called this wired because the picker opened, but the picked photos never reached the page |
 | Attach › Camera | `attach.tsx`, `<input capture="environment">` | wired since #3488: asks for the camera, takes the photo, hands it to the page. Before, it opened the photo picker, because `FileChooserParams.createIntent()` ignores `capture` |
-| Back | the same steps through browser history (`shell/back/system-back.ts`); the page adds no history inside the apps, so Back runs once | wired: #3490 presses the page's back or close control, or sends Escape to the open sheet. Since #3661 the list shows Android's preview of the Home screen during the gesture. On the Bots, Inbox, More and New session tabs it closed the app; **PR** [#3759](https://github.com/Sma1lboy/rove/pull/3759) goes to Sessions instead |
+| Back | the same steps through browser history (`shell/back/system-back.ts`); the page adds no history inside the apps, so Back runs once | wired: #3490 presses the page's back or close control, or sends Escape to the open sheet. Since #3661 the list shows Android's preview of the Home screen during the gesture. #3759 goes to Sessions from the other tabs. **PR** [#4391](https://github.com/Sma1lboy/rove/pull/4391): the page follows the finger where Android reports the gesture (Android 14 and later; checked on 16) and shows what is behind it, sheets shrink, and Back closes the picture viewer first |
 | The native attach sheet | `native-attach.ts` → `messageHandlers.attach` | not planned: the web's own sheet now does the same here, apart from the location card (see Next run) |
 | Sessions and mods for a home screen widget | `ios-widget.ts`, `widget-feed.ts` | wired since #3661 |
 | Notifications | `web-push.ts`, Web Push with a service worker | **needs backend**: WebView has no Web Push and the bridge has no FCM channel |
 | Paste an image | `navigator.clipboard.read` | wired since #3661, on the relay and on a LAN address |
-| Browser panel through the relay | `local-proxy-client.ts`, a service worker | opens at an address of its own, as in a browser ([ADR 0035](adr/0035-relay-previews-on-their-own-address.md)); not tested in the app |
+| Browser panel through the relay | `local-proxy-client.ts`, a service worker | opens at an address of its own, as in a browser ([ADR 0035](adr/0035-relay-previews-on-their-own-address.md)); not tested in the app: a local relay has no preview address, so the panel only says the port does not open over the relay |
 | Mac host channel | `mac-host.ts` → `messageHandlers.roveMac` | not planned: Rove Desktop only |
 
 ## Pages
@@ -58,16 +64,30 @@ The pages are the web's. Run 14 opened these in the app over the relay, and one 
 
 Most had little data in them. Not opened: a bot's chat or a group with messages, a pull request, a mod's own page, Machines, Usage.
 
-Run 15 opened the demo in the app on the emulator and went through every tab, More › Kanban, and Back from each. No relay computer was paired this run.
+The phone layout's pages at run 17, from the tab bar down:
+
+- **Sessions**: the list, its search, a workspace's filter and add menus, a row's held menu.
+- **A session**: Terminal, Chat, Context, Files (list, search, an open file), Diff, Browser; the title menu, Share, Views.
+- **Bots**, a bot's chat, a group, New bot. **New session**. **Inbox**.
+- **More**: Session archive, Settings (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, About, Feedback), Kanban, Routines, Connectors, Issues, Mods.
+
+Run 17 used a fixture with sessions, a chat with a picture, a PDF, Markdown and a broken PDF, on a direct address and through a local relay. It opened Sessions, More, Settings, General, Appearance, and a session's Terminal, Chat, Files and Browser. Not opened this run: Bots, Inbox, New session, Kanban, Machines, spaces.
 
 ## Next run
 
-1. Notifications need a decision first: FCM in the bridge, or local notifications only while the app is open.
-2. The location card that the iPhone app offers needs a new Android permission, so ask the owner first.
-3. Sites that refuse to be embedded stay blank in the Browser panel. Rove Desktop uses a native view for them.
-4. `_roveShell` is an `addJavascriptInterface` object, so any frame can call it. Move it to the top-page-only listener `PageHost` uses.
-5. On a real phone: speech, the scanner's light, Lock screen widgets. None of these can be checked on the emulator. On 2026-12-21 a OnePlus HD1925 with Android 12 was plugged into the Mac, but it was locked, so nothing was checked on it.
-6. Run 15 checked only the demo. Pair a relay computer again and go through Bots chat, Inbox › Handle all, and the image viewer from #3750 in the app.
+1. [#4391](https://github.com/Sma1lboy/rove/pull/4391) merged? Turn its rows into **wired**.
+2. Notifications are the largest gap left, and need a decision first: FCM in the bridge, or local notifications only while the app is open.
+3. The location card that the iPhone app offers needs a new Android permission, so ask the owner first.
+4. Go through Bots chat, Inbox › Handle all, New session, Machines and a space in the app.
+5. Sites that refuse to be embedded stay blank in the Browser panel. Rove Desktop uses a native view for them.
+6. `_roveShell` is an `addJavascriptInterface` object, so any frame can call it. Move it to the top-page-only listener `PageHost` uses.
+7. On a real phone: speech, the scanner's light, Lock screen widgets, and the feel of the Back gesture. A OnePlus HD1925 with Android 12 is often plugged into the Mac, but it has been locked each time.
+
+## Found in run 17, web side
+
+- Opening a session, or going back to one, focuses the terminal. On Android that raises the keyboard over half the screen each time, before the person asks to type.
+- With a file open in a session, Views › Browser still shows the file.
+- Closing a sheet with Back leaves the tooltip of the button that opened it on screen for about a second.
 
 ## Found in run 14, web side
 
@@ -80,7 +100,14 @@ Run 15 opened the demo in the app on the emulator and went through every tab, Mo
 
 ## How it was checked
 
-Emulator `rove_test` on allen, Android 15, WebView 124, sized with `wm size 1024x2216` at density 420 (390x844 dp). A throwaway `rove --web --port 7979` in its own `HOME` on allen is the computer; the app pairs to it through the hosted relay, with `pairing.decide` sent to the bridge to approve the phone.
+Run 17 ran on the owner's MacBook, because allen did not answer. The SDK, its Android 16 image (WebView 133) and the `rove_test` emulator are in `/Volumes/External/android`; set `ANDROID_HOME`, `ANDROID_AVD_HOME`, `ANDROID_USER_HOME` and `GRADLE_USER_HOME` to its `sdk`, `avd`, `user-home` and `gradle`. The fixture was `seedAway` (`packages/rove-harness/e2e/away/fixture.ts`) with `startBridge` and `localRelay`, reached with `adb reverse`.
+
+- Check files and downloads on a paired computer, not in the demo: the computer's page has a content policy that blocks `fetch(blob:)`.
+- To see a Back gesture halfway, run `input swipe 2 1700 620 1700 2200 &` in one `adb shell` and take the screenshot in the same shell.
+- Turn on gesture navigation first: `cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural`.
+- Start the app from its launcher icon (`monkey -p run.rove.mobile -c android.intent.category.LAUNCHER 1`). Started with `am start -n`, Back on the first screen ends the page instead of keeping it.
+
+Up to run 15: emulator `rove_test` on allen, Android 15, WebView 124, sized with `wm size 1024x2216` at density 420 (390x844 dp). A throwaway `rove --web --port 7979` in its own `HOME` on allen is the computer; the app pairs to it through the hosted relay, with `pairing.decide` sent to the bridge to approve the phone.
 
 - The checkout on allen needs `bun run setup` before `packages/rove-android/scripts/build-demo-web.sh`, or the build stops on `@gespenst/core/headless`.
 - The emulator's animation scales are 0 by default there, which draws a progress spinner as a dot. Set the three scales to 1 for screenshots and back to 0 after.

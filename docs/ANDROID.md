@@ -4,7 +4,7 @@ Rove for Android is a thin shell around the [web client](WEB.md), matching the [
 
 ![Rove phone layout showing an active session terminal on the left and the mobile Diff view on the right](assets/clients/android-phone-session.png)
 
-Native features in the app: QR scanner, pairing by typed code, Android Keystore-encrypted computer list, Home screen widgets, the microphone for hold-to-talk dictation, the camera and photo picker for attachments, pasting pictures, file download sharing, an offline demo, and a retry screen when a computer is unreachable.
+Native features in the app: QR scanner, pairing by typed code, Android Keystore-encrypted computer list, Home screen widgets, the microphone for hold-to-talk dictation, the camera and photo picker for attachments, pasting pictures, PDFs drawn in Files, saved downloads, a menu on held pictures and links, a Back gesture the page follows, an offline demo, and a retry screen when a computer is unreachable.
 
 ## Pair and open
 
@@ -38,7 +38,8 @@ Widgets get new data while the app is open, then keep the last content with its 
 
 - **Microphone:** only the paired computer's page can use it.
 - **Notifications:** Web Push is not supported inside the Android WebView shell yet, and Android freezes backgrounded apps.
-- **External links and downloads:** external links open in the system browser; downloads open the Android share sheet.
+- **Downloads:** saved to Downloads from Android 10 on; before that they open the share sheet.
+- **Password-protected PDFs** open in another app, not in Rove.
 
 ## Build
 
