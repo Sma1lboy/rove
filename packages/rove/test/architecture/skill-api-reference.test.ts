@@ -43,6 +43,13 @@ describe("SKILL.md signposts the reference by intent", () => {
     expect(files.filter((file) => !body.includes(`](references/${file})`))).toEqual([])
   })
 
+  test("an agent asked to bring sessions back after a crash finds the one command that does it", () => {
+    const row = skill()
+      .split("\n")
+      .find((line) => line.startsWith("|") && /crash/.test(line))
+    expect(row, "SKILL.md has no signpost row for sessions a crash cut off").toContain("interrupted-resume --all")
+  })
+
   function signpostedSections(): Set<string> {
     const rows = skill()
       .split("\n")

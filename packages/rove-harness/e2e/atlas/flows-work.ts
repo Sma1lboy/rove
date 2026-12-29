@@ -120,28 +120,4 @@ export const FLOWS_WORK: readonly Flow[] = [
       },
     ],
   },
-  {
-    name: "create-pr",
-    summary: "ctrl+a p — the land path out of the product",
-    steps: [
-      {
-        name: "on-task",
-        subject: "a seeded task with real commits, before the PR verb",
-        drive: async (page) => {
-          await openSeededTab(page)
-          await look(page, "Worked for", 30_000)
-          await press(page, "ctrl+u")
-          await page.waitForTimeout(1_500)
-        },
-      },
-      {
-        name: "invoked",
-        subject: "what ctrl+a p renders — a dialog, a toast, or silence",
-        drive: async (page) => {
-          await press(page, "ctrl+a", "p")
-          await page.waitForTimeout(3_000)
-        },
-      },
-    ],
-  },
 ]

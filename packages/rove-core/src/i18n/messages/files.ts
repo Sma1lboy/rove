@@ -44,7 +44,6 @@ export const en = {
     gitFailed: "git command failed; run `git status` in this worktree to diagnose",
   },
   toast: {
-    prOnTargetBranch: "Already on the target branch ({branch}) — ask the agent to create the PR from a session branch",
     noPausedOperation: "Nothing to resolve — no merge, rebase or cherry-pick is paused here",
     conflictReadFailed: "Git could not read the conflicted files. Run git status in this worktree, then retry.",
     conflictSendFailed: "Could not send the conflict prompt. Open an engine tab in this session, then retry.",
@@ -99,7 +98,6 @@ export const zh: typeof en = {
     gitFailed: "git 命令失败；请在此 worktree 运行 `git status` 诊断",
   },
   toast: {
-    prOnTargetBranch: "当前就在目标分支（{branch}）— 请在会话分支上让 agent 创建 PR",
     noPausedOperation: "没有要解决的冲突——这里没有暂停中的合并、变基或拣选",
     conflictReadFailed: "Git 无法读取冲突文件。请在此 worktree 运行 git status，然后重试。",
     conflictSendFailed: "无法发送冲突提示。请在此会话中打开一个引擎标签页，然后重试。",

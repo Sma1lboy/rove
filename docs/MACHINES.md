@@ -103,6 +103,8 @@ rove api session-move --task-id ID --to local --delete-source
 - [Agent here, work there](MACHINES-WORKSPACE.md)
 - [Reverse tunnel](MACHINES-TUNNEL.md)
 - [Cloud sandboxes (E2B and Daytona)](MACHINES-SANDBOX.md)
+- [When a sandbox closes](MACHINES-SANDBOX-IDLE.md)
+- [Daytona sizes and network](MACHINES-SANDBOX-DAYTONA.md)
 - [Windows machines](MACHINES-WINDOWS.md)
 
 ## See also

@@ -31,6 +31,7 @@ export function ReviewTray(props: {
   drafts: readonly NoteDraft[]
   sending: boolean
   working: boolean
+  agent: string
   onShow: (note: Note) => void
   onEdit: (note: Note) => void
   onDrop: (notes: readonly Note[]) => void
@@ -50,10 +51,10 @@ export function ReviewTray(props: {
   if (notes.length === 0 && drafts.length === 0) return null
   const count = unsent.length
   const parts = [
-    ...(count > 0 ? [t(count === 1 ? "review.countOne" : "review.count", { count })] : []),
+    ...(count > 0 ? [t("review.count", { count })] : []),
     ...(drafts.length > 0 ? [t("review.unfinishedCount", { count: drafts.length })] : []),
     ...(sent.length > 0 ? [t("review.sentCount", { count: sent.length })] : []),
-    ...(sent.length > 0 && props.working ? [t("review.working")] : []),
+    ...(sent.length > 0 && props.working ? [t("review.working", { agent: props.agent })] : []),
   ]
   return (
     <div className="flex max-h-2/5 min-h-0 flex-none flex-col border-t-hairline border-line font-sans text-meta motion-safe:animate-rise-in">
@@ -69,7 +70,7 @@ export function ReviewTray(props: {
         </Button>
         {count > 0 && (
           <Button disabled={sending} onClick={props.onSend}>
-            {sending ? t("review.sending") : t("review.send", { count })}
+            {sending ? t("review.sending") : t("review.send", { agent: props.agent })}
           </Button>
         )}
       </div>

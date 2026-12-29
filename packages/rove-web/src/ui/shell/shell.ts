@@ -188,6 +188,7 @@ export const termNotice = (error: boolean): string =>
 
 export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item border-hairline border-border bg-secondary px-[calc(--spacing(2)-var(--hairline))] py-2 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
 
+export const UNSENT_WORDS = "m-0 line-clamp-6 max-w-[60ch] wrap-anywhere whitespace-pre-wrap text-foreground"
 export const UNSENT_NOTICE = `${INTERRUPTED_NOTICE} narrow:pt-3`
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`

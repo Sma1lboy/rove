@@ -1,95 +1,103 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
+import { createPortal } from "react-dom"
 import { t } from "../i18n/index.ts"
-import { useNarrow } from "../shell/layout.ts"
+import { isTouch } from "../keys/key-hints.ts"
+import { type MenuItem, menuUnder, openMenu } from "../ui.ts"
+import { Chip } from "../ui/controls/chip.tsx"
+import { type DiffSearch, DiffSearchField } from "./diff-search.tsx"
 
-const FACT = "relative pl-4.5 before:absolute before:left-0 before:w-4.5 before:text-center before:content-['·']"
-
-function Tool(props: { icon: IconName; label: string; onPress: () => void }) {
-  if (useNarrow())
-    return (
-      <Button variant="pill" hit="none" className="min-h-11 text-foreground!" onClick={props.onPress}>
-        <Icon name={props.icon} />
-        {props.label}
+export function DiffHead(props: {
+  slot: HTMLElement | null
+  picker: ReactNode
+  also?: ReactNode
+  search: DiffSearch
+  more: readonly MenuItem[]
+  onDone: () => void
+}) {
+  const { slot, search } = props
+  const find = t(isTouch() ? "review.search" : "review.searchHint")
+  const row = search.open ? (
+    <DiffSearchField search={search} onDone={props.onDone} />
+  ) : (
+    <>
+      {props.picker}
+      <span className="flex-1" />
+      {props.also}
+      <Button variant="icon" title={find} aria-label={t("review.search")} onClick={search.show}>
+        <Icon name="search" />
       </Button>
-    )
+      <Button
+        variant="icon"
+        title={t("menu.more")}
+        aria-label={t("menu.more")}
+        aria-haspopup="menu"
+        onClick={(e) => openMenu(e, props.more)}
+      >
+        <Icon name="more" />
+      </Button>
+    </>
+  )
+  if (slot) return createPortal(row, slot)
+  return <div className="flex min-h-9 flex-none items-center gap-0.5 pb-1 narrow:px-2">{row}</div>
+}
+
+export interface DiffFile {
+  readonly path: string
+  readonly at: number
+  readonly added: number
+  readonly removed: number
+}
+
+const counts = ({ added, removed }: { readonly added: number; readonly removed: number }): string =>
+  [added ? `+${added}` : "", removed ? `−${removed}` : ""].filter(Boolean).join(" ")
+
+export function DiffBar(props: { children: ReactNode; actions?: ReactNode; news?: ReactNode }) {
   return (
-    <Button
-      variant="icon"
-      className="touch:size-11!"
-      title={props.label}
-      aria-label={props.label}
-      onClick={props.onPress}
-    >
-      <Icon name={props.icon} />
-    </Button>
+    <div className="flex-none font-sans text-meta">
+      <div
+        data-align-controls
+        className="flex min-h-9 flex-wrap items-center gap-x-2 pr-1.75 pl-2 pb-1 narrow:min-h-11 narrow:pr-2"
+      >
+        {props.children}
+        {props.actions}
+      </div>
+      {props.news && <div className="px-2">{props.news}</div>}
+    </div>
   )
 }
 
-export function DiffToolbar(props: {
-  picker: ReactNode
-  search: ReactNode
-  ignoreWs: boolean
-  onToggleWs: () => void
-  files: number
-  shape: string
+export function DiffSum(props: {
+  files: readonly DiffFile[]
   added: number
   removed: number
-  viewed: number
-  allFolded: boolean
-  onFoldAll: () => void
-  onNextFile: () => void
-  onNextComment: (() => void) | null
+  onFile: (at: number) => void
 }) {
+  const { files, added, removed } = props
+  if (files.length === 0) return null
+  const label = t("files.changedCount", { count: files.length })
+  const list = files.map((file) => ({ label: file.path, note: counts(file), run: () => props.onFile(file.at) }))
   return (
-    <div
-      data-align-controls
-      className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-2 font-sans text-meta"
-    >
-      {props.picker}
-      <Button
-        size="lg"
-        aria-pressed={props.ignoreWs}
-        title={t("review.ignoreWsHint")}
-        className="opacity-60 aria-pressed:underline aria-pressed:opacity-100"
-        onClick={props.onToggleWs}
-      >
-        {t("review.ignoreWs")}
-      </Button>
-      {props.search}
-      {(props.files > 0 || props.onNextComment) && (
-        <span className="flex min-w-0 basis-full items-center gap-x-2 narrow:flex-col narrow:items-stretch narrow:pt-1.5">
-          {props.files > 0 && (
-            <span className="min-w-0 flex-1 overflow-hidden text-muted-foreground">
-              <span className="-ml-4.5 flex flex-wrap">
-                <span className={FACT}>
-                  {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
-                    files: props.files,
-                    added: props.added,
-                    removed: props.removed,
-                  })}
-                </span>
-                <span className={FACT}>{t("review.viewedCount", { done: props.viewed, files: props.files })}</span>
-                {props.shape && <span className={FACT}>{props.shape}</span>}
-              </span>
-            </span>
-          )}
-          <span className="ml-auto flex flex-none items-center narrow:ml-0 narrow:gap-x-5">
-            {props.files > 1 && <Tool icon="file-next" label={t("review.nextFile")} onPress={props.onNextFile} />}
-            {props.onNextComment && (
-              <Tool icon="message-next" label={t("review.nextComment")} onPress={props.onNextComment} />
-            )}
-            {props.files > 1 && (
-              <Tool
-                icon={props.allFolded ? "list-tree" : "fold"}
-                label={props.allFolded ? t("review.unfoldAll") : t("review.foldAll")}
-                onPress={props.onFoldAll}
-              />
-            )}
-          </span>
-        </span>
+    <>
+      {files.length > 1 ? (
+        <Button
+          variant="pill"
+          className="min-h-7 text-foreground!"
+          aria-haspopup="menu"
+          onClick={(e) => menuUnder(e.currentTarget, list)}
+        >
+          {label}
+          <Mark is="down" />
+        </Button>
+      ) : (
+        <span>{label}</span>
       )}
-    </div>
+      <span className="flex flex-none gap-1.5 font-mono tabular-nums">
+        {added > 0 && <Chip tone="added">+{added}</Chip>}
+        {removed > 0 && <Chip tone="removed">−{removed}</Chip>}
+      </span>
+    </>
   )
 }

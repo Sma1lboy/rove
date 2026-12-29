@@ -15,13 +15,16 @@ import {
   leaveNoteDraft,
   noteDrafts,
   openNoteDraft,
+  revealNoteBox,
   typeNoteDraft,
 } from "../review/note-drafts.ts"
 import { type Note, anchorOf, draftRow, locate, noteLabel, placeNow } from "../review/review-notes.ts"
 import { bridgeError } from "../sessions/preview-load.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { toast } from "../ui.ts"
 import { OLD_GUTTER, diffRowClass } from "../ui/review/diff-row.ts"
+import { usePromptField } from "./prompt-field.ts"
 
 const NO_DRAFTS: readonly NoteDraft[] = []
 
@@ -72,7 +75,10 @@ export function useNoteComposer(o: {
   }
   const open = (draft: NoteDraft) => {
     const box = boxOf(o.host.current, draft.key)
-    if (box) return box.focus()
+    if (box) {
+      box.focus()
+      return revealNoteBox(box)
+    }
     claimCaret(draft.key)
     openNoteDraft(draft)
   }
@@ -183,8 +189,10 @@ function NoteComposer(props: {
     if (!box) return
     if (caretFor?.key === key) {
       const [from, to] = caretFor.at ?? [box.value.length, box.value.length]
-      box.focus({ preventScroll: caretFor.at !== undefined })
+      const fresh = caretFor.at === undefined
+      box.focus({ preventScroll: !fresh })
       box.setSelectionRange(from, to)
+      if (fresh) requestAnimationFrame(() => revealNoteBox(box))
       caretFor = null
     }
     return () => {
@@ -209,9 +217,17 @@ function NoteComposer(props: {
       saving.set(new Set([...saving.get()].filter((other) => other !== key)))
     }
   }
+  const typing = usePromptField({
+    onChange: (next) => {
+      setValue(next)
+      typeNoteDraft(key, next)
+    },
+    onEnter: () => void submit(),
+  })
   return (
     <div
-      className={`${diffRowClass("note", { cursor: false, noted: false })} ${opened ? "motion-safe:animate-fade-in" : ""}`}
+      data-note-box=""
+      className={`${diffRowClass("note", { cursor: false, noted: false })} scroll-mt-9 scroll-mb-2 ${opened ? "motion-safe:animate-fade-in" : ""}`}
       onKeyDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -236,18 +252,11 @@ function NoteComposer(props: {
           rows={3}
           value={value}
           disabled={busy}
-          onChange={(e) => {
-            setValue(e.target.value)
-            typeNoteDraft(key, e.target.value)
-          }}
+          onChange={typing.onChange}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault()
-              void submit()
-            } else if (e.key === "Escape") {
-              e.preventDefault()
-              props.onLeave()
-            }
+            if (e.key !== "Escape" || composing(e)) return typing.onKeyDown(e)
+            e.preventDefault()
+            props.onLeave()
           }}
         />
         <ErrorLine>{error}</ErrorLine>

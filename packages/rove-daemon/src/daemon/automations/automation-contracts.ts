@@ -2,7 +2,7 @@ import type { EngineRoute } from "../quota/engine-fallback.ts"
 import type { AutomationEventTrigger } from "./automation-event-contracts.ts"
 export { engineQueue, routineQueue } from "../quota/engine-fallback.ts"
 import type { VendorId } from "../contracts/contracts.ts"
-import type { DeliveryStatus } from "../contracts/delivery-contracts.ts"
+import type { DeliveryMissingCause, DeliveryStatus } from "../contracts/delivery-contracts.ts"
 import type { SkipVerdict } from "../contracts/runnability-contracts.ts"
 
 export {
@@ -93,6 +93,12 @@ export function automationRunNeedsAttention(status: AutomationRunStatus): boolea
   return status === "dispatch_failed" || status === "skipped_unavailable" || status === "script_failed"
 }
 
+export const ROUTINE_PAUSE_AFTER_FAILURES = 4
+
+export function routinePausedByFailures(routine: Pick<Automation, "enabled" | "failureStreak">): boolean {
+  return !routine.enabled && (routine.failureStreak?.count ?? 0) >= ROUTINE_PAUSE_AFTER_FAILURES
+}
+
 export interface AutomationPrecheckResult {
   readonly exitCode: number | null
   readonly timedOut: boolean
@@ -126,6 +132,7 @@ export interface AutomationRun {
   readonly compactedAt?: string
   readonly response?: AutomationRunResponse
   readonly deliveryStatus?: DeliveryStatus | "rate-limited"
+  readonly deliveryMissing?: { readonly cause: DeliveryMissingCause; readonly reason: string }
 }
 
 export interface AutomationRunResponse {

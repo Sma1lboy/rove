@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { openedConversation } from "@sma1lboy/rove-core/engine/headless/opened.ts"
 import { openConversation } from "@sma1lboy/rove-core/engine/headless/reopen.ts"
-import { timersWaiting } from "@sma1lboy/rove-core/engine/session/session-timers.ts"
+import { sessionTimers, timersWaiting } from "@sma1lboy/rove-core/engine/session/session-timers.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { chatMovedAt } from "@sma1lboy/rove-daemon/daemon/automations/owner-activity.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -106,5 +106,32 @@ describe("timers a Claude conversation set for itself", () => {
     const wake = [call("ScheduleWakeup", { delaySeconds: 600 })]
     expect(timersWaiting(wake, 0, T + 599_000)).toBe(true)
     expect(timersWaiting(wake, 0, T + 601_000)).toBe(false)
+  })
+
+  it("are found in the conversation file", async () => {
+    const home = mkdtempSync(join(tmpdir(), "rove-session-timers-"))
+    vi.stubEnv("CLAUDE_CONFIG_DIR", home)
+    try {
+      const project = join(home, "projects", "-work")
+      mkdirSync(project, { recursive: true })
+      const line = (role: string, content: object) =>
+        `${JSON.stringify({ type: role, uuid: role + Math.random(), sessionId: "s1", timestamp: new Date(T).toISOString(), message: { role, content: [content] } })}\n`
+      const file = join(project, "s1.jsonl")
+      const input = { cron: "17 4 1 1 *", prompt: "x", recurring: true }
+      writeFileSync(
+        file,
+        line("assistant", { type: "tool_use", id: "c1", name: "CronCreate", input }) +
+          line("user", { type: "tool_result", tool_use_id: "c1", content: "Scheduled 02e8a541" }),
+      )
+      expect(await sessionTimers("claude", "s1", 0)).toBe(true)
+      appendFileSync(
+        file,
+        line("assistant", { type: "tool_use", id: "c2", name: "CronDelete", input: { id: "02e8a541" } }),
+      )
+      expect(await sessionTimers("claude", "s1", 0)).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 })

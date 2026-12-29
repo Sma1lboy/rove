@@ -25,6 +25,7 @@ import {
   planWorktreeHandoff,
 } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session/session-handoff.ts"
+import { engineStartFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { buildPRPrompt, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
@@ -42,6 +43,7 @@ import {
   refusedAtMenu,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SEND_UNKNOWN, type SentNote, claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
+import { engineExitCodeFromTail } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import {
@@ -197,8 +199,14 @@ async function runTabHandoff(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
   const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
   const source = liveSourceProtocol(active, tabVendor)
   const review = optBool(a, "review")
-  const plan = await deps.planHandoff(active, source, worktree, task.title, review, taskOrigin(api, task))
-  if (plan.kind === "no-transcript" && plan.unmatched) return { kind: plan.kind, engine: plan.engine }
+  const origin = taskOrigin(api, task)
+  const plan = await deps.planHandoff(active, source, worktree, task.title, review, origin)
+  const firstMessage = async () => {
+    const prompt = origin.prompt ?? (await origin.loadPrompt?.().catch(() => undefined))
+    return prompt?.trim() ? { kind: "first-message", prompt } : null
+  }
+  const unanswered = async (engine: string) => (await firstMessage()) ?? { kind: "no-transcript", engine }
+  if (plan.kind === "no-transcript" && plan.unmatched) return unanswered(plan.engine)
   if (plan.kind !== "handoff" && active.kind === "engine") {
     const reply = await api
       .verb<{ terminal?: { tail?: readonly string[] } }>("read-output", [
@@ -207,7 +215,12 @@ async function runTabHandoff(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
         flag("source", "terminal"),
       ])
       .catch(() => null)
-    const tail = (reply?.terminal?.tail ?? []).join("\n").trim().slice(-TAIL_CHARS)
+    const rows = reply?.terminal?.tail ?? []
+    const code = engineExitCodeFromTail(rows)
+    const neverRan = code !== null && !["unknown", "stopped"].includes(engineStartFailure(source, code, rows).cause)
+    const first = neverRan ? await firstMessage() : null
+    if (first) return first
+    const tail = rows.join("\n").trim().slice(-TAIL_CHARS)
     if (tail) {
       const fromEngine = engineDisplayName(source)
       const prompt = buildHandoffPrompt({
@@ -222,7 +235,7 @@ async function runTabHandoff(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
   return plan.kind === "handoff"
     ? { kind: "handoff", prompt: plan.prompt }
     : plan.kind === "no-transcript"
-      ? { kind: plan.kind, engine: plan.engine }
+      ? unanswered(plan.engine)
       : { kind: plan.kind }
 }
 
@@ -454,7 +467,8 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
     "tab.handoff": {
       kind: "read",
       destructive: false,
-      wraps: "planWorktreeHandoff, else rove api read-output --source terminal (handoff prompt)",
+      wraps:
+        "planWorktreeHandoff, else rove api read-output --source terminal (handoff prompt), else the task's first message when nothing was said",
       run: (a, { api }) => runTabHandoff(deps, a, api),
     },
     "tab.requestPR": {

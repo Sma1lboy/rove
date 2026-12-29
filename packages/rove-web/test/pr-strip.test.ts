@@ -1,15 +1,21 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { prActions, prSettled, prWait, workToReview } from "../src/review/pr-strip.ts"
+import { changedFiles, prActions, prSettled, prWait, workToReview } from "../src/review/pr-strip.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({ lifecycle: "open", checkState: "passing", ...over })
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({ id: "t", kind: "task", pr: null, ...over }) as TaskRow
+
+test("the strip's number is how many files changed, deleted ones included", () => {
+  expect(changedFiles(task({ changes: { added: 3, deleted: 1 } }))).toBe(4)
+  expect(changedFiles(task({ changes: { unreadable: true } }))).toBe(0)
+  expect(changedFiles(task())).toBe(0)
+})
 
 describe("prActions", () => {
   test("until GitHub has said there is no PR, only Commit shows", () => {
     const changes = { added: 1, deleted: 0, ahead: 2 }
     expect(prActions(task({ changes }), false)).toEqual(["commit"])
-    expect(prActions(task({ changes }), true)).toEqual(["commit", "createPR", "land"])
+    expect(prActions(task({ changes }), true)).toEqual(["commit", "land"])
   })
 
   test("merge shows for an open PR whose checks passed, and for nothing less certain", () => {
@@ -71,26 +77,23 @@ describe("prActions", () => {
     expect(at({ head: "a" }, { pr: pr({ headSha: "a" }) })).toBe(false)
   })
 
-  test("a worktree task with no PR offers create; other kinds, archived rows and an offline computer do not", () => {
-    expect(prActions(task())).toEqual(["createPR"])
-    expect(prActions(task({ kind: "dir" }))).toEqual([])
-    expect(prActions(task({ noWorktree: true }))).toEqual([])
-    expect(prActions(task({ archived: true }))).toEqual([])
-    expect(prActions(task({ machine: { id: "m", label: "m" } }))).toEqual(["createPR"])
-    expect(prActions(task({ machine: { id: "m", label: "m", stale: true } }))).toEqual([])
+  test("a clean session with no PR offers nothing: a pull request is asked for in the chat", () => {
+    expect(prActions(task())).toEqual([])
+    expect(prActions(task({ changes: { added: 0, deleted: 0, ahead: 0 } }))).toEqual([])
+    expect(prActions(task({ changes: { unreadable: true } }))).toEqual([])
+    expect(prActions(task({ machine: { id: "m", label: "m" } }))).toEqual([])
   })
 
   test("committed work with no PR can be landed; nothing ahead, a PR or a PR elsewhere leaves Land out", () => {
     const committed = { added: 0, deleted: 0, ahead: 2 }
-    expect(prActions(task({ changes: committed }))).toEqual(["createPR", "land"])
-    expect(prActions(task({ changes: { ...committed, added: 1 } }))).toEqual(["commit", "createPR", "land"])
-    expect(prActions(task({ changes: { added: 0, deleted: 0, ahead: 0 } }))).toEqual(["createPR"])
+    expect(prActions(task({ changes: committed }))).toEqual(["land"])
+    expect(prActions(task({ changes: { ...committed, added: 1 } }))).toEqual(["commit", "land"])
+    expect(prActions(task({ changes: committed, machine: { id: "m", label: "m" } }))).toEqual(["land"])
+    expect(prActions(task({ changes: committed, machine: { id: "m", label: "m", stale: true } }))).toEqual([])
+    for (const kept of [{ kind: "dir" }, { noWorktree: true }, { archived: true }] as const)
+      expect(prActions(task({ changes: committed, ...kept }))).toEqual([])
     expect(prActions(task({ changes: committed, pr: pr() }))).toEqual([])
     expect(prActions(task({ changes: committed, sessionPrs: [pr()] }))).toEqual([])
-  })
-
-  test("a PR the session opened elsewhere is not a missing PR", () => {
-    expect(prActions(task({ sessionPrs: [pr()] }))).toEqual([])
   })
 
   test("a healthy open PR offers nothing", () => {
@@ -112,14 +115,12 @@ describe("prActions", () => {
     expect(prActions(task({ pr: pr({ lifecycle: "unknown", checkState: "failing" }) }))).toEqual([])
   })
 
-  test("a dirty worktree offers commit first, with or without a PR; an unreadable or clean one does not", () => {
+  test("a dirty worktree offers commit first, with or without a PR", () => {
     const dirty = { added: 2, deleted: 0 }
-    expect(prActions(task({ changes: dirty }))).toEqual(["commit", "createPR"])
+    expect(prActions(task({ changes: dirty }))).toEqual(["commit"])
     expect(prActions(task({ changes: dirty, pr: pr({ checkState: "failing" }) }))).toEqual(["commit", "fixCI"])
-    expect(prActions(task({ changes: { added: 0, deleted: 0 } }))).toEqual(["createPR"])
-    expect(prActions(task({ changes: { unreadable: true } }))).toEqual(["createPR"])
     expect(prActions(task({ changes: dirty, kind: "dir" }))).toEqual([])
-    expect(prActions(task({ changes: dirty, machine: { id: "m", label: "m" } }))).toEqual(["commit", "createPR"])
+    expect(prActions(task({ changes: dirty, machine: { id: "m", label: "m" } }))).toEqual(["commit"])
   })
 })
 

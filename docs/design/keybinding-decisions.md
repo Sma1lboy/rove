@@ -595,19 +595,9 @@ the row's own chords already do, so the menu never becomes a second place
 where behavior is decided — the one exception is the project header, which
 the cursor cannot reach at all.
 
-## Ask agent to create PR
+## `ctrl+a` `p` is unbound: asking for a PR has no key and no button
 
-**2026-07-18 — `prefix+p` / `prefix+P`, global scope, no direct chord**
-(superseding the 2026-07-17 files-scoped `ctrl+p`). The direct chord was
-unreachable from where the owner actually sits: on the sidebar `ctrl+p` was
-the project filter, and inside the terminal it passed through to the engine.
-His muscle memory went to the prefix route, which was unbound (the HUD showed
-`ctrl+a + shift+p ∅`). Both `p` and `shift+p` are bound because "PR" reads
-uppercase and the capital press must land.
-
-The handler also guards the target branch: firing it on a session sitting on
-the PR base (a session in the project's own checkout) surfaces a toast instead of sending the
-engine a doomed `gh pr create`.
+**2026-12-28 — owner directive.** The owner never used it. The chord (`files.createPR`, `p` and `shift+p` behind the prefix, since 2026-07-18) left the registry together with the web's Create PR button; to open a pull request, ask the agent in the chat. `p` is free behind the prefix. An override that still names `files.createPR` shows the usual "unknown binding id" warning in Settings.
 
 ## Other placements
 
@@ -719,33 +709,14 @@ session in the command palette now only opens it. Waiting on owner sign-off.
 not a second chord for one action; it is the existing chord staying
 answerable in the one state where its usual owner is unmounted.
 
-## `ctrl+a` `p` follows the sidebar cursor; landing stays menu-only
+## Landing stays menu-only
 
 Owner call, 2026-09-02.
-
-`files.createPR` was global-scope and always acted on the ACTIVE task, so
-the only way to open a PR for a task you were looking at in the sidebar was
-to enter it first. It now reads the highlighted row while the sidebar has
-focus — the same rule `task.openEditor` (`ctrl+a` `o`) already follows, so
-the two row-scoped prefix verbs behave alike rather than each having its own
-answer to "which task did you mean?".
-
-Aiming at another row has to ENTER it. The PR prompt is delivered through
-the send closure the mounted `TerminalTabs` hands up, so there is no engine
-to reach in a task whose workspace is not mounted. The chord therefore parks
-the request (`workspace/use-create-pr.ts`) and activates the row; the target
-task's next mount claims it. A task switch the user did not ask for is the
-cost, and it is the honest one: the alternative is a chord that silently
-does nothing on three quarters of the rows.
-
-`shift+p` still rides along as an alias of `p` — unchanged, and not part of
-this decision.
 
 **Landing got NO chord.** "Land into base branch" is a sidebar row-menu
 entry that calls the same `orch.landTask` and confirm dialog as the
 Worktrees page's `l`. Landing is rare, irreversible from the row's point of
-view (the worktree goes with it), and every letter near `p` is either taken
-or too easy to fat-finger into a merge. Menu-only is the same sequencing
+view (the worktree goes with it), and too easy to fat-finger into a merge. Menu-only is the same sequencing
 answer the two copies got: the capability exists now, and a
 chord can be added later if reaching for the mouse turns out to be the
 friction rather than the safety.
@@ -792,7 +763,7 @@ Status: **proposed, awaiting owner sign-off.** Wired in the registry as
 so the next agent does not read it as settled.
 
 What it does: builds a prompt out of the failing CI job's log tail and sends it
-into the task's engine — the same delivery `files.createPR` uses. The settled
+into the task's engine. The settled
 route is the sidebar row menu's "Fix failing checks", which needs no chord.
 
 Why `k`, behind the prefix:
@@ -801,9 +772,6 @@ Why `k`, behind the prefix:
   are `c f h i l m n o p P w z ,` plus the digits.
 - The bare `k` is the sidebar's cursor-up and the FileTree's, and the prefix
   never reaches a bare key, so neither loses anything.
-- It sits next to `ctrl+a p` / `P` on purpose: both build a prompt about this
-  branch's pull request and hand it to the engine, so they should be neighbours
-  in muscle memory.
 - Nothing is added to the terminal pane's `TRAPPED_KEYS`, so the engine keeps
   every key it has today.
 
@@ -1119,7 +1087,6 @@ These sat as comments beside the rows in `packages/rove-client/src/keys/` until 
 - **`workspace.split.focus-next` is `f3`.** Every useful `ctrl+letter` is passed to the engine or taken, and the F-row already carries tab actions.
 - **`ctrl+\` and `ctrl+=` need the kitty protocol.** A legacy terminal cannot encode `ctrl+=`, and `ctrl+\` is SIGQUIT there. `ctrl+1` and `ctrl+9` need it too: legacy encodes only `ctrl+2` to `ctrl+8`.
 - **Shifted letters are written `shift+m`, never checked in the handler.** An `evt.shift` test inside a handler makes the id impossible to rebind, and a bare `"D"` never matches because `matchKey` produces `shift+d`.
-- **`files.createPR` is prefix-only (`p`, `shift+p`).** A Files-scoped `ctrl+p` cannot be reached from the sidebar (project filter) or the terminal. The workspace host registers it so it fires from any pane.
 - **`w` and `e` stay free in the sidebar.** `keymap-slot-parity.test.ts` uses them to test `sidebar.nav` overrides.
 - **`app.quit` has two slots:** slot 0 is the sidebar's quit confirm, slot 1 the second `ctrl+q` of the two-stage detach. An override with one chord keeps the confirm and loses the two-stage exit.
 - **Rows that do not exist on purpose.** No composer rows (send, newline, interrupt): the workspace is the engine's own CLI, and its keys are the engine's. No Dialog rows: each dialog prints its own chords, and F1 cannot open over one. No row for the terminal's bare-key passthrough: it forwards what is typed and is not a shortcut.

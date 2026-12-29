@@ -7,6 +7,7 @@ import path from "node:path"
 import { filterAutomationEnv } from "../automations/automation-env.ts"
 import type { PtySessionExit } from "../contracts/protocol.ts"
 import { ImageBytes, RING_IMAGE_CAP } from "../infra/image-bytes.ts"
+import { resolveDaemonHomeDir } from "../infra/paths.ts"
 import { resolveSessionShell } from "../infra/platform-shell.js"
 import { foldDefaultColorQueries, formatDefaultColorReply } from "../tasks/terminal-colors.ts"
 import { scanTerminalModes } from "../tasks/terminal-modes.ts"
@@ -69,6 +70,7 @@ export class PtyChildController {
         LINES: String(session.rows),
         BASH_SILENCE_DEPRECATION_WARNING: "1",
         ROVE_TERMINAL_PTY: "1",
+        ROVE_TERMINAL_PTY_HOME: resolveDaemonHomeDir(),
         ...(process.env.SHELL?.trim() ? {} : { SHELL: resolveSessionShell() }),
       })
       session.proc = (this.deps.driver ?? bunTerminalDriver())({
@@ -149,6 +151,7 @@ export class PtyChildController {
     status: import("./osc-signals").ProgramStatus | null,
     reset?: true,
   ): void {
+    if (session.evicted) return
     const at = Date.now()
     const event = {
       key: session.key,
@@ -215,6 +218,7 @@ export class PtyChildController {
     session.chunks.push(buf)
     session.bytes += buf.byteLength
     session.totalBytes += buf.byteLength
+    session.lastActiveAt = Date.now()
     while (
       (session.bytes - session.ringImageBytes > this.deps.scrollbackCap || session.ringImageBytes > RING_IMAGE_CAP) &&
       session.chunks.length > 1

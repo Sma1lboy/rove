@@ -1,16 +1,19 @@
+import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { deliverToSession, sessionShown } from "../browser/browser-deliver.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { narrowTo } from "../panels/panel-layout.ts"
+import { narrowTo, panelExpanded } from "../panels/panel-layout.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
 import { toast } from "../ui.ts"
 
-function engineTab(model: AppModel, taskId: string): string | undefined {
+export function engineTab(model: AppModel, taskId: string): string | undefined {
   const picked = model.engineTarget(taskId).tabId
   return picked ?? model.tabs.get()[taskId]?.find((row) => row.kind === "engine")?.id
 }
+
+export const agentOf = (task: Pick<TaskRow, "engine"> | undefined): string => task?.engine?.name ?? t("files.someAgent")
 
 const SHOW_MS = 3000
 const SHOW_POLL_MS = 50
@@ -23,6 +26,14 @@ async function shownSoon(taskId: string, tab: string): Promise<boolean> {
   return true
 }
 
+export function showEngine(model: AppModel, taskId: string, tab: string | undefined): void {
+  const shown = model.selection.get()
+  if (shown.taskId !== taskId || (tab !== undefined && !isChatMode(taskId) && shown.tabId !== tab))
+    model.select(taskId, tab)
+  if (isNarrow()) narrowTo(taskId, "terminal")
+  else panelExpanded.set(false)
+}
+
 export async function prefillEngine(model: AppModel, taskId: string, text: string): Promise<boolean> {
   const tab = engineTab(model, taskId)
   if (!tab) {
@@ -30,9 +41,7 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
     return false
   }
   try {
-    const shown = model.selection.get()
-    if (shown.taskId !== taskId || (!isChatMode(taskId) && shown.tabId !== tab)) model.select(taskId, tab)
-    if (isNarrow()) narrowTo(taskId, "terminal")
+    showEngine(model, taskId, tab)
     if (!(await shownSoon(taskId, tab))) {
       toast(t("files.stripNoEngine"), "error")
       return false
@@ -48,7 +57,7 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
   }
 }
 
-export type AgentAsk = "commit" | "createPR" | "conflicts" | "landConflicts" | "comments" | "behind"
+export type AgentAsk = "conflicts" | "landConflicts" | "comments" | "behind"
 
 export async function askAgent(model: AppModel, taskId: string, kind: AgentAsk): Promise<void> {
   try {

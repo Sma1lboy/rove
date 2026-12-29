@@ -2,7 +2,13 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
-import { applyTabOps, fieldsBack, readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import {
+  applyTabOps,
+  fieldsBack,
+  patchSeededTab,
+  readDaemonTabs,
+  taskEngineArgv,
+} from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type SerializedTask, refusedAtMenu } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { EnginePins } from "../add/add-engine-fields.ts"
@@ -90,10 +96,8 @@ export function replaceDeadTab(
     await assertDeadEngineTab(runtime, daemon, task, tabId)
     const worktree = taskCwd(task)
     if (!worktree) throw new ApiError(`task ${task.id} has no worktree yet`, "NO_WORKTREE")
-    const before = ((await readDaemonTabs(daemon, task.id))?.tabs.find((t) => t.id === tabId) ?? {}) as Record<
-      string,
-      unknown
-    >
+    const saved = (await readDaemonTabs(daemon, task.id))?.tabs.find((t) => t.id === tabId)
+    const before = (saved ?? {}) as Record<string, unknown>
     const own = pick.command ? {} : (before as { model?: string; modelEffort?: string })
     const model = pick.model ?? (pick.effort !== undefined ? own.model : undefined)
     const effort = pick.effort ?? (pick.model !== undefined ? own.modelEffort : undefined)
@@ -114,8 +118,13 @@ export function replaceDeadTab(
       ...OLD_CONVERSATION,
       ...(set ? (["engineCommand", "model", "modelEffort"] as const).filter((field) => !(field in set)) : []),
     ]
+    if (!(await patchSeededTab(daemon, task.id, tabId, set ?? {}, unset))) {
+      throw new ApiError(`could not save the new engine for ${tabId}. Nothing was started.`, "SESSION_FAILED", {
+        taskId: task.id,
+        tabId,
+      })
+    }
     const undo = () => undoReplace(daemon, task.id, tabId, before)
-    await applyTabOps(daemon, task.id, [{ op: "patch", id: tabId, ...(set ? { set } : {}), unset }])
     const target = promptTargetOf(task, { worktreePath: worktree })
     try {
       await runtime.reviveTab(daemon, target, tabId, worktree, { replaceExited: true, awaitInput: true })

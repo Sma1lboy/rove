@@ -53,7 +53,8 @@ function handlePtyOpenRequest(req: PtyRequest, client: PtyClientState, deps: Pty
     }
     return openPty(req, client, deps)
   }
-  const pending = deps.prepareSpawn?.()
+  const ending = deps.ptys.evictionEnded(key)
+  const pending = ending ? ending.then(() => deps.prepareSpawn?.()) : deps.prepareSpawn?.()
   return pending ? pending.then(run) : run()
 }
 
@@ -113,7 +114,11 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
   "pty.open": handlePtyOpenRequest,
   "pty.evict": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
-    return deps.ptys.evict(requireString(payload, "key"), requireString(payload, "expectedGeneration"))
+    return deps.ptys.evict(
+      requireString(payload, "key"),
+      requireString(payload, "expectedGeneration"),
+      typeof payload.expectedOffset === "number" ? payload.expectedOffset : undefined,
+    )
   },
   "pty.write": (req, _client, deps) => {
     const payload = objectPayload(req.payload)

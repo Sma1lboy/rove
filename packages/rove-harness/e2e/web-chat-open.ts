@@ -271,6 +271,8 @@ async function readingPlace(width: number): Promise<void> {
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
   if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")
 
+  await page.waitForFunction(() => localStorage.getItem("rove.web.reply.v1.builtinMods.list") !== null)
+  await painted()
   const shown = await thread.locator('[data-tp-part="entry"]').count()
   await page.evaluate(() => Reflect.get(window, "__drawn").splice(0))
   await say("A reply that arrives while earlier messages are read.")

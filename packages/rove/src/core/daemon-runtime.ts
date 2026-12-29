@@ -25,11 +25,13 @@ import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/routing/quota-pool.ts"
+import { lostByStopping } from "@sma1lboy/rove-core/engine/screen/lost-by-stopping.ts"
 import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { commandsRunning } from "@sma1lboy/rove-core/engine/session/background-running.ts"
 import { engineUnknownIn, foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { hostedScreen } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { sessionTimers } from "@sma1lboy/rove-core/engine/session/session-timers.ts"
 import { knownFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -59,6 +61,7 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { stateFileTabsPersistence } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
+import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { turnsUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
@@ -144,6 +147,20 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     try {
       const { task } = await client.request<{ task: SerializedTask }>("task.get", { taskId })
       return await wakeExitedBot(client, defaultApiRuntime, task, tabId)
+    } finally {
+      client.close()
+    }
+  },
+  async reopenTab(socketPath, taskId, tabId) {
+    if (botOfTask(taskId)?.paused) return "closed"
+    const [{ defaultApiRuntime }, { wakeExitedTab }] = await Promise.all([
+      import("@sma1lboy/rove-api/cli/api-cmd.ts"),
+      import("@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"),
+    ])
+    const client = new RoveDaemonClient(socketPath)
+    try {
+      const { task } = await client.request<{ task: SerializedTask }>("task.get", { taskId })
+      return await wakeExitedTab(client, defaultApiRuntime, task, tabId, true)
     } finally {
       client.close()
     }
@@ -333,6 +350,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return protocolEntry(vendor).history.matchSession?.(task.worktreePath, task)
   },
   commandsRunning,
+  timersWaiting: sessionTimers,
+  async lostByStopping(task, tab, key, homeDir) {
+    const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+    try {
+      await client.connect()
+      return await lostByStopping(client, key, task, tab as EngineTab)
+    } finally {
+      client.close()
+    }
+  },
   readTurnFailure: (vendor, session) => protocolEntry(vendor).readTurnFailure?.(session),
   signInCommand(vendor, note) {
     const failure = knownFailure(sessionProtocol(vendor), note)

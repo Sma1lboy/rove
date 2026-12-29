@@ -62,6 +62,7 @@ export class PtyHost {
   private parkRestoreFallbacks = 0
   private readonly childController: PtyChildController
   private readonly warmSpare: WarmSpare
+  private readonly evicting = new Map<string, Promise<void>>()
 
   constructor(opts: PtyHostOptions = {}) {
     this.opts = opts
@@ -141,6 +142,7 @@ export class PtyHost {
     let session = this.sessions.get(key)
     let created = false
     let respawned = false
+    if (session) session.lastActiveAt = Date.now()
     if (!session) {
       created = true
       session = this.warmSpare.adopt(key, spec) ?? this.childController.spawn(key, spec)
@@ -206,11 +208,12 @@ export class PtyHost {
 
   write(key: string, data: string): boolean {
     const session = this.sessions.get(key)
-    if (!session?.alive) return false
+    if (!session?.alive || session.evicted) return false
     if (data.length === 0) return true
     if (data.length >= LOGGED_WRITE_BYTES) {
       this.opts.log?.("pty", `wrote ${data.length} bytes to ${key}`)
     }
+    session.lastActiveAt = Date.now()
     if (INTERRUPT_KEYS.has(data)) session.interruptedAt = Date.now()
     try {
       session.proc?.write(data)
@@ -269,18 +272,28 @@ export class PtyHost {
     return this.childController.endChild(session)
   }
 
-  evict(key: string, expectedGeneration: string): { evicted: true } | { evicted: false; reason: string } {
+  evict(key: string, expectedGeneration: string, expectedOffset?: number) {
     this.flushOutput()
     const session = this.sessions.get(key)
-    if (!session?.alive) return { evicted: false, reason: "not-live" }
+    if (!session?.alive || session.evicted) return { evicted: false, reason: "not-live" }
     if (session.generation !== expectedGeneration) return { evicted: false, reason: "generation-mismatch" }
     if (session.sinks.size > 0) return { evicted: false, reason: "attached" }
+    if (expectedOffset !== undefined && session.totalBytes !== expectedOffset)
+      return { evicted: false, reason: "active" }
     if (session.handedOff) return { evicted: false, reason: "handing-off" }
     if (!this.opts.freeze || key.startsWith("::")) return { evicted: false, reason: "no-freeze" }
-    this.maybeFreeze(session, true)
     session.evicted = true
-    void this.childController.endChild(session).catch((err) => logDaemonError("pty-evict", err))
+    this.maybeFreeze(session, true)
+    const ended = this.childController
+      .endChild(session)
+      .catch((err) => logDaemonError("pty-evict", err))
+      .finally(() => this.evicting.delete(key))
+    this.evicting.set(key, ended)
     return { evicted: true }
+  }
+
+  evictionEnded(key: string): Promise<void> | undefined {
+    return this.evicting.get(key)
   }
 
   rename(from: string, to: string): boolean {
@@ -305,7 +318,7 @@ export class PtyHost {
   detach(key: string, token: object, parked = false, parkedScreenBytes = 0): void {
     const session = this.sessions.get(key)
     if (!session) return
-    session.sinks.delete(token)
+    if (session.sinks.delete(token)) session.lastActiveAt = Date.now()
     session.emulatorSinks.delete(token)
     this.applyParkedOnDetach(session, parked, parkedScreenBytes)
   }
@@ -314,6 +327,7 @@ export class PtyHost {
     for (const session of this.sessions.values()) {
       session.emulatorSinks.delete(token)
       if (!session.sinks.delete(token)) continue
+      session.lastActiveAt = Date.now()
       this.applyParkedOnDetach(session)
     }
   }
@@ -394,7 +408,7 @@ export class PtyHost {
     this.flushOutput()
     const candidates: HandoffCandidate[] = []
     for (const session of this.sessions.values()) {
-      if (!session.alive) continue
+      if (!session.alive || session.evicted) continue
       const candidate = handoffCandidate(session)
       if (typeof candidate === "string") throw handoffError(HANDOFF_UNSUPPORTED, candidate)
       candidates.push(candidate)
@@ -445,6 +459,7 @@ export class PtyHost {
   }
 
   private respawn(session: PtySessionState, spec: PtySpawnSpec): void {
+    const wasEvicted = session.evicted === true
     session.restored = false
     session.evicted = false
     session.exit = null
@@ -456,6 +471,7 @@ export class PtyHost {
     session.defaultColors = parseTerminalDefaultColors(spec.defaultColors) ?? session.defaultColors
     this.childController.startChild(session)
     if (!session.alive) return
+    if (wasEvicted) this.maybeFreeze(session, true)
     this.opts.log?.("pty", `respawned restored session ${session.key} (pid ${session.proc?.pid})`)
     this.opts.onSessionStart?.()
   }

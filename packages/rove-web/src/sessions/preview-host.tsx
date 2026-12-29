@@ -15,7 +15,7 @@ import { relayed } from "../relay/relay-transport.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import type { Preview } from "../ui.ts"
-import { PreviewView } from "./preview-view.tsx"
+import { type ChangesBar, PreviewView } from "./preview-view.tsx"
 
 export function PreviewHost(props: {
   model: AppModel
@@ -25,6 +25,7 @@ export function PreviewHost(props: {
   reloadAt?: number | string
   onClose: () => void
   notesTo?: { readonly taskId: string; readonly path: string }
+  bar?: ChangesBar
 }) {
   useLocale()
   const { model, view } = props

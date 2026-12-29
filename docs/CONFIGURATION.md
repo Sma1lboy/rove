@@ -23,7 +23,7 @@ rove config --path   # print the path to state.json
 | `<repo>/.rove/init.sh` | Per-workspace worktree setup script | Committed in repo |
 | `<repo>/.rove/init-prompt.md` | Per-workspace initial prompt | Committed in repo |
 | `<repo>/.rove/teardown.sh` | Cleanup before worktree removal | Committed in repo |
-| `<repo>/.rove/pr-instructions.md` | Custom PR action prompt template | Committed in repo |
+| `<repo>/.rove/pr-instructions.md` | Prompt template for **Ask the engine for a PR** in the iPhone app | Committed in repo |
 | `<repo>/.rove/clone-dirs` | Ignored dirs cloned into worktrees | Committed in repo |
 | `<repo>/.rove/branch-prefix` | Prefix for derived branch names | Committed in repo |
 

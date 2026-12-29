@@ -204,11 +204,6 @@ export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
     section: "danger",
     run: () => void archiveFlow(model, task, "archive.botHidden"),
   })
-  return items
-}
-
-function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
-  const items = botManagementItems(model, task)
   if (!task.machine)
     items.push({
       label: tc("tasks", "menu.deleteBot"),
@@ -486,7 +481,7 @@ function withPinItem(model: AppModel, task: TaskRow, items: MenuItem[]): MenuIte
 
 function sessionMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items = tab ? tabMenuItems(model, task, tab) : []
-  if (isBot(task)) return [...items, ...botMenu(model, task)]
+  if (isBot(task)) return [...items, ...botManagementItems(model, task)]
   if (isConversation(task)) {
     const ends = gitAndTailMenuItems(model, task).filter((item) => item.section === "danger")
     return [newConversationItem(model, task), renameItem(model, task), pinItem(model, task), copyIdItem(task), ...ends]

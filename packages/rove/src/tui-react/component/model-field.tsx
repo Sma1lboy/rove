@@ -21,10 +21,16 @@ function modelsFor(vendor: VendorId): Promise<readonly EngineModel[]> | null {
   if (!list) return null
   let pending = lists.get(vendor)
   if (!pending) {
-    pending = list().catch((err) => {
-      lists.delete(vendor)
-      throw err
-    })
+    pending = list("again").then(
+      (models) => {
+        if (models.length === 0) lists.delete(vendor)
+        return models
+      },
+      (err) => {
+        lists.delete(vendor)
+        throw err
+      },
+    )
     lists.set(vendor, pending)
   }
   return pending

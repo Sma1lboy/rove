@@ -176,7 +176,7 @@ export const codeView: NodeViewRenderer = ({ node, getPos, editor }) => {
   }
 }
 
-const KINDS = ["html", "comment", "frontmatter", "definition", "footnote", "table", "reference"] as const
+const KINDS = ["html", "comment", "frontmatter", "definition", "footnote", "table", "reference", "tex"] as const
 
 export const sourceView: NodeViewRenderer = ({ node }) => {
   const dom = make("div", look.RICH_SOURCE)

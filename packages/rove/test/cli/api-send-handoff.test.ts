@@ -12,7 +12,8 @@ import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local
 import { planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
+import { expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
+import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
 const WORKTREE = "/repo/wt-handoff"
 const SESSION = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
@@ -72,12 +73,13 @@ function fixture(
     sharesWorkspaceOf: "abc",
     worktreePath: WORKTREE,
   })
-  return new FakeClient({
-    "task.get": () => ({ task: taskFixture({ id: "abc", title: "Document the json flag", worktreePath: worktree }) }),
-    "tabs.get": () => ({ state: { tabs: [{ spawned: true, ...tab }], activeId: "tab-1" }, rev: 1 }),
-    "task.spawn": () => ({ taskId: "kid", task: child, parentDirty: false, sharedLinks: [] }),
-    "task.setPrompt": () => ({}),
-    "tabs.apply": () => ({ state: { tabs: [], nextOrdinal: 2 }, rev: 2, opened: [] }),
+  return tabsDaemon({
+    seed: { abc: { tabs: [{ ordinal: 1, title: null, spawned: true, ...tab }], activeId: "tab-1", nextOrdinal: 2 } },
+    extra: {
+      "task.get": () => ({ task: taskFixture({ id: "abc", title: "Document the json flag", worktreePath: worktree }) }),
+      "task.spawn": () => ({ taskId: "kid", task: child, parentDirty: false, sharedLinks: [] }),
+      "task.setPrompt": () => ({}),
+    },
   })
 }
 
@@ -87,7 +89,7 @@ describe("add --handoff-from", () => {
   it("starts the other engine in the same directory, its first prompt carrying the old conversation", async () => {
     const { calls, deliver } = recordingDelivery()
     const result = await invokeVerb("add", [...addArgs, "--command", "codex", "--handoff-from", "tab-1"], {
-      client: fixture(),
+      client: fixture().client,
       runtime: stubRuntime({ deliverPrompt: deliver }),
     })
     expect(result).toMatchObject({ taskId: "kid", delivered: true })
@@ -102,14 +104,14 @@ describe("add --handoff-from", () => {
   it("adds --prompt after the brief", async () => {
     const { calls, deliver } = recordingDelivery()
     await invokeVerb("add", [...addArgs, "--handoff-from", "tab-1", "--prompt", "finish the docs only"], {
-      client: fixture(),
+      client: fixture().client,
       runtime: stubRuntime({ deliverPrompt: deliver }),
     })
     expect(calls[0].prompt.endsWith("\n\nfinish the docs only")).toBe(true)
   })
 
   it("is refused without --no-worktree, on a shell tab and on a tab with no conversation", async () => {
-    const run = (flags: string[], client = fixture()) =>
+    const run = (flags: string[], { client } = fixture()) =>
       invokeVerb("add", ["--parent", "abc", "--handoff-from", "tab-1", ...flags], {
         client,
         runtime: stubRuntime({ deliverPrompt: recordingDelivery().deliver }),
@@ -132,7 +134,7 @@ describe("send --replace", () => {
   const deadTab = { id: "tab-1", kind: "engine", alive: true, engineAlive: false }
 
   it("puts the new engine in the dead tab's own slot: same task, same tab, no child", async () => {
-    const client = fixture()
+    const { client, requests, tabs } = fixture()
     const revived: string[] = []
     const { calls, deliver } = recordingDelivery({ session: "abc::tab-1" })
     const result = await invokeVerb(
@@ -152,19 +154,15 @@ describe("send --replace", () => {
     )
     expect(result).toMatchObject({ ok: true, taskId: "abc", replacedTab: "tab-1", delivered: true })
     expect(result).not.toHaveProperty("childTaskId")
-    expect(client.requestNames).not.toContain("task.spawn")
-    const patch = client.requests.find((r) => r.name === "tabs.apply")?.payload as {
-      ops: Array<{ op: string; id: string; set?: Record<string, unknown>; unset?: string[] }>
-    }
-    expect(patch.ops[0]).toMatchObject({ op: "patch", id: "tab-1", set: { vendor: "codex" } })
-    expect(patch.ops[0]?.unset).toEqual(expect.arrayContaining(["sessionId", "spawned", "engineCommand"]))
+    expect(requests).not.toContain("task.spawn")
+    expect(tabs("abc")?.tabs).toEqual([{ kind: "engine", id: "tab-1", title: null, ordinal: 1, vendor: "codex" }])
     expect(revived).toEqual(["tab-1:true:true"])
     expect(calls[0]?.target).toMatchObject({ id: "abc", tab: "tab-1" })
     expect(calls[0]?.prompt).toContain(transcript)
   })
 
   it("keeps the picked model and effort on the tab, so every later start of it uses them", async () => {
-    const client = fixture()
+    const { client, tabs } = fixture()
     const { deliver } = recordingDelivery({ session: "abc::tab-1" })
     await invokeVerb(
       "send",
@@ -181,16 +179,9 @@ describe("send --replace", () => {
         },
       },
     )
-    const patch = client.requests.find((r) => r.name === "tabs.apply")?.payload as {
-      ops: Array<{ set: Record<string, unknown> }>
-    }
-    const set = patch.ops[0]?.set
-    expect(set).toEqual({ vendor: "codex", model: "gpt-6", modelEffort: "ultra" })
-    const argv = tabEngineBase({ id: "abc", vendor: "claude", model: "opus", modelEffort: "low" }, {
-      id: "tab-1",
-      kind: "engine",
-      ...set,
-    } as EngineTab)
+    const tab = tabs("abc")?.tabs[0] as EngineTab
+    expect(tab).toMatchObject({ vendor: "codex", model: "gpt-6", modelEffort: "ultra" })
+    const argv = tabEngineBase({ id: "abc", vendor: "claude", model: "opus", modelEffort: "low" }, tab)
     expect(argv).toEqual(expect.arrayContaining(["codex", "model_reasoning_effort=ultra", "--model", "gpt-6"]))
   })
 
@@ -208,7 +199,7 @@ describe("send --replace", () => {
       "send",
       ["--task-id", "abc", "--tab", "tab-1", "--replace", "--reviewed-handoff", "--plain", "--prompt", "only docs"],
       {
-        client: fixture(),
+        client: fixture().client,
         runtime: {
           ...withTabs([deadTab]),
           deliverPrompt: deliver,
@@ -220,7 +211,7 @@ describe("send --replace", () => {
   })
 
   it("refuses an empty reviewed handoff before rewriting the tab", async () => {
-    const client = fixture()
+    const { client, requests } = fixture()
     await expectApiError(
       () =>
         invokeVerb("send", ["--task-id", "abc", "--tab", "tab-1", "--replace", "--reviewed-handoff"], {
@@ -229,13 +220,31 @@ describe("send --replace", () => {
         }),
       "BAD_FLAG",
     )
-    expect(client.requestNames).not.toContain("tabs.apply")
+    expect(requests).not.toContain("tabs.apply")
+  })
+
+  it("refuses to replace an unregistered secondary tab without disturbing the first conversation", async () => {
+    const { client, tabs } = fixture()
+    const before = tabs("abc")
+    await expectApiError(
+      () =>
+        invokeVerb(
+          "send",
+          [
+            ...["--task-id", "abc", "--tab", "tab-2", "--replace", "--command", "codex"],
+            ...["--reviewed-handoff", "--plain", "--prompt", "only docs"],
+          ],
+          { client, runtime: withTabs([{ ...deadTab, id: "tab-2", unregistered: true }]) },
+        ),
+      "SESSION_FAILED",
+    )
+    expect(tabs("abc")).toEqual(before)
   })
 
   it("appends --prompt after the brief, and needs none", async () => {
     const { calls, deliver } = recordingDelivery({ session: "abc::tab-1" })
     await invokeVerb("send", ["--task-id", "abc", "--tab", "tab-1", "--replace", "--plain", "--prompt", "only docs"], {
-      client: fixture(),
+      client: fixture().client,
       runtime: {
         ...withTabs([deadTab]),
         deliverPrompt: deliver,
@@ -246,10 +255,10 @@ describe("send --replace", () => {
   })
 
   it("hands the whole brief back when the new engine opens at a menu, and leaves that engine in the tab", async () => {
-    const client = fixture()
+    const { client, tabs } = fixture()
     const error = await invokeVerb(
       "send",
-      ["--task-id", "abc", "--tab", "tab-1", "--replace", "--plain", "--prompt", "only docs"],
+      ["--task-id", "abc", "--tab", "tab-1", "--replace", "--command", "codex", "--plain", "--prompt", "only docs"],
       {
         client,
         runtime: {
@@ -265,11 +274,11 @@ describe("send --replace", () => {
     const { prompt } = (error as ApiError).data as { prompt: string }
     expect(prompt).toContain(transcript)
     expect(prompt.endsWith("only docs")).toBe(true)
-    expect(client.requests.filter((r) => r.name === "tabs.apply")).toHaveLength(1)
+    expect(tabs("abc")?.tabs[0]).toMatchObject({ vendor: "codex" })
   })
 
   it("refuses a live engine tab: TAB_ALIVE, nothing rewritten", async () => {
-    const client = fixture()
+    const { client, requests } = fixture()
     await expectApiError(
       () =>
         invokeVerb("send", ["--task-id", "abc", "--tab", "tab-1", "--replace", "--plain"], {
@@ -281,15 +290,15 @@ describe("send --replace", () => {
         }),
       "TAB_ALIVE",
     )
-    expect(client.requestNames).not.toContain("tabs.apply")
-    expect(client.requestNames).not.toContain("task.spawn")
+    expect(requests).not.toContain("tabs.apply")
+    expect(requests).not.toContain("task.spawn")
   })
 
   it("needs --tab tab-N", async () => {
     await expectApiError(
       () =>
         invokeVerb("send", ["--task-id", "abc", "--replace", "--plain", "--prompt", "x"], {
-          client: fixture(),
+          client: fixture().client,
           runtime: stubRuntime({ deliverPrompt: recordingDelivery().deliver }),
         }),
       "BAD_FLAG",
@@ -310,7 +319,7 @@ describe("a peer message that quotes a conversation", () => {
     try {
       const { calls, deliver } = recordingDelivery({ session: "abc::tab-1" })
       await invokeVerb(verb, flags, {
-        client: fixture(),
+        client: fixture().client,
         runtime: {
           ...stubRuntime({ taskTabs: async () => ({ tabs: [dead] as never, running: false }) }),
           deliverPrompt: deliver,

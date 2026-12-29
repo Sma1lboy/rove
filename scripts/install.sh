@@ -96,7 +96,7 @@ if [ -z "$BUN" ]; then
   say "${BOLD}Installing Bun${RESET} ${DIM}(Rove's runtime — https://bun.sh)${RESET}"
   command -v curl >/dev/null 2>&1 || die "curl is required to install Bun"
   command -v unzip >/dev/null 2>&1 || say "${DIM}note: Bun's installer wants unzip; install it if the next step fails${RESET}"
-  BUN_SCRIPT="$(curl -fsSL https://bun.sh/install)" && printf '%s\n' "$BUN_SCRIPT" | bash || die "Bun install failed — install it manually from https://bun.sh, then re-run this script"
+  BUN_SCRIPT="$(curl -fsSL https://bun.sh/install)" && printf '%s\n' "$BUN_SCRIPT" | bash >/dev/null || die "Bun install failed — install it manually from https://bun.sh, then re-run this script"
   BUN="${BUN_INSTALL:-$HOME/.bun}/bin/bun"
   [ -x "$BUN" ] || die "Bun installed but no binary at $BUN"
   say ""
@@ -145,24 +145,104 @@ if ! command -v node >/dev/null 2>&1 && [ ! -e "${BUN_BIN_DIR}/node" ]; then
     die "this machine has no node, and ${BUN_BIN_DIR} is not writable to stand Bun in for it.\n  Install Node.js, then re-run this script."
 fi
 
-# 3. Run it, and say exactly what to add to PATH when the bin dir is missing.
+# 3. Run it, then make new terminals find it. A script cannot change the terminal
+# that started it, so the last line printed is the one command that does.
+LINE=""
+FAILED=""
+
+says_path() {
+  [ -f "$1" ] && grep -v '^[[:space:]]*#' "$1" 2>/dev/null |
+    grep -F -e "$BUN_BIN_DIR" -e "$SHOWN_DIR" -e "~${BUN_BIN_DIR#"$HOME"}" -e "$BUN_BIN_IN_RC" -e "$BUN_BIN_IN_RC_BRACED" |
+    grep -qi 'path'
+}
+
+add_to() {
+  file="$1"
+  shown="$file"
+  case "$file" in "$HOME"/*) shown="~${file#"$HOME"}" ;; esac
+  if says_path "$file"; then
+    say "${shown} already puts Rove on your PATH."
+  elif { mkdir -p "$(dirname "$file")" && printf '\n# rove\n%s\n' "$LINE" >>"$file"; } 2>/dev/null; then
+    say "Added Rove to your PATH in ${BOLD}${shown}${RESET}."
+  else
+    FAILED="${FAILED:+$FAILED, }${shown}"
+  fi
+}
+
+bash_login_file() {
+  for file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+    if [ -e "$file" ]; then
+      printf '%s' "$file"
+      return
+    fi
+  done
+  printf '%s' "$HOME/.bash_profile"
+}
+
 hash -r 2>/dev/null || true
 if command -v rove >/dev/null 2>&1; then
   ROVE_VERSION="$(rove -v 2>&1)" || die "installed, but rove does not start:\n  ${ROVE_VERSION}"
-  say "${GREEN}✓ ${ROVE_VERSION}${RESET}"
-  say ""
-  say "Next: ${BOLD}cd${RESET} into a git repo and run ${BOLD}rove${RESET}."
 elif [ -x "${BUN_BIN_DIR}/rove" ]; then
   ROVE_VERSION="$(PATH="${BUN_BIN_DIR}:$PATH" "${BUN_BIN_DIR}/rove" -v 2>&1)" ||
     die "installed, but rove does not start:\n  ${ROVE_VERSION}"
-  say "${GREEN}✓ ${ROVE_VERSION}${RESET}"
-  say ""
-  say "${BOLD}${BUN_BIN_DIR} is not on your PATH yet.${RESET} Add it, then reopen your shell:"
-  say "  echo 'export PATH=\"${BUN_BIN_DIR}:\$PATH\"' >> ~/.$(basename "${SHELL:-sh}")rc"
+  SHOWN_DIR="$BUN_BIN_DIR"
+  case "$BUN_BIN_DIR" in "$HOME"/*) SHOWN_DIR="\$HOME${BUN_BIN_DIR#"$HOME"}" ;; esac
+  # The two spellings Bun's own installer writes, when they mean this directory.
+  BUN_BIN_IN_RC="$BUN_BIN_DIR"
+  BUN_BIN_IN_RC_BRACED="$BUN_BIN_DIR"
+  if [ "$BUN_BIN_DIR" = "${BUN_INSTALL:-$HOME/.bun}/bin" ]; then
+    BUN_BIN_IN_RC="\$BUN_INSTALL/bin"
+    BUN_BIN_IN_RC_BRACED="\${BUN_INSTALL}/bin"
+  fi
+  LINE="export PATH=\"${SHOWN_DIR}:\$PATH\""
 else
   die "installed, but no rove binary landed in ${BUN_BIN_DIR}"
 fi
 
-say ""
+say "${GREEN}✓ ${ROVE_VERSION}${RESET}"
 say "${DIM}Rove needs at least one agent CLI on PATH (claude, codex, copilot, kimi).${RESET}"
 say "${DIM}Update later with: rove update${RESET}"
+say ""
+
+if [ -z "$LINE" ]; then
+  say "Next: ${BOLD}cd${RESET} into a git repo and run ${BOLD}rove${RESET}."
+  exit 0
+fi
+
+LOGIN_SHELL="$(basename "${SHELL:-}")"
+if [ -z "$LOGIN_SHELL" ]; then
+  if [ "$(uname -s)" = Darwin ]; then LOGIN_SHELL=zsh; else LOGIN_SHELL=bash; fi
+fi
+case "$LOGIN_SHELL" in
+  zsh) add_to "${ZDOTDIR:-$HOME}/.zshrc" ;;
+  bash)
+    # A login shell reads one login file, any other interactive one reads .bashrc.
+    LOGIN_FILE="$(bash_login_file)"
+    if [ "$(uname -s)" = Darwin ]; then
+      add_to "$LOGIN_FILE"
+    else
+      add_to "$HOME/.bashrc"
+      grep -v '^[[:space:]]*#' "$LOGIN_FILE" 2>/dev/null | grep -q bashrc || add_to "$LOGIN_FILE"
+    fi
+    ;;
+  fish)
+    LINE="set -gx PATH \"${SHOWN_DIR}\" \$PATH"
+    add_to "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"
+    ;;
+  sh | dash | ash | ksh) add_to "$HOME/.profile" ;;
+  *)
+    say "${BOLD}${BUN_BIN_DIR} is not on your PATH.${RESET} Add it in ${LOGIN_SHELL}'s own config; this is the sh form:"
+    say "  ${LINE}"
+    exit 0
+    ;;
+esac
+
+NEXT="then ${BOLD}cd${RESET} into a git repo and run ${BOLD}rove${RESET}"
+if [ -n "$FAILED" ]; then
+  say "${RED}Could not write to ${FAILED}${RESET}, so rove is not on your PATH in new terminals."
+  say "Put this line in there. Run it here too, ${NEXT}:"
+else
+  say "New terminals will find ${BOLD}rove${RESET}. In this one, run this line first, ${NEXT}:"
+fi
+say ""
+printf '%s\n' "$LINE"

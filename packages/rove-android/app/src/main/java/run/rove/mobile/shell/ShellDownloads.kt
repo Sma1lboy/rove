@@ -1,107 +1,58 @@
 package run.rove.mobile.shell
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Base64
-import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 
 /**
- * Handles downloads from the rove-web WebView (`blob:`, `data:`, and `http(s):`) by writing to a
- * private cache directory exposed via FileProvider and opening Android's share sheet, matching iOS #2466.
+ * Fetches what the page starts as a download by address, and keeps files in a private cache directory other apps read
+ * through FileProvider. A file the page made itself arrives by `assets/shell/files.js` instead.
  */
 object ShellDownloads {
     private val http = OkHttpClient()
     private const val MAX_AGE_MS = 60 * 60 * 1000L
 
-    fun blobFetchScript(blobUrl: String, mimeType: String?, filename: String?): String = """
-        (function() {
-          fetch(${JsonPrimitive(blobUrl)}).then(function(r) { return r.blob(); }).then(function(blob) {
-            var reader = new FileReader();
-            reader.onloadend = function() {
-              if (typeof reader.result === 'string' && window._roveShell) {
-                window._roveShell.saveDownload(reader.result, blob.type || ${JsonPrimitive(mimeType.orEmpty())}, ${JsonPrimitive(filename.orEmpty())});
-              }
-            };
-            reader.readAsDataURL(blob);
-          }).catch(function() {});
-        })();
-    """.trimIndent()
-
-    fun shareDataUrl(context: Context, dataUrl: String, fallbackMime: String, suggestedName: String) {
-        val comma = dataUrl.indexOf(',')
-        if (comma < 0) return
-        val header = dataUrl.substring(0, comma)
-        val body = dataUrl.substring(comma + 1)
-        val mime = Regex("""^data:([^;,]+)""").find(header)?.groupValues?.get(1)
-            ?.takeIf { it.isNotBlank() } ?: fallbackMime.ifBlank { "application/octet-stream" }
-        val bytes = runCatching {
-            if (";base64" in header.lowercase()) Base64.decode(body, Base64.DEFAULT)
-            else body.toByteArray(Charsets.UTF_8)
-        }.getOrNull() ?: return
-        val name = sanitizeFilename(suggestedName.ifBlank { defaultName(mime) })
-        shareBytes(context, bytes, mime, name)
+    suspend fun fetch(url: String, userAgent: String?, cookie: String?, contentDisposition: String?, mimeType: String?): PageBytes? = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder().url(url).apply {
+                if (!userAgent.isNullOrBlank()) header("User-Agent", userAgent)
+                if (!cookie.isNullOrBlank()) header("Cookie", cookie)
+            }.build()
+            http.newCall(req).execute().use { res ->
+                val body = res.body?.takeIf { res.isSuccessful } ?: return@use null
+                val type = res.header("Content-Type")?.substringBefore(';')?.trim()
+                    ?.takeIf { it.isNotBlank() } ?: mimeType?.ifBlank { null } ?: "application/octet-stream"
+                val guessed = URLUtil.guessFileName(url, contentDisposition ?: res.header("Content-Disposition"), type)
+                PageBytes(body.bytes(), type, sanitizeFilename(guessed))
+            }
+        }.getOrNull()
     }
 
-    fun downloadHttp(
-        scope: CoroutineScope,
-        context: Context,
-        url: String,
-        userAgent: String?,
-        cookie: String?,
-        contentDisposition: String?,
-        mimeType: String?,
-    ) {
-        val appContext = context.applicationContext
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val req = Request.Builder().url(url).apply {
-                        if (!userAgent.isNullOrBlank()) header("User-Agent", userAgent)
-                        if (!cookie.isNullOrBlank()) header("Cookie", cookie)
-                    }.build()
-                    http.newCall(req).execute().use { res ->
-                        if (!res.isSuccessful) return@use null
-                        val body = res.body ?: return@use null
-                        val resolvedMime = res.header("Content-Type")?.substringBefore(';')?.trim()
-                            ?.takeIf { it.isNotBlank() } ?: mimeType?.ifBlank { null } ?: "application/octet-stream"
-                        val guessed = URLUtil.guessFileName(url, contentDisposition ?: res.header("Content-Disposition"), resolvedMime)
-                        Triple(body.bytes(), resolvedMime, sanitizeFilename(guessed))
-                    }
-                }.getOrNull()
-            } ?: return@launch
-            shareBytes(appContext, result.first, result.second, result.third)
-        }
-    }
-
-    private fun shareBytes(context: Context, bytes: ByteArray, mime: String, filename: String) {
+    fun keep(context: Context, bytes: ByteArray, filename: String): Uri? = runCatching {
         val dir = File(context.cacheDir, "downloads").apply { mkdirs() }
         pruneOld(dir)
         val file = File(dir, filename)
-        runCatching { file.writeBytes(bytes) }.onFailure { return }
-        val uri = runCatching {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        }.getOrNull() ?: return
+        file.writeBytes(bytes)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }.getOrNull()
+
+    fun share(context: Context, uri: Uri, mime: String, filename: String) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime.ifBlank { "*/*" }
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, filename)
+            clipData = ClipData.newUri(context.contentResolver, filename, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(send, filename).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(chooser) }
+        runCatching { context.startActivity(Intent.createChooser(send, filename).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** An empty file in the private cache for the camera app to write a photo into, as a FileProvider uri. */
@@ -117,12 +68,7 @@ object ShellDownloads {
         dir.listFiles()?.forEach { if (it.isFile && it.lastModified() < cutoff) it.delete() }
     }
 
-    private fun defaultName(mime: String): String {
-        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)?.takeIf { it.isNotBlank() }
-        return if (ext != null) "rove-export.$ext" else "rove-export"
-    }
-
-    private fun sanitizeFilename(raw: String): String {
+    fun sanitizeFilename(raw: String): String {
         val leaf = raw.substringAfterLast('/').substringAfterLast('\\')
             .replace(Regex("""[\u0000-\u001F\u007F<>:"|?*]"""), "_")
             .trim('.', ' ')

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { effort, foldedByDefault, groupOf, orderByGroup } from "../src/review/review-shape.ts"
+import { foldedByDefault, groupOf, orderByGroup } from "../src/review/review-shape.ts"
 
 describe("review shape", () => {
   test("files fall into groups; lockfiles and generated output fold by default", () => {
@@ -10,18 +10,6 @@ describe("review shape", () => {
     expect(groupOf("bun.lock")).toBe("generated")
     expect(foldedByDefault("packages/x/dist/app.js")).toBe(true)
     expect(foldedByDefault("src/a.ts")).toBe(false)
-  })
-
-  test("effort rises with files and lines, and ignores a huge lockfile", () => {
-    expect(effort([{ path: "a.ts", lines: 5 }])).toBe(1)
-    expect(
-      effort([
-        { path: "a.ts", lines: 5 },
-        { path: "bun.lock", lines: 9000 },
-      ]),
-    ).toBe(1)
-    expect(effort(Array.from({ length: 8 }, (_, i) => ({ path: `s/${i}.ts`, lines: 20 })))).toBe(3)
-    expect(effort([{ path: "a.ts", lines: 5000 }])).toBe(5)
   })
 
   test("a combined diff lists source first and generated last, files intact", () => {

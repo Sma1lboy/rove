@@ -8,7 +8,7 @@ import type { DaemonStopReason } from "../activity/stop-reason.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { type DaemonHandlerContext, createDaemonHandlerRegistry, dispatchDaemonRequest } from "../handlers/handlers.ts"
 import { pasteQueued } from "../handlers/session/handlers-queue.ts"
-import { tellSkippedLater } from "../handlers/work/handlers-gates.ts"
+import { tellSkippedLater, watchWaitingAnswers } from "../handlers/work/handlers-gates.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { GraphicsImageIds } from "../infra/graphics-ids.ts"
 import { acquireHomeClaim } from "../infra/home-owner.ts"
@@ -266,7 +266,13 @@ async function startOwnedServer(
 
   const { modRuntime, sessionFallback } = wireDaemonWatchers({
     core,
-    options: { ...options, isViewed: (taskId) => rowStatus.viewers(taskId).length > 0 },
+    options: {
+      ...options,
+      isViewed: (taskId) => rowStatus.viewers(taskId).length > 0,
+      inUse: (taskId, tabId) =>
+        rowStatus.viewers(taskId).some((viewer) => !viewer.tabId || viewer.tabId === tabId) ||
+        promptQueue.list(taskId).some((item) => item.tabId === tabId),
+    },
     resources,
     stopSoon,
     getSelfLink: () => selfLink,
@@ -306,6 +312,7 @@ async function startOwnedServer(
     (taskId, tabId) => stores.openTurns.list().some((turn) => turn.taskId === taskId && turn.tabId === tabId),
   )
   tellSkippedLater(handlerContext(0))
+  resources.defer("waiting answers", watchWaitingAnswers(handlerContext(0)))
   resources.defer("prompt queue", () => promptQueue.close())
   rowStatus.followQueue(promptQueue)
   stores.participants.followedBy((ids) => promptQueue.dropFrom(ids))

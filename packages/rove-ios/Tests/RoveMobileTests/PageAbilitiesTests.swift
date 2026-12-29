@@ -44,6 +44,35 @@ final class PageAbilitiesTests: XCTestCase {
         XCTAssertNil(drawn)
     }
 
+    /// rove-web's player as `media.tsx` builds it, on the relay page's own policy: it plays and seeks without the page
+    /// ever holding the file.
+    func testARecordingPlaysWhileItLoads() async throws {
+        let feed = MediaFeed()
+        let page = recordingPage(feed)
+        func number(_ script: String) async -> Double { ((try? await page.evaluateJavaScript(script)) as? NSNumber)?.doubleValue ?? 0 }
+        try await until { await number("window.player?.currentTime ?? 0") > 0.3 }
+        let told = try await page.evaluateJavaScript("JSON.stringify({ media, refused, error: window.player?.error?.message, asked })")
+        let length = await number("player.duration")
+        XCTAssertEqual(length, 1800, accuracy: 1, "\(told)")
+        _ = try await page.evaluateJavaScript("player.currentTime = 1500")
+        try await until { await number("player.currentTime") > 1500.3 }
+        let at = await number("player.currentTime"), read = await number("read"), size = await number("file.length")
+        XCTAssertGreaterThan(at, 1500.3)
+        XCTAssertLessThan(read, size / 2)
+        print("KB read: \(Int(read / 1024)) of \(Int(size / 1024)); \((try? await page.evaluateJavaScript("asked.join(' ')")) ?? "")")
+    }
+
+    func testTheRangeOfARecording() throws {
+        XCTAssertTrue(try XCTUnwrap(MediaFeed.range("bytes=0-1")) == (0, 1))
+        XCTAssertEqual(MediaFeed.range("bytes=65536-*")?.0, 65536)
+        XCTAssertEqual(MediaFeed.range("bytes=5-")?.1, MediaFeed.range(nil)?.1)
+        XCTAssertNil(MediaFeed.range("bytes=-500"))
+    }
+
+    func testTheBundledRelayPageLetsAPlayerAskTheApp() throws {
+        XCTAssertTrue(try XCTUnwrap(RelayShell.html).contains("media-src rove-media: "))
+    }
+
     func testAPdfIsDrawnOverItsFrame() async throws {
         let page = pdfPage(PdfFrames())
         var drawn: PdfPageView? { page.subviews.compactMap { $0 as? PdfPageView }.first }
@@ -125,6 +154,16 @@ final class PageAbilitiesTests: XCTestCase {
         XCTAssertNil(PictureFile(data: Data(), mime: "image/png", called: "a.png"))
     }
 
+    func testASpacesAddressOpensOnTheComputerItNames() throws {
+        let here = try ShellLink.parse("https://relay.example.com/#code=here&token=a")
+        let there = try ShellLink.parse("https://relay.example.com/#code=there&token=b")
+        var used: ShellComputer?
+        let view = WebShellView(computer: here, computers: [here, there], onUse: { used = $0 }, reloadToken: 0, onFail: { _ in }, onSwitch: {})
+        let shell = WebShellView.Coordinator(view)
+        shell.openHeld(try XCTUnwrap(URL(string: "https://relay.example.com/?space=notes&on=\(try XCTUnwrap(there.linkId))")), from: WKWebView())
+        XCTAssertEqual(used, there)
+    }
+
     private func shellView(_ url: String) -> WebShellView {
         WebShellView(computer: ShellComputer(url: URL(string: url)!, name: nil), reloadToken: 0, onFail: { _ in }, onSwitch: {})
     }
@@ -152,6 +191,67 @@ final class PageAbilitiesTests: XCTestCase {
               document.querySelector("iframe").src = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }))
             </script>
             """)
+    }
+
+    private func recordingPage(_ feed: MediaFeed) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.allowsInlineMediaPlayback = true
+        config.setURLSchemeHandler(feed, forURLScheme: MediaFeed.scheme)
+        for script in [PageScript.frames, .relayPorts, .media] { config.userContentController.addUserScript(script.script(script == .frames ? .atDocumentStart : .atDocumentEnd)) }
+        config.userContentController.add(feed, name: "media")
+        let html = """
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data: blob:; frame-src 'self' https: blob:">
+            <body><div id="relay-splash"></div>
+            <script>
+              const rate = 8000, seconds = 1800
+              const file = new Uint8Array(44 + rate * seconds).fill(128)
+              const head = new DataView(file.buffer)
+              const put = (at, text) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)))
+              put(0, "RIFF"); head.setUint32(4, file.length - 8, true); put(8, "WAVEfmt "); head.setUint32(16, 16, true)
+              head.setUint16(20, 1, true); head.setUint16(22, 1, true); head.setUint32(24, rate, true); head.setUint32(28, rate, true)
+              head.setUint16(32, 1, true); head.setUint16(34, 8, true); put(36, "data"); head.setUint32(40, rate * seconds, true)
+              let read = 0, media = null
+              const asked = [], refused = []
+              addEventListener("securitypolicyviolation", (e) => refused.push(e.blockedURI))
+              globalThis.__roveRelay = { fetchStream: async (path, { headers, onHeaders, onChunk }) => {
+                const [from, to] = headers.range.slice(6).split("-").map(Number)
+                asked.push(from + "-" + to)
+                await new Promise((done) => setTimeout(done, 100))
+                const part = file.slice(from, to + 1)
+                read += part.length
+                onHeaders(206, { "Content-Type": "audio/wav", "Content-Range": `bytes ${from}-${from + part.length - 1}/${file.length}`, ETag: "1" })
+                onChunk(part)
+              } }
+              addEventListener("load", (e) => {
+                if (e.target !== document) return
+                const { port1, port2 } = new MessageChannel()
+                port1.onmessage = ({ data }) => {
+                  media = data.media
+                  const frame = document.createElement("iframe")
+                  frame.setAttribute("src", "/relay-media/frame")
+                  frame.onload = () => {
+                    const audio = frame.contentDocument.createElement("audio")
+                    audio.muted = true
+                    audio.preload = "metadata"
+                    audio.setAttribute("src", `/relay-media/${media}/${"g".repeat(32)}?v=1`)
+                    frame.contentDocument.body.append(audio)
+                    window.player = audio
+                    audio.play().catch((err) => refused.push(String(err)))
+                  }
+                  document.body.append(frame)
+                }
+                navigator.serviceWorker.controller.postMessage({ type: "rove.mediaPing" }, [port2])
+              })
+            </script>
+            """
+        let page = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: config)
+        let window = UIWindow(frame: page.frame)
+        self.window = window
+        window.addSubview(page)
+        window.isHidden = false
+        page.loadHTMLString(RelayShell.playing(html), baseURL: URL(string: "https://relay.example.com/"))
+        return page
     }
 
     private func portPage(_ ports: PortFrames) -> WKWebView {

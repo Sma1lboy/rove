@@ -1,3 +1,6 @@
+import { t } from "../i18n/index.ts"
+import type { RoutineFailure } from "./routines-data.ts"
+
 function embeddedJson(text: string): { prefix: string; value: unknown } | null {
   const start = text.indexOf("{")
   const end = text.lastIndexOf("}")
@@ -26,12 +29,31 @@ export function runErrorText(error: string): { summary: string; full: string } {
   }
 }
 
-export function responseText(text: string): string {
+const NO_REPORT = new Set(["stalled", "engine-dead", "turn-failed", "transient-failure", "interrupted", "session-end"])
+
+export function failureText(failure: Pick<RoutineFailure, "reason" | "cause">): string {
+  const { cause, reason } = failure
+  if (!cause || !NO_REPORT.has(cause)) return runErrorText(reason).summary
+  const said = t(`pages.routineNoReport.${cause}`)
+  const note = reason.startsWith(`${cause}: `) ? reason.slice(cause.length + 2) : ""
+  return cause === "stalled" || !note ? said : `${said} ${note}`
+}
+
+function prettyJson(text: string): string | null {
   const trimmed = text.trim()
-  if (!/^[[{]/.test(trimmed)) return text
+  if (!/^[[{]/.test(trimmed)) return null
   try {
     return JSON.stringify(JSON.parse(trimmed), null, 2)
   } catch {
-    return text
+    return null
   }
+}
+
+export const responseText = (text: string): string => prettyJson(text) ?? text
+
+export function writtenAsMarkdown(run: {
+  readonly status: string
+  readonly response?: { readonly text: string }
+}): boolean {
+  return run.status !== "ran" && run.status !== "script_failed" && prettyJson(run.response?.text ?? "") === null
 }

@@ -81,7 +81,7 @@ export function repoInitRunning(worktreePath: string): boolean {
 export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
 
 export function keepAlive(command: string): string {
-  const banner = "\\n  ⚠ Engine exited (code %s). Check Settings → Engines and fix the launch command.\\n\\n"
+  const banner = "\\n  ⚠ Engine exited (code %s). The lines above say why; this tab is now a shell.\\n\\n"
   const stopped = "\\n  Engine exited (code %s). It was stopped from outside; it did not fail on its own.\\n\\n"
   const note =
     "\\n\\033[2m  Engine ended. This tab is a shell in the same folder now; run the engine again to continue.\\033[0m\\n\\n"

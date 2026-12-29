@@ -19,7 +19,7 @@ Cards draw in the web, desktop, and phone chat, and start drawing while the bot 
 
 ## Send a draft
 
-**Send via … to …** appears on a draft only when the connector the bot named is connected and [switched on for that bot](BOTS-PANEL.md#per-bot-connector-switches). For Lark and WeChat, the chat app must also be connected to that bot.
+**Send via … to …** appears on a draft only when the connector the bot named is connected and [switched on for that bot](BOTS-CONNECTORS.md). For Lark and WeChat, the chat app must also be connected to that bot.
 
 Pressing **Send via … to …** posts a message in the chat asking the bot to send that version. Nothing goes out before you press it, and the bot reports in the chat whether it went out.
 
@@ -53,4 +53,4 @@ The block names are `rove-chart`, `rove-steps`, `rove-draft`, `rove-location`, `
 ## See also
 
 - [Bots](BOTS.md)
-- [Web sidebar, faces, and Bot panel](BOTS-PANEL.md): question cards and connector switches
+- [The Bot panel](BOTS-PANEL.md): question cards and connector switches

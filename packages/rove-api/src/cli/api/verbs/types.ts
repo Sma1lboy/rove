@@ -220,6 +220,7 @@ export interface ApiRuntime {
       readonly replaceExited?: boolean
       readonly awaitEngine?: boolean
       readonly confirmResume?: boolean
+      readonly requireResume?: boolean
       readonly awaitInput?: boolean
       readonly heldBefore?: boolean
       readonly reopening?: true

@@ -126,6 +126,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     selectTask,
     openAutomations: () => pages.openPage("automations"),
     focusWorkspace: () => focus.setFocused("workspace"),
+    notifyInfo,
     notifyError,
   })
 
@@ -282,8 +283,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
         focus.setFocused("workspace")
       }),
     },
-    createPR: () => void editor.onCreatePR(),
-    createPRFor: editor.onCreatePRFor,
     fixChecksFor: editor.onFixChecks,
     syncBaseFor: (id) => void taskActions.syncBase(id),
     enterMoveMode: () => {

@@ -1,14 +1,15 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { type StartFailure, startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { UploadFailure } from "../transcript/uploads/errors.ts"
 import { backToComposer } from "../transcript/uploads/refs.ts"
-import { type NewSessionStart, newSession, toast } from "../ui.ts"
+import { type NewSessionStart, dismissTaskToasts, newSession, toast } from "../ui.ts"
+import { holdOpening, holdWords } from "../unsent/opening.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
-import { forgetWords, openedWith, sessionStarting } from "./opening-session.ts"
+import { failureShownHere, forgetWords, openedWith, sessionStarting } from "./opening-session.ts"
 
 type Args = Record<string, unknown>
 
@@ -99,8 +100,10 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
   const setError = useCallback((message: string | null) => {
     setRetry(null)
     setFailure(undefined)
+    failureShownHere(null)
     show(message)
   }, [])
+  useEffect(() => () => failureShownHere(null), [])
   const run = async (start: (at?: Date) => Promise<void>, at?: Date) => {
     if (pending.current || writes.uncertain()) return
     pending.current = true
@@ -110,7 +113,13 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
       await start(at)
     } catch (err) {
       show(startError(err))
-      setFailure(startFailureOf(err))
+      const failed = startFailureOf(err)
+      setFailure(failed)
+      const id = failed && err instanceof BridgeRequestError ? err.detail?.taskId : undefined
+      if (typeof id === "string") {
+        failureShownHere(id)
+        dismissTaskToasts(id, undefined, true)
+      }
       if (!writes.uncertain()) setRetry(at ? { at } : {})
     } finally {
       pending.current = false
@@ -140,8 +149,18 @@ export function useLeaveOnOpen(
   const withFiles = useRef("")
   const keptAttachments = useRef<string | null>(null)
   const opened = useRef<string | null>(null)
+  const held = useRef(() => {})
+  const hold = (repo: string | undefined, sent: string): void => {
+    if (!seed.retryOf) held.current = holdWords(repo, sent)
+  }
   const open = (id: string, prompt: string, sent = prompt) => {
-    const release = model.markOpening(id)
+    held.current()
+    const unmark = model.markOpening(id)
+    const arrived = holdOpening(id, sent)
+    const release = () => {
+      arrived()
+      unmark()
+    }
     if (!seed.retryOf) {
       typed.current = prompt
       withFiles.current = sent
@@ -183,7 +202,9 @@ export function useLeaveOnOpen(
           } catch {}
         }
         if (!(err instanceof UploadFailure)) toast(startError(err), "error")
+      } finally {
+        held.current()
       }
     }
-  return { open, guard, left: () => typed.current !== null }
+  return { open, hold, guard, left: () => typed.current !== null }
 }

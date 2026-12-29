@@ -97,6 +97,12 @@ export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
   const atRight = box.left + box.width / 2 > window.innerWidth / 2
   menu.set({ x: box.left, y: box.bottom + 2, ...(atRight ? { right: box.right } : {}), items, target, fromKeyboard })
 }
+
+export function menuUnder(button: Element, items: readonly MenuItem[]): void {
+  const { left, bottom } = button.getBoundingClientRect()
+  menu.set({ x: left, y: bottom + 2, items, target: button, fromKeyboard: true })
+}
+
 export const dialog = watchOverlayStore(createStore<ReactNode | null>(null))
 
 let dialogOrigin: HTMLElement | null = null
@@ -199,6 +205,7 @@ export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (r
 )
 export const sessionsTab = createStore<"active" | "archived">("active")
 export const sessionsSearch = createStore(false)
+export const sessionsQuery = createStore("")
 export const activeStream = createStore<string | null>(null)
 export interface HandoffSource {
   readonly taskId: string

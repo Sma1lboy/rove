@@ -117,3 +117,25 @@ describe("a bare add", () => {
     expect(client.requestNames).toEqual([])
   })
 })
+
+it("a session whose engine never started keeps the message it was started with", async () => {
+  const task = taskFixture({ id: "t1", worktreePath: "/wt/t1" })
+  const client = new FakeClient({
+    "task.create": () => ({ taskId: "t1", task }),
+    "task.get": () => ({ task }),
+    "task.setPrompt": () => ({}),
+  })
+  const failed = new ApiError("Claude is not signed in", "SESSION_FAILED", { taskId: "t1" })
+  const start = invokeVerb("add", ["--repo", "/repo/x", "--prompt", "Fix the redirect."], {
+    client,
+    runtime: stubRuntime({
+      deliverPrompt: async () => {
+        throw failed
+      },
+    }),
+  })
+  await expect(start).rejects.toBe(failed)
+  expect(client.requests.filter((r) => r.name === "task.setPrompt").map((r) => r.payload)).toEqual([
+    { taskId: "t1", prompt: "Fix the redirect." },
+  ])
+})

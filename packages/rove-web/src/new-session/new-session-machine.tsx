@@ -19,6 +19,7 @@ import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
 import { BusyDots } from "../ui/status/status-dots.tsx"
 import { showLaunch } from "./launches.tsx"
 import { TightLabel } from "./new-session-engines.tsx"
+import { branchLabel } from "./new-session-icons.tsx"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
 import type { ProbeResult } from "./new-session-probes.ts"
 import {
@@ -396,7 +397,7 @@ export function RemoteBranchChip(props: { value: string; onPick: (ref: string) =
       field="branch"
       yields="high"
       title={t("newSession.branch")}
-      label={props.value || t("newSession.branch")}
+      label={branchLabel(props.value || t("newSession.branch"))}
     >
       {(close) => (
         <SearchList

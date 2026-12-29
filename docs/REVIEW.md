@@ -16,35 +16,38 @@ rove api worktree-diff --task-id "$ROVE_TASK_ID"
 
 ## Read the diff
 
+In the web client:
+
 | Control | What it does |
 |---|---|
-| Scope menu | All, uncommitted, or committed changes; or compare against another branch, tag, or commit |
-| `[ ws ]` | Hide whitespace-only changes |
-| **Viewed** | Mark a file as read (`[x] viewed` when checked). The mark clears if the file changes again, and the web client then shows **Changed again** on it |
-| `Fold all` / `Unfold all` | Collapse or expand every file |
-| **Next file** / **Next comment** | Jump ahead. In the web client the next file is the one after the file you are reading, whose name stays at the top |
-| Search field | Find text in every file, folded ones too. `/` puts the cursor in it; `enter` and `shift+enter` step through matches and open the file each one is in (web) |
+| The panel's title | Pick what to see: all, uncommitted or committed changes, or one turn. **Compare against** takes another branch, tag or commit |
+| **4 files** | List the changed files with their added and removed lines. Pick one to go to it |
+| Magnifier, or `/` | Find text in every file, folded ones too. `enter` and `shift+enter` step through matches and open the file each one is in; `esc` closes it |
+| **⋯** | Ignore lines where only spacing changed, fold or unfold every file, go to the next note |
+| A file's name | Fold or unfold it. It stays at the top while you read that file |
+| **Viewed** | Mark a file as read and fold it. The mark clears if the file changes again, and the file then says **Changed again** |
+| **12 unchanged lines** | Show them, 50 at a time |
 
-In the web client, code is colored by its language, and when a line was edited rather than added or removed, the words that changed are marked. A line longer than 2,000 characters is cut short; click the note at its end to show the rest.
+Code is colored by its language, and when a line was edited rather than added or removed, the words that changed are marked. A line longer than 2,000 characters is cut short; click the note at its end to show the rest.
 
-In the web client the scope starts on uncommitted changes. When there are none and the branch has commits, it shows the whole branch instead. A scope you pick yourself stays.
+The panel starts on uncommitted changes. When there are none and the branch has commits, it shows the whole branch instead. A scope you pick yourself stays.
 
 ## Spot edits that overlap
 
-**Files in common** (shown as **Other sessions** while checking) lists sessions of the same repository that touched the same files, scanning four sessions at a time and showing up to twelve file matches per page. Click one to open that session's file. It shows overlap only and cannot tell whether a merge will conflict.
+When another session of the same repository changed a file too, that file's title says **1 other session is changing this**. Click it to see which session and whether its change is committed, and to open the file there. Rove looks at the first eight sessions in your list that have changes. It cannot tell whether a merge will conflict.
 
 ## Leave notes for the agent
 
 Click a line, or Shift-click to select a range.
 
-- `c` adds a note. Notes queue up on the diff.
+- `c` or **Note** adds a note. In the web client `enter` saves it and `shift+enter` starts a new line, as in the chat. Notes queue up on the diff.
 - `s` sends every queued note to the agent in one message.
 - **Ask in chat** puts the file and line range into the prompt, unsent.
 
 In the web client:
 
 - A half-written note stays when you reload, switch sessions or fold the file, and follows its line when the session edits above it. **Unfinished** ones are listed under the diff. **Cancel** offers **Restore**. They last as long as the browser tab, or until you delete the session.
-- Sent notes stay in the list under the diff. **Lines changed** means the lines you commented on are different in the worktree now; **Not changed yet** means they are still there. When Rove cannot tell, it says only **Delivered**.
+- Sent notes stay in the list under the diff. **Lines changed** means the lines under the note are different in the worktree now; **Not changed yet** means they are still there. When Rove cannot tell, it says only **Delivered**.
 - A session keeps 200 notes. A new one then replaces the oldest sent note.
 
 On a desktop, clicking a finished session in the web Inbox goes straight to its changes when it has work that is not merged and is not waiting for an answer. On a phone, tapping it opens the session, so you see the reply first; **Open for review** in the row's menu goes to the changes.

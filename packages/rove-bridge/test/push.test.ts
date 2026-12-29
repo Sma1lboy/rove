@@ -179,6 +179,18 @@ describe("PushHub", () => {
     expect(sent.map((s) => s.message.kind)).toEqual(["needs_input", "done"])
   })
 
+  test("an answer still waiting to reach the agent is not pushed as a new question", async () => {
+    const { h, sent, push } = hub()
+    h.subscribe(sub(FCM), "phone")
+    const ask = { taskId: "a", tabId: null, state: "decision_needed", episodeKey: "g-1", gateId: "g-1", at: 5 }
+    const gates = [{ id: "g-1", taskId: "a", question: "Ship it?" }]
+    await push({ a: "running" })
+    await push({ a: "running" }, { attention: [ask], gates })
+    await push({ a: "running" })
+    await push({ a: "running" }, { attention: [{ ...ask, owed: true }], gates })
+    expect(sent.map((s) => s.message.kind)).toEqual(["needs_input"])
+  })
+
   test("a missing report that lands just after the turn ended replaces that turn's finished", async () => {
     const { h, sent, push } = hub({ holdMs: 20 })
     h.subscribe(sub(FCM), "phone")

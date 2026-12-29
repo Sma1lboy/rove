@@ -17,7 +17,7 @@
     "group-head": "Pressing the label calls `onToggle` and a chevron shows only while `collapsed`; `add` puts a plus button at the trailing end.",
     "status-row": "Changing the `flash` number replays a fading highlight on the row, so press the first row; `dim` mutes the title of a finished session.",
     "bar-center": "`center` replaces `title` with your own node, centred between the side buttons and cut to the room they leave.",
-    "busy-action": "`busy` adds moving dots after the label but does not block presses, so pass `disabled` with it.",
+    "busy-action": "`busy` adds moving dots after the label but does not block presses, so pass `disabled` with it; a busy button keeps its full colour. When the label changes with the state, give the action an `id` so the button stays and only the words change.",
     "nav-row": "`PhoneNavRow` takes an icon and a label and always ends in a chevron; `note` sits just before it, here an unread count.",
     "fold-row": "`PhoneFoldRow` sits under a parent row and only reports `onToggle`; you render the child rows, and `a11y` is what a screen reader hears."
   },
@@ -50,7 +50,7 @@
       "group-head": "点标签会调用 `onToggle`，箭头只在 `collapsed` 时出现；`add` 在末端加一个加号按钮。",
       "status-row": "`flash` 的数字一变，行上就重放一次渐隐高亮，点第一行可以看到；`dim` 把已结束会话的标题调淡。",
       "bar-center": "`center` 用你自己的节点代替 `title`，在两侧按钮之间居中，并按剩余宽度截断。",
-      "busy-action": "`busy` 在标签后加上跳动的点，但不会拦住点击，所以要同时传 `disabled`。",
+      "busy-action": "`busy` 在标签后加上跳动的点，但不会拦住点击，所以要同时传 `disabled`；执行中的按钮不会变淡。标签会随状态变时给动作一个 `id`，按钮留在原处，只换文字。",
       "nav-row": "`PhoneNavRow` 接受图标和标签，末尾总有一个箭头；`note` 排在箭头前面，这里放的是未读数。",
       "fold-row": "`PhoneFoldRow` 放在父行下面，只负责回调 `onToggle`，子行由你自己渲染；`a11y` 是读屏软件读出的文字。"
     }

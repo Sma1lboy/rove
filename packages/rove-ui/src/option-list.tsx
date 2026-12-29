@@ -1,6 +1,6 @@
 import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
 import { Listbox, ListboxItem, ListboxSeparator, createListboxController } from "@ui-sdk/react/listbox"
-import { Fragment, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
 import { rowsIn } from "./motion"
@@ -108,6 +108,9 @@ export interface PickRow {
   readonly checked?: boolean
 }
 
+const touchStillClicks = (e: PointerEvent) => {
+  if (e.pointerType === "touch") e.stopPropagation()
+}
 const itemValue = (key: string) => `k${key}`
 const withMods = (e: Event) =>
   e instanceof MouseEvent || e instanceof KeyboardEvent ? e.shiftKey || e.metaKey || e.ctrlKey : false
@@ -130,6 +133,8 @@ export function SearchList(props: {
   footer?: ReactNode
 }) {
   const listed = [...(props.extra ? [props.extra] : []), ...props.rows, ...(props.more ?? [])]
+  const phone = usePhoneWide()
+  const oneFill = phone && listed.some((item) => item.checked)
   const row = (item: PickRow) => (
     <CommandItem
       key={item.key}
@@ -137,7 +142,9 @@ export function SearchList(props: {
       label={item.text}
       title={item.title}
       aria-current={item.checked === true}
-      className={(s) => `${rowClass({ cursor: s.highlighted, on: item.checked })} ${ITEM}`}
+      className={(s) =>
+        `${rowClass({ cursor: s.highlighted && (!oneFill || item.checked === true), on: item.checked })} ${ITEM}`
+      }
       onSelect={(e) => props.onPick(item.key, withMods(e))}
     >
       {item.detail ? (
@@ -178,7 +185,7 @@ export function SearchList(props: {
         placeholder={props.placeholder}
         aria-label={props.placeholder}
       />
-      <CommandList className="flex min-h-0 flex-col">
+      <CommandList className="flex min-h-0 flex-col" onPointerDownCapture={touchStillClicks}>
         <div className={ROWS}>
           {listed.length === 0 && (
             <p className="m-0 px-3 py-5 text-center text-meta text-muted-foreground">{props.empty}</p>
@@ -343,6 +350,7 @@ export function OptionList(props: {
           if (flipped.length === 1) props.onPick(flipped[0].id)
         }}
         className="flex min-h-0 flex-col outline-none"
+        onPointerDownCapture={touchStillClicks}
       >
         <div className={ROWS}>{props.options.map((o, i) => !o.pinned && item(o, i))}</div>
         {pinned.length > 0 && <ListboxSeparator className={RULE} />}

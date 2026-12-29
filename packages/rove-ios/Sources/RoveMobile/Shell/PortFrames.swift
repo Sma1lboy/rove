@@ -203,23 +203,8 @@ final class PortFrame: NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKUID
     }
 
     func answer(_ job: Int, _ say: [String: Any]) {
-        guard let task = jobs[job], let url = task.request.url else { return }
-        if let status = say["status"] as? Int {
-            // The length is the bridge's before its shim went in, and the tunnel has already unpacked the body.
-            let dropped: Set = ["content-length", "content-encoding", "transfer-encoding"]
-            let headers = (say["headers"] as? [String: String] ?? [:]).filter { !dropped.contains($0.key) }
-            guard let head = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else { return }
-            task.didReceive(head)
-        } else if let chunk = say["chunk"] as? String, let data = Data(base64Encoded: chunk) {
-            task.didReceive(data)
-        } else {
-            jobs[job] = nil
-            if let error = say["error"] as? String {
-                task.didFailWithError(NSError(domain: "run.rove.port", code: 1, userInfo: [NSLocalizedDescriptionKey: error]))
-            } else {
-                task.didFinish()
-            }
-        }
+        // The length is the bridge's before its shim went in, and the tunnel has already unpacked the body.
+        if jobs[job]?.hear(say, without: ["content-length", "content-encoding", "transfer-encoding"]) == true { jobs[job] = nil }
     }
 
     private static func body(of request: URLRequest) -> Data? {

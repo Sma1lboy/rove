@@ -129,10 +129,10 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
   if (parallel && branch) throw new BridgeError("BAD_ARGS", "branch cannot be shared by parallel tasks")
   if (agentsGiven && engineGiven) throw new BridgeError("BAD_ARGS", "engine conflicts with agents")
   const plan = agentsGiven ? parseAgents(args) : undefined
-  if (plan && !machine) await checkAgentEngines(plan, ctx)
+  if (plan && !machine) checkAgentEngines(plan)
   const agentModels = agentPins(args, "agentModels", plan)
   const agentEfforts = agentPins(args, "agentEfforts", plan)
-  const engine = !engineGiven ? undefined : there ? text(args, "engine", 64) : await engineId(args, "engine", ctx)
+  const engine = !engineGiven ? undefined : there ? text(args, "engine", 64) : engineId(args, "engine")
   const carried = await commandFromTask(args, ctx, { engine, machine, parallel })
   return {
     args,

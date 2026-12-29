@@ -43,7 +43,7 @@ export function KeysSection({ model }: { model: AppModel }) {
             editor,
             PREFIX_KEY_ID,
             prefixChanged ? defaultPrefix.join(" / ") : null,
-            ts("keybindings.prefixHint", { prefix, timeout: keys.prefix.timeoutMs }),
+            t("keys.prefixHint", { prefix, seconds: keys.prefix.timeoutMs / 1000 }),
           )}
         >
           <BindingCaps

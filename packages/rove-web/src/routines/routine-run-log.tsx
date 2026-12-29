@@ -6,7 +6,15 @@ import { t, useLocale } from "../i18n/index.ts"
 import { fill, useCopy } from "../mods/pages-kit.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { KICKER } from "../ui/controls/text.ts"
-import { RT_GROW, RT_RUN, RT_RUN_COUNT, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "../ui/pages/routines.ts"
+import {
+  RT_GROW,
+  RT_RUN,
+  RT_RUN_COUNT,
+  RT_RUN_ERROR,
+  RT_RUN_LINE,
+  RT_RUN_OPEN,
+  RT_RUN_UNDER,
+} from "../ui/pages/routines.ts"
 import { LookDots } from "../ui/status/status-dots.tsx"
 import {
   OUTCOMES,
@@ -17,7 +25,7 @@ import {
   groupRuns,
   runDurationMs,
 } from "./routine-run-log.ts"
-import { runErrorText } from "./routine-run-text.ts"
+import { failureText, runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
 
 const SHOWN = 30
@@ -26,6 +34,7 @@ export function useRunStatusText(): (run: AutomationRun) => string {
   useLocale()
   const { auto } = useCopy()
   return (run) => {
+    if (run.deliveryMissing) return t("runLog.outcome.failed").toLocaleLowerCase()
     if (run.status === "skipped_blocked") {
       const reason = run.blocked?.reason
       return reason
@@ -93,8 +102,10 @@ export function RunLog(props: {
               const run = runs[0] as AutomationRun
               const oldest = runs.at(-1) as AutomationRun
               const state = routineRunResponseState(run, props.now)
-              const note =
-                state === "awaiting"
+              const why = run.deliveryMissing
+              const note = why
+                ? ""
+                : state === "awaiting"
                   ? `, ${auto.responseAwaiting}`
                   : state === "missing"
                     ? `, ${auto.responseMissing}`
@@ -103,7 +114,7 @@ export function RunLog(props: {
               const numbers = runs.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`
               const line = (
                 <>
-                  <LookDots look={routineLook(run.status, true)} />
+                  <LookDots look={routineLook(run.status, true, run.deliveryStatus === "missing")} />
                   <span className={RT_GROW} title={run.event}>
                     {`${statusText(run)}${run.tabId ? `, ${run.tabId}` : ""}${run.event ? ` · ${run.event}` : ""}${note}`}
                     {runs.length > 1 && <span className={RT_RUN_COUNT}>{`×${runs.length}`}</span>}
@@ -130,7 +141,12 @@ export function RunLog(props: {
                   ) : (
                     <span className={RT_RUN_LINE}>{line}</span>
                   )}
-                  {run.engine && <div className="pl-5 text-muted-foreground wrap-anywhere">{runEngineLabel(run)}</div>}
+                  {run.engine && <div className={RT_RUN_UNDER}>{runEngineLabel(run)}</div>}
+                  {why && (
+                    <div className={RT_RUN_UNDER} data-run-why>
+                      {failureText(why)}
+                    </div>
+                  )}
                   {error && (
                     <details className={RT_RUN_ERROR}>
                       <summary>{error.summary}</summary>

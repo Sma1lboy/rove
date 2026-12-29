@@ -42,10 +42,11 @@ describe("the phone's More list", () => {
 })
 
 describe("the More tab's routine count", () => {
-  test("counts a routine whose last run failed, not one that finished or never ran", () => {
-    const reply = { lastRunStatus: { broke: "dispatch_failed", fine: "dispatched" } } as const
-    expect(["broke", "fine", "new"].filter((id) => routineNeedsYou(reply, id))).toEqual(["broke"])
-    expect(routineNeedsYou(null, "broke")).toBe(false)
+  test("counts a routine whose last run failed, not one that finished, never ran, or was paused by the person", () => {
+    const reply = { lastRunStatus: { broke: "dispatch_failed", fine: "dispatched", off: "dispatch_failed" } } as const
+    const rows = ["broke", "fine", "new", "off"].map((id) => ({ id, enabled: id !== "off" }))
+    expect(rows.filter((row) => routineNeedsYou(reply, row)).map((row) => row.id)).toEqual(["broke"])
+    expect(routineNeedsYou(null, { id: "broke", enabled: true })).toBe(false)
   })
 })
 
@@ -53,7 +54,7 @@ describe("a phone routine row's status dots", () => {
   test.each<[string, Parameters<typeof routineLook>[0], boolean, ReturnType<typeof routineLook>]>([
     ["a run that worked", "ran", true, "done"],
     ["a failed command", "script_failed", true, "error"],
-    ["a failure on a paused routine", "dispatch_failed", false, "error"],
+    ["a failure on a routine the person paused", "dispatch_failed", false, "idle"],
     ["an engine that is not there", "skipped_unavailable", true, "waiting"],
     ["a tick that was refused", "skipped_blocked", true, "idle"],
     ["a paused routine whose last run worked", "ran", false, "idle"],

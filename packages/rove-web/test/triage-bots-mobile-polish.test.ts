@@ -38,7 +38,7 @@ const { narrowViewsFor } = await import("../src/rail/rail-chrome.tsx")
 const { hasNoRepo } = await import("../src/review/code-home.ts")
 const { freezeRowOrder } = await import("../src/rail/rail-slide.ts")
 const { allCommands } = await import("../src/shell/commands.ts")
-const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette-view.tsx")
+const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette/rank.ts")
 const { closeDialogWithoutRestore, dialog } = await import("../src/ui.ts")
 const { SETTINGS_DIALOG, SETTINGS_OVERLAY } = await import("../src/ui/pages/settings.ts")
 
@@ -106,6 +106,15 @@ describe("Spotlight ranking, recent sessions, and web shortcut", () => {
     expect(tasks[0]?.id).toBe("t1")
     expect(bestScore).toBeGreaterThan(paletteMatchScore("rate", "Quick-fork into a new tab"))
     expect(bestScore).toBeGreaterThan(paletteMatchScore("rate", "Open GitHub issues"))
+  })
+
+  test("sessions with one name are listed by when they last changed, archived ones after", () => {
+    const at = (id: string, day: number, over = {}) =>
+      task(id, "Fix the login page", { updatedAt: `2026-12-${day}T09:00:00Z`, ...over })
+    const all = [at("old", 10), at("shelved", 27, { archived: true }), at("new", 26), at("middle", 20)]
+    const ids = (visits: { taskId: string }[]) => rankPaletteTasks("login", all, visits).tasks.map((row) => row.id)
+    expect(ids([])).toEqual(["new", "middle", "old", "shelved"])
+    expect(ids([{ taskId: "old" }])).toEqual(["new", "middle", "old", "shelved"])
   })
 
   test("empty query surfaces recent active sessions ordered by visits and skips archived or routine tasks", () => {

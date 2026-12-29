@@ -381,11 +381,14 @@ export async function readOutputFromDaemon(
     return scopePromise
   }
   const alias = task.ptyAlias
-  const canonical = canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])
-  const rewound = canonical?.kind === "engine" && leftSessions(canonical).length > 0
+  const tabs = readTabsSnapshot(task.id)?.tabs ?? []
+  const canonical = canonicalEngineTab(tabs)
+  const useTabHistory =
+    canonical?.kind === "engine" &&
+    (leftSessions(canonical).length > 0 || (canonical.vendor !== undefined && canonical.vendor !== task.vendor))
   const sharesWorkspace =
     alias !== undefined ||
-    rewound ||
+    useTabHistory ||
     session !== undefined ||
     (!tab &&
       (Boolean(task.sharesWorkspaceOf) ||
@@ -406,13 +409,11 @@ export async function readOutputFromDaemon(
         session,
       )
     : null
-  const chainParts = earlier
-    ? Promise.resolve(null)
-    : botChainParts(task, tab, readTabsSnapshot(task.id)?.tabs ?? []).catch(() => null)
+  const chainParts = earlier ? Promise.resolve(null) : botChainParts(task, tab, tabs).catch(() => null)
   const deps: ReadOutputDeps = {
     history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
-    tabHistory: (tabId) => earlier ?? snapshotTabHistory(daemon, task, tabId),
-    ownHistory: () => earlier ?? snapshotTabHistory(daemon, task, alias?.tabId),
+    tabHistory: (tabId) => earlier ?? snapshotTabHistory(daemon, task, tabId, tabs),
+    ownHistory: () => earlier ?? snapshotTabHistory(daemon, task, alias?.tabId, tabs),
     chain: () => chainParts,
     peekTerminal: async (tabId, sinceOffset) => {
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId
@@ -459,7 +460,7 @@ export async function readOutputFromDaemon(
   const startedOver =
     !session &&
     readsStartedOver(task, opts.cursor, opts.source) &&
-    (await hadEarlierConversation(task, tab, readTabsSnapshot(task.id)?.tabs ?? [], opening.history, opening.envelope))
+    (await hadEarlierConversation(task, tab, tabs, opening.history, opening.envelope))
   return {
     vendor: vendor ?? null,
     ...(running ? { running: await running } : {}),

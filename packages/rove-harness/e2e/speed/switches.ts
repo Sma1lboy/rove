@@ -148,12 +148,12 @@ async function desktop(origin: string): Promise<void> {
     await measure(page, "desktop: command search (cmd+k)", () => ({
       before: escape(page),
       act: () => keys(page, "Control+a", "/"),
-      seen: { sel: 'dialog[open][aria-label="Search commands"] input' },
+      seen: { sel: 'dialog[open][aria-label="Search"] input' },
     }))
     await measure(page, "desktop: close command search", () => ({
       before: async () => {
         await keys(page, "Control+a", "/")
-        await page.locator('dialog[open][aria-label="Search commands"] input').waitFor()
+        await page.locator('dialog[open][aria-label="Search"] input').waitFor()
       },
       act: () => page.keyboard.press("Escape"),
       seen: { sel: ".overlay:not(.is-leaving)", gone: true },

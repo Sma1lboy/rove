@@ -1,4 +1,6 @@
 import { nextPlaceholderIndex } from "@sma1lboy/rove-core/lib/pure/attachment-placeholders.ts"
+import { isCommitAsk } from "@sma1lboy/rove-core/lib/pure/pr/commit-ask.ts"
+import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { draftKey, getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
 import { ATTACH, boxAt, restoreInto } from "./boxes.ts"
@@ -12,7 +14,7 @@ const STORED =
 
 export const isStored = (path: string): boolean => STORED.test(path)
 
-const storedFile = (path: string, kind?: string): StoredFile => ({
+export const storedFile = (path: string, kind?: string): StoredFile => ({
   path,
   name: (path.split(/[\\/]/).pop() ?? path).replace(/^attach-\d{8}-[^-.]+-/, ""),
   kind: kind ?? (/\.(?:png|jpe?g|gif|webp)$/i.test(path) ? "image" : /\.pdf$/i.test(path) ? "pdf" : "file"),
@@ -76,9 +78,11 @@ export function splitRefs(said: Said): { readonly text: string; readonly files: 
   return { text: files.length > 0 ? (inText ? kept.join("\n") : said.text).trim() : said.text, files }
 }
 
+export const shortAsk = (text: string): string => (isCommitAsk(text) ? t("files.commitAsked") : text)
+
 export function quoteOf(said: Said): string {
   const { text, files } = splitRefs(said)
-  return text || files.map((file) => file.name).join(", ")
+  return shortAsk(text) || files.map((file) => file.name).join(", ")
 }
 
 export function withRefs(prompt: string, attachments: readonly Attachment[]): string {

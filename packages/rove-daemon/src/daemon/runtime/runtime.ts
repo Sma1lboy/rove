@@ -78,6 +78,11 @@ export interface DaemonRuntimeAdapter {
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
   settleReminders?(socketPath: string): Promise<void>
   wakeBot?(taskId: string, tabId: string): Promise<boolean>
+  reopenTab?(
+    socketPath: string,
+    taskId: string,
+    tabId: string,
+  ): Promise<"reopened" | "alive" | "closed" | "archived" | "failed">
   deliverToBot?(
     socketPath: string,
     bot: { readonly id: string; readonly createdAt: string },
@@ -118,12 +123,14 @@ export interface DaemonRuntimeAdapter {
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
   canResumeEngine?(vendor: VendorId | undefined): boolean
   commandsRunning?(task: DaemonTask, tabs: readonly EngineTabRef[]): Promise<boolean | "unknown">
+  timersWaiting?(vendor: VendorId, sessionId: string, since: number): Promise<boolean>
   readTurnFailure?(
     vendor: VendorId | undefined,
     session: { readonly id?: string; readonly transcriptPath?: string },
   ): Promise<import("../contracts/contracts.ts").EngineActivityDetail | null> | undefined
   signInCommand?(vendor: VendorId | undefined, note: string): string | null
   screenAsks?(vendor: VendorId, key: string, homeDir?: string, announced?: boolean): Promise<boolean | null>
+  lostByStopping?(task: DaemonTask, tab: EngineTabRef, key: string, homeDir?: string): Promise<string | null>
   sessionProtocol(vendor: VendorId | undefined): VendorId
   resolveProtocolUpgrade?(
     task: Pick<DaemonTask, "vendor" | "command">,
@@ -222,12 +229,13 @@ export interface DaemonRuntimeAdapter {
       readonly scope?: PtyScope
       readonly once?: string
       readonly guarded?: boolean
+      readonly hold?: () => "busy" | "awaiting-permission" | null
     },
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
     | { readonly outcome: "no-session" | "busy" | "draft" }
-    | { readonly outcome: "awaiting-permission"; readonly error?: string }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string; readonly needs?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   takesParticipants?(vendor: VendorId | undefined): boolean

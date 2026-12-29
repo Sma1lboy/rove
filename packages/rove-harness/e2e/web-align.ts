@@ -131,10 +131,9 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if (sent.includes("@Yuzu")) throw new Error("the pick stayed raw text instead of a badge")
       }
       if (scene.name === "bot-new-routine") {
-        const composer = page.getByRole("dialog", { name: "New routine" })
-        await composer.getByText("Alfred", { exact: true }).waitFor({ timeout: STEP_MS })
+        const composer = page.getByRole("dialog", { name: "New routine for Alfred" })
+        await composer.getByText("What it should do", { exact: true }).waitFor({ timeout: STEP_MS })
         await composer.getByRole("button", { name: "Cancel" }).click({ trial: true, timeout: STEP_MS })
-        if ((await composer.locator("input").nth(1).inputValue({ timeout: STEP_MS })) !== "tab-1") throw new Error("Expected Alfred's engine tab")
       }
       if (scene.name === "routine-edit") {
         const editor = page.getByRole("dialog", { name: "Edit routine" })

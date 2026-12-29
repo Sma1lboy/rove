@@ -38,7 +38,7 @@ export const ROW =
 export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean; readonly on?: boolean }): string =>
   `${ROW} transition-colors duration-120 motion-reduce:transition-none w-narrow:active:bg-accent disabled:cursor-default disabled:opacity-50 ${
     o.dim ? "text-subtle-foreground" : "text-foreground"
-  } ${o.on ? "bg-selected" : o.cursor ? "bg-accent" : ""}`
+  } ${o.on ? (o.cursor ? "bg-selected" : "w-narrow:bg-selected") : o.cursor ? "bg-accent" : ""}`
 export const DIM = "ml-auto pl-3 font-normal"
 export const CHECK_AFTER = "flex-none text-title leading-none text-primary"
 export const CHECK = `ml-auto pl-3 ${CHECK_AFTER}`

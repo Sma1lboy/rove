@@ -26,6 +26,7 @@ export interface StatusSession {
   readonly key: string
   readonly alive: boolean
   readonly restored?: boolean
+  readonly evicted?: boolean
   readonly generation?: string
 }
 
@@ -55,7 +56,7 @@ const tabKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
 function restoredOf(list: readonly StatusSession[]): RestoredSession[] {
   return list.flatMap((s) => {
     const match = /^(.+?)::(.+)$/.exec(s.key)
-    return s.restored && !s.alive && s.generation && match?.[1] && match[2]
+    return s.restored && !s.evicted && !s.alive && s.generation && match?.[1] && match[2]
       ? [{ taskId: match[1], tabId: match[2], generation: s.generation }]
       : []
   })

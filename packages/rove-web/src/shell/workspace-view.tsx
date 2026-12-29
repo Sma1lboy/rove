@@ -1,4 +1,3 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot, isConversation } from "../bots/bots.ts"
@@ -16,17 +15,9 @@ import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
-import {
-  type NarrowView,
-  chatAtMenu,
-  followNarrowView,
-  forgetTrail,
-  narrowView,
-  openNarrowView,
-} from "../panels/panel-layout.ts"
+import { type NarrowView, chatAtMenu, forgetTrail, narrowView } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
-import { opensInChat } from "../panels/phone-chat-first.ts"
 import { followPhonePlace } from "../panels/phone-place.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
@@ -36,7 +27,6 @@ import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { hasNoRepo } from "../review/code-home.ts"
 import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
-import { openTab } from "../sessions/task-dialogs.tsx"
 import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
 import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { PinnedDock } from "../spaces/pinned/pinned-dock.tsx"
@@ -50,7 +40,7 @@ import { streamKey } from "../terminal/term-contract.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { packageView } from "../theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-slots.tsx"
-import { themePackageStore, useActiveThemePackage } from "../theme-package/runtime.ts"
+import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { chatSidebar, useChatMode } from "../transcript/chat-mode.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { useWaking } from "../transcript/outbox-store.ts"
@@ -63,7 +53,6 @@ import {
   launchFocus,
   newSession,
   openMenu,
-  openNewSessionFor,
   page,
   settingsAt,
   sourceId,
@@ -87,6 +76,7 @@ import {
   WORKSPACE,
   WORKSPACE_FRAME,
 } from "../ui/shell/shell.ts"
+import { EmptySession } from "../unsent/empty-session.tsx"
 import { onNarrowChange } from "./layout.ts"
 import {
   ExternalMessage,
@@ -98,6 +88,7 @@ import {
   WorktreesView,
 } from "./lazy-views.tsx"
 import { trackNav } from "./nav-history.ts"
+import { followSelection } from "./selection/follow-selection.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 
 const NO_FOLDER: NewSessionStart = { ungrouped: true }
@@ -186,24 +177,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const drafting = useStore(newConversation) === task?.id && bot && chatOn
   const mainChat = task && (drafting ? task : mainChatOf(payload?.tasks ?? [], task))
   const conversationTitle = drafting ? t("bots.newConversation") : mainChat ? task?.label : undefined
-  useEffect(() => {
-    let last = model.selection.get()
-    openNarrowView(last.taskId, last.tabId, opensInChat(model, last.taskId, last.tabId))
-    return model.selection.subscribe(() => {
-      const next = model.selection.get()
-      if (next.taskId !== last.taskId || !model.fillingTab) {
-        settingsAt.set(null)
-        page.set(null)
-        newSession.set(null)
-        launchFocus.set(null)
-        newConversation.set(null)
-      }
-      if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
-        packageView.set(null)
-      followNarrowView(last, next, opensInChat(model, next.taskId, next.tabId))
-      last = next
-    })
-  }, [model])
+  useEffect(() => followSelection(model), [model])
   useEffect(() => trackNav(model), [model])
   useEffect(() => followPhonePlace(model), [model])
   useEffect(() => onNarrowChange(forgetTrail), [])
@@ -306,22 +280,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </main>
     )
   }
-  const noTabs = (task: TaskRow) => (
-    <div className={PLACEHOLDER_BOX}>
-      <p>{t("workspace.noTabs")}</p>
-      <Button
-        tone="primary"
-        onClick={() =>
-          void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(requestErrorText(e), "error"))
-        }
-      >
-        {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
-      </Button>{" "}
-      <Button tone="primary" onClick={() => openNewSessionFor(task)}>
-        {t("menu.newTask")}
-      </Button>
-    </div>
-  )
+  const noTabs = (task: TaskRow) => <EmptySession model={model} task={task} />
   const session = task
     ? {
         ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),

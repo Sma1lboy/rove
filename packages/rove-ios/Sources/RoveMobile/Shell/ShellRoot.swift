@@ -84,7 +84,7 @@ struct ShellRoot: View {
     var body: some View {
         Group {
             if let computer = model.current {
-                WebShellView(computer: computer, reloadToken: reload,
+                WebShellView(computer: computer, computers: model.computers, onUse: { model.use($0) }, reloadToken: reload,
                              onFail: { msg in Task { @MainActor in
                                  if failure == nil, msg != nil { failedAt = Date() }
                                  failure = msg

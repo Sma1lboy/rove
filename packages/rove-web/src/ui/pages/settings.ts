@@ -37,7 +37,7 @@ export const settingsNavItemClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center gap-2 rounded-item px-2 py-0.5 text-left font-sans text-body text-foreground touch:min-h-10 ${active ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle-foreground"
 export const SETTINGS_NAV_ICON = "block text-muted-foreground"
-export const SETTINGS_USAGE_CARD = "rounded-panel outline-hairline outline-border bg-panel px-4 py-1"
+export const SETTINGS_USAGE_CARD = "rounded-panel outline-hairline outline-border bg-panel px-4 py-1 empty:hidden"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =

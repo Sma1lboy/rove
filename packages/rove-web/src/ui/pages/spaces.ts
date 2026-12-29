@@ -21,6 +21,7 @@ export const PIN_SLIDE = "transition-[height] duration-180 ease-snap motion-redu
 export const PIN_LAYER =
   "absolute box-border overflow-hidden rounded-control border-hairline border-border [position-anchor:--rove-pinned-space] [top:anchor(top)] [left:anchor(left)] [width:anchor-size(width,640px)] [height:anchor-size(height,360px)] panel-expanded:invisible"
 export const PIN_PAGE = "flex h-full min-h-40 flex-col bg-background"
+export const SESSION_PICK = "-mx-1 flex h-108 min-h-0 flex-col w-narrow:-mx-3 w-narrow:h-[62dvh]"
 export const SPACE_CHECK = "pointer-events-none fixed inset-0 -z-1 opacity-0"
 export const GUEST_SPACE = "flex h-full min-h-0 flex-col font-sans"
 export const GUEST_SPACE_HEAD =

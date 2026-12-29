@@ -22,7 +22,9 @@ export interface ObservedPtySession {
   readonly pid: number | null
   readonly title: string
   readonly totalBytes: number
+  readonly lastActiveAt?: number
   readonly restored?: boolean
+  readonly evicted?: boolean
   readonly command?: readonly string[]
   readonly generation?: string
   readonly exit?: { readonly code: number | null; readonly signal: string | null } | null
@@ -87,6 +89,7 @@ interface SessionTrack {
   readonly tabId: string
   readonly pane: boolean
   firstSeenAt: number
+  seenAt: number
   lastTotalBytes: number
   lastTitle: string
   lastActivityAt: number | null
@@ -164,7 +167,7 @@ function reconcileSessionTracks(
     }
     const known = state.tracks.get(s.key)
     if (known?.generation !== undefined && s.generation !== undefined && known.generation !== s.generation) {
-      state.activity.retireEngineDeath(known.taskId, known.tabId, now)
+      state.activity.retireEngineDeath(known.taskId, known.tabId, known.seenAt)
       state.tracks.delete(s.key)
     }
     let track = state.tracks.get(s.key)
@@ -175,6 +178,7 @@ function reconcileSessionTracks(
         tabId,
         pane,
         firstSeenAt: now,
+        seenAt: now,
         lastTotalBytes: s.totalBytes,
         lastTitle: s.title,
         lastActivityAt: null,
@@ -195,6 +199,7 @@ function reconcileSessionTracks(
       track.lastTitle = s.title
       track.lastActivityAt = now
     }
+    track.seenAt = now
     live.push(track)
   }
   state.listedBefore = true
@@ -392,7 +397,10 @@ function evaluateLiveTracks(
                 tabId: t.tabId,
                 vendor: t.vendor,
                 generation: t.generation,
-                lastOutputAt: t.lastActivityAt ?? t.firstSeenAt,
+                offset: t.lastTotalBytes,
+                status: byKey.get(t.key)?.programStatusEvent?.status?.state,
+                seenAt: t.firstSeenAt,
+                lastActiveAt: byKey.get(t.key)?.lastActiveAt ?? t.lastActivityAt ?? t.firstSeenAt,
               },
             ]
           : [],

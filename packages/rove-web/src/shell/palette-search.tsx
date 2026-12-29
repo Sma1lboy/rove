@@ -1,3 +1,4 @@
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { markWords } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
@@ -16,6 +17,7 @@ import {
   searchSaid,
 } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
+import { changedAt } from "../sessions/sessions-data.ts"
 import * as s from "../ui/shell/search.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
 
@@ -83,6 +85,7 @@ export function TaskEntry(props: {
 }) {
   const { task } = props
   const pr = task.pr ?? task.sessionPrs?.[0]
+  const changed = changedAt(task)
   return (
     <Button
       variant="row"
@@ -96,6 +99,7 @@ export function TaskEntry(props: {
         <span className={s.SEARCH_ROW_META}>
           {pr?.number === undefined ? "" : `#${pr.number} · `}
           {props.repo}
+          {Number.isFinite(changed) && ` · ${relativeAge(changed)}`}
         </span>
         {!task.archived && !isBot(task) && <StatusGlyph status={task.rowStatus} />}
       </span>

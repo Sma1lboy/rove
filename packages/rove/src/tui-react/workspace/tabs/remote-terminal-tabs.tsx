@@ -36,6 +36,9 @@ function tabLabel(tab: TaskTabRow): string {
   return tab.title ?? tab.autoTitle ?? tab.lastTitle ?? tab.liveVendor ?? tab.vendor ?? tab.id
 }
 
+export const farTabLabel = (tab: TaskTabRow, index: number): string =>
+  `${index + 1} ${tabLabel(tab)}${tab.alive === false && !tab.evicted ? " ✕" : ""}`
+
 export function RemoteTerminalTabs(props: {
   readonly taskId: string
   readonly machine: string
@@ -123,7 +126,7 @@ export function RemoteTerminalTabs(props: {
         <text fg={theme.textMuted}>{t("tasks.machine.runsOn", { host: props.host })}</text>
         {list.map((tab, i) => (
           <text key={tab.id} fg={tab.id === active?.id ? theme.focusAccent : theme.textMuted}>
-            {`${i + 1} ${tabLabel(tab)}${tab.alive === false ? " ✕" : ""}`}
+            {farTabLabel(tab, i)}
           </text>
         ))}
       </box>

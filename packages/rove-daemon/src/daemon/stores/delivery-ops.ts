@@ -42,9 +42,13 @@ export function withDeliveryReport(run: AutomationRun, deliveries: Pick<Deliveri
   const delivery = run.deliveryId ? deliveries.get(run.deliveryId) : undefined
   if (!delivery) return run
   const { response: _stored, ...rest } = run
+  const missing = delivery.status === "missing" ? delivery.missing : undefined
   return {
     ...rest,
     deliveryStatus: delivery.missing?.cause === "rate-limited" ? "rate-limited" : delivery.status,
+    ...(missing && missing.cause !== "rate-limited"
+      ? { deliveryMissing: { cause: missing.cause, reason: missingText(missing) } }
+      : {}),
     ...(delivery.report ? { response: { text: delivery.report.summary, at: delivery.report.at } } : {}),
   }
 }
@@ -52,6 +56,9 @@ export function withDeliveryReport(run: AutomationRun, deliveries: Pick<Deliveri
 export interface RoutineFailure {
   readonly at: string
   readonly reason: string
+  readonly cause?: DeliveryMissingCause
+  readonly taskId?: string
+  readonly tabId?: string
 }
 
 const FAILED_RUN: ReadonlySet<string> = new Set(["dispatch_failed", "script_failed", "skipped_unavailable"])
@@ -61,12 +68,16 @@ export function lastRoutineFailure(
   deliveries: Pick<DeliveriesStore, "get">,
 ): RoutineFailure | undefined {
   for (const run of runs) {
+    const where = run.taskId ? { taskId: run.taskId, ...(run.tabId ? { tabId: run.tabId } : {}) } : {}
     const held = run.status === "skipped_blocked" && run.blocked?.reason === "report-missing"
-    if (run.error && (FAILED_RUN.has(run.status) || held)) return { at: run.at, reason: run.error }
+    if (run.error && (FAILED_RUN.has(run.status) || held)) return { at: run.at, reason: run.error, ...where }
     const delivery = run.deliveryId ? deliveries.get(run.deliveryId) : undefined
-    if (delivery?.report?.outcome === "failed") return { at: delivery.report.at, reason: delivery.report.summary }
+    if (delivery?.report?.outcome === "failed")
+      return { at: delivery.report.at, reason: delivery.report.summary, ...where }
     const missing = delivery?.missing
-    if (missing && missing.cause !== "rate-limited") return { at: missing.at, reason: missingText(missing) }
+    if (missing && missing.cause !== "rate-limited")
+      return { at: missing.at, reason: missingText(missing), cause: missing.cause, ...where }
+    if (run.status === "ran" || run.response || delivery?.report || delivery?.status === "quiet") return undefined
   }
   return undefined
 }

@@ -2,6 +2,7 @@ export interface MenuItem {
   readonly label: string
   readonly danger?: boolean
   readonly key?: string
+  readonly note?: string
   readonly section?: string
   readonly children?: readonly MenuItem[]
   readonly checked?: boolean

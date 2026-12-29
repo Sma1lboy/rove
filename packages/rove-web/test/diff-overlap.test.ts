@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
-import { compareFiles, peers, revision } from "../src/diff/diff-overlap.ts"
+import { PEERS, othersChanging, peers, revision, worthAsking } from "../src/diff/diff-overlap.ts"
 
 const row = (id: string, extra: Partial<TaskRow> = {}) =>
   ({ id, repo: "/a/repo", workspace: `/trees/${id}`, ...extra }) as TaskRow
@@ -37,11 +37,19 @@ test("only independent live worktrees in the project can supply links", () => {
   expect(revision([me, other])).not.toEqual(revision([me, row("b", { changes: { added: 1, deleted: 0 } })]))
 })
 
-test("exact path matches preserve each side's scope and unmerged state across a failed read", async () => {
-  const here = file("src/a", "branch")
+test("a session with nothing changed is not asked, one that cannot say is, and there is a limit", () => {
+  const clean = row("clean", { changes: { added: 0, deleted: 0, ahead: 0 } })
+  const dirty = row("dirty", { changes: { added: 1, deleted: 0, ahead: 0 } })
+  const ahead = row("ahead", { changes: { added: 0, deleted: 0, ahead: 2 } })
+  const unknown = row("unknown", { changes: { unreadable: true } })
+  expect(worthAsking([clean, dirty, ahead, unknown])).toEqual([dirty, ahead, unknown])
+  expect(worthAsking(Array.from({ length: 30 }, (_, i) => row(String(i))))).toHaveLength(PEERS)
+})
+
+test("each file names the other sessions that change it, also when one of them cannot be read", async () => {
   const there = { ...file("src/a", "working", "U"), committed: { status: "M", added: 1, deleted: 0 } }
-  const result = await compareFiles(
-    [here, file("b")],
+  const found = await othersChanging(
+    [file("src/a", "branch"), file("b")],
     "src/a",
     ["missing", "ok"],
     async (id) => {
@@ -50,31 +58,13 @@ test("exact path matches preserve each side's scope and unmerged state across a 
     },
     new AbortController().signal,
   )
-  expect(result).toEqual({ count: 1, failed: 1, matches: [{ here, there, id: "ok" }] })
-})
-
-test("large change sets bound reads and displayed matches, including untracked files", async () => {
-  const files = Array.from({ length: 3000 }, (_, i) => file(String(i), "working", "?"))
-  let reads = 0
-  const result = await compareFiles(
-    files,
-    ".",
-    Array.from({ length: 100 }, (_, i) => String(i)),
-    async () => {
-      reads++
-      return files
-    },
-    new AbortController().signal,
-  )
-  expect(reads).toBe(4)
-  expect(result.count).toBe(12000)
-  expect(result.matches).toHaveLength(12)
+  expect([...found]).toEqual([["src/a", [{ id: "ok", there }]]])
 })
 
 test("leaving a diff discards an in-flight response and stops the queue", async () => {
   const controller = new AbortController()
   const calls: string[] = []
-  const result = await compareFiles(
+  const found = await othersChanging(
     [file("a")],
     ".",
     ["one", "two"],
@@ -86,5 +76,5 @@ test("leaving a diff discards an in-flight response and stops the queue", async 
     controller.signal,
   )
   expect(calls).toEqual(["one"])
-  expect(result.matches).toEqual([])
+  expect(found.size).toBe(0)
 })

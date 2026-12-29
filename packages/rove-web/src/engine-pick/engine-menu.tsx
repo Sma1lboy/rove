@@ -8,6 +8,8 @@ import { ChoiceMenu, SearchList } from "../new-session/new-session-menus.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { ENGINE_MENU, ENGINE_MENU_IN_DIALOG, MENU_NOTE, SUBMENU_DIM } from "../ui/chat/composer.ts"
+import { Pending } from "../ui/controls/stale.tsx"
+import { useListedModels } from "./ask-models.ts"
 import { type EngineSet, type EngineSets, type PanelEngine, modelLabel } from "./engine-set.ts"
 
 const LISTED = 8
@@ -49,7 +51,8 @@ function ModelMenu(props: {
   onBack: () => void
   onPick: (model: string) => void
 }) {
-  const { engine, value } = props
+  const { value } = props
+  const { engine, asking } = useListedModels(props.engine)
   const narrow = useNarrow()
   const models = (engine.models ?? []).map((m) => ({ id: m.id, label: modelLabel(engine, m.id) }))
   const [typing, setTyping] = useState(models.length === 0)
@@ -101,6 +104,7 @@ function ModelMenu(props: {
       onQuery={setQuery}
       autoFocus={!narrow || models.length <= LISTED}
       onPick={props.onPick}
+      footer={asking && <Pending rows={3} />}
     />
   )
 }

@@ -108,8 +108,6 @@ function SortHost() {
     backToPreviousTask: () => {},
     openInbox: () => {},
     enterMoveMode: () => {},
-    createPR: () => {},
-    createPRFor: () => {},
     fixChecksFor: () => {},
     syncBaseFor: () => {},
     toggleSortMode,

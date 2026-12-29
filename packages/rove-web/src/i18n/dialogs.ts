@@ -125,6 +125,7 @@ export const en = {
   newSession: {
     title: "New session",
     tagline: "Describe the task. Pick a folder if it works on code.",
+    taglinePlaced: "Describe the task.",
     placeholder: "Describe a task or ask a question",
     start: "Start session",
     later: "Start later…",
@@ -149,6 +150,7 @@ export const en = {
     folderParent: "parent",
     folderGit: "git",
     folderEmpty: "No subfolders",
+    folderInto: "Look inside {name}",
     folderMissing: "No folder at that path",
     folderHint: "← up · → open · enter select · esc back",
     cloneRow: "Clone {source}",
@@ -226,6 +228,8 @@ export const en = {
     emptyArchived: "Nothing archived here. Archive a session from its row menu.",
   },
   search: {
+    title: "Search",
+    placeholder: "A session's name, something that was said, or a command",
     tasks: "Sessions",
     archived: "{repo} · archived",
     commands: "Commands",
@@ -397,8 +401,9 @@ export const zh: typeof en = {
     error: "{name} 传不上去：{reason}",
   },
   newSession: {
-    title: "新会话",
+    title: "新建会话",
     tagline: "描述任务。要动代码就选一个文件夹。",
+    taglinePlaced: "描述任务。",
     placeholder: "描述一个任务，或提个问题",
     start: "开始会话",
     later: "稍后启动…",
@@ -423,6 +428,7 @@ export const zh: typeof en = {
     folderParent: "上级目录",
     folderGit: "git",
     folderEmpty: "没有子文件夹",
+    folderInto: "进入「{name}」",
     folderMissing: "这个路径下没有文件夹",
     folderHint: "← 上一级 · → 进入 · enter 选定 · esc 返回",
     cloneRow: "克隆 {source}",
@@ -500,6 +506,8 @@ export const zh: typeof en = {
     emptyArchived: "这里没有已归档的会话。在会话的右键菜单里归档。",
   },
   search: {
+    title: "搜索",
+    placeholder: "会话名、对话里说过的话，或命令",
     tasks: "会话",
     archived: "{repo} · 已归档",
     commands: "命令",

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -85,6 +85,15 @@ afterEach(async () => {
 })
 
 describe("a space in a running daemon", () => {
+  it("says where it may be shown only when its manifest does", async () => {
+    const said = async () => (await ask("space.list", {})).spaces[0]
+    expect(await said()).not.toHaveProperty("placement")
+    await hub.close()
+    appendFileSync(join(root, "rove-mod.toml"), 'placement = ["chat"]\n')
+    hub = await boot()
+    await expect.poll(said, { timeout: 8000 }).toMatchObject({ space, placement: ["chat"] })
+  })
+
   it("serves a saved page as a new version, to guests only once the owner's client opened it", async () => {
     page("two")
     await versionIs(2)

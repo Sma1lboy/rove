@@ -2,27 +2,23 @@ import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { codeAway, hasNoRepo, ownsCode } from "./code-home.ts"
 
-export type PrAction =
-  | "commit"
-  | "createPR"
-  | "conflicts"
-  | "fixCI"
-  | "comments"
-  | "behind"
-  | "land"
-  | "merge"
-  | "archive"
+export type PrAction = "commit" | "conflicts" | "fixCI" | "comments" | "behind" | "land" | "merge" | "archive"
 
 const ownsWorktree = (task: TaskRow): boolean => ownsCode(task) && !task.noWorktree && !codeAway(task) && !task.archived
 
-function dirty(task: TaskRow): boolean {
+export function changedFiles(task: TaskRow): number {
   const changes = task.changes
-  return ownsWorktree(task) && !!changes && "added" in changes && changes.added + changes.deleted > 0
+  return changes && "added" in changes ? changes.added + changes.deleted : 0
 }
 
-function ahead(task: TaskRow): boolean {
-  return !!task.changes && "added" in task.changes && (task.changes.ahead ?? 0) > 0
+function dirty(task: TaskRow): boolean {
+  return ownsWorktree(task) && changedFiles(task) > 0
 }
+
+export const commitsAhead = (task: TaskRow): number =>
+  task.changes && "added" in task.changes ? (task.changes.ahead ?? 0) : 0
+
+const ahead = (task: TaskRow): boolean => commitsAhead(task) > 0
 
 export function headDiffers(task: TaskRow): boolean {
   const head = task.changes && "added" in task.changes ? task.changes.head : undefined
@@ -51,8 +47,7 @@ function canMerge(task: TaskRow, pr: TaskRowPr): boolean {
 function prStateActions(task: TaskRow, prRead: boolean): readonly PrAction[] {
   const pr = task.pr
   if (!pr) {
-    if (!asksForPr(task) || !prRead) return []
-    return ahead(task) ? ["createPR", "land"] : ["createPR"]
+    return asksForPr(task) && prRead && ahead(task) ? ["land"] : []
   }
   if (pr.lifecycle === "merged") return task.archived ? [] : ["archive"]
   if (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge") return []

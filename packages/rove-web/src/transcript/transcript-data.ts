@@ -412,15 +412,6 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }
 }
 
-export function splitImageRefs(text: string): { text: string; images: string[] } {
-  const images: string[] = []
-  const rest = text.replace(/^images\[\d+\]: (\/.+)\n?/gm, (_, path: string) => {
-    images.push(path.trim())
-    return ""
-  })
-  return { text: rest.trim(), images }
-}
-
 export function foldToolRuns(entries: readonly Entry[]): Entry[] {
   const rows: Entry[] = []
   for (const entry of entries) {

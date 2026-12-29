@@ -39,6 +39,8 @@ In Rove Desktop, you can copy signed-in cookies from your installed browsers int
 ## In this section
 
 - [Dev servers](BROWSER-DEV-SERVERS.md)
+- [Pages on another computer](BROWSER-DEV-MACHINES.md)
+- [Where a preview opens](BROWSER-DEV-ADDRESSES.md)
 - [Mark up a page](BROWSER-MARKUP.md)
 - [Preview files](BROWSER-PREVIEW.md)
 - [Let an agent drive the browser](BROWSER-AGENT.md)

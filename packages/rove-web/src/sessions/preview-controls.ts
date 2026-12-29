@@ -17,7 +17,9 @@ import { useSyntax } from "../diff/diff-syntax.ts"
 import { nextAfter } from "../diff/diff-viewed.ts"
 import { chatReference, noteRange, noteTarget } from "../diff/diff.ts"
 import { t } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
+import { agentOf } from "../new-session/engine-prefill.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import type { NoteDraft } from "../review/note-drafts.ts"
 import { type Note, type NotePlace, locate, sameRow } from "../review/review-notes.ts"
@@ -25,22 +27,6 @@ import { useNoteComposer } from "../transcript/note-composer.tsx"
 import { type Preview, toast } from "../ui.ts"
 import type { PreviewData } from "./preview-data.ts"
 import { bridgeError } from "./preview-load.ts"
-
-const HEAD_SLACK_PX = 24
-
-function nextFile(host: HTMLElement | null, heads: readonly number[], cursor: number): number | null {
-  const box = host?.querySelector("[data-diff-scroll]")?.getBoundingClientRect()
-  if (!host || !box) return nextAfter(heads, cursor)
-  let reading = -1
-  let picked = -1
-  for (const el of host.querySelectorAll<HTMLElement>("[data-file-top]")) {
-    const head = Number(el.dataset.fileTop)
-    const { top } = el.getBoundingClientRect()
-    if (top <= box.top + HEAD_SLACK_PX) reading = head
-    if (head === cursor && top >= box.top && top < box.bottom) picked = head
-  }
-  return nextAfter(heads, Math.max(reading, picked))
-}
 
 export function usePreviewControls(args: {
   model: AppModel
@@ -51,7 +37,7 @@ export function usePreviewControls(args: {
   onClose: () => void
 }) {
   const { model, view, data, touch, host, onClose } = args
-  const { rows, shown, stats, placed, isDiff, setFold, toggleFold, toggleViewed, refreshNotes, reload } = data
+  const { rows, shown, placed, isDiff, setFold, toggleFold, toggleViewed, refreshNotes, reload } = data
   const c = model.client
   const [cursor, setCursor] = useState(0)
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -178,13 +164,14 @@ export function usePreviewControls(args: {
     )
   }
 
+  const agent = agentOf(useRow(model, view.taskId))
   const send = () => {
     setSending(true)
     void c
       .request<{ sent: number; delivered: boolean; reason?: string }>("review.send", model.engineTarget(view.taskId))
       .then((r) => {
         toast(
-          r.delivered ? t("preview.sent", { count: r.sent }) : t("preview.notSent", { reason: r.reason ?? "" }),
+          r.delivered ? t("preview.sent", { count: r.sent, agent }) : t("preview.notSent", { reason: r.reason ?? "" }),
           r.delivered ? "info" : "error",
         )
         refreshNotes()
@@ -201,11 +188,11 @@ export function usePreviewControls(args: {
     setAnchor(null)
     setPicked(false)
   }
-  const jumpFile = () => {
-    goto(nextFile(host.current, [...stats.keys()], cursor))
+  const showFile = (at: number) => {
+    goto(at)
     setReveal({ to: "start" })
   }
-  const jumpComment = () => {
+  const nextNote = () => {
     goto(
       nextAfter(
         placed.flatMap(({ at }) => (at ? [at.first] : [])).sort((a, b) => a - b),
@@ -241,7 +228,7 @@ export function usePreviewControls(args: {
       const path = rows[cursor]?.path
       if (path && isDiff) toggleFold(path)
     } else if (k === "r") reload()
-    else if (k === "/") search.input.current?.focus()
+    else if (k === "/") search.show()
     else if (k === "q" || k === "Escape") onClose()
     else if (e.ctrlKey && !e.metaKey && k.toLowerCase() === "c" && !window.getSelection()?.toString()) onClose()
     else return
@@ -300,8 +287,8 @@ export function usePreviewControls(args: {
     dropNotes,
     askInChat,
     send,
-    jumpFile,
-    jumpComment,
+    showFile,
+    nextNote,
     search,
     syntax,
     pairs,

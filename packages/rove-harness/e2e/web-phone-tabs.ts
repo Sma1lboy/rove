@@ -8,6 +8,7 @@ import { phoneEnds, terminalEnd } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
 import { ONE_LOOK, swipeBreaks } from "./web-swipe-breaks.ts"
+import { newPicks } from "./web-new-picks.ts"
 import { urlBar } from "./web-url-bar.ts"
 
 const STEP_MS = 10_000
@@ -340,6 +341,7 @@ try {
   failures.push(...(await fileBack(browser, origin, [{ width: 390, full: false }])))
   failures.push(...(await chatTaps(browser, origin)))
   failures.push(...(await urlBar(browser, origin)))
+  failures.push(...(await newPicks(browser, origin)))
 
   const visit = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const fresh = await visit.newPage()

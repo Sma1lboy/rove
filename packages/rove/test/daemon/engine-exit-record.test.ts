@@ -57,8 +57,9 @@ describe("the launch wrapper's last line", () => {
     expect(engineExitCodeFromTail(tail)).toBe(code)
   })
 
-  it("a failure still points at the launch command", () => {
-    expect(ran(1).join("\n")).toContain("(code 1). Check Settings → Engines and fix the launch command.")
+  it("a failure points at what the engine printed, not at the launch command, and is still read back", () => {
+    expect(ran(1).join("\n")).toContain("(code 1). The lines above say why; this tab is now a shell.")
+    expect(wrapperBannerCodeFromTail(ran(1))).toBe(1)
     expect(ran(0).join("\n")).toContain("Engine ended.")
   })
 })

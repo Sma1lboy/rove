@@ -39,8 +39,6 @@ export type WorkspaceKeybindingDeps = {
   reportProblem?: () => void
   paletteSearch?: PaletteSearch
   enterMoveMode: () => void
-  createPR: () => void
-  createPRFor: (id: string) => void
   fixChecksFor: (id: string) => void
   syncBaseFor: (id: string) => void
   toggleSortMode: () => void
@@ -77,11 +75,6 @@ function buildGlobalWorkspaceBindings(
     ),
     "task.moveMode": prefixAction(() => deps.enterMoveMode()),
     "settings.open": prefixAction(() => deps.pages.openSettings()),
-    "files.createPR": prefixAction(() => {
-      const row = focus.focused === "sidebar" ? deps.cursorTaskId() : null
-      if (row !== null && row !== deps.selectedId) deps.createPRFor(row)
-      else deps.createPR()
-    }),
     "files.fixChecks": prefixAction(() => {
       const id = targetTaskId()
       if (id) deps.fixChecksFor(id)

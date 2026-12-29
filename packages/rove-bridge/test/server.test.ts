@@ -464,7 +464,8 @@ describe("engines.list", () => {
     await first.call("engines.list")
     const reloaded = await connect(h.url, AUTH)
     await reloaded.call("engines.list")
-    expect(calls).toEqual([{ fresh: true }, { maxAgeMs: 2_000 }, { fresh: true }])
+    expect(calls).toMatchObject([{ fresh: true }, { maxAgeMs: 2_000 }, { fresh: true }])
+    expect(calls[1]).not.toHaveProperty("fresh")
   })
 })
 

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "no
 import { delimiter, dirname, isAbsolute, join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
-import type { EngineModel } from "../core/registry.ts"
+import type { EngineModel, ModelAsk } from "../core/registry.ts"
 
 const LIST_TIMEOUT_MS = 15_000
 
@@ -30,32 +30,44 @@ function binaryKey(bin: string): string {
   return `${bin}:unknown`
 }
 
-type Listed = { readonly models: readonly EngineModel[] } | { readonly timedOut: true }
+interface Listed {
+  readonly models?: readonly EngineModel[]
+  readonly timedOut?: true
+}
+type Entry = { at?: unknown; models?: unknown; timedOut?: unknown } | undefined
+
+function cacheEntries(): Record<string, Entry> {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(roveStateDir(), "model-lists.json"), "utf8"))
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, Entry>) : {}
+  } catch {
+    return {}
+  }
+}
+
+const modelsIn = (entry: Entry): readonly EngineModel[] | undefined =>
+  Array.isArray(entry?.models) ? (entry.models as readonly EngineModel[]) : undefined
 
 function readCache(key: string): Listed | null {
-  try {
-    const parsed = JSON.parse(readFileSync(join(roveStateDir(), "model-lists.json"), "utf8")) as Record<
-      string,
-      { at?: unknown; models?: unknown; timedOut?: unknown } | undefined
-    >
-    const hit = parsed[key]
-    if (!hit || typeof hit.at !== "number" || Date.now() - hit.at > CACHE_TTL_MS) return null
-    if (hit.timedOut === true) return { timedOut: true }
-    return Array.isArray(hit.models) ? { models: hit.models as readonly EngineModel[] } : null
-  } catch {
-    return null
-  }
+  const hit = cacheEntries()[key]
+  if (!hit || typeof hit.at !== "number" || Date.now() - hit.at > CACHE_TTL_MS) return null
+  const models = modelsIn(hit)
+  if (hit.timedOut === true) return { timedOut: true, models }
+  return models ? { models } : null
+}
+
+function lastListed(command: string, key: string): readonly EngineModel[] | undefined {
+  const all = cacheEntries()
+  const older = Object.keys(all).filter((k) => k !== key && k.startsWith(`${command} `))
+  const newest = older.sort((a, b) => Number(all[b]?.at) - Number(all[a]?.at))
+  return [key, ...newest].map((k) => modelsIn(all[k])).find((models) => models !== undefined && models.length > 0)
 }
 
 function writeCache(key: string, listed: Listed): void {
   const path = join(roveStateDir(), "model-lists.json")
   try {
     mkdirSync(dirname(path), { recursive: true })
-    let all: Record<string, unknown> = {}
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(path, "utf8"))
-      if (parsed && typeof parsed === "object") all = parsed as Record<string, unknown>
-    } catch {}
+    const all: Record<string, unknown> = cacheEntries()
     all[key] = { at: Date.now(), ...listed }
     const tmp = `${path}.tmp-${process.pid}`
     writeFileSync(tmp, JSON.stringify(all))
@@ -69,12 +81,19 @@ async function cachedModelList(
   bin: string,
   args: readonly string[],
   parse: (stdout: string) => readonly EngineModel[],
+  ask?: ModelAsk,
 ): Promise<readonly EngineModel[]> {
   const command = `${bin} ${args.join(" ")}`
   const key = `${command} ${binaryKey(bin)}`
-  const hit = readCache(key)
-  if (hit && "timedOut" in hit) throw new ListTimedOut(`${command}: timed out earlier`)
-  if (hit) return hit.models
+  const kept = lastListed(command, key)
+  if (ask === "kept") {
+    if (!kept) throw new Error(`${command}: never listed`)
+    return kept
+  }
+  const cached = readCache(key)
+  const hit = ask === "again" && (cached?.timedOut || cached?.models?.length === 0) ? null : cached
+  if (hit?.models) return hit.models
+  if (hit) throw new ListTimedOut(`${command}: timed out earlier`)
   const pending =
     asking.get(key) ??
     stdoutOf(bin, args)
@@ -84,8 +103,10 @@ async function cachedModelList(
         return models
       })
       .catch((err: unknown) => {
-        if (err instanceof ListTimedOut) writeCache(key, { timedOut: true })
-        throw err
+        if (!(err instanceof ListTimedOut)) throw err
+        writeCache(key, { timedOut: true, models: kept })
+        if (!kept) throw err
+        return kept
       })
       .finally(() => asking.delete(key))
   asking.set(key, pending)
@@ -122,9 +143,9 @@ export function parseCodexModelCatalog(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listCodexModels(): Promise<readonly EngineModel[]> {
+export async function listCodexModels(ask?: ModelAsk): Promise<readonly EngineModel[]> {
   try {
-    return await cachedModelList("codex", ["debug", "models"], parseCodexModelCatalog)
+    return await cachedModelList("codex", ["debug", "models"], parseCodexModelCatalog, ask)
   } catch {
     return CODEX_MODELS
   }
@@ -150,8 +171,8 @@ export function parsePiModelTable(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listPiModels(): Promise<readonly EngineModel[]> {
-  return cachedModelList("pi", ["--list-models"], parsePiModelTable)
+export async function listPiModels(ask?: ModelAsk): Promise<readonly EngineModel[]> {
+  return cachedModelList("pi", ["--list-models"], parsePiModelTable, ask)
 }
 
 export function parseOmpModelJson(stdout: string): readonly EngineModel[] {
@@ -166,8 +187,8 @@ export function parseOmpModelJson(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listOmpModels(): Promise<readonly EngineModel[]> {
-  return cachedModelList("omp", ["models", "--json"], parseOmpModelJson)
+export async function listOmpModels(ask?: ModelAsk): Promise<readonly EngineModel[]> {
+  return cachedModelList("omp", ["models", "--json"], parseOmpModelJson, ask)
 }
 
 export function parseModelLines(stdout: string): readonly EngineModel[] {
@@ -180,8 +201,11 @@ export function parseModelLines(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export function listModelLines(bin: string, args: readonly string[]): () => Promise<readonly EngineModel[]> {
-  return () => cachedModelList(bin, args, parseModelLines)
+export function listModelLines(
+  bin: string,
+  args: readonly string[],
+): (ask?: ModelAsk) => Promise<readonly EngineModel[]> {
+  return (ask) => cachedModelList(bin, args, parseModelLines, ask)
 }
 
 export const DEVIN_MODELS: readonly EngineModel[] = [
@@ -214,9 +238,9 @@ export function parseDevinModelJson(stdout: string): readonly EngineModel[] {
   return out
 }
 
-export async function listDevinModels(): Promise<readonly EngineModel[]> {
+export async function listDevinModels(ask?: ModelAsk): Promise<readonly EngineModel[]> {
   try {
-    return await cachedModelList("devin", ["models", "list", "--format", "json"], parseDevinModelJson)
+    return await cachedModelList("devin", ["models", "list", "--format", "json"], parseDevinModelJson, ask)
   } catch {
     return DEVIN_MODELS
   }

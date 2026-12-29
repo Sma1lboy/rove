@@ -3,13 +3,14 @@ import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-
 import { hasDesktopBrowser } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { actionDesc, categoryName } from "../keys/keymap-text.ts"
+import type { PageId } from "../ui.ts"
 import { hasIosWidgets } from "../widgets/widget-feed.ts"
 import { ts } from "./settings-copy.ts"
 import { sectionLabel } from "./settings-label.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 
 export { sectionLabel }
-export type WebSettingHit = SettingsSearchEntry<SettingsSection>
+export type WebSettingHit = SettingsSearchEntry<SettingsSection> & { readonly page?: PageId }
 
 const TERMINAL_ONLY: ReadonlySet<string> = new Set(["app.quit", "view.redraw"])
 
@@ -35,7 +36,7 @@ function item(
   }
 }
 
-function generalSettings(): WebSettingHit[] {
+function generalSettings(narrow: boolean): WebSettingHit[] {
   const gGeneralIface = t("settings.general.groupInterface")
   const gGeneralFiles = t("settings.general.groupFiles")
   const gGeneralTerm = t("settings.general.groupTerminal")
@@ -48,6 +49,15 @@ function generalSettings(): WebSettingHit[] {
       groupLabel: gGeneralIface,
       keywords: ["tab", "tab strip", "tabs", "标签栏"],
     }),
+    ...(narrow
+      ? [
+          item("general", "general.phoneChatFirst", t("settings.general.phoneChatFirst"), {
+            groupLabel: gGeneralIface,
+            hint: t("settings.general.phoneChatFirstNote"),
+            keywords: ["chat", "terminal", "phone", "open", "对话", "聊天", "终端", "手机"],
+          }),
+        ]
+      : []),
     item("general", "general.worktree", ts("general.worktree"), {
       groupLabel: gGeneralFiles,
       hint: ts("general.worktreeHint"),
@@ -73,6 +83,15 @@ function generalSettings(): WebSettingHit[] {
       hint: t("settings.general.termEngineNote"),
       keywords: ["terminal", "renderer", "engine", "ghostty", "xterm", "wasm", "worker", "终端", "渲染器"],
     }),
+    ...(narrow
+      ? [
+          item("general", "general.coverEngineInput", t("settings.general.coverEngineInput"), {
+            groupLabel: gGeneralTerm,
+            hint: t("settings.general.coverEngineInputNote"),
+            keywords: ["input", "composer", "keyboard", "phone", "输入框", "输入栏", "手机"],
+          }),
+        ]
+      : []),
   ]
 }
 
@@ -196,6 +215,11 @@ function appearanceSettings(): WebSettingHit[] {
       groupLabel: gAppTasks,
       keywords: ["task list", "rail", "sidebar", "group", "project", "state", "任务列表"],
     }),
+    item("appearance", "appearance.chatSidebar", t("settings.appearance.chatSidebar"), {
+      groupLabel: gAppTasks,
+      hint: t("settings.appearance.chatSidebarNote"),
+      keywords: ["chat", "side", "column", "sidebar", "terminal", "对话", "聊天", "侧栏"],
+    }),
     item("appearance", "appearance.settingsStyle", t("settings.appearance.settingsStyle"), {
       groupLabel: gAppTasks,
       keywords: ["settings", "window", "dialog", "float", "page", "full page", "设置", "浮窗", "整页"],
@@ -256,23 +280,23 @@ function browserAndNotificationSettings(): WebSettingHit[] {
           }),
         ]
       : []),
-    item("notifications", "notifications.toast", ts("general.toast"), {
-      keywords: ["toast", "popup", "notification", "alert", "弹窗"],
+    item("notifications", "notifications.crossTask", t("settings.notifications.all"), {
+      hint: t("settings.notifications.allHint"),
+      keywords: ["notification", "alert", "mute", "off", "cross-session", "background", "通知", "提醒", "跨会话"],
     }),
-    item("notifications", "notifications.sound", ts("general.sound"), {
+    item("notifications", "notifications.finishedAlerts", t("settings.notifications.finished"), {
+      hint: t("settings.notifications.finishedHint"),
+      keywords: ["finished", "done", "turns", "approval", "alert", "完成", "提醒", "回合完成"],
+    }),
+    item("notifications", "notifications.toast", t("settings.notifications.popup"), {
+      keywords: ["toast", "popup", "notification", "alert", "弹窗", "提醒"],
+    }),
+    item("notifications", "notifications.sound", t("settings.notifications.sound"), {
       hint: t("prefs.soundHint"),
-      keywords: ["sound", "audio", "chime", "bell", "desktop notification", "声音", "提示音"],
+      keywords: ["sound", "audio", "chime", "bell", "desktop notification", "声音", "提示音", "桌面通知"],
     }),
     item("notifications", "notifications.soundVolume", t("settings.notifications.volume"), {
       keywords: ["volume", "chime", "sound", "audio", "音量"],
-    }),
-    item("notifications", "notifications.crossTask", ts("general.crossTask"), {
-      hint: ts("general.crossTaskHint"),
-      keywords: ["cross-task", "background", "notification", "跨任务"],
-    }),
-    item("notifications", "notifications.finishedAlerts", ts("general.finishedAlerts"), {
-      hint: ts("general.finishedAlertsHint"),
-      keywords: ["finished", "turns", "approval", "alert", "unread", "回合完成"],
     }),
     item("notifications", "notifications.push", t("prefs.push"), {
       hint: t("prefs.pushHint"),
@@ -425,17 +449,46 @@ function aboutAndDevSettings(): WebSettingHit[] {
   ]
 }
 
-export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
+function usagePage(): WebSettingHit {
+  return {
+    ...item("general", "usage.page", t("usage.title"), {
+      hint: t("usage.found"),
+      keywords: [
+        "usage",
+        "quota",
+        "limit",
+        "tokens",
+        "cost",
+        "spend",
+        "billing",
+        "用量",
+        "额度",
+        "费用",
+        "花费",
+        "账单",
+      ],
+    }),
+    sectionLabel: t("usage.open"),
+    page: "usage",
+  }
+}
+
+export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [], narrow = false): WebSettingHit[] {
   return [
-    ...generalSettings(),
+    ...generalSettings(narrow),
     ...appearanceSettings(),
     ...browserAndNotificationSettings(),
     ...keysAndEngineSettings(engines),
     ...voiceSettings(),
     ...aboutAndDevSettings(),
+    usagePage(),
   ]
 }
 
-export function searchWebSettings(query: string, engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
-  return filterSettingsEntries(buildWebSettingsCatalog(engines), query)
+export function searchWebSettings(
+  query: string,
+  engines: readonly SearchEngineItem[] = [],
+  narrow = false,
+): WebSettingHit[] {
+  return filterSettingsEntries(buildWebSettingsCatalog(engines, narrow), query) as WebSettingHit[]
 }

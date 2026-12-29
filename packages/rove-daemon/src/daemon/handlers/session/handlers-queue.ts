@@ -37,7 +37,7 @@ export function awaitingMenu(
 export function heldBack(
   ctx: Pick<DaemonHandlerContext, "activity" | "rowStatus" | "promptQueue" | "tabs">,
   item: Pick<QueuedPrompt, "taskId" | "tabId">,
-): string | null {
+): "busy" | "awaiting-permission" | null {
   if (ctx.tabs?.get(item.taskId).state?.tabs.some((tab) => tab.id === item.tabId && rowReopening(tab))) return "busy"
   const state = ctx.activity.stateOf(item.taskId, item.tabId)
   if (state === "permission_needed" || awaitingMenu(ctx, item.taskId, item.tabId)) return "awaiting-permission"

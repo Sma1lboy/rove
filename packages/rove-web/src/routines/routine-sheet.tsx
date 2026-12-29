@@ -18,10 +18,11 @@ import { LookDots } from "../ui/status/status-dots.tsx"
 import { Delivers, type RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
-import { responseText, runErrorText } from "./routine-run-text.ts"
+import { failureText, runErrorText } from "./routine-run-text.ts"
 import { nextRunText } from "./routine-schedule.tsx"
 import { WebhookAddress } from "./routine-webhook.tsx"
 import { routineLook } from "./routines-data.ts"
+import { RunResponse } from "./run-response.tsx"
 
 const SHOWN = 20
 const CARD_TEXT = "m-0 px-4 py-2 text-body whitespace-pre-wrap wrap-anywhere text-ink"
@@ -31,7 +32,8 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   const cronT = useCronTranslate()
   useLocale()
   const statusText = useRunStatusText()
-  const { routine, runs, busy, when } = props
+  const { routine, runs, busy, when, failure } = props
+  const failedTask = failure?.taskId
   const [filter, setFilter] = useState<{ readonly of: string; readonly outcome: Outcome | "all" }>({
     of: routine.id,
     outcome: "all",
@@ -57,6 +59,19 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
       {() => (
         <>
           <div className={`${SHEET_LIST} gap-4 pt-1 pb-3`} data-routine-sheet>
+            {failure && (
+              <PhoneGroup inset>
+                <p className={`${CARD_TEXT} font-sans`} data-routine-failure>
+                  <span className="text-warning">{t("pages.routineFailedAt", { when: when(failure.at) })}</span>
+                  {` · ${failureText(failure)}`}
+                </p>
+                {failedTask && (
+                  <PhoneFact label={t("pages.routineOpenRun")} onClick={() => props.openRun(failedTask, failure.tabId)}>
+                    {""}
+                  </PhoneFact>
+                )}
+              </PhoneGroup>
+            )}
             <PhoneGroup inset>
               <PhoneFact label={t("pages.routineTrigger")}>{triggerLabel}</PhoneFact>
               {routine.schedule && (
@@ -168,9 +183,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 responded.map((run) => (
                   <div key={run.id} className={`flex flex-col gap-1 px-4 py-2 ${staleClass(props.runsStale === true)}`}>
                     <span className="font-sans text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
-                    <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
-                      {responseText(run.response?.text ?? "")}
-                    </p>
+                    <RunResponse run={run} className="m-0 font-sans text-body wrap-anywhere text-ink" />
                   </div>
                 ))
               )}
@@ -238,13 +251,20 @@ function RunRow(props: {
   const { auto } = useCopy()
   const { run } = props
   const state = routineRunResponseState(run, props.now)
+  const why = run.deliveryMissing
   const duration = runDurationMs(run)
   const taskId = run.taskId
   const line = [
     props.when(run.at),
     t(`runLog.source.${SOURCES[run.trigger]}`),
     duration !== null ? formatDuration(duration) : null,
-    state === "awaiting" ? auto.responseAwaiting : state === "missing" ? auto.responseMissing : null,
+    why
+      ? failureText(why)
+      : state === "awaiting"
+        ? auto.responseAwaiting
+        : state === "missing"
+          ? auto.responseMissing
+          : null,
     run.error ? runErrorText(run.error).summary : null,
   ]
   return (
@@ -255,7 +275,7 @@ function RunRow(props: {
       line2={
         <span className="min-w-0 wrap-anywhere">{[runEngineLabel(run), ...line].filter(Boolean).join(" · ")}</span>
       }
-      status={<LookDots look={routineLook(run.status, true)} />}
+      status={<LookDots look={routineLook(run.status, true, run.deliveryStatus === "missing")} />}
       disabled={!taskId}
       onClick={() => taskId && props.open(taskId, run.tabId)}
     />

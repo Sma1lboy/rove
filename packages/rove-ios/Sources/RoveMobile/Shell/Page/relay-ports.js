@@ -12,7 +12,8 @@
   const worker = {
     postMessage(message, [reply] = []) {
       if (message?.type === "rove.proxyRegisterGrant") ports.set(message.grant, message.port)
-      reply?.postMessage({ ok: true })
+      const streams = message?.type === "rove.mediaPing" && window.__roveMedia
+      reply?.postMessage(streams ? { media: "app" } : { ok: true })
     },
   }
   const registration = { active: worker }

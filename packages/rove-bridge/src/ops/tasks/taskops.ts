@@ -7,7 +7,7 @@ import {
   type CIFailingChecksRead,
   buildCIPromptForWorktree,
 } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import { buildPRPrompt, severalReposNote, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
+import { severalReposNote } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import {
   expandHome,
   filterSubdirs,
@@ -19,6 +19,7 @@ import {
   stripTrailingSlash,
 } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import { COMMIT_ASK } from "@sma1lboy/rove-core/lib/pure/pr/commit-ask.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { moveTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -44,7 +45,6 @@ const PATH_MAX = 1000
 export interface TaskOpsDeps {
   homeDir(): string
   buildCIPrompt: typeof buildCIPromptForWorktree
-  prPrompt(worktree: string): Promise<string>
   inputTyped: typeof engineInputHasText
   reorderTab(taskId: string, tabId: string, delta: -1 | 1, api: BridgeApi): Promise<boolean>
   openExternal(absPath: string): void
@@ -98,7 +98,6 @@ const realDeps: TaskOpsDeps = {
   isDir: (path) => statSync(path).isDirectory(),
   homeDir: homedir,
   buildCIPrompt: buildCIPromptForWorktree,
-  prPrompt: buildPRPrompt,
   inputTyped: engineInputHasText,
   reorderTab: reorderDaemonTab,
 }
@@ -136,7 +135,7 @@ function clearable(args: Args, name: string, check: (a: Args, n: string) => stri
 }
 
 async function codeOf(ctx: OpContext, id: string) {
-  const { task, worktree, away } = await codeWorktree<{
+  const { task, worktree } = await codeWorktree<{
     worktreePath?: string
     repo?: string
     branch?: string
@@ -146,7 +145,6 @@ async function codeOf(ctx: OpContext, id: string) {
   const { branch = "", prStatus } = task
   return {
     worktree,
-    away,
     branch,
     prNumber: prStatus?.number,
     baseRef: prStatus?.baseRef,
@@ -154,7 +152,7 @@ async function codeOf(ctx: OpContext, id: string) {
   }
 }
 
-const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments", "behind"] as const
+const PR_PROMPT_KINDS = ["commit", "conflicts", "landConflicts", "comments", "behind"] as const
 
 function conflictsPrompt(pr: string, base: string): string {
   return `${pr} has merge conflicts with ${base}. Fetch, merge ${base} into this branch, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge and push.`
@@ -179,9 +177,6 @@ function behindPrompt(pr: string, base: string): string {
 function commentsPrompt(pr: string): string {
   return `${pr} has review feedback to address. Read it with \`gh pr view --comments\` and \`gh api repos/{owner}/{repo}/pulls/<number>/comments\`, make a change for each point (reply only where you disagree and say why), run the project's checks, then commit and push.`
 }
-
-const COMMIT_PROMPT =
-  "Commit the uncommitted changes in this worktree. Review them with `git status` and `git diff`, split them into logical commits when they are unrelated, write each message in the style of this repo's recent `git log`, and do not push."
 
 function relativePath(a: Args): string {
   const rel = optStr(a, "path") ?? ""
@@ -258,15 +253,12 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   return { outcome: "sent" }
 }
 
-async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
+async function runTaskPrompt(a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, away, branch, prNumber, baseRef, repos } = await codeOf(ctx, id)
+  const { prNumber, baseRef, repos } = await codeOf(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
-  if (kind === "createPR") {
-    return { outcome: "ok", prompt: (away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree)) + repos }
-  }
-  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT + repos }
+  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_ASK + repos }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
   if (kind === "behind") return { outcome: "ok", prompt: behindPrompt(pr, baseRef || "its base branch") }
   if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }
@@ -290,7 +282,7 @@ async function runTaskOpenEditor(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
 
 async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const home = deps.homeDir()
-  const picked = optStr(a, "engine") === undefined ? undefined : await engineId(a, "engine", ctx)
+  const picked = optStr(a, "engine") === undefined ? undefined : engineId(a, "engine")
   const mdl = optModel(a)
   const effort = optEffort(a)
   const title = optStr(a, "title")
@@ -355,7 +347,7 @@ async function runTaskSyncBase(a: Args, api: BridgeApi) {
 
 async function runTaskSetEngine(a: Args, ctx: OpContext) {
   const id = taskId(a)
-  const vendor = await engineId(a, "engine", ctx)
+  const vendor = engineId(a, "engine")
   const effort = clearable(a, "effort", (args, n) => effortLevel(args, n))
   const mdl = clearable(a, "model", (args, n) => model(args, n))
   await ctx.api.rpc("task.setVendor", {
@@ -420,8 +412,8 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps:
-        "buildPRPrompt | rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments, behind); returns the prompt, sends nothing",
-      run: (a, ctx) => runTaskPrompt(deps, a, ctx),
+        "rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments, behind); returns the prompt, sends nothing",
+      run: (a, ctx) => runTaskPrompt(a, ctx),
     },
     "task.openEditor": {
       kind: "write",

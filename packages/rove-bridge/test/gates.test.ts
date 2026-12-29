@@ -75,6 +75,17 @@ describe("gate rows", () => {
     ])
   })
 
+  test("the answer card sees the send in progress and the highlighted choice when held", () => {
+    const owed = { status: "answered", handoff: "undelivered" } as const
+    const wait = { reason: "menu", detail: "Trust this folder" } as const
+    expect(
+      gateRows([gate({ ...owed, id: "g-1", sending: true }), gate({ ...owed, id: "g-2", wait })], tasks),
+    ).toMatchObject([
+      { id: "g-1", sending: true },
+      { id: "g-2", wait },
+    ])
+  })
+
   test("oldest first, ids ordered numerically; a task the list lost falls back to its id", () => {
     const rows = gateRows(
       [
@@ -157,6 +168,19 @@ describe("attention rows", () => {
     )
     expect(rows[0]).toMatchObject({ gateId: "g-1" })
     expect(rows[1]).not.toHaveProperty("gateId")
+  })
+
+  test("a gate whose answer has not reached the agent is marked owed, an open one is not", () => {
+    const row = (id: string, undelivered?: boolean) => ({
+      taskId: "T1",
+      tabId: null,
+      state: "decision_needed",
+      unread: false,
+      at: 1,
+      detail: { gate: { id, ...(undelivered ? { undelivered } : {}) } },
+    })
+    const rows = attentionRows([row("g-1", true), row("g-2")] as never, [])
+    expect(rows.map((r) => r.owed)).toEqual([true, undefined])
   })
 })
 

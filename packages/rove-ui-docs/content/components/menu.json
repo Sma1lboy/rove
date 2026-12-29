@@ -12,7 +12,7 @@
   ],
   "related": ["menu-sheet", "popover", "option-list", "select"],
   "lines": {
-    "shortcuts": "`key` shows a letter at the right of the row, and pressing that letter while the menu is open runs the item.",
+    "shortcuts": "`key` shows a letter at the right of the row, and pressing that letter while the menu is open runs the item. `note` puts a quiet value there instead, such as a count, and it is never cut off.",
     "submenu": "An item with `children` opens a second menu beside it on hover, click, Enter or the right arrow.",
     "checked": "`checked` adds a tick and a filled row, and the item is announced as a radio item; rebuild the items each time the menu opens.",
     "danger": "`danger` colours the item red, and giving it a different `section` from the row above draws a divider between them.",
@@ -49,7 +49,7 @@
       "slide-to-a-submenu": "滑向子菜单"
     },
     "lines": {
-      "shortcuts": "`key` 在行的右边显示一个字母，菜单打开时按这个字母就直接执行该项。",
+      "shortcuts": "`key` 在行的右边显示一个字母，菜单打开时按这个字母就直接执行该项。`note` 在同一位置放一个淡色的值，比如数量，标签再长也不会被截掉。",
       "submenu": "带 `children` 的项在悬停、点击、回车或按右方向键时，会在旁边打开第二层菜单。",
       "checked": "`checked` 给这一项打勾并加底色，读屏软件会把它读成单选项；每次打开菜单时重新生成 items。",
       "danger": "`danger` 把这一项标红；它的 `section` 和上一行不同，两行之间就会画一条分隔线。",

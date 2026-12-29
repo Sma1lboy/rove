@@ -249,9 +249,20 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       const fresh = !conn.enginesProbed
       conn.enginesProbed = true
       const all = optBool(a, "all")
-      const opts = { ...(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }), ...(all ? { all: true } : {}) }
+      let modelsPending = false
+      const opts = {
+        ...(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }),
+        ...(all ? { all: true } : {}),
+        onModelsPending: () => {
+          modelsPending = true
+        },
+      }
       const engines = await ops.engines(opts)
-      const reply = { engines, preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all) }
+      const reply = {
+        engines,
+        preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all),
+        ...(modelsPending ? { modelsPending } : {}),
+      }
       const replyKey = Bun.hash(JSON.stringify(reply)).toString(36)
       return a.known === replyKey ? { unchanged: true } : { ...reply, replyKey }
     }

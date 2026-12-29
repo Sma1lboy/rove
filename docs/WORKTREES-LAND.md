@@ -16,7 +16,7 @@ Rove refuses if the worktree is untracked, the base is dirty or detached, or the
 | What stops it | What you see | Next step |
 |---|---|---|
 | The branch conflicts with the base | The conflicting files | **Resolve conflicts** writes a prompt for the agent |
-| The work is not committed | The uncommitted files | **Commit** writes a prompt for the agent |
+| The work is not committed | The uncommitted files | **Commit** tells the agent to commit them, right away |
 | The base checkout has changes | Its folder and files. Rove does not stash or discard them | Clean it up, then **Check again** |
 
 After landing, the web client offers **Archive**. Opening a landed session does not create its worktree again; **Open worktree** or sending it a message does.

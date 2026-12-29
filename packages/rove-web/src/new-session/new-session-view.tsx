@@ -87,11 +87,13 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const repoTouched = useRef(back !== null)
   const [ungrouped, setUngrouped] = useState(seed.ungrouped === true && !back)
   const [toClones, setToClones] = useState<readonly string[]>(back?.clones ?? [])
-  const pickUngrouped = (): void => {
+  const pickUngrouped = (close: () => void): void => {
     repoTouched.current = true
     setUngrouped(true)
     setRepos([])
     setToClones([])
+    close()
+    toPrompt()
   }
   const [bases, setBases] = useState<Readonly<Record<string, string>>>(
     () => back?.bases ?? seededBases(startOf(lastSaved), seed),
@@ -158,6 +160,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     })
   }, [model, seed.repo])
 
+  const toPrompt = () => {
+    if (window.matchMedia("(pointer: fine)").matches) area.current?.focus()
+  }
   const pickedCount = repos.length + toClones.length
   const plain = repos.some((path) => probes[path]?.git === false)
   const inPlace = !remote && startsInPlace(worktree, plain, pickedCount)
@@ -262,7 +267,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   }
   if (slow) return <PreparingWorktree title={prompt} />
   return (
-    <NewSessionFrame seed={seed} scroller={scroller}>
+    <NewSessionFrame seed={seed} scroller={scroller} placed={remote ? remotePick !== null : pickedCount > 0}>
       <form
         className={C.SESSION_COMPOSER}
         inert={busy}
@@ -275,7 +280,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
           <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
           {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
-          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} onInvalid={setError} />
+          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} />
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
@@ -365,18 +370,17 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                   if (add) return setRepos((now) => toggleRepo(now, path, REPO_CAP - toClones.length))
                   setToClones([])
                   setRepos([path])
-                  setRepoQuery("")
-                  return close()
-                }
-                setRemotePick({ ref: path, clone: false })
+                } else setRemotePick({ ref: path, clone: false })
                 setRepoQuery("")
                 close()
+                toPrompt()
               }}
               onClone={(source, add, close) => {
                 setError(null)
                 if (remote) {
                   setRemotePick({ ref: source, clone: true })
-                  return close()
+                  close()
+                  return toPrompt()
                 }
                 repoTouched.current = true
                 setUngrouped(false)
@@ -385,6 +389,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                 setRepos([])
                 setRepoQuery("")
                 close()
+                toPrompt()
               }}
               remoteInfo={
                 remote

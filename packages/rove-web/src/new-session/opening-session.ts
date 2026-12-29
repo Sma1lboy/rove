@@ -33,3 +33,11 @@ export function awaitsTerminal(taskId: string, now: number = Date.now()): boolea
 export function placeholderWait(hasTab: boolean, waited: number): number {
   return Math.max(0, (hasTab ? UNDRAWN_MS : TABLESS_MS) - waited)
 }
+
+let failedHere: string | null = null
+
+export function failureShownHere(taskId: string | null): void {
+  failedHere = taskId
+}
+
+export const showsFailureOf = (taskId: string): boolean => failedHere === taskId

@@ -11,6 +11,9 @@ enum PageScript: String {
     /// reports each `/__port/` iframe, and carries `PortFrames`' requests as `sw.js` would (redirects, 502 on failure).
     /// Its element picker gets a stand-in for what was tapped.
     case relayPorts = "relay-ports"
+    /// On a relay page: gives rove-web's player (`media.tsx`) the frame its service worker would have, points the
+    /// recording in it at `MediaFeed`, and reads the parts that asks for. Needs `RelayShell`'s page policy.
+    case media
     /// Remembers what each `blob:` address of the page holds; its content policy keeps `fetch` from reading them.
     case blobs
     /// Tells `HeldPicture` which picture a touch landed on.

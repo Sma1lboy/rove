@@ -21,6 +21,8 @@ export const en = {
   archiveQueued: "Has a queued message",
   archiveBackground: "A background command is running",
   archiveBackgroundUnknown: "Can't tell whether a background command is still running:",
+  archiveLostAndUnknown:
+    "Can't pick up the conversation after you restore, and can't tell whether a background command is still running:",
   archiveChildBusy: "{child}: {why}",
   archiveAskOne: "Archive this session?",
   archiveAsk: "Archive {count} sessions?",
@@ -71,6 +73,7 @@ export const zh: typeof en = {
   archiveQueued: "有排队的消息",
   archiveBackground: "有后台命令在运行",
   archiveBackgroundUnknown: "看不出还有没有后台命令在运行：",
+  archiveLostAndUnknown: "恢复后接不回原来的对话，也看不出还有没有后台命令在运行：",
   archiveChildBusy: "{child}：{why}",
   archiveAskOne: "归档这个会话？",
   archiveAsk: "归档 {count} 个会话？",

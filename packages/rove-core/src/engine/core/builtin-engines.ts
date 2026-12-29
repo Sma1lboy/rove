@@ -7,6 +7,7 @@ import { claudeBackgroundCommands } from "../adapters/claude-code-local/backgrou
 import { ClaudeHookAdapter } from "../adapters/claude-code-local/hook-adapter.ts"
 import { isRovePluginEnabled } from "../adapters/claude-code-local/plugin-migration.ts"
 import { fetchClaudeQuotaUsage } from "../adapters/claude-code-local/quota.ts"
+import { claudeResumeChanges } from "../adapters/claude-code-local/resume-changes.ts"
 import { readClaudeTurns } from "../adapters/claude-code-local/turns.ts"
 import { claudeUsageLog } from "../adapters/claude-code-local/usage-log.ts"
 import { CodexHookAdapter } from "../adapters/codex-local/hook-adapter.ts"
@@ -62,6 +63,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     readTurns: readClaudeTurns,
     usageLog: claudeUsageLog,
     backgroundCommands: claudeBackgroundCommands,
+    resumeChanges: claudeResumeChanges,
   },
   codex: {
     ...BUILTIN_ENGINE_SPECS.codex,

@@ -57,6 +57,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "rove-doctor-"))
   process.env.ROVE_HOME_DIR = home
   mkdirSync(join(home, ".rove"), { recursive: true })
+  writeFileSync(join(home, ".rove", "daemon.log"), "")
   mocks.request.mockReset()
   mocks.close.mockReset()
   mocks.inspectLegacyTmux.mockReset().mockResolvedValue({
@@ -179,9 +180,34 @@ describe("runDoctorSubcommand", () => {
     expect(output()).toContain("will run:")
     expect(output()).toContain("daemon restart")
     expect(output()).not.toContain("rove reset")
-    expect(output()).toContain("starts on demand")
+    expect(output()).toContain("the first session starts it")
     expect(output()).toContain("nothing was executed")
     expect(output()).not.toContain("✓ done")
+  })
+
+  it("calls a home Rove never ran in new, not broken, and names the next step", async () => {
+    rmSync(join(home, ".rove"), { recursive: true })
+    mocks.request.mockRejectedValue(new Error("not running"))
+    mocks.skillOverview.mockReturnValue({ targets: [{}], installed: false, outdated: [] })
+    mocks.detectEngineStatuses.mockResolvedValue([
+      { vendor: "claude", binary: { found: true, path: "/bin/claude" }, account: { kind: "oauth" } },
+    ])
+    const broken = () =>
+      output()
+        .split("\n")
+        .filter((line) => /^(daemon|pty host|skill) ?:.*✗/.test(line))
+
+    await runDoctorSubcommand([])
+    expect(broken()).toEqual([])
+    expect(output()).toContain("Next: cd into a git repository and run `rove`")
+
+    logSpy.mockClear()
+    mkdirSync(join(home, ".rove"))
+    writeFileSync(join(home, ".rove", "daemon.log"), "boom\n")
+    await runDoctorSubcommand([])
+    expect(broken().map((line) => line.split(":")[0]?.trim())).toEqual(["daemon", "skill"])
+    expect(output()).toContain("known fix")
+    expect(output()).not.toContain("has not been started yet")
   })
 
   it("still proposes reset for a WEDGED pty host (live pid, dead socket)", async () => {
@@ -196,7 +222,7 @@ describe("runDoctorSubcommand", () => {
 
     expect(output()).toContain("WEDGED")
     expect(output()).toMatch(/(rove|rove) reset/)
-    expect(output()).not.toContain("starts on demand")
+    expect(output()).not.toContain("the first session starts it")
     expect(output()).toContain("the PTY host process is alive but its socket is unreachable (wedged)")
   })
 

@@ -89,7 +89,12 @@ export async function startDirSession(
     return { taskId, task: opened, engine: launchedEngine(opened), ...where, started: true, tabId: tab.tab.id }
   }
   const brief = args.bool("no-dispatcher") === true ? prompt : await withPeerProvenance(daemon, taskId, prompt)
-  const delivered = await deliverArmed(ctx, daemon, taskId, { ...target, newTask: true }, brief)
+  const delivered = await deliverArmed(ctx, daemon, taskId, { ...target, newTask: true }, brief).catch(
+    async (err: unknown) => {
+      await persistPrompt(daemon, taskId, prompt)
+      throw err
+    },
+  )
   if (!delivered.delivered) {
     throw new ApiError(`task ${taskId} created but the prompt was not delivered`, "NOT_DELIVERED", { taskId, ...where })
   }

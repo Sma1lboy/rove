@@ -3,7 +3,6 @@ import { useEffect } from "react"
 import { chatsAsBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { searchAsked } from "../files/search-asked.ts"
-import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel, showPanel } from "../panels/panel-state.ts"
@@ -122,18 +121,6 @@ export const ACTIONS: readonly PrefixAction[] = [
       enterWorkspace()
       showPanel(task.id, "files")
       searchAsked.set(task.id)
-    },
-  },
-  {
-    id: "files.createPR",
-    live: (m) => !!selectedTask(m),
-    run: (model) => {
-      const task = selectedTask(model)
-      if (!task) return
-      void model.client
-        .request("tab.requestPR", model.engineTarget(task.id))
-        .then(() => toast(t("files.prRequested")))
-        .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
     },
   },
   {

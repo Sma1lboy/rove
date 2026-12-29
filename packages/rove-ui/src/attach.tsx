@@ -37,8 +37,17 @@ function bytes(n: number): string {
 
 const BLOCK = "size-14 rounded-item bg-control"
 const EDGE = "outline-1 -outline-offset-1 outline-foreground/10"
+const NAMED = `h-14 w-[13.5em] rounded-item bg-control text-meta ${EDGE}`
+const PICTURE = /\.(?:png|jpe?g|gif|webp|avif|heic|heif|bmp|svg)$/i
 
-function Face({ name, thumb }: Thumb) {
+function nameEnds(name: string): [string, string] {
+  const dot = name.lastIndexOf(".")
+  const ext = dot > 0 && name.length - dot <= 9 ? name.length - dot : 0
+  const keep = Math.min(name.length, ext + 4)
+  return [name.slice(0, name.length - keep), name.slice(name.length - keep)]
+}
+
+function Face({ name, thumb, size }: Thumb) {
   const [state, setState] = useState<"loading" | "shown" | "failed">("loading")
   if (thumb && state !== "failed")
     return (
@@ -57,10 +66,27 @@ function Face({ name, thumb }: Thumb) {
       </span>
     )
   const ext = name.includes(".") ? (name.split(".").pop() ?? "") : ""
+  const kind = ext.slice(0, 4) || "file"
+  if (PICTURE.test(name))
+    return (
+      <span className={`${BLOCK} flex flex-col items-start justify-between p-2 text-subtle-foreground`}>
+        <Icon name="file" size="md" />
+        <span className="font-mono text-meta leading-none uppercase">{kind}</span>
+      </span>
+    )
+  const [start, end] = nameEnds(name)
   return (
-    <span className={`${BLOCK} flex flex-col items-start justify-between p-2 text-subtle-foreground`}>
+    <span className={`${NAMED} flex items-center gap-2 px-2.5 text-subtle-foreground`}>
       <Icon name="file" size="md" />
-      <span className="font-mono text-meta leading-none uppercase">{ext.slice(0, 4) || "file"}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex min-w-0 font-sans leading-4 font-medium text-foreground">
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">{start}</span>
+          <span className="flex-none whitespace-pre">{end}</span>
+        </span>
+        <span className="font-mono leading-none uppercase">
+          {size === undefined ? kind : `${kind} · ${bytes(size)}`}
+        </span>
+      </span>
     </span>
   )
 }
@@ -121,7 +147,7 @@ function Item(props: {
   const [added] = useState(item.pending)
   return (
     <li
-      className={`group relative size-14 shrink-0 ${added ? "motion-safe:animate-rise-in" : ""}`}
+      className={`group relative h-14 shrink-0 ${added ? "motion-safe:animate-rise-in" : ""}`}
       title={item.detail ?? (item.size === undefined ? item.name : `${item.name} · ${bytes(item.size)}`)}
       data-attachment-state={item.state}
     >

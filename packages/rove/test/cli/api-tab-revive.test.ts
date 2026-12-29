@@ -38,14 +38,16 @@ vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngin
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { runVerb } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
+import { reviveTab } from "@sma1lboy/rove-api/cli/api/tabs/tab-revive.ts"
 import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
+import { joinTaskTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { dispatch, fakeCtx } from "../daemon/handler-test-context.ts"
 import { SAID, SAID_AT, linkedWorktree, recordConversation } from "../engine/history-fixtures.ts"
 import { INPUT_SCREEN } from "../engine/input-screen.ts"
 import { stubUserHome } from "../user-home.ts"
-import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
+import { FakeClient, recordingDelivery, stubRuntime } from "./api-handler-fixtures.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
 let home: string
@@ -70,6 +72,22 @@ beforeEach(() => {
   writeFileSync(join(home, ".config/rove/state.json"), "{}")
 })
 afterEach(() => vi.unstubAllEnvs())
+
+it("an answer cannot open a fresh conversation or replace the shell left by the owner", async () => {
+  host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+  const resume = (row: object) => {
+    const daemon = tabsDaemon({ seed: { t: state(row) }, extra: { "task.get": () => ({ task: target() }) } })
+    return defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, {
+      requireResume: true,
+      replaceExited: true,
+    })
+  }
+  await expect(resume(engineRow())).rejects.toThrow("original conversation")
+  host.screen = "Engine ended. This tab is a shell in the same folder now; run the engine again to continue."
+  await expect(resume(engineRow({ sessionId: "abc", spawned: true }))).rejects.toThrow("closed")
+  expect(opened()).toBeUndefined()
+  expect(host.calls.some(({ name }) => name === "pty.kill")).toBe(false)
+})
 
 it("a tab with a running PTY is left alone", async () => {
   host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
@@ -364,6 +382,52 @@ it("a session whose first start failed before its tab was recorded relaunches as
   expect(out).toMatchObject({ revived: true, resumed: false })
   expect(daemon.tabs("t")?.tabs[0]).toMatchObject({ id: "tab-1", kind: "engine" })
   expect(opened()?.payload).toMatchObject({ key: "t::tab-1" })
+})
+
+function replaceFailedStart() {
+  const task = { ...target(), vendor: "codex", command: "codex" }
+  const daemon = tabsDaemon({ extra: { "task.get": () => ({ task }) } })
+  const key = "t::tab-1"
+  const sessions = [{ key, pid: 123, alive: true, command: ["codex"] }]
+  host.sessions = sessions
+  const tabs = joinTaskTabs(undefined, task.id, sessions, {}, undefined, new Map([[key, false]]))
+  const { deliver, calls } = recordingDelivery()
+  const result = invokeVerb(
+    "send",
+    [
+      ...["--task-id", task.id, "--tab", "tab-1", "--replace", "--command", "claude", "--model", "haiku"],
+      ...["--reviewed-handoff", "--plain", "--prompt", "first message"],
+    ],
+    {
+      client: daemon.client,
+      runtime: stubRuntime({ taskTabs: async () => ({ tabs, running: false }), reviveTab, deliverPrompt: deliver }),
+    },
+  )
+  return { result, calls, daemon }
+}
+
+it("send --replace starts the picked engine when the first engine exited before saving tab-1", async () => {
+  host.afterOpen = RUNNING
+  host.engine = "engine"
+  host.screen = INPUT_SCREEN
+  const { result, calls, daemon } = replaceFailedStart()
+  await expect(result).resolves.toMatchObject({ delivered: true, replacedTab: "tab-1" })
+  expect(launchLine()).toContain("claude")
+  expect(launchLine()).toContain("--model haiku")
+  expect(calls.map((c) => c.prompt)).toEqual(["first message"])
+  expect(daemon.tabs("t")?.tabs[0]).toMatchObject({ vendor: "claude", model: "haiku", spawned: true })
+})
+
+it("a failed replacement reports the new engine's error and restores the task defaults", async () => {
+  host.afterOpen = []
+  host.screen = "Not logged in · Please run /login\r\n  ⚠ Engine exited (code 1).\r\n"
+  const { result, calls, daemon } = replaceFailedStart()
+  await expect(result).rejects.toMatchObject({
+    code: "SESSION_FAILED",
+    data: { failure: { engine: "Claude", cause: "signIn" } },
+  })
+  expect(calls).toHaveLength(0)
+  expect(daemon.tabs("t")?.tabs).toEqual([engineRow()])
 })
 
 it("a task that never had a tab (a bot made with --no-hello) gets its tab-1 and a fresh engine", async () => {

@@ -9,10 +9,12 @@ stub("localStorage", {
   setItem: (key: string, value: string) => void kept.set(key, value),
   removeItem: (key: string) => void kept.delete(key),
 })
-const { noticeState, watching } = await import("../src/inbox/notify.ts")
+const { noticeState, showNotice, watching } = await import("../src/inbox/notify.ts")
+const { failureShownHere } = await import("../src/new-session/opening-session.ts")
+const { createStore } = await import("../src/store.ts")
 const { askForPush, disablePush, startPush } = await import("../src/relay/web-push.ts")
 const { ViewingReport } = await import("../src/inbox/viewing.ts")
-const { toasts } = await import("../src/ui.ts")
+const { newSession, toasts } = await import("../src/ui.ts")
 const { t } = await import("../src/i18n/index.ts")
 const before = ["Notification", "window", "document", "navigator", "PushManager"].map(
   (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
@@ -184,4 +186,17 @@ test("a notice names the state with the Inbox's word", () => {
   expect(noticeState({ kind: "done" }, "idle")).toBe(t("inbox.state.done"))
   const ask = { taskId: "a", state: "decision_needed", at: 1 }
   expect(noticeState({ kind: "needs_input", ask }, "running")).toBe(t("inbox.state.decision"))
+})
+
+test("a start that failed on the New session page, where the reason is already shown, raises no toast", () => {
+  const model = { selection: createStore({}), tabs: createStore({}), isOpen: () => false } as never
+  const task = { id: "T1", label: "Fix login" } as never
+  newSession.set({ ungrouped: true })
+  failureShownHere("T1")
+  showNotice(model, task, "error", "Engine exited")
+  expect(toasts.get()).toEqual([])
+  failureShownHere(null)
+  showNotice(model, task, "error", "Engine exited")
+  expect(toasts.get().map((item) => item.text)).toEqual(["Fix login · Engine exited"])
+  newSession.set(null)
 })

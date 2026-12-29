@@ -9,6 +9,7 @@ Object.defineProperty(globalThis, "navigator", {
   value: { language: "en-US", languages: ["en-US"], platform: "Linux", userAgent: "bun" },
 })
 g.window ??= globalThis
+g.CSS ??= { supports: () => true }
 const memory = new Map<string, string>()
 g.localStorage ??= {
   getItem: (k: string) => memory.get(k) ?? null,

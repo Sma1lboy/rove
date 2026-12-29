@@ -13,7 +13,7 @@ describe("task.openCheckout", () => {
       { "project.ensure": { repo: "/private/var/work/rove" }, "task.openDir": { taskId: "S1" } },
     )
     expect(result).toEqual({ taskId: "S1" })
-    expect(calls.map((c) => ("rpc" in c ? c.rpc : c.verb))).toEqual(["engine-list", "project.ensure", "task.openDir"])
+    expect(calls.map((c) => ("rpc" in c ? c.rpc : c.verb))).toEqual(["project.ensure", "task.openDir"])
     expect(calls.at(-1)).toEqual({
       rpc: "task.openDir",
       payload: { dir: "/private/var/work/rove", vendor: "codex", title: "fix login", model: "gpt-5" },
@@ -29,7 +29,7 @@ describe("task.openCheckout", () => {
       { "task.openDir": { taskId: "D1" } },
     )
     expect(result).toEqual({ taskId: "D1" })
-    expect(calls.map((c) => ("rpc" in c ? c.rpc : c.verb))).toEqual(["engine-list", "task.openDir"])
+    expect(calls.map((c) => ("rpc" in c ? c.rpc : c.verb))).toEqual(["task.openDir"])
     expect(calls.at(-1)).toEqual({ rpc: "task.openDir", payload: { dir: "/home/me/notes", vendor: "codex" } })
   })
 
@@ -38,6 +38,11 @@ describe("task.openCheckout", () => {
     taskOpDeps.isDirectory = () => false
     await refused("task.openCheckout", { repo: "/nope" })
     await refused("task.openCheckout", { repo: "rel" })
+  })
+
+  test("an engine Rove does not know is refused before the project is saved", async () => {
+    taskOpDeps.validateRepoPath = () => null
+    await refused("task.openCheckout", { repo: "/work/rove", engine: "nope" })
   })
 })
 

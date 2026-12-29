@@ -46,7 +46,6 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 | `ctrl+a` `g` | Web and desktop: open a file by name or path (proposed) |
 | `ctrl+a` `shift+f` | Web and desktop: search text in files (proposed) |
 | `ctrl+a` `,` | Open Settings |
-| `ctrl+a` `p` / `P` | Create PR for active or highlighted session |
 | `ctrl+a` `k` | Pull failing PR check logs into engine (proposed) |
 | `ctrl+a` `u` | Merge base branch into worktree (proposed) |
 | `ctrl+a` `r` | Redraw screen, or refresh Rove when daemon is outdated (proposed) |
@@ -59,7 +58,7 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
 
-**PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Chat view](WEB-CHAT.md#the-message-box).
+**PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Send, hold and attach](WEB-CHAT-SENDING.md).
 
 ## Hold ctrl to reveal follow-up keys
 

@@ -1,4 +1,3 @@
-import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
@@ -10,11 +9,14 @@ import { demoMediaReply } from "./demo-media.ts"
 import { demoDocs } from "./docs.ts"
 import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./files.ts"
 import { demoFollowUps, demoLiveHooks } from "./follow-ups.ts"
+import { demoGates } from "./gates.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
+import { moreSessions } from "./more-sessions.ts"
 import { demoNewChat, demoUpdating } from "./new-chat.ts"
 import { createDemoPose } from "./poses.ts"
+import { demoRoutinePreview, demoRoutineWrite } from "./routines.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
@@ -37,25 +39,9 @@ const botTurns = [
 const unreadDemo = query.has("unread") && query.has("bots")
 const longDemo = query.has("long") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
-if (query.has("children"))
-  also(
-    "tasks.subscribe",
-    "tasks",
-    ["Invoice list query", "Cursor encoding", "Page size limit", "API docs", "Client SDK", "Load test"].map(
-      (title, i): Json => ({
-        id: `T-WORK-${i + 1}`,
-        kind: "task",
-        status: i < 2 ? "in_progress" : "done",
-        repo: "/work/payments-api",
-        label: title,
-        title,
-        parentTaskId: "T-WORK",
-        branch: `feat/pagination-${i + 1}`,
-      }),
-    ),
-  )
+also("tasks.subscribe", "tasks", moreSessions)
 if (query.has("bots")) {
-  const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
+  const extra = bots as unknown as { tasks: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
     ...extra.tasks,
     {
@@ -91,25 +77,9 @@ if (query.has("bots")) {
       pr: { number: 82, lifecycle: "merged", url: "https://github.com/example/payments-api/pull/82" },
     },
   ])
-  also("tasks.subscribe", "gates", extra.gates)
-  also(
-    "tasks.subscribe",
-    "attention",
-    extra.gates.flatMap((gate) =>
-      isObj(gate) && typeof gate.id === "string"
-        ? [
-            {
-              taskId: gate.taskId,
-              tabId: gate.tabId,
-              state: "decision_needed",
-              gateId: gate.id,
-              at: isObj(gate.createdAt) ? { ...gate.createdAt, $as: "ms" } : Date.now(),
-              unread: true,
-            },
-          ]
-        : [],
-    ),
-  )
+  const questions = demoGates(bots.gates, query)
+  also("tasks.subscribe", "gates", questions.gates as unknown as Json[])
+  also("tasks.subscribe", "attention", questions.attention)
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"]))
     ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] }, "T-OPENING": { tabs: [] } }
@@ -286,9 +256,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return { updated: true }
   }
   const routines = ops["routine.list"]
-  if (op === "routine.update" && isObj(routines) && Array.isArray(routines.automations)) {
-    for (const row of routines.automations) if (isObj(row) && row.id === args.id) Object.assign(row, args)
-    return {}
+  if (isObj(routines) && Array.isArray(routines.automations)) {
+    const made = demoRoutineWrite(op, args, routines.automations, now)
+    if (made) return made
   }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
@@ -334,15 +304,11 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     entry = bots.weeklyConversation
   if (op === "output.read" && ops["bots.routines"])
     entry = (bots.conversations as unknown as Obj)[String(args.taskId)] ?? entry
-  if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
+  if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"])
+    entry = { runs: bots.weeklyRuns as unknown as Json }
   if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
     entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }
-  if (op === "routine.preview")
-    entry = {
-      runs: nextCronRuns(String(args.schedule), now, 3).map((at) => new Date(at).toISOString()),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      computer: "Demo Mac",
-    }
+  if (op === "routine.preview") entry = demoRoutinePreview(String(args.schedule), now)
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}

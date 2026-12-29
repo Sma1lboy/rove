@@ -87,8 +87,6 @@ function WorkspaceHelpDriver(props: { showDialogTarget?: boolean; showFocusTarge
     backToPreviousTask: NOOP,
     openInbox: NOOP,
     enterMoveMode: NOOP,
-    createPR: NOOP,
-    createPRFor: NOOP,
     fixChecksFor: () => {},
     syncBaseFor: () => {},
     toggleSortMode: NOOP,
@@ -184,8 +182,8 @@ describe("which-key prefix guide", () => {
       true,
       [
         { stroke: "f", action: "chat.fork.new" },
-        { stroke: "p", action: "files.createPR" },
-        { stroke: "P", action: "files.createPR" },
+        { stroke: "n", action: "task.new" },
+        { stroke: "t", action: "task.new" },
         { stroke: "1", action: "kanban.open" },
         { stroke: ",", action: "settings.open.sidebar" },
       ],
@@ -204,8 +202,8 @@ describe("which-key prefix guide", () => {
     expect(text).toContain("Views")
     expect(text).toContain("Sessions")
     expect(text).toContain("Tools")
-    expect(text).toContain("p/P")
-    expect(text).toContain("Ask the agent to create a PR from this session")
+    expect(text).toContain("n/t")
+    expect(text).toContain("New session")
   })
 
   it("opens from a bare ctrl press and closes on its release event", async () => {
@@ -339,7 +337,7 @@ describe("the resolved-action feed against a CELL budget", () => {
     const row = await feedRow("zh")
     expect(row.indexOf("ctrl+a")).toBe(2)
     expect(row).toContain("打开例行任务…")
-    expect(row).not.toContain("定时任务）")
+    expect(row).not.toContain("定时干活）")
     expect(displayWidth(row.trim())).toBeLessThanOrEqual(HUD_WIDTH - 2)
   })
 })

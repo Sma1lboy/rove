@@ -20,6 +20,7 @@ import type { AppModel } from "../model.ts"
 import { errorMessage, fill, useCopy, useReload } from "../mods/pages-kit.ts"
 import { isRoveApiCommand, liveToolBrief } from "../mods/rove-api-brief.ts"
 import { RoutineComposer, routineCreateArgs } from "../routines/routine-composer.tsx"
+import { failureText } from "../routines/routine-run-text.ts"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { openConnectors, openPage } from "../shell/layout.ts"
@@ -129,7 +130,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     const status = routines?.lastRunStatus?.[id]
     if (status === "script_failed") return t("bots.scriptFailed")
     if (status === "dispatch_failed") return t("bots.dispatchFailed")
-    return t("bots.unavailable")
+    const failure = routines?.lastFailure?.[id]
+    return failure && status !== "skipped_unavailable" ? failureText(failure) : t("bots.unavailable")
   }
   const openRoutine = (id: string): void => {
     routineFocus.set(id)
@@ -143,6 +145,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         tasks={[{ id: task.id, title: task.label, repo: task.repo }]}
         defaultRepo={task.repo}
         defaultTarget={{ kind: "existing-tab", taskId: task.id, tabId }}
+        bot={task.label}
         onSubmit={async (draft) => {
           try {
             await model.client.request("routine.create", routineCreateArgs(draft))
@@ -342,7 +345,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   <span className={BOT_LINE_TEXT} title={routineName(routine)}>
                     {routineName(routine)}
                   </span>
-                  {routineNeedsYou(routines ?? null, routine.id) && (
+                  {routineNeedsYou(routines ?? null, {
+                    ...routine,
+                    enabled: flipped[routine.id] ?? routine.enabled,
+                  }) && (
                     <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
                       {lastIssue(routine.id)}
                     </Swap>

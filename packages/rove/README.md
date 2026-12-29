@@ -11,7 +11,7 @@ bun install -g @sma1lboy/rove                         # bun
 npx @sma1lboy/rove                                    # no install
 ```
 
-Then:
+After the `curl` install, open a new terminal or run the `export PATH=…` line it prints last. Then:
 
 ```bash
 rove add /path/to/repo

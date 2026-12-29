@@ -1,17 +1,10 @@
 export const en = {
   overlap: {
-    unmerged: "Git conflict",
-    both: "Both",
-    committed: "Committed",
-    local: "Local",
-    outdated: "Snapshot expired",
-    sameFile: "Files in common",
-    hint: "Changes to the same file may merge cleanly. Check Git for conflicts.",
-    checkSessions: "Other sessions",
-    unavailable: "{n} unavailable",
-    nextSessions: "{start}–{end} of {total} · Next",
-    recheck: "Refresh",
-    moreMatches: "{n} more matches",
+    also: "{count} other sessions are changing this",
+    alsoOne: "1 other session is changing this",
+    conflict: "{session} · Git conflict",
+    committed: "{session} · committed",
+    uncommitted: "{session} · not committed",
   },
   reviewQueue: {
     sourceIssues: "Issues",
@@ -40,18 +33,11 @@ export const en = {
 
 export const zh: typeof en = {
   overlap: {
-    unmerged: "Git 冲突",
-    both: "两者都有",
-    committed: "已提交",
-    local: "未提交",
-    outdated: "快照已过期",
-    sameFile: "共同修改的文件",
-    hint: "修改同一文件不一定冲突，请以 Git 检查结果为准。",
-    checkSessions: "其他会话",
-    unavailable: "{n} 个不可用",
-    nextSessions: "第 {start}–{end} 个，共 {total} 个 · 下一批",
-    recheck: "刷新",
-    moreMatches: "还有 {n} 项重叠",
+    also: "还有 {count} 个会话在改",
+    alsoOne: "还有 1 个会话在改",
+    conflict: "{session} · 有 Git 冲突",
+    committed: "{session} · 已提交",
+    uncommitted: "{session} · 还没提交",
   },
   reviewQueue: {
     sourceIssues: "议题",

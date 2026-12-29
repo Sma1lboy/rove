@@ -23,6 +23,7 @@ import {
   validateRepoPath,
 } from "@sma1lboy/rove-core/worktree/git-snapshot-async.ts"
 import { repoIdOf } from "@sma1lboy/rove-daemon/repo-id.ts"
+import { knownEngineRows } from "../../rove-ops-engines.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { absPath, isAbsPath } from "../args.ts"
 import { copyThere } from "../files/attachments.ts"
@@ -129,9 +130,8 @@ export function optEffort(args: Args, name = "effort"): string | undefined {
   return v === undefined || v === null || v === "" ? undefined : effortLevel(args, name)
 }
 
-async function knownEngineIds(ctx: OpContext): Promise<ReadonlySet<string>> {
-  const res = await ctx.api.verb<{ engines?: ReadonlyArray<{ id: string }> }>("engine-list", [])
-  return new Set((res.engines ?? []).map((e) => e.id))
+function isKnownEngine(id: string): boolean {
+  return knownEngineRows().some((row) => row.id === id)
 }
 
 function checkEngineShape(id: unknown, name: string): string {
@@ -139,10 +139,9 @@ function checkEngineShape(id: unknown, name: string): string {
   return id
 }
 
-export async function engineId(args: Args, name: string, ctx: OpContext): Promise<string> {
+export function engineId(args: Args, name: string): string {
   const id = checkEngineShape(args[name], name)
-  if (!(await knownEngineIds(ctx)).has(id))
-    throw new BridgeError("UNKNOWN_ENGINE", `${name} ${id} is not a known engine`)
+  if (!isKnownEngine(id)) throw new BridgeError("UNKNOWN_ENGINE", `${name} ${id} is not a known engine`)
   return id
 }
 
@@ -187,10 +186,9 @@ export function agentPins(
   return pairs.length > 0 ? pairs.join(",") : undefined
 }
 
-export async function checkAgentEngines(plan: ReadonlyArray<{ id: string }>, ctx: OpContext): Promise<void> {
-  const known = await knownEngineIds(ctx)
+export function checkAgentEngines(plan: ReadonlyArray<{ id: string }>): void {
   for (const { id } of plan) {
-    if (!known.has(id)) throw new BridgeError("UNKNOWN_ENGINE", `agents engine ${id} is not a known engine`)
+    if (!isKnownEngine(id)) throw new BridgeError("UNKNOWN_ENGINE", `agents engine ${id} is not a known engine`)
   }
 }
 

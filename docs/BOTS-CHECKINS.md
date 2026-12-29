@@ -30,7 +30,7 @@ When a bot hands you something and you do not get back to it, the bot mentions i
 
 To tell whether you are there, Rove keeps one time, `~/.rove/owner-active`, on the computer that runs it: your last click, key press or message in the web app, on the phone or in the terminal. An open page, a reconnect or an agent's message does not count. The time is not uploaded, and nothing about what you did is stored.
 
-The reminder is a routine named `<bot>: unfinished things`. It exists only while the list has something on it. When the daemon starts and when you come back, Rove dates lines written there without a date (by hand, or by an older Rove) and makes the routine if it is missing. Bots with check-ins off do not bring things up.
+The reminder is a routine named `<bot>: unfinished things`. It exists only while the list has something on it. Rove keeps it for the bot, so it is not on the Routines page or in the bot panel; `rove api routine-list` still lists it. When the daemon starts and when you come back, Rove dates lines written there without a date (by hand, or by an older Rove) and makes the routine if it is missing. Bots with check-ins off do not bring things up.
 
 ### Turn check-ins off
 
@@ -62,5 +62,5 @@ Put personal rules in `SOUL.md` instead of `AGENTS.md`, because Rove rewrites `A
 
 - [Bots overview](BOTS.md)
 - [Headless engines and endpoints](BOTS-ENGINES.md)
-- [Web sidebar, faces, and Bot panel](BOTS-PANEL.md)
+- [The Bot panel](BOTS-PANEL.md)
 - [Routines](ROUTINES.md)

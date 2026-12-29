@@ -64,17 +64,25 @@ export function routineCreateArgs(draft: ComposerDraft, engine: RoutineEngine = 
 
 export type RoutineEngine = EnginePins & { readonly engine?: string }
 
+export function startingRepo(repos: readonly string[], current: string | null | undefined): string | null {
+  if (current === null) return null
+  return repos.find((repo) => current && repoKey(repo) === repoKey(current)) ?? repos[0] ?? null
+}
+
+const SHOWN_AT_FIELD = new Set(["name", "repo", "target", "targetTab", "prompt"])
+
 export function RoutineComposer(props: {
   model: AppModel
   repos: readonly string[]
   tasks: readonly TargetTask[]
-  defaultRepo?: string
+  defaultRepo?: string | null
   defaultTarget?: ComposerDraft["target"]
+  bot?: string
   editing?: Automation
   startAt?: "name" | "schedule"
   onSubmit: (draft: ComposerDraft, engine: RoutineEngine) => Promise<void> | void
 }) {
-  const { editing } = props
+  const { editing, bot } = props
   const { auto, common } = useCopy()
   const key = `form/routine/${editing?.id ?? `new/${props.defaultTarget?.taskId ?? ""}`}`
   const form = useFormDraft<ComposerDraft>(key, {
@@ -86,10 +94,7 @@ export function RoutineComposer(props: {
       triggerMode: editing.schedule ? "schedule" : "event",
       schedule: editing.schedule ?? EMPTY_DRAFT.schedule,
     }),
-    repo:
-      props.repos.find((repo) => props.defaultRepo && repoKey(repo) === repoKey(props.defaultRepo)) ??
-      props.repos[0] ??
-      null,
+    repo: startingRepo(props.repos, props.defaultRepo),
   })
   const draft = form.now
   const [engine, setEngine] = useState("")
@@ -99,6 +104,7 @@ export function RoutineComposer(props: {
   const fresh = !editing && !draft.target
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [gap, setGap] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
   const at = (name: string) => (el: HTMLElement | null) => {
     refs.current[name] = el
@@ -110,8 +116,9 @@ export function RoutineComposer(props: {
   const patch = (next: Partial<ComposerDraft>) => {
     form.patch(next)
     setError(null)
+    setGap(null)
   }
-  const triggerMode = draftTriggerMode(draft)
+  const triggerMode = bot ? "schedule" : draftTriggerMode(draft)
   const eventKind: AutomationEventKind = draft.eventKind ?? "ci_failed"
   const commit = async () => {
     if (busy) return
@@ -143,12 +150,14 @@ export function RoutineComposer(props: {
       }
       return
     }
-    const gap = firstIncompleteField(draft)
-    if (gap) {
-      refs.current[gap]?.focus()
-      setError(Reflect.get(auto.missing, gap) as string)
+    const missing = firstIncompleteField(draft)
+    if (missing) {
+      refs.current[missing]?.focus()
+      setGap(missing)
+      setError(Reflect.get(auto.missing, missing) as string)
     }
   }
+  const note = (field: string) => gap === field && <ErrorLine as="span">{error}</ErrorLine>
 
   const targets =
     draft.repo === null ? [] : props.tasks.filter((task) => repoKey(task.repo) === repoKey(draft.repo ?? ""))
@@ -157,7 +166,7 @@ export function RoutineComposer(props: {
     e.preventDefault()
     refs.current[next]?.focus()
   }
-  const title = editing ? t("pages.editRoutine") : auto.newTitle
+  const title = editing ? t("pages.editRoutine") : bot ? t("bots.routineFor", { name: bot }) : auto.newTitle
   return (
     <DialogShell title={title} wide keeps>
       <div className={DIALOG_BODY}>
@@ -167,13 +176,14 @@ export function RoutineComposer(props: {
             ref={at("name")}
             className={INPUT}
             spellCheck={false}
-            placeholder={auto.namePlaceholder}
+            placeholder={bot ? t("bots.routineNameHint") : auto.namePlaceholder}
             value={draft.name}
             onChange={(e) => patch({ name: e.target.value })}
-            onKeyDown={nextOnEnter(editing ? "prompt" : "repo")}
+            onKeyDown={nextOnEnter(editing || bot ? "prompt" : "repo")}
           />
+          {note("name")}
         </label>
-        {!editing && (
+        {!editing && !bot && (
           <>
             <div className={FIELD}>
               <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
@@ -191,6 +201,7 @@ export function RoutineComposer(props: {
                   label: repo === null ? t("rail.noProject") : projectLabel(repo, props.repos),
                 }))}
               />
+              {note("repo")}
             </div>
             <div className={FIELD}>
               <span className={FIELD_LABEL}>{auto.fieldTarget}</span>
@@ -206,6 +217,7 @@ export function RoutineComposer(props: {
                   patch({ target: id ? { kind: "existing-tab", taskId: id, tabId: "tab-1" } : undefined })
                 }
               />
+              {note("target")}
             </div>
           </>
         )}
@@ -215,7 +227,7 @@ export function RoutineComposer(props: {
             <EngineSetChip engines={engines} sets={sets} onEngine={setEngine} look="form" />
           </div>
         )}
-        {!editing && draft.target && (
+        {!editing && !bot && draft.target && (
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldTargetTab}</span>
             <input
@@ -226,10 +238,11 @@ export function RoutineComposer(props: {
               onChange={(e) => draft.target && patch({ target: { ...draft.target, tabId: e.target.value } })}
               onKeyDown={nextOnEnter("prompt")}
             />
+            {note("targetTab")}
           </label>
         )}
         <label className={FIELD}>
-          <span className={`${FIELD_LABEL}`}>{auto.fieldPrompt}</span>
+          <span className={`${FIELD_LABEL}`}>{bot ? t("bots.routineDo") : auto.fieldPrompt}</span>
           <textarea
             ref={(el) => {
               refs.current.prompt = el
@@ -238,7 +251,7 @@ export function RoutineComposer(props: {
             rows={1}
             className={`${INPUT} ${TEXTAREA}`}
             spellCheck={false}
-            placeholder={auto.promptPlaceholder}
+            placeholder={bot ? t("bots.routineDoHint") : auto.promptPlaceholder}
             value={draft.prompt}
             onChange={(e) => patch({ prompt: e.target.value })}
             onKeyDown={(e) =>
@@ -247,8 +260,9 @@ export function RoutineComposer(props: {
               nextOnEnter(triggerMode === "schedule" ? "schedule" : editing ? "confirm" : "eventKind")(e)
             }
           />
+          {note("prompt")}
         </label>
-        {!editing && (
+        {!editing && !bot && (
           <div className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldTrigger}</span>
             <Segmented
@@ -296,7 +310,7 @@ export function RoutineComposer(props: {
             </label>
           </>
         )}
-        <ErrorLine>{error}</ErrorLine>
+        <ErrorLine>{gap && SHOWN_AT_FIELD.has(gap) ? null : error}</ErrorLine>
         {!editing && (
           <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
             <Legend text={deviceHint(auto.composerLegend)} />

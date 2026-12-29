@@ -97,16 +97,19 @@ function sessionState(ctx: DaemonHandlerContext, taskId: string, tabId: string):
   return state === "error" || state === "dead" || state === "rate_limited" || !alive ? "stopped" : "idle"
 }
 
-function waitFor(item: QueueRow): ParticipantRowWait | undefined {
+export function participantWait(item: QueueRow): ParticipantRowWait | undefined {
   if (item.unsure) return "unsure"
-  if (item.waits === "sending") return "sending"
+  if (item.waits === "sending") return item.lastError === undefined ? "sending" : "retrying"
   if (item.waits === "answer") return "waiting-owner"
   if (item.waits === "draft") return "draft"
+  if (item.waits === "turn") return "working"
+  if (item.waits === "limit") return "limit"
+  if (item.waits === "engine" || item.waits === "commands") return "held"
   return undefined
 }
 
 function rowFor(me: string, item: QueueRow): ParticipantQueueRow {
-  const waits = waitFor(item)
+  const waits = participantWait(item)
   const base = {
     id: item.id,
     at: item.at,

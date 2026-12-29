@@ -1,16 +1,16 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, useEffect, useMemo, useRef } from "react"
+import { Fragment, type ReactNode, useEffect, useMemo, useRef } from "react"
 import { fullPath } from "../browser/file-home.ts"
 import { DiffScopeMenu } from "../diff/diff-base-picker.tsx"
-import { DiffFileRow, DiffStubRow } from "../diff/diff-file-row.tsx"
+import { DiffFileRow, DiffGapRow, DiffStubRow } from "../diff/diff-file-row.tsx"
 import { DiffLine } from "../diff/diff-line.tsx"
-import { DiffOverlap } from "../diff/diff-overlap-strip.tsx"
 import { DiffRowActions } from "../diff/diff-row-actions.tsx"
-import { DiffSearchField } from "../diff/diff-search.tsx"
-import { DiffToolbar } from "../diff/diff-toolbar.tsx"
+import { DiffBar, DiffHead, DiffSum } from "../diff/diff-toolbar.tsx"
 import { type DiffRow, lineNoRoom } from "../diff/diff.ts"
 import { useDrawWindow, windowGroups } from "../diff/draw-window.ts"
+import { useOthersChanging } from "../diff/use-others-changing.ts"
 import { addToMessage } from "../docs/doc-actions.tsx"
 import { passageQuote, renderedPassage } from "../editor/passage.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -19,11 +19,13 @@ import { useRow } from "../lib/every-row.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import type { AppModel } from "../model.ts"
-import { openDiff } from "../panels/panel-state.ts"
+import { agentOf } from "../new-session/engine-prefill.ts"
+import { openDiff, openFile } from "../panels/panel-state.ts"
+import { commitsAhead } from "../review/pr-strip.ts"
 import type { Note } from "../review/review-notes.ts"
 import { ReviewTray } from "../review/review-tray.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
-import type { Preview } from "../ui.ts"
+import type { MenuItem, Preview } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { HINT, PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { OtherViewLink } from "./file-mode.tsx"
@@ -44,6 +46,12 @@ function notEditing(notes: readonly Note[] | undefined, editing: ReadonlySet<str
   return notes?.some((note) => editing.has(note.id)) ? notes.filter((note) => !editing.has(note.id)) : notes
 }
 
+export interface ChangesBar {
+  readonly slot: HTMLElement | null
+  readonly actions: ReactNode
+  readonly news: ReactNode
+}
+
 export function PreviewView({
   model,
   view,
@@ -51,6 +59,7 @@ export function PreviewView({
   reloadAt,
   onClose,
   notesTo,
+  bar,
 }: {
   model: AppModel
   view: Preview
@@ -59,6 +68,7 @@ export function PreviewView({
   reloadAt?: number | string
   onClose: () => void
   notesTo?: { readonly taskId: string }
+  bar?: ChangesBar
 }) {
   useLocale()
   const touch = isTouch()
@@ -82,7 +92,8 @@ export function PreviewView({
 
   const quotes = view.file === true && !data.isDiff
   const quoteTo = notesTo?.taskId ?? view.taskId
-  const quotePath = fullPath(useRow(model, view.taskId), view.path)
+  const task = useRow(model, view.taskId)
+  const quotePath = fullPath(task, view.path)
   useEffect(() => {
     const box = scroller.current
     if (!box || !quotes) return
@@ -97,6 +108,38 @@ export function PreviewView({
   }, [model, quotes, quoteTo, quotePath])
 
   const { composer } = controls
+  const others = useOthersChanging(model, view, (data.checkPeers && data.changes?.files) || null)
+  const setScope = (scope: Preview["scope"]) => openDiff({ taskId: view.taskId, path: view.path, scope })
+  const changed = useMemo(
+    () =>
+      [...data.stats].flatMap(([at, stat]) => {
+        const path = data.rows[at]?.path
+        return path ? [{ path, at, ...stat }] : []
+      }),
+    [data.stats, data.rows],
+  )
+  const more: readonly MenuItem[] = [
+    { label: t("review.ignoreWs"), section: "show", checked: data.ws, run: data.toggleWs },
+    ...(changed.length > 0
+      ? [
+          {
+            label: t(data.allFolded ? "review.unfoldAll" : "review.foldAll"),
+            section: "go",
+            run: () => data.setFold(data.files, !data.allFolded),
+          },
+        ]
+      : []),
+    ...(data.placed.some(({ at }) => at)
+      ? [{ label: t("review.nextNote"), section: "go", run: controls.nextNote }]
+      : []),
+  ]
+  const committed =
+    data.loaded?.kind === "text" &&
+    data.loaded.error !== true &&
+    view.path === "." &&
+    view.scope === "working" &&
+    task !== undefined &&
+    commitsAhead(task) > 0
   const room = useMemo(() => lineNoRoom(data.rows), [data.rows])
   const listedOnly = useMemo(
     () => (view.path === "." ? data.rows.filter((row) => row.stub && row.stub.kind !== "repo").length : 0),
@@ -116,14 +159,17 @@ export function PreviewView({
             index={i}
             name={row.text}
             path={path}
+            change={row.change}
             closed={path !== null && data.folded.has(path)}
             viewed={path !== null && data.viewed.has(path)}
             changedAgain={path !== null && data.changedAgain.has(path)}
             cursor={inCursor}
             added={stat?.added ?? 0}
             removed={stat?.removed ?? 0}
+            others={path === null ? 0 : others.countOf(path)}
             onToggleFold={controls.stable.fileClick}
             onToggleViewed={controls.stable.viewedClick}
+            onOthers={others.open}
           />
           {boxes}
         </Fragment>
@@ -133,6 +179,11 @@ export function PreviewView({
       const path = row.stub.kind !== "repo" && row.path !== null ? row.path : null
       const open = path ? () => openDiff({ taskId: view.taskId, path, scope: view.scope }) : undefined
       return <DiffStubRow key={data.rowIds[i]} index={i} text={row.text} cursor={inCursor} onOpen={open} />
+    }
+    if (row.gap) {
+      const { path, gap } = row
+      const open = path !== null && data.openGap ? () => void data.openGap?.(path, gap) : undefined
+      return <DiffGapRow key={data.rowIds[i]} index={i} gap={gap} inside={row.text} cursor={inCursor} onOpen={open} />
     }
     return (
       <DiffLine
@@ -149,7 +200,8 @@ export function PreviewView({
           i === controls.hi && (
             <DiffRowActions
               showRange={touch && controls.anchor === null}
-              onComment={composer.add}
+              above={data.endingAt.has(i)}
+              onNote={composer.add}
               onRange={() => controls.setAnchor(controls.cursor)}
               onAsk={controls.askInChat}
             />
@@ -178,15 +230,18 @@ export function PreviewView({
       ref={host}
       onKeyDown={controls.onKey}
     >
-      {data.flips && <OtherViewLink taskId={view.taskId} path={view.path} file={data.file} />}
+      {data.flips && (data.file || !data.isDiff) && (
+        <OtherViewLink taskId={view.taskId} path={view.path} file={data.file} />
+      )}
       {(data.isDiff || view.path === "." || view.scope === "turn") && (
-        <DiffToolbar
+        <DiffHead
+          slot={bar?.slot ?? null}
           picker={
             <DiffScopeMenu
               taskId={view.taskId}
               model={model}
               scope={view.scope}
-              onScope={(scope) => openDiff({ taskId: view.taskId, path: view.path, scope })}
+              onScope={setScope}
               base={data.base}
               custom={data.pickedBase}
               onPick={data.pickBase}
@@ -198,30 +253,29 @@ export function PreviewView({
               onTurn={data.setTurnPick}
             />
           }
-          search={<DiffSearchField search={controls.search} onDone={() => host.current?.focus()} />}
-          ignoreWs={data.ws}
-          onToggleWs={data.toggleWs}
-          files={data.files.length}
-          shape={data.shape}
-          added={data.total.added}
-          removed={data.total.removed}
-          viewed={data.viewed.size}
-          allFolded={data.allFolded}
-          onFoldAll={() => data.setFold(data.files, !data.allFolded)}
-          onNextFile={controls.jumpFile}
-          onNextComment={data.placed.some(({ at }) => at) ? controls.jumpComment : null}
+          also={
+            data.flips &&
+            !data.file && (
+              <Button variant="pill" className="min-h-7 px-2" onClick={() => openFile(view.taskId, view.path)}>
+                {t("preview.openFile")}
+              </Button>
+            )
+          }
+          search={controls.search}
+          more={more}
+          onDone={() => host.current?.focus()}
         />
       )}
-      {data.checkPeers && data.changes?.fresh !== undefined && data.changes.files.length ? (
-        <div className={staleClass(data.changes.fresh !== data.nonce)}>
-          <DiffOverlap model={model} view={view} files={data.changes.files} refresh={data.reload} />
-        </div>
-      ) : null}
+      {bar && (
+        <DiffBar actions={bar.actions} news={bar.news}>
+          <DiffSum files={changed} added={data.total.added} removed={data.total.removed} onFile={controls.showFile} />
+        </DiffBar>
+      )}
       <div
         ref={scroller}
         data-diff-scroll
         data-quote-to={quotes ? scrollKey : undefined}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1 font-mono text-meta/normal"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-4 font-mono text-meta/normal"
         style={room}
         onMouseUp={controls.selectDragged}
         onScroll={onScroll}
@@ -233,7 +287,17 @@ export function PreviewView({
               (data.loaded.error ? (
                 <ErrorLine className="mx-2 my-3">{data.loaded.text}</ErrorLine>
               ) : (
-                <p className={PLACEHOLDER_LINE}>{data.loaded.text}</p>
+                <p className={PLACEHOLDER_LINE}>
+                  {committed ? t("preview.allCommitted") : data.loaded.text}
+                  {committed && (
+                    <>
+                      {" "}
+                      <Button variant="link" onClick={() => setScope("task")}>
+                        {t("preview.showAll")}
+                      </Button>
+                    </>
+                  )}
+                </p>
               ))}
             {listedOnly > 0 && (
               <p className={`${HINT} m-0 px-2 pb-1`}>
@@ -241,7 +305,12 @@ export function PreviewView({
               </p>
             )}
             {windowGroups(data.rows, data.shown, draw.from, draw.to).map((group) => (
-              <div key={data.rowIds[group[0] as number]}>{group.map(drawRow)}</div>
+              <div
+                key={data.rowIds[group[0] as number]}
+                className={group.length > 1 ? "not-last:pb-2" : "not-last:pb-px"}
+              >
+                {group.map(drawRow)}
+              </div>
             ))}
           </div>
         )}
@@ -257,6 +326,7 @@ export function PreviewView({
           drafts={composer.drafts}
           sending={controls.sending}
           working={data.working}
+          agent={agentOf(task)}
           onShow={controls.showNote}
           onEdit={controls.editNote}
           onDrop={controls.dropNotes}

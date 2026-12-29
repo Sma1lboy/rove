@@ -17,8 +17,10 @@ import {
   type GateOption,
   type GatePress,
   type GateStatus,
+  type GateWait,
   type GateWorkflow,
   gateIsHeld,
+  gateWaitRetries,
 } from "../contracts/gate-contracts.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 
@@ -73,10 +75,15 @@ const isWithdrawable = (gate: Gate): boolean =>
 const isOwed = (gate: Gate): boolean =>
   (gate.status === "answered" || gate.skipped !== undefined) && gate.handoff === "undelivered"
 
-const settledAs = ({ sending: _sending, unsure: _unsure, ...gate }: Gate, end: GateSendEnd): Gate => ({
+const settledAs = (
+  { sending: _sending, unsure: _unsure, wait: _wait, ...gate }: Gate,
+  end: GateSendEnd,
+  wait?: GateWait,
+): Gate => ({
   ...gate,
   handoff: end === "delivered" ? "delivered" : "undelivered",
   ...(end === "unsure" ? { unsure: true } : {}),
+  ...(end === "undelivered" && wait ? { wait } : {}),
 })
 
 const isHeld = (gate: Pick<Gate, "forward" | "press">): boolean =>
@@ -154,7 +161,7 @@ export class GatesStore {
   private gates: Gate[] = []
   private nextId = 1
   private loaded = false
-  private readonly claimed = new Set<string>()
+  private readonly claimed = new Map<string, "initial" | "shown" | "quiet">()
   private readonly carried = new Map<string, number>()
   private onChange: () => void = () => {}
 
@@ -190,7 +197,14 @@ export class GatesStore {
   }
 
   active(): Gate[] {
-    return this.gates.filter((g) => !isClosed(g) && !this.onItsWay(g))
+    return this.gates.flatMap((g): Gate[] => {
+      if (isClosed(g)) return []
+      if (!this.onItsWay(g)) return [g]
+      const again = this.claimed.get(g.id)
+      if (!again || again === "initial") return []
+      const { sending: _sending, ...shown } = g
+      return [again === "quiet" ? shown : { ...shown, sending: true }]
+    })
   }
 
   inboxItems(): AttentionInboxItem[] {
@@ -202,6 +216,9 @@ export class GatesStore {
         ...(g.recommended ? { recommended: g.recommended } : {}),
         ...(g.context ? { context: g.context } : {}),
         ...(g.status === "answered" ? { undelivered: true } : {}),
+        ...(g.wait ? { wait: g.wait } : {}),
+        ...(g.sending ? { sending: true } : {}),
+        ...(g.unsure ? { unsure: true } : {}),
         ...(gateIsHeld(g) ? { held: true } : {}),
       }
       return {
@@ -293,37 +310,47 @@ export class GatesStore {
           at: this.now().toISOString(),
         },
       }
-      if (input.claim && isOwed(next)) this.claimed.add(id)
+      if (input.claim && isOwed(next)) this.claimed.set(id, "initial")
       return { gates: gates.map((g) => (g === gate ? next : g)), result: next }
     })
   }
 
-  async claimAgain(id: string): Promise<Gate> {
+  async claimAgain(id: string, quiet = false): Promise<Gate> {
     return await this.mutate((gates) => {
       const gate = gates.find((g) => g.id === id)
       if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
-      if (!isOwed(gate)) throw new Error(`GATE_NOT_OPEN: ${id} has no answer waiting to be sent`)
+      if (!isOwed(gate) || (quiet && (!gateWaitRetries(gate.wait) || gate.unsure)))
+        throw new Error(`GATE_NOT_OPEN: ${id} has no answer waiting to be sent`)
       if (this.onItsWay(gate) || this.now().getTime() < (this.carried.get(id) ?? 0))
         throw new Error(`GATE_NOT_OPEN: the answer to ${id} is already being sent`)
-      this.claimed.add(id)
+      this.claimed.set(id, quiet ? "quiet" : "shown")
+      if (quiet) return { result: gate }
       const next = settledAs(gate, "undelivered")
       return { gates: gates.map((g) => (g === gate ? next : g)), result: next }
     })
   }
 
-  async startSending(ids: readonly string[]): Promise<void> {
-    await this.mutate((gates) => ({
-      gates: gates.map((g): Gate => (ids.includes(g.id) && isOwed(g) ? { ...g, sending: true } : g)),
-      result: undefined,
-    }))
+  async startSending(gate: Gate): Promise<Gate[]> {
+    return await this.mutate((gates) => {
+      const others = this.undeliveredFor(gate.taskId, gate.tabId).filter(
+        (g) => this.now().getTime() >= (this.carried.get(g.id) ?? 0),
+      )
+      for (const g of others) this.claimed.set(g.id, "quiet")
+      const batch = [...others, gate]
+      const ids = new Set(batch.map((g) => g.id))
+      return {
+        gates: gates.map((g): Gate => (ids.has(g.id) && isOwed(g) ? { ...g, sending: true } : g)),
+        result: batch,
+      }
+    })
   }
 
-  async endSending(ids: readonly string[], end: GateSendEnd): Promise<void> {
+  async endSending(ids: readonly string[], end: GateSendEnd, wait?: GateWait): Promise<void> {
     try {
       await this.mutate((gates) => {
         for (const id of ids) this.claimed.delete(id)
         return {
-          gates: gates.map((g): Gate => (ids.includes(g.id) && isOwed(g) ? settledAs(g, end) : g)),
+          gates: gates.map((g): Gate => (ids.includes(g.id) && isOwed(g) ? settledAs(g, end, wait) : g)),
           result: undefined,
         }
       })
@@ -389,6 +416,12 @@ export class GatesStore {
       })
       return { gates: next, result: next.filter((g) => ids.includes(g.id)) }
     })
+  }
+
+  waitingToSend(): Gate[] {
+    return this.gates.filter(
+      (g) => g.status === "answered" && isOwed(g) && !g.unsure && gateWaitRetries(g.wait) && !this.onItsWay(g),
+    )
   }
 
   toldLater(): Gate[] {
