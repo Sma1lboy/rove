@@ -2,4 +2,4 @@
 "@sma1lboy/rove": patch
 ---
 
-Web chat no longer draws messages you sent during a long turn again at the bottom when the page is opened part way through it.
+[web] Messages you sent during a long turn are no longer drawn again at the bottom of chat when you open the page part way through it.
