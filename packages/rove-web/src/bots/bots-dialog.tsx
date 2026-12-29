@@ -431,7 +431,8 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
         <BotDefaults {...defaults} />
         <ErrorLine className="flex-none">{errorText}</ErrorLine>
         <DialogActions
-          busy={busy || !ready}
+          busy={busy}
+          disabled={!ready && !busy}
           submitLabel={t(rove ? "bots.use" : "bots.create")}
           onCancel={() => cancelForm(draftKey)}
         />

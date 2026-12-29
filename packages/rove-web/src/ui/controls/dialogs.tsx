@@ -43,8 +43,11 @@ export function ChoiceDialog(props: Own<ComponentProps<typeof Base.ChoiceDialog>
   return <Base.ChoiceDialog {...props} {...chrome} />
 }
 
-export const DialogActions = (props: { busy: boolean; submitLabel: string; onCancel?: () => void }) => (
-  <Base.DialogActions onCancel={closeDialog} {...props} cancelLabel={t("dialog.cancel")} />
-)
+export const DialogActions = (props: {
+  busy: boolean
+  disabled?: boolean
+  submitLabel: string
+  onCancel?: () => void
+}) => <Base.DialogActions onCancel={closeDialog} {...props} cancelLabel={t("dialog.cancel")} />
 
 export const useSubmit = () => Base.useSubmit(closeDialog)

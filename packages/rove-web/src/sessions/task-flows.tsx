@@ -13,7 +13,7 @@ import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
 import { everyRow } from "../lib/every-row.ts"
-import { once } from "../lib/press/once.ts"
+import { once, say } from "../lib/press/once.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent, engineTab, showEngine } from "../new-session/engine-prefill.ts"
 import { projectNamer } from "../rail/project-namer.ts"
@@ -268,20 +268,26 @@ function publishFlow(
 }
 
 export async function syncBaseFlow(model: AppModel, taskId: string): Promise<void> {
+  const key = `sync:${taskId}`
+  const title = everyRow(model).find((task) => task.id === taskId)?.label ?? taskId
   try {
-    const res = await once(`sync:${taskId}`, t("taskops.syncing"), () =>
-      model.client.request<{ baseRef: string; alreadyCurrent: boolean }>("task.syncBase", { taskId }),
+    const res = await once(
+      key,
+      t("taskops.syncing", { title }),
+      () => model.client.request<{ baseRef: string; alreadyCurrent: boolean }>("task.syncBase", { taskId }),
+      { taskId },
     )
     if (!res) return
-    toast(tc("tasks", res.alreadyCurrent ? "sync.alreadyCurrent" : "sync.done", { base: res.baseRef }))
+    say(key, tc("tasks", res.alreadyCurrent ? "sync.alreadyCurrent" : "sync.done", { base: res.baseRef, title }))
   } catch (err) {
     const msg = errorText(err)
     const conflict = SYNC_CONFLICT.exec(msg)
     const dirty = SYNC_DIRTY.exec(msg)
-    if (conflict) toast(tc("tasks", "sync.conflict", { files: conflict[1]?.trim() || "?" }), "error")
-    else if (dirty) toast(tc("tasks", "sync.dirty", { files: dirty[1]?.trim() || "?" }), "error")
+    if (conflict) say(key, tc("tasks", "sync.conflict", { files: conflict[1]?.trim() || "?" }), "error")
+    else if (dirty) say(key, tc("tasks", "sync.dirty", { files: dirty[1]?.trim() || "?" }), "error")
     else
-      toast(
+      say(
+        key,
         failedText(err, msg, (error) => tc("tasks", "sync.failed", { error })),
         "error",
       )
@@ -289,20 +295,27 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
 }
 
 export async function fixChecksFlow(model: AppModel, taskId: string): Promise<void> {
+  const key = `fix:${taskId}`
+  const title = everyRow(model).find((task) => task.id === taskId)?.label ?? taskId
   try {
-    const res = await once(`fix:${taskId}`, t("taskops.fixSending"), () =>
-      model.client.request<{ outcome: "sent" | "none" | "unavailable"; detail?: string }>(
-        "task.fixChecks",
-        model.engineTarget(taskId),
-      ),
+    const res = await once(
+      key,
+      t("taskops.fixSending", { title }),
+      () =>
+        model.client.request<{ outcome: "sent" | "none" | "unavailable"; detail?: string }>(
+          "task.fixChecks",
+          model.engineTarget(taskId),
+        ),
+      { taskId },
     )
     if (!res) return
     if (res.outcome === "unavailable") {
-      toast(tc("files", "toast.ciChecksUnavailable", { detail: firstLine(res.detail ?? "") }), "error")
-    } else if (res.outcome === "none") toast(tc("files", "toast.ciNoFailingChecks"), "error")
-    else toast(t("taskops.fixSent"))
+      say(key, tc("files", "toast.ciChecksUnavailable", { detail: firstLine(res.detail ?? "") }), "error")
+    } else if (res.outcome === "none") say(key, tc("files", "toast.ciNoFailingChecks"), "error")
+    else say(key, t("taskops.fixSent"))
   } catch (err) {
-    toast(
+    say(
+      key,
       err instanceof BridgeRequestError && err.code === "INPUT_TYPED" ? t("land.inputTyped") : errorText(err),
       "error",
     )

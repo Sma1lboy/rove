@@ -63,7 +63,7 @@ const installedState = (on: boolean) => ({ text: m(on ? "installed" : "notInstal
 function builtinDetail(builtin: Builtin, mod: BuiltinModRow): Detail {
   const on = builtin.installed.has(mod.id)
   const kanban = mod.id === "kanban"
-  const flip = { label: m(on ? "turnOff" : "enable"), run: () => builtin.flip(mod) }
+  const flip = { label: m(on ? "turnOff" : "enable"), run: () => void builtin.flip(mod).catch(() => {}) }
   return {
     key: `builtin:${mod.id}`,
     name: mod.name,
@@ -312,7 +312,10 @@ function PhoneInstalled({ model, mods, builtin, reload, stale }: ListProps & { s
     about: about(p),
     meta: [p.id, modMeta(p)].filter(Boolean).join(" · "),
     state: stateOf(p.enabled),
-    primary: { label: m(p.enabled ? "turnOff" : "enable"), run: () => setModEnabled(model, p, reload) },
+    primary: {
+      label: m(p.enabled ? "turnOff" : "enable"),
+      run: () => void setModEnabled(model, p, reload).catch(() => {}),
+    },
     others: [
       { label: m("remove"), danger: true, run: () => askRemove(model, p, reload) },
       ...(widgetCount(p) > 0 ? [{ label: t("settings.widgets.dialog"), run: () => openWidgets(model, p) }] : []),

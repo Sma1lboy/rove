@@ -81,7 +81,7 @@ export function EngineDialog(props: {
           />
         )}
         <ErrorLine>{error}</ErrorLine>
-        <DialogActions busy={busy || !engine} submitLabel={t("taskops.set")} />
+        <DialogActions busy={busy} disabled={!engine} submitLabel={t("taskops.set")} />
       </form>
     </DialogShell>
   )

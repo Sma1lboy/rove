@@ -1,4 +1,5 @@
-import { type ButtonHTMLAttributes, useRef, useState } from "react"
+import type { ButtonHTMLAttributes } from "react"
+import { useHeld } from "./held"
 import { PRESS } from "./motion"
 
 const TRACK =
@@ -9,35 +10,8 @@ const KNOB =
 export type Flip = (next: boolean) => unknown
 
 export function useFlip(on: boolean, send?: Flip): [shown: boolean, flip: () => void] {
-  const [want, setWant] = useState<boolean>()
-  const wanted = useRef<boolean>(undefined)
-  const latest = useRef(send)
-  latest.current = send
-  const follow = async (first: boolean, reply: unknown) => {
-    let sent = first
-    try {
-      await reply
-      while (wanted.current !== undefined && wanted.current !== sent) {
-        sent = wanted.current
-        await latest.current?.(sent)
-      }
-    } catch {
-    } finally {
-      wanted.current = undefined
-      setWant(undefined)
-    }
-  }
-  const flip = () => {
-    const next = !(wanted.current ?? on)
-    if (wanted.current === undefined) {
-      const reply = latest.current?.(next)
-      if (!(reply instanceof Promise)) return
-      void follow(next, reply)
-    }
-    wanted.current = next
-    setWant(next)
-  }
-  return [want ?? on, flip]
+  const [shown, set] = useHeld(on, send)
+  return [shown, () => set(!shown)]
 }
 
 export function Switch({

@@ -12,9 +12,10 @@ export function AutoFixLine({ model, task }: { model: AppModel; task: TaskRow })
   useLocale()
   const state = task.autoFixCi
   const set = (enabled: boolean) =>
-    model
-      .act("task.autoFixCi", { taskId: task.id, enabled })
-      .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
+    model.act("task.autoFixCi", { taskId: task.id, enabled }).catch((err) => {
+      toast(err instanceof Error ? err.message : String(err), "error")
+      throw err
+    })
   return (
     <div
       className={`flex min-h-6 items-center gap-2 pb-2 font-sans text-meta touch:min-h-11 ${PANE_INSET}`}

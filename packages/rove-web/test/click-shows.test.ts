@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test"
 import { useSubmit } from "@sma1lboy/rove-ui/dialog.tsx"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -20,6 +20,8 @@ const { archiveFlow } = await import("../src/sessions/archive/archive-flow.tsx")
 const { fixChecksFlow, syncBaseFlow } = await import("../src/sessions/task-flows.tsx")
 const { prefsStore, setPref } = await import("../src/settings/prefs.ts")
 const { headlessLive } = await import("../src/transcript/headless-live.ts")
+const { pressing } = await import("../src/lib/press/once.ts")
+const { tc } = await import("../src/shell/tui-copy.ts")
 const { toasts } = await import("../src/ui.ts")
 
 const page = { window: globalThis.window, sessionStorage: globalThis.sessionStorage }
@@ -30,12 +32,15 @@ beforeEach(() => {
     CSS: { supports: () => false },
   })
   toasts.set([])
+  pressing.set({})
 })
 afterEach(() => {
+  jest.useRealTimers()
   mock.restore()
   Object.assign(globalThis, page)
   headlessLive.set({})
   toasts.set([])
+  pressing.set({})
 })
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -112,30 +117,87 @@ test("Enter pressed again while a dialog is saving sends nothing more", () => {
 
 const said = () => toasts.get().map((item) => item.text)
 
-test("sync with base and fix checks say they are working, and a second press sends nothing", async () => {
-  const { model, sent, calls } = await harness([{ id: "a" }])
+const settle = async (ms = 0) => {
+  jest.advanceTimersByTime(ms)
+  for (let i = 0; i < 8; i++) await Promise.resolve()
+}
+
+test("sync with base and fix checks show on the row at once and fall back to a named toast after 300ms", async () => {
+  const { model, sent, calls } = await harness([{ id: "a" }, { id: "b" }])
+  jest.useFakeTimers()
   void syncBaseFlow(model, "a")
   void syncBaseFlow(model, "a")
-  void fixChecksFlow(model, "a")
-  void fixChecksFlow(model, "a")
-  await flush()
+  void fixChecksFlow(model, "b")
+  void fixChecksFlow(model, "b")
   expect(sent("task.syncBase").length).toBe(1)
   expect(sent("task.fixChecks").length).toBe(1)
-  expect(said()).toEqual([t("taskops.syncing"), t("taskops.fixSending")])
-  for (const call of calls) call.resolve({ baseRef: "main", alreadyCurrent: true, outcome: "sent" })
-  await flush()
-  expect(said()).not.toContain(t("taskops.syncing"))
-  expect(said()).not.toContain(t("taskops.fixSending"))
+  expect(pressing.get().a).toBe(t("taskops.syncing", { title: "a" }))
+  expect(pressing.get().b).toBe(t("taskops.fixSending", { title: "b" }))
+  expect(said()).toEqual([])
+  await settle(299)
+  expect(said()).toEqual([])
+  await settle(1)
+  expect(said()).toEqual([t("taskops.syncing", { title: "a" }), t("taskops.fixSending", { title: "b" })])
+  calls[0]?.resolve({ baseRef: "main", alreadyCurrent: true })
+  calls[1]?.resolve({ outcome: "sent" })
+  await settle()
+  expect(said()).toEqual([tc("tasks", "sync.alreadyCurrent", { base: "main", title: "a" }), t("taskops.fixSent")])
+  expect(pressing.get().a).toBeUndefined()
+  expect(pressing.get().b).toBeUndefined()
 })
 
-test("archive says it is checking at once and asks the bridge once", async () => {
+test("an action that finishes before 300ms never shows its waiting toast", async () => {
+  const { model, calls } = await harness([{ id: "c" }])
+  jest.useFakeTimers()
+  void syncBaseFlow(model, "c")
+  calls[0]?.resolve({ baseRef: "main", alreadyCurrent: false })
+  await settle()
+  expect(said()).not.toContain(t("taskops.syncing", { title: "c" }))
+  expect(said()).toEqual([tc("tasks", "sync.done", { base: "main", title: "c" })])
+})
+
+test("an action that finishes after 300ms replaces its waiting toast in place", async () => {
+  const { model, calls } = await harness([{ id: "d" }])
+  jest.useFakeTimers()
+  void syncBaseFlow(model, "d")
+  await settle(300)
+  const waiting = toasts.get()
+  expect(waiting).toHaveLength(1)
+  const id = waiting[0]?.id
+  calls[0]?.resolve({ baseRef: "main", alreadyCurrent: false })
+  await settle()
+  expect(toasts.get()).toHaveLength(1)
+  expect(toasts.get()[0]?.id).toBe(id)
+  expect(toasts.get()[0]?.text).toBe(tc("tasks", "sync.done", { base: "main", title: "d" }))
+})
+
+test("the same action run again replaces its old result and never stacks waiting toasts", async () => {
+  const { model, calls } = await harness([{ id: "e" }])
+  jest.useFakeTimers()
+  void syncBaseFlow(model, "e")
+  calls[0]?.resolve({ baseRef: "main", alreadyCurrent: true })
+  await settle()
+  expect(said()).toHaveLength(1)
+  void syncBaseFlow(model, "e")
+  await settle(299)
+  expect(toasts.get().filter((item) => item.about === "sync:e").length).toBeLessThanOrEqual(1)
+  expect(said()).toEqual([])
+  await settle(1)
+  expect(said()).toEqual([t("taskops.syncing", { title: "e" })])
+})
+
+test("archive shows on the row at once and asks the bridge once", async () => {
   const alive = { "tab-1": { kind: "idle", since: 0, alive: true, restored: false, tracked: true } }
-  const { model, sent } = await harness([{ id: "a", tabStatus: alive as never }])
+  const { model, sent } = await harness([{ id: "f", label: "Alpha", tabStatus: alive as never }])
   const task = model.tasks.get()?.tasks[0] as TaskRow
+  jest.useFakeTimers()
   void archiveFlow(model, task)
   void archiveFlow(model, task)
-  expect(said()).toEqual([t("taskops.archiveChecking")])
+  expect(pressing.get().f).toBe(t("taskops.archiveChecking", { title: "Alpha" }))
+  expect(said()).toEqual([])
   expect(sent("task.archivePreflight").length).toBe(1)
+  await settle(300)
+  expect(said()).toEqual([t("taskops.archiveChecking", { title: "Alpha" })])
 })
 
 test("keyboard moves draw on the press, each from where the last one left the row", async () => {

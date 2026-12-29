@@ -154,7 +154,11 @@ export function GroupDialog({
         )}
         {gone.length > 0 && <p className="text-warning">{t("bots.missingMembers")}</p>}
         <ErrorLine>{error && t("bots.groupSaveError")}</ErrorLine>
-        <DialogActions busy={!ready} submitLabel={t(group ? "dialog.save" : "bots.startGroup")} />
+        <DialogActions
+          busy={busy}
+          disabled={!ready && !busy}
+          submitLabel={t(group ? "dialog.save" : "bots.startGroup")}
+        />
       </form>
     </DialogShell>
   )
@@ -240,7 +244,7 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
           {t("bots.newGroupWith", { name: task.label })}
         </Button>
         <ErrorLine>{error && t("bots.groupSaveError")}</ErrorLine>
-        {open.length > 0 && <DialogActions busy={busy || !chosen} submitLabel={t("bots.join")} />}
+        {open.length > 0 && <DialogActions busy={busy} disabled={!chosen} submitLabel={t("bots.join")} />}
       </form>
     </DialogShell>
   )

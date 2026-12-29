@@ -1,5 +1,6 @@
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import { cn } from "./cn"
+import { useHeld } from "./held"
 import { PRESS } from "./motion"
 
 export const TRACK =
@@ -22,15 +23,16 @@ export function Segmented<T extends string | number>({
   label: string
   value: T
   picks: readonly { readonly value: T; readonly label: string }[]
-  onPick: (next: T) => void
+  onPick: (next: T) => unknown
 }) {
+  const [shown, pick] = useHeld(value, onPick)
   return (
     <SegmentedControl
       aria-label={label}
-      value={picks.some((pick) => pick.value === value) ? String(value) : null}
+      value={picks.some((p) => p.value === shown) ? String(shown) : null}
       onValueChange={(next) => {
-        const pick = picks.find((p) => String(p.value) === next)
-        if (pick && pick.value !== value) onPick(pick.value)
+        const found = picks.find((p) => String(p.value) === next)
+        if (found && found.value !== shown) pick(found.value)
       }}
       className={cn(
         TRACK,

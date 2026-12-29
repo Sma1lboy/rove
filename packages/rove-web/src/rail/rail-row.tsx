@@ -4,6 +4,7 @@ import type {
   ThemePackageManifest,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type SwipeAction, SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
@@ -16,6 +17,7 @@ import { ConversationFace } from "../bots/conversations/conversation-head.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { BotAsks } from "../inbox/bot-asks.tsx"
 import { todoCount } from "../kanban/task-todos.ts"
+import { pressing } from "../lib/press/once.ts"
 import { CloudMark } from "../machines/machines-view.tsx"
 import { StartsChip } from "../new-session/starts-chip.tsx"
 import { PrChip } from "../review/pr-chip.tsx"
@@ -223,6 +225,7 @@ function RailRowInner(props: RailRowProps) {
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const bot = isBot(task)
   const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
+  const waiting = useSelector(pressing, (p) => p[task.id])
   const title = (
     <span className={`${ROW_TITLE_RAIL} ${props.stale ? "text-subtle" : ""} ${running ? ROW_TITLE_RUNNING : ""}`}>
       {row.attempt ?? task.label}
@@ -237,6 +240,8 @@ function RailRowInner(props: RailRowProps) {
       className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag === true, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
+      data-pressing={waiting ? task.id : undefined}
+      aria-busy={waiting ? true : undefined}
       onPointerDown={() => {
         props.onWarmNow?.()
       }}
@@ -317,7 +322,15 @@ function RailRowInner(props: RailRowProps) {
         {task.startsAt && <StartsChip at={task.startsAt} />}
         <PrChip tasks={props.prTasks ?? [task]} onOpen={tip.hide} />
         {props.cloud && <CloudMark label={props.cloud} onOpen={tip.hide} />}
-        {line ? line.unread && <BotUnread /> : !byEngine && <StatusGlyph status={status} />}
+        {waiting ? (
+          <span className="[animation:fade-in_140ms_ease-out_300ms_backwards]" title={waiting}>
+            <Dots />
+          </span>
+        ) : line ? (
+          line.unread && <BotUnread />
+        ) : (
+          !byEngine && <StatusGlyph status={status} />
+        )}
       </span>
     </button>
   )

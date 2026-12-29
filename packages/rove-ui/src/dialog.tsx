@@ -23,6 +23,7 @@ import {
   choiceRowClass,
   dialogClass,
 } from "./dialog-recipes"
+import { Dots } from "./dots"
 import { ErrorLine } from "./error-line"
 import { Mark } from "./glyph"
 import { useGrow } from "./grow"
@@ -270,7 +271,7 @@ export function TextDialog(
   const { busy, error, submit } = useSubmit(props.onClose)
   useEffect(() => (area.current ?? line.current)?.focus(), [])
   return (
-    <DialogShell title={props.title} {...chromeOf(props)}>
+    <DialogShell title={props.title} {...chromeOf(props)} onClose={busy ? () => {} : props.onClose}>
       <form
         className={DIALOG_BODY}
         onSubmit={(e) => {
@@ -314,7 +315,8 @@ export function TextDialog(
         )}
         <ErrorLine>{error}</ErrorLine>
         <DialogActions
-          busy={busy || !(props.allowEmpty || value.trim())}
+          busy={busy}
+          disabled={!(props.allowEmpty || value.trim())}
           submitLabel={props.submitLabel}
           cancelLabel={props.cancelLabel}
           onCancel={props.onClose}
@@ -347,6 +349,7 @@ export function ConfirmDialog(
   const [escalated, setEscalated] = useState(false)
   const [refusal, setRefusal] = useState<unknown>(null)
   const [viaSecondary, setViaSecondary] = useState(false)
+  const [pressed, setPressed] = useState<"primary" | "secondary" | null>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   useEffect(() => confirm.current?.focus(), [])
   const go = (secondary: boolean) =>
@@ -369,6 +372,7 @@ export function ConfirmDialog(
       title={(escalated && props.escalate?.title) || props.title}
       restoreFocus={props.restoreFocus}
       {...chromeOf(props)}
+      onClose={busy ? () => {} : props.onClose}
     >
       <div className={DIALOG_BODY}>
         <p className="font-sans text-body leading-[1.5] text-pretty whitespace-pre-line text-muted-foreground">
@@ -376,17 +380,38 @@ export function ConfirmDialog(
         </p>
         {error && !(escalated && props.escalate?.body) && <ErrorLine>{error}</ErrorLine>}
         <div className={props.secondary && !escalated ? `${ACTIONS} ${ACTIONS_STACK}` : ACTIONS}>
-          <Button onClick={props.onClose}>{props.cancelLabel ?? "Cancel"}</Button>
+          <Button
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) props.onClose()
+            }}
+          >
+            {props.cancelLabel ?? "Cancel"}
+          </Button>
           {props.secondary && !escalated && (
-            <Button tone="dangerQuiet" disabled={busy} onClick={() => go(true)}>
+            <Button
+              tone="dangerQuiet"
+              busy={busy && pressed === "secondary"}
+              aria-disabled={(busy && pressed !== "secondary") || undefined}
+              onClick={() => {
+                if (busy) return
+                setPressed("secondary")
+                go(true)
+              }}
+            >
               {sentence(props.secondary.label)}
             </Button>
           )}
           <Button
             ref={confirm}
             tone={escalated ? "danger" : (props.tone ?? "danger")}
-            disabled={busy}
-            onClick={() => go(false)}
+            busy={busy && pressed === "primary"}
+            aria-disabled={(busy && pressed !== "primary") || undefined}
+            onClick={() => {
+              if (busy) return
+              setPressed("primary")
+              go(false)
+            }}
           >
             {sentence(escalated && props.escalate ? props.escalate.label : props.confirmLabel)}
           </Button>
@@ -414,8 +439,13 @@ export function ChoiceDialog(
     props.choices.findIndex((c) => c.value === props.current),
   )
   const [index, setIndex] = useState(start)
+  const [pressed, setPressed] = useState<number | null>(null)
   const { busy, error, submit } = useSubmit(props.onClose)
-  const pick = (value: string) => void submit(() => props.onPick(value))
+  const pick = (value: string, at: number) => {
+    if (busy) return
+    setPressed(at)
+    void submit(() => props.onPick(value))
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const last = props.choices.length - 1
@@ -424,7 +454,7 @@ export function ChoiceDialog(
       else if (e.key === "Enter") {
         if (e.target instanceof Element && e.target.closest("button, a")) return
         const choice = props.choices[index]
-        if (choice) pick(choice.value)
+        if (choice) pick(choice.value, index)
       } else return
       e.preventDefault()
     }
@@ -432,7 +462,7 @@ export function ChoiceDialog(
     return () => window.removeEventListener("keydown", onKey)
   })
   return (
-    <DialogShell title={props.title} {...chromeOf(props)}>
+    <DialogShell title={props.title} {...chromeOf(props)} onClose={busy ? () => {} : props.onClose}>
       <div className={DIALOG_BODY}>
         <ul className={CHOICES}>
           {props.choices.map((choice, i) => (
@@ -440,16 +470,23 @@ export function ChoiceDialog(
               <button
                 type="button"
                 aria-pressed={choice.value === props.current}
-                disabled={busy}
+                aria-busy={(busy && pressed === i) || undefined}
+                aria-disabled={busy || undefined}
                 className={choiceRowClass(i === index, choice.value === props.current)}
                 onMouseEnter={() => setIndex(i)}
-                onClick={() => pick(choice.value)}
+                onClick={() => pick(choice.value, i)}
               >
                 <span className={CHOICE_TITLE}>{choice.label}</span>
-                {choice.value === props.current && (
+                {busy && pressed === i ? (
                   <span className={CHOICE_GLYPH}>
-                    <Mark is="check" />
+                    <Dots />
                   </span>
+                ) : (
+                  choice.value === props.current && (
+                    <span className={CHOICE_GLYPH}>
+                      <Mark is="check" />
+                    </span>
+                  )
                 )}
               </button>
             </li>
@@ -463,19 +500,28 @@ export function ChoiceDialog(
 
 export function DialogActions({
   busy,
+  disabled = false,
   submitLabel,
   cancelLabel = "Cancel",
   onCancel,
 }: {
   busy: boolean
+  disabled?: boolean
   submitLabel: string
   cancelLabel?: string
   onCancel: () => void
 }) {
   return (
     <div className={ACTIONS}>
-      <Button onClick={onCancel}>{cancelLabel}</Button>
-      <Button type="submit" tone="primary" disabled={busy}>
+      <Button
+        aria-disabled={busy || undefined}
+        onClick={() => {
+          if (!busy) onCancel()
+        }}
+      >
+        {cancelLabel}
+      </Button>
+      <Button type="submit" tone="primary" busy={busy} disabled={disabled || undefined}>
         {sentence(submitLabel)}
       </Button>
     </div>

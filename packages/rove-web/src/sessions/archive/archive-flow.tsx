@@ -57,7 +57,8 @@ async function preflight(model: AppModel, ids: readonly string[]): Promise<reado
   return [...rows, ...unread.map((task) => ({ taskId: task.id, live: 1, blocked: "unknown" as const }))]
 }
 
-const checking = <T,>(key: string, run: () => Promise<T>) => once(`archive:${key}`, t("taskops.archiveChecking"), run)
+const checking = <T,>(key: string, label: string, run: () => Promise<T>, on?: { readonly taskId?: string }) =>
+  once(`archive:${key}`, label, run, on)
 
 const losesTalk = (going: readonly TaskRow[], checked: readonly ArchivePreflightRow[]): boolean =>
   checked.some((row) => row.lost && going.some((task) => task.id === row.taskId))
@@ -129,7 +130,9 @@ export async function archiveMany(model: AppModel, tasks: readonly TaskRow[], do
   const rows = everyRow(model)
   const reach = new Set([...picked].flatMap((id) => [...subtree(rows, id)]))
   const ids = rows.filter((task) => reach.has(task.id)).map((task) => task.id)
-  const checked = await checking(ids.join(","), () => preflight(model, ids))
+  const checked = await checking(ids.join(","), t("taskops.archiveCheckingMany", { count: ids.length }), () =>
+    preflight(model, ids),
+  )
   if (!checked) return
   const plan = archivePlan(model, picked, checked)
   const skipped = plan.tasks.flatMap((task) => {
@@ -258,7 +261,9 @@ export async function archiveFlow(
   const reach = subtree(rows, task.id)
   const going = rows.filter((row) => reach.has(row.id))
   const checked = going.some((row) => isLive(model, row) || farMachine(model, row.id))
-    ? await checking(task.id, () => preflight(model, [...reach]))
+    ? await checking(task.id, t("taskops.archiveChecking", { title }), () => preflight(model, [...reach]), {
+        taskId: task.id,
+      })
     : []
   if (!checked) return
   const notes = stopNotes(going, checked)

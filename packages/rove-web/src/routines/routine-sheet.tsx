@@ -196,7 +196,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 {
                   label: t(routine.enabled ? "pages.phone.pause" : "pages.phone.enable"),
                   disabled: busy,
-                  onClick: () => void props.onToggle(!routine.enabled),
+                  onClick: () => void props.onToggle(!routine.enabled).catch(() => {}),
                 },
                 { label: t("pages.phone.runNow"), tone: "accent", disabled: busy, onClick: props.onRunNow },
               ]}

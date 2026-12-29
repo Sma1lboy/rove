@@ -104,7 +104,7 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
           />
         </label>
         <ErrorLine>{error}</ErrorLine>
-        <DialogActions busy={busy || !path.trim()} submitLabel={t("docs.import")} />
+        <DialogActions busy={busy} disabled={!path.trim()} submitLabel={t("docs.import")} />
       </form>
     </DialogShell>
   )
@@ -182,7 +182,8 @@ function ExportDialog({ model, task, name }: { model: AppModel; task: TaskRow; n
         )}
         <ErrorLine>{error}</ErrorLine>
         <DialogActions
-          busy={busy || !settled || same}
+          busy={busy}
+          disabled={!settled || same}
           submitLabel={t(shown && shown.base !== null && !same ? "docs.exportReplace" : "docs.exportWrite")}
         />
       </form>

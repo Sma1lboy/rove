@@ -165,7 +165,7 @@ function ChatCard({
       to: party(taskId),
       nameOf: (id, fallback) => connectorBotName(tasks, id, fallback),
       done: () => void reload(),
-    })
+    })?.catch(() => {})
   const openAgent = (taskId: string) => {
     page.set(null)
     model.select(taskId)

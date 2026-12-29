@@ -244,7 +244,7 @@ function HandOffDialog(props: {
         )}
         {!empty && <p className={HINT}>{t(to === "issue" ? "bots.handIssueHint" : "bots.handSessionHint")}</p>}
         <ErrorLine>{error}</ErrorLine>
-        <DialogActions busy={busy || !!empty || !text} submitLabel={t("bots.handSend")} />
+        <DialogActions busy={busy} disabled={!!empty || !text} submitLabel={t("bots.handSend")} />
       </form>
     </DialogShell>
   )

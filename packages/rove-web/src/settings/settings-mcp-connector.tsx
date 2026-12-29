@@ -112,6 +112,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
       if (!next.enabled) setToken(null)
     } catch (err) {
       toast(errorText(err), "error")
+      throw err
     } finally {
       setBusy(false)
     }
@@ -205,7 +206,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                       label={c("mcpMode")}
                       value={status.mode}
                       picks={modePicks}
-                      onPick={(value) => void configure({ mode: value as McpMode })}
+                      onPick={(value) => void configure({ mode: value as McpMode }).catch(() => {})}
                     />
                   </div>
                   {status.endpointUrl && (
@@ -273,7 +274,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                   label={c("mcpMode")}
                   value={status.mode}
                   picks={modePicks}
-                  onPick={(value) => void configure({ mode: value as McpMode })}
+                  onPick={(value) => void configure({ mode: value as McpMode }).catch(() => {})}
                 />
               </Fact>
               <Fact term={c("mcpStdio")}>

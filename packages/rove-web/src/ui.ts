@@ -440,6 +440,30 @@ export function dismissToastsAbout(about: string): void {
   for (const item of toasts.get()) if (item.about === about) dismissToast(item.id)
 }
 
+export function swapToast(about: string, text: string, tone: ToastTone = "info"): void {
+  const list = toasts.get()
+  let at = -1
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i]?.about === about && !list[i]?.leaving) {
+      at = i
+      break
+    }
+  }
+  if (at < 0) {
+    toast(text, tone, undefined, undefined, about)
+    return
+  }
+  const item: Toast = { ...list[at], text, tone }
+  toasts.set([...list.slice(0, at), item, ...list.slice(at + 1)])
+  toastDriver?.push(item, TOAST_MS, removeToastRecord)
+}
+
+export function dismissWaiting(about: string, label: string): void {
+  for (const item of toasts.get()) {
+    if (item.about === about && item.text === label && !item.leaving) dismissToast(item.id)
+  }
+}
+
 export function dismissTaskToasts(taskId: string, tabId?: string | null, noticesOnly = false): void {
   for (const item of toasts.get()) {
     const action = item.action
