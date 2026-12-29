@@ -54,7 +54,7 @@
 
   function head() {
     const it = state.item, review = it?.status === "pending"
-    $("head").innerHTML = `<b>Shelf</b><span>${it ? `Interleaf · <span id="status">${review ? "Pending review" : "Draft"}</span> <span class="soft">${it.id}</span>` : "Publisher desk"}</span><span class="grow"></span><span class="soft">${esc(me)}</span>${it ? `<button id="save" ${dirty && !review ? "" : "disabled"}>Save draft</button><button id="submit" class="main" ${dirty || missing.length || review ? "disabled" : ""}>Submit for review</button>` : ""}`
+    $("head").innerHTML = `<b>Shelf</b><span>${it ? `Demo Reader · <span id="status">${review ? "Pending review" : "Draft"}</span> <span class="soft">${it.id}</span>` : "Publisher desk"}</span><span class="grow"></span><span class="soft">${esc(me)}</span>${it ? `<button id="save" ${dirty && !review ? "" : "disabled"}>Save draft</button><button id="submit" class="main" ${dirty || missing.length || review ? "disabled" : ""}>Submit for review</button>` : ""}`
     if (it) { $("save").onclick = save; $("submit").onclick = () => submitDialog() }
   }
   async function save() {
@@ -129,7 +129,7 @@
     $("layer").innerHTML = `<div class="shade"><div role="dialog" aria-modal="true" aria-label="${title}"><h2>${title}</h2>${body}<div class="end">${actions.map(([t], i) => `<button data-i="${i}">${t}</button>`).join("")}</div></div></div>`
     for (const b of $("layer").querySelectorAll("[data-i]")) b.onclick = () => actions[b.dataset.i][1]()
   }
-  function submitDialog() { dialog("Submit “Interleaf” for review?", `<p>Every item is reviewed before it is published.</p>`, [["Cancel", close], ["Submit For Review", delayed]]) }
+  function submitDialog() { dialog("Submit “Demo Reader” for review?", `<p>Every item is reviewed before it is published.</p>`, [["Cancel", close], ["Submit For Review", delayed]]) }
   function delayed() { dialog("Publishing will be delayed", `<p class="warn">This item runs on every website, so the review may take longer.</p>`, [["Edit item", close], ["Submit for review", submit]]) }
   async function submit() {
     try { take(await api("/api/submit", "{}")); render(); dialog("Pending review", `<p>Your item has been submitted.</p>`, [["OK", close]]) }

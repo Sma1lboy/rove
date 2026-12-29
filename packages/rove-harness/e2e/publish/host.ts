@@ -1,4 +1,6 @@
-import { BrowserWindow, app } from "electron"
+import { existsSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { BrowserWindow, app, nativeImage } from "electron"
 import { startBrowserIpcServer } from "../../../rove-desktop/src/browser/browser-ipc"
 import { BrowserManager } from "../../../rove-desktop/src/browser/browser-manager"
 import type { BrowserTabInfo } from "../../../rove-desktop/src/browser/browser-protocol"
@@ -29,6 +31,15 @@ void app.whenReady().then(async () => {
     send(channel, payload)
   }
   manager.setWindow(win, "http://127.0.0.1:1")
+  setInterval(async () => {
+    if (!existsSync(join(data, "presence.ask"))) return
+    rmSync(join(data, "presence.ask"))
+    const shots = await manager.presence.capture()
+    const inked = (png: Buffer | null) =>
+      !!png && nativeImage.createFromBuffer(png).toBitmap().some((byte, i) => i % 4 === 3 && byte > 0)
+    const drawn = { cursor: inked(shots.cursor), hud: inked(shots.hud) }
+    writeFileSync(join(data, "presence.json"), JSON.stringify({ ...manager.presence.info(), drawn }))
+  }, 50)
   await startBrowserIpcServer(manager, { socketPath })
   console.log("host ready")
 })

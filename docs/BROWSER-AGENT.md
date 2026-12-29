@@ -33,4 +33,10 @@ rove api web batch '[{"action":"upload","ref":"@e5","files":["dist/extension.zip
 
 All of this also works in a tab you do not see, or with the Rove window hidden.
 
-When you own a tab, mutating agent actions refuse with `OWNER_HUMAN` unless `--force` is passed. In the toolbar, the same handoff is **Hand to agent** and **Agent · Take control**. The full action list is in [Desktop app](DESKTOP.md) and [Drive sessions](API-DRIVE.md).
+## What you see while the agent works
+
+On a tab you can see, the agent has its own pointer. It moves to each thing before it clicks, types, uploads or chooses, and a small pill at the bottom of the page says what it is doing, with **Take control** beside it. Between actions the pointer leaves and the pill shrinks to a small **Agent has control** mark; click the mark to get **Take control** back. The mark leaves after ten seconds of quiet. A key press shows the key beside the pointer before it is sent. When the page changes under the pointer, the pointer leaves at once. The pill keeps clear of the pointer, the field you are typing in and the page's own notices: it moves to the top or shrinks to the mark in a corner. When the agent hands the tab to you with a reason, the pill turns amber, says **Your turn** with the reason, and has **Done, hand back**; a reason longer than four lines gets **Show all**. When a step fails, it says **Agent stopped** and why in plain words; hover it for the exact error.
+
+The pointer and the pill are drawn over the page, not in it. The page cannot read them, they move nothing in it, and they are not in `snap`, `eval` or `screenshot`. Moving the pointer adds up to 0.5 s to a step on its own and under 0.2 s to each step of a batch. A tab you do not see, a hidden window, and a system set to reduce motion skip the movement and wait for nothing.
+
+When you own a tab, mutating agent actions refuse with `OWNER_HUMAN` unless `--force` is passed. **Take control** also stops a step that is already on its way: ownership is checked again after the pointer arrives and before each try at the click or key, so the page gets nothing and the batch ends with `OWNER_HUMAN`. In the toolbar, the same handoff is the **Agent | Me** switch. The full action list is in [Desktop app](DESKTOP.md) and [Drive sessions](API-DRIVE.md).

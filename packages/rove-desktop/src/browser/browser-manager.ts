@@ -1,14 +1,13 @@
 import type { BrowserWindow, WebContents } from "electron"
 import { isMutatingBatchStep, ownerHumanError, summarizeExpr } from "./action-helpers"
 import { batchTab, evalTab, navigateContents, screenshotTab, snapTab } from "./browser-automation"
+import { actionEvent, closedEvent, handoffEvent } from "./browser-events"
 import { fetchFromTab } from "./browser-fetch"
 import {
   type BatchResult,
   type BatchStep,
-  type BrowserActionEvent,
   type BrowserActionKind,
   type BrowserBounds,
-  type BrowserClosedEvent,
   type BrowserHandoffEvent,
   type BrowserOwner,
   type BrowserTabInfo,
@@ -20,6 +19,8 @@ import {
   validateBrowserUrl,
 } from "./browser-protocol"
 import { BROWSER_PARTITION, type ManagedTab, createManagedTab } from "./browser-tab"
+import { type OverlayFactory, createOverlay } from "./presence/overlay"
+import { BrowserPresence } from "./presence/presence"
 import { BrowserTabStore } from "./tab-store"
 import { BrowserViewHost } from "./view-host"
 
@@ -30,11 +31,13 @@ const MAX_OPENED_PER_TAB = 5
 export interface BrowserManagerHooks {
   readonly createTab?: typeof createManagedTab
   readonly configurePartition?: () => void
+  readonly createOverlay?: OverlayFactory
 }
 
 export class BrowserManager {
   private readonly store = new BrowserTabStore()
   private readonly host: BrowserViewHost
+  readonly presence: BrowserPresence
   private nextNum = 1
 
   constructor(
@@ -42,9 +45,14 @@ export class BrowserManager {
     private readonly hooks: BrowserManagerHooks = {},
   ) {
     this.host = new BrowserViewHost(hooks.configurePartition)
+    this.presence = new BrowserPresence(this.host, hooks.createOverlay ?? (hooks.createTab ? null : createOverlay), {
+      take: (tab) => void this.handoffTab({ id: tab.id, owner: "human" }),
+      back: (tab) => void this.handoffTab({ id: tab.id, owner: "agent" }),
+    })
   }
 
   setWindow(win: BrowserWindow | null, bridgeOrigin: string | null): void {
+    if (this.host.window !== win) this.presence.detach()
     this.host.setWindow(win, bridgeOrigin, this.store.values())
   }
 
@@ -57,15 +65,19 @@ export class BrowserManager {
   }
 
   private emitAction(tab: ManagedTab, action: BrowserActionKind, detail: string): void {
-    const event: BrowserActionEvent = {
-      id: tab.id,
-      ...(tab.panelKey ? { panelKey: tab.panelKey } : {}),
-      ...(tab.taskId ? { taskId: tab.taskId } : {}),
-      action,
-      detail,
-      at: Date.now(),
+    this.host.emit("rove-browser:action", actionEvent(tab, action, detail))
+    this.presence.act(tab, action, detail)
+  }
+
+  private async shown<T>(tab: ManagedTab, run: () => Promise<T>): Promise<T> {
+    try {
+      const result = await run()
+      this.presence.settle(tab)
+      return result
+    } catch (err) {
+      this.presence.settle(tab, err instanceof Error ? err.message : String(err))
+      throw err
     }
-    this.host.emit("rove-browser:action", event)
   }
 
   private maybeReveal(tab: ManagedTab, background?: boolean): void {
@@ -104,6 +116,8 @@ export class BrowserManager {
         },
       },
     )
+    tab.point = (at, kind, name, around) => this.presence.point(tab, at, kind, name, around)
+    tab.look = (here, around) => this.presence.seen(tab, here, around)
     this.store.add(tab)
     this.host.attachHidden(tab)
     return tab
@@ -121,6 +135,7 @@ export class BrowserManager {
     return (webContents) => {
       const { taskId, owner } = opener
       const tab = this.createTab({ taskId, owner, openerId: opener.id, webContents })
+      this.presence.follow(tab)
       const wc = tab.view.webContents
       wc.on("did-navigate", (_event, at) => {
         if (opener.revealed && !at.startsWith("about:")) this.maybeReveal(tab)
@@ -192,6 +207,7 @@ export class BrowserManager {
     }
     tab.bounds = next
     if (this.host.reveal(tab, scaled)) this.store.markActive(tab)
+    this.presence.sync()
   }
 
   setVisible(id: string, visible: boolean): void {
@@ -199,10 +215,10 @@ export class BrowserManager {
     if (!tab || !this.host.hasLiveWindow()) return
     if (!visible) {
       if (tab.visible) this.host.hide(tab)
-      return
+    } else if (tab.bounds.width > 0 && tab.bounds.height > 0) {
+      if (this.host.reveal(tab, this.host.scaledBounds(tab.bounds))) this.store.markActive(tab)
     }
-    if (tab.bounds.width <= 0 || tab.bounds.height <= 0) return
-    if (this.host.reveal(tab, this.host.scaledBounds(tab.bounds))) this.store.markActive(tab)
+    this.presence.sync()
   }
 
   focusRenderer(): void {
@@ -260,26 +276,19 @@ export class BrowserManager {
     readonly background?: boolean
   }): Promise<BrowserTabInfo> {
     const tab = this.createTab({ taskId: opts.taskId, owner: opts.owner ?? "agent" })
-    if (opts.url) {
-      this.emitAction(tab, "nav", opts.url)
-      await navigateContents(tab.view.webContents, opts.url, {
-        bridgeOrigin: this.host.bridgeOrigin,
-        waitUntil: opts.waitUntil ?? "load",
-        timeoutMs: opts.timeoutMs,
-      })
+    const { url } = opts
+    if (url) {
+      this.emitAction(tab, "nav", url)
+      await this.shown(tab, () =>
+        navigateContents(tab.view.webContents, url, {
+          bridgeOrigin: this.host.bridgeOrigin,
+          waitUntil: opts.waitUntil ?? "load",
+          timeoutMs: opts.timeoutMs,
+        }),
+      )
     }
     const info = this.infoOf(tab)
-    if (tab.owner === "human") {
-      this.host.emit("rove-browser:handoff", {
-        id: tab.id,
-        taskId: tab.taskId,
-        url: info.url,
-        title: info.title,
-        owner: "human",
-        previousOwner: "agent",
-        at: Date.now(),
-      } satisfies BrowserHandoffEvent)
-    }
+    if (tab.owner === "human") this.host.emit("rove-browser:handoff", handoffEvent(tab, "agent", Date.now()))
     this.maybeReveal(tab, opts.background)
     return info
   }
@@ -300,12 +309,8 @@ export class BrowserManager {
   private forgetTab(tab: ManagedTab): void {
     if (!this.store.remove(tab)) return
     this.host.detachCurrent(tab)
-    const closed: BrowserClosedEvent = {
-      id: tab.id,
-      ...(tab.panelKey ? { panelKey: tab.panelKey } : {}),
-      ...(tab.taskId ? { taskId: tab.taskId } : {}),
-    }
-    this.host.emit("rove-browser:closed", closed)
+    this.presence.forget(tab)
+    this.host.emit("rove-browser:closed", closedEvent(tab))
   }
 
   private destroyTab(tab: ManagedTab): void {
@@ -318,6 +323,7 @@ export class BrowserManager {
     this.store.markActive(tab)
     if (this.host.hasLiveWindow() && tab.bounds.width > 0 && tab.bounds.height > 0) {
       this.host.reveal(tab, this.host.scaledBounds(tab.bounds))
+      this.presence.sync()
     }
     const info = this.infoOf(tab)
     this.host.emit("rove-browser:focus", info)
@@ -339,20 +345,8 @@ export class BrowserManager {
     tab.handoffAt = at
     if (!tab.taskId && opts.taskId) tab.taskId = opts.taskId
     this.store.markActive(tab)
-    const wc = tab.view.webContents
-    const destroyed = wc.isDestroyed()
-    const event: BrowserHandoffEvent = {
-      id: tab.id,
-      ...(tab.panelKey ? { panelKey: tab.panelKey } : {}),
-      ...(tab.taskId ? { taskId: tab.taskId } : {}),
-      url: destroyed ? "" : wc.getURL(),
-      title: destroyed ? "" : wc.getTitle(),
-      owner,
-      previousOwner,
-      ...(tab.openerId ? { openerId: tab.openerId } : {}),
-      ...(opts.reason ? { reason: opts.reason } : {}),
-      at,
-    }
+    const event = handoffEvent(tab, previousOwner, at)
+    this.presence.changed(tab)
     this.pushState(tab)
     this.host.emit("rove-browser:handoff", event)
     return event
@@ -396,11 +390,14 @@ export class BrowserManager {
     } else if (opts.go === "reload") {
       wc.reload()
     } else if (opts.url) {
-      await navigateContents(wc, opts.url, {
-        bridgeOrigin: this.host.bridgeOrigin,
-        waitUntil: opts.waitUntil ?? "load",
-        timeoutMs: opts.timeoutMs,
-      })
+      const { url } = opts
+      const load = () =>
+        navigateContents(wc, url, {
+          bridgeOrigin: this.host.bridgeOrigin,
+          waitUntil: opts.waitUntil ?? "load",
+          timeoutMs: opts.timeoutMs,
+        })
+      await (fromAgent ? this.shown(tab, load) : load())
     } else {
       throw new Error("nav requires --url or --go back|forward|reload")
     }
@@ -420,7 +417,9 @@ export class BrowserManager {
   }): Promise<SnapshotResult> {
     const tab = this.resolveTab(opts.id, opts.taskId)
     this.emitAction(tab, "snap", opts.root ?? (opts.interactive ? "interactive" : "page"))
-    return snapTab(tab, { interactive: opts.interactive, root: opts.root, maxNodes: opts.maxNodes })
+    return this.shown(tab, () =>
+      snapTab(tab, { interactive: opts.interactive, root: opts.root, maxNodes: opts.maxNodes }),
+    )
   }
 
   async eval(opts: {
@@ -433,7 +432,7 @@ export class BrowserManager {
     const tab = this.resolveTab(opts.id, opts.taskId)
     this.assertAgentControl(tab, opts.force)
     this.emitAction(tab, "eval", summarizeExpr(opts.expr))
-    return evalTab(tab, opts.expr, { awaitPromise: opts.awaitPromise })
+    return this.shown(tab, () => evalTab(tab, opts.expr, { awaitPromise: opts.awaitPromise }))
   }
 
   async batch(opts: {
@@ -453,6 +452,7 @@ export class BrowserManager {
       },
       capturePngBase64: (id, rect) => this.capturePngBase64(id, rect),
     })
+    this.presence.settle(tab, result.ok ? undefined : result.results.at(-1)?.error)
     const opened = this.store.openedBy(tab.id).filter((one) => !before.has(one))
     return opened.length > 0 ? { ...result, opened: opened.map((one) => this.infoOf(one)) } : result
   }
@@ -483,15 +483,18 @@ export class BrowserManager {
   }): Promise<ScreenshotResult> {
     const tab = this.resolveTab(opts.id, opts.taskId)
     this.emitAction(tab, "screenshot", opts.out ?? "viewport")
-    return screenshotTab(tab, {
-      rect: opts.rect,
-      out: opts.out,
-      capturePngBase64: (id, rect) => this.capturePngBase64(id, rect),
-    })
+    return this.shown(tab, () =>
+      screenshotTab(tab, {
+        rect: opts.rect,
+        out: opts.out,
+        capturePngBase64: (id, rect) => this.capturePngBase64(id, rect),
+      }),
+    )
   }
 
   dispose(): void {
     for (const tab of this.store.values()) this.destroyTab(tab)
+    this.presence.detach()
     this.host.window = null
   }
 }

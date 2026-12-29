@@ -7,7 +7,8 @@
   :root { color-scheme: light dark; --ink: light-dark(#17211f, #e4ebe8); --soft: light-dark(#596663, #9aa8a4); --page: light-dark(#e9eeec, #101614); --card: light-dark(#fff, #18201e); --line: light-dark(#c6d0cc, #35423e); --act: light-dark(#175c4c, #7cc9b3); --on: light-dark(#fff, #0c1512); --bad: light-dark(#a92a20, #ff9d92); }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
-  #bar { background: #e8c55a; color: #2a2206; padding: 9px 20px; }
+  #bar { background: color-mix(in srgb, var(--act) 12%, var(--page)); border-bottom: 1px solid var(--line); padding: 10px 20px; font-size: 14px; }
+  #bar a { color: var(--act); font-weight: 600; }
   main { max-width: 820px; margin: 9vh auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; min-height: 340px; }
   @media (max-width: 640px) { main { grid-template-columns: 1fr; margin: 0; border: 0; border-radius: 0; gap: 20px; padding: 24px; } }
   h1 { font-size: 27px; line-height: 1.2; margin: 0 0 14px; text-wrap: balance; }
@@ -22,7 +23,7 @@
   .ways div { padding: 13px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .error { color: var(--bad); min-height: 1.5em; }
 </style>
-<div id="bar" hidden>A tool is controlling this browser.</div>
+<div id="bar" role="note" hidden><b>Shelf service notice</b> · Reviews of new items take up to three days this week. <a href="#status">Service status</a></div>
 <main><section><h1 id="title"></h1><div class="who" id="who"></div></section><section id="step"></section></main>
 <script>
   /*CONFIG*/

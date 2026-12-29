@@ -323,6 +323,28 @@ describe("BrowserManager", () => {
     ).resolves.toMatchObject({ id: tab.id })
   })
 
+  test("a tab the person takes while the pointer is on its way to a button does not get the click", async () => {
+    const h = createHarness()
+    const tab = await h.manager.newTab({ taskId: "t1", url: "https://example.com" })
+    const made = (h.created[0] as unknown as { tab: ManagedTab }).tab
+    const input: string[] = []
+    const wire = made.webContents.debugger
+    const send = wire.sendCommand.bind(wire)
+    wire.sendCommand = async (method: string, params?: Record<string, unknown>) => {
+      if (method.startsWith("Input.")) input.push(method)
+      return send(method, params)
+    }
+    made.visible = true
+    made.point = async () => void h.manager.handoffTab({ id: tab.id, owner: "human" })
+    const click = { action: "click", selector: "#go" } as const
+
+    await expect(h.manager.batch({ taskId: "t1", steps: [click] })).rejects.toThrow(/^OWNER_HUMAN:/)
+    expect(input, "nothing reached the page").toEqual([])
+
+    await expect(h.manager.batch({ taskId: "t1", steps: [click], force: true })).resolves.toMatchObject({ ok: true })
+    expect(input).toContain("Input.dispatchMouseEvent")
+  })
+
   test("emits rove-browser:action for agent actions and supports screenshot writing PNG with dimensions", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-desktop-shot-"))
     dirs.push(dir)

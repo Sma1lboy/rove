@@ -33,6 +33,7 @@ export interface DesktopBrowserBridge {
   capture(id: string, rect?: BrowserBounds): Promise<string>
   evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
   focusRenderer(): Promise<void>
+  setPresenceLook(look: unknown): Promise<void>
   listChromeProfiles(): Promise<ChromeProfilesResult>
   importChromeCookies(opts: {
     profileId: string
@@ -71,6 +72,7 @@ const browser: DesktopBrowserBridge = {
   capture: (id, rect) => ipcRenderer.invoke("rove-browser:capture", id, rect),
   evaluate: (id, source, focus) => ipcRenderer.invoke("rove-browser:evaluate", id, source, focus),
   focusRenderer: () => ipcRenderer.invoke("rove-browser:focus-renderer"),
+  setPresenceLook: (look) => ipcRenderer.invoke("rove-browser:presence-look", look),
   listChromeProfiles: () => ipcRenderer.invoke("rove-browser:chrome-profiles"),
   importChromeCookies: (opts) => ipcRenderer.invoke("rove-browser:import-chrome-cookies", opts),
   listBrowserSources: (opts) => ipcRenderer.invoke("rove-browser:sources", opts),

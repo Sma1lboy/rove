@@ -1,8 +1,17 @@
 import { statSync } from "node:fs"
-import { isAbsolute } from "node:path"
+import { basename, isAbsolute } from "node:path"
 import type { WebContents } from "electron"
 import type { BatchStep } from "./browser-protocol"
-import { type AutomationTab, type Target, callOnObject, cdp, resolveTargetObjectId } from "./page-target"
+import {
+  type AutomationTab,
+  type Check,
+  type PointKind,
+  type Target,
+  callOnObject,
+  cdp,
+  pointAt,
+  resolveTargetObjectId,
+} from "./page-target"
 import { clickObject, dispatchMouse, wakeForInput } from "./real-input"
 
 type StepOf<A extends BatchStep["action"]> = Extract<BatchStep, { action: A }>
@@ -12,7 +21,13 @@ const AFTER_INPUT_MS = 100
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export async function clickTarget(tab: AutomationTab, target: Target): Promise<void> {
+export async function clickTarget(
+  tab: AutomationTab,
+  target: Target,
+  check: Check,
+  kind: PointKind = "click",
+  say?: string,
+): Promise<void> {
   const wc = tab.webContents
   const objectId = await resolveTargetObjectId(tab, target)
   await callOnObject(
@@ -20,14 +35,16 @@ export async function clickTarget(tab: AutomationTab, target: Target): Promise<v
     objectId,
     `function() { if (this.matches(":disabled")) throw new Error("element is disabled"); }`,
   )
-  await clickObject(wc, objectId)
+  await pointAt(tab, objectId, kind, check, say)
+  await clickObject(wc, objectId, check)
 }
 
-export async function hoverTarget(tab: AutomationTab, target: Target): Promise<void> {
+export async function hoverTarget(tab: AutomationTab, target: Target, check: Check): Promise<void> {
   const wc = tab.webContents
+  const objectId = await resolveTargetObjectId(tab, target)
   const at = await callOnObject<{ x: number; y: number } | null>(
     wc,
-    await resolveTargetObjectId(tab, target),
+    objectId,
     `function() {
       this.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
       const r = this.getBoundingClientRect();
@@ -35,12 +52,19 @@ export async function hoverTarget(tab: AutomationTab, target: Target): Promise<v
     }`,
   )
   if (!at) throw new Error("target element has no visible box to hover")
+  await pointAt(tab, objectId, "move", check)
   wakeForInput(wc)
   await dispatchMouse(wc, "mouseMoved", at)
 }
 
-export async function focusTarget(tab: AutomationTab, target: Target): Promise<void> {
+export async function focusTarget(
+  tab: AutomationTab,
+  target: Target,
+  check: Check,
+  kind: PointKind = "move",
+): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, target)
+  const seen = await pointAt(tab, objectId, kind, check)
   await callOnObject(
     tab.webContents,
     objectId,
@@ -49,10 +73,12 @@ export async function focusTarget(tab: AutomationTab, target: Target): Promise<v
       if (!this.matches(":focus-within") && this.getRootNode().activeElement !== this) throw new Error("element cannot take focus");
     }`,
   )
+  if (!seen) await pointAt(tab, objectId, kind, check)
 }
 
-export async function fillTarget(tab: AutomationTab, step: StepOf<"fill">): Promise<void> {
+export async function fillTarget(tab: AutomationTab, step: StepOf<"fill">, check: Check): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, step)
+  const seen = await pointAt(tab, objectId, "type", check)
   await callOnObject(
     tab.webContents,
     objectId,
@@ -75,10 +101,12 @@ export async function fillTarget(tab: AutomationTab, step: StepOf<"fill">): Prom
     }`,
     [step.value],
   )
+  if (!seen) await pointAt(tab, objectId, "type", check)
 }
 
-export async function selectTarget(tab: AutomationTab, step: StepOf<"select">): Promise<void> {
+export async function selectTarget(tab: AutomationTab, step: StepOf<"select">, check: Check): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, step)
+  await pointAt(tab, objectId, "select", check)
   await callOnObject(
     tab.webContents,
     objectId,
@@ -99,8 +127,9 @@ export async function selectTarget(tab: AutomationTab, step: StepOf<"select">): 
   )
 }
 
-export async function checkTarget(tab: AutomationTab, step: StepOf<"check">): Promise<void> {
+export async function checkTarget(tab: AutomationTab, step: StepOf<"check">, check: Check): Promise<void> {
   const objectId = await resolveTargetObjectId(tab, step)
+  await pointAt(tab, objectId, "check", check)
   await callOnObject(
     tab.webContents,
     objectId,
@@ -130,7 +159,7 @@ interface Chooser {
 
 export interface ChooserGuard {
   refuse(): Promise<void>
-  upload(tab: AutomationTab, step: StepOf<"upload">, assertControl: () => void): Promise<{ files: number }>
+  upload(tab: AutomationTab, step: StepOf<"upload">, check: Check): Promise<{ files: number }>
   release(): Promise<void>
 }
 
@@ -148,16 +177,22 @@ export async function guardFileChooser(wc: WebContents): Promise<ChooserGuard> {
       if (choosers.splice(0).length === 0) return
       throw new Error('this opens a file chooser: use {"action":"upload","files":[...]} on the same element')
     },
-    async upload(tab, step, assertControl) {
+    async upload(tab, step, check) {
       const files = uploadFiles(step.files)
       choosers.length = 0
-      await clickTarget(tab, step)
+      await clickTarget(
+        tab,
+        step,
+        check,
+        "upload",
+        files.length > 1 ? `${basename(files[0]!)} +${files.length - 1}` : basename(files[0]!),
+      )
       const end = Date.now() + CHOOSER_WAIT_MS
       while (choosers.length === 0 && Date.now() < end) await pause(AFTER_INPUT_MS)
       const chooser = choosers.splice(0)[0]
       if (!chooser?.backendNodeId) throw new Error("clicking this element did not open a file chooser")
       if (files.length > 1 && chooser.mode !== "selectMultiple") throw new Error("this field takes one file")
-      assertControl()
+      check()
       await cdp(wc, "DOM.setFileInputFiles", { files, backendNodeId: chooser.backendNodeId })
       return { files: files.length }
     },

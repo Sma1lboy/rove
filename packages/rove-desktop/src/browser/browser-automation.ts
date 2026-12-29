@@ -20,7 +20,15 @@ import {
   hoverTarget,
   selectTarget,
 } from "./page-actions"
-import { type AutomationTab, callOnObject, cdp, resolveTargetObjectId } from "./page-target"
+import {
+  type AutomationTab,
+  type Check,
+  callOnObject,
+  cdp,
+  pointAt,
+  resolveTargetObjectId,
+  watchPointed,
+} from "./page-target"
 import { insertText, pressKey, restAfterInput } from "./real-input"
 
 export { type AutomationTab, navigateContents, screenshotTab }
@@ -113,7 +121,11 @@ async function waitForCondition(
   throw new Error(`wait timed out after ${opts.timeoutMs}ms (${opts.selector ?? opts.text ?? ""})`)
 }
 
-async function scrollTarget(tab: AutomationTab, step: Extract<BatchStep, { action: "scroll" }>): Promise<void> {
+async function scrollTarget(
+  tab: AutomationTab,
+  step: Extract<BatchStep, { action: "scroll" }>,
+  check: Check,
+): Promise<void> {
   if (step.ref || step.selector) {
     const objectId = await resolveTargetObjectId(tab, step)
     await callOnObject(
@@ -121,6 +133,7 @@ async function scrollTarget(tab: AutomationTab, step: Extract<BatchStep, { actio
       objectId,
       `function() { this.scrollIntoView({ block: "center", inline: "center" }); }`,
     )
+    await pointAt(tab, objectId, "scroll", check)
     return
   }
   await evalTab(tab, `window.scrollBy(${Number(step.x ?? 0)}, ${Number(step.y ?? 400)})`)
@@ -147,34 +160,39 @@ async function runBatchStep(
   },
 ): Promise<unknown> {
   const wc = tab.webContents
+  const check = () => opts.assertControl?.(step)
   switch (step.action) {
     case "nav":
       await navigateContents(wc, step.url, { bridgeOrigin: opts.bridgeOrigin, waitUntil: step.waitUntil })
       return { url: wc.getURL(), title: wc.getTitle() }
     case "click":
-      await clickTarget(tab, step)
+      await clickTarget(tab, step, check)
+      watchPointed(tab)
       return void (await guard?.refuse())
     case "upload":
-      return guard?.upload(tab, step, () => opts.assertControl?.(step))
+      return guard?.upload(tab, step, check)
     case "hover":
-      return void (await hoverTarget(tab, step))
+      return void (await hoverTarget(tab, step, check))
     case "focus":
-      return void (await focusTarget(tab, step))
+      return void (await focusTarget(tab, step, check))
     case "fill":
-      return void (await fillTarget(tab, step))
+      return void (await fillTarget(tab, step, check))
     case "type":
-      if (step.ref || step.selector) await focusTarget(tab, step)
-      return void (await insertText(wc, step.text))
+      if (step.ref || step.selector) await focusTarget(tab, step, check, "type")
+      return void (await insertText(wc, step.text, check))
     case "press":
-      if (step.ref || step.selector) await focusTarget(tab, step)
-      await pressKey(wc, step.key)
+      if (step.ref || step.selector) await focusTarget(tab, step, check)
+      if (tab.visible) await tab.point?.(null, "key", step.key).catch(() => {})
+      await pressKey(wc, step.key, check)
+      if (tab.visible) void tab.point?.(null, "key", "").catch(() => {})
+      watchPointed(tab)
       return void (await guard?.refuse())
     case "select":
-      return void (await selectTarget(tab, step))
+      return void (await selectTarget(tab, step, check))
     case "check":
-      return void (await checkTarget(tab, step))
+      return void (await checkTarget(tab, step, check))
     case "scroll":
-      return void (await scrollTarget(tab, step))
+      return void (await scrollTarget(tab, step, check))
     case "wait":
       return void (await runWaitStep(wc, step))
     case "eval":
@@ -211,9 +229,11 @@ export async function batchTab(
       if (kind) opts.onAction?.(kind, batchStepDetail(step))
       try {
         const value = await runBatchStep(tab, step, guard, opts)
+        if (kind) watchPointed(tab)
         results.push({ index: i, action: step.action, ok: true, ...(value !== undefined ? { value } : {}) })
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
+        if (message.startsWith("OWNER_HUMAN:")) throw err
         results.push({ index: i, action: step.action, ok: false, error: message })
         if (!step.optional) {
           allOk = false

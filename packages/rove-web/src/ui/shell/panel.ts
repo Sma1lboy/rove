@@ -58,11 +58,11 @@ export const SIDE_EMPTY_LIST = "flex w-[36ch] max-w-full flex-col text-left text
 
 export const BROWSER = "flex min-h-0 flex-1 flex-col gap-2"
 const BAR = "flex items-center gap-0.5 [&_svg]:flex-none"
-export const BROWSER_BAR = `${BAR} flex-wrap narrow:flex-nowrap`
+export const BROWSER_BAR = `${BAR} @container/browser flex-nowrap`
 export const BROWSER_BAR_FAR = `${BAR} flex-nowrap [&_input]:min-w-[148px]`
 export const BROWSER_TOOLS =
   "[form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 pb-[max(--spacing(1),env(safe-area-inset-bottom))] keyboard:hidden"
-export const BROWSER_URL = `mx-0.5 min-w-[140px] narrow:min-w-0 narrow:min-h-11 narrow:px-3 narrow:text-display flex-1 self-stretch rounded-control ${FIELD_EDGE} bg-secondary px-3 py-1 text-foreground [font-size:var(--fs-meta)] focus:outline-none aria-invalid:text-muted-foreground`
+export const BROWSER_URL = `mx-0.5 min-w-0 narrow:min-h-11 narrow:px-3 narrow:text-display flex-1 self-stretch text-ellipsis rounded-[min(var(--radius-control)_+_4px,var(--radius-overlay))] @max-[419px]/browser:px-2 ${FIELD_EDGE} bg-secondary px-3 py-1 text-foreground [font-size:var(--fs-meta)] focus:outline-none aria-invalid:text-muted-foreground`
 export const BROWSER_MACHINE =
   "ml-1 min-w-3 max-w-[16ch] narrow:max-w-[10ch] shrink truncate font-sans text-meta text-muted-foreground"
 export const BROWSER_FRAME =
@@ -77,9 +77,11 @@ export const BROWSER_PROGRESS_TRACK =
   "pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none"
 export const BROWSER_PROGRESS_BAR =
   "h-full w-2/5 origin-left rounded-full bg-primary motion-safe:animate-browser-load motion-reduce:w-full motion-reduce:opacity-60"
-export const BROWSER_ACTIVITY_PILL =
-  "inline-flex max-w-44 flex-none items-center gap-1 rounded-control bg-secondary px-3 py-0.5 font-sans text-meta text-muted-foreground"
-export const BROWSER_ACTIVITY_DOT = "size-1.5 flex-none rounded-full bg-primary motion-safe:animate-pulse"
+export const BROWSER_OWNER =
+  "mx-1 flex flex-none [&_[data-tip]:has(+[data-tip])]:before:mr-1.5 [&_[data-tip]:has(+[data-tip])]:before:inline-block [&_[data-tip]:has(+[data-tip])]:before:size-1.5 [&_[data-tip]:has(+[data-tip])]:before:rounded-full [&_[data-tip]:has(+[data-tip])]:before:bg-current [&_[data-tip]:has(+[data-tip])]:before:align-[0.5px] [&_[data-tip]:has(+[data-tip])]:before:opacity-45 [&_[data-tip]:has(+[data-tip])]:before:content-[''] [&_[data-tip]:has(+[data-tip])]:before:transition-opacity [&_[data-tip]:has(+[data-tip])]:before:duration-150 motion-reduce:[&_[data-tip]:has(+[data-tip])]:before:transition-none [&[data-browser-owner=agent]_[data-checked]]:text-primary [&[data-browser-owner=agent]_[data-checked]]:before:opacity-100 [&[data-browser-owner=agent]_[data-visible]]:bg-primary-soft [&[data-browser-owner=agent]_[data-visible]]:shadow-none"
+export const BROWSER_TOOLS_WIDE = "contents @max-[559px]/browser:hidden"
+export const BROWSER_TOOLS_MID = "contents @max-[419px]/browser:hidden"
+export const BROWSER_MORE = "hidden @max-[559px]/browser:contents"
 export const PANEL_BANNER =
   "border-hairline border-border flex flex-wrap items-center justify-between gap-2 rounded-item bg-secondary px-3 py-2 font-sans text-meta text-foreground"
 export const BROWSER_ERROR_CARD =

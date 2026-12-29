@@ -162,7 +162,8 @@ function Level({
 
   useLayoutEffect(() => {
     if (!state || !ref.current) return
-    setIndex(state.start ?? (state.fromKeyboard ? 0 : -1))
+    const usable = state.items.findIndex((item) => !item.unavailable)
+    setIndex(state.start ?? (state.fromKeyboard ? Math.max(0, usable) : -1))
     setSub(null)
     setInSub(false)
     const { offsetWidth: width, offsetHeight: height } = ref.current
@@ -182,7 +183,8 @@ function Level({
       const x = state.right === undefined ? state.x : Math.max(state.right - width, 0)
       const box = state.target?.getBoundingClientRect()
       const above = box && state.y >= box.bottom ? box.top - (state.y - box.bottom) - height : undefined
-      place(flip(x, width, window.innerWidth), flip(state.y, height, window.innerHeight, above), state.x, state.y)
+      const kept = state.right === undefined ? undefined : window.innerWidth - width - 8
+      place(flip(x, width, window.innerWidth, kept), flip(state.y, height, window.innerHeight, above), state.x, state.y)
     }
     rowsIn(ref.current)
     const target = state.target

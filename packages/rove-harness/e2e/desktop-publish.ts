@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -26,7 +26,7 @@ if (!built.success) throw new AggregateError(built.logs, "the host did not build
 const zip = Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.from("fake package")])
 const files = {
   "bad.zip": Buffer.from("nope"),
-  "interleaf.zip": zip,
+  "demo-reader.zip": zip,
   "wrong.png": png(64),
   "icon.png": png(128),
   "shot.png": png(1280, 800),
@@ -63,6 +63,7 @@ const EDGES = `<!doctype html><title>Edges</title>
 <iframe src="/frame"></iframe><div id="gap"></div><button id="moves" onclick="this.textContent = 'moved once ' + (++hits)">moves</button><button id="decoy" onclick="names.textContent = 'wrong button'">decoy</button>
 <script>var hits = 0; moves.addEventListener("mousemove", () => (gap.style.height = "60px"), { once: true });
 addEventListener("message", (e) => (names.textContent = e.data))</script>`
+const LAYOUT = `JSON.stringify([innerWidth, innerHeight, scrollX, scrollY, document.documentElement.scrollWidth, document.documentElement.scrollHeight, document.visibilityState, document.querySelectorAll("*").length, [...document.querySelectorAll("body *")].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })])`
 const FRAME = `<!doctype html><style>button { position: fixed; inset: 0 }</style>
 <button onclick="n = 1 + (window.n || 0); parent.postMessage('frame pressed ' + n, '*')">inside</button>`
 const ASKS = `<!doctype html><button id="allow" onclick="opener.postMessage('allowed', '*'); window.close()">Allow</button>`
@@ -158,7 +159,7 @@ async function publish(mode: (typeof MODES)[number]): Promise<void> {
     expect(lost.error).toContain("missing.zip")
     await upload("Select file", "bad.zip")
     await sees("not a ZIP")
-    await upload("Select file", "interleaf.zip")
+    await upload("Select file", "demo-reader.zip")
     await sees("Package uploaded")
     expect(site.state.item?.package.sha256).toBe(createHash("sha256").update(zip).digest("hex"))
 
@@ -248,7 +249,34 @@ async function publish(mode: (typeof MODES)[number]): Promise<void> {
     await wrong({ action: "fill", selector: "#number", value: "abc" }, "does not accept")
     await wrong({ action: "type", selector: "#plaintext", text: "lost" }, "cannot take focus")
     await wrong({ action: "check", selector: "#stuck" }, "left it false")
+
+    const presence = async () => {
+      const said = join(data, "presence.json")
+      writeFileSync(join(data, "presence.ask"), "")
+      await expect(async () => expect(existsSync(said)).toBe(true)).toPass({ timeout: 6000 })
+      const info = JSON.parse(readFileSync(said, "utf8"))
+      rmSync(said)
+      return info as { hud: object | null; cursor: boolean; drawn: { cursor: boolean; hud: boolean } }
+    }
+    const layout = async () => (await web("eval", "--expr", LAYOUT, "--force")).value
+    const names = async () =>
+      ((await web("snap", "--max-nodes", "1000")).nodes as Node[]).map((n) => `${n.role} ${n.name}`).join(" | ")
+    const shot = async (name: string) => {
+      if (mode === "front") await web("screenshot", "--out", join(data, name))
+      return mode === "front" ? readFileSync(join(data, name)) : Buffer.alloc(0)
+    }
+    await must({ action: "click", selector: "#moves" })
+    const during = await presence()
+    expect(during.cursor && during.drawn.cursor, "the agent's pointer is drawn only on a tab that is on screen").toBe(mode === "front")
+    expect(during.hud !== null && during.drawn.hud, "and so is what it is doing").toBe(mode === "front")
+    const [laidOut, named, pictured] = [await layout(), await names(), await shot("with.png")]
+    expect((await presence()).hud !== null, "it stayed up while the page was read").toBe(mode === "front")
     await web("handoff", "--owner", "human")
+    await expect(async () => expect(await presence()).toMatchObject({ hud: null, cursor: false })).toPass({ timeout: 6000 })
+    expect(await layout(), "showing it moved nothing in the page").toBe(laidOut)
+    expect(await names(), "snap reads the same page with or without it").toBe(named)
+    expect(named).not.toContain("Take control")
+    expect((await shot("without.png")).equals(pictured), "a screenshot has the page only").toBe(true)
     await expect(run({ action: "upload", selector: "#hidden", files: ["icon.png"] })).rejects.toThrow("human currently has control")
     console.log(`ok ${mode}`)
   } catch (err) {

@@ -148,6 +148,10 @@ export interface DesktopBrowserBridge {
   capture(id: string, rect?: DesktopBrowserBounds): Promise<string>
   evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
   focusRenderer?(): Promise<void>
+  setPresenceLook?(look: {
+    readonly vars: Readonly<Record<string, string>>
+    readonly labels: Readonly<Record<string, string>>
+  }): Promise<void>
   listChromeProfiles?(): Promise<DesktopChromeProfilesResult>
   importChromeCookies?(opts: {
     profileId: string
