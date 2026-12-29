@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { type FollowUpQueue, followUps } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
   type HeadlessControl,
   type HeadlessFollowUpAck,
@@ -61,14 +62,14 @@ function host(old = false): Host {
   )
   write()
   let seen = 0
-  const handle = (line: string) => {
+  const handle = async (line: string) => {
     const got = JSON.parse(line) as HeadlessControl
     if (got.op === "follow-up") {
       if (!pending.add(got.id, got.text)) return
       live = { ...live, took: [...(live.took ?? []).slice(1 - 50), { id: got.id }] }
       write()
     } else if (got.op === "send-now") {
-      const outcome = pending.now(got.id)
+      const outcome = await pending.now(got.id)
       if (!got.token) return
       ack({
         token: got.token,
@@ -77,7 +78,7 @@ function host(old = false): Host {
       })
       write()
     } else if (got.op === "cancel-follow-up") {
-      const outcome = pending.cancel(got.id)
+      const outcome = await pending.cancel(got.id)
       ack({ token: got.token, ok: outcome.ok, ...(outcome.ok ? {} : { reason: outcome.reason }) })
       write()
     }
@@ -85,7 +86,7 @@ function host(old = false): Host {
   const timer = setInterval(() => {
     if (!existsSync(controlPath)) return
     const lines = readFileSync(controlPath, "utf8").split("\n").filter(Boolean)
-    for (; seen < lines.length; seen++) handle(lines[seen] as string)
+    for (; seen < lines.length; seen++) void handle(lines[seen] as string)
   }, 2)
   timer.unref?.()
   return {
@@ -144,6 +145,18 @@ test("an older bot host without the waiting list still takes send-now and leaves
       .map((line) => JSON.parse(line) as unknown)
     expect(lines).toContainEqual({ op: "send-now", id: "k1" })
     expect(await cancel("k1")).toEqual({ cancelled: false })
+  } finally {
+    h.stop()
+  }
+})
+
+test("messages sent in quick succession reach the bot in the order they were sent", async () => {
+  const h = host()
+  try {
+    const ids = Array.from({ length: 8 }, (_, n) => `m${n}`)
+    const sent = ids.map((id) => handOver(TASK, TAB, { op: "follow-up", id, text: id }))
+    expect(await Promise.all(sent)).toEqual(ids.map(() => "taken"))
+    expect(readHeadlessLive(headlessLivePath(TASK, TAB))?.followUpsWaiting?.map((one) => one.id)).toEqual(ids)
   } finally {
     h.stop()
   }

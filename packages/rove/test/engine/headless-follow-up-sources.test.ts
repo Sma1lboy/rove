@@ -70,7 +70,7 @@ function host() {
   return { bridge, control, live, sent, turn, renew }
 }
 
-it("only accepts an update while idle with no draft, pending paste, queued message or newer turn", () => {
+it("only accepts an update while idle with no draft, pending paste, queued message or newer turn", async () => {
   const { live, control, renew, bridge } = host()
   const update = () => control(JSON.stringify({ op: "renew", pid: process.pid, until: Date.now() + 1000 }))
   const feed = typedInput({
@@ -84,7 +84,7 @@ it("only accepts an update while idle with no draft, pending paste, queued messa
   bridge.pending.add("next", "waiting")
   live.set({ working: false })
   update()
-  bridge.pending.cancel("next")
+  await bridge.pending.cancel("next")
   feed("\x1b[200~")
   update()
   feed("a\x1b[201~")
@@ -125,7 +125,7 @@ it("peer, routine, check-in and chat-app messages do not enter the follow-up wai
   expect(live.get().followUpsWaiting?.map((one) => one.id)).toEqual(["owner-1"])
 })
 
-it("names a waiting message as sent from the moment it leaves the list until the engine has had time to write it down", () => {
+it("names a waiting message as sent from the moment it leaves the list until the engine has had time to write it down", async () => {
   vi.useFakeTimers()
   const { bridge, control, live, sent } = host()
   const followUp = (id: string, text: string) => control(JSON.stringify({ op: "follow-up", id, text }))
@@ -133,7 +133,7 @@ it("names a waiting message as sent from the moment it leaves the list until the
   followUp("k1", "why does it keep asking me")
   followUp("k2", "/compact")
   followUp("k3", "never mind")
-  bridge.pending.cancel("k3")
+  await bridge.pending.cancel("k3")
   expect(named()).toEqual([])
 
   bridge.host.turnEnd()

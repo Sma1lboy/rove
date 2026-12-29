@@ -73,7 +73,7 @@ export function deliverNow(
     return deliver(model, taskId, tabId, prompt, false, { ask })
   const id = nextUnsentId()
   const direct = midTurn(rowOf(model, taskId), model.tabs.get()[taskId], tabId) === "queues"
-  const sent = deliver(model, taskId, tabId, prompt, true, { again: id, ask, hold: !direct })
+  const sent = deliver(model, taskId, tabId, prompt, true, { again: id, ask, hold: !direct, now: direct })
   const now = direct
     ? sendNow(model, taskId, tabId, id, true)
     : sent.then(async ({ queued }) => {

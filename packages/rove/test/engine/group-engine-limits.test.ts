@@ -108,6 +108,8 @@ const host = (asked: string[], turnEnd: (error?: string) => void): HeadlessHost 
     compacting: ignore,
     compacted: ignore,
     update: ignore,
+    read: ignore,
+    unread: ignore,
     turnStart: ignore,
     turnEnd,
     ask: async (card) => {

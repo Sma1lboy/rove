@@ -407,7 +407,10 @@ export function TermComposer({
                     busy={busy || (stopping && running && empty)}
                     sendLabel={
                       running
-                        ? t(bot ? "chatbar.sendOrQueueBot" : "chatbar.sendOrQueue", { key: MOD_KEY, now: ALT_KEY })
+                        ? t(bot && !live?.takesMidTurn ? "chatbar.sendOrQueueBot" : "chatbar.sendOrQueue", {
+                            key: MOD_KEY,
+                            now: ALT_KEY,
+                          })
                         : t("chatbar.send")
                     }
                     stopLabel={t("chatbar.stop")}

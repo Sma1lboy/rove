@@ -39,6 +39,9 @@ export interface HeadlessFollowUp {
   readonly id: string
   readonly text: string
   readonly sending?: true
+  readonly step?: true
+  readonly taken?: true
+  readonly at?: number
 }
 
 export interface HeadlessSentFollowUp {
@@ -74,6 +77,7 @@ export interface HeadlessLive {
   readonly sessionId?: string
   readonly followUps?: boolean
   readonly followUpsKept?: boolean
+  readonly takesMidTurn?: "now" | "step"
   readonly followUpsWaiting?: readonly HeadlessFollowUp[]
   readonly followUpsSent?: readonly HeadlessSentFollowUp[]
   readonly followUpAcks?: readonly HeadlessFollowUpAck[]
@@ -101,7 +105,7 @@ export interface HeadlessLive {
 
 export type HeadlessControl =
   | { readonly op: "renew"; readonly pid: number; readonly until: number; readonly movedAt?: number }
-  | { readonly op: "follow-up"; readonly id: string; readonly text: string }
+  | { readonly op: "follow-up"; readonly id: string; readonly text: string; readonly when?: "turnEnd" | "now" }
   | { readonly op: "send-now"; readonly id: string; readonly token?: string }
   | { readonly op: "cancel-follow-up"; readonly id: string; readonly token: string }
   | { readonly op: "answer"; readonly id: string; readonly key: string }
@@ -220,6 +224,8 @@ export interface HeadlessHost {
   ask(card: HeadlessAsk, signal?: AbortSignal): Promise<string>
   keep(card: HeadlessAsk): void
   session(id: string): void
+  read(id: string): void
+  unread(id: string): void
 }
 
 export interface HeadlessSession {
@@ -230,6 +236,9 @@ export interface HeadlessSession {
   readonly prompt?: string
   readonly done: Promise<void>
   send(text: string): void
+  steer?(text: string, id: string): Promise<boolean>
+  readonly steersInto?: "now" | "step"
+  unsteer?(id: string): Promise<boolean>
   interrupt(): Promise<unknown>
   setMode(mode: HeadlessMode): Promise<unknown>
   setModel(model: string): Promise<unknown>

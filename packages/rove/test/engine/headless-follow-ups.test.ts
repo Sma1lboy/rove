@@ -5,35 +5,35 @@ import { type WaitingFollowUp, followUps, takeFollowUp } from "@sma1lboy/rove-co
 import { createHostShutdown } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
 import { expect, it } from "vitest"
 
-it.each(["interrupt", "completion"])("hands a bot follow-up to the engine once when %s wins", (first) => {
+it.each(["interrupt", "completion"])("hands a bot follow-up to the engine once when %s wins", async (first) => {
   const events: string[] = []
   let working = true
   const pending = followUps(
     () => working,
-    (text) => {
+    ({ text }) => {
       working = true
       events.push(text)
     },
     () => events.push("interrupt"),
   )
   pending.add("1", "next")
-  if (first === "interrupt") pending.now("1")
+  if (first === "interrupt") await pending.now("1")
   expect(events).toEqual(first === "interrupt" ? ["interrupt"] : [])
   working = false
   pending.drain()
-  pending.now("1")
+  await pending.now("1")
   working = false
   pending.drain()
   expect(events).toEqual(first === "interrupt" ? ["interrupt", "next"] : ["next"])
 })
 
-it("publishes order and send-now state, and takes one item back at most once", () => {
+it("publishes order and send-now state, and takes one item back at most once", async () => {
   const seen: (readonly WaitingFollowUp[])[] = []
   const sent: string[] = []
   let working = true
   const pending = followUps(
     () => working,
-    (text) => sent.push(text),
+    ({ text }) => sent.push(text),
     () => {},
     null,
     (waiting) => seen.push(waiting),
@@ -43,39 +43,39 @@ it("publishes order and send-now state, and takes one item back at most once", (
   pending.add("2", "two")
   pending.add("3", "three")
   expect(seen.at(-1)?.map((item) => item.id)).toEqual(["1", "2", "3"])
-  expect(pending.now("2")).toBe("now")
+  expect(await pending.now("2")).toBe("now")
   expect(seen.at(-1)?.map((item) => [item.id, item.sending === true])).toEqual([
     ["2", true],
     ["1", false],
     ["3", false],
   ])
-  expect(pending.now("2")).toBe("sending")
-  expect(pending.cancel("2")).toEqual({ ok: false, reason: "sending" })
+  expect(await pending.now("2")).toBe("sending")
+  expect(await pending.cancel("2")).toEqual({ ok: false, reason: "sending" })
   pending.unlock()
   expect(seen.at(-1)?.some((item) => item.sending)).toBe(false)
-  expect(pending.cancel("1")).toEqual({ ok: true })
-  expect(pending.cancel("1")).toEqual({ ok: false, reason: "not-found" })
+  expect(await pending.cancel("1")).toEqual({ ok: true })
+  expect(await pending.cancel("1")).toEqual({ ok: false, reason: "not-found" })
   working = false
   pending.drain()
   expect(sent).toEqual(["two"])
-  expect(pending.now("3")).toBe("now")
+  expect(await pending.now("3")).toBe("now")
   expect(sent).toEqual(["two", "three"])
   expect(seen.at(-1)).toEqual([])
 })
 
-it("sends a waiting item at once when the host has gone quiet, without waiting for another turn end", () => {
+it("sends a waiting item at once when the host has gone quiet, without waiting for another turn end", async () => {
   const sent: string[] = []
   const interrupts: string[] = []
   let working = true
   const pending = followUps(
     () => working,
-    (text) => sent.push(text),
+    ({ text }) => sent.push(text),
     () => interrupts.push("interrupt"),
   )
   pending.add("1", "one")
   pending.add("2", "two")
   working = false
-  expect(pending.now("2")).toBe("now")
+  expect(await pending.now("2")).toBe("now")
   expect(sent).toEqual(["two"])
   expect(interrupts).toEqual([])
   expect(pending.waiting().map((item) => item.id)).toEqual(["1"])
@@ -88,7 +88,7 @@ it("a follow-up still waiting when the host stops goes in after it starts again,
   const host = () =>
     followUps(
       () => working,
-      (text) => {
+      ({ text }) => {
         working = true
         sent.push(text)
       },
@@ -120,7 +120,7 @@ it("keeps waiting follow-ups on disk when shutdown closes a busy session", async
   let working = true
   const pending = followUps(
     () => working,
-    (text) => sent.push(text),
+    ({ text }) => sent.push(text),
     () => {},
     path,
   )

@@ -24,6 +24,7 @@ export interface Unsent {
   readonly failed?: string | { readonly unconfirmed: true }
   readonly waits?: boolean
   readonly hold?: boolean
+  readonly later?: boolean
   readonly queueId?: string
   readonly followUp?: string
   readonly sending?: boolean
@@ -370,7 +371,12 @@ export async function deliver(
   tabId: string,
   prompt: string,
   waits: boolean,
-  { again, hold = false, ask: shownAsk }: { again?: number; hold?: boolean; ask?: string } = {},
+  {
+    again,
+    hold = false,
+    now = false,
+    ask: shownAsk,
+  }: { again?: number; hold?: boolean; now?: boolean; ask?: string } = {},
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
@@ -382,6 +388,7 @@ export async function deliver(
   shown.add(squash(prompt))
   leaveEarlierChat(taskId)
   if (!before) since.set(id, tip.get(key) ?? -1)
+  const bot = chatsAsBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
   const wake = wakeSession(model, taskId, tabId)
   edit(key, (items) => [
     ...items.filter((item) => item.id !== id),
@@ -391,7 +398,7 @@ export async function deliver(
       once,
       at: before?.at ?? Date.now(),
       ...(waits ? { waits } : {}),
-      ...(hold ? { hold } : {}),
+      ...(hold ? (bot && waits ? { later: true } : { hold }) : {}),
       ...(question === undefined ? {} : { ask: question }),
       ...(wake ? { wakes: true } : {}),
     },
@@ -408,7 +415,7 @@ export async function deliver(
     else if (!toBox) toast(failed, "error")
   }
   try {
-    const bot = chatsAsBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
+    const when = hold ? "turnEnd" : now ? "now" : undefined
     const ask = (tab: boolean) =>
       model.client.request<SendReply>("tab.send", {
         taskId,
@@ -417,7 +424,7 @@ export async function deliver(
         once,
         ...(question === undefined ? { aside: true } : { ask: question }),
         ...(hold ? { queue: true } : {}),
-        ...(bot && waits && !hold && tab ? { followUp: true } : {}),
+        ...(bot && waits && tab ? { followUp: true, ...(when ? { when } : {}) } : {}),
       })
     const coldStart = bot && tabId === botTab([]) && !model.tabs.get()[taskId]?.some((tab) => tab.kind === "engine")
     const askCold = () => {

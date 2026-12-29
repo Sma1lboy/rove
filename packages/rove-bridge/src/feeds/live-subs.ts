@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
-import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { type FollowUp, followUpsPath, keptFollowUps } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import { type HeadlessLive, headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { watchTarget } from "@sma1lboy/rove-daemon/daemon/automations/watch-target.ts"
 import type { ServerWebSocket } from "bun"
 import { sendFrame } from "../transport/peer.ts"
@@ -24,21 +25,26 @@ function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, 
   ws.data.transcriptSubs.get(key)?.()
   mkdirSync(dirname(path), { recursive: true })
   const unwatch = watchTarget(path, () => check(), RECHECK_MS)
-  let live = readHeadlessLive(path)
-  let sent = JSON.stringify(live)
+  const read = (): { live: HeadlessLive | null; kept?: FollowUp[] } => {
+    const live = readHeadlessLive(path)
+    const kept = live ? [] : keptFollowUps(followUpsPath(taskId, tabId))
+    return kept.length > 0 ? { live, kept } : { live }
+  }
+  const first = read()
+  let sent = JSON.stringify(first)
   const check = (): void => {
-    live = readHeadlessLive(path)
-    const now = JSON.stringify(live)
+    const state = read()
+    const now = JSON.stringify(state)
     if (now === sent) return
     sent = now
-    sendFrame(ws, pushEvent("live.update", { taskId, tabId, live, at: Date.now() }))
+    sendFrame(ws, pushEvent("live.update", { taskId, tabId, ...state, at: Date.now() }))
   }
   const recheck = setInterval(check, RECHECK_MS)
   ws.data.transcriptSubs.set(key, () => {
     unwatch()
     clearInterval(recheck)
   })
-  return { live, at: Date.now() }
+  return { ...first, at: Date.now() }
 }
 
 function unsubscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, unknown>>) {

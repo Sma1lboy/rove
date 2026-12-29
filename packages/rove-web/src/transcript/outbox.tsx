@@ -1,7 +1,7 @@
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { flyFromComposer } from "../bots/bot-hello.tsx"
 import { t } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
@@ -10,7 +10,7 @@ import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { LeftActions, editLeft, removeLeft } from "../unsent/left-notice.tsx"
-import { headlessLive, liveKey } from "./headless-live.ts"
+import { headlessLive, keptFollowUps, liveKey } from "./headless-live.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import {
   type Unsent,
@@ -158,16 +158,7 @@ export function Outbox({
   const back = (item: Unsent) => editLeft(model, taskId, tabId, item)
   return items.map((item) => (
     <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
-      <div
-        ref={(el) => {
-          if (!el || el.dataset.in) return
-          el.dataset.in = "1"
-          const thread = el.closest('[data-tp-part="transcript-thread"]')
-          if (thread) thread.scrollTop = thread.scrollHeight
-          flyFromComposer(el)
-        }}
-        className={s.chatBubble(item.failed !== undefined)}
-      >
+      <div ref={landIn} className={s.chatBubble(item.failed !== undefined)}>
         <Sent model={model} taskId={taskId} text={item.text} />
       </div>
       {item.sending && (item.failed === undefined || unanswered(item)) && <Sending />}
@@ -179,7 +170,7 @@ export function Outbox({
             onAgain={() =>
               void deliver(model, taskId, tabId, item.text, item.waits === true, {
                 again: item.id,
-                hold: item.hold === true,
+                hold: item.hold === true || item.later === true,
               }).catch(() => {})
             }
             onEdit={() => back(item)}
@@ -195,28 +186,59 @@ export function SentFollowUps({
   model,
   taskId,
   tabId,
-  sent,
+  live,
   entries,
 }: {
   model: AppModel
   taskId: string
   tabId: string
-  sent: HeadlessLive["followUpsSent"]
+  live: HeadlessLive
   entries: readonly Entry[]
 }) {
+  const sent = live.followUpsSent
   const own = useStore(outbox)[liveKey(taskId, tabId)]
   const drawn = new Set((own ?? []).filter((item) => item.sending && item.failed === undefined).map(followUpKey))
-  const items = useMemo(() => notWritten(sent ?? [], entries), [sent, entries]).filter((item) => !drawn.has(item.id))
+  const straight = (own ?? []).flatMap((item) => {
+    const id = followUpKey(item)
+    const mine = id && goesStraightIn(live, item) && !sent?.some((one) => one.id === id)
+    return mine ? [{ id, text: item.text, at: item.at ?? 0 }] : []
+  })
+  const flown = useRef(new Set<string>())
+  for (const { id } of straight) flown.current.add(id)
+  const taken = (live.followUpsWaiting ?? []).flatMap(({ id, text, taken, at = 0 }) =>
+    taken ? [{ id, text, at }] : [],
+  )
+  const items = notWritten([...(sent ?? []), ...taken, ...straight], entries).filter((item) => !drawn.has(item.id))
   useEffect(() => {
     for (const item of sent ?? []) markShown(item.text)
   }, [sent])
   return items.map((item) => (
     <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="sent-follow-up">
-      <div className={s.chatBubble(false)}>
+      <div ref={flown.current.has(item.id) ? landIn : undefined} className={s.chatBubble(false)}>
         <Sent model={model} taskId={taskId} text={item.text} />
       </div>
     </article>
   ))
+}
+
+const goesStraightIn = (live: HeadlessLive | null | undefined, item: Unsent): boolean =>
+  live?.takesMidTurn === "now" &&
+  live.working &&
+  live.text === "" &&
+  item.waits === true &&
+  !item.hold &&
+  !item.later &&
+  !item.sending &&
+  item.failed === undefined &&
+  !/^\//.test(item.text) &&
+  !live.followUpsWaiting?.some((one) => one.id === followUpKey(item))
+
+const landIn = (el: HTMLElement | null): void => {
+  if (!el || el.dataset.in) return
+  el.dataset.in = "1"
+  const thread = el.closest('[data-tp-part="transcript-thread"]')
+  if (thread) thread.scrollTop = thread.scrollHeight
+  flyFromComposer(el)
 }
 
 interface WaitingRow {
@@ -227,6 +249,7 @@ interface WaitingRow {
   readonly said: string
   readonly shared: boolean
   readonly sending?: boolean
+  readonly nextStep?: boolean
   readonly localId?: number
   readonly followUp?: string
 }
@@ -247,7 +270,8 @@ export function OutboxWaiting({
   const live = useStore(headlessLive)[key]
   const task = useRow(model, taskId)
   const readsAtOnce = midTurn(task, useStore(model.tabs)[taskId], tabId) === "readsAtOnce"
-  const shared = live?.followUpsWaiting
+  const kept = useStore(keptFollowUps)[key]
+  const shared = live ? live.followUpsWaiting : kept?.length ? kept : undefined
   const sharedIds = new Set((shared ?? []).map((item) => item.id))
   const takenIds = new Set((live?.took ?? []).filter((one) => !one.refused).map((one) => one.id))
   const dropped = all
@@ -272,7 +296,7 @@ export function OutboxWaiting({
     all.filter((item) => item.sending === true && item.failed === undefined).map((item) => followUpKey(item)),
   )
   const sharedRows: WaitingRow[] = (shared ?? [])
-    .filter((item) => !sendingIds.has(item.id))
+    .filter((item) => !item.taken && !sendingIds.has(item.id))
     .map((item) => {
       const said = { text: quoteOf(item), images: attached(item.text).images }
       return {
@@ -283,6 +307,7 @@ export function OutboxWaiting({
         said: item.text,
         shared: true,
         ...(item.sending ? { sending: true } : {}),
+        nextStep: item.step === true,
         followUp: item.id,
       }
     })
@@ -293,6 +318,7 @@ export function OutboxWaiting({
         !item.hold &&
         !item.sending &&
         item.failed === undefined &&
+        !goesStraightIn(live, item) &&
         (shared === undefined || (!sharedIds.has(followUpKey(item) ?? "") && !takenIds.has(followUpKey(item) ?? ""))),
     )
     .map((item) => {
@@ -314,15 +340,25 @@ export function OutboxWaiting({
       show={(item) => <RefText model={model} text={item.full} />}
       name={t("chatbar.waits")}
       tag={(item) => ({
-        label: t(item.sending ? "chatbar.queuedSending" : "chatbar.waits"),
-        plain: true,
+        label: t(
+          item.sending
+            ? "chatbar.queuedSending"
+            : item.nextStep
+              ? "chatbar.waitsStep"
+              : item.shared
+                ? live
+                  ? "chatbar.waitsTurn"
+                  : "chatbar.waitsStart"
+                : "chatbar.waits",
+        ),
+        plain: item.sending || item.nextStep || !item.shared,
       })}
       nowLabel={t("chatbar.sendNow")}
       editLabel={t("chatbar.queueEdit")}
       removeLabel={t("chatbar.queueRemove")}
       canEdit={(item) => item.shared}
       canRemove={(item) => item.shared}
-      canNow={() => !readsAtOnce}
+      canNow={() => !readsAtOnce && live !== null}
       onNow={(item) =>
         void (
           item.followUp

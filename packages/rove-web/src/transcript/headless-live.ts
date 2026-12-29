@@ -1,4 +1,4 @@
-import type { HeadlessLive, HeadlessMode } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import type { HeadlessFollowUp, HeadlessLive, HeadlessMode } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import type { TurnProgress } from "@sma1lboy/rove-core/engine/headless/turn-progress.ts"
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
@@ -16,6 +16,7 @@ interface HeldProgress {
   readonly skew: number
 }
 export const turnProgress = createStore<Readonly<Record<string, HeldProgress>>>({})
+export const keptFollowUps = createStore<Readonly<Record<string, readonly HeadlessFollowUp[]>>>({})
 export const doing = createStore<Readonly<Record<string, string>>>({})
 export const liveKey = (taskId: string, tabId: string): string => `${taskId}/${tabId}`
 
@@ -31,6 +32,7 @@ interface LiveUpdate {
   readonly taskId: string
   readonly tabId: string
   readonly live: HeadlessLive | null
+  readonly kept?: readonly HeadlessFollowUp[]
   readonly at?: number
 }
 
@@ -46,7 +48,9 @@ export function useHeadlessLive(
   useEffect(() => {
     if (!on || !tabId) return
     let last = ""
-    const put = ({ live, at }: Pick<LiveUpdate, "live" | "at">) => {
+    const put = ({ live, kept = [], at }: Pick<LiveUpdate, "live" | "kept" | "at">) => {
+      if (kept.length > 0 || keptFollowUps.get()[key]?.length)
+        keptFollowUps.set({ ...keptFollowUps.get(), [key]: kept })
       const { progress = null, ...rest } = live ?? {}
       turnProgress.set({ ...turnProgress.get(), [key]: { progress, skew: at === undefined ? 0 : at - Date.now() } })
       const now = JSON.stringify(live && rest)
@@ -61,7 +65,7 @@ export function useHeadlessLive(
       if (update.taskId === taskId && update.tabId === tabId) put(update)
     })
     const offOpen = model.client.onOpen(() => {
-      model.client.request<Pick<LiveUpdate, "live" | "at">>("live.subscribe", { taskId, tabId }).then(
+      model.client.request<Pick<LiveUpdate, "live" | "kept" | "at">>("live.subscribe", { taskId, tabId }).then(
         (reply) => gone || put(reply),
         () => {},
       )

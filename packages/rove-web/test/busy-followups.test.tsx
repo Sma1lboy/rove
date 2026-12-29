@@ -6,7 +6,7 @@ import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
-import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
+import { headlessLive, keptFollowUps, liveKey } from "../src/transcript/headless-live.ts"
 import { since, stops } from "../src/transcript/outbox-store.ts"
 import {
   Outbox,
@@ -443,7 +443,7 @@ test("a message the bot took stays in the chat until the transcript has it, and 
     const thread = renderToStaticMarkup(
       <>
         <Outbox {...props} />
-        <SentFollowUps {...props} sent={live.followUpsSent} />
+        <SentFollowUps {...props} live={live} />
       </>,
     )
     const written = entries.filter((entry) => entry.text === words && entry.at >= sentAt).length
@@ -461,4 +461,40 @@ test("a message the bot took stays in the chat until the transcript has it, and 
       1, 1, 1, 1,
     ])
   }
+})
+
+test("a message goes straight into the chat when the bot takes it at once, and into the queue while it has to wait", () => {
+  const ui = fixture(async () => ({}), "bot")
+  const at = 1000
+  outbox.set({ [key]: [{ id: 1, text: "skip the docs", waits: true, once: "f-1", at }] })
+  const where = (live: Partial<HeadlessLive>) => {
+    const now = botLive({ working: true, text: "", followUpsWaiting: [], ...live })
+    headlessLive.set({ [key]: now })
+    const thread = renderToStaticMarkup(
+      <SentFollowUps model={ui.model} taskId={taskId} tabId={tabId} live={now} entries={[]} />,
+    )
+    return [waitingMarkup(ui.model), thread].map((html) => html.split("skip the docs</").length - 1)
+  }
+  const waiting = [{ id: "f-1", text: "skip the docs" }]
+  expect(where({ takesMidTurn: "now" })).toEqual([0, 1])
+  expect(where({ takesMidTurn: "now", followUpsSent: [{ id: "f-1", text: "skip the docs", at }] })).toEqual([0, 1])
+  expect(where({ takesMidTurn: "now", text: "Once upon a time" })).toEqual([1, 0])
+  expect(where({ takesMidTurn: "now", followUpsWaiting: waiting })).toEqual([1, 0])
+  expect(where({ takesMidTurn: "now", followUpsWaiting: [{ ...waiting[0], taken: true, at }] as never })).toEqual([
+    0, 1,
+  ])
+  expect(where({ takesMidTurn: "step" })).toEqual([1, 0])
+  outbox.set({ [key]: [{ id: 1, text: "skip the docs", waits: true, once: "f-1", at, later: true }] })
+  expect(where({ takesMidTurn: "now" })).toEqual([1, 0])
+})
+
+test("messages a stopped bot still holds stay in the queue and say when they go in", () => {
+  const ui = fixture(async () => ({}), "bot")
+  outbox.set({ [key]: [] })
+  headlessLive.set({ [key]: null })
+  keptFollowUps.set({ [key]: [{ id: "f-1", text: "remember the date" }] })
+  expect(waitingMarkup(ui.model)).toContain("remember the date")
+  expect(waitingMarkup(ui.model)).toContain("When the bot is back")
+  keptFollowUps.set({})
+  expect(waitingMarkup(ui.model)).not.toContain("remember the date")
 })
