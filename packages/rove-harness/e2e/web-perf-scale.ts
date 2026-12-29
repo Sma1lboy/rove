@@ -3,12 +3,13 @@ import { dirname, join, resolve } from "node:path"
 import { type Browser, type BrowserContext, type CDPSession, type Page, chromium } from "@playwright/test"
 import { createScaleHome } from "./web-perf-scale-home.ts"
 
-const REPO_ROOT = resolve(import.meta.dirname, "../../..")
+const HERE = resolve(import.meta.dirname, "../../..")
 const arg = (name: string, fallback: string): string =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
 const RUNS = Number(arg("runs", "5"))
+const REPO_ROOT = resolve(arg("root", HERE))
 const PORT = arg("port", "7993")
-const OUT = resolve(arg("out", join(REPO_ROOT, ".scratch", "web-perf", "scale.json")))
+const OUT = resolve(arg("out", join(HERE, ".scratch", "web-perf", "scale.json")))
 const SIZE = {
   live: Number(arg("live", "75")),
   archived: Number(arg("archived", "685")),
@@ -200,7 +201,11 @@ async function link(): Promise<string> {
 
 const rowSel = (id: string) => `[data-rail-body] [data-row="${id}"]`
 
-async function switchTo(page: Page, view: keyof typeof VIEWS, id: string): Promise<{ ms: number; cpu: number }> {
+async function switchTo(
+  page: Page,
+  view: keyof typeof VIEWS,
+  id: string,
+): Promise<{ ms: number; cpu: number; draws: number }> {
   if (view === "phone" && (await page.evaluate(() => Reflect.get(window, "__scale").shown > 0))) {
     await page.evaluate(() => document.elementFromPoint(24, 30)?.closest("button")?.click())
     await page.waitForTimeout(500)
@@ -224,6 +229,7 @@ async function switchTo(page: Page, view: keyof typeof VIEWS, id: string): Promi
     )
   }, id)
   const before = await cpuOf(page)
+  const drawn = (await read(page)).draws
   await row.evaluate((el) => (el.closest("button") ?? el.querySelector("button") ?? (el as HTMLElement)).click())
   await page
     .waitForFunction(() => Reflect.get(window, "__scale").shown > 0, undefined, { timeout: 20_000, polling: 50 })
@@ -236,7 +242,44 @@ async function switchTo(page: Page, view: keyof typeof VIEWS, id: string): Promi
     return seen.shown - seen.clicked
   })
   await page.waitForTimeout(400)
-  return { ms, cpu: (await cpuOf(page)) - before }
+  return { ms, cpu: (await cpuOf(page)) - before, draws: (await read(page)).draws - drawn }
+}
+
+const DIVIDER = '[data-block-divider="row"], .side-panel [data-grip]'
+
+async function dragDivider(page: Page, taskId: string) {
+  rove("panel-show", "--task-id", taskId, "--view", "files")
+  const line = page.locator(DIVIDER).first()
+  await line.waitFor({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  const box = await line.boundingBox()
+  if (!box) throw new Error("the divider has no box")
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const MOVES = 80
+  const from = await read(page)
+  const cpu = await cpuOf(page)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= MOVES; i++) {
+    await page.mouse.move(x - (i <= MOVES / 2 ? i : MOVES - i) * 4, y)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
+  }
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  const to = await read(page)
+  const names = Object.entries(to.byName)
+    .map(([name, n]) => [name, n - (from.byName[name] ?? 0)] as const)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+  return {
+    moves: MOVES,
+    drawsPer: Math.round(((to.draws - from.draws) / MOVES) * 10) / 10,
+    commitsPer: Math.round(((to.commits - from.commits) / MOVES) * 10) / 10,
+    cpuPerMs: Math.round((((await cpuOf(page)) - cpu) / MOVES) * 10) / 10,
+    railRows: names.filter(([name]) => /Row|Rail/.test(name)).reduce((sum, [, n]) => sum + n, 0),
+    names: Object.fromEntries(names.slice(0, 15)),
+  }
 }
 
 async function scroll(page: Page, selector: string, dy: number, steps: number) {
@@ -322,15 +365,20 @@ try {
     }
 
     {
-      const cold: { ms: number; cpu: number }[] = []
-      const warm: { ms: number; cpu: number }[] = []
+      const cold: { ms: number; cpu: number; draws: number }[] = []
+      const warm: { ms: number; cpu: number; draws: number }[] = []
       for (const id of targets) cold.push(await switchTo(page, view, id))
       for (const id of targets) warm.push(await switchTo(page, view, id))
-      const facts = (list: typeof cold) => ({ ms: spread(list.map((x) => x.ms)), cpu: spread(list.map((x) => x.cpu)) })
+      const facts = (list: typeof cold) => ({
+        ms: spread(list.map((x) => x.ms)),
+        cpu: spread(list.map((x) => x.cpu)),
+        draws: spread(list.map((x) => x.draws)),
+      })
       results[`${view}.switch`] = { coldBig: facts(cold.slice(0, 3)), cold: facts(cold.slice(3)), warm: facts(warm) }
       await switchTo(page, view, home.big[0] as string)
       await page.screenshot({ path: join(dirname(OUT), `scale-${arg("tag", "now")}-${view}-chat.png`) })
       results[`${view}.chatScrollUp`] = await scroll(page, '[data-tp-region="workspace"] [data-tp-part="entry"]', -240, 240)
+      if (view === "desktop") results[`${view}.divider`] = await dragDivider(page, home.big[0] as string)
     }
     results[`${view}.railScroll`] = await scroll(page, "[data-rail-body] [data-row]", 60, 120)
 

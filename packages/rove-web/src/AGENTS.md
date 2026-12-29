@@ -29,6 +29,7 @@ On a computer `src/blocks/` lays a session out as blocks, each with its own tabs
 - Open or close a view or a page through `panel-state` (`showPanel`, `closeBrowserTab`, `applyPanelPush`…), never by editing the tree. `reconcile` (`block-model.ts`) places what is new: session tabs in the block with the chat, pages and views on the right, pages and list views in a block each.
 - What an agent opens never takes the keyboard: bring a tab forward with `revealTab`, and leave `activate(…, true)` to a press by the person.
 - A tab id is `chat:<tabId>`, `term:<tabId>`, `page:<browserTabId>` or a view kind. A body keeps `data-kind` (`browser`, `files`, `diff`, `quota`, `bot`, `chat`, `terminal`), which is what walks and theme packages select.
+- `BlockWorkspace` (`block-view.tsx`) reads the stores and places tabs; `BlockFrame` under it draws, and is memoized so a store that fires without changing the tabs or the tree draws nothing. A new subscription goes in `BlockWorkspace`, and what it passes down keeps its identity while unchanged. `bun run perf:web:scale` counts what one session switch and one divider move draw.
 - Classes are in `ui/shell/blocks.ts`. `bun run --filter rove-harness e2e:blocks` walks dragging, splitting, resizing, a reload, narrow windows, the old side panel carried over and where Rove Desktop's native page sits; `pre-pr` runs it when `src/blocks/` or the panel stores change.
 
 ## Reuse before adding

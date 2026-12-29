@@ -42,7 +42,18 @@ import {
   splitAt,
 } from "./block-layout.ts"
 import { leftOnChat } from "./block-legacy.ts"
-import { activate, focusLeaf, leafOf, leafWith, leavesOf, mainLeaf, reconcile, remove, tabsOf } from "./block-model.ts"
+import {
+  type Blocks,
+  activate,
+  focusLeaf,
+  leafOf,
+  leafWith,
+  leavesOf,
+  mainLeaf,
+  reconcile,
+  remove,
+  tabsOf,
+} from "./block-model.ts"
 import { seedBlocks } from "./block-seed.ts"
 import { blockBusy, editBlocks, setBlocks, useBlocks } from "./block-state.ts"
 import { grantWishes, wishOf } from "./block-wish.ts"
@@ -62,15 +73,20 @@ const under = (box: Box): Box => ({
   h: Math.max(0, box.h - BLOCK_HEAD_PX),
 })
 
+let lastSize: Size | null = null
+
 function useSize(): [RefObject<HTMLDivElement | null>, Size | null] {
   const host = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<Size | null>(null)
+  const [size, setSize] = useState<Size | null>(lastSize)
   useLayoutEffect(() => {
     const el = host.current
     if (!el) return
     const read = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
-      if (w > 0 && h > 0) setSize((was) => (was && was.w === w && was.h === h ? was : { w, h }))
+      if (w <= 0 || h <= 0) return
+      const next = lastSize && lastSize.w === w && lastSize.h === h ? lastSize : { w, h }
+      lastSize = next
+      setSize(next)
     }
     read()
     const watch = new ResizeObserver(read)
@@ -78,6 +94,17 @@ function useSize(): [RefObject<HTMLDivElement | null>, Size | null] {
     return () => watch.disconnect()
   }, [])
   return [host, size]
+}
+
+function useSame(items: BlockItem[]): BlockItem[] {
+  const kept = useRef(items)
+  const same = (a: BlockItem, b: BlockItem | undefined): boolean =>
+    b !== undefined &&
+    Object.keys(a).length === Object.keys(b).length &&
+    (Object.keys(a) as (keyof BlockItem)[]).every((key) => a[key] === b[key])
+  if (kept.current.length !== items.length || !items.every((item, at) => same(item, kept.current[at])))
+    kept.current = items
+  return kept.current
 }
 
 function arrive(part: HTMLElement, from: Record<string, string>, to: Record<string, string>, duration: number): void {
@@ -112,8 +139,7 @@ export const BlockWorkspace = memo(function BlockWorkspace({ model, task, tabs, 
   const ink = useTaskColor(task.id)
   const packWidth = useActiveThemePackage()?.manifest.layout?.panelWidth
   const picked = useSelector(model.selection, (shown) => (shown.taskId === task.id ? shown.tabId : null))
-  const items = useItems(model, task, tabs, tabsKnown, stored)
-  const byId = new Map(items.map((item) => [item.id, item] as const))
+  const items = useSame(useItems(model, task, tabs, tabsKnown, stored))
   const placed = items.filter((item) => !item.parked)
   const dormant = placed.filter((item) => item.dormant).map((item) => item.id)
   const base =
@@ -149,7 +175,38 @@ export const BlockWorkspace = memo(function BlockWorkspace({ model, task, tabs, 
       return activate(now, open.find((id) => leafWith(now, id)?.active === id) ?? (open[0] as string))
     })
   }, [picked, task.id])
+  return (
+    <BlockFrame
+      model={model}
+      task={task}
+      tabs={tabs}
+      tabsKnown={tabsKnown}
+      active={active}
+      host={host}
+      size={size}
+      items={items}
+      blocks={blocks}
+      seen={seen}
+      busy={busy}
+      ink={ink}
+    />
+  )
+})
 
+interface FrameProps extends Props {
+  readonly host: RefObject<HTMLDivElement | null>
+  readonly size: Size | null
+  readonly items: readonly BlockItem[]
+  readonly blocks: Blocks
+  readonly seen: Blocks
+  readonly busy: "drag" | "resize" | null
+  readonly ink: string | undefined
+}
+
+const BlockFrame = memo(function BlockFrame(props: FrameProps) {
+  const { model, task, tabs, tabsKnown, active, host, size, items, blocks, seen, busy, ink } = props
+  useLocale()
+  const byId = new Map(items.map((item) => [item.id, item] as const))
   const zoomed = seen.zoom ? leafOf(seen, seen.zoom) : undefined
   const held = leafOf(seen, seen.focus)?.active ?? undefined
   const lead = seen.front && leafWith(seen, seen.front) ? seen.front : held
