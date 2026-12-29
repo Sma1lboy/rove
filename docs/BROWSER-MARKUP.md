@@ -27,7 +27,7 @@ A mark stays on what you drew it over. It scrolls with the page, with a box that
 - Marks far apart become separate pictures, without what lies between them.
 - A long picture ends at about 2800px and continues in the next one, so the agent can still read small text.
 
-Two pieces are joined only when the rows they share are the same in both. When they are not, because something there keeps moving or a tall panel follows the scroll, Rove sends them as separate pictures instead.
+Two pieces are joined only when the rows they share are the same in both. When they are not, because something there keeps moving, a tall panel follows the scroll, or a header that stays put spills text over the rows under it, Rove sends them as separate pictures instead.
 
 Rove scrolls to each mark you have scrolled away from and returns the page to where it was. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing.
 
