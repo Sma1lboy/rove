@@ -7,6 +7,7 @@ import { ChipPopover } from "../new-session/new-session-menus.tsx"
 import { engineChipLabel } from "../new-session/new-session.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { ENGINE_MARKS } from "../ui/chat/composer.ts"
+import { EffortWord } from "./effort.tsx"
 import { type EngineChipCompare, EngineMenu } from "./engine-menu.tsx"
 import { type EngineSets, type PanelEngine, modelLabel, setLabel } from "./engine-set.ts"
 
@@ -55,7 +56,7 @@ export function EngineSetChip(props: {
               ))}
             </span>
           )}
-          <span className={`flex min-w-0 ${look === "bar" ? QUIET : ""}`}>
+          <span className={`flex min-w-0 items-center ${look === "bar" ? QUIET : ""}`}>
             <span data-engine-name className={CLIP}>
               {markOnly ? (
                 <>
@@ -66,7 +67,19 @@ export function EngineSetChip(props: {
                 name
               )}
             </span>
-            {!several && effort && <span className="flex-none whitespace-pre"> · {effort}</span>}
+            {!several && !!engine?.effortLevels?.length && (
+              <>
+                {effort && (
+                  <span className="flex-none animate-fade-in whitespace-pre motion-reduce:animate-none"> · </span>
+                )}
+                <EffortWord
+                  key={engine.id}
+                  levels={engine.effortLevels}
+                  value={effort}
+                  onStep={(next) => sets.change({ ...sets.set, effort: next })}
+                />
+              </>
+            )}
           </span>
           {look === "form" && <Chevron className="flex-none text-subtle-foreground" />}
         </>

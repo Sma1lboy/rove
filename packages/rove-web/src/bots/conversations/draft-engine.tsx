@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { EffortWord } from "../../engine-pick/effort.tsx"
 import { EngineMenu } from "../../engine-pick/engine-menu.tsx"
 import { setLabel, setPins, useEngineSets } from "../../engine-pick/engine-set.ts"
 import { t } from "../../i18n/index.ts"
@@ -27,16 +28,36 @@ export function DraftEngineChip({ model, task }: { model: AppModel; task: TaskRo
     : { engine: runtime.engineId, model: runtime.selectedModelId, effort }
   const row = engines.find((e) => e.id === now.engine)
   const text = pins
-    ? setLabel(row, { engine: now.engine, model: now.model, effort: now.effort }, row?.name ?? now.engine)
+    ? setLabel(row, { engine: now.engine, model: now.model, effort: "" }, row?.name ?? now.engine)
     : runtime.summary
   return (
     <ChatChip
-      title={`${t("enginePick.title")}: ${text}`}
+      title={`${t("enginePick.title")}: ${[text, now.effort].filter(Boolean).join(" · ")}`}
       onOpen={() => {
         offer.reload()
         void loadSessionModel(model, task.id, tabId)
       }}
-      label={<EngineChipLabel icon={row?.icon} text={text} />}
+      label={
+        <EngineChipLabel
+          icon={row?.icon}
+          text={text}
+          effort={
+            !!row?.effortLevels?.length && (
+              <EffortWord
+                key={row.id}
+                wordClass="pl-1"
+                levels={row.effortLevels}
+                value={now.effort}
+                onStep={(next) =>
+                  editDraft(task.id, {
+                    pins: { engine: now.engine, ...setPins({ model: now.model, effort: next }) },
+                  })
+                }
+              />
+            )
+          }
+        />
+      }
     >
       {(close) => <DraftEngine botTaskId={task.id} engines={engines} now={now} onDone={close} />}
     </ChatChip>

@@ -36,7 +36,7 @@ const FAILED: Record<string, string> = {
   TASK_BUSY: "enginePick.failBusy",
 }
 
-const whyFailed = (err: unknown): string => {
+export const whyFailed = (err: unknown): string => {
   const copy = err instanceof BridgeRequestError ? FAILED[err.code] : undefined
   return copy ? t(copy) : requestErrorText(err)
 }
@@ -59,7 +59,6 @@ export function useSessionPick(model: AppModel, taskId: string, tabId: string) {
     label: [
       row?.name ?? task?.engine?.name ?? engine,
       model_ ? formatModelLabel(engine, model_, row?.models ?? []) : "",
-      now?.effort ?? "",
     ]
       .filter(Boolean)
       .join(" · "),
