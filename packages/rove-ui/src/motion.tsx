@@ -131,10 +131,6 @@ export function Arrive({
   )
 }
 
-/**
- * One word of an ordered list, rolled to like a wheel: a later word comes up from below. The strip is one
- * transition, so a second change turns from wherever it is.
- */
 export function RollWord({
   words,
   value,
@@ -156,7 +152,6 @@ export function RollWord({
     <span
       ref={ref}
       aria-hidden="true"
-      // the right padding is room for a longer word while the width is still on its way
       className="-mr-3 box-content inline-block h-6 flex-none overflow-hidden pr-3 text-left [mask-image:linear-gradient(transparent,#000_20%,#000_80%,transparent)] transition-[width] duration-120 ease-snap motion-reduce:transition-none"
       style={{ width }}
     >
@@ -169,7 +164,6 @@ export function RollWord({
           <span
             key={word}
             data-roll={word === value ? "on" : undefined}
-            // drawn by CSS so the words off the window are no part of the control's text
             data-word={word}
             className={cn("h-6 flex-none leading-6 whitespace-pre before:content-[attr(data-word)]", word && wordClass)}
           />

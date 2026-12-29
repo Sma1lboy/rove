@@ -10,7 +10,6 @@ const COMMIT_MS = 600
 
 export function stepEffort(levels: readonly string[], current: string, by: 1 | -1): string | null {
   const found = levels.indexOf(current)
-  // ponytail: an unset effort is the engine's own default, which Rove cannot read; it steps as if it were medium
   const at = found >= 0 ? found : Math.max(0, levels.indexOf("medium"))
   const next = levels[Math.max(0, Math.min(levels.length - 1, at + by))]
   return next === undefined || next === current ? null : next
@@ -31,7 +30,6 @@ const stillOurs = (entry: Want | undefined, server: string): entry is Want =>
 
 const put = (key: string, entry: Want) => wants.set({ ...wants.get(), [key]: entry })
 
-/** Records the press at once; `send` runs when the presses stop, one at a time, and a failure rolls back. */
 export function pickEffort(
   key: string,
   server: string,
@@ -69,7 +67,6 @@ export function shownEffort(key: string, server: string): string {
   return stillOurs(entry, server) ? entry.want : server
 }
 
-/** The effort to draw for a running session, and how to change it. */
 export function useEffortPick(
   key: string,
   server: string,
@@ -95,10 +92,6 @@ export function effortKey(
   if (next !== null) now.onStep(next)
 }
 
-/**
- * The effort word on an engine chip. It also gives the chip's composer shift+up / shift+down while the
- * message box is empty; with text there the arrows still select it.
- */
 export function EffortWord(props: {
   levels: readonly string[]
   value: string
