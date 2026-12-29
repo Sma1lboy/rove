@@ -1,4 +1,4 @@
-import { type PointerEvent, type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
+import { type PointerEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "./cn"
 
 export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -128,5 +128,53 @@ export function Arrive({
         {children}
       </div>
     </Tag>
+  )
+}
+
+/**
+ * One word of an ordered list, rolled to like a wheel: a later word comes up from below. The strip is one
+ * transition, so a second change turns from wherever it is.
+ */
+export function RollWord({
+  words,
+  value,
+  ref,
+  wordClass,
+}: { words: readonly string[]; value: string; ref?: Ref<HTMLSpanElement>; wordClass?: string }) {
+  const at = Math.max(0, words.indexOf(value))
+  const strip = useRef<HTMLSpanElement>(null)
+  const [width, setWidth] = useState<string>()
+  useLayoutEffect(() => {
+    const measure = () => {
+      const word = strip.current?.children[at]
+      if (word) setWidth(getComputedStyle(word).width)
+    }
+    measure()
+    void document.fonts?.ready.then(measure)
+  })
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      // the right padding is room for a longer word while the width is still on its way
+      className="-mr-3 box-content inline-block h-6 flex-none overflow-hidden pr-3 text-left [mask-image:linear-gradient(transparent,#000_20%,#000_80%,transparent)] transition-[width] duration-120 ease-snap motion-reduce:transition-none"
+      style={{ width }}
+    >
+      <span
+        ref={strip}
+        className="flex flex-col items-start transition-[translate] duration-180 ease-snap motion-reduce:transition-none"
+        style={{ translate: `0 ${at * -1.5}rem` }}
+      >
+        {words.map((word) => (
+          <span
+            key={word}
+            data-roll={word === value ? "on" : undefined}
+            // drawn by CSS so the words off the window are no part of the control's text
+            data-word={word}
+            className={cn("h-6 flex-none leading-6 whitespace-pre before:content-[attr(data-word)]", word && wordClass)}
+          />
+        ))}
+      </span>
+    </span>
   )
 }

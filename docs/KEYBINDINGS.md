@@ -60,6 +60,8 @@ When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon a
 
 **PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Send, hold and attach](WEB-CHAT-SENDING.md).
 
+**PROPOSED** Web and desktop: while the message box is empty, `shift+↑` / `shift+↓` raise or lower the reasoning effort shown beside it, in chats, bot chats and New session. It stops at the engine's first and last level. With text in the box the arrows select it as usual. A running turn finishes first. Change the keys in **Settings → Keys**.
+
 ## Hold ctrl to reveal follow-up keys
 
 Hold Ctrl (Command on macOS Desktop) for 400 ms to display available direct shortcuts for the current focus. Release or press any key to close it. Requires a terminal supporting the kitty keyboard protocol ([Troubleshooting](./TROUBLESHOOTING-TERMINAL.md#holding-ctrl-does-not-open-the-direct-shortcut-guide)).

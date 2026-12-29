@@ -2,6 +2,20 @@ import type { RoveBinding } from "./keybindings-table.ts"
 
 export const CHAT_BINDINGS: readonly RoveBinding[] = [
   {
+    id: "chat.effort.up",
+    scope: "workspace",
+    keys: ["shift+up"],
+    category: "Workspace",
+    description: "Raise the reasoning effort while the message box is empty",
+  },
+  {
+    id: "chat.effort.down",
+    scope: "workspace",
+    keys: ["shift+down"],
+    category: "Workspace",
+    description: "Lower the reasoning effort while the message box is empty",
+  },
+  {
     id: "chat.tab.new",
     scope: "workspace",
     keys: ["ctrl+t"],

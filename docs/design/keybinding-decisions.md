@@ -1233,3 +1233,11 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - **`alt+enter` (`⌥ Enter` on macOS) in a chat's message box sends the message and stops the running turn, so it is read at once.** Asked for by the owner on 2026-12-26. It does what **Send now** on a waiting message does, without waiting for the row.
 - With nothing running it is a plain send. With a question or permission card open it sends as `enter` does and stops nothing. With the `@` or `/` menu open it picks, as `enter` does.
 - `enter` and `cmd+enter` / `ctrl+enter` keep their meaning. The box under a terminal view and group chats do not take it.
+
+## `shift+↑` / `shift+↓` change the reasoning effort (2026-12-28, PROPOSED)
+
+- **In an empty web message box, `shift+↑` raises the reasoning effort and `shift+↓` lowers it** (`chat.effort.up` / `chat.effort.down`, rebindable). Asked for by the owner on 2026-12-28. The menu does not open and the levels do not wrap.
+- With text in the box they keep their meaning, selecting text. An engine with no effort levels takes no key.
+- An effort left at the engine's default steps as if it were `medium`, because Rove cannot read what the default is.
+- The TUI and phones get no key.
+- Waiting on owner sign-off.

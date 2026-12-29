@@ -28,6 +28,7 @@ import { dialog, openNewSessionFor, page, toast } from "../ui.ts"
 import { TextDialog } from "../ui/controls/dialogs.tsx"
 import { chordCandidates } from "./chord.ts"
 import { leaveField } from "./esc-interrupt.ts"
+import { keysOf } from "./user-keys.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -121,6 +122,21 @@ const COMMANDS: readonly WebCommand[] = [
       if (slot >= 0) go(model, slot)
     },
   },
+  ...(["up", "down"] as const).map((way) => ({
+    id: `chat.effort.${way}`,
+    chords: [`shift+${way}`],
+    prefix: false,
+    surface: "workspace" as const,
+    native: true,
+    live: inTask,
+    run: () => {
+      const [chord] = keysOf(`chat.effort.${way}`)
+      const box = document.querySelector<HTMLElement>(".workspace form textarea")
+      if (!chord || !box) return
+      box.focus()
+      box.dispatchEvent(new KeyboardEvent("keydown", keyInit(chord)))
+    },
+  })),
   { id: "attention.next", chords: ["f7"], prefix: false, run: (model) => jumpToNextAttention(model) },
   {
     id: "sidebar.search.enter",

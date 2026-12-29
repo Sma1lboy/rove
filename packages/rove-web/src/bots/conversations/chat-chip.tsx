@@ -7,19 +7,22 @@ export function EngineChipLabel({
   text,
   compact,
   icon,
-}: { text: string; compact?: string; icon: EngineIconData | undefined }) {
+  effort,
+}: { text: string; compact?: string; icon: EngineIconData | undefined; effort?: ReactNode }) {
   if (icon)
     return (
-      <>
+      <span data-engine-chip className="flex items-center">
         <EngineIcon icon={icon} />
+        {effort}
         <span className="sr-only">{text}</span>
-      </>
+      </span>
     )
   const short = compact && compact !== text ? compact : null
   return (
     <>
       <span className={short ? CHAT_ENGINE_FULL : CHAT_ENGINE_TEXT}>{text}</span>
       {short && <span className={CHAT_ENGINE_COMPACT}>{short}</span>}
+      {effort}
     </>
   )
 }
