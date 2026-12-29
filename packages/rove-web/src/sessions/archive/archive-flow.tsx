@@ -5,6 +5,7 @@ import { isConversation } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { everyRow } from "../../lib/every-row.ts"
+import { once } from "../../lib/once.ts"
 import { subtree } from "../../lib/optimistic.ts"
 import { sendAll } from "../../lib/send-all.ts"
 import type { AppModel } from "../../model.ts"
@@ -55,6 +56,8 @@ async function preflight(model: AppModel, ids: readonly string[]): Promise<reado
   const unread = everyRow(model).filter((task) => ids.includes(task.id) && !read.has(task.id) && isLive(model, task))
   return [...rows, ...unread.map((task) => ({ taskId: task.id, live: 1, blocked: "unknown" as const }))]
 }
+
+const checking = <T,>(key: string, run: () => Promise<T>) => once(`archive:${key}`, t("taskops.archiveChecking"), run)
 
 const losesTalk = (going: readonly TaskRow[], checked: readonly ArchivePreflightRow[]): boolean =>
   checked.some((row) => row.lost && going.some((task) => task.id === row.taskId))
@@ -125,10 +128,9 @@ export async function archiveMany(model: AppModel, tasks: readonly TaskRow[], do
   const picked = new Set(tasks.map((task) => task.id))
   const rows = everyRow(model)
   const reach = new Set([...picked].flatMap((id) => [...subtree(rows, id)]))
-  const checked = await preflight(
-    model,
-    rows.filter((task) => reach.has(task.id)).map((task) => task.id),
-  )
+  const ids = rows.filter((task) => reach.has(task.id)).map((task) => task.id)
+  const checked = await checking(ids.join(","), () => preflight(model, ids))
+  if (!checked) return
   const plan = archivePlan(model, picked, checked)
   const skipped = plan.tasks.flatMap((task) => {
     const why = picked.has(task.id) ? plan.blocked.get(task.id) : undefined
@@ -256,8 +258,9 @@ export async function archiveFlow(
   const reach = subtree(rows, task.id)
   const going = rows.filter((row) => reach.has(row.id))
   const checked = going.some((row) => isLive(model, row) || farMachine(model, row.id))
-    ? await preflight(model, [...reach])
+    ? await checking(task.id, () => preflight(model, [...reach]))
     : []
+  if (!checked) return
   const notes = stopNotes(going, checked)
   const busy = checked.flatMap(({ taskId, blocked }) => {
     const row = blocked && going.find((item) => item.id === taskId)

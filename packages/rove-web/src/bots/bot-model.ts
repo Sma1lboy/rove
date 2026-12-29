@@ -284,6 +284,8 @@ export function useBotRuntime(
 }
 
 export function setObservedCompactWindow(key: string, window: number | null): void {
+  const live = headlessLive.get()[key]
+  if (live) headlessLive.set({ ...headlessLive.get(), [key]: { ...live, compactWindow: window } })
   const prev = sessionModels.get()[key]
   if (!prev) return
   const { compactWindow: _old, ...rest } = prev

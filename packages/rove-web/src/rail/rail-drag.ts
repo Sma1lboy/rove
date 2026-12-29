@@ -91,7 +91,7 @@ function commitRowDrop(
   if (now.project) {
     const args = { repo: now.from.repo, target: now.to.repo, side: now.side === "above" ? "before" : "after" }
     settle(
-      model.client.request("project.move", args).catch((err: unknown) => {
+      model.act("project.move", args).catch((err: unknown) => {
         toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
         throw err
       }),

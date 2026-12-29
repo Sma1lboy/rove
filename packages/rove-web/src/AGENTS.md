@@ -97,6 +97,10 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Phone tab bar | `<PhoneTabBar>` | Every icon has a caption, its count sits on the icon's corner, and its dot sits beside the icon, inside the selected pill. The bars are translucent, and solid without `backdrop-filter` or with reduced transparency. Tapping a tab plays its icon's one short action (`tab-motion.ts`); nothing else sets it off |
 | Phone bulk action | A quiet button in the title's `trailing`, 44px high | Asks with `<ConfirmInline>` when it cannot be undone |
 
+## A click shows before the server answers
+
+A write that changes the task list or tabs goes through `model.act` (add its edit to `lib/optimistic.ts`), and a switch takes `onFlip`, which holds where it was pressed. A write with nothing to draw ahead (sync, a check, a prompt to an agent) goes through `once(key, label, run)` (`lib/once.ts`): it says what it is doing and drops a second press; a dialog's form already gets this from `useSubmit`. `test/act-on-click.test.ts` refuses a new write that does none of these; `// act-ok: <reason>` is for one that needs none.
+
 ## Loading: one look for every region that shows bridge data
 
 A region that shows something read from the bridge has three looks and no others. The owner asked for this after seeing a list blur into focus on one page and pop in on the next.

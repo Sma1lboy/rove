@@ -48,6 +48,40 @@ function holdProjectPlace(rows: readonly TaskRow[], id: string): TaskRow[] {
   })
 }
 
+const inOrder = (rows: readonly TaskRow[]): TaskRow[] => [...rows].sort((a, b) => orderOf(a) - orderOf(b))
+
+function stepped(now: readonly TaskRow[], id: string, delta: -1 | 1): TaskRow[] {
+  const rows = inOrder(now)
+  const task = rows.find((row) => row.id === id)
+  if (!task) return rows
+  const peers = rows.filter((row) => row.repo === task.repo && !row.pinned === !task.pinned)
+  const other = peers[peers.indexOf(task) + delta]
+  if (!other) return rows
+  return rows.map((row) => (row === task ? other : row === other ? task : row))
+}
+
+function besideProject(now: readonly TaskRow[], repo: string, target: string, after: boolean): TaskRow[] {
+  const rows = inOrder(now)
+  const block = rows.filter((row) => !isNoProject(row) && row.repo === repo)
+  const rest = rows.filter((row) => !block.includes(row))
+  const there = rest.flatMap((row, i) => (!isNoProject(row) && row.repo === target ? [i] : []))
+  const at = after ? there.at(-1) : there[0]
+  if (at === undefined) return rows
+  const cut = after ? at + 1 : at
+  return [...rest.slice(0, cut), ...block, ...rest.slice(cut)]
+}
+
+function orderEdit(rows: readonly TaskRow[]): TasksEdit {
+  const order = new Map(rows.map((row, i) => [row.id, i]))
+  return (payload) => ({
+    ...payload,
+    tasks: payload.tasks.map((task) => (order.has(task.id) ? { ...task, order: order.get(task.id) } : task)),
+  })
+}
+
+export const engineEdit = (id: string, engine: { readonly id: string; readonly name: string }): TasksEdit =>
+  patch(id, { engine: { id: engine.id, name: engine.name } })
+
 export const archiveEdit =
   (id: string, archived: boolean, promote = false, only?: readonly string[], adopt?: readonly string[]): TasksEdit =>
   (payload) => {
@@ -89,7 +123,7 @@ export const deleteEdit =
 
 type Args = Readonly<Record<string, unknown>>
 
-const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
+const EDITS: Readonly<Record<string, (id: string, args: Args, now: readonly TaskRow[]) => TasksEdit>> = {
   "task.pin": (id, a) => patch(id, { pinned: a.pinned === true }),
   "task.keep": (id, a) => patch(id, { kept: a.kept === true } as Partial<TaskRow>),
   "task.group": (id, a) => patch(id, { groupId: a.groupId, groupTitle: a.title } as Partial<TaskRow>),
@@ -104,13 +138,16 @@ const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
       a.adopt as string[] | undefined,
     ),
   "task.delete": (id, a) => deleteEdit(id, a.cascade === true),
+  "task.moveOut": (id) => patch(id, { parentTaskId: undefined }),
+  "task.move": (id, a, now) => orderEdit(stepped(now, id, a.direction === "up" ? -1 : 1)),
+  "project.move": (_, a, now) => orderEdit(besideProject(now, String(a.repo), String(a.target), a.side === "after")),
   "bots.delete": (id) => deleteEdit(id, false),
 }
 
 export const EDITED_OPS: readonly string[] = Object.keys(EDITS)
 
-export function taskEdit(op: string, args: Args): TasksEdit | null {
-  return EDITS[op]?.(String(args.taskId), args) ?? null
+export function taskEdit(op: string, args: Args, now: readonly TaskRow[] = []): TasksEdit | null {
+  return EDITS[op]?.(String(args.taskId), args, now) ?? null
 }
 
 export const worktreeGone = (task: Pick<TaskRow, "worktreeRemoved" | "machine">): boolean =>
