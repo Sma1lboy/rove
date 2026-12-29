@@ -222,15 +222,27 @@ test("a session that had Chat as a side column opens with the terminal in the ma
   expect(blocks.focus).toBe(leavesOf(blocks.root)[0]?.id)
 })
 
-test("what the old side panel remembered comes over only when the panel was open, and Chat only as a side column", () => {
+test("what an open side panel showed comes over, and Chat only as a side column", () => {
   const kept = {
     A: { columns: [{ kind: "files" }, { kind: "chat" }], weights: {}, width: 640 },
   } as unknown as Record<string, TaskPanel>
-  const kinds = (was: { open: boolean; sideChat: boolean }) => carryPanels(kept, was).A?.columns.map((col) => col.kind)
-  expect(kinds({ open: false, sideChat: true })).toEqual([])
-  expect(kinds({ open: true, sideChat: false })).toEqual(["files"])
-  expect(kinds({ open: true, sideChat: true })).toEqual(["files", "chat"])
-  expect(carryPanels(kept, { open: false, sideChat: false }).A?.width).toBe(640)
+  const kinds = (sideChat: boolean) => carryPanels(kept, sideChat).A?.columns.map((col) => col.kind)
+  expect(kinds(false)).toEqual(["files"])
+  expect(kinds(true)).toEqual(["files", "chat"])
+  expect(carryPanels(kept, false).A?.width).toBe(640)
+})
+
+test("pages that come back together keep the one that was in front in front", () => {
+  const chat = reconcile(newBlocks(), [{ id: "chat:tab-1", home: "main" }])
+  const back = reconcile(chat, [
+    { id: "chat:tab-1", home: "main" },
+    { id: "page:t1", home: "side", quiet: true },
+    { id: "page:t2", home: "side" },
+    { id: "page:t3", home: "side", quiet: true },
+  ])
+  expect(shape(back)).toBe("row([chat:tab-1] [page:t1 page:t2 page:t3])")
+  expect(leafWith(back, "page:t2")?.active).toBe("page:t2")
+  expect(back.front).toBe("page:t2")
 })
 
 test("a tab the agent brings forward shows in its block without taking the focus, and ends a maximized view that hides it", () => {

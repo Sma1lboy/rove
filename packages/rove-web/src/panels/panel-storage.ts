@@ -141,6 +141,7 @@ export function loadPanels(
 }
 
 const KEY = "rove.web.panels"
+const STOWED_KEY = "rove.web.stowedPanels"
 const LEGACY_VIEW_KEY = "rove.web.panelTab"
 const LEGACY_URL_KEY = "rove.web.panelUrl"
 
@@ -164,8 +165,38 @@ export function withPanel(panels: Record<string, TaskPanel>, taskId: string, raw
   return panel ? remember(panels, taskId, panel) : panels
 }
 
-export function savePanels(panels: Readonly<Record<string, TaskPanel>>, changed: Iterable<string>): void {
+export type StowedKinds = Readonly<Record<string, readonly PanelKind[]>>
+
+export function readStowed(): StowedKinds {
+  return Object.fromEntries(
+    entriesOf(storage()?.getItem(STOWED_KEY) ?? null).flatMap(([id, raw]) =>
+      Array.isArray(raw) ? [[id, raw.filter((kind): kind is PanelKind => KINDS.includes(kind))] as const] : [],
+    ),
+  )
+}
+
+export function saveStowed(stowed: StowedKinds): void {
+  const kept = Object.entries(stowed).filter(([, kinds]) => kinds.length > 0)
+  if (kept.length > 0) storage()?.setItem(STOWED_KEY, JSON.stringify(Object.fromEntries(kept)))
+  else if (storage()?.getItem(STOWED_KEY)) storage()?.removeItem(STOWED_KEY)
+}
+
+export const stowAll = (panels: Readonly<Record<string, TaskPanel>>): StowedKinds =>
+  Object.fromEntries(Object.entries(panels).map(([id, panel]) => [id, panel.columns.map((col) => col.kind)]))
+
+export function savePanels(
+  panels: Readonly<Record<string, TaskPanel>>,
+  changed: Iterable<string>,
+  stowedOf: (taskId: string) => readonly Column[] = () => [],
+): void {
   let saved = readPanels()
-  for (const id of changed) saved = remember(saved, id, panels[id] ?? { columns: [], weights: {} })
+  const stowed = { ...readStowed() }
+  for (const id of changed) {
+    const panel = panels[id] ?? { columns: [], weights: {} }
+    const away = stowedOf(id).filter((col) => !panel.columns.some((open) => open.kind === col.kind))
+    saved = remember(saved, id, { ...panel, columns: inKindOrder([...panel.columns, ...away]) })
+    stowed[id] = away.map((col) => col.kind)
+  }
   storage()?.setItem(KEY, JSON.stringify(saved))
+  saveStowed(Object.fromEntries(Object.entries(stowed).filter(([id]) => id in saved)))
 }

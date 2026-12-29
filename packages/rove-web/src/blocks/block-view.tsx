@@ -8,6 +8,7 @@ import { MAX_FRAMES } from "../browser/browser-tabs.ts"
 import { useLocale } from "../i18n/index.ts"
 import { POINTER_DRAG, type PointerHit, hitOf, releaseOf, usePointerDrag } from "../lib/drag-pointer.ts"
 import type { AppModel } from "../model.ts"
+import { columnOf } from "../panels/panel-model.ts"
 import { keptPanel } from "../panels/panel-state.ts"
 import { useTaskColor } from "../sessions/task-colors.ts"
 import { useSelector, useStore } from "../store.ts"
@@ -150,13 +151,21 @@ export const BlockWorkspace = memo(function BlockWorkspace({ model, task, tabs, 
       ...(size ? { width: size.w } : {}),
       ...(packWidth ? { packWidth } : {}),
     })
+  const browser = columnOf(keptPanel(task.id), "browser")
+  const behind = (item: BlockItem): boolean =>
+    item.page !== undefined && browser?.kind === "browser" && browser.active !== item.page.id
   const blocks = reconcile(
     base,
     placed
       .filter((item) => !item.optional || leafWith(base, item.id))
       .map((item) => {
         const at = leafWith(base, item.id) ? undefined : wishOf(item.id)
-        return { id: item.id, home: homeOf(item), ...(at ? { at } : {}), ...(item.dormant ? { quiet: true } : {}) }
+        return {
+          id: item.id,
+          home: homeOf(item),
+          ...(at ? { at } : {}),
+          ...(item.dormant || behind(item) ? { quiet: true } : {}),
+        }
       }),
   )
   const seen = dormant.reduce((acc, id) => remove(acc, id), blocks)
