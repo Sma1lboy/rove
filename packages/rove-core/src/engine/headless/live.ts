@@ -40,6 +40,8 @@ export interface HeadlessFollowUp {
   readonly text: string
   readonly sending?: true
   readonly step?: true
+  readonly taken?: true
+  readonly at?: number
 }
 
 export interface HeadlessSentFollowUp {
@@ -223,6 +225,7 @@ export interface HeadlessHost {
   keep(card: HeadlessAsk): void
   session(id: string): void
   read(id: string): void
+  unread(id: string): void
 }
 
 export interface HeadlessSession {

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { randomUUID } from "node:crypto"
 import { basename } from "node:path"
 import { createInterface } from "node:readline"
 import { t } from "../../../i18n/index.ts"
@@ -111,6 +112,7 @@ export function createCodexNotifier(
     readonly onTurn?: (turnId: string) => void
     readonly onModel?: (model: string) => void
     readonly onReply?: () => void
+    readonly onHeard?: (clientId: string) => void
     readonly onWriting?: (writing: boolean) => void
     readonly onEnded?: (interrupted: boolean) => void
   },
@@ -139,6 +141,7 @@ export function createCodexNotifier(
     } else if (method === "item/agentMessage/delta") host.stream(String(params.delta ?? ""))
     else if (method === "item/started") {
       if (item.type === "reasoning" || item.type === "agentMessage") hooks?.onReply?.()
+      if (item.type === "userMessage" && typeof item.clientId === "string") hooks?.onHeard?.(item.clientId)
       if (item.type === "agentMessage") hooks?.onWriting?.(true)
       if (item.type === "contextCompaction") {
         compacting = true
@@ -291,6 +294,7 @@ interface CodexSessionState {
   turn: string
   unanswered: boolean
   written: PromiseWithResolvers<void> | null
+  readonly unheard: Map<string, { readonly text: string; readonly id?: string }>
 }
 
 function createCodexRpc(child: ReturnType<typeof spawn>) {
@@ -367,12 +371,20 @@ function wireCodexStdout(
   rpc: ReturnType<typeof createCodexRpc>,
   host: HeadlessHost,
   state: CodexSessionState,
-  answer: () => void,
+  answer: (texts: readonly string[]) => void,
 ): void {
   let pendingRequest = Promise.resolve()
   const notify = createCodexNotifier(host, {
     onTurn: (id) => {
       state.turn = id
+      if (id === "") for (const one of state.unheard.values()) if (one.id) host.unread(one.id)
+    },
+    onHeard: (clientId) => {
+      const one = state.unheard.get(clientId)
+      if (!one) return
+      state.unheard.delete(clientId)
+      state.unanswered = true
+      if (one.id) host.read(one.id)
     },
     onModel: (nextModel) => {
       if (nextModel === state.model) return
@@ -390,7 +402,9 @@ function wireCodexStdout(
       }
     },
     onEnded: (interrupted) => {
-      if (interrupted && state.unanswered) answer()
+      const lost = [...state.unheard.values()].flatMap((one) => (one.id ? [] : [one.text]))
+      state.unheard.clear()
+      if (lost.length > 0 || (interrupted && state.unanswered)) answer(lost)
       state.unanswered = false
     },
   })
@@ -432,12 +446,13 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     turn: "",
     unanswered: false,
     written: null,
+    unheard: new Map(),
   }
   const done = new Promise<void>((resolve, reject) => {
     child.on("error", reject)
     child.on("exit", (code) => (code ? reject(new Error(`codex app-server exited with code ${code}`)) : resolve()))
   })
-  wireCodexStdout(child, rpc, host, state, () => void startTurn([]).catch(() => {}))
+  wireCodexStdout(child, rpc, host, state, (texts) => void startTurn(texts.flatMap(textInput)).catch(() => {}))
   const orKill = <T>(step: Promise<T>): Promise<T> =>
     step.catch((err) => {
       child.kill()
@@ -491,9 +506,15 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
       if (id && !held.delete(id)) return
     }
     if (!state.turn) throw new Error("no running turn")
-    await rpc.call("turn/steer", { threadId: state.thread, expectedTurnId: state.turn, input: textInput(text) })
-    state.unanswered = true
-    if (id) host.read(id)
+    const clientUserMessageId = id ?? randomUUID()
+    state.unheard.set(clientUserMessageId, { text, ...(id ? { id } : {}) })
+    try {
+      const turn = { threadId: state.thread, expectedTurnId: state.turn }
+      await rpc.call("turn/steer", { ...turn, clientUserMessageId, input: textInput(text) })
+    } catch (err) {
+      state.unheard.delete(clientUserMessageId)
+      throw err
+    }
   }
 
   return {

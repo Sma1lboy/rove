@@ -337,7 +337,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   if (steer && !group) {
     turn.steer = (text, id) => (turn.opening ?? Promise.resolve()).then(() => steer(text, id))
     turn.unsteer = session.unsteer
-    live.set({ takesMidTurn: session.steersInto ?? "step" })
+    turn.steersInto = session.steersInto ?? "step"
+    live.set({ takesMidTurn: turn.steersInto })
   }
   live.set({ starting: undefined, ...(controlPath ? { took: [] } : {}) })
   wireHostStdin({ io, live, turn, modes, locked, setMode, defer: bridge.defer, shutdown })

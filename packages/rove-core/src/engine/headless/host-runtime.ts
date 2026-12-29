@@ -145,6 +145,7 @@ export interface HostTurnState {
   submit: (text: string) => void
   steer?: (text: string, id: string) => Promise<boolean>
   unsteer?: (id: string) => Promise<boolean>
+  steersInto?: "now" | "step"
   interrupt: (hard: boolean) => void
 }
 
@@ -259,6 +260,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
     takes: (text) => turn.steer !== undefined && !SLASH_COMMAND.test(text),
     give: (text, id) => turn.steer?.(text, id) ?? Promise.resolve(false),
     takeBack: (id) => turn.unsteer?.(id) ?? Promise.resolve(false),
+    keeps: () => turn.steersInto === "now",
   })
   const read = (id: string): void => {
     const item = pending.read(id)
@@ -436,6 +438,7 @@ function buildHostCallbacks(
     },
     keep: actions.keep,
     read: actions.read,
+    unread: actions.pending.release,
     session: (id) => {
       if (id === turn.sessionId) return
       turn.sessionId = id

@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllEnvs())
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 const noop: unknown = new Proxy(() => {}, { get: () => noop, apply: () => undefined })
 
-function busyBot(engine?: Partial<Pick<HostTurnState, "steer" | "unsteer">>) {
+function busyBot(engine?: Partial<Pick<HostTurnState, "steer" | "unsteer" | "steersInto">>) {
   const steered: string[] = []
   const submitted: string[] = []
   let interrupts = 0
@@ -107,6 +107,15 @@ it("a message the turn ended on is not sent twice: the engine opens its next tur
   expect([bot.waiting(), bot.live.get().working]).toEqual([[], true])
 })
 
+it("a message the engine accepted but let go of when the turn stopped is sent when it can be", async () => {
+  const bot = busyBot({ steersInto: "now", unsteer: async () => false })
+  await bot.op({ op: "follow-up", id: "a", text: "and the tests" })
+  expect(bot.live.get().followUpsWaiting?.[0]).toMatchObject({ id: "a", taken: true })
+  bot.host.unread("a")
+  bot.host.turnEnd()
+  expect(bot.submitted).toEqual(["and the tests"])
+})
+
 it("takes a message back only while the engine has not read it", async () => {
   const bot = busyBot()
   await bot.op({ op: "follow-up", id: "a", text: "first" })
@@ -182,13 +191,13 @@ it("the owner's message turns a silent check-in into a turn they can see", async
   expect([bot.turn.checkin, bot.live.get().checkin, bot.live.get().working]).toEqual([false, false, true])
 })
 
-const quietHost = (seen: { read: string[]; ended: number }) =>
+const quietHost = (seen: { read: string[]; ended: number; unread?: string[] }) =>
   new Proxy({} as HeadlessHost, {
     get: (_t, key) =>
       key === "cwd"
         ? tmpdir()
-        : key === "read"
-          ? (id: string) => seen.read.push(id)
+        : key === "read" || key === "unread"
+          ? (id: string) => seen[key]?.push(id)
           : key === "turnEnd"
             ? () => seen.ended++
             : () => {},
@@ -248,20 +257,24 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
       tell("turn/completed", { turn: { id: "t2", status: "completed" } })
     }
   }
+  if (m.method === "turn/steer" && !JSON.stringify(m.params.input).includes("not reached"))
+    tell("item/started", { turnId: "t1", item: { id: "u", type: "userMessage", clientId: m.params.clientUserMessageId } })
   if (m.method === "turn/interrupt") tell("turn/completed", { turn: { id: "t1", status: "interrupted" } })
 })
 `
 
-it("Codex answers a message it had taken but not reached when the turn was stopped", async () => {
+it("stopping Codex loses no message: one in the conversation is answered, one it had only accepted is given back", async () => {
   onPath("codex", CODEX)
-  const seen = { read: [] as string[], ended: 0 }
+  const seen = { read: [] as string[], unread: [] as string[], ended: 0 }
   const session = await runCodexHeadless([], quietHost(seen))
   expect(await session.steer?.("too early", "z")).toBe(false)
   session.send("run the suite")
   await vi.waitFor(async () => expect(await session.steer?.("what is 6 times 7", "a")).toBe(true))
-  expect(seen.read).toEqual(["a"])
+  await vi.waitFor(() => expect(seen.read).toEqual(["a"]))
+  expect(await session.steer?.("not reached", "b")).toBe(true)
   await session.interrupt()
   await vi.waitFor(() => expect(seen.ended).toBe(2))
+  expect([seen.read, seen.unread]).toEqual([["a"], ["b"]])
   session.close()
 })
 

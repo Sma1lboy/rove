@@ -205,7 +205,10 @@ export function SentFollowUps({
   })
   const flown = useRef(new Set<string>())
   for (const { id } of straight) flown.current.add(id)
-  const items = notWritten([...(sent ?? []), ...straight], entries).filter((item) => !drawn.has(item.id))
+  const taken = (live.followUpsWaiting ?? []).flatMap(({ id, text, taken, at = 0 }) =>
+    taken ? [{ id, text, at }] : [],
+  )
+  const items = notWritten([...(sent ?? []), ...taken, ...straight], entries).filter((item) => !drawn.has(item.id))
   useEffect(() => {
     for (const item of sent ?? []) markShown(item.text)
   }, [sent])
@@ -292,7 +295,7 @@ export function OutboxWaiting({
     all.filter((item) => item.sending === true && item.failed === undefined).map((item) => followUpKey(item)),
   )
   const sharedRows: WaitingRow[] = (shared ?? [])
-    .filter((item) => !sendingIds.has(item.id))
+    .filter((item) => !item.taken && !sendingIds.has(item.id))
     .map((item) => {
       const said = { text: quoteOf(item), images: attached(item.text).images }
       return {

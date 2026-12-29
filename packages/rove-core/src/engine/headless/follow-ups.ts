@@ -13,6 +13,7 @@ export interface FollowUp {
 export interface WaitingFollowUp extends FollowUp {
   readonly sending?: true
   readonly step?: true
+  readonly taken?: true
 }
 
 export type FollowUpWhen = "turnEnd" | "now"
@@ -21,6 +22,7 @@ export interface MidTurn {
   readonly takes: (text: string) => boolean
   readonly give: (text: string, id: string) => Promise<boolean>
   readonly takeBack: (id: string) => Promise<boolean>
+  readonly keeps: () => boolean
 }
 
 export type FollowUpNow = "now" | "sending" | "missing"
@@ -31,6 +33,7 @@ export interface FollowUpQueue {
   waiting(): readonly WaitingFollowUp[]
   add(id: string, text: string, when?: FollowUpWhen): boolean
   read(id: string): FollowUp | null
+  release(id: string): void
   now(id: string): Promise<FollowUpNow>
   cancel(id: string): Promise<FollowUpCancel>
   unlock(): void
@@ -78,15 +81,17 @@ export function followUps(
   const known = new Set<string>(waiting.map((item) => item.id))
   const sending = new Set<string>()
   const given = new Set<string>()
+  const taken = new Set<string>()
   let giving = false
   let stopped = false
   const view = (): readonly WaitingFollowUp[] =>
-    waiting.map(({ id, text, hold }) => ({
+    waiting.map(({ id, text, hold, at }) => ({
       id,
       text,
       ...(hold ? { hold } : {}),
       ...(sending.has(id) ? { sending: true as const } : {}),
       ...(given.has(id) ? { step: true as const } : {}),
+      ...(taken.has(id) ? { taken: true as const, at } : {}),
     }))
   const tell = (): void => changed?.(view())
   const save = (): boolean => {
@@ -103,6 +108,7 @@ export function followUps(
     waiting.splice(index, 1)
     sending.delete(item.id)
     given.delete(item.id)
+    taken.delete(item.id)
     save()
     tell()
     return item
@@ -118,7 +124,7 @@ export function followUps(
       given.add(next.id)
       tell()
       refused = !(await midTurn.give(next.text, next.id))
-      if (refused && given.delete(next.id)) tell()
+      if (refused ? given.delete(next.id) : given.has(next.id) && midTurn.keeps() && taken.add(next.id)) tell()
     }
     giving = false
     if (!busy()) drain()
@@ -171,6 +177,10 @@ export function followUps(
       return saved
     },
     read: (id) => take(at(id)),
+    release(id): void {
+      taken.delete(id)
+      if (given.delete(id)) tell()
+    },
     async cancel(id): Promise<FollowUpCancel> {
       if (at(id) < 0) return { ok: false, reason: "not-found" }
       if (sending.has(id) || (given.has(id) && !(await takeBack(id)))) return { ok: false, reason: "sending" }

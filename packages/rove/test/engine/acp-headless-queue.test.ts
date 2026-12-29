@@ -103,6 +103,7 @@ async function setup(mode: string) {
     keep: () => {},
     session: () => {},
     read: () => {},
+    unread: () => {},
   }
   const session = await acpHeadless([bin])([], host)
   const log = () =>
