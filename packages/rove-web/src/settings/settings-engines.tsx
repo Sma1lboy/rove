@@ -13,7 +13,6 @@ import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { useDropSettle } from "../lib/drop-settle.ts"
 import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
@@ -72,10 +71,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
     reload: load,
   } = useRemembered<{ engines: EngineSetting[] }>(client, "engines.settings", undefined)
   const [open, setOpen] = useState<string | null>(null)
-  const [order, setOrder] = useState<readonly string[] | null>(null)
   const isListed = (e: EngineSetting) => engineListed(e.binaryFound, e.custom || e.customized, e.isDefault)
-  const listed = value?.engines.filter(isListed)
-  const engines = listed && (order ? order.flatMap((id) => listed.find((e) => e.id === id) ?? []) : listed)
+  const engines = value?.engines.filter(isListed)
   const ids = engines?.map((e) => e.id) ?? []
   const run: Run = (op, args, onDone) =>
     client
@@ -90,22 +87,20 @@ export function EnginesSection({ model }: { model: AppModel }) {
         toast(errorText(e), "error")
         throw e
       })
-  const { settle } = useDropSettle(value, () => setOrder(null))
-  const move = (next: readonly string[]) => {
-    setOrder(next)
-    settle(
-      client.request("engine.setOrder", /* act-ok: 1 engine order moves on the drop */ { ids: next }).then(
-        () => {
-          engineIconsChanged()
-          void load()
-        },
-        (e) => {
-          toast(errorText(e), "error")
-          throw e
-        },
-      ),
-    )
-  }
+  const move = (next: readonly string[]) =>
+    void ahead(
+      client,
+      "engines.settings",
+      undefined,
+      (now: { engines: EngineSetting[] }) => ({
+        ...now,
+        engines: [
+          ...next.flatMap((id) => now.engines.find((e) => e.id === id) ?? []),
+          ...now.engines.filter((e) => !next.includes(e.id)),
+        ],
+      }),
+      () => client.request("engine.setOrder", { ids: next }),
+    ).then(engineIconsChanged, (e) => toast(errorText(e), "error"))
   const drag = useEngineDrag(ids, () => setOpen(null), move)
   const setDefault = (id: string, onDone?: () => void) =>
     ahead(

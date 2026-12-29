@@ -228,7 +228,7 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web held enter", "e2e/web-held-enter.ts"))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(rail\/(rail-drag|rail-row|move-mode)|lib\/(drop-settle|drag-pointer)|settings\/settings-engines)|e2e\/web-rail-drag/.test(
+      /rove-web\/src\/(rail\/(rail-drag|rail-row|move-mode)|lib\/(drop-settle|drag-pointer|optimistic)|settings\/settings-engines)|e2e\/web-(rail|engine)-drag/.test(
         f,
       ),
     )
