@@ -51,7 +51,7 @@ Open a session, press **⋯** at the top right and choose **Show "…" above the
 - Rove remembers this for each session, in this browser.
 - **F4** goes from the space back to the message box.
 
-On a phone, **⋯** at the top opens the space over the whole screen. The button is there once you have a space that can go above a chat.
+On a phone, **⋯** at the top opens the space over the whole screen. The button is there once you have a space that can go above a chat. In a bot's chat the same menu holds **New conversation**.
 
 A space can keep something different for each session, such as a sheet of scratch paper. That is up to the page: see [Write a space by hand](SPACES-WRITE.md).
 

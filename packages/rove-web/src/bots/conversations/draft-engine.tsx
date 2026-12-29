@@ -41,6 +41,7 @@ export function DraftEngineChip({ model, task }: { model: AppModel; task: TaskRo
         <EngineChipLabel
           icon={row?.icon}
           text={text}
+          level={now.effort}
           effort={
             !!row?.effortLevels?.length && (
               <EffortWord

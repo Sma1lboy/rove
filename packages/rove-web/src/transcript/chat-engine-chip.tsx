@@ -70,6 +70,7 @@ function SessionEngineChip({ model, task, tabId, label }: ChipProps) {
         <EngineChipLabel
           icon={now.row?.icon}
           text={text}
+          level={effort}
           effort={
             !!levels?.length && (
               <EffortWord key={now.engine} wordClass="pl-1" levels={levels} value={effort} onStep={pick} />
@@ -129,6 +130,7 @@ function BotEngineChip({ model, task, tabId, label }: ChipProps) {
           icon={engines.find((e) => e.id === runtime.engineId)?.icon}
           text={runtime.summary || label}
           compact={runtime.compactSummary || undefined}
+          level={effort}
           effort={
             !!levels?.length && (
               <EffortWord key={runtime.engineId} wordClass="pl-1" levels={levels} value={effort} onStep={pick} />

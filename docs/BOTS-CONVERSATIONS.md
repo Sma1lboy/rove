@@ -4,7 +4,7 @@ Open a second chat with the same bot when a topic is long or unrelated to the fi
 
 ![A new conversation with Alfred: same personality and memory as the main chat, with its own context, and a switch to bring the main points of the main chat](assets/automation/bots-conversations.png)
 
-Click **New conversation** at the top of the bot's chat, or in its row menu, and send a message. The conversation lists under the bot with its own title and unread mark. Nothing is created until you send.
+Click **New conversation** at the top of the bot's chat (on a phone that also has spaces for chats, under **⋯**), or in its row menu, and send a message. The conversation lists under the bot with its own title and unread mark. Nothing is created until you send.
 
 Turn on **Bring the main points of the main chat** to hand them over with your first message.
 
