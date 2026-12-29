@@ -99,7 +99,7 @@ function InlineEdit(props: {
   )
 }
 
-function BotPick(props: { model: AppModel; row: ChatStatus; onPick: (taskId: string | null) => void }) {
+function BotPick(props: { model: AppModel; row: ChatStatus; onPick: (taskId: string | null) => unknown }) {
   const bots = connectorBots(useStore(props.model.tasks), props.row)
   return (
     <Select
@@ -165,7 +165,7 @@ function ChatCard({
       to: party(taskId),
       nameOf: (id, fallback) => connectorBotName(tasks, id, fallback),
       done: () => void reload(),
-    })?.catch(() => {})
+    })
   const openAgent = (taskId: string) => {
     page.set(null)
     model.select(taskId)

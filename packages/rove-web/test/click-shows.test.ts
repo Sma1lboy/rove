@@ -18,6 +18,7 @@ const { cycleTaskEngine } = await import("../src/rail/rail-keys.ts")
 const { projectMenu, taskMenu } = await import("../src/rail/row-actions.tsx")
 const { archiveFlow } = await import("../src/sessions/archive/archive-flow.tsx")
 const { openTab, openScratchShell } = await import("../src/sessions/task-dialogs.tsx")
+const { keepAttempt } = await import("../src/diff/compare-keep.tsx")
 const { fixChecksFlow, syncBaseFlow } = await import("../src/sessions/task-flows.tsx")
 const { openingTabs } = await import("../src/sessions/tabs/opening-tabs.ts")
 const { prefsStore, setPref } = await import("../src/settings/prefs.ts")
@@ -322,6 +323,19 @@ test("fix checks from the PR strip leaves the waiting mark to the button and say
   calls[0]?.resolve({ outcome: "sent" })
   await settle()
   expect(said()).toEqual([t("taskops.fixSent")])
+})
+
+test("keeping an attempt asks once even when pressed twice", async () => {
+  const { model, sent } = await harness([
+    { id: "keep-a", kept: false },
+    { id: "keep-b", kept: false },
+  ])
+  const round = model.tasks.get()?.tasks as TaskRow[]
+  void keepAttempt(model, round[0] as TaskRow, round)
+  void keepAttempt(model, round[0] as TaskRow, round)
+  expect(sent("task.keep").length).toBe(1)
+  for (const call of sent("task.keep")) call.reject(new Error("stop"))
+  await flush()
 })
 
 test("Max mode stays on after the bridge accepts it, ahead of the next live update", () => {

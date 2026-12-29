@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useEffect, useState } from "react"
 import type {
@@ -8,6 +9,7 @@ import type {
   SnapshotState,
 } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
+import { toast } from "../ui.ts"
 import { Choice } from "../ui/controls/settings-rows.tsx"
 
 const MODIFIERS: readonly SnapshotModifier[] = ["shift", "control", "option", "command"]
@@ -27,7 +29,11 @@ export function SnapshotGroup() {
   }, [snap])
   if (!snap || !state?.available) return null
   const { settings, permissions } = state
-  const set = (patch: Partial<SnapshotSettings>) => void snap.set(patch).then(setState)
+  const set = (patch: Partial<SnapshotSettings>) =>
+    snap.set(patch).then(setState, (err) => {
+      toast(errorText(err), "error")
+      throw err
+    })
   const key = t(`snapshot.key_${settings.modifier}`)
   const permission = (pane: "screen" | "accessibility", granted: boolean) => (
     <Row label={t(`snapshot.${pane}`)} hint={t(`snapshot.${pane}Note`)} settingId={`snapshot.${pane}`}>

@@ -285,6 +285,131 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return {}
   }
   if (op === "task.syncBase") return { baseRef: "main", alreadyCurrent: false }
+  if (op === "mcp.configure" && isObj(ops["mcp.status"])) {
+    const mcp: Obj = { ...ops["mcp.status"], ...args }
+    if ("enabled" in args) {
+      mcp.running = args.enabled === true
+      mcp.port = args.enabled ? mcp.configuredPort : null
+      mcp.endpointUrl = args.enabled ? `http://${String(mcp.host)}:${String(mcp.configuredPort)}/mcp` : null
+    }
+    ops["mcp.status"] = mcp
+    return mcp
+  }
+  if (op === "auth.setMode" && isObj(ops["auth.status"])) {
+    if (typeof args.mode === "string") ops["auth.status"].mode = args.mode
+    if (args.mode === "password" && typeof args.password === "string" && args.password.length > 0)
+      ops["auth.status"].hasPassword = true
+    return {}
+  }
+  if (op === "keybindings.set" && isObj(ops["keybindings.get"])) {
+    const keys = ops["keybindings.get"]
+    const id = String(args.id ?? "")
+    if (id === "prefix.key" && isObj(keys.prefix)) {
+      const strokes = Array.isArray(args.direct)
+        ? args.direct
+        : args.direct === "default"
+          ? ["ctrl+a"]
+          : keys.prefix.firstStrokes
+      if (Array.isArray(strokes)) keys.prefix = { ...keys.prefix, key: strokes[0] ?? null, firstStrokes: strokes }
+    } else if (id) {
+      const rows = Array.isArray(keys.rows) ? keys.rows.filter(isObj) : []
+      const existing = rows.find((row) => row.id === id)
+      const next: Obj = {
+        id,
+        keys: !("direct" in args) ? (existing?.keys ?? []) : Array.isArray(args.direct) ? args.direct : [],
+        ...(Array.isArray(args.prefix)
+          ? { prefixKeys: args.prefix }
+          : existing?.prefixKeys
+            ? { prefixKeys: existing.prefixKeys }
+            : {}),
+      }
+      keys.rows =
+        args.direct === "default" && args.prefix === "default"
+          ? rows.filter((row) => row.id !== id)
+          : [...rows.filter((row) => row.id !== id), next]
+    }
+    return { lines: [] }
+  }
+  if (op === "engines.settings" || op === "engine.setDefault" || op === "engine.setIcon") {
+    if (
+      op === "engine.setDefault" &&
+      isObj(ops["engines.settings"]) &&
+      Array.isArray(ops["engines.settings"].engines)
+    ) {
+      const id = String(args.id ?? "")
+      ops["engines.settings"].defaultId = id
+      ops["engines.settings"].engines = ops["engines.settings"].engines.map((row) =>
+        isObj(row) ? { ...row, isDefault: row.id === id } : row,
+      )
+      return { id }
+    }
+    if (op === "engine.setIcon" && isObj(ops["engines.list"]) && Array.isArray(ops["engines.list"].engines)) {
+      const id = String(args.id ?? "")
+      const image = typeof args.image === "string" && args.image ? args.image : null
+      ops["engines.list"].engines = ops["engines.list"].engines.map((row) => {
+        if (!isObj(row) || row.id !== id) return row
+        if (!image) {
+          const rest = { ...row }
+          Reflect.deleteProperty(rest, "icon")
+          return rest
+        }
+        return {
+          ...row,
+          icon: { viewBox: isObj(row.icon) ? row.icon.viewBox : "0 0 14 14", paths: [], image },
+        }
+      })
+      return { id }
+    }
+  }
+  if (op === "bots.endpointSet" && isObj(ops["bots.endpoint"])) {
+    const next: Obj = { ...ops["bots.endpoint"] }
+    if (typeof args.baseUrl === "string") next.baseUrl = args.baseUrl
+    if (typeof args.model === "string") next.model = args.model
+    if (typeof args.token === "string") next.keyHint = args.token ? `…${args.token.slice(-4)}` : (next.keyHint ?? "")
+    ops["bots.endpoint"] = next
+    return next
+  }
+  if (op === "skill.install") return { error: null }
+  if (op === "bots.roleSave") {
+    const role = {
+      id: typeof args.id === "string" && args.id ? args.id : "role-demo-1",
+      name: typeof args.name === "string" ? args.name : "Demo role",
+      purpose: typeof args.purpose === "string" ? args.purpose : "",
+    }
+    ops["bots.roles"] = { roles: [role] }
+    return { role, roles: [role] }
+  }
+  if (op === "voice.configure" && isObj(ops["voice.status"]) && isObj(ops["voice.status"].setup)) {
+    const setup = ops["voice.status"].setup
+    if (typeof args.backend === "string") setup.backend = args.backend
+    if (typeof args.baseURL === "string" || typeof args.model === "string") {
+      const cloud = isObj(setup.cloud) ? setup.cloud : {}
+      setup.cloud = {
+        baseURL:
+          typeof args.baseURL === "string" ? args.baseURL : typeof cloud.baseURL === "string" ? cloud.baseURL : "",
+        model: typeof args.model === "string" ? args.model : typeof cloud.model === "string" ? cloud.model : "",
+        hasKey: true,
+      }
+    }
+    return ops["voice.status"]
+  }
+  if (op === "inbox.tokenAdd" && isObj(ops["inbox.status"]) && isObj(ops["inbox.status"].address)) {
+    const id = `tok-${String((Array.isArray(ops["inbox.status"].tokens) ? ops["inbox.status"].tokens.length : 0) + 1)}`
+    const token = `rove_inbox_demo_${id}`
+    const address = ops["inbox.status"].address
+    const made: Obj = {
+      id,
+      name: typeof args.name === "string" ? args.name : "New channel",
+      token,
+      url: String(address.url ?? ""),
+      recipient: String(address.recipient ?? ""),
+      command: `rove inbox --token ${token}`,
+      prompt: `Use the Rove inbox key ${token}`,
+    }
+    if (Array.isArray(ops["inbox.status"].tokens))
+      ops["inbox.status"].tokens.push({ id, name: made.name, agent: false, routineId: null, lastUsedAt: null })
+    return made
+  }
   if ((op === "gate.answer" || op === "gate.skip") && isObj(subscribed)) {
     const ids = Array.isArray(args.gateIds) ? args.gateIds : [args.gateId]
     const other = (row: Json) => !isObj(row) || !(ids.includes(row.id) || ids.includes(row.gateId))

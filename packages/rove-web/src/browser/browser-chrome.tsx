@@ -29,7 +29,7 @@ export function BrowserOwnerSwitch({
   onPick,
 }: {
   owner: DesktopBrowserOwner
-  onPick: (owner: DesktopBrowserOwner) => void
+  onPick: (owner: DesktopBrowserOwner) => unknown
 }) {
   return (
     <div

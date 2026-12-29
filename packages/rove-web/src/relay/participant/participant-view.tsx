@@ -114,6 +114,7 @@ function ParticipantComposer(props: {
   const { now, patch, clear } = useFormDraft(`form/participant-say/${taskId}`, { text: "" })
   const { text } = now
   const [busy, setBusy] = useState(false)
+  const [taking, setTaking] = useState<ReadonlySet<string>>(() => new Set())
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null)
   const onceRef = useRef<string>(newOnce())
   const fieldRef = useRef<HTMLTextAreaElement>(null)
@@ -148,6 +149,8 @@ function ParticipantComposer(props: {
   }
 
   const takeBack = async (row: ParticipantQueueRow, restore: boolean) => {
+    if (taking.has(row.id)) return
+    setTaking((now) => new Set(now).add(row.id))
     setNote(null)
     try {
       const res = await model.client.request<{ cancelled: boolean; reason?: string }>("participant.takeBack", {
@@ -167,6 +170,12 @@ function ParticipantComposer(props: {
       onRefresh()
     } catch (err) {
       handleError(err)
+    } finally {
+      setTaking((now) => {
+        const nextSet = new Set(now)
+        nextSet.delete(row.id)
+        return nextSet
+      })
     }
   }
 
@@ -221,6 +230,7 @@ function ParticipantComposer(props: {
               const row = byId.get(item.id)
               return !row || row.from !== "me" || row.sending === true
             }}
+            busy={(item) => taking.has(item.id)}
             canEdit={(item) => {
               const row = byId.get(item.id)
               return row?.from === "me" && row.sending !== true && !row.unsure

@@ -1,8 +1,9 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { blockBusy, onBlocksChange } from "../blocks/block-state.ts"
 import { railFolded, railWidth } from "../rail/rail-layout.ts"
 import { useStore } from "../store.ts"
-import { dialog, layoutMoving, menu } from "../ui.ts"
+import { dialog, layoutMoving, menu, toast } from "../ui.ts"
 import {
   type DesktopBrowserBounds,
   type DesktopBrowserBridge,
@@ -25,7 +26,7 @@ export interface NativeBrowserHandle {
   goBack(): void
   goForward(): void
   reload(): void
-  setOwner(owner: DesktopBrowserOwner): void
+  setOwner(owner: DesktopBrowserOwner): unknown
 }
 
 export function sameTabInfo(a: DesktopBrowserTabInfo | null, b: DesktopBrowserTabInfo | null): boolean {
@@ -191,7 +192,11 @@ function useNativeBrowserActions(
   const setOwner = useCallback(
     (owner: DesktopBrowserOwner) => {
       const id = idRef.current
-      if (bridge && id) void bridge.handoff(id, owner).catch(() => {})
+      if (!bridge || !id) return
+      return bridge.handoff(id, owner).catch((err) => {
+        toast(errorText(err), "error")
+        throw err
+      })
     },
     [bridge, idRef],
   )

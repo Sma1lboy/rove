@@ -13,7 +13,7 @@ import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { recordPress } from "../keys/chord.ts"
 import { actionDesc, categoryName } from "../keys/keymap-text.ts"
-import { type UserKeys, loadUserKeys, userKeys } from "../keys/user-keys.ts"
+import { type UserKeys, loadUserKeys, userKeys, withUserKeysChange } from "../keys/user-keys.ts"
 import { toast } from "../ui.ts"
 import { ts } from "./settings-copy.ts"
 
@@ -38,11 +38,14 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
   live.current = recording
 
   const save = async (id: string, change: Change) => {
+    const before = userKeys.get()
+    userKeys.set(withUserKeysChange(before, id, change))
     try {
       const saved = await client.request<{ lines: string[] }>("keybindings.set", { id, ...change })
       setNotice({ id, lines: saved.lines })
       await loadUserKeys(client)
     } catch (err) {
+      userKeys.set(before)
       toast(errorText(err), "error")
     }
   }

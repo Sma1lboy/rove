@@ -171,6 +171,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const installed = run?.code === 0
   const step = installStep(run?.output ?? "")
   const [restarting, setRestarting] = useState(false)
+  const [starting, setStarting] = useState(false)
   const canUpdate = hasUpdate && !run?.running && !installed
   const activate = (id: ActionId) => {
     if (id === "close") return page.set(null)
@@ -182,18 +183,22 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         .catch((err) => err instanceof BridgeRequestError && setRestarting(false))
     }
     if (id === "update") {
-      if (!canUpdate) return
+      if (!canUpdate || starting) return
+      setStarting(true)
       setStatus(null)
-      return void client.request<{ status: RunStatus | null }>("update.run", {}).then(
-        (r) => {
-          setRun(r.status)
-          poll()
-        },
-        (err: unknown) => {
-          if (err instanceof BridgeRequestError && err.code === "BUSY") return poll()
-          setStatus(fill(u.webStartFailed, { error: err instanceof Error ? err.message : String(err) }))
-        },
-      )
+      return void client
+        .request<{ status: RunStatus | null }>("update.run", {})
+        .then(
+          (r) => {
+            setRun(r.status)
+            poll()
+          },
+          (err: unknown) => {
+            if (err instanceof BridgeRequestError && err.code === "BUSY") return poll()
+            setStatus(fill(u.webStartFailed, { error: err instanceof Error ? err.message : String(err) }))
+          },
+        )
+        .finally(() => setStarting(false))
     }
     setStatus(url && window.open(url, "_blank", "noopener") !== null ? u.statusReleaseOpened : u.statusReleaseError)
   }
@@ -316,7 +321,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         </Button>
       )}
       {canUpdate && (
-        <Button tone="primary" size="lg" aria-keyshortcuts="u" onClick={() => activate("update")}>
+        <Button tone="primary" size="lg" busy={starting} aria-keyshortcuts="u" onClick={() => activate("update")}>
           {u.actions.updateNow}
         </Button>
       )}

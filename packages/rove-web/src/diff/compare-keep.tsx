@@ -5,6 +5,7 @@ import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import { subtree } from "../lib/optimistic.ts"
+import { once } from "../lib/press/once.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { sandboxRows } from "../sessions/archive/archive-plan.ts"
@@ -116,10 +117,13 @@ function archiveStep(model: AppModel, plan: Awaited<ReturnType<typeof archivePla
 async function markKept(model: AppModel, keep: TaskRow, round: readonly TaskRow[]): Promise<boolean> {
   if (farMachine(model, keep.id) !== undefined) {
     const marks = round.filter((row) => (row.id === keep.id) !== (row.kept === true))
-    void Promise.all(marks.map((row) => model.act("task.keep", { taskId: row.id, kept: row.id === keep.id }))).catch(
-      (err) => toast(t("compare.keepFailed", { error: errorText(err) }), "error"),
-    )
-    return true
+    try {
+      await Promise.all(marks.map((row) => model.act("task.keep", { taskId: row.id, kept: row.id === keep.id })))
+      return true
+    } catch (err) {
+      toast(t("compare.keepFailed", { error: errorText(err) }), "error")
+      return false
+    }
   }
   try {
     for (const other of round) {
@@ -146,26 +150,33 @@ async function planOthers(model: AppModel, pick: TaskRow, round: readonly TaskRo
 }
 
 export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonly TaskRow[]): Promise<void> {
-  if (!(await markKept(model, keep, round))) return
-  toast(t("compare.keptToast", { title: keep.label }))
-  const plan = await planOthers(model, keep, round)
-  if (!plan) return
-  if (plan.targets.length === 0) {
-    if (plan.notes.length > 0) toast(plan.notes.join("\n"), "error")
-    return
-  }
-  const step = archiveStep(model, plan, t("compare.leftHere"))
-  const box = (
-    <ConfirmDialog
-      title={t("compare.archiveTitle")}
-      body={[t("compare.archiveBody", { count: plan.targets.length }), ...plan.notes].join("\n\n")}
-      confirmLabel={t("compare.archiveConfirm")}
-      tone="primary"
-      onConfirm={() => step.run(() => dialog.get() === box)}
-      escalate={step.escalate}
-    />
+  await once(
+    `keep:${keep.groupId ?? keep.id}`,
+    "",
+    async () => {
+      if (!(await markKept(model, keep, round))) return
+      toast(t("compare.keptToast", { title: keep.label }))
+      const plan = await planOthers(model, keep, round)
+      if (!plan) return
+      if (plan.targets.length === 0) {
+        if (plan.notes.length > 0) toast(plan.notes.join("\n"), "error")
+        return
+      }
+      const step = archiveStep(model, plan, t("compare.leftHere"))
+      const box = (
+        <ConfirmDialog
+          title={t("compare.archiveTitle")}
+          body={[t("compare.archiveBody", { count: plan.targets.length }), ...plan.notes].join("\n\n")}
+          confirmLabel={t("compare.archiveConfirm")}
+          tone="primary"
+          onConfirm={() => step.run(() => dialog.get() === box)}
+          escalate={step.escalate}
+        />
+      )
+      dialog.set(box)
+    },
+    { silent: true },
   )
-  dialog.set(box)
 }
 
 async function publishAttempt(model: AppModel, winner: TaskRow, others: number, onLanded?: () => void): Promise<void> {
@@ -206,10 +217,17 @@ export async function landAttempt(
 }
 
 export async function unkeepAttempt(model: AppModel, row: TaskRow): Promise<void> {
-  try {
-    await model.act("task.keep", { taskId: row.id, kept: false })
-    toast(t("compare.unkeptToast", { title: row.label }))
-  } catch (err) {
-    toast(t("compare.keepFailed", { error: errorText(err) }), "error")
-  }
+  await once(
+    `unkeep:${row.groupId ?? row.id}`,
+    "",
+    async () => {
+      try {
+        await model.act("task.keep", { taskId: row.id, kept: false })
+        toast(t("compare.unkeptToast", { title: row.label }))
+      } catch (err) {
+        toast(t("compare.keepFailed", { error: errorText(err) }), "error")
+      }
+    },
+    { silent: true },
+  )
 }

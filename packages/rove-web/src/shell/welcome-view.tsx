@@ -53,7 +53,7 @@ const CONNECTOR_ICON = {
 
 const programName = (line: string): string => line.replace(/^'|'$/g, "").split("/").pop() || line
 
-function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
+function checksFor(env: WelcomeEnv, model: AppModel, fixing?: (on: boolean) => void): Check[] {
   const names = (list: readonly EngineChip[]) => list.map((e) => e.name).join(", ")
   const installed = env.engines.length + env.signedOut.length > 0
   const login = env.signedOut[0]
@@ -81,10 +81,13 @@ function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
       ...(isTouch() && login
         ? { instead: t("firstRun.loginFixTouch", { command: programName(login.signIn ?? login.id) }) }
         : {}),
-      run: () =>
+      run: () => {
+        fixing?.(true)
         void startShell((op, args) => model.client.request(op, args), null, login?.signIn ?? login?.id ?? "")
           .then((id) => id && model.selectWhenListed(id))
-          .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error")),
+          .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error"))
+          .finally(() => fixing?.(false))
+      },
     },
   ]
   return checks
@@ -96,6 +99,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
   const [stale, setStale] = useState(env !== null)
   const [failed, setFailed] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [fixing, setFixing] = useState(false)
   const dialogOpen = useStore(dialog) !== null
   const onPage = useStore(page) !== null
   const connectors = useConnectors(model, `${dialogOpen} ${onPage}`)
@@ -124,7 +128,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
     }
   }, [model, dialogOpen, attempt])
 
-  const checks = env === null ? [] : checksFor(env, model)
+  const checks = env === null ? [] : checksFor(env, model, setFixing)
   const next = checks.find((c) => !c.ok)
 
   return (
@@ -179,7 +183,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                     )}
                   </span>
                   {check === next && !check.instead && (
-                    <Button hit="tight" className="flex-none" onClick={check.run}>
+                    <Button hit="tight" className="flex-none" busy={check.id === "login" && fixing} onClick={check.run}>
                       {check.fix}
                     </Button>
                   )}
