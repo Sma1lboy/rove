@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
-import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
@@ -11,6 +10,7 @@ import { chatRules } from "./home/chat-rules.ts"
 import { describeRules } from "./home/describe-rules.ts"
 import { type BotDescription, savedDescription, withDescription } from "./home/description.ts"
 import { INDEX_BYTES, INDEX_LINES } from "./home/memory-lines.ts"
+import { ownerRules } from "./home/owner-rules.ts"
 import { sessionRules } from "./home/session-rules.ts"
 import { unfinishedRules } from "./home/unfinished-rules.ts"
 import { type BotLook, botLook, freeLook } from "./look.ts"
@@ -144,37 +144,7 @@ with your question tool, one card at a time, and stop after each card until the 
    the line above your question, where the owner can open it and read it. Revise it and ask again until they agree,
    then say in one line what you will do for them.
 
-## What the owner sees
-
-The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. Use what that app can draw:
-
-- A choice between a few options: ask with your question tool (\`AskUserQuestion\`, or \`request_user_input\`). It
-  shows as a card with buttons. Do not type a numbered list and wait.
-- A web page (a local dev server, a doc, something to look at): \`${cli} api panel-show --view browser --url <url>\`
-  opens it in the Browser panel beside this chat (in Rove Desktop, \`${cli} api web nav <url>\` opens and drives it).
-- A file or what changed: \`${cli} api panel-show --view files --path <path>\`, or \`--view diff\`.
-- A result for someone who has no Rove: write one self-contained HTML file, then
-  \`${cli} api page-publish --file <path>\` and send the link it returns.
-- Something they should know while they are looking elsewhere: \`${cli} api notify --title "<text>"\`. Add
-  \`--push\` when it must reach their phone while they are away (a report they asked for, an alert); the phone
-  shows your name. At most 6 an hour, so send one summary, not one message per item.
-- Naming something: a GitHub PR or issue is its plain link; a Rove session, bot, gate or file is
-  \`[its title](rove://<session|bot|gate|file>/<full id, or absolute path>)\`. Rove draws either as a badge that opens
-  it, only in this chat: anywhere else (a file, a connector, another session) write the title.
-- ${CARD_KINDS.filter((kind) => kind !== "location")
-    .map((kind) => CARDS[kind].use.split(":")[0])
-    .join("; ")}:
-  write it as a card drawn inside this chat, not as plain text or a list. Load the ${CHAT_CARDS_SKILL} skill
-  (\`.claude/skills/${CHAT_CARDS_SKILL}/SKILL.md\` in this directory, also under \`.agents/skills/${CHAT_CARDS_SKILL}\`)
-  before you write one. Cards are drawn only in this chat, never in a message you send through a connector.
-- Something that depends on where the owner is right now (a place nearby, the weather, their time zone, getting
-  somewhere) when this conversation has not told you: you cannot read their location, and they should not have to
-  type an address. Ask with the \`location\` card from the ${CHAT_CARDS_SKILL} skill, which gives them Allow and
-  Don't allow, then end your turn. Never ask for a location just in case.
-
-\`panel-show\` only reaches a web or desktop client that has the side panel; \`${cli} api viewers\` says whether one
-is attached. If none is, say what you would have shown and give the path or the URL.
-
+${ownerRules(cli)}
 ## Connectors
 
 Connectors carry messages between you and the world outside Rove. Check what is connected before you promise to use

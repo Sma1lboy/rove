@@ -186,6 +186,17 @@ describe("read-output history paging", () => {
     expect(final).toMatchObject({ index: 1, text: "the verdict" })
   })
 
+  it("gives a bot's final words without reaction markers, stepping past a marker alone", async () => {
+    const final = async (texts: string[], bot: boolean) => {
+      const d = deps(fakeHistory(["s-current"], { "s-current": texts.map(msg) }), noTerminal())
+      return (await readFinalMessage(await read(d), (cursor) => read(d, { cursor }), { bot }))?.text
+    }
+    expect(await final(["[react 🎉]\nCongrats", "[react 👌]"], true)).toBe("Congrats")
+    expect(await final(["earlier", "[react 🦄]\nHi"], true)).toBe("Hi")
+    expect(await final(["earlier", "[react 👀]\n[quiet]"], true)).toBe("[quiet]")
+    expect(await final(["[react 👌]"], false)).toBe("[react 👌]")
+  })
+
   it("clips the middle of a long string on code-point boundaries, keeping both ends", () => {
     const half = STRING_CLIP_CHARS / 2
     const value = `${"y".repeat(half - 1)}😀${"z".repeat(10)}😀${"w".repeat(half - 1)}`

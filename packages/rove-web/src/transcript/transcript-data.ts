@@ -1,6 +1,6 @@
 import { ENGINE_NOTE, ROVE_SENT, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
-import { type BotReact, type BotReaction, landReactions, readReactions } from "@sma1lboy/rove-core/bots/react.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import { type BotReact, type BotReaction, landReactions, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { FileNews, MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { botHidden, dropQuietTurns, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
@@ -366,9 +366,8 @@ function parsePage(
       return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const reacted = role === "assistant" ? readReactions(texts.join("\n\n")) : null
-    const raw = reacted ? withoutQuietLine(reacted.text) : texts.join("\n\n")
-    const reacts = reacted?.reacts.length ? { reacts: reacted.reacts } : {}
+    const all = texts.join("\n\n")
+    const raw = role === "assistant" && !saysQuiet(all) ? withoutQuietLine(all) : all
     const own = role === "user" ? withoutSkipNotes(raw) || raw : raw
     const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : own
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
@@ -385,7 +384,7 @@ function parsePage(
           ...scheduled,
           ...turn,
         }
-      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref, ...reacts }
+      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }
@@ -484,15 +483,47 @@ function asks(entry: Entry): "owner" | "other" | undefined {
   return owners ? "owner" : "other"
 }
 
-export function ownerReactions(transcript: Transcript | undefined): ReadonlyMap<number, BotReaction> {
-  return landReactions(
-    (transcript?.entries ?? []).map((entry) => ({
-      index: entry.index,
-      asks: asks(entry),
-      text: entry.text,
-      reacts: entry.reacts,
-    })),
-  )
+export function newestAsk(
+  transcript: Transcript | undefined,
+): { readonly index: number; readonly open: boolean } | undefined {
+  const entries = transcript?.entries ?? []
+  const entry = entries.filter((one) => asks(one) !== undefined).at(-1)
+  return entry && asks(entry) === "owner" ? { index: entry.index, open: entry === entries.at(-1) } : undefined
+}
+
+const READ = new WeakMap<Entry, Entry>()
+const CHATS = new WeakMap<Transcript, Transcript>()
+
+function readEntry(entry: Entry): Entry {
+  if (entry.role !== "assistant" || !entry.text.trimStart().startsWith("[react")) return entry
+  const known = READ.get(entry)
+  if (known) return known
+  const read = readReactions(entry.text)
+  const next = read.text === entry.text ? entry : { ...entry, text: read.text, reacts: read.reacts }
+  READ.set(entry, next)
+  return next
+}
+
+export function withReactions(transcript: Transcript): Transcript {
+  const known = CHATS.get(transcript)
+  if (known) return known
+  const entries = transcript.entries.map(readEntry)
+  const next = entries.some((entry, i) => entry !== transcript.entries[i]) ? { ...transcript, entries } : transcript
+  CHATS.set(transcript, next)
+  return next
+}
+
+export function ownerReactions(
+  transcript: Transcript | undefined,
+  coming?: readonly BotReact[],
+): ReadonlyMap<number, BotReaction> {
+  const said = (transcript?.entries ?? []).map((entry) => ({
+    index: entry.index,
+    asks: asks(entry),
+    text: entry.text,
+    reacts: entry.reacts,
+  }))
+  return landReactions(coming ? [...said, { index: Number.POSITIVE_INFINITY, reacts: coming }] : said)
 }
 
 export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, declined = EMPTY.declined): string {

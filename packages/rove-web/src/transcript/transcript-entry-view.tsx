@@ -182,7 +182,7 @@ export const EntryView = memo(function EntryView(props: {
             <span
               key={props.reaction}
               className={reactedLater ? s.CHAT_REACTION_IN : s.CHAT_REACTION}
-              role="img"
+              role={reactedLater ? "status" : "img"}
               aria-label={t("bots.reacted", { name: props.reactor ?? "", emoji: props.reaction })}
               data-tp-part="reaction"
             >

@@ -1,4 +1,6 @@
+import { reactsOnly } from "../cards/react.ts"
 import { applyBoard } from "./group-board.ts"
+import { onlyReacts } from "./group-public.ts"
 import { changeTurn, turnAt } from "./group-store.ts"
 import {
   type GroupReply,
@@ -70,7 +72,9 @@ export function settleOffer(id: string, turn: GroupTurn, earlier: readonly Group
   const ack = acks(turn.text)
   const yes = assents(turn.text) || (!!quoted && agrees(turn.text))
   if (!yes && !ack && !declines(turn.text)) return
-  const before = quoted ? earlier.find((t) => t.seq === Number(quoted.split(".")[0])) : earlier.at(-1)
+  const before = quoted
+    ? earlier.find((t) => t.seq === Number(quoted.split(".")[0]))
+    : earlier.findLast((t) => !(t.author && onlyReacts(t.text, t.files)))
   const offers = before ? open(before).filter((o) => !quoted || o.ref === quoted) : []
   const [only] = offers
   if (!only) return
@@ -79,7 +83,7 @@ export function settleOffer(id: string, turn: GroupTurn, earlier: readonly Group
     for (const o of offers) declineOffer(id, o.ref)
     return { state: "declined", ...(offers.length === 1 && { ref: only.ref, member: only.reply.member }) }
   }
-  const last = before?.replies.findLast((r) => r.state === "done" && r.text)
+  const last = before?.replies.findLast((r) => r.state === "done" && r.text && (r.offer || !reactsOnly(r.text)))
   if (offers.length > 1 || (!quoted && last !== only.reply)) return { state: "unclear" }
   const taken = takeOffer(id, only.ref)
   return {

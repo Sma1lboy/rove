@@ -5,7 +5,6 @@ import { t } from "../i18n/index.ts"
 import { archiveDemo, demoFind } from "./group-archive.ts"
 
 const rich = new URLSearchParams(globalThis.location?.search).has("rich")
-const reacts = new URLSearchParams(globalThis.location?.search).has("react")
 const RICH =
   "Any time. The clock fix:\n\n```ts\nconst now = Date.now()\nawait handleRefundWebhook(event, { now })\n```\n\nCI run: https://ci.example.com/runs/42"
 const members = groupMembers([
@@ -50,15 +49,7 @@ const history = new Map<string, GroupTurn[]>([
           member,
           state: "done",
           at: Date.now() - (29 - i) * 60_000,
-          text: reacts
-            ? member.id === "alfred"
-              ? "[react ❤️]"
-              : "[react 👍]\nOn it."
-            : member.id === "alfred"
-              ? rich
-                ? RICH
-                : "Any time."
-              : "On it.",
+          text: member.id === "alfred" ? (rich ? RICH : "[react ❤️]\nAny time.") : "[react 👍]\nOn it.",
         })),
       },
       {

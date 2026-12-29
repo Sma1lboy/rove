@@ -100,6 +100,7 @@ sending failed or it has extra context for Rove), and the tone to use.
 Each message handed to the bot gets an **OnIt** reaction at once and **DONE**
 when the bot's turn ends. If the bot's engine has exited, the message restarts
 it first. A message Rove could not hand to the bot gets **ERROR**.
+An emoji a bot puts on your Lark message shows in Rove's chat and is not sent to Lark yet.
 
 In the bot's chat in the web, desktop and phone, each Lark message is a
 bubble on the right with a small label above it: **Lark** for the owner's, the

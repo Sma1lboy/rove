@@ -70,6 +70,16 @@ const msg = (role: Message["role"], blocks: Message["blocks"], at = "2026-11-01T
 })
 
 describe("search matching", () => {
+  it("neither finds a bot's reaction line nor counts a reply that is only one", () => {
+    const messages: Message[] = [
+      msg("assistant", [{ type: "text", text: '[react 😂 "final_v2"]' }]),
+      msg("assistant", [{ type: "text", text: "[react 👀]\n[quiet]" }]),
+      msg("assistant", [{ type: "text", text: "[react 🎉]\nfinal build is up" }]),
+    ]
+    expect(matchMessages(messages, "final", 5).map((hit) => hit.snippet)).toEqual(["final build is up"])
+    expect(matchMessages(messages, "react", 5)).toEqual([])
+  })
+
   it("finds prose in user and assistant turns only, case-insensitively, never tool traffic", () => {
     const messages: Message[] = [
       msg("user", [{ type: "text", text: "Please fix the Rotate-Token banner" }]),

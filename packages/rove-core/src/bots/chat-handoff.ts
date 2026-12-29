@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { constants } from "node:fs"
 import { access } from "node:fs/promises"
+import { withoutReactions } from "../cards/react.ts"
 import { PEER_AUTHORIZED } from "../client/peer-authorized.ts"
 import { otherSender, withConnectorSources } from "../connectors/inbound-log.ts"
 import { MAGPIE_ENGINE } from "../engine/core/magpie.ts"
@@ -96,6 +97,16 @@ const RELAYED_FROM: Record<string, string> = {
   "Rove mod": "a mod",
 }
 
+function withoutMarkers(message: Message): Message | null {
+  const blocks = message.blocks.flatMap((block): Message["blocks"][number][] => {
+    if (block.type !== "text") return [block]
+    const said = withoutReactions(block.text)
+    if (said === block.text) return [block]
+    return said.trim() ? [{ ...block, text: said }] : []
+  })
+  return blocks.length || !message.blocks.length ? { ...message, blocks } : null
+}
+
 export function handoffTurns(messages: readonly Message[]): { turns: Message[]; owner: Message | undefined } {
   const turns: Message[] = []
   let owner: Message | undefined
@@ -124,8 +135,9 @@ export function handoffTurns(messages: readonly Message[]): { turns: Message[]; 
       turns.push({ ...m, blocks: [{ type: "text", text: label }] })
       continue
     }
-    if (checkin || saysQuiet(text)) continue
-    turns.push(m)
+    const said = checkin ? null : withoutMarkers(m)
+    if (!said || saysQuiet(textOf(said))) continue
+    turns.push(said)
   }
   return { turns, owner }
 }

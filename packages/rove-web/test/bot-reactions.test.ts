@@ -1,11 +1,20 @@
 import { describe, expect, it } from "bun:test"
-import { EMPTY, type RawMessage, addPage, ownerReactions, visibleEntries } from "../src/transcript/transcript-data.ts"
+import {
+  EMPTY,
+  type RawMessage,
+  addPage,
+  newestAsk,
+  ownerReactions,
+  visibleEntries,
+  withReactions,
+} from "../src/transcript/transcript-data.ts"
 
 const said = (role: string, text: string): RawMessage =>
   ({ role, timestamp: "2026-12-29T10:00:00Z", blocks: [{ type: "text", text }] }) as RawMessage
 
-function chat(messages: RawMessage[]) {
-  const transcript = addPage(EMPTY, messages, 0)
+function chat(messages: RawMessage[], bot = true) {
+  const read = addPage(EMPTY, messages, 0)
+  const transcript = bot ? withReactions(read) : read
   const landed = ownerReactions(transcript)
   return {
     shown: visibleEntries(transcript).map((entry) => entry.text),
@@ -84,5 +93,47 @@ describe("a bot's [react] line becomes an emoji on the owner's message", () => {
     const { shown, on } = chat([said("user", "how do I react?"), said("assistant", "Write `[react 👌]` first.")])
     expect(on("how do I react?")).toBeUndefined()
     expect(shown[1]).toBe("Write `[react 👌]` first.")
+  })
+
+  it("words on the same line as the marker are kept", () => {
+    const { shown, on } = chat([said("user", "先说结论"), said("assistant", "[react 👌] 好的")])
+    expect(on("先说结论")).toBe("👌")
+    expect(shown[1]).toBe("好的")
+  })
+
+  it("a marker the bot never closed shows no bracket and loses no sentence", () => {
+    const { shown } = chat([said("user", "先说结论"), said("assistant", "[react 👌\n好的,以后先说结论。")])
+    expect(shown[1]?.trim()).toBe("好的,以后先说结论。")
+  })
+
+  it("a link whose label begins with react stays a link", () => {
+    const link = "[react docs](https://react.dev) cover this."
+    expect(chat([said("user", "where?"), said("assistant", link)]).shown[1]).toBe(link)
+  })
+
+  it("a second message sent before the reply gets its answer, and the first keeps the emoji", () => {
+    const { shown, on } = chat([
+      said("user", "that tip worked, thanks"),
+      said("assistant", "[react ❤️]"),
+      said("user", "read me line two of notes.txt"),
+      said("assistant", "Line two: buy coffee beans."),
+    ])
+    expect(on("that tip worked, thanks")).toBe("❤️")
+    expect(on("read me line two of notes.txt")).toBeUndefined()
+    expect(shown).toEqual(["that tip worked, thanks", "read me line two of notes.txt", "Line two: buy coffee beans."])
+  })
+
+  it("the emoji may show while the reply is still being written only on a message nothing has followed", () => {
+    const asked = addPage(EMPTY, [said("assistant", "morning"), said("user", "we shipped")], 0)
+    expect(newestAsk(asked)).toEqual({ index: 1, open: true })
+    expect(newestAsk(addPage(asked, [said("assistant", "Congrats")], 2))).toEqual({ index: 1, open: false })
+  })
+})
+
+describe("a session that is not a bot", () => {
+  it("keeps a reply that begins with the same words exactly as written", () => {
+    const { shown, on } = chat([said("user", "what does a bot write?"), said("assistant", "[react 👌]\nThat.")], false)
+    expect(shown[1]).toBe("[react 👌]\nThat.")
+    expect(on("what does a bot write?")).toBeUndefined()
   })
 })

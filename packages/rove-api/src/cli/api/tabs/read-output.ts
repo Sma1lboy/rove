@@ -15,6 +15,7 @@ import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type TerminalTab, leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type PtyScope, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
@@ -445,7 +446,9 @@ export async function readOutputFromDaemon(
   const engineError =
     !opts.skipLiveness && envelope.source === "history" && !tab && !session ? await engineScreenError(task) : undefined
   if (opts.final && envelope.source === "history") {
-    const final = await readFinalMessage(envelope, (cursor) => readTaskOutput({ ...input, cursor }, deps))
+    const final = await readFinalMessage(envelope, (cursor) => readTaskOutput({ ...input, cursor }, deps), {
+      bot: runsBot(task.connector),
+    })
     return {
       vendor: vendor ?? null,
       ...(running ? { running: await running } : {}),

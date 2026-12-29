@@ -42,6 +42,16 @@ test("a bot's line is the last thing either side visibly said; only its own new 
   expect(long.endsWith("x👩‍👩‍👧‍👦…")).toBe(true)
 })
 
+test("a reaction marker is never the bot's line, and a marker alone changes nothing", () => {
+  const before = botSaidOf([user("hi"), bot("Hello"), user("done!")])
+  expect(botSaidOf([user("hi"), bot("Hello"), user("done!"), bot("[react 👌]")])).toEqual(before)
+  expect(botSaidOf([user("shipped"), bot("[react 🎉]\nCongrats")])).toEqual({ text: "Congrats", fresh: true })
+  expect(botSaidOf([user("hi"), bot("[react 🦄]\nHi")])).toEqual({ text: "Hi", fresh: true })
+  const checkin = [user("hi"), bot("Hello"), user(`${BOT_CHECKIN}look around`), bot("Looking."), tool]
+  for (const last of ["[react 👌]", `[react 👀]\n${BOT_QUIET}`])
+    expect(botSaidOf([...checkin, bot(last)])).toEqual(botSaidOf([...checkin, bot(BOT_QUIET)]))
+})
+
 const row = (id: string, kind: string, since: number, extra: Partial<TaskRow> = {}) =>
   ({
     id,

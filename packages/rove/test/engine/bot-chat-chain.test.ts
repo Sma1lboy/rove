@@ -325,6 +325,20 @@ describe("handoff", () => {
     expect(text).toContain("starting from its end")
   })
 
+  it("a bot's reaction line is not handed over, and a reply that is only one is left out", () => {
+    const said = (role: string, ...blocks: unknown[]) => ({ role, blocks }) as unknown as Message
+    const text = (value: string) => ({ type: "text", text: value })
+    const call = { type: "tool_call", callId: "c", name: "Bash", input: {} }
+    const { turns } = handoffTurns([
+      said("user", text("we shipped")),
+      said("assistant", text("[react 🎉]")),
+      said("assistant", text("[react 👀]\n[quiet]")),
+      said("assistant", text("[react 👌]"), call),
+      said("assistant", text("[react 😂]\nfinally")),
+    ])
+    expect(turns.map((m) => m.blocks)).toEqual([[text("we shipped")], [call], [text("finally")]])
+  })
+
   it("routine runs, wake-ups and tool results are never taken as the owner's last request", () => {
     const user = (text: string) => ({ role: "user", blocks: [{ type: "text", text }] }) as unknown as Message
     const { turns, owner } = handoffTurns([

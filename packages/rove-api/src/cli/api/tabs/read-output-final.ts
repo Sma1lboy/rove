@@ -1,3 +1,4 @@
+import { withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { type ReadOutputEnvelope, clipStrings } from "./read-output-page.ts"
 
@@ -9,10 +10,11 @@ export interface FinalMessage {
   readonly text: string
 }
 
-function lastSaid(messages: readonly unknown[]): FinalMessage | null {
+function lastSaid(messages: readonly unknown[], bot: boolean): FinalMessage | null {
   for (const message of [...messages].reverse() as (Message & { readonly index: number })[]) {
     if (message.role !== "assistant") continue
-    const text = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n\n")
+    const raw = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n\n")
+    const text = bot ? withoutReactions(raw) : raw
     if (text.trim()) return { index: message.index, at: message.timestamp, text: clipStrings(text) as string }
   }
   return null
@@ -21,10 +23,11 @@ function lastSaid(messages: readonly unknown[]): FinalMessage | null {
 export async function readFinalMessage(
   newest: ReadOutputEnvelope,
   older: (cursor: string) => Promise<ReadOutputEnvelope>,
+  { bot = false }: { bot?: boolean } = {},
 ): Promise<FinalMessage | null> {
   let page = newest
   for (let n = 1; ; n++) {
-    const found = lastSaid(page.history?.messages ?? [])
+    const found = lastSaid(page.history?.messages ?? [], bot)
     if (found || !page.olderCursor || n >= MAX_PAGES) return found
     page = await older(page.olderCursor)
   }

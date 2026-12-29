@@ -9,6 +9,7 @@ import {
 import { handoffTurns, withoutHandoffs } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { botChats } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { type BotRecord, botHome, getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { listSessionFilesForWorktree } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
@@ -83,7 +84,8 @@ async function lastSaid(protocol: string, sessionId: string): Promise<string> {
   const messages = window?.messages ?? []
   const held = heldBack(messages, { more: messages.length >= SAID_BACK })
   const { turns } = handoffTurns(withoutHandoffs(messages.filter((m) => !held.has(m))))
-  const raw = textOf(turns.findLast((m) => textOf(m)) ?? { role: "user", blocks: [], timestamp: "", sessionId })
+  const raw =
+    turns.map((m) => (m.role === "assistant" ? withoutReactions(textOf(m)).trim() : textOf(m))).findLast(Boolean) ?? ""
   const said = markdownAsPlain(raw, SAID_CHARS * 16)
     .replace(/\s+/g, " ")
     .trim()

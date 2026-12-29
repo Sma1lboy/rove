@@ -118,11 +118,12 @@ export const BOT_FILE_ASK = `min-h-16 w-full resize-y ${AREA_ROUND} ${FIELD_EDGE
 export const BOT_FILE_NAME = "font-mono text-meta text-foreground"
 export const BOT_FILE_BODY = "m-0 wrap-anywhere whitespace-pre-wrap text-meta text-muted-foreground"
 
+export const GROUP_REACTED = "[anchor-scope:--msg-reacts]"
 export const GROUP_REACTIONS =
-  "pointer-events-none absolute top-1 right-2 flex items-center gap-1 transition-opacity duration-120 motion-reduce:transition-none"
+  "msg-reacted pointer-events-none flex items-center gap-1 transition-opacity duration-120 motion-reduce:transition-none"
 export const GROUP_REACTION =
-  "flex h-6 items-center gap-1 rounded-full bg-background pr-1.5 pl-1 outline-hairline outline-border motion-safe:animate-bubble-in"
-export const GROUP_REACTION_EMOJI = "grid size-4 place-items-center font-emoji text-title leading-none select-none"
+  "flex h-5 items-center gap-1 rounded-full bg-background pr-1 pl-0.5 outline-hairline outline-border motion-safe:animate-bubble-in"
+export const GROUP_REACTION_EMOJI = "grid size-4 place-items-center font-emoji text-body leading-none select-none"
 export const botFace = (animated: boolean): string =>
   animated
     ? "relative inline-block motion-safe:animate-fade-in"

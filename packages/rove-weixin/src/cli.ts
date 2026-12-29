@@ -2,7 +2,9 @@ import { readFileSync, statSync } from "node:fs"
 import { basename, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { connectorHealthIn, connectorHealthText } from "@sma1lboy/rove-core/connectors/health.ts"
 import { readConnectorHealth } from "@sma1lboy/rove-core/connectors/read-health.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -229,13 +231,14 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
   const resolvedAttachments = attachments.map((path) => resolve(expandTilde(path)))
   for (const path of resolvedAttachments)
     if (!statSync(path, { throwIfNoEntry: false })?.isFile()) fail(`no such file: ${path}`)
-  const body = (
+  const written = (
     file === "-" || (file === undefined && words.length === 0 && resolvedAttachments.length === 0)
       ? await readStdin()
       : file !== undefined
         ? readFileSync(resolve(expandTilde(file)), "utf8")
         : words.join(" ")
   ).trim()
+  const body = botOfTask(process.env.ROVE_TASK_ID) ? withoutReactions(written).trim() : written
   if (!body && !subject && resolvedAttachments.length === 0) usageError("nothing to send")
   const text = subject ? (body ? `${subject}\n${body}` : subject) : body
   const unsent = (rest: string, paths: readonly string[]) =>

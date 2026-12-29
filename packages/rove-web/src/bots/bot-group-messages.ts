@@ -9,7 +9,7 @@ import {
   groupBusy,
   groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { type BotReaction, reactionComing, readReactions } from "@sma1lboy/rove-core/bots/react.ts"
+import { type BotReaction, reactionComing, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { requestRemembered } from "../lib/remembered.ts"
 import { currentComputer } from "../machines/computers.ts"

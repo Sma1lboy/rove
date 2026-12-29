@@ -1,3 +1,4 @@
+import { withoutReactions } from "../cards/react.ts"
 import { applyBoard, takeBoardBlock } from "./group-board.ts"
 import { type RunOptions, runMember } from "./group-member.ts"
 import { settleOffer } from "./group-offer.ts"
@@ -40,7 +41,8 @@ const PASSED = new RegExp(`^\\W*${GROUP_PASS}\\W*$`, "i")
 
 export function preview(soFar: string): string {
   const text = soFar.replace(/\n?```board[\s\S]*$/, "").trim()
-  return GROUP_PASS.startsWith(text.toUpperCase()) || PASSED.test(text) ? "" : text
+  const said = withoutReactions(text).trim()
+  return GROUP_PASS.startsWith(said.toUpperCase()) || PASSED.test(said) ? "" : text
 }
 
 const AUTH =
@@ -299,8 +301,15 @@ async function runMemberReply(
     if (now) putReply(ctx, cutReplyRow(now), id)
     return
   }
-  if (raw && !direct && PASSED.test(raw)) {
-    putReply(ctx, { member, state: "silent", why: "covered", ...(fit !== undefined && { fit }) }, id)
+  const said = raw && !direct ? withoutReactions(raw) : ""
+  if (raw && !direct && PASSED.test(said)) {
+    const react = raw.slice(0, raw.length - said.length).trim()
+    const rest = { why: "covered" as const, ...(fit !== undefined && { fit }) }
+    putReply(
+      ctx,
+      react ? { member, state: "done", text: react, at: Date.now(), ...rest } : { member, state: "silent", ...rest },
+      id,
+    )
     return
   }
   const { text, edits } = raw ? takeBoardBlock(raw) : { text: "", edits: [] }
@@ -317,7 +326,7 @@ async function runMemberReply(
   if (!text && !board.length && !items.length) putReply(ctx, { member, state: "failed" }, id)
   else {
     putReply(ctx, { member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }, id)
-    ctx.landed.push({ by: member.taskId, text })
+    ctx.landed.push({ by: member.taskId, text: withoutReactions(text) })
   }
 }
 

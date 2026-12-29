@@ -1,6 +1,8 @@
 import { closeSync, openSync, readSync } from "node:fs"
+import { withoutReactions } from "../cards/react.ts"
 import { readBotFile } from "./bot-files.ts"
 import { BOARD_HOWTO, BOARD_OFFER, boardContext } from "./group-board.ts"
+import { onlyReacts } from "./group-public.ts"
 import {
   type BotGroup,
   GROUP_FILE_TEXT,
@@ -28,9 +30,12 @@ export function historyText(turns: readonly GroupTurn[], limit = HISTORY_LIMIT):
     .toReversed()
     .entries()) {
     const replies = responses(turn).map((r) => (age < RECENT ? r : { ...r, text: cut(r.text, OLD_REPLY) }))
+    const muted = !!turn.author && onlyReacts(turn.text, turn.files)
+    if (muted && !replies.length) continue
+    const posted = turn.author ? withoutReactions(turn.text) : turn.text
     const said = turn.author
-      ? { from: `@${turn.author.handle}`, text: age < RECENT ? turn.text : cut(turn.text, OLD_REPLY) }
-      : { owner: turn.text }
+      ? !muted && { from: `@${turn.author.handle}`, text: age < RECENT ? posted : cut(posted, OLD_REPLY) }
+      : { owner: posted }
     const line = JSON.stringify({ ...said, ...re(turn), replies })
     if (prior.length + line.length > limit) break
     prior = `${line}\n${prior}`
@@ -44,7 +49,10 @@ function re(turn: GroupTurn) {
 }
 
 function responses(turn: GroupTurn) {
-  return turn.replies.flatMap(({ member, text }) => (text ? [{ from: `@${member.handle}`, text }] : []))
+  return turn.replies.flatMap(({ member, text }) => {
+    const said = text && withoutReactions(text)
+    return said ? [{ from: `@${member.handle}`, text: said }] : []
+  })
 }
 
 const cut = (text: string, max = JUDGE_PART) => (text.length > max ? `${text.slice(0, max)}…` : text)
@@ -147,7 +155,7 @@ export function judgePrompt(
     "Earlier group messages, oldest first:",
     earlier || "(none)",
     current.author ? `@${current.author.handle}'s message:` : "The owner's message:",
-    cut(current.text),
+    cut(current.author ? withoutReactions(current.text) : current.text),
     ...(mine.length
       ? ["What you already said in this conversation:", ...mine.map((r) => `- ${cut(r.text, 300)}`)]
       : []),
