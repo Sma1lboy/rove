@@ -1,7 +1,7 @@
 import type { Automation, AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { lastReply, remember } from "../lib/remembered.ts"
+import { ahead, lastReply, remember } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, mergeRepos, type useCopy, usePageKeys } from "../mods/pages-kit.ts"
 import { dialog, page, toast } from "../ui.ts"
@@ -43,23 +43,23 @@ export function useRoutineActions(args: {
     toast(fill(template, { name, error: errorMessage(err) }), "error")
 
   const toggleEnabled = async (next?: boolean) => {
-    if (!selected || (next === undefined && busy)) return
+    if (!selected) return
+    const { id, name } = selected
     const nextEnabled = next ?? !selected.enabled
-    setBusy(selected.id)
-    if (reply)
-      remember(c, "routine.list", undefined, {
-        ...reply,
-        automations: reply.automations.map((a) => (a.id === selected.id ? { ...a, enabled: nextEnabled } : a)),
-      })
     try {
-      await c.request("routine.setEnabled", { id: selected.id, enabled: nextEnabled })
-      reload()
+      await ahead<RoutinesReply, unknown>(
+        c,
+        "routine.list",
+        undefined,
+        (now) => ({
+          ...now,
+          automations: now.automations.map((a) => (a.id === id ? { ...a, enabled: nextEnabled } : a)),
+        }),
+        () => c.request("routine.setEnabled", { id, enabled: nextEnabled }),
+      )
     } catch (err) {
-      if (reply) remember(c, "routine.list", undefined, reply)
-      fail(nextEnabled ? auto.enableFailed : auto.disableFailed, selected.name, err)
+      fail(nextEnabled ? auto.enableFailed : auto.disableFailed, name, err)
       throw err
-    } finally {
-      setBusy(null)
     }
   }
 

@@ -4,6 +4,7 @@ import { closeUrlTab, renameUrlTab } from "../browser/browser-tabs.ts"
 import { docAddress } from "../browser/browser-url.ts"
 import { moveDraft, savedFirst } from "../editor/text-doc.ts"
 import { t } from "../i18n/index.ts"
+import { ahead, lastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { editBrowserColumn } from "../panels/panel-state.ts"
 import { isNarrow } from "../shell/layout.ts"
@@ -12,7 +13,7 @@ import { TextDialog } from "../ui/controls/dialogs.tsx"
 import { copy } from "../ui/copy-text.ts"
 import { openDoc } from "./doc-links.tsx"
 import { shareDoc } from "./doc-share.tsx"
-import { type DocRow, docErrorText, docKey, explained } from "./doc-source.ts"
+import { type DocList, type DocRow, docErrorText, docKey, explained } from "./doc-source.ts"
 import { downloadDoc, exportDoc } from "./doc-transfer.tsx"
 import { docEditing } from "./doc-views.ts"
 import { moveNotes } from "./notes/doc-notes.ts"
@@ -70,13 +71,31 @@ export function removeDoc(model: AppModel, task: TaskRow, name: string, changed:
   const failed = (err: unknown) => toast(docErrorText(err), "error")
   const ask = <T,>(op: string, args: Record<string, unknown>) =>
     model.client.request<T>(op, { taskId: task.id, ...args })
-  void ask<{ trash: string }>("doc.remove", { name }).then(({ trash }) => {
-    editBrowserColumn(task.id, (col) => closeUrlTab(col, docAddress(name)))
+  const params = { taskId: task.id }
+  const original = lastReply<DocList>(model, "doc.list", params)?.docs.find((doc) => doc.name === name)
+  editBrowserColumn(task.id, (col) => closeUrlTab(col, docAddress(name)))
+  void ahead<DocList, { trash: string }>(
+    model,
+    "doc.list",
+    params,
+    (now) => ({ ...now, docs: now.docs.filter((doc) => doc.name !== name) }),
+    () => ask<{ trash: string }>("doc.remove", { name }),
+  ).then(({ trash }) => {
     changed()
     toast(t("docs.deleted", { name }), "info", {
       label: t("docs.undo"),
       of: trash,
-      run: () => void ask("doc.restore", { trash }).then(changed, failed),
+      run: () =>
+        void ahead<DocList, unknown>(
+          model,
+          "doc.list",
+          params,
+          (now) =>
+            original && !now.docs.some((doc) => doc.name === original.name)
+              ? { ...now, docs: [...now.docs, original] }
+              : now,
+          () => ask("doc.restore", { trash }),
+        ).then(changed, failed),
     })
   }, failed)
 }

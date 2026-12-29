@@ -143,11 +143,18 @@ export function usePreviewControls(args: {
     window.requestAnimationFrame(() => composer.open(draft))
   }
 
-  const dropNotes = async (notes: readonly Note[]) => {
+  const dropNotes = async (drop: readonly Note[]) => {
+    const before = data.notes
+    const ids = new Set(drop.map((note) => note.id))
+    data.setNotes(before.filter((note) => !ids.has(note.id)))
     try {
-      for (const note of notes) await c.request("review.remove", { taskId: view.taskId, id: note.id })
+      // act-ok: 1 notes 先从列表里删掉，回话失败再写回
+      for (const note of drop) await c.request("review.remove", { taskId: view.taskId, id: note.id })
     } catch (e) {
+      data.setNotes(before)
+      refreshNotes()
       toast(bridgeError(e).message, "error")
+      return
     }
     refreshNotes()
   }

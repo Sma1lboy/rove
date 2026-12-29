@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -82,10 +82,13 @@ export function showLaunch(client: BridgeClient, id: string): void {
 }
 
 async function act(model: AppModel, op: "pendingStart.retry" | "pendingStart.cancel", id: string): Promise<void> {
+  const before = list.get()
+  if (op === "pendingStart.cancel") list.set({ ...before, starts: before.starts.filter((s) => s.id !== id) })
   try {
     await model.client.request(op, { id })
     if (op === "pendingStart.cancel" && launchFocus.get() === id) launchFocus.set(null)
   } catch (err) {
+    if (op === "pendingStart.cancel") list.set(before)
     toast(err instanceof Error ? err.message : String(err), "error")
   }
   await refreshLaunches(model.client)
@@ -141,6 +144,7 @@ export function LaunchRows({ launches, narrow }: { launches: readonly Launch[]; 
 
 export function LaunchView({ model, id }: { model: AppModel; id: string }) {
   const launch = useLaunches(model).find((s) => s.id === id)
+  const [retrying, setRetrying] = useState<string | null>(null)
   if (!launch) return null
   const reason = launch.error ? launchReason(launch.error) : undefined
   return (
@@ -168,10 +172,19 @@ export function LaunchView({ model, id }: { model: AppModel; id: string }) {
         </p>
         <p className="flex gap-2">
           {launch.error && (
-            <Button tone="primary" onClick={() => void act(model, "pendingStart.retry", id)}>
+            <Button
+              tone="primary"
+              busy={retrying === id}
+              onClick={() => {
+                setRetrying(id)
+                // act-ok: 3 重试的等待画在按钮的 busy 上，失败沿用 error toast
+                void act(model, "pendingStart.retry", id).finally(() => setRetrying((cur) => (cur === id ? null : cur)))
+              }}
+            >
               {t("launch.retry")}
             </Button>
           )}
+          {/* act-ok: 1 移除时先从启动列表里拿掉，回话失败再放回 */}
           <Button tone="dangerQuiet" onClick={() => void act(model, "pendingStart.cancel", id)}>
             {t("launch.remove")}
           </Button>

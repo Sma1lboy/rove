@@ -9,6 +9,10 @@ export function demoRoutineWrite(op: string, args: Obj, rows: Json[], now: numbe
     for (const row of rows) if (isObj(row) && row.id === args.id) Object.assign(row, args)
     return {}
   }
+  if (op === "routine.setEnabled") {
+    for (const row of rows) if (isObj(row) && row.id === args.id) row.enabled = args.enabled === true
+    return {}
+  }
   if (op !== "routine.create") return undefined
   const automation: Obj = {
     id: `r-new-${rows.length}`,

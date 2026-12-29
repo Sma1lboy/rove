@@ -83,6 +83,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
     rows.findIndex((routine) => routine.id === cursorId),
   )
   const selected = rows[at]
+  useEffect(() => {
+    if (cursorId === null && rows[0]) setCursorId(rows[0].id)
+  }, [cursorId, rows])
   const setCursor = (index: number) => setCursorId(rows[index]?.id ?? null)
   const needAttention = sections[0]?.rows.length ?? 0
 
