@@ -87,7 +87,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
     setError(null)
     return client
       .request<VoiceStatus>(op, args)
-      .then(accept, (err) => setError(errorText(err)))
+      .then(accept, (err) => {
+        setError(errorText(err))
+        throw err
+      })
       .finally(() => setBusy(false))
   }
 
@@ -107,7 +110,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   const pick = (next: Backend) => {
     if (next === "cloud" && !setup.cloud?.hasKey) return setFillingCloud(true)
     setFillingCloud(false)
-    void act("voice.configure", { backend: next })
+    return act("voice.configure", { backend: next })
   }
   const state =
     shown === "off"
@@ -164,7 +167,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               </Button>
             ) : (
               !setup.blocked && (
-                <Button disabled={busy} onClick={() => void act("voice.install", { model: local?.id })}>
+                <Button disabled={busy} onClick={() => void act("voice.install", { model: local?.id }).catch(() => {})}>
                   {t("voice.setup.install")}
                 </Button>
               )
@@ -178,7 +181,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               onCancel={() => setAsking(null)}
               onConfirm={() => {
                 setAsking(null)
-                void act("voice.uninstall")
+                void act("voice.uninstall").catch(() => {})
               }}
             />
           )}
@@ -190,9 +193,9 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
             className="flex flex-col gap-3 py-3"
             onSubmit={(e) => {
               e.preventDefault()
-              void act("voice.configure", { backend: "cloud", baseURL, model, apiKey }).then(() =>
-                setFillingCloud(false),
-              )
+              void act("voice.configure", { backend: "cloud", baseURL, model, apiKey })
+                .then(() => setFillingCloud(false))
+                .catch(() => {})
               setApiKey("")
             }}
           >
@@ -253,7 +256,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 setAsking(null)
                 setBaseURL("")
                 setModel("")
-                void act("voice.forgetCloud")
+                void act("voice.forgetCloud").catch(() => {})
               }}
             />
           )}

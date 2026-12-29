@@ -511,7 +511,11 @@
         "line": null
       },
       "backend": "off",
-      "cloud": null,
+      "cloud": {
+        "baseURL": "",
+        "model": "",
+        "hasKey": true
+      },
       "blocked": null
     }
   },

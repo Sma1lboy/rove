@@ -17,9 +17,10 @@ function PushToggle({ client, off }: { client: BridgeClient; off: boolean }) {
   }, [client])
   const flip = (next: boolean) => {
     setFailed(null)
-    ;(next ? enablePush(client) : disablePush(client)).then(pushNow.set, (err: unknown) =>
-      setFailed(err instanceof Error ? err.message : String(err)),
-    )
+    return (next ? enablePush(client) : disablePush(client)).then(pushNow.set, (err: unknown) => {
+      setFailed(err instanceof Error ? err.message : String(err))
+      throw err
+    })
   }
   const hint = failed
     ? t("prefs.pushFailed", { error: failed })

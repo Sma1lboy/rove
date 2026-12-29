@@ -57,6 +57,41 @@ type MutableRow = { keys: readonly string[]; prefixKeys?: readonly string[]; hin
 
 const DEFAULTS = snapshot()
 
+const sameKeys = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
+  (a ?? []).length === (b ?? []).length && (a ?? []).every((key, i) => key === b?.[i])
+
+export function withUserKeysChange(
+  now: UserKeys,
+  id: string,
+  change: { direct?: readonly string[] | "default"; prefix?: readonly string[] | "default" },
+): UserKeys {
+  if (id === "prefix.key") {
+    if (change.direct === undefined) return now
+    const keys = change.direct === "default" ? DEFAULT_USER_KEYS.prefix.firstStrokes : change.direct
+    return { ...now, prefix: { ...now.prefix, key: keys[0] ?? null, firstStrokes: keys } }
+  }
+  const def = DEFAULTS.get(id)
+  const existing = now.rows.find((row) => row.id === id)
+  const keys = change.direct === "default" ? def?.keys : (change.direct ?? existing?.keys ?? def?.keys)
+  const prefixKeys =
+    change.prefix === "default" ? def?.prefixKeys : (change.prefix ?? existing?.prefixKeys ?? def?.prefixKeys)
+  if (!keys) return now
+  const unchanged = !!def && sameKeys(keys, def.keys) && sameKeys(prefixKeys, def.prefixKeys)
+  const rest = now.rows.filter((row) => row.id !== id)
+  const rows = unchanged
+    ? rest
+    : [
+        ...rest,
+        {
+          id,
+          keys: [...keys],
+          ...(prefixKeys && prefixKeys.length > 0 ? { prefixKeys: [...prefixKeys] } : {}),
+          ...(existing?.hint ? { hint: existing.hint } : {}),
+        },
+      ]
+  return { ...now, rows }
+}
+
 export function setUserKeys(next: UserKeys): void {
   for (const row of RoveKeymap) {
     const def = DEFAULTS.get(row.id)

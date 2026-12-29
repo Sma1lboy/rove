@@ -344,6 +344,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   canEdit?: (item: T) => boolean
   onRemove?: (item: T) => void
   canRemove?: (item: T) => boolean
+  busy?: (item: T) => boolean
   nowLabel?: string
   onNow?: (item: T) => void
   canNow?: (item: T) => boolean
@@ -357,7 +358,13 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
     const nth = (count.get(item.text) ?? 0) + 1
     count.set(item.text, nth)
     const tag = typeof props.tag === "function" ? props.tag(item) : props.tag
-    return { item, tag: typeof tag === "string" ? ({ label: tag } as QueueTag) : tag, key: `${nth} ${item.text}` }
+    const busy = props.busy?.(item) === true
+    return {
+      item,
+      busy,
+      tag: typeof tag === "string" ? ({ label: tag } as QueueTag) : tag,
+      key: `${nth} ${item.text}`,
+    }
   })
   const now = useRef<readonly string[]>([])
   const shown = useRef<ReadonlySet<string> | null>(null)
@@ -370,7 +377,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   })
   return (
     <ul className="m-0 flex min-w-0 list-none flex-col p-0" data-tp-part="composer-queue" aria-label={props.name}>
-      {rows.map(({ item, tag, key }) => (
+      {rows.map(({ item, busy, tag, key }) => (
         <Arrive key={key} as="li" plain fresh={fresh.current.has(key)} leave={() => !now.current.includes(key)}>
           <div className={QUEUE_ROW}>
             <span
@@ -419,9 +426,12 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                       title={props.editLabel}
                       aria-label={props.editLabel}
                       aria-describedby={`${own}${item.id}`}
-                      onClick={() => onEdit(item)}
+                      aria-busy={busy || undefined}
+                      onClick={() => {
+                        if (!busy) onEdit(item)
+                      }}
                     >
-                      <Icon name="edit" size="md" />
+                      {busy ? <Dots /> : <Icon name="edit" size="md" />}
                     </button>
                   )}
                   <button
@@ -430,13 +440,15 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                     title={props.removeLabel}
                     aria-label={props.removeLabel}
                     aria-describedby={`${own}${item.id}`}
+                    aria-busy={busy || undefined}
                     onKeyDown={(event) => event.repeat && event.preventDefault()}
                     onClick={(event) => {
+                      if (busy) return
                       if (event.detail === 0) stepOff(event.currentTarget)
                       onRemove(item)
                     }}
                   >
-                    <Icon name="close" size="md" />
+                    {busy ? <Dots /> : <Icon name="close" size="md" />}
                   </button>
                 </>
               )}

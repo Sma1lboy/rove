@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test"
-import { afterTake } from "../src/voice/learn.ts"
+import type { BridgeClient } from "../src/bridge.ts"
+import { pressing } from "../src/lib/press/once.ts"
+import { toasts } from "../src/ui.ts"
+import { afterTake, learnFromSend } from "../src/voice/learn.ts"
 
 const take = (before: string, at: number, end: number, spoken: string) => {
   const glue = at > 0 && !/\s$/.test(before.slice(0, at)) ? " " : ""
@@ -22,6 +25,24 @@ test("typing between takes starts the record over: the old spans no longer point
   const second = take(typed, typed.length, typed.length, "Cavin")
   const after = afterTake(heard, typed, second.next, typed.length, typed.length, second.span)
   expect(after.spans.map(([s, e]) => after.base.slice(s, e))).toEqual(["Cavin"])
+})
+
+test("undo pressed twice asks the bridge once", async () => {
+  pressing.set({})
+  toasts.set([])
+  const calls: string[] = []
+  const client = {
+    request: (op: string) => {
+      calls.push(op)
+      if (op === "voice.learn") return Promise.resolve({ learned: [{ spoken: "Jithub", term: "GitHub" }] })
+      return new Promise(() => {})
+    },
+  } as unknown as BridgeClient
+  await learnFromSend(client, { base: "a", spans: [[0, 1]] }, "b")
+  const action = toasts.get()[0]?.action
+  action?.run()
+  action?.run()
+  expect(calls).toEqual(["voice.learn", "voice.unlearn"])
 })
 
 test("a take dictated over a selection drops the earlier take it replaced", () => {

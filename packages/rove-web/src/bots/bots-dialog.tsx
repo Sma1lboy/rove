@@ -104,6 +104,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   const setAsks = (asks: boolean) => form.patch({ asks })
   const { roles, unread } = useRoles(model)
   const [mine, setMine] = useState<BotRole | null>(typeof first === "object" ? first.role : null)
+  const [keeping, setKeeping] = useState(false)
   const given = drafted.purpose.trim()
   const [allRoles, setAllRoles] = useState(false)
   const roleLook = roleLooks(roles.length, worn)
@@ -292,19 +293,24 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   const keep = (
     <Button
       variant="link"
+      busy={keeping}
       className={mine ? "inline" : "flex-none self-end"}
       disabled={!mine && roles.some((role) => role.name.toLowerCase() === called.toLowerCase())}
-      onClick={() =>
-        void keepRole(model, mine ? { id: mine.id, name: mine.name, purpose } : { name, purpose }).then(
-          (role) => {
-            setMine(role)
-            const next = { ...drafted, purpose: role.purpose }
-            patchDraft(draftKey, next, { purpose: role.purpose })
-            setDrafted(next)
-          },
-          (err) => toast(err instanceof Error ? err.message : String(err)),
-        )
-      }
+      onClick={() => {
+        if (keeping) return
+        setKeeping(true)
+        void keepRole(model, mine ? { id: mine.id, name: mine.name, purpose } : { name, purpose })
+          .then(
+            (role) => {
+              setMine(role)
+              const next = { ...drafted, purpose: role.purpose }
+              patchDraft(draftKey, next, { purpose: role.purpose })
+              setDrafted(next)
+            },
+            (err) => toast(err instanceof Error ? err.message : String(err)),
+          )
+          .finally(() => setKeeping(false))
+      }}
     >
       {t(mine ? "bots.roleUpdate" : "bots.roleKeep", { name: mine?.name ?? "" })}
     </Button>

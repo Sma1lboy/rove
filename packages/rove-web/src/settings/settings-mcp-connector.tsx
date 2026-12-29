@@ -206,7 +206,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                       label={c("mcpMode")}
                       value={status.mode}
                       picks={modePicks}
-                      onPick={(value) => void configure({ mode: value as McpMode }).catch(() => {})}
+                      onPick={(value) => configure({ mode: value as McpMode })}
                     />
                   </div>
                   {status.endpointUrl && (
@@ -274,7 +274,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                   label={c("mcpMode")}
                   value={status.mode}
                   picks={modePicks}
-                  onPick={(value) => void configure({ mode: value as McpMode }).catch(() => {})}
+                  onPick={(value) => configure({ mode: value as McpMode })}
                 />
               </Fact>
               <Fact term={c("mcpStdio")}>

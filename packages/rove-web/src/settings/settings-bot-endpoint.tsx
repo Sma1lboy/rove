@@ -5,7 +5,7 @@ import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { remember, useRemembered } from "../lib/remembered.ts"
+import { ahead, useRemembered } from "../lib/remembered.ts"
 import { toast } from "../ui.ts"
 import { TextRow } from "../ui/controls/settings-rows.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
@@ -20,16 +20,38 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
   const { value, stale, failed, error, reload } = useRemembered<Endpoint>(client, "bots.endpoint", undefined)
   const [key, setKey] = useState("")
   const cancelKey = useRef(false)
+  const queue = useRef<Array<{ readonly id: string; readonly token: number }>>([])
+  const seq = useRef(0)
+  const chain = useRef<Promise<void>>(Promise.resolve())
   if (!value) return <SectionPending failed={failed} error={error} onRetry={reload} />
-  const save = (args: Record<string, string>) =>
-    void client.request<Endpoint>("bots.endpointSet", args).then(
-      (next) => {
-        remember(client, "bots.endpoint", undefined, next)
-        setKey("")
-        reload()
-      },
-      (e) => toast(errorText(e), "error"),
-    )
+  const save = (args: Record<string, string>) => {
+    const id = JSON.stringify(args)
+    if (queue.current.at(-1)?.id === id) return
+    const token = ++seq.current
+    queue.current.push({ id, token })
+    const change = (now: Endpoint): Endpoint => ({
+      ...now,
+      ...(typeof args.baseUrl === "string" ? { baseUrl: args.baseUrl } : {}),
+      ...(typeof args.model === "string" ? { model: args.model } : {}),
+    })
+    void ahead(client, "bots.endpoint", undefined, change, () => {
+      const run = chain.current.then(() => client.request<Endpoint>("bots.endpointSet", args))
+      chain.current = run.then(
+        () => undefined,
+        () => undefined,
+      )
+      return run
+    })
+      .then(
+        () => {
+          if (args.token !== undefined) setKey((now) => (now.trim() === args.token ? "" : now))
+        },
+        (err) => toast(errorText(err), "error"),
+      )
+      .finally(() => {
+        queue.current = queue.current.filter((one) => one.token !== token)
+      })
+  }
   const commitKey = () => {
     if (cancelKey.current) {
       cancelKey.current = false

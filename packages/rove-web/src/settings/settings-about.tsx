@@ -135,6 +135,7 @@ function SignInRows({ client }: { client: BridgeClient }) {
   const [status, setStatus] = useState<SignInStatus | undefined>(undefined)
   const [failed, setFailed] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const read = () => {
@@ -162,6 +163,16 @@ function SignInRows({ client }: { client: BridgeClient }) {
       await read()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      throw err
+    }
+  }
+  const savePassword = async () => {
+    if (saving) return
+    setSaving(true)
+    try {
+      await set("password", password).catch(() => {})
+    } finally {
+      setSaving(false)
     }
   }
   const shown = asking ? "password" : status.mode
@@ -176,8 +187,11 @@ function SignInRows({ client }: { client: BridgeClient }) {
           value={shown}
           picks={status.modes.map((value) => ({ value, label: t(`settings.about.signInMode.${value}`) }))}
           onPick={(mode) => {
-            if (mode === "password" && !status.hasPassword) setAsking(true)
-            else void set(mode)
+            if (mode === "password" && !status.hasPassword) {
+              setAsking(true)
+              return
+            }
+            return set(mode)
           }}
         />
         {shown === "password" && (
@@ -199,9 +213,12 @@ function SignInRows({ client }: { client: BridgeClient }) {
               placeholder={t("settings.about.passwordField")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !short && void set("password", password)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || short || saving) return
+                void savePassword()
+              }}
             />
-            <Button disabled={short} onClick={() => void set("password", password)}>
+            <Button busy={saving} disabled={short} onClick={() => void savePassword()}>
               {t("settings.about.passwordSave")}
             </Button>
           </Row>

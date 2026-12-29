@@ -140,6 +140,7 @@ export function EngineRename(props: {
   label?: string
   placeholder?: string
   mono?: boolean
+  busy?: boolean
   onSave: (name: string) => void
   onCancel: () => void
 }) {
@@ -149,6 +150,7 @@ export function EngineRename(props: {
       className={props.mono ? ENG_COMMAND_FORM : ENG_ACTIONS}
       onSubmit={(ev) => {
         ev.preventDefault()
+        if (props.busy) return
         props.onSave(name)
       }}
     >
@@ -170,7 +172,7 @@ export function EngineRename(props: {
           }
         }}
       />
-      <Button tone="primary" type="submit">
+      <Button tone="primary" type="submit" busy={props.busy}>
         {t("settings.engines.save")}
       </Button>
       <Button onClick={props.onCancel}>{t("settings.engines.cancel")}</Button>

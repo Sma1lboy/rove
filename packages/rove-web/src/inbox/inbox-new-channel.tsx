@@ -91,6 +91,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
         className={DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
+          if (busy) return
           if (name.trim() && !pick.reading) void create()
         }}
       >

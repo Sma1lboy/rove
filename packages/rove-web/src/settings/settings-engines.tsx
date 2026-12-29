@@ -14,7 +14,7 @@ import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
-import { requestRemembered, useRemembered } from "../lib/remembered.ts"
+import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
 import { installSkill } from "../mods/skill-status.ts"
@@ -107,6 +107,38 @@ export function EnginesSection({ model }: { model: AppModel }) {
     )
   }
   const drag = useEngineDrag(ids, () => setOpen(null), move)
+  const setDefault = (id: string, onDone?: () => void) =>
+    ahead(
+      client,
+      "engines.settings",
+      undefined,
+      (now: { engines: EngineSetting[]; defaultId?: string }) => ({
+        ...now,
+        defaultId: id,
+        engines: now.engines.map((e) => ({ ...e, isDefault: e.id === id })),
+      }),
+      () => run("engine.setDefault", { id }, onDone),
+    )
+  const setIcon = (id: string, image: string) =>
+    ahead(
+      client,
+      "engines.list",
+      { all: true },
+      (now: { engines: readonly (EngineSetting & { icon?: EngineIconData })[] }) => ({
+        ...now,
+        engines: now.engines.map((e) =>
+          e.id === id
+            ? {
+                ...e,
+                ...(image
+                  ? { icon: { viewBox: e.icon?.viewBox ?? "0 0 14 14", paths: [], image } }
+                  : { icon: undefined }),
+              }
+            : e,
+        ),
+      }),
+      () => run("engine.setIcon", { id, image }),
+    )
   if (!engines) return <SectionPending failed={failed} error={error} onRetry={load} />
   const moves = (id: string): MenuItem[] => {
     const at = ids.indexOf(id)
@@ -120,7 +152,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
     <>
       <Stale stale={stale} className={SETTINGS_BODY}>
         {narrow ? (
-          <EnginesPhone engines={engines} icons={icons} run={run} />
+          <EnginesPhone engines={engines} icons={icons} run={run} setDefault={setDefault} />
         ) : (
           <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
             <DndContext {...drag.context}>
@@ -143,6 +175,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
                         open={open === e.id}
                         onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
                         run={run}
+                        setDefault={setDefault}
+                        setIcon={setIcon}
                       />
                     </div>
                   )
@@ -175,6 +209,8 @@ function EngineItem(props: {
   open: boolean
   onToggleOpen: () => void
   run: Run
+  setDefault: (id: string, onDone?: () => void) => Promise<unknown>
+  setIcon: (id: string, image: string) => Promise<unknown>
 }) {
   const { engine: e, run } = props
   const grip = useDraggable({ id: e.id })
@@ -212,7 +248,7 @@ function EngineItem(props: {
               type="button"
               className={ENG_MAKE_DEFAULT}
               aria-label={t("settings.engines.default", { name: e.name })}
-              onClick={() => void run("engine.setDefault", { id: e.id }).catch(() => {})}
+              onClick={() => void props.setDefault(e.id).catch(() => {})}
             >
               {ts("engines.makeDefault")}
             </button>
@@ -237,18 +273,33 @@ function EngineItem(props: {
       </div>
       <div className={engCollapseClass(props.open)} inert={!props.open} data-engine-detail="">
         <div className={ENG_COLLAPSE_INNER}>
-          <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} />
+          <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} setIcon={props.setIcon} />
         </div>
       </div>
     </>
   )
 }
 
-function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIconData | undefined; run: Run }) {
+function EngineDetail(props: {
+  id: string
+  engine: EngineSetting
+  icon: EngineIconData | undefined
+  run: Run
+  setIcon: (id: string, image: string) => Promise<unknown>
+}) {
   const { engine: e, run } = props
   const [renaming, setRenaming] = useState(false)
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const press = (op: string, args: Record<string, unknown>, onDone?: () => void) => {
+    const key = `${e.id}:${op}`
+    if (busy === key) return
+    setBusy(key)
+    void run(op, args, onDone)
+      .catch(() => {})
+      .finally(() => setBusy((now) => (now === key ? null : now)))
+  }
   const profiles = e.profiles ?? []
   return (
     <div id={props.id} className={ENG_DETAIL_AREA}>
@@ -258,13 +309,12 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
           editing ? (
             <EngineRename
               mono
+              busy={busy === `${e.id}:engine.setCommand`}
               name={e.command ?? ""}
               label={ts("engines.launchCommandTitle", { name: e.name })}
               placeholder={ts("engines.commandPlaceholder")}
               onCancel={() => setEditing(false)}
-              onSave={(command) =>
-                void run("engine.setCommand", { id: e.id, command }, () => setEditing(false)).catch(() => {})
-              }
+              onSave={(command) => press("engine.setCommand", { id: e.id, command }, () => setEditing(false))}
             />
           ) : (
             <>
@@ -279,7 +329,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
         <dt className={FACT_TERM}>{ts("engines.detail.icon")}</dt>
         <dd className={factClass(false)}>
           <div className={ENG_ACTIONS}>
-            <IconPicker id={e.id} icon={props.icon} run={run} />
+            <IconPicker id={e.id} icon={props.icon} setIcon={props.setIcon} />
           </div>
         </dd>
         {e.profilable ? (
@@ -292,9 +342,10 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
                   <span className={ENG_FACT_PATH}>{profile.name}</span>
                   <Button
                     variant="icon"
+                    busy={busy === `${e.id}:engine.profile.remove`}
                     title={t("settings.engines.profileRemove", { name: profile.name })}
                     aria-label={t("settings.engines.profileRemove", { name: profile.name })}
-                    onClick={() => void run("engine.profile.remove", { name: profile.name }).catch(() => {})}
+                    onClick={() => press("engine.profile.remove", { name: profile.name })}
                   >
                     <Icon name="delete" />
                   </Button>
@@ -303,13 +354,12 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
               {adding ? (
                 <EngineRename
                   mono
+                  busy={busy === `${e.id}:engine.profile.save`}
                   name=""
                   label={t("settings.engines.profileName")}
                   placeholder={t("settings.engines.profileNamePlaceholder")}
                   onCancel={() => setAdding(false)}
-                  onSave={(name) =>
-                    void run("engine.profile.save", { id: e.id, name }, () => setAdding(false)).catch(() => {})
-                  }
+                  onSave={(name) => press("engine.profile.save", { id: e.id, name }, () => setAdding(false))}
                 />
               ) : (
                 <Button variant="link" onClick={() => setAdding(true)}>
@@ -323,8 +373,9 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
       {renaming ? (
         <EngineRename
           name={e.name}
+          busy={busy === `${e.id}:engine.rename`}
           onCancel={() => setRenaming(false)}
-          onSave={(name) => void run("engine.rename", { id: e.id, name }, () => setRenaming(false)).catch(() => {})}
+          onSave={(name) => press("engine.rename", { id: e.id, name }, () => setRenaming(false))}
         />
       ) : e.custom || e.customized ? (
         <div className={ENG_ACTIONS}>
@@ -332,7 +383,8 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
           <Button
             variant={e.custom ? "linkDanger" : "link"}
             className={ENG_ACTION_END}
-            onClick={() => void run("engine.reset", { id: e.id }).catch(() => {})}
+            busy={busy === `${e.id}:engine.reset`}
+            onClick={() => press("engine.reset", { id: e.id })}
           >
             {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
           </Button>
@@ -342,10 +394,14 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
   )
 }
 
-function IconPicker(props: { id: string; icon: EngineIconData | undefined; run: Run }) {
+function IconPicker(props: {
+  id: string
+  icon: EngineIconData | undefined
+  setIcon: (id: string, image: string) => Promise<unknown>
+}) {
   const input = useRef<HTMLInputElement>(null)
   const save = (image: string) => {
-    void props.run("engine.setIcon", { id: props.id, image }).catch(() => {})
+    void props.setIcon(props.id, image).catch(() => {})
   }
   const pick = (file: File | undefined) =>
     file &&
@@ -411,11 +467,19 @@ function NotInstalled(props: {
 }
 
 function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run: Run }) {
+  const [busy, setBusy] = useState<string | null>(null)
   const hooked = engines.filter((e) => e.hooks !== "unsupported")
   const hookable = hooked.filter((e) => e.binaryFound !== false)
   const current = hookable.filter((e) => e.hooks === "installed").length
   const needInstall = hookable.length - current
   const onDisk = hooked.filter((e) => e.hooks !== "not-installed").length
+  const press = (op: string) => {
+    if (busy) return
+    setBusy(op)
+    void run(op)
+      .catch(() => {})
+      .finally(() => setBusy((now) => (now === op ? null : now)))
+  }
   if (hooked.length === 0) return null
   return (
     <Group
@@ -426,14 +490,18 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
       <Row label={ts("engines.integrations.summary", { installed: current, total: hookable.length })}>
         <div className={SETTINGS_ACTIONS}>
           {needInstall > 0 ? (
-            <Button tone="primary" onClick={() => void run("engines.hooks.install").catch(() => {})}>
+            <Button
+              tone="primary"
+              busy={busy === "engines.hooks.install"}
+              onClick={() => press("engines.hooks.install")}
+            >
               {ts("engines.integrations.install", { count: needInstall })}
             </Button>
           ) : (
             <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
           )}
           {onDisk > 0 ? (
-            <Button onClick={() => void run("engines.hooks.uninstall").catch(() => {})}>
+            <Button busy={busy === "engines.hooks.uninstall"} onClick={() => press("engines.hooks.uninstall")}>
               {ts("engines.integrations.remove", { count: onDisk })}
             </Button>
           ) : null}
@@ -444,10 +512,18 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
 }
 
 function SkillSection(props: { engines: readonly EngineSetting[]; client: BridgeClient; reload: () => unknown }) {
+  const [busy, setBusy] = useState(false)
   const skillable = props.engines.filter((e) => e.skill !== "unsupported")
   const current = skillable.filter((e) => e.skill === "installed").length
   const needInstall = skillable.length - current
-  const install = () => void installSkill(props.client).then(props.reload)
+  const install = () => {
+    if (busy) return
+    setBusy(true)
+    void installSkill(props.client)
+      .then(props.reload)
+      .catch(() => {})
+      .finally(() => setBusy(false))
+  }
   return (
     <Group settingId="engines.skill" title={ts("engines.skill.title")} hint={ts("engines.skill.hint")}>
       <Row
@@ -458,7 +534,7 @@ function SkillSection(props: { engines: readonly EngineSetting[]; client: Bridge
         }
       >
         {needInstall > 0 ? (
-          <Button tone="primary" onClick={install}>
+          <Button tone="primary" busy={busy} onClick={install}>
             {ts("engines.skill.install", { count: needInstall })}
           </Button>
         ) : skillable.length > 0 ? (

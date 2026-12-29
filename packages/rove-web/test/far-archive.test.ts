@@ -45,7 +45,7 @@ function fixture(rows: (Partial<TaskRow> & { on?: string })[], farArchives: FarA
   const request = (op: string, args: Record<string, unknown>) => {
     sent.push({ op, args })
     if (op === "machines.list") return Promise.resolve({ machines: [] })
-    return op.endsWith("Far") || op === "task.archiveFarEnd" || op === "task.keep"
+    return op.endsWith("Far") || op === "task.archiveFarEnd"
       ? new Promise(() => {})
       : Promise.resolve({ tasks: [], changed: [args.taskId] })
   }

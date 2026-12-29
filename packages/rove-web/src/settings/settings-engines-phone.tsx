@@ -25,6 +25,7 @@ export function EnginesPhone(props: {
   engines: readonly EngineSetting[]
   icons: ReadonlyMap<string, EngineIconData>
   run: Run
+  setDefault: (id: string, onDone?: () => void) => Promise<unknown>
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const opened = props.engines.find((e) => e.id === open)
@@ -35,7 +36,9 @@ export function EnginesPhone(props: {
           <EngineRow key={e.id} engine={e} icon={props.icons.get(e.id)} run={props.run} onOpen={() => setOpen(e.id)} />
         ))}
       </PhoneGroup>
-      {opened && <EngineSheet engine={opened} run={props.run} onClose={() => setOpen(null)} />}
+      {opened && (
+        <EngineSheet engine={opened} run={props.run} setDefault={props.setDefault} onClose={() => setOpen(null)} />
+      )}
     </>
   )
 }
@@ -74,9 +77,15 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
   )
 }
 
-function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => void }) {
+function EngineSheet(props: {
+  engine: EngineSetting
+  run: Run
+  setDefault: (id: string, onDone?: () => void) => Promise<unknown>
+  onClose: () => void
+}) {
   const { engine: e, run } = props
   const [renaming, setRenaming] = useState(false)
+  const [renamingBusy, setRenamingBusy] = useState(false)
   const canDefault = !e.isDefault && e.canBeDefault && e.binaryFound !== false
   return (
     <Sheet label={e.name} title={e.name} onClose={props.onClose}>
@@ -89,10 +98,15 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
             <div className={ENG_SHEET_FACTS}>
               <EngineRename
                 name={e.name}
+                busy={renamingBusy}
                 onCancel={() => setRenaming(false)}
-                onSave={(name) =>
-                  void run("engine.rename", { id: e.id, name }, () => setRenaming(false)).catch(() => {})
-                }
+                onSave={(name) => {
+                  if (renamingBusy) return
+                  setRenamingBusy(true)
+                  void run("engine.rename", { id: e.id, name }, () => setRenaming(false))
+                    .catch(() => {})
+                    .finally(() => setRenamingBusy(false))
+                }}
               />
             </div>
           ) : (
@@ -101,7 +115,7 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
               {canDefault && (
                 <SheetRow
                   onClick={() => {
-                    void run("engine.setDefault", { id: e.id }).catch(() => {})
+                    void props.setDefault(e.id).catch(() => {})
                     close()
                   }}
                 >

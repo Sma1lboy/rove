@@ -1,5 +1,6 @@
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { once } from "../lib/press/once.ts"
 import { toast } from "../ui.ts"
 
 export interface Heard {
@@ -45,12 +46,19 @@ export async function learnFromSend(client: BridgeClient, heard: Heard, sent: st
   }
   if (learned.length === 0) return
   const pairs = learned.map((l) => t("voice.learnedPair", { spoken: l.spoken, term: l.term })).join(", ")
+  const id = learned.map((l) => `${l.spoken}>${l.term}`).join(",")
   toast(t("voice.learned", { pairs }), "info", {
     label: t("voice.undo"),
     run: () =>
-      void client.request("voice.unlearn", { learned }).then(
-        () => toast(t("voice.unlearned")),
-        () => toast(t("voice.unlearnFailed"), "error"),
+      void once(
+        `unlearn:${id}`,
+        "",
+        () =>
+          client.request("voice.unlearn", { learned }).then(
+            () => toast(t("voice.unlearned")),
+            () => toast(t("voice.unlearnFailed"), "error"),
+          ),
+        { silent: true },
       ),
   })
 }
