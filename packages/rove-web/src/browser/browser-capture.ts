@@ -62,10 +62,81 @@ export function otherPicture(a: Uint8ClampedArray, b: Uint8ClampedArray): boolea
   return off / a.length > OTHER_PICTURE
 }
 
+export interface Cut {
+  readonly top: number
+  readonly bottom: number
+  readonly from: number
+  readonly to: number
+}
+
+export const cutOf = (box: Box, cut: Cut): Box => ({
+  left: box.left + box.width * cut.from,
+  top: box.top + box.height * cut.top,
+  width: box.width * (cut.to - cut.from),
+  height: box.height * (cut.bottom - cut.top),
+})
+
+export async function pngOf(canvas: HTMLCanvasElement, name: string): Promise<File> {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"))
+  if (!blob) throw new Error("empty capture")
+  return new File([blob], name, { type: "image/png" })
+}
+
+type Seen = Uint8ClampedArray | undefined
+
 export interface Capture {
-  readonly shot: (box: Box, name: string) => Promise<File>
-  readonly settled: (box: Box) => Promise<boolean>
+  readonly grab: (box: Box, cut?: Cut) => HTMLCanvasElement | Promise<HTMLCanvasElement>
+  readonly look: (box: Box) => Promise<void>
+  readonly settled: (box: Box, moves: boolean) => Promise<boolean>
   readonly stop: () => void
+}
+
+function thumber() {
+  const small = document.createElement("canvas")
+  small.width = THUMB
+  small.height = THUMB
+  return (from: CanvasImageSource, { x, y, width, height }: Crop): Seen => {
+    const ctx = small.getContext("2d", { willReadFrequently: true })
+    ctx?.drawImage(from, x, y, width, height, 0, 0, THUMB, THUMB)
+    return ctx?.getImageData(0, 0, THUMB, THUMB).data
+  }
+}
+
+export function watch(see: (box: Box) => Seen | Promise<Seen>, hold: (first: boolean) => number) {
+  let last: Seen
+  let taken = false
+  const moved = async (box: Box) => {
+    for (const end = performance.now() + LATE_PICTURE_MS; performance.now() < end; ) {
+      const now = await see(box)
+      if (!last || !now || otherPicture(last, now)) return true
+      await new Promise((next) => setTimeout(next, LOOK_MS))
+    }
+    return false
+  }
+  return {
+    look: async (box: Box) => {
+      last = await see(box)
+    },
+    took: (seen: Seen) => {
+      last = seen ?? last
+      taken = true
+    },
+    settled: async (box: Box, moves: boolean) => {
+      if (moves && !(await moved(box))) return false
+      const need = hold(!taken)
+      if (need <= 0) return true
+      let held = await see(box)
+      let since = performance.now()
+      for (const end = since + MOVING_PICTURE_MS; performance.now() < end && performance.now() - since < need; ) {
+        await new Promise((next) => setTimeout(next, LOOK_MS))
+        const now = await see(box)
+        if (!held || !now || !otherPicture(held, now)) continue
+        held = now
+        since = performance.now()
+      }
+      return true
+    },
+  }
 }
 
 export async function openCapture(): Promise<Capture> {
@@ -95,57 +166,62 @@ export async function openCapture(): Promise<Capture> {
       frame,
     )
   }
-  const small = document.createElement("canvas")
-  small.width = THUMB
-  small.height = THUMB
-  const thumb = ({ x, y, width, height }: Crop) => {
-    const ctx = small.getContext("2d", { willReadFrequently: true })
-    ctx?.drawImage(video, x, y, width, height, 0, 0, THUMB, THUMB)
-    return ctx?.getImageData(0, 0, THUMB, THUMB).data
+  const thumb = thumber()
+  const eye = watch(
+    (box) => thumb(video, cropOf(box)),
+    (first) => (first ? NEW_PICTURE_MS : SAME_PICTURE_MS),
+  )
+  const grab = (box: Box, cut?: Cut) => {
+    const crop = cropOf(cut ? cutOf(box, cut) : box)
+    const canvas = document.createElement("canvas")
+    canvas.width = crop.width
+    canvas.height = crop.height
+    canvas
+      .getContext("2d", { willReadFrequently: true })
+      ?.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
+    eye.took(thumb(video, cropOf(box)))
+    return canvas
   }
-  let last: Uint8ClampedArray | undefined
-  const moved = async (box: Box) => {
-    for (const end = performance.now() + LATE_PICTURE_MS; performance.now() < end; ) {
-      const now = thumb(cropOf(box))
-      if (!last || !now || otherPicture(last, now)) return true
-      await new Promise((next) => setTimeout(next, LOOK_MS))
-    }
-    return false
-  }
-  return {
-    stop,
-    settled: async (box) => {
-      if (!(await moved(box))) return false
-      await new Promise<void>((done) => {
-        let over = false
-        const end = () => {
-          over = true
-          clearTimeout(most)
-          clearTimeout(quiet)
-          done()
-        }
-        const most = setTimeout(end, MOVING_PICTURE_MS)
-        let quiet = setTimeout(end, NEW_PICTURE_MS)
-        const next = () => {
-          if (over) return
-          clearTimeout(quiet)
-          quiet = setTimeout(end, SAME_PICTURE_MS)
-          video.requestVideoFrameCallback?.(next)
-        }
-        video.requestVideoFrameCallback?.(next)
-      })
-      return true
+  return { stop, look: eye.look, settled: eye.settled, grab }
+}
+
+export function snapCapture(snap: (part: Crop) => Promise<HTMLCanvasElement>): Capture {
+  const thumb = thumber()
+  let fresh: { readonly all: HTMLCanvasElement; readonly seen: Seen } | undefined
+  const eye = watch(
+    async (box) => {
+      const all = await snap({ x: 0, y: 0, width: Math.round(box.width), height: Math.round(box.height) })
+      fresh = { all, seen: thumb(all, { x: 0, y: 0, width: all.width, height: all.height }) }
+      return fresh.seen
     },
-    shot: async (box, name) => {
-      const crop = cropOf(box)
+    () => 0,
+  )
+  return {
+    stop: () => {},
+    look: async (box) => {
+      await eye.look(box)
+      fresh = undefined
+    },
+    settled: eye.settled,
+    grab: async (box, cut = { top: 0, bottom: 1, from: 0, to: 1 }) => {
+      const seen = fresh
+      fresh = undefined
+      eye.took(seen?.seen)
+      const part = (wide: number, tall: number): Crop => ({
+        x: Math.round(wide * cut.from),
+        y: Math.round(tall * cut.top),
+        width: Math.round(wide * (cut.to - cut.from)),
+        height: Math.round(tall * (cut.bottom - cut.top)),
+      })
+      if (!seen) return snap(part(box.width, box.height))
+      const { x, y, width, height } = part(seen.all.width, seen.all.height)
       const canvas = document.createElement("canvas")
-      canvas.width = crop.width
-      canvas.height = crop.height
-      canvas.getContext("2d")?.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
-      last = thumb(crop)
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"))
-      if (!blob) throw new Error("empty capture")
-      return new File([blob], name, { type: "image/png" })
+      canvas.width = width
+      canvas.height = height
+      canvas
+        .getContext("2d", { willReadFrequently: true })
+        ?.drawImage(seen.all, x, y, width, height, 0, 0, width, height)
+      return canvas
     },
   }
 }
@@ -153,7 +229,7 @@ export async function openCapture(): Promise<Capture> {
 export async function captureBox(box: Box, name: string): Promise<File> {
   const capture = await openCapture()
   try {
-    return await capture.shot(box, name)
+    return await pngOf(await capture.grab(box), name)
   } finally {
     capture.stop()
   }

@@ -40,13 +40,13 @@ export const BROWSER_URL = `mx-0.5 min-w-0 narrow:min-h-11 narrow:px-3 narrow:te
 export const BROWSER_MACHINE =
   "ml-1 min-w-3 max-w-[16ch] narrow:max-w-[10ch] shrink truncate font-sans text-meta text-muted-foreground"
 export const BROWSER_FRAME =
-  "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
+  "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none in-data-shooting:pointer-events-none in-data-shooting:rounded-none"
 export const ARTIFACT_FRAME =
   "min-h-0 min-w-0 w-full flex-1 border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const ARTIFACT_NOTE =
   "m-0 line-clamp-3 flex-none px-3 py-1 font-sans text-meta [overflow-wrap:anywhere] text-subtle-foreground"
 export const BROWSER_STAGE =
-  "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [color-scheme:inherit]"
+  "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [color-scheme:inherit] data-shooting:rounded-none"
 export const BROWSER_PROGRESS_TRACK =
   "pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none"
 export const BROWSER_PROGRESS_BAR =

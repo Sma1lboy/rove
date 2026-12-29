@@ -12,6 +12,7 @@ export interface Spot {
   y: number
   el: Element | null
   boxes: readonly Element[]
+  shot?: "reach" | "out"
   onView?: Point
   onPage?: Point
 }

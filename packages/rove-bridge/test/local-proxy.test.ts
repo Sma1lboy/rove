@@ -169,6 +169,14 @@ describe("local proxy HTML shim", () => {
     expect(out.indexOf("__rovePortProxy")).toBeGreaterThan(out.indexOf("<head>"))
     expect(out.indexOf("__rovePortProxy")).toBeLessThan(out.indexOf("/app.js"))
   })
+
+  test("a page with no <html> or <head> keeps its doctype first, so it is not drawn in quirks mode", () => {
+    const shim = buildLocalProxyShim({ grant: "grant_1234567890abcdef", port: 3430, relayed: true })
+    const out = injectHtmlShim("<!-- built -->\n<!DOCTYPE html><meta charset='utf-8'><p>hi</p>", shim)
+    expect(out.startsWith("<!-- built -->\n<!DOCTYPE html><script>")).toBe(true)
+    expect(out.endsWith("</script><meta charset='utf-8'><p>hi</p>")).toBe(true)
+    expect(injectHtmlShim("<p>hi</p>", shim).startsWith("<script>")).toBe(true)
+  })
 })
 
 describe("bridge local port proxy", () => {

@@ -27,13 +27,21 @@ export type MarkAsk =
   | { readonly start: MarkLook; readonly tool: MarkTool; readonly marks: readonly Mark[]; readonly on: string }
   | { readonly tool: MarkTool }
   | { readonly undo: true }
-  | { readonly shoot: "now" | "next" | "back" }
+  | { readonly shoot: "now" | "next" | "apart" | "back" }
   | { readonly stop: true }
 
 export interface MarkShot {
   readonly seen: boolean
   readonly left: number
   readonly missed: number
+  readonly top: number
+  readonly bottom: number
+  readonly from: number
+  readonly to: number
+  readonly lap: number
+  readonly head: boolean
+  readonly foot: boolean
+  readonly same: boolean
 }
 
 export type MarkSaid = { readonly marks: readonly Mark[]; readonly on: string } | { readonly shot: MarkShot }
@@ -143,13 +151,15 @@ export function markInPage(
       const at: Point = spot.el ? [left + spot.dx, top + spot.dy] : [spot.x - win.scrollX, spot.y - win.scrollY]
       const from = spot.node.getBoundingClientRect()
       const body = spot.shape.getBoundingClientRect()
-      const cx = at[0] + body.left + body.width / 2 - from.left
-      const cy = at[1] + body.top + body.height / 2 - from.top
+      const typed = spot.shape === spot.node || spot.shape.localName === "text"
+      const cx = typed ? at[0] : at[0] + body.left + body.width / 2 - from.left
+      const cy = typed ? at[1] : at[1] + body.top + body.height / 2 - from.top
+      const [rx, ry] = spot.shot === "reach" ? [body.width / 2, body.height / 2] : [0, 0]
       const cut = spot.boxes.some((box) => {
         const b = box.getBoundingClientRect()
-        return cx < b.left || cx > b.right || cy < b.top || cy > b.bottom
+        return cx + rx < b.left || cx - rx > b.right || cy + ry < b.top || cy - ry > b.bottom
       })
-      return { spot, at, hidden: cut || (r !== undefined && r.width + r.height === 0) }
+      return { spot, at, hidden: cut || spot.shot === "out" || (r !== undefined && r.width + r.height === 0) }
     })
     for (const { spot, at, hidden } of found) {
       const onPage: Point = [at[0] - o.left, at[1] - o.top]

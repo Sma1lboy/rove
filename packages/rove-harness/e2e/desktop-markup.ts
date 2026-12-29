@@ -7,7 +7,7 @@ import { type Browser, type Page, chromium } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale, within } from "./away/cleanup.ts"
 import { browserColumn } from "./browser-place/site.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
-import { marksIn } from "./markup/picture.ts"
+import { marksIn, seamOf } from "./markup/picture.ts"
 import { button, openShadows, tools } from "./markup/tools.ts"
 import { expect } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
@@ -53,7 +53,8 @@ try {
   const port = await freePort()
   const data = join(root, "electron")
   await mkdir(data)
-  const flags = process.platform === "linux" ? ["--no-sandbox"] : []
+  const scale = process.env.ROVE_MARKUP_SCALE ? [`--force-device-scale-factor=${process.env.ROVE_MARKUP_SCALE}`] : []
+  const flags = [...(process.platform === "linux" ? ["--no-sandbox"] : []), ...scale]
   const child = spawn(electron, [...flags, `--remote-debugging-port=${port}`, join(root, "host.cjs")], {
     env: { ...process.env, MARKUP_URL: bridge.url, MARKUP_DATA: data, MARKUP_PRELOAD: join(root, "preload.cjs") },
     stdio: ["pipe", "pipe", "inherit"],
@@ -127,19 +128,51 @@ try {
     probe.remove()
     return color
   })
-  await button(rove, "Add to chat").click()
   const dir = join(home.home, ".rove", "attachments")
-  await rove.locator('button[aria-label="Mark up this page"][aria-pressed="false"]').first().waitFor({ state: "attached", timeout: 30_000 })
-  const names = (await readdir(dir)).filter((name) => name.endsWith(".png"))
-  names.sort((a, b) => a.length - b.length || a.localeCompare(b))
-  const pictures = await Promise.all(names.map((name) => readFile(join(dir, name))))
-  if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `desktop-sent-${i + 1}.png`), png)
-  const seen = await Promise.all(pictures.map((png) => marksIn(rove, png, color)))
-  console.log(JSON.stringify(seen))
-  expect(pictures.length, "one picture for each place with marks").toBe(2)
+  const kept = new Set<string>()
+  let sent: Buffer[] = []
+  const send = async (label: string) => {
+    await button(rove, "Add to chat").click()
+    await rove.locator('button[aria-label="Mark up this page"][aria-pressed="false"]').first().waitFor({ state: "attached", timeout: 30_000 })
+    const nth = (name: string) => Number(/-(\d{1,2})\.png$/.exec(name)?.[1] ?? 1)
+    const names = (await readdir(dir)).filter((name) => name.endsWith(".png") && !kept.has(name)).sort((a, b) => nth(a) - nth(b))
+    for (const name of names) kept.add(name)
+    const pictures = await Promise.all(names.map((name) => readFile(join(dir, name))))
+    sent = pictures
+    if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `desktop-${label}-${i + 1}.png`), png)
+    const seen = await Promise.all(pictures.map((png) => marksIn(rove, png, color)))
+    console.log(JSON.stringify(seen))
+    return seen
+  }
+  const seen = await send("sent")
+  const dense = (seen[0]?.width ?? 0) / (await page.evaluate(() => document.documentElement.clientWidth))
+  expect(seen.length, "one picture for each place with marks").toBe(2)
   expect(seen.every((one) => one.marked > 80), "each has its mark").toBe(true)
+  expect(seen.every((one) => one.height < (all.height * dense) / 2), "and only the rows around it").toBe(true)
   expect(await m.top(), "the page is back where it was").toBe(place)
   expect(await page.evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)).toBe(0)
+
+  expect(await m.begin(), "the page takes marks again").toBe(true)
+  await page.evaluate(() => document.querySelector("#h3")!.scrollIntoView({ block: "center", behavior: "instant" }))
+  await m.rest()
+  for (let i = 0; i < 4; i++) {
+    await m.drag(Array.from({ length: 9 }, (_, n) => [16 + (n % 2) * 3, 250 + n * 45] as const))
+    if (i === 3) break
+    await page.mouse.move(all.width / 2, all.height / 2)
+    const from = await m.top()
+    await page.mouse.wheel(0, 300)
+    await m.until("the wheel between strokes", async () => (await m.top()) === from + 300)
+    await m.rest()
+  }
+  const marks = await m.spots()
+  const tall = Math.max(...marks.map((one) => one.bottom)) - Math.min(...marks.map((one) => one.top)) + 192
+  const here = await m.top()
+  const [long, ...more] = await send("long")
+  if (sent[0] && sent[1]) console.log(`where two pictures that should be one differ: ${JSON.stringify(await seamOf(rove, sent[0], sent[1]))}`)
+  expect(more.length, "marks longer than the page are one picture").toBe(0)
+  const short = tall * dense - (long?.height ?? 0)
+  expect(short >= -3 * dense && short <= 67 * dense, "as long as the marks and a little around them").toBe(true)
+  expect(await m.top(), "and the page is back where it was").toBe(here)
   console.log("desktop markup: all steps passed")
 } catch (err) {
   failed = err

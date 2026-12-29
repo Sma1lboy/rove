@@ -1,5 +1,18 @@
 import { expect, test } from "bun:test"
-import { cropRect, otherPicture, pageIn } from "../src/browser/browser-capture.ts"
+import { cropRect, cutOf, otherPicture, pageIn, watch } from "../src/browser/browser-capture.ts"
+
+test("a picture after a scroll waits until the screen is seen to have changed", async () => {
+  const box = { left: 0, top: 0, width: 10, height: 10 }
+  const [before, after] = [new Uint8ClampedArray(16).fill(10), new Uint8ClampedArray(16).fill(200)]
+  let looks = 0
+  const eye = watch(
+    () => (++looks > 4 ? after : before),
+    () => 0,
+  )
+  await eye.look(box)
+  expect(await eye.settled(box, true)).toBe(true)
+  expect(looks).toBe(5)
+})
 
 test("the frame's box is cut out in the picture's own pixels, and never past its edge", () => {
   const viewport = { width: 1440, height: 900 }
@@ -41,4 +54,20 @@ test("a picture counts as new only when the page has moved in it, not for noise"
   const scrolled = page.map((_, i) => page[(i + 20) % 4000] ?? 0)
   expect(otherPicture(page, noisy)).toBe(false)
   expect(otherPicture(page, scrolled)).toBe(true)
+})
+
+test("a cut is the page's rows and columns the marks need, inside the frame's box", () => {
+  const box = { left: 700, top: 80, width: 720, height: 800 }
+  expect(cutOf(box, { top: 0.25, bottom: 0.5, from: 0, to: 1 })).toEqual({
+    left: 700,
+    top: 280,
+    width: 720,
+    height: 200,
+  })
+  expect(cutOf(box, { top: 0, bottom: 1, from: 0.25, to: 0.75 })).toEqual({
+    left: 880,
+    top: 80,
+    width: 360,
+    height: 800,
+  })
 })

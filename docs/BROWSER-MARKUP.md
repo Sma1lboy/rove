@@ -9,7 +9,7 @@ Annotate a screenshot of the side-panel browser and attach it to your session pr
 3. Draw with **Pen**, **Box**, or **Text**.
 4. Click **Add to chat**.
 
-The screenshot lands in the session's prompt, unsent, so you can type a note beside it. In the Chat view it is an attachment above the message box, like a picture you paste. A regular browser asks for screen-share permission first; Rove Desktop does not.
+The screenshot lands in the session's prompt, unsent, so you can type a note beside it. In the Chat view it is an attachment above the message box, like a picture you paste. A regular browser asks for screen-share permission first, and asks again each time: browsers do not let a site keep that permission, and Rove ends the capture once the pictures are taken. Rove Desktop does not ask.
 
 ## Scroll while you mark
 
@@ -18,7 +18,18 @@ The screenshot lands in the session's prompt, unsent, so you can type a note bes
 
 A mark stays on what you drew it over. It scrolls with the page, with a box that scrolls by itself, or stays put with a fixed header. If the page reloads, its marks come back; on another address they are gone.
 
-**Add to chat** sends what you see now. Marks you have scrolled away from are not dropped: Rove scrolls to each one, adds a picture of it, and returns the page to where it was. Marks that fit on one screen share a picture. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing.
+## What is sent
+
+**Add to chat** sends the part you drew on, not the whole screen: the rows from your first mark to your last with 96px above and below, across the page's width. Where the top or bottom edge would cut through a line of text, it moves in by up to 32px to the gap between lines. A page with no marks is sent whole.
+
+- Marks that fit on one screen share a picture.
+- Marks that run longer than a screen become one long picture. Rove scrolls through them and joins the pieces; a header that stays put while the page scrolls is left out unless you marked it, and a small button that stays put appears once, not in every piece. Marks down a box that scrolls by itself give a long picture of that box.
+- Marks far apart become separate pictures, without what lies between them.
+- A long picture ends at about 2800px and continues in the next one, so the agent can still read small text.
+
+Two pieces are joined only when the rows they share are the same in both. When they are not, because something there keeps moving, a tall panel follows the scroll, or a header that stays put spills text over the rows under it, Rove sends them as separate pictures instead.
+
+Rove scrolls to each mark you have scrolled away from and returns the page to where it was. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing.
 
 Limits:
 
