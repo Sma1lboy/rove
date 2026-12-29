@@ -23,7 +23,7 @@ A mark stays on what you drew it over. It scrolls with the page, with a box that
 **Add to chat** sends the part you drew on, not the whole screen: the rows from your first mark to your last with 96px above and below, across the page's width. Where the top or bottom edge would cut through a line of text, it moves in by up to 32px to the gap between lines. A page with no marks is sent whole.
 
 - Marks that fit on one screen share a picture.
-- Marks that run longer than a screen become one long picture. Rove scrolls through them and joins the pieces; a header or a small button that stays put while the page scrolls appears once, not in every piece. Marks down a box that scrolls by itself give a long picture of that box.
+- Marks that run longer than a screen become one long picture. Rove scrolls through them and joins the pieces; a header that stays put while the page scrolls is left out unless you marked it, and a small button that stays put appears once, not in every piece. Marks down a box that scrolls by itself give a long picture of that box.
 - Marks far apart become separate pictures, without what lies between them.
 - A long picture ends at about 2800px and continues in the next one, so the agent can still read small text.
 
