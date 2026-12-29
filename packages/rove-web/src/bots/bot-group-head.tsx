@@ -9,7 +9,7 @@ import type { AppModel } from "../model.ts"
 import { backToTasks, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, botGroupFrom, dialog, menu, openMenu } from "../ui.ts"
-import { BOT_ROW_SUB, BOT_ROW_TEXT } from "../ui/chat/bot.ts"
+import { BOT_ROW_SUB, BOT_ROW_TEXT, GROUP_HEAD, GROUP_TITLE } from "../ui/chat/bot.ts"
 import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
 import { FaceStack } from "./bot-group-rows.tsx"
 
@@ -95,13 +95,26 @@ export function GroupHead(props: {
       </PhoneBar>
     )
   return (
-    <div className="flex min-h-12 items-center gap-1 border-b-hairline border-border px-3 py-1">
+    <div className={GROUP_HEAD}>
       {go.from === "list" && (
         <Button variant="icon" aria-label={go.label} title={go.label} onClick={go.run}>
           <Mark is="back" />
         </Button>
       )}
-      {title}
+      <Button
+        variant="row"
+        className={GROUP_TITLE}
+        aria-haspopup="dialog"
+        data-group-title=""
+        onClick={() => props.side("members")}
+      >
+        <FaceStack members={group.members} task={task} size="size-4" />
+        <h1 className="m-0 truncate text-body font-semibold text-foreground">{group.name}</h1>
+        <span className="flex-none text-meta text-subtle-foreground">
+          {t("bots.groupSub", { count: group.members.length })}
+        </span>
+      </Button>
+      <span className="flex-1" />
       {props.board && props.board.open > 0 && (
         <Button
           variant="row"

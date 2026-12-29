@@ -12,8 +12,8 @@ export const CHAT_THREAD_WIDE =
 export const CHAT_THREAD_END = "grid grid-cols-1"
 export const CHAT_FOLD_STILL = "[&::details-content]:transition-none!"
 export const CHAT_THREAD_ROWS = "mt-auto min-w-0"
-export const CHAT_FLOAT =
-  "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 wide:has-[>[data-composer]:last-child]:pb-0 [&>*]:pointer-events-auto"
+export const CHAT_DOCK_WIDTH = "max-w-[calc(var(--container-3xl)+--spacing(7))]"
+export const CHAT_FLOAT = `pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full ${CHAT_DOCK_WIDTH} flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 wide:has-[>[data-composer]:last-child]:pb-0 [&>*]:pointer-events-auto`
 export const CHAT_FLOAT_STATUS =
   "group/status relative -z-1 -mx-1 -mb-2 bg-paper pb-2 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"

@@ -11,9 +11,9 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { groupAt } from "../ui.ts"
-import { CHAT, CHAT_JUMP, CHAT_THREAD } from "../ui/chat/transcript.ts"
+import { GROUP_CARD, GROUP_FRAME } from "../ui/chat/bot.ts"
+import { CHAT, CHAT_DOCK_WIDTH, CHAT_JUMP, CHAT_THREAD } from "../ui/chat/transcript.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
-import { PANE } from "../ui/shell/shell.ts"
 import { useGroupActions } from "./bot-group-actions.tsx"
 import { ActivityStrip } from "./bot-group-activity.tsx"
 import type { ShownBoard } from "./bot-group-board.tsx"
@@ -232,112 +232,119 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     act,
   }
   return (
-    <div className={`${PANE} flex-row`} data-group-chat="">
-      <div className={`${CHAT} min-w-0`} data-bot="">
-        {group ? (
-          <GroupHead
-            model={model}
-            group={group}
-            locked={busy || stale}
-            saved={read.reload}
-            back={back}
-            side={side}
-            sideOpen={sheetSide ? sheet : sideOpen}
-            board={boardCount}
-          />
-        ) : (
-          <GroupBack back={back} />
-        )}
-        <div className={CHAT_THREAD} ref={scroll} {...scrolls} data-quote-to={groupDraftKey(id)}>
-          <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
-            {!group &&
-              (gone ? (
-                <div className="mx-auto my-10 flex max-w-80 flex-col items-center gap-3 px-4 text-center">
-                  <p className="m-0 text-muted-foreground">{t("bots.groupGone")}</p>
-                  <GoneDraft text={getDraft(groupDraftKey(id))} />
-                </div>
+    <div className={GROUP_FRAME} data-group-chat="">
+      {group ? (
+        <GroupHead
+          model={model}
+          group={group}
+          locked={busy || stale}
+          saved={read.reload}
+          back={back}
+          side={side}
+          sideOpen={sheetSide ? sheet : sideOpen}
+          board={boardCount}
+        />
+      ) : (
+        <GroupBack back={back} />
+      )}
+      <div className={GROUP_CARD}>
+        <div className={`${CHAT} min-w-0`} data-bot="">
+          <div className={CHAT_THREAD} ref={scroll} {...scrolls} data-quote-to={groupDraftKey(id)}>
+            <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
+              {!group &&
+                (gone ? (
+                  <div className="mx-auto my-10 flex max-w-80 flex-col items-center gap-3 px-4 text-center">
+                    <p className="m-0 text-muted-foreground">{t("bots.groupGone")}</p>
+                    <GoneDraft text={getDraft(groupDraftKey(id))} />
+                  </div>
+                ) : (
+                  <SectionPending {...read} onRetry={read.reload} />
+                ))}
+              {thread && !turn && (
+                <EmptyGroup
+                  thread={thread}
+                  task={task}
+                  edit={edit}
+                  fill={(text) => {
+                    const key = groupDraftKey(id)
+                    const now = getDraft(key)
+                    setDraft(key, now.trim() ? `${now.replace(/\s+$/, "")} ${text}` : text)
+                    field.current?.focus()
+                  }}
+                />
+              )}
+              {turn && history.pending && <Pending rows={6} />}
+              {(peek.view ? peek.view.older : history.more) && !gone && (
+                <Button variant="link" className="mx-auto block" onClick={() => void older()}>
+                  {t("transcript.older")}
+                </Button>
+              )}
+              {!gone && (
+                <GroupStream
+                  turns={seen}
+                  task={task}
+                  locale={locale}
+                  act={act}
+                  counts={{ quoted: quotedIndex(seen), threads: threadCounts }}
+                  members={group?.members}
+                  sending={peek.view ? undefined : sendingMsgs(sending, id, undefined)}
+                />
+              )}
+              {peek.view?.newer && (
+                <Button
+                  variant="link"
+                  className="mx-auto block"
+                  data-peek-newer=""
+                  onClick={() => void peek.more(false)}
+                >
+                  {t("bots.peekNewer")}
+                </Button>
+              )}
+            </div>
+          </div>
+          {thread && (
+            <div className={`mx-auto flex w-full ${CHAT_DOCK_WIDTH} flex-col px-1`}>
+              {peek.view ? (
+                <JumpToLatest label={t("bots.peekBack")} onClick={unpeek} />
               ) : (
-                <SectionPending {...read} onRetry={read.reload} />
-              ))}
-            {thread && !turn && (
-              <EmptyGroup
+                away && (
+                  <div className={CHAT_JUMP}>
+                    <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
+                  </div>
+                )
+              )}
+              <ActivityStrip model={model} id={id} turn={turnIn(shown)} runs={runs} task={task} reload={read.reload} />
+              <GroupComposer
+                model={model}
                 thread={thread}
-                task={task}
-                edit={edit}
-                fill={(text) => {
-                  const key = groupDraftKey(id)
-                  const now = getDraft(key)
-                  setDraft(key, now.trim() ? `${now.replace(/\s+$/, "")} ${text}` : text)
-                  field.current?.focus()
-                }}
+                disabled={stale}
+                confirm={() => requestRemembered<GroupThread>(model, "bots.groupRead", { id })}
+                reload={reload}
+                reply={reply}
+                clearReply={() => setReply(null)}
+                quoteBack={(q) =>
+                  setReply({
+                    ref: q.ref,
+                    seq: Number.parseInt(q.ref, 10),
+                    who: q.member ?? null,
+                    state: "said",
+                    text: q.excerpt,
+                  })
+                }
+                fieldRef={field}
               />
-            )}
-            {turn && history.pending && <Pending rows={6} />}
-            {(peek.view ? peek.view.older : history.more) && !gone && (
-              <Button variant="link" className="mx-auto block" onClick={() => void older()}>
-                {t("transcript.older")}
-              </Button>
-            )}
-            {!gone && (
-              <GroupStream
-                turns={seen}
-                task={task}
-                locale={locale}
-                act={act}
-                counts={{ quoted: quotedIndex(seen), threads: threadCounts }}
-                members={group?.members}
-                sending={peek.view ? undefined : sendingMsgs(sending, id, undefined)}
-              />
-            )}
-            {peek.view?.newer && (
-              <Button variant="link" className="mx-auto block" data-peek-newer="" onClick={() => void peek.more(false)}>
-                {t("bots.peekNewer")}
-              </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-        {thread && (
-          <div className="mx-auto flex w-full max-w-3xl flex-col px-2 pb-1">
-            {peek.view ? (
-              <JumpToLatest label={t("bots.peekBack")} onClick={unpeek} />
-            ) : (
-              away && (
-                <div className={CHAT_JUMP}>
-                  <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
-                </div>
-              )
-            )}
-            <ActivityStrip model={model} id={id} turn={turnIn(shown)} runs={runs} task={task} reload={read.reload} />
-            <GroupComposer
-              model={model}
-              thread={thread}
-              disabled={stale}
-              confirm={() => requestRemembered<GroupThread>(model, "bots.groupRead", { id })}
-              reload={reload}
-              reply={reply}
-              clearReply={() => setReply(null)}
-              quoteBack={(q) =>
-                setReply({
-                  ref: q.ref,
-                  seq: Number.parseInt(q.ref, 10),
-                  who: q.member ?? null,
-                  state: "said",
-                  text: q.excerpt,
-                })
-              }
-              fieldRef={field}
-            />
-          </div>
+        {sideProps && !sheetSide && sideOpen && (
+          <aside
+            className="flex w-80 flex-none flex-col border-l-hairline border-border motion-safe:animate-fade-in"
+            aria-label={t("bots.sidePanel")}
+          >
+            <GroupSide {...sideProps} />
+          </aside>
         )}
       </div>
-      {sideProps && !sheetSide && sideOpen && (
-        <aside
-          className="flex w-80 flex-none flex-col border-l-hairline border-border motion-safe:animate-fade-in"
-          aria-label={t("bots.sidePanel")}
-        >
-          <GroupSide {...sideProps} />
-        </aside>
-      )}
       {sideProps && sheetSide && sheet && (
         <Sheet label={t("bots.sidePanel")} title={sideProps.group.name} onClose={() => setSheet(false)}>
           {() => (

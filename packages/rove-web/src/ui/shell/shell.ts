@@ -157,7 +157,7 @@ export const PLACEHOLDER = `m-auto font-sans text-meta ${FONT_RESET} text-subtle
 export const PLACEHOLDER_BOX = `${PLACEHOLDER} flex flex-col items-center gap-3 [&_p]:m-0`
 
 export const WORKSPACE =
-  "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-2 px-1 pt-2 pb-1 keyboard:pb-0 wide:has-[>.page]:p-0"
+  "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-2 px-1 pt-2 pb-1 keyboard:pb-0 wide:has-[>.page]:p-0 wide:has-[>[data-group-chat]]:bg-sidebar wide:has-[>[data-group-chat]]:px-2 wide:has-[>[data-group-chat]]:pt-1 wide:has-[>[data-group-chat]]:pb-2"
 export const PANE =
   "relative flex min-h-0 flex-1 overflow-hidden border-hairline border-transparent bg-background narrow:border-0"
 export const PANE_COVER = "absolute inset-0 z-10 flex bg-background"
