@@ -2,6 +2,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { saysQuiet, withoutEngineNotes, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
+import { type BotReact, reactionGate, readReactions } from "../../cards/react.ts"
 import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import { failureDetailFromPayload } from "../core/failure-text.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
@@ -36,6 +37,7 @@ export const idleTurn = {
   text: "",
   ask: null,
   typing: false,
+  reacts: undefined,
   ...idleTool,
 }
 
@@ -153,6 +155,7 @@ export interface HostTurnState {
 export interface HeadlessHostContext {
   readonly engine: string
   readonly cwd: string
+  readonly reacts?: boolean
   readonly followUpsPath?: string | null
   readonly onFollowUps?: (waiting: readonly WaitingFollowUp[]) => void
   readonly io: HostIO
@@ -319,6 +322,13 @@ function buildHostCallbacks(
   },
 ): HeadlessHost {
   const { engine, cwd, io, live, turn, report } = ctx
+  const gate = ctx.reacts ? reactionGate() : null
+  let reacted: readonly BotReact[] = []
+  const react = (now: readonly BotReact[]): void => {
+    if (turn.checkin || now.length === 0) return
+    const all = [...reacted, ...now]
+    if (all.length !== live.get().reacts?.length) live.set({ reacts: all })
+  }
   const moved = (phase?: TurnPhase): void => {
     const was = live.get().progress
     if (!was) return
@@ -355,18 +365,26 @@ function buildHostCallbacks(
     stream: (delta) => {
       if (!delta) return
       turn.accept()
-      if (live.get().text === "") io.fresh()
-      io.prose.push(delta)
+      const shown = gate ? gate.push(delta) : delta
+      if (shown) {
+        if (live.get().text === "") io.fresh()
+        io.prose.push(shown)
+      }
       actions.turnStart()
+      if (gate) react(gate.reacts())
       if (turn.checkin) return
       moved("writing")
-      live.set({ text: live.get().text + delta })
+      if (shown) live.set({ text: live.get().text + shown })
     },
     settle: (text) => {
       if (text.trim()) turn.accept()
-      if (saysQuiet(text)) {
+      const unshown = gate?.end()
+      const read = gate ? readReactions(text) : { reacts: [], text }
+      if (saysQuiet(text) || (gate && read.text.trim() === "" && text.trim() !== "")) {
         if (turn.checkin) return
         io.prose.end()
+        react(read.reacts)
+        reacted = [...reacted, ...read.reacts]
         live.set({ settled: "", text: "" })
         return
       }
@@ -375,9 +393,12 @@ function buildHostCallbacks(
         live.set({ checkin: false })
         actions.turnStart()
       }
+      if (unshown) io.prose.push(unshown)
       io.prose.end()
       moved("preparing")
-      live.set({ settled: withoutQuietLine(text), text: "" })
+      react(read.reacts)
+      reacted = [...reacted, ...read.reacts]
+      live.set({ settled: withoutQuietLine(read.text), text: "" })
     },
     tool: (label, toolId) => {
       if (label) {
@@ -408,6 +429,8 @@ function buildHostCallbacks(
     update: live.set,
     turnStart: actions.turnStart,
     turnEnd: (error) => {
+      gate?.end()
+      reacted = []
       forgetSent(live)
       if (engine === "codex") asks.answerAll(ASK_REPLIED)
       else if (error || turn.interrupted) asks.answerAll("deny")

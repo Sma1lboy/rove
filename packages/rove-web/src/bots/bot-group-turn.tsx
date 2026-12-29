@@ -24,11 +24,12 @@ import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
 import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
-import { memberTone } from "../ui/chat/bot.ts"
+import { GROUP_REACTED, GROUP_REACTION, GROUP_REACTIONS, GROUP_REACTION_EMOJI, memberTone } from "../ui/chat/bot.ts"
 import { CopyButton, writeClipboard } from "../ui/controls/copy-button.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
 import { type GroupMsg, judgeFailures } from "./bot-group-messages.ts"
 import { OfferCard } from "./bot-group-offer.tsx"
+import { FaceStack } from "./bot-group-rows.tsx"
 import { OwnerAvatar } from "./bot-owner.tsx"
 
 const NO_DETAILS: ReadonlyMap<number, ReactNode> = new Map()
@@ -134,7 +135,7 @@ function Body({ m, ...speaker }: { m: GroupMsg } & Speaker) {
     )
   if (m.state === "said" || m.state === "done")
     return m.text ? (
-      <div className="msg-tail min-w-0 text-foreground">
+      <div className={`msg-tail ${m.who ? "" : "msg-reacts"} min-w-0 text-foreground`}>
         <Words m={m} {...speaker} />
       </div>
     ) : m.offer ? null : (
@@ -212,7 +213,7 @@ export function Row(props: {
   const tools = said && (
     <div
       data-msg-actions=""
-      className={`pointer-events-none absolute right-1 ${m.offer ? "top-0.5" : "bottom-0.5"} z-1 flex h-(--act) opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus-within/msg:pointer-events-auto touch:group-focus-within/msg:opacity-100`}
+      className={`pointer-events-none absolute right-1 ${m.offer ? "top-0.5" : "bottom-0.5"} z-1 flex h-(--act) ${m.reacted ? "rounded-item bg-background" : ""} opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus-within/msg:pointer-events-auto touch:group-focus-within/msg:opacity-100`}
     >
       <Tool part="reply" label={t("bots.reply")} icon={<Icon name="reply" />} onClick={() => act.reply(m)} />
       <CopyButton variant="row" data-msg-action="copy" className={TOOL} label={t("bots.copy")} text={m.text} />
@@ -247,7 +248,7 @@ export function Row(props: {
       tabIndex={-1}
       aria-busy={m.sending || undefined}
       onContextMenu={onMenu}
-      className={`group/msg relative flex gap-2 rounded-item px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 ${m.sending ? "opacity-60" : "motion-safe:animate-fade-in"} data-flash:bg-primary-soft`}
+      className={`group/msg relative flex gap-2 rounded-item px-2 [--act:1.25rem] touch:[--act:2.25rem] ${m.reacted ? GROUP_REACTED : ""} ${head ? "mt-2 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 ${m.sending ? "opacity-60" : "motion-safe:animate-fade-in"} data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">
         {head && <Face m={m} task={props.task} me={act.me} />}
@@ -336,6 +337,25 @@ export function Row(props: {
           </div>
         )}
       </div>
+      {m.reacted && (
+        <div
+          className={GROUP_REACTIONS}
+          data-msg-reactions=""
+          role="img"
+          aria-label={m.reacted
+            .map((it) =>
+              t("bots.reacted", { name: it.members.map((member) => member.name).join(", "), emoji: it.emoji }),
+            )
+            .join(" · ")}
+        >
+          {m.reacted.map((it) => (
+            <span key={it.emoji} className={GROUP_REACTION}>
+              <span className={GROUP_REACTION_EMOJI}>{it.emoji}</span>
+              <FaceStack members={it.members} task={props.task} size="size-4" />
+            </span>
+          ))}
+        </div>
+      )}
       {tools}
       {stop}
     </div>

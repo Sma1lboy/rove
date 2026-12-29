@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import {
   BOT_CHECKIN,
+  BOT_QUIET,
   BOT_WAKE,
   ENGINE_NOTE,
   ROVE_SENT,
@@ -11,6 +12,7 @@ import {
   withoutQuietLine,
 } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import { reactsOnly, withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { clippedMarkdownAsPlain, markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
@@ -65,7 +67,8 @@ function shown(message: TailMessage): Seen | null {
   if (message.via !== undefined) return message.role === "user" ? forwarded(message.via) : null
   const text = textOf(message)
   if (!text) return null
-  if (message.role === "assistant") return saysQuiet(text) ? null : { text: withoutQuietLine(text) }
+  if (message.role === "assistant")
+    return reactsOnly(text) || saysQuiet(text) ? null : { text: withoutQuietLine(withoutReactions(text)) }
   if (message.role !== "user") return null
   const own = withoutEngineNotes(text)
   return !own || hidden(own) || ROVE_NOTICE.test(own) || ROVE_MARKER.test(own) || ENGINE_NOTE.test(own)
@@ -105,7 +108,12 @@ function rowsOf(messages: readonly TailMessage[]): Row[] {
     const all = textOf(message)
     const tools = blocks.filter((block) => block.type === "tool_call")
     if (!all && tools.length === 0 && !has("image")) continue
-    const own = role === "assistant" ? withoutQuietLine(all) : withoutEngineNotes(all) || all
+    const own =
+      role !== "assistant"
+        ? withoutEngineNotes(all) || all
+        : reactsOnly(all)
+          ? BOT_QUIET
+          : withoutQuietLine(withoutReactions(all))
     const text = role === "assistant" && tools.length > 0 && saysQuiet(own) ? "" : own
     const sent =
       tools.length === 0 && role !== "assistant" ? ROVE_SENT.exec(text.trim())?.[1]?.toLowerCase() : undefined

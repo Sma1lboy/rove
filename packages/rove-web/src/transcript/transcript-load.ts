@@ -33,6 +33,7 @@ import {
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { engineTabId, streamKey } from "../terminal/term-contract.ts"
+import { withReactions } from "./reactions.ts"
 import {
   EMPTY,
   type ReadReply,
@@ -375,14 +376,22 @@ export function useTranscript(
     setState({ kind: "loading" })
     void load()
   }, [load])
+  const shown = useMemo(
+    () => (bot && state.kind === "ready" ? { ...state, transcript: withReactions(state.transcript) } : state),
+    [bot, state],
+  )
+  const loadAllShown = useCallback(async () => {
+    const all = await loadAll()
+    return all && bot ? withReactions(all) : all
+  }, [bot, loadAll])
 
   return {
-    state,
+    state: shown,
     paging,
     streaming,
     paged: isPaged(key) || (state.kind === "ready" && !!state.older),
     loadOlder,
-    loadAll,
+    loadAll: loadAllShown,
     refresh,
     reload,
     isFresh: () => isRecentlyWarmed(key),

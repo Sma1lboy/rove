@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { reactsOnly, withoutReactions } from "../cards/react.ts"
 import { markdownAsPlain } from "../lib/pure/display/markdown-plain.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
+import { onlyReacts } from "./group-public.ts"
 import {
   type BotGroup,
   GROUP_QUEUE,
@@ -93,14 +95,25 @@ export function listGroups(): BotGroup[] {
     .sort((a, b) => b.updated - a.updated)
 }
 
+function saidIn(turn: GroupTurn): { text: string; by?: string } | null {
+  const reply = turn.replies
+    .filter((row) => row.text && !reactsOnly(row.text))
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    .at(-1)
+  if (reply) return { text: withoutReactions(reply.text ?? ""), by: reply.member.name }
+  if (!turn.author) return { text: turn.text }
+  return onlyReacts(turn.text, turn.files) ? null : { text: withoutReactions(turn.text) }
+}
+
 export function groupGlance(group: BotGroup): Pick<BotGroup, "last" | "lastBy" | "lastPlain" | "busy" | "writing"> {
   if (!group.seq) return {}
   const turn = readTurn(group.id, group.seq)
-  const said = turn.replies
-    .filter((row) => row.text)
-    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
-    .at(-1)
-  const last = markdownAsPlain(said?.text ?? turn.text, 2000)
+  let said = saidIn(turn)
+  for (let seq = turn.seq - 1; !said && seq > 0; seq--) {
+    const earlier = turnAt(group.id, seq)
+    said = earlier && saidIn(earlier)
+  }
+  const last = markdownAsPlain(said?.text ?? "", 2000)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120)
@@ -109,7 +122,7 @@ export function groupGlance(group: BotGroup): Pick<BotGroup, "last" | "lastBy" |
   return {
     last,
     lastPlain: true,
-    ...(said && { lastBy: said.member.name }),
+    ...(said?.by && { lastBy: said.by }),
     ...(busy && { busy }),
     ...(writing && { writing: true as const }),
   }
@@ -272,7 +285,8 @@ export function readMessage(id: string, ref: string): { quote: GroupQuote; threa
   }
   const row = nText ? messageAt(turn, Number(nText)) : null
   if (nText && (row?.state !== "done" || !row.text)) return null
-  const text = row ? (row.text ?? "") : turn.text
+  const stored = row ? (row.text ?? "") : turn.text
+  const text = row || turn.author ? withoutReactions(stored) : stored
   const by = row?.member ?? turn.author
   const quote = { ref, ...(by && { member: by }), excerpt: excerpt(text) }
   return { quote, ...(turn.thread && { thread: turn.thread }), text }

@@ -37,6 +37,8 @@ Hover a message (tap it on a phone, or Tab to it) for five actions:
 - **Hand off…** sends that one message to a Kanban card or a session.
 - **Copy** copies its text.
 
+A bot may put an emoji on your message. In a group it shows next to your message with the faces of the bots that chose it.
+
 To answer only part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the message box as a quote.
 
 A bot can link its files by full path. A link opens the file in that bot's own chat, with a way back to the group; pictures and recordings show in the message. Two bots can have a file of the same name: each message opens the one of the bot that sent it.

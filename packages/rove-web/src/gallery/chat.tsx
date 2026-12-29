@@ -1,4 +1,5 @@
 import { CARDS, CARD_KINDS, type CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
+import { BOT_REACTIONS } from "@sma1lboy/rove-core/cards/react.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { Section } from "@sma1lboy/rove-ui/section.tsx"
@@ -12,7 +13,8 @@ import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { Thinking, ToolRow, ToolsFold } from "../transcript/transcript-parts.tsx"
 import { BrowserLogo } from "../ui/brand/browser-logo.tsx"
 import { RoveMark, RoveWordmark } from "../ui/brand/rove-mark.tsx"
-import { CHAT } from "../ui/chat/transcript.ts"
+import { GROUP_REACTION, GROUP_REACTION_EMOJI } from "../ui/chat/bot.ts"
+import { CHAT, REACTION } from "../ui/chat/transcript.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { BrowserPickerRow } from "../ui/pages/browser-picker-row.tsx"
 import { DiagramTile } from "./diagram-tile.tsx"
@@ -252,6 +254,18 @@ function More() {
               <div className="rounded-item bg-inset px-2 py-1">Row {row}</div>
             </Arrive>
           ))}
+        </div>
+      </Tile>
+      <Tile name="Reaction chips" from="ui/chat/transcript.ts, ui/chat/bot.ts" wide>
+        <div className="flex flex-wrap items-center gap-2">
+          {BOT_REACTIONS.map((emoji) => (
+            <span key={emoji} className={REACTION}>
+              {emoji}
+            </span>
+          ))}
+          <span className={GROUP_REACTION}>
+            <span className={GROUP_REACTION_EMOJI}>🎉</span>
+          </span>
         </div>
       </Tile>
     </>

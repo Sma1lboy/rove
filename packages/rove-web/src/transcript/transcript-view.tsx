@@ -21,6 +21,7 @@ import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
 import { firstSent } from "./outbox-store.ts"
 import { OpeningWords, outbox } from "./outbox.tsx"
+import { useReactions } from "./reactions.ts"
 import { useForks } from "./rewind/use-forks.ts"
 import { BEFORE_ALL, useRewinds } from "./rewind/use-rewinds.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
@@ -121,6 +122,7 @@ export function TranscriptView({
   const failed = ready?.transcript.failed ?? NO_FAILED
   const declined = ready?.transcript.declined ?? NO_FAILED
   const entries = useMemo(() => visibleEntries(ready?.transcript), [ready?.transcript])
+  const reactions = useReactions(chatsAsBot(task), task.id, session ? "" : sendTab, ready?.transcript)
   const outputs = ready?.transcript.outputs ?? NO_TEXT
   const toolImages = ready?.transcript.toolImages ?? NO_IMAGES
   const ended = ready?.transcript.ended ?? NO_TEXT
@@ -279,6 +281,8 @@ export function TranscriptView({
           acts={acts}
           forkAt={points.get(entry.index)}
           perspective={perspective}
+          reaction={reactions.get(entry.index)}
+          reactor={reactions.has(entry.index) ? task.title : undefined}
         />
         {entry.fileNews && !perspective && <FileNewsRow news={entry.fileNews} />}
         {rewound.get(entry.index)}
@@ -304,6 +308,8 @@ export function TranscriptView({
     rewound,
     day,
     perspective,
+    reactions,
+    task.title,
   ])
 
   const early =

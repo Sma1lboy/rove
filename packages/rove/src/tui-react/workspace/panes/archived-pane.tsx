@@ -3,11 +3,13 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { withoutEngineNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { conversationLinks, transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { relayedVia } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { taskConversations } from "@sma1lboy/rove-core/engine/history/search/task-conversations.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { MarkdownText } from "../../component/release-notes"
 import { useTheme } from "../../context/theme"
@@ -38,8 +40,14 @@ async function readSaid(
   const messages = reader.readHistoryWindow
     ? (await reader.readHistoryWindow(sessionId, { limit: SHOWN_MESSAGES })).messages
     : (await reader.readHistory(sessionId)).slice(-SHOWN_MESSAGES)
+  const bot = runsBot(orchestrator.listTasks().find((task) => task.id === taskId)?.connector)
   return messages.flatMap(({ role, blocks }) => {
-    const said = blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n\n")
+    const said = blocks
+      .flatMap((block) =>
+        block.type !== "text" ? [] : [bot && role === "assistant" ? withoutReactions(block.text) : block.text],
+      )
+      .filter(Boolean)
+      .join("\n\n")
     const own = role === "user" ? withoutEngineNotes(said) : said
     const via = role === "user" ? relayedVia(own) : null
     const text = via?.text ?? own

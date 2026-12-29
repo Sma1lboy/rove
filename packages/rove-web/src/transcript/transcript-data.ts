@@ -1,5 +1,6 @@
 import { ENGINE_NOTE, ROVE_SENT, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import type { BotReact } from "@sma1lboy/rove-core/cards/react.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { FileNews, MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { botHidden, dropQuietTurns, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
@@ -99,6 +100,7 @@ export interface Entry {
   readonly fileNews?: FileNews
   readonly ref?: string
   readonly turn?: string
+  readonly reacts?: readonly BotReact[]
 }
 
 export interface Notice {
@@ -364,7 +366,8 @@ function parsePage(
       return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const raw = role === "assistant" ? withoutQuietLine(texts.join("\n\n")) : texts.join("\n\n")
+    const all = texts.join("\n\n")
+    const raw = role === "assistant" && !saysQuiet(all) ? withoutQuietLine(all) : all
     const own = role === "user" ? withoutSkipNotes(raw) || raw : raw
     const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : own
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
@@ -462,8 +465,11 @@ export function dropConnectorEchoes(entries: readonly Entry[], failed: ReadonlyS
 
 export function visibleEntries(transcript: Transcript | undefined): Entry[] {
   if (!transcript) return []
+  const said = dropQuietTurns(transcript.entries).filter(
+    (entry) => !entry.reacts || entry.text !== "" || entry.tools.length > 0 || !!entry.images?.length,
+  )
   return dropConnectorEchoes(
-    foldToolRuns(dropQuietTurns(transcript.entries)).filter((entry) => !botHidden(entry)),
+    foldToolRuns(said).filter((entry) => !botHidden(entry)),
     transcript.failed,
   )
 }

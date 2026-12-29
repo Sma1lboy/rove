@@ -246,6 +246,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const bridge = createHeadlessHostBridge({
     engine,
     cwd,
+    reacts: seat !== null,
     followUpsPath: keptPath,
     ...(group ? {} : { onFollowUps: (waiting) => live.set({ followUpsWaiting: waiting }) }),
     io,

@@ -45,6 +45,12 @@ rove api send --task-id "$(rove bot open scout)" --prompt "what is waiting on me
 
 `rove bot open` prints the bot's session id.
 
+## Reactions
+
+A bot may put an emoji on your message when a person would: 😂 to a joke, 🎉 to good news, ❤️ to thanks, 😢 or 💪 to bad news, 👌 to an instruction it simply accepts. It decides by itself, and most messages get none.
+
+The ten it uses are 👌 👍 ❤️ 😂 🎉 👀 🤔 🙏 😢 💪. There is nothing to set up. You cannot react back.
+
 ## Reuse a purpose as your own role
 
 Open a bot's row menu and choose **Save as role…**, or click **Save as my role** under the purpose box in **New bot**. Your roles are listed first in **New bot** under **Your roles**; the pencil beside one edits or removes it.

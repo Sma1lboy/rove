@@ -13,6 +13,7 @@ import {
   refreshBotRules,
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_REACTIONS } from "@sma1lboy/rove-core/cards/react.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const PACKAGE_ROOT = new URL("../..", import.meta.url).pathname
@@ -91,6 +92,20 @@ describe("bot store", () => {
     refreshBotRules(bot, "rove", h)
     expect(readFileSync(path, "utf8")).toBe(fresh)
     expect(readFileSync(`${path}.prev`, "utf8")).toBe("old rules")
+  })
+
+  it("tells a bot how to react, and teaches an existing bot on refresh", () => {
+    const h = home()
+    const bot = createBot({ name: "Butler" }, h)
+    const path = join(botHome(bot.id, h), "AGENTS.md")
+    const fresh = readFileSync(path, "utf8")
+    const section = fresh.slice(fresh.indexOf("## Reactions"), fresh.indexOf("## Connectors"))
+    for (const emoji of BOT_REACTIONS) expect(section).toContain(emoji)
+    expect(section).toContain("`[react 👌]`")
+    writeFileSync(path, "rules from before reactions")
+    refreshBotRules(bot, "rove", h)
+    expect(readFileSync(path, "utf8")).toBe(fresh)
+    expect(readFileSync(`${path}.prev`, "utf8")).toBe("rules from before reactions")
   })
 
   it("puts the make-bot skill in every bot's home, points AGENTS.md at it, and rewrites both for an old bot", () => {

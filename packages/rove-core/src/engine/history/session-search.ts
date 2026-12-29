@@ -3,6 +3,7 @@ import { open, stat } from "node:fs/promises"
 import { StringDecoder } from "node:string_decoder"
 import { saysQuiet, withoutEngineNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
+import { withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { snippetOf } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { relayedVia } from "../../connectors/inbound-log.ts"
@@ -75,7 +76,7 @@ export function matchMessages(messages: readonly Message[], query: string, max: 
     let from: string | undefined
     const said = m.blocks.flatMap((b) => {
       if (b.type !== "text") return []
-      let text = m.role === "user" ? withoutEngineNotes(b.text) : b.text
+      let text = m.role === "user" ? withoutEngineNotes(b.text) : withoutReactions(b.text)
       const via = m.role === "user" ? relayedVia(text) : null
       if (via) {
         text = via.text

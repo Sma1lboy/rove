@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { headlessLiveDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import type { BotReact } from "../../cards/react.ts"
 import { markdownAsPlain } from "../../lib/pure/display/markdown-plain.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
 import type { TurnPhase, TurnPlan, TurnProgress } from "./turn-progress.ts"
@@ -90,6 +91,7 @@ export interface HeadlessLive {
   readonly modeError?: HeadlessModeError | null
   readonly text: string
   readonly settled: string
+  readonly reacts?: readonly BotReact[]
   readonly tool: string | null
   readonly toolId?: string
   readonly output?: string

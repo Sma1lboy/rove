@@ -49,7 +49,7 @@ const history = new Map<string, GroupTurn[]>([
           member,
           state: "done",
           at: Date.now() - (29 - i) * 60_000,
-          text: member.id === "alfred" ? (rich ? RICH : "Any time.") : "On it.",
+          text: member.id === "alfred" ? (rich ? RICH : "[react ❤️]\nAny time.") : "[react 👍]\nOn it.",
         })),
       },
       {

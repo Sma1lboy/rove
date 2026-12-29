@@ -1,3 +1,4 @@
+import { withoutReactions } from "../cards/react.ts"
 import { readMessage, scanTurns } from "./group-store.ts"
 import {
   type GroupAround,
@@ -36,7 +37,7 @@ function match(text: string, terms: readonly string[]): { text: string; count: n
 function turnHits(turn: GroupTurn, terms: readonly string[]): GroupHit[] {
   const base = { seq: turn.seq, ...(turn.thread && { thread: turn.thread }) }
   const said = turn.replies.flatMap((row, i) => {
-    const found = row.state === "done" && row.text ? match(row.text, terms) : null
+    const found = row.state === "done" && row.text ? match(withoutReactions(row.text), terms) : null
     return found
       ? [
           {
@@ -49,7 +50,7 @@ function turnHits(turn: GroupTurn, terms: readonly string[]): GroupHit[] {
         ]
       : []
   })
-  const asked = match(turn.text, terms)
+  const asked = match(turn.author ? withoutReactions(turn.text) : turn.text, terms)
   return [
     ...said.reverse(),
     ...(asked

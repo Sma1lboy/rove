@@ -161,3 +161,13 @@ test("a reply written after the preview read still shows up", async () => {
   expect(await said()).toEqual({ text: "Landed late", fresh: true })
   expect(s.reads).toEqual(["tail", "tail"])
 })
+
+test("a later reply that is only a reaction marker leaves the line and its unread state", async () => {
+  const { s, read, said, answer } = rig(memory(), { id: "tab-1", sessionId: "s1" })
+  await read()
+  await answer({ session: "s1", messages: [user("hi"), bot("Deploy is green.")] })
+  s.rows = [row(20)]
+  await read()
+  await answer({ session: "s1", messages: [user("hi"), bot("Deploy is green."), bot("[react 👌]")] })
+  expect(await said()).toEqual({ text: "Deploy is green.", fresh: true })
+})

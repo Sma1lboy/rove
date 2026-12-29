@@ -62,8 +62,11 @@ export const EntryView = memo(function EntryView(props: {
   acts: EntryActs
   forkAt?: string
   perspective?: TranscriptPerspective
+  reaction?: string
+  reactor?: string
 }) {
   const { entry, acts, forkAt, perspective } = props
+  const reactedLater = useRef(props.reaction === undefined).current
   // biome-ignore lint/correctness/useExhaustiveDependencies: the short form of a Commit press is in the page's language
   const said = useMemo(
     () => (entry.role === "user" ? attached(entry.text) : { text: entry.text, images: [], files: [] }),
@@ -175,6 +178,17 @@ export const EntryView = memo(function EntryView(props: {
             </div>
           )}
           {files.length > 0 && <FileThumbs paths={files} />}
+          {props.reaction && side === "user" && (
+            <span
+              key={props.reaction}
+              className={reactedLater ? s.CHAT_REACTION_IN : s.CHAT_REACTION}
+              role={reactedLater ? "status" : "img"}
+              aria-label={t("bots.reacted", { name: props.reactor ?? "", emoji: props.reaction })}
+              data-tp-part="reaction"
+            >
+              {props.reaction}
+            </span>
+          )}
         </div>
       )}
       {folded > 0 && (

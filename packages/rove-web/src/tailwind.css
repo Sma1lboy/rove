@@ -542,6 +542,7 @@ button:focus-visible {
   --font-*: initial;
   --font-mono: var(--mono);
   --font-sans: var(--sans);
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 
   --text-*: initial;
   --text-meta: var(--fs-meta);
@@ -789,6 +790,33 @@ button:focus-visible {
   }
   & > div > :last-child:not(p, h1, h2, h3, h4, h5, h6, ol, ul) {
     margin-bottom: var(--act);
+  }
+}
+
+/* Room after the last word of your own group message for the bots' reactions, kept whether or not one came. */
+@utility msg-reacts {
+  & > div > div > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+  & > div > div > :is(ol, ul):last-child > li:last-child::after {
+    content: "";
+    display: inline-block;
+    width: 5.5rem;
+    anchor-name: --msg-reacts;
+  }
+  & > div > div > :last-child:not(p, h1, h2, h3, h4, h5, h6, ol, ul) {
+    margin-bottom: 1.5rem;
+  }
+}
+
+@utility msg-reacted {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.5rem;
+  @supports (anchor-scope: --msg-reacts) {
+    position-anchor: --msg-reacts;
+    top: auto;
+    right: auto;
+    bottom: calc(anchor(bottom, 0.25rem) - 0.25rem);
+    left: calc(anchor(left, 2.75rem) + 0.25rem);
   }
 }
 
