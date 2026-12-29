@@ -17,7 +17,7 @@ import { cancelWarmTranscript, warmTranscript } from "../transcript/transcript-l
 import { findBinding, toast } from "../ui.ts"
 import { talksFirst } from "../voice/dictation-button.tsx"
 import { moveMode, moveRow, setMoveMode } from "./move-mode.ts"
-import { railCursorTask } from "./rail-aim.ts"
+import { cursorAfter, holdRail, railCursorTask } from "./rail-aim.ts"
 import { openPane } from "./rail-pane-row.tsx"
 import { cycleRailSort, railSort } from "./rail-sort.ts"
 import type { NavRow } from "./rail.ts"
@@ -288,9 +288,10 @@ export function useRailKeys(
   const rows = allRows.filter((row): row is Stop => row.kind !== "project" && row.kind !== "state")
 
   const at = rows.findIndex((row) => row.id === cursor)
+  const lastAt = useRef(-1)
   useEffect(() => {
-    if (at < 0)
-      setCursor(opts.selectedId && rows.some((r) => r.id === opts.selectedId) ? opts.selectedId : (rows[0]?.id ?? null))
+    if (at >= 0) lastAt.current = at
+    else setCursor(cursorAfter(rows, lastAt.current, opts.selectedId))
   }, [at, rows, opts.selectedId])
   const cursorRow = rows[at]
   const cursorTaskId = cursorRow?.kind === "task" || cursorRow?.kind === "pane" ? cursorRow.task.id : null
@@ -319,7 +320,10 @@ export function useRailKeys(
     if (row?.kind !== "task") return
     const item = findBinding(taskMenu(model, row.task, null), id)
     if (item?.unavailable) toast(item.unavailable)
-    else item?.run?.()
+    else {
+      holdRail(document.activeElement)
+      item?.run?.()
+    }
   }
 
   const onKeyDown = (e: KeyboardEvent) => {

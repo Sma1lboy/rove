@@ -294,7 +294,7 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
   }
 }
 
-export async function fixChecksFlow(model: AppModel, taskId: string): Promise<void> {
+export async function fixChecksFlow(model: AppModel, taskId: string, quiet = false): Promise<void> {
   const key = `fix:${taskId}`
   const title = everyRow(model).find((task) => task.id === taskId)?.label ?? taskId
   try {
@@ -306,7 +306,7 @@ export async function fixChecksFlow(model: AppModel, taskId: string): Promise<vo
           "task.fixChecks",
           model.engineTarget(taskId),
         ),
-      { taskId },
+      quiet ? { silent: true } : { taskId },
     )
     if (!res) return
     if (res.outcome === "unavailable") {

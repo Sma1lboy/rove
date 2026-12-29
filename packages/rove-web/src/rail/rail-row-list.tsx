@@ -13,6 +13,7 @@ import { enterWorkspace } from "../shell/layout.ts"
 import { paneEdits } from "../split/split-actions.tsx"
 import { openMenu, startNewUngrouped } from "../ui.ts"
 import { projectNamer } from "./project-namer.ts"
+import { holdRail } from "./rail-aim.ts"
 import { BotArrival } from "./rail-arrive.tsx"
 import { allTreeGuides } from "./rail-blocks.ts"
 import { dragRow, type useRowDrag } from "./rail-drag.ts"
@@ -156,7 +157,10 @@ export function RailRowList(props: {
           onMenu={
             row.tasks[0]?.groupTitle === undefined
               ? undefined
-              : (e) => openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
+              : (e) => {
+                  holdRail(e.currentTarget as Element)
+                  openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
+                }
           }
         />
       ) : row.kind === "pane" ? (
@@ -173,6 +177,7 @@ export function RailRowList(props: {
             enterWorkspace()
           }}
           onMenu={(e) => {
+            holdRail(e.currentTarget as Element)
             setCursor(row.id)
             openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
           }}

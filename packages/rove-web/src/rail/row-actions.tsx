@@ -285,16 +285,14 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
       label: t("menu.startNow"),
       section: "open",
       run: () =>
-        void model.client
-          .request("task.startScheduledNow", { taskId: task.id })
-          .catch((e) => toast(requestErrorText(e), "error")),
+        void model.act("task.startScheduledNow", { taskId: task.id }).catch((e) => toast(requestErrorText(e), "error")),
     })
     items.push({
       label: t("menu.cancelStart"),
       section: "open",
       run: () =>
-        void model.client
-          .request("task.cancelScheduledStart", { taskId: task.id })
+        void model
+          .act("task.cancelScheduledStart", { taskId: task.id })
           .catch((e) => toast(requestErrorText(e), "error")),
     })
   }

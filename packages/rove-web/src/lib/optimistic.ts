@@ -138,6 +138,8 @@ const EDITS: Readonly<Record<string, (id: string, args: Args, now: readonly Task
       a.adopt as string[] | undefined,
     ),
   "task.delete": (id, a) => deleteEdit(id, a.cascade === true),
+  "task.startScheduledNow": (id) => patch(id, { startsAt: undefined }),
+  "task.cancelScheduledStart": (id) => patch(id, { startsAt: undefined }),
   "task.moveOut": (id) => patch(id, { parentTaskId: undefined }),
   "task.move": (id, a, now) => orderEdit(stepped(now, id, a.direction === "up" ? -1 : 1)),
   "project.move": (_, a, now) => orderEdit(besideProject(now, String(a.repo), String(a.target), a.side === "after")),
