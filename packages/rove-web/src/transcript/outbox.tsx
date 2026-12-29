@@ -208,7 +208,9 @@ export function SentFollowUps({
   const taken = (live.followUpsWaiting ?? []).flatMap(({ id, text, taken, at = 0 }) =>
     taken ? [{ id, text, at }] : [],
   )
-  const items = notWritten([...(sent ?? []), ...taken, ...straight], entries).filter((item) => !drawn.has(item.id))
+  const loadedFrom = Date.parse(entries[0]?.at ?? "")
+  const unseen = (sent ?? []).filter((one) => !(one.at < loadedFrom))
+  const items = notWritten([...unseen, ...taken, ...straight], entries).filter((item) => !drawn.has(item.id))
   useEffect(() => {
     for (const item of sent ?? []) markShown(item.text)
   }, [sent])
