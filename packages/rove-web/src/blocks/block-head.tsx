@@ -73,7 +73,7 @@ function openItems(
     if (!item.optional || leaf.tabs.includes(item.id)) continue
     out.push({
       label: item.label,
-      section: "open",
+      section: "show",
       run: () =>
         editBlocks(task.id, (blocks) =>
           leafWith(blocks, item.id) ? moveTab(blocks, item.id, leaf.id) : place(blocks, item.id, { leaf: leaf.id }),
@@ -229,7 +229,7 @@ export function BlockHead(props: {
       ? [
           {
             label: zoomed ? t("panel.blockUnzoom") : t("panel.blockZoom"),
-            section: "zoom",
+            section: "split",
             run: () => flip(zoomed ? null : leaf.id),
           },
         ]

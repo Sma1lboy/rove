@@ -129,9 +129,10 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
       await Bun.sleep(600)
       await quick(page, `${p}a.ts`)
     } else {
-      await button(page, "New tab").click()
+      await page.locator("[data-block-head]").filter({ has: page.locator("[data-block-tab^='page:']") }).locator("[data-block-add]").click()
+      await page.getByRole("menuitem", { name: "New web page", exact: true }).click()
       await Bun.sleep(600)
-      await panel(page).getByText(`${p}a.ts`, { exact: true }).first().click()
+      await page.locator("[data-block-tab^='page:']").filter({ hasText: `${p}a.ts` }).first().click()
     }
     await mineStays("switching tab")
   })

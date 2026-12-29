@@ -180,9 +180,9 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
     await page.waitForTimeout(200)
     if (!(await page.getByRole("button", { name: "Back to the current one" }).filter({ visible: true }).count()))
       fail("a press inside an earlier conversation closed it")
-    await page.keyboard.press("Control+2")
-    await page.waitForFunction(() => document.activeElement?.matches("textarea.xterm-helper-textarea, textarea.gespenst__input"))
-    await page.keyboard.press("Control+1")
+    await page.locator("[data-block-tab^='term:']").first().click()
+    await page.locator("[data-block-body][data-kind='terminal']").filter({ visible: true }).first().waitFor()
+    await page.locator("[data-block-tab^='chat:']").first().click()
     await current("picking another tab of the session")
   }
   await open()
@@ -201,7 +201,10 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
     await seed(page)
   }
   await open()
-  const box = page.locator("textarea:not(.xterm-helper-textarea)").filter({ visible: true }).last()
+  const box = page
+    .locator(phone ? "textarea:not(.xterm-helper-textarea)" : "[data-block-body][data-kind='chat'] textarea")
+    .filter({ visible: true })
+    .last()
   await box.fill("Ship it")
   await shot("typing")
   await box.press("ControlOrMeta+Enter")

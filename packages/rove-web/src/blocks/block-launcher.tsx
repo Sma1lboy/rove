@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ContextWedge } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
+import { memo, useCallback, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
@@ -100,6 +101,40 @@ export function BlockMore(props: {
   )
 }
 
+type Shown = Omit<Launch, "run">
+
+const SAME: readonly (keyof Shown)[] = ["key", "label", "icon", "on", "ring", "unread", "popup"]
+
+const LaunchButton = memo(
+  function LaunchButton({ one, press }: { one: Shown; press: (key: string) => void }) {
+    const label = one.unread ? `${one.label} · ${t("panel.blockNews")}` : one.label
+    return (
+      <Button
+        variant="row"
+        className={iconButton(one.on ? { on: true } : {})}
+        title={label}
+        aria-label={label}
+        aria-pressed={one.on}
+        aria-haspopup={one.popup ? "dialog" : undefined}
+        data-block-launch={one.key}
+        data-share-open={one.key === "share" ? "" : undefined}
+        onClick={() => press(one.key)}
+      >
+        {one.ring === undefined ? <Icon name={one.icon} size="md" /> : <ContextWedge percent={one.ring} />}
+        {one.unread && (
+          <span
+            className={ICON_BUTTON_DOT}
+            data-panel-unread={one.unread}
+            data-browser-unread={one.unread === "browser" ? "" : undefined}
+            aria-hidden="true"
+          />
+        )}
+      </Button>
+    )
+  },
+  (was, now) => was.press === now.press && SAME.every((key) => was.one[key] === now.one[key]),
+)
+
 export function BlockLauncher(props: {
   model: AppModel
   task: TaskRow
@@ -170,35 +205,12 @@ export function BlockLauncher(props: {
     })
   const away = folded(list, props.room, more.length)
   const tucked = list.filter((one) => away.has(one.key))
-  const news = (one: Launch): string => (one.unread ? `${one.label} · ${t("panel.blockNews")}` : one.label)
+  const runs = useRef(list)
+  runs.current = list
+  const press = useCallback((key: string) => runs.current.find((one) => one.key === key)?.run(), [])
   return (
     <>
-      {list.map((one) =>
-        away.has(one.key) ? null : (
-          <Button
-            key={one.key}
-            variant="row"
-            className={iconButton(one.on ? { on: true } : {})}
-            title={news(one)}
-            aria-label={news(one)}
-            aria-pressed={one.on}
-            aria-haspopup={one.popup ? "dialog" : undefined}
-            data-block-launch={one.key}
-            data-share-open={one.key === "share" ? "" : undefined}
-            onClick={one.run}
-          >
-            {one.ring === undefined ? <Icon name={one.icon} size="md" /> : <ContextWedge percent={one.ring} />}
-            {one.unread && (
-              <span
-                className={ICON_BUTTON_DOT}
-                data-panel-unread={one.unread}
-                data-browser-unread={one.unread === "browser" ? "" : undefined}
-                aria-hidden="true"
-              />
-            )}
-          </Button>
-        ),
-      )}
+      {list.map((one) => (away.has(one.key) ? null : <LaunchButton key={one.key} one={one} press={press} />))}
       <BlockMore
         leaf={props.leaf}
         unread={tucked.find((one) => one.unread)?.unread}
