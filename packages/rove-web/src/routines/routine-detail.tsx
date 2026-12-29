@@ -38,7 +38,7 @@ export function RoutineDetail(props: {
   when: (iso: string | undefined) => string
   openRun: (taskId: string, tabId?: string) => void
   onRunNow: () => void
-  onToggle: () => void
+  onToggle: (next: boolean) => Promise<unknown>
   onEdit: ((startAt?: "name" | "schedule") => void) | undefined
   zone: SchedulePreview | undefined
   onDelete: () => void
@@ -70,11 +70,11 @@ export function RoutineDetail(props: {
             {t(routine.enabled ? "pages.routinesActive" : "pages.routinesPaused")}
           </span>
           <Switch
+            key={routine.id}
             on={routine.enabled}
-            disabled={busy}
             title={t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
             aria-label={t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
-            onClick={props.onToggle}
+            onFlip={props.onToggle}
           />
           <Button disabled={busy} onClick={props.onRunNow}>
             {t("pages.routineRunNow")}

@@ -4,7 +4,7 @@ import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { type FormEvent, useEffect } from "react"
 import { t } from "../i18n/index.ts"
-import { useRemembered } from "../lib/remembered.ts"
+import { requestRemembered, useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, toast } from "../ui.ts"
@@ -41,7 +41,7 @@ export function useBuiltinMods(model: AppModel) {
   }, [model])
   const flip = (mod: BuiltinModRow) => {
     const next = !installed.has(mod.id)
-    void model.client
+    return model.client
       .request("builtinMod.setInstalled", { id: mod.id, installed: next })
       .then(() => {
         if (!next && page.get() === mod.id) page.set(null)
@@ -127,9 +127,10 @@ export function InstallForm(props: {
   )
 }
 
-export function setModEnabled(model: AppModel, p: ModRow, onDone: () => void): void {
-  void model.client
-    .request("plugin.setEnabled", { id: p.id, enabled: !p.enabled })
+export function setModEnabled(model: AppModel, p: ModRow, onDone: () => void, enabled = !p.enabled): Promise<void> {
+  return model.client
+    .request("plugin.setEnabled", { id: p.id, enabled })
+    .then(() => requestRemembered(model.client, "plugins.list"))
     .then(onDone)
     .catch((e) => toast(errorText(e), "error"))
 }

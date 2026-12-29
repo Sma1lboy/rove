@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react"
+import { type ButtonHTMLAttributes, useRef, useState } from "react"
 import { PRESS } from "./motion"
 
 const TRACK =
@@ -6,12 +6,60 @@ const TRACK =
 const KNOB =
   "absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-[white] shadow-knob transition-[translate,width] duration-180 ease-snap group-aria-checked:translate-x-4 group-aria-checked:bg-[oklch(from_var(--primary)_clamp(0.2,(0.85-l)*99,1)_0_0)] motion-safe:group-data-press:w-5 motion-safe:group-data-press:group-aria-checked:translate-x-3 motion-reduce:transition-none"
 
+export type Flip = (next: boolean) => unknown
+
+export function useFlip(on: boolean, send?: Flip): [shown: boolean, flip: () => void] {
+  const [want, setWant] = useState<boolean>()
+  const wanted = useRef<boolean>(undefined)
+  const latest = useRef(send)
+  latest.current = send
+  const follow = async (first: boolean, reply: unknown) => {
+    let sent = first
+    try {
+      await reply
+      while (wanted.current !== undefined && wanted.current !== sent) {
+        sent = wanted.current
+        await latest.current?.(sent)
+      }
+    } catch {
+    } finally {
+      wanted.current = undefined
+      setWant(undefined)
+    }
+  }
+  const flip = () => {
+    const next = !(wanted.current ?? on)
+    if (wanted.current === undefined) {
+      const reply = latest.current?.(next)
+      if (!(reply instanceof Promise)) return
+      void follow(next, reply)
+    }
+    wanted.current = next
+    setWant(next)
+  }
+  return [want ?? on, flip]
+}
+
 export function Switch({
   on,
+  onFlip,
+  onClick,
   ...rest
-}: { on: boolean } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "role" | "className" | "aria-checked">) {
+}: { on: boolean; onFlip?: Flip } & Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "type" | "role" | "className" | "aria-checked"
+>) {
+  const [shown, flip] = useFlip(on, onFlip)
   return (
-    <button type="button" role="switch" aria-checked={on} className={TRACK} {...PRESS} {...rest}>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={shown}
+      className={TRACK}
+      {...PRESS}
+      {...rest}
+      onClick={onFlip ? flip : onClick}
+    >
       <span className={KNOB} />
     </button>
   )

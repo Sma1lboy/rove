@@ -202,7 +202,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     when: when,
     openRun: openRun,
     onRunNow: () => void runNow(),
-    onToggle: () => void toggleEnabled(),
+    onToggle: (next: boolean) => toggleEnabled(next),
     onEdit: selected.script ? undefined : editRoutine,
     zone,
     onDelete: requestDelete,

@@ -5,8 +5,8 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { Section } from "@sma1lboy/rove-ui/section.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
-import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
-import { useEffect, useState } from "react"
+import { type Flip, Switch, useFlip } from "@sma1lboy/rove-ui/switch.tsx"
+import { type ReactNode, useEffect, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar, BotPat } from "../bot-avatar.tsx"
 import { chatHealth } from "../connectors/chat-health.ts"
@@ -14,7 +14,7 @@ import { handConnector } from "../connectors/connector-handoff.tsx"
 import { CONN_ICON } from "../connectors/connector-icon.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { GateAsks } from "../inbox/gate-asks.tsx"
-import { useLastReply, useRemembered } from "../lib/remembered.ts"
+import { requestRemembered, useLastReply, useRemembered } from "../lib/remembered.ts"
 import { isFarRun } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, useCopy, useReload } from "../mods/pages-kit.ts"
@@ -75,6 +75,47 @@ interface Conn {
 const FILES = ["SOUL.md", "MEMORY.md"] as const
 const ROUTINES_POLL_MS = 15_000
 
+function NextRoutine(props: {
+  routine: RoutinesReply["automations"][number]
+  name: string
+  when: string
+  issue: (enabled: boolean) => ReactNode
+  onOpen: (() => void) | undefined
+  onFlip: Flip
+}) {
+  const { routine, name } = props
+  const [enabled, flip] = useFlip(routine.enabled, props.onFlip)
+  const line = (
+    <>
+      <span className={props.when}>
+        {!enabled ? t("bots.off") : routine.nextRunAt ? <WhenTime iso={routine.nextRunAt} next /> : t("bots.onEvent")}
+      </span>
+      <span className={BOT_ROW_TEXT}>
+        <span className={BOT_LINE_TEXT} title={name}>
+          {name}
+        </span>
+        {props.issue(enabled)}
+      </span>
+    </>
+  )
+  return (
+    <div className={BOT_LINE}>
+      {props.onOpen ? (
+        <Button
+          variant="row"
+          className={`${BOT_LINE_ROW} flex-1 active:scale-97 motion-reduce:active:scale-none`}
+          onClick={props.onOpen}
+        >
+          {line}
+        </Button>
+      ) : (
+        line
+      )}
+      <Switch on={enabled} aria-label={name} onClick={flip} />
+    </div>
+  )
+}
+
 export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const { auto } = useCopy()
@@ -113,17 +154,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useEffect(() => void loadBotFace(model, task.id), [model, task.id])
   const face = useStore(botFaces)[task.id]
   const off = face?.off ?? []
-  const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const next = routines?.automations ?? []
-  const when = next.some((r) => (flipped[r.id] ?? r.enabled) && r.nextRunAt && isFarRun(r.nextRunAt))
-    ? BOT_WHEN_WIDE
-    : BOT_WHEN
-  useEffect(() => {
-    setFlipped((old) => {
-      const left = Object.entries(old).filter(([id, on]) => next.find((r) => r.id === id)?.enabled !== on)
-      return left.length === Object.keys(old).length ? old : Object.fromEntries(left)
-    })
-  }, [next])
+  const when = next.some((r) => r.enabled && r.nextRunAt && isFarRun(r.nextRunAt)) ? BOT_WHEN_WIDE : BOT_WHEN
   const routineName = (routine: { tag?: string; name: string }): string =>
     routine.tag === BOT_ROUTINE_TAG ? t("bots.checkins") : routine.name
   const lastIssue = (id: string) => {
@@ -156,14 +188,14 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         }}
       />,
     )
-  const setRoutine = (id: string, enabled: boolean): void => {
-    setFlipped((old) => ({ ...old, [id]: enabled }))
-    model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
-      setFlipped(({ [id]: _, ...old }) => old)
-      reload()
-      toast(err instanceof Error ? err.message : String(err), "error")
-    })
-  }
+  const setRoutine = (id: string, enabled: boolean) =>
+    model.client
+      .request("routine.setEnabled" as never, { id, enabled })
+      .then(() => requestRemembered(model.client, "bots.routines", { taskId: task.id }))
+      .then(reload, (err) => {
+        reload()
+        toast(err instanceof Error ? err.message : String(err), "error")
+      })
   const conns: Conn[] = [
     ...(["lark", "weixin"] as const).map((id) => {
       const row = chat?.connectors.find((c) => c.id === id)
@@ -215,7 +247,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   }
   const owned = (conn: Conn): boolean => conn.id !== "github"
   const isOn = (conn: Conn): boolean => (owned(conn) ? conn.agent === task.id : !off.includes(conn.id))
-  const route = (conn: Conn, here: boolean): void =>
+  const route = (conn: Conn, here: boolean) =>
     handConnector(model, {
       id: conn.id,
       name: t(`bots.${conn.id}`),
@@ -228,25 +260,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           [conn.id]: fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null,
         })),
     })
-  const allow = (conn: Conn, on: boolean): void => {
-    const old = face ?? { images: {} }
-    const put = (list: readonly string[]) => botFaces.set({ ...botFaces.get(), [task.id]: { ...old, off: list } })
-    const next = on ? off.filter((id) => id !== conn.id) : [...off, conn.id]
-    put(next)
-    model.client
+  const allow = (conn: Conn, on: boolean) => {
+    const list = on ? off.filter((id) => id !== conn.id) : [...off, conn.id]
+    const put = (next: readonly string[]) =>
+      botFaces.set({ ...botFaces.get(), [task.id]: { ...(face ?? { images: {} }), off: next } })
+    return model.client
       .request<{ off: string[] }>("bots.connectorSet" as never, { taskId: task.id, tabId: botTab([]), id: conn.id, on })
       .then(
-        (reply) => put(reply.off ?? next),
-        (err) => {
-          put(off)
-          toast(err instanceof Error ? err.message : String(err), "error")
-        },
+        (reply) => put(reply.off ?? list),
+        (err) => toast(err instanceof Error ? err.message : String(err), "error"),
       )
   }
-  const flip = (conn: Conn): void => {
-    if (owned(conn)) route(conn, !isOn(conn))
-    else allow(conn, !isOn(conn))
-  }
+  const flip = (conn: Conn, on: boolean) => (owned(conn) ? route(conn, on) : allow(conn, on))
   const connHealth = (conn: Conn) =>
     owned(conn) && isOn(conn) ? chatHealth(chat?.connectors.find((row) => row.id === conn.id)) : null
   const connSub = (conn: Conn): string =>
@@ -329,54 +354,23 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         )}
         <Stale key={String(!routines)} stale={routinesRead.stale} className="flex flex-col gap-1 empty:hidden">
           {routines && next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
-          {next.map((routine) => {
-            const line = (
-              <>
-                <span className={when}>
-                  {!(flipped[routine.id] ?? routine.enabled) ? (
-                    t("bots.off")
-                  ) : routine.nextRunAt ? (
-                    <WhenTime iso={routine.nextRunAt} next />
-                  ) : (
-                    t("bots.onEvent")
-                  )}
-                </span>
-                <span className={BOT_ROW_TEXT}>
-                  <span className={BOT_LINE_TEXT} title={routineName(routine)}>
-                    {routineName(routine)}
-                  </span>
-                  {routineNeedsYou(routines ?? null, {
-                    ...routine,
-                    enabled: flipped[routine.id] ?? routine.enabled,
-                  }) && (
-                    <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
-                      {lastIssue(routine.id)}
-                    </Swap>
-                  )}
-                </span>
-              </>
-            )
-            return (
-              <div key={routine.id} className={BOT_LINE}>
-                {routine.tag === BOT_ROUTINE_TAG ? (
-                  line
-                ) : (
-                  <Button
-                    variant="row"
-                    className={`${BOT_LINE_ROW} flex-1 active:scale-97 motion-reduce:active:scale-none`}
-                    onClick={() => openRoutine(routine.id)}
-                  >
-                    {line}
-                  </Button>
-                )}
-                <Switch
-                  on={flipped[routine.id] ?? routine.enabled}
-                  aria-label={routineName(routine)}
-                  onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
-                />
-              </div>
-            )
-          })}
+          {next.map((routine) => (
+            <NextRoutine
+              key={routine.id}
+              routine={routine}
+              name={routineName(routine)}
+              when={when}
+              issue={(enabled) =>
+                routineNeedsYou(routines ?? null, { ...routine, enabled }) && (
+                  <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
+                    {lastIssue(routine.id)}
+                  </Swap>
+                )
+              }
+              onOpen={routine.tag === BOT_ROUTINE_TAG ? undefined : () => openRoutine(routine.id)}
+              onFlip={(enabled) => setRoutine(routine.id, enabled)}
+            />
+          ))}
         </Stale>
         <Button variant="link" className="inline-flex items-center gap-1 self-start" onClick={newRoutine}>
           <Mark is="plus" />
@@ -434,10 +428,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 </span>
                 {conn.on && (
                   <Switch
+                    key={task.id}
                     on={isOn(conn)}
                     aria-label={t(owned(conn) ? "bots.connAnswers" : "bots.connSwitch", { name: t(`bots.${conn.id}`) })}
                     title={owned(conn) ? t(isOn(conn) ? "bots.connGiveBack" : "bots.connTake") : undefined}
-                    onClick={() => flip(conn)}
+                    onFlip={(on) => flip(conn, on)}
                   />
                 )}
               </div>
