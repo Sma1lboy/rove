@@ -54,6 +54,7 @@ export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1 text-meta tex
 export const BOT_COUNT = "text-warning tabular-nums"
 export const BOT_ASK =
   "flex flex-col gap-2 rounded-panel border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-panel px-4 py-4 [&+&]:mt-1"
+export const BOT_ASKS = "flex flex-col gap-3 not-has-[[data-tp-part=gate-ask]]:hidden"
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted-foreground wrap-anywhere"
 export const BOT_ASK_HEAD = "flex min-w-0 items-start gap-1"
 export const BOT_ASK_SKIP = "ml-auto -my-1 flex-none pr-3 touch:-my-2 [&_svg]:[justify-self:end]"
