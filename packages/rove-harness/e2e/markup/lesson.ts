@@ -14,6 +14,7 @@ header{position:sticky;top:0;height:56px;padding:14px 32px;background:#fff;borde
 main{max-width:760px;margin:0 auto;padding:16px 32px 400px}h2{font-size:22px;margin:36px 0 8px}
 #log{height:240px;overflow:auto;border:1px solid #b9c7da;border-radius:6px;background:#f4f7fb;margin:24px 0}#log p{margin:0;padding:6px 14px;height:40px}
 iframe{width:100%;height:120px;border:1px solid #dde3ea}
+${process.env.ROVE_MARKUP_BAR ? "html::-webkit-scrollbar{width:15px;background:#eee}html::-webkit-scrollbar-thumb{background:#888}" : ""}
 </style>`
 
 const HEAD = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Loss and learning rate</title>${STYLE}`

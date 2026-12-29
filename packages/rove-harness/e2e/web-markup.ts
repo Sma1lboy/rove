@@ -221,10 +221,11 @@ const PARTS = {
     const place = [await m.top(), await m.top("#log")]
     const color = await markColor(page)
     const expected = await m.spots()
+    const wide = await (await m.frame()).evaluate(() => document.documentElement.clientWidth)
     const pictures = await send(seat)
     const seen = await Promise.all(pictures.map((png) => marksIn(page, png, color)))
     check("each marked place has a picture of its own", pictures.length === 5 && new Set(pictures.map((png) => png.toString("base64"))).size === 5 && seen.every((one) => one.marked > 80), { seen, expected })
-    check("a picture is the rows around its marks, across the page", seen.every((one) => Math.abs(one.width - b.width) <= 1 && one.height >= 100 && one.height < b.height / 2), [seen, b])
+    check("a picture is the rows around its marks, across the page", seen.every((one) => Math.abs(one.width - wide) <= 1 && one.height >= 100 && one.height < b.height / 2), [seen, wide, b])
     check("the page is back where it was", m.near(place, [await m.top(), await m.top("#log")]), [place, await m.top(), await m.top("#log")])
     check("nothing is left in the page", await m.until("a clean page", async () => (await (await m.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)) === 0))
     if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `${kind.name()}-sent-${i + 1}.png`), png)
@@ -245,12 +246,13 @@ const PARTS = {
       await draw(seat, m)
       const [b, place, marks] = [await m.box(), await m.top(), await m.spots()]
       const tall = Math.max(...marks.map((one) => one.bottom)) - Math.min(...marks.map((one) => one.top)) + 192
+      const wide = await (await m.frame()).evaluate(() => document.documentElement.clientWidth)
       const pictures = await send(seat)
       const color = await markColor(seat.page)
       const seen = await Promise.all(pictures.map((png) => marksIn(seat.page, png, color)))
       const header = await Promise.all(pictures.map((png) => marksIn(seat.page, png, "rgb(36, 86, 166)")))
       if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `${kind.name()}-${path.slice(1) || "lesson"}-${seen.length}of-${i + 1}.png`), png)
-      return { m, b, seen, tall, header: header.reduce((sum, one) => sum + one.marked, 0), back: (await m.top()) === place }
+      return { m, b, seen, tall, wide, header: header.reduce((sum, one) => sum + one.marked, 0), back: (await m.top()) === place }
     }
     const to = async (m: ReturnType<typeof tools>, sel: string) => {
       await (await m.frame()).evaluate((s) => document.querySelector(s)!.scrollIntoView({ block: "center", behavior: "instant" }), sel)
@@ -282,7 +284,7 @@ const PARTS = {
       await chain(seat, m, 5)
     })
     const one = long.seen[0]
-    check("marks longer than the page are one long picture", long.seen.length === 1 && one !== undefined && one.height > long.b.height * 1.5 && around(one.height, long.tall) && Math.abs(one.width - long.b.width) <= 1, [long.seen, long.tall, long.b])
+    check("marks longer than the page are one long picture", long.seen.length === 1 && one !== undefined && one.height > long.b.height * 1.5 && around(one.height, long.tall) && Math.abs(one.width - long.wide) <= 1, [long.seen, long.tall, long.wide])
     check("the header that stays put is not in it, and the page is back where it was", long.header === 0 && none.header > 0 && long.back, [long.header, none.header])
     const pane = await sentFrom("/app", async (seat, m) => chain(seat, m, 4, "#pane"))
     const inner = await pane.m.rect("#pane")
@@ -293,7 +295,7 @@ const PARTS = {
     })
     check("a part that keeps moving is never joined across", moving.seen.length > 1 && moving.seen.every((one) => one.marked > 80 && one.height <= moving.tall), [moving.seen, moving.tall])
     let stays = false
-    const wide = await sentFrom("/wide", async (seat, m) => {
+    const table = await sentFrom("/wide", async (seat, m) => {
       await to(m, "#wide")
       const [b, r] = [await m.box(), await m.rect("#wide")]
       await m.use("Text")
@@ -304,7 +306,7 @@ const PARTS = {
       await m.use("Pen")
       await chain(seat, m, 3)
     })
-    check("a note at the top edge of a part that scrolls sideways stays, and goes in the same long picture", stays && wide.seen.length === 1 && around(wide.seen[0]?.height ?? 0, wide.tall), [stays, wide.seen, wide.tall])
+    check("a note at the top edge of a part that scrolls sideways stays, and goes in the same long picture", stays && table.seen.length === 1 && around(table.seen[0]?.height ?? 0, table.tall), [stays, table.seen, table.tall])
     const late = await sentFrom("/late", async (seat, m) => {
       await to(m, "#h3")
       await (await m.frame()).evaluate(() => Reflect.set(window, "late", scrollY + 500))

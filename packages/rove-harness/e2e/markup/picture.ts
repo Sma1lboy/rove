@@ -32,7 +32,7 @@ export async function marksIn(page: Page, png: Buffer, color: string): Promise<S
 
 export async function drawnCapture(page: Page): Promise<void> {
   await page.exposeFunction("__roveWindow", async () => (await page.screenshot()).toString("base64"))
-  await page.addInitScript(() => {
+  await page.addInitScript((lag) => {
     if (window !== window.top) return
     const devices = navigator.mediaDevices ?? {}
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: devices })
@@ -45,6 +45,7 @@ export async function drawnCapture(page: Page): Promise<void> {
         const img = new Image()
         img.src = `data:image/png;base64,${await (window as unknown as { __roveWindow(): Promise<string> }).__roveWindow()}`
         await img.decode()
+        if (lag > 0) await new Promise((later) => setTimeout(later, lag))
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
       }
       await draw()
@@ -57,5 +58,5 @@ export async function drawnCapture(page: Page): Promise<void> {
       void again()
       return stream
     }
-  })
+  }, Number(process.env.ROVE_MARKUP_LAG ?? 0))
 }
