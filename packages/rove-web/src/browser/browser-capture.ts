@@ -202,8 +202,27 @@ export function snapCapture(snap: (part: Crop) => Promise<HTMLCanvasElement>): C
       await eye.look(box)
       fresh = undefined
     },
-    grab,
-    shot: (box, name) => pngOf(grab(box), name),
+    settled: eye.settled,
+    grab: async (box, cut = { top: 0, bottom: 1, from: 0, to: 1 }) => {
+      const seen = fresh
+      fresh = undefined
+      eye.took(seen?.seen)
+      const part = (wide: number, tall: number): Crop => ({
+        x: Math.round(wide * cut.from),
+        y: Math.round(tall * cut.top),
+        width: Math.round(wide * (cut.to - cut.from)),
+        height: Math.round(tall * (cut.bottom - cut.top)),
+      })
+      if (!seen) return snap(part(box.width, box.height))
+      const { x, y, width, height } = part(seen.all.width, seen.all.height)
+      const canvas = document.createElement("canvas")
+      canvas.width = width
+      canvas.height = height
+      canvas
+        .getContext("2d", { willReadFrequently: true })
+        ?.drawImage(seen.all, x, y, width, height, 0, 0, width, height)
+      return canvas
+    },
   }
 }
 
