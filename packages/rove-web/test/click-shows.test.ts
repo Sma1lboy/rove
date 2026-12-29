@@ -69,28 +69,28 @@ test("two settings changed in a row stay changed while the first reply is older 
   const { client, calls } = await harness()
   const before = prefsStore.get().prefs
   const pref = () => prefsStore.get().prefs
-  const toast = setPref(client, "notifyToast", !before.notifyToast)
-  const sound = setPref(client, "notifySound", !before.notifySound)
-  calls[0]?.resolve({ prefs: { ...before, notifyToast: !before.notifyToast } })
-  await toast
-  expect(pref().notifySound).toBe(!before.notifySound)
+  const first = setPref(client, "toast", !before.toast)
+  const sound = setPref(client, "sound", !before.sound)
+  calls[0]?.resolve({ prefs: { ...before, toast: !before.toast } })
+  await first
+  expect(pref().sound).toBe(!before.sound)
   calls[1]?.reject(new Error("no"))
   await sound
-  expect(pref().notifySound).toBe(before.notifySound)
-  expect(pref().notifyToast).toBe(!before.notifyToast)
+  expect(pref().sound).toBe(before.sound)
+  expect(pref().toast).toBe(!before.toast)
 })
 
 test("an earlier failure for one setting does not undo a later click on it", async () => {
   const { client, calls } = await harness()
-  const before = prefsStore.get().prefs.notifySound
-  const first = setPref(client, "notifySound", !before)
-  const second = setPref(client, "notifySound", before)
+  const before = prefsStore.get().prefs.sound
+  const first = setPref(client, "sound", !before)
+  const second = setPref(client, "sound", before)
   calls[0]?.reject(new Error("no"))
   await first
-  expect(prefsStore.get().prefs.notifySound).toBe(before)
-  calls[1]?.resolve({ prefs: { notifySound: before } })
+  expect(prefsStore.get().prefs.sound).toBe(before)
+  calls[1]?.resolve({ prefs: { sound: before } })
   await second
-  expect(prefsStore.get().prefs.notifySound).toBe(before)
+  expect(prefsStore.get().prefs.sound).toBe(before)
 })
 
 test("Enter pressed again while a dialog is saving sends nothing more", () => {
