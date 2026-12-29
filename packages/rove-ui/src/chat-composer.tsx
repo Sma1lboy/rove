@@ -342,7 +342,6 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   removeLabel?: string
   onEdit?: (item: T) => void
   canEdit?: (item: T) => boolean
-  busy?: (item: T) => boolean
   onRemove?: (item: T) => void
   canRemove?: (item: T) => boolean
   busy?: (item: T) => boolean
