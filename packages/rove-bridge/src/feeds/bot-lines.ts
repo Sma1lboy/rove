@@ -28,6 +28,7 @@ export type TailMessage = {
   readonly blocks?: readonly Block[]
   readonly via?: unknown
   readonly scheduled?: true
+  readonly reacts?: readonly unknown[]
 }
 export type Tail = { readonly session: string; readonly messages: readonly TailMessage[]; readonly older?: string }
 export type EngineTab = { readonly id: string; readonly sessionId?: string }
@@ -107,11 +108,12 @@ function rowsOf(messages: readonly TailMessage[]): Row[] {
     }
     const all = textOf(message)
     const tools = blocks.filter((block) => block.type === "tool_call")
-    if (!all && tools.length === 0 && !has("image")) continue
+    const lifted = !all && message.reacts !== undefined
+    if (!all && !lifted && tools.length === 0 && !has("image")) continue
     const own =
       role !== "assistant"
         ? withoutEngineNotes(all) || all
-        : reactsOnly(all)
+        : lifted || reactsOnly(all)
           ? BOT_QUIET
           : withoutQuietLine(withoutReactions(all))
     const text = role === "assistant" && tools.length > 0 && saysQuiet(own) ? "" : own

@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import type { SearchResult } from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
@@ -111,4 +112,38 @@ it("finds words in any order and lists the exact phrase first, even from an olde
   const one = (await run("search", "--query", "relay token", "--limit", "1")) as SearchResult
   expect(one.matches.map((hit) => hit.taskId)).toEqual(["old"])
   expect(one.truncated).toBe(true)
+})
+
+it("hands a bot's reactions over apart from its words, and leaves any other session's reply as written", async () => {
+  const reply = (id: string, text: string) => {
+    talk(join(home, id), id, "we shipped", "thanks")
+    const file = join(home, ".claude", "projects", encodeCwd(join(home, id)), `${id}.jsonl`)
+    const rows = readFileSync(file, "utf8").trim().split("\n")
+    const said = (uuid: string, words: string) =>
+      JSON.stringify({
+        ...JSON.parse(rows[0] ?? ""),
+        type: "assistant",
+        uuid,
+        message: { role: "assistant", content: [{ type: "text", text: words }] },
+      })
+    writeFileSync(file, `${[rows[0], said("r1", text), rows[1], said("r2", "[react ❤️]")].join("\n")}\n`)
+  }
+  type Read = { history: { messages: { role: string; blocks: { text: string }[]; reacts?: unknown }[] } }
+  const replies = async (id: string, connector?: string) => {
+    reply(id, "[react 🎉]\nCongrats")
+    openTab(id, id)
+    const run = rove([taskFixture({ ...own(id), ...(connector ? { connector } : {}) } as never)])
+    const { history } = (await run("read-output", "--task-id", id)) as Read
+    return history.messages
+      .filter((message) => message.role === "assistant")
+      .map(({ blocks, reacts }) => ({ said: blocks.map((block) => block.text), reacts }))
+  }
+  expect(await replies("bot", BOT_CONNECTOR)).toEqual([
+    { said: ["Congrats"], reacts: [{ emoji: "🎉" }] },
+    { said: [], reacts: [{ emoji: "❤️" }] },
+  ])
+  expect(await replies("plain")).toEqual([
+    { said: ["[react 🎉]\nCongrats"], reacts: undefined },
+    { said: ["[react ❤️]"], reacts: undefined },
+  ])
 })

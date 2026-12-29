@@ -43,6 +43,7 @@ export interface EngineActivityDetail {
   readonly compact?: { readonly trigger?: "manual" | "auto" }
   readonly subagent?: { readonly type?: string; readonly id?: string }
   readonly note?: string
+  readonly quiet?: true
   readonly exit?: {
     readonly code?: number | null
     readonly signal?: string | null

@@ -20,6 +20,7 @@ afterEach(() => void vi.restoreAllMocks())
 function session(bot: boolean) {
   const live = createLiveState("claude", [], null)
   const ended: string[] = []
+  const quiet: boolean[] = []
   const turn = { sessionId: "", stops: 0, answer: null, accept: () => {} } as unknown as HostTurnState
   const reporter = { report: async () => {}, raiseGate: async () => true, ownerWatching: () => false } as never
   const { host } = createHeadlessHostBridge({
@@ -30,13 +31,17 @@ function session(bot: boolean) {
     live,
     reporter,
     turn,
-    report: (kind) => void ended.push(kind),
+    report: (kind, detail) => {
+      ended.push(kind)
+      quiet.push(detail?.quiet === true)
+    },
   })
   const seen: string[] = []
   return {
     host,
     live: live.get,
     ended,
+    quiet,
     seen,
     write: (...chunks: string[]) => {
       for (const chunk of chunks) {
@@ -67,7 +72,12 @@ describe("a bot's [react] line while the reply is being written", () => {
     bot.host.turnEnd()
     expect([bot.live().text, bot.live().settled, bot.live().error]).toEqual(["", "", null])
     expect(bot.ended.at(-1)).toBe("turn-complete")
+    expect(bot.quiet.at(-1)).toBe(true)
     expect(printed).not.toContain("react")
+    bot.write("[react 🎉]", "\nCongrats")
+    bot.host.settle("[react 🎉]\nCongrats")
+    bot.host.turnEnd()
+    expect(bot.quiet.at(-1)).toBe(false)
   })
 
   it("an emoji outside the set or a line never closed leaves the words and no bracket", () => {

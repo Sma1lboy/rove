@@ -324,6 +324,7 @@ function buildHostCallbacks(
   const { engine, cwd, io, live, turn, report } = ctx
   const gate = ctx.reacts ? reactionGate() : null
   let reacted: readonly BotReact[] = []
+  let said = false
   const react = (now: readonly BotReact[]): void => {
     if (turn.checkin || now.length === 0) return
     const all = [...reacted, ...now]
@@ -385,6 +386,7 @@ function buildHostCallbacks(
         io.prose.end()
         react(read.reacts)
         reacted = [...reacted, ...read.reacts]
+        said ||= saysQuiet(text)
         live.set({ settled: "", text: "" })
         return
       }
@@ -398,6 +400,7 @@ function buildHostCallbacks(
       moved("preparing")
       react(read.reacts)
       reacted = [...reacted, ...read.reacts]
+      said ||= read.text.trim() !== ""
       live.set({ settled: withoutQuietLine(read.text), text: "" })
     },
     tool: (label, toolId) => {
@@ -430,7 +433,9 @@ function buildHostCallbacks(
     turnStart: actions.turnStart,
     turnEnd: (error) => {
       gate?.end()
+      const onlyReacted = reacted.length > 0 && !said
       reacted = []
+      said = false
       forgetSent(live)
       if (engine === "codex") asks.answerAll(ASK_REPLIED)
       else if (error || turn.interrupted) asks.answerAll("deny")
@@ -440,21 +445,22 @@ function buildHostCallbacks(
       if (turn.interrupted) io.note("Interrupted.")
       else if (error) io.say(`\x1b[31m${error}\x1b[0m\n`)
       const failed = turn.interrupted ? undefined : error
-      const said = turn.checkin ? undefined : failed
+      const shown = turn.checkin ? undefined : failed
       const detail = failed ? failureDetail(engine, failed) : undefined
       live.set({
         ...idleTurn,
         movedAt: Date.now(),
         ask: asking,
-        error: said ?? null,
-        failure: said ? knownFailure(engine, said) : null,
+        error: shown ?? null,
+        failure: shown ? knownFailure(engine, shown) : null,
       })
       io.title(false)
       const ended = turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete"
       if (turn.checkin && live.get().nudge) {
         if (failed) ctx.unsaid?.(turn.since)
         report(ended, detail, true)
-      } else if (!asking && !turn.checkin) report(ended, detail)
+      } else if (!asking && !turn.checkin)
+        report(ended, ended === "turn-complete" && onlyReacted ? { quiet: true } : detail)
       if (!turn.interrupted && !error) turn.accept()
       turn.checkin = false
       turn.handoff = null

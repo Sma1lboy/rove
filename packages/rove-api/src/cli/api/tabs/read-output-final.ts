@@ -1,4 +1,4 @@
-import { withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
+import { type BotReact, readReactions, withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { type ReadOutputEnvelope, clipStrings } from "./read-output-page.ts"
 
@@ -18,6 +18,30 @@ function lastSaid(messages: readonly unknown[], bot: boolean): FinalMessage | nu
     if (text.trim()) return { index: message.index, at: message.timestamp, text: clipStrings(text) as string }
   }
   return null
+}
+
+function liftFrom(message: Message): Message {
+  if (message.role !== "assistant") return message
+  const reacts: BotReact[] = []
+  let opening = true
+  const blocks = message.blocks.flatMap((block) => {
+    if (!opening || block.type !== "text") return [block]
+    const read = readReactions(block.text)
+    reacts.push(...read.reacts)
+    opening = read.text.trim() === ""
+    if (read.text === block.text) return [block]
+    return opening ? [] : [{ ...block, text: read.text }]
+  })
+  return blocks.some((block, i) => block !== message.blocks[i]) || blocks.length < message.blocks.length
+    ? { ...message, blocks, reacts }
+    : message
+}
+
+export function liftReactions(read: ReadOutputEnvelope): ReadOutputEnvelope {
+  const { history } = read
+  return history
+    ? { ...read, history: { ...history, messages: (history.messages as readonly Message[]).map(liftFrom) } }
+    : read
 }
 
 export async function readFinalMessage(

@@ -138,7 +138,7 @@ function Body({ m, ...speaker }: { m: GroupMsg } & Speaker) {
       <div className={`msg-tail ${m.who ? "" : "msg-reacts"} min-w-0 text-foreground`}>
         <Words m={m} {...speaker} />
       </div>
-    ) : m.offer ? null : (
+    ) : m.offer || m.files?.length ? null : (
       <p className={NOTE}>{t("bots.wroteBoard")}</p>
     )
   if (m.state === "stopped") return <p className={NOTE}>{t("bots.memberStopped", { name: m.who?.name ?? "" })}</p>

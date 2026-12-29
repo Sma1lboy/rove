@@ -50,6 +50,9 @@ test("a reaction marker is never the bot's line, and a marker alone changes noth
   const checkin = [user("hi"), bot("Hello"), user(`${BOT_CHECKIN}look around`), bot("Looking."), tool]
   for (const last of ["[react 👌]", `[react 👀]\n${BOT_QUIET}`])
     expect(botSaidOf([...checkin, bot(last)])).toEqual(botSaidOf([...checkin, bot(BOT_QUIET)]))
+  const lifted = { role: "assistant", blocks: [], reacts: [{ emoji: "👌" }] }
+  expect(botSaidOf([user("hi"), bot("Hello"), user("done!"), lifted])).toEqual(before)
+  expect(botSaidOf([...checkin, lifted])).toEqual(botSaidOf([...checkin, bot(BOT_QUIET)]))
 })
 
 const row = (id: string, kind: string, since: number, extra: Partial<TaskRow> = {}) =>

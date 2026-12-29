@@ -1,5 +1,5 @@
 import { expect, it, spyOn } from "bun:test"
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
@@ -17,6 +17,8 @@ it("a bot's reaction marker stays out of what it sends to WeChat and what Rove r
     out.push(s)
     return true
   }) as never)
+  const errSpy = spyOn(process.stderr, "write").mockImplementation((() => true) as never)
+  const exit = spyOn(process, "exit")
   try {
     createBot({ name: "Scout", id: "scout" })
     updateBot("scout", { taskId: "TASK-BOT" })
@@ -38,8 +40,19 @@ it("a bot's reaction marker stays out of what it sends to WeChat and what Rove r
     await runWeixinCli(["send", "[react 🎉]\nCongrats"])
     expect(fake.sends.map((send) => send.text)).toEqual(["Congrats"])
     expect(out.join("")).toBe('Sent to WeChat: {"text":"Congrats"}\n')
+    const file = join(process.env.ROVE_HOME_DIR, "reply.md")
+    writeFileSync(file, '[react 😂 "final_v2"]\n\nFrom a file\n')
+    await runWeixinCli(["send", "--file", file])
+    expect(fake.sends.map((send) => send.text)).toEqual(["Congrats", "From a file"])
+    exit.mockImplementation(() => {
+      throw new Error("exit")
+    })
+    await expect(runWeixinCli(["send", "[react 👌]"])).rejects.toThrow("exit")
+    expect(fake.sends).toHaveLength(2)
   } finally {
     outSpy.mockRestore()
+    errSpy.mockRestore()
+    exit.mockRestore()
     await fake.stop()
     for (const [key, value] of [
       ["ROVE_HOME_DIR", before.home],
