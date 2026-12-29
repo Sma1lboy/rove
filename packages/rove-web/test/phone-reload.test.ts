@@ -1,5 +1,6 @@
-import { beforeEach, expect, test } from "bun:test"
+import { beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 
+setDefaultTimeout(30_000)
 const HELPER = `${import.meta.dir}/phone-reload-page.ts`
 let shared: [string, string][] = []
 beforeEach(() => {

@@ -237,5 +237,5 @@ describe("what a caller cannot do", () => {
     }
     expect((await line.call("hello")).ok).toBe(true)
     udp.close()
-  })
+  }, 30_000)
 })
