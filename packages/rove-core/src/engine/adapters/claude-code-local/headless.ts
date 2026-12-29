@@ -329,7 +329,7 @@ export async function runClaudeWith(
     waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, ...extra })
     wake?.()
   }
-  let reportsRead = false
+  const reportsRead = Promise.withResolvers<boolean>()
   const unread = new Map<string, string>()
   const withdraw = async (uuid: string): Promise<boolean> => {
     const { cancelAsyncMessage } = session as Query & { cancelAsyncMessage?: (uuid: string) => Promise<boolean> }
@@ -345,7 +345,7 @@ export async function runClaudeWith(
     modelState,
     handleSystem: (m) => {
       if (isMode(m.permissionMode)) mode = m.permissionMode
-      if (m.capabilities) reportsRead = m.capabilities.includes(REPORTS_READ)
+      if (m.subtype === "init") reportsRead.resolve(m.capabilities?.includes(REPORTS_READ) === true)
       return handleClaudeSystemMessage(m, host)
     },
     watchLatestCommandOutput: watcher.watch,
@@ -366,7 +366,7 @@ export async function runClaudeWith(
     done,
     send: (text) => send(text),
     steer: async (text, id) => {
-      if (!reportsRead) return false
+      if (!(await reportsRead.promise)) return false
       const uuid = randomUUID()
       unread.set(uuid, id)
       send(text, { uuid, priority: "next" })

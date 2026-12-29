@@ -484,6 +484,8 @@ test("a message goes straight into the chat when the bot takes it at once, and i
     0, 1,
   ])
   expect(where({ takesMidTurn: "step" })).toEqual([1, 0])
+  outbox.set({ [key]: [{ id: 1, text: "skip the docs", waits: true, once: "f-1", at, later: true }] })
+  expect(where({ takesMidTurn: "now" })).toEqual([1, 0])
 })
 
 test("messages a stopped bot still holds stay in the queue and say when they go in", () => {

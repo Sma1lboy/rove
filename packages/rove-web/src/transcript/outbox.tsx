@@ -170,7 +170,7 @@ export function Outbox({
             onAgain={() =>
               void deliver(model, taskId, tabId, item.text, item.waits === true, {
                 again: item.id,
-                hold: item.hold === true,
+                hold: item.hold === true || item.later === true,
               }).catch(() => {})
             }
             onEdit={() => back(item)}
@@ -227,6 +227,7 @@ const goesStraightIn = (live: HeadlessLive | null | undefined, item: Unsent): bo
   live.text === "" &&
   item.waits === true &&
   !item.hold &&
+  !item.later &&
   !item.sending &&
   item.failed === undefined &&
   !/^\//.test(item.text) &&

@@ -231,9 +231,9 @@ it("Claude gets the message for its next step, says when it reads it, and gives 
   vi.stubEnv("ANTHROPIC_BASE_URL", "http://127.0.0.1:1")
   const seen = { read: [] as string[], ended: 0 }
   const session = await runClaudeHeadless([], quietHost(seen))
-  expect(await session.steer?.("before the engine said it reports reads", "z")).toBe(false)
+  const early = session.steer?.("and the tests", "b")
   session.send("run the suite")
-  await vi.waitFor(async () => expect(await session.steer?.("and the tests", "b")).toBe(true), 5000)
+  expect(await early).toBe(true)
   expect(await session.steer?.("skip the docs", "a")).toBe(true)
   await vi.waitFor(() => expect(seen.read).toEqual(["a"]))
   expect([await session.unsteer?.("a"), await session.unsteer?.("b")]).toEqual([false, true])

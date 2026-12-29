@@ -24,6 +24,7 @@ export interface Unsent {
   readonly failed?: string | { readonly unconfirmed: true }
   readonly waits?: boolean
   readonly hold?: boolean
+  readonly later?: boolean
   readonly queueId?: string
   readonly followUp?: string
   readonly sending?: boolean
@@ -397,7 +398,7 @@ export async function deliver(
       once,
       at: before?.at ?? Date.now(),
       ...(waits ? { waits } : {}),
-      ...(hold && !(bot && waits) ? { hold } : {}),
+      ...(hold ? (bot && waits ? { later: true } : { hold }) : {}),
       ...(question === undefined ? {} : { ask: question }),
       ...(wake ? { wakes: true } : {}),
     },
