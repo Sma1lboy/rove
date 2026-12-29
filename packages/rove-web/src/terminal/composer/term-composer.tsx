@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { chatsAsBot } from "../../bots/bots.ts"
@@ -7,6 +8,7 @@ import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { AskStack } from "../../inbox/gate-asks.tsx"
 import { overlayOpen, plainEscape, registerChatInterrupt } from "../../keys/esc-interrupt.ts"
+import { isTouch } from "../../keys/key-hints.ts"
 import { useRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
 import { openingWords } from "../../new-session/opening-session.ts"
@@ -500,6 +502,7 @@ export function TermComposer({
         chat={chat === true}
         together={bot}
         stack={stack}
+        onAnswered={() => focusAfterPress(field.current, stack.current, isTouch())}
       />
       {bar}
     </>

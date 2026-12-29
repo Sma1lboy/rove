@@ -50,6 +50,7 @@ export interface StreamActions {
   readonly openSent?: (h: GroupHandoff) => void
   readonly sentNames?: ReadonlyMap<string, string>
   readonly model?: AppModel
+  readonly focus?: (scope: Element | null) => void
 }
 
 export interface StreamCounts {
@@ -248,7 +249,14 @@ export function Row(props: {
       onContextMenu={onMenu}
       className={`group/msg relative flex gap-2 rounded-item px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 ${m.sending ? "opacity-60" : "motion-safe:animate-fade-in"} data-flash:bg-primary-soft`}
     >
-      <div className="w-8 flex-none">{head && <Face m={m} task={props.task} me={act.me} />}</div>
+      <div className="w-8 flex-none">
+        {head && <Face m={m} task={props.task} me={act.me} />}
+        {!head && m.sending && (
+          <span className="pointer-events-none absolute top-1 left-2">
+            <Sending />
+          </span>
+        )}
+      </div>
       <div className="min-w-0 flex-1">
         {head && (
           <div className="flex min-w-0 items-baseline gap-2 leading-5">
@@ -262,6 +270,13 @@ export function Row(props: {
               >
                 {clock(m.at)}
               </time>
+            )}
+            {m.sending && (
+              <span className="relative inline-block w-6 flex-none self-baseline">
+                <span className="absolute left-0 top-0 -translate-y-1/2">
+                  <Sending />
+                </span>
+              </span>
             )}
           </div>
         )}
@@ -278,7 +293,6 @@ export function Row(props: {
           </Button>
         )}
         <Body m={m} model={act.model} task={props.task} />
-        {m.sending && <Sending />}
         {m.ask && act.answer && (
           <div data-group-ask={m.ask.id}>
             <ScreenBlocks
@@ -298,7 +312,9 @@ export function Row(props: {
           </div>
         )}
         {m.files && m.files.length > 0 && <Files files={m.files} bot={!!m.who} model={act.model} />}
-        {m.offer && act.offer && <OfferCard m={m} room={act.room} take={(picks) => act.offer?.(m, picks)} />}
+        {m.offer && act.offer && (
+          <OfferCard m={m} room={act.room} take={(picks) => act.offer?.(m, picks)} focus={act.focus} />
+        )}
         {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0 || sent.length > 0) && (
           <div className={META}>
             {quoted.length > 0 && (

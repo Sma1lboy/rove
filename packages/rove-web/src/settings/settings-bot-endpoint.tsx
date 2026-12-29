@@ -24,9 +24,9 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
   const seq = useRef(0)
   const chain = useRef<Promise<void>>(Promise.resolve())
   if (!value) return <SectionPending failed={failed} error={error} onRetry={reload} />
-  const save = (args: Record<string, string>) => {
+  const save = (args: Record<string, string>, notify = false): Promise<unknown> => {
     const id = JSON.stringify(args)
-    if (queue.current.at(-1)?.id === id) return
+    if (queue.current.at(-1)?.id === id) return Promise.resolve()
     const token = ++seq.current
     queue.current.push({ id, token })
     const change = (now: Endpoint): Endpoint => ({
@@ -34,7 +34,7 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
       ...(typeof args.baseUrl === "string" ? { baseUrl: args.baseUrl } : {}),
       ...(typeof args.model === "string" ? { model: args.model } : {}),
     })
-    void ahead(client, "bots.endpoint", undefined, change, () => {
+    return ahead(client, "bots.endpoint", undefined, change, () => {
       const run = chain.current.then(() => client.request<Endpoint>("bots.endpointSet", args))
       chain.current = run.then(
         () => undefined,
@@ -46,7 +46,11 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
         () => {
           if (args.token !== undefined) setKey((now) => (now.trim() === args.token ? "" : now))
         },
-        (err) => toast(errorText(err), "error"),
+        (err) => {
+          const message = errorText(err)
+          if (notify) toast(message, "error")
+          throw new Error(message)
+        },
       )
       .finally(() => {
         queue.current = queue.current.filter((one) => one.token !== token)
@@ -57,7 +61,7 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
       cancelKey.current = false
       return
     }
-    if (key.trim()) save({ token: key })
+    if (key.trim()) void save({ token: key }, true).catch(() => {})
   }
   return (
     <Stale stale={stale}>

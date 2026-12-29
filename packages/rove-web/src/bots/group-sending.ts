@@ -33,7 +33,7 @@ export const sendingMsgs = (list: readonly GroupSending[], id: string, thread: s
   list
     .filter((one) => one.id === id && one.thread === thread && !one.toQueue)
     .map((one) => ({
-      ref: one.seq === undefined ? `sending:${one.key}` : `${one.seq}`,
+      ref: `sending:${one.key}`,
       seq: one.seq ?? Number.MAX_SAFE_INTEGER,
       who: null,
       state: "said" as const,

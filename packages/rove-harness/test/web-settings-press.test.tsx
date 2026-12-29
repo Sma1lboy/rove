@@ -714,6 +714,93 @@ test("the bot endpoint drops an identical repeat while its save is pending and s
     saves[0]?.reject(new Error("refused"))
     await flush()
   })
+  expect(toasted("refused")).toBe(false)
+  expect(url.value).toBe("http://127.0.0.1:3425")
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("refused")
+  await typeIn(url, "http://127.0.0.1:3426")
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
+test("the bot endpoint key still shows its notice when saving fails", async () => {
+  const saves: Array<ReturnType<typeof deferred>> = []
+  const { sent } = await show(
+    (m) => <BotEndpoint client={m.client} />,
+    (op) => {
+      if (op === "bots.endpoint") return { baseUrl: "http://127.0.0.1:3425", model: "", keyHint: "" }
+      if (op === "bots.endpointSet") {
+        const save = deferred()
+        saves.push(save)
+        return save.promise
+      }
+      return {}
+    },
+  )
+  await act(async () => flush())
+  const key = container.querySelector('[data-setting-id="bots.endpoint.key"] input') as HTMLInputElement
+  expect(key, container.textContent ?? "").toBeDefined()
+  await typeIn(key, "secret")
+  await act(async () => {
+    key.focus()
+    key.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+  })
+  expect(saves).toHaveLength(1)
+  expect(sent[0]?.args).toEqual({ token: "secret" })
+  await act(async () => {
+    saves[0]?.reject(new Error("refused"))
+    await flush()
+  })
+  expect(toasted("refused")).toBe(true)
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
+test("removing one engine profile dots only that profile button", async () => {
+  const saves: Array<ReturnType<typeof deferred>> = []
+  const settings = {
+    ...enginesReply(),
+    engines: enginesReply().engines.map((e) =>
+      e.id === "codex" ? { ...e, profilable: true, profiles: [{ name: "work" }, { name: "home" }] } : e,
+    ),
+  }
+  await show(
+    (m) => <EnginesSection model={m} />,
+    (op) => {
+      if (op === "engines.settings") return settings
+      if (op === "skill.missing") return { engines: ["codex"] }
+      if (op === "bots.endpoint") return { baseUrl: "", model: "", keyHint: "" }
+      if (op === "prefs.get") return { prefs: prefsStore.get().prefs }
+      if (op === "engines.list") return { engines: [] }
+      if (op === "engine.profile.remove") {
+        const save = deferred()
+        saves.push(save)
+        return save.promise
+      }
+      return {}
+    },
+  )
+  await act(async () => flush())
+  await click(document.querySelector('[data-engine="codex"] button[aria-expanded]'))
+  const work = document.querySelector<HTMLButtonElement>('button[aria-label="Remove profile work"]')
+  const home = document.querySelector<HTMLButtonElement>('button[aria-label="Remove profile home"]')
+  expect(work, container.textContent ?? "").toBeDefined()
+  expect(home, container.textContent ?? "").toBeDefined()
+  await click(work)
+  expect(work?.getAttribute("aria-busy")).toBe("true")
+  expect(home?.getAttribute("aria-busy")).toBeNull()
+  await click(home)
+  expect(saves).toHaveLength(2)
+  expect(work?.getAttribute("aria-busy")).toBeNull()
+  expect(home?.getAttribute("aria-busy")).toBe("true")
+  await act(async () => {
+    saves[1]?.resolve({})
+    await flush()
+  })
+  expect(home?.getAttribute("aria-busy")).toBeNull()
+  await act(async () => {
+    saves[0]?.reject(new Error("refused"))
+    await flush()
+  })
+  expect(work?.getAttribute("aria-busy")).toBeNull()
+  expect(home?.getAttribute("aria-busy")).toBeNull()
   expect(toasted("refused")).toBe(true)
 })
 

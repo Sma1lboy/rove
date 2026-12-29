@@ -2,7 +2,7 @@ import type { BoardKind, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
@@ -70,8 +70,14 @@ const KIND = {
   link: "bots.boardLink",
 } as const satisfies Record<BoardKind, string>
 
-export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: readonly number[] | null) => void }) {
+export function OfferCard(props: {
+  m: GroupMsg
+  room?: number
+  take: (picks: readonly number[] | null) => void
+  focus?: (scope: Element | null) => void
+}) {
   const offer = props.m.offer
+  const card = useRef<HTMLDivElement>(null)
   const [off, setOff] = useState<ReadonlySet<number>>(new Set())
   const state = useStore(offers)[props.m.ref]
   if (!offer) return null
@@ -86,6 +92,7 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
   const picks = offer.items.flatMap((_, i) => (off.has(i) ? [] : [i]))
   return (
     <div
+      ref={card}
       className="mt-2 flex max-w-lg flex-col gap-1 rounded-panel outline-hairline outline-border bg-panel p-3 motion-safe:animate-fade-in"
       data-msg-offer={props.m.ref}
     >
@@ -120,7 +127,10 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
           busy={taking}
           disabled={!picks.length}
           data-offer-add=""
-          onClick={() => props.take(picks)}
+          onClick={() => {
+            props.take(picks)
+            props.focus?.(card.current)
+          }}
         >
           {t("bots.offerAdd", { count: picks.length })}
         </Button>
@@ -129,7 +139,10 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
           aria-disabled={taking || undefined}
           data-offer-skip=""
           onClick={() => {
-            if (!taking) props.take(null)
+            if (!taking) {
+              props.take(null)
+              props.focus?.(card.current)
+            }
           }}
         >
           {t("bots.offerSkip")}
@@ -174,10 +187,11 @@ export interface Taken {
 }
 
 export function tookToast({ added = [], same = [], left = 0 }: Partial<Taken>): void {
+  if (!left) return
   const said = [
-    added.length || (!same.length && !left) ? t("bots.offerAdded", { count: added.length }) : "",
+    added.length ? t("bots.offerAdded", { count: added.length }) : "",
     same.length ? t("bots.offerSame", { count: same.length }) : "",
     left ? t("bots.offerLeft", { count: left }) : "",
   ]
-  toast(said.filter(Boolean).join(" · "), left ? "error" : undefined)
+  toast(said.filter(Boolean).join(" · "), "error")
 }

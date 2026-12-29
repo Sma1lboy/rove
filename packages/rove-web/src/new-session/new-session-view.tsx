@@ -1,10 +1,12 @@
 import { SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { useEffect, useRef, useState } from "react"
 import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
 import { panelRows } from "../engine-pick/engine-rows.ts"
 import { useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { useReturnField } from "../lib/soft-return.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -125,6 +127,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     keepPlace(prompt.trim() || attachments.length ? { repos, clones: toClones, bases } : null)
   }, [seed.retryOf, seed.machine, repos, toClones, bases, prompt, attachments.length])
   const area = useRef<HTMLTextAreaElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const voiceHosted = useVoiceHosted(model.client)
@@ -138,7 +141,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const sh = useShellPick(shown, !remote)
   // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
   useEffect(() => setError(null), [machine])
-  const fileDrop = useFileDrop((files) => void attach(files))
+  const fileDrop = useFileDrop((files) => {
+    if (!busy) void attach(files)
+  })
   const targets = sh.on ? null : fileDrop
   const engineId = shown.engine
 
@@ -183,6 +188,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     if (wasBusy.current && !busy && error) area.current?.focus()
     wasBusy.current = busy
   }, [busy, error])
+  useEffect(() => {
+    if (busy) focusAfterPress(area.current, formRef.current, isTouch())
+  }, [busy])
 
   const dismissState = useRef({ empty: true, busy: false })
   dismissState.current = { empty: prompt.trim() === "" && attachments.length === 0, busy }
@@ -219,7 +227,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     onChange: setPrompt,
     area,
     field: promptField,
-    onFilePaste: targets?.onPaste,
+    onFilePaste: busy ? undefined : targets?.onPaste,
   })
   const { slow, progress, start } = useSessionSubmit({
     model,
@@ -275,28 +283,36 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   return (
     <NewSessionFrame seed={seed} scroller={scroller} placed={remote ? remotePick !== null : pickedCount > 0}>
       <form
+        ref={formRef}
         className={C.SESSION_COMPOSER}
-        inert={busy}
         onSubmit={(e) => {
           e.preventDefault()
           void start()
         }}
       >
-        {seed.retryOf && <SessionAction seed={seed} source={seed.retryOf.label} target={engineName} />}
-        <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
-          <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
-          {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
-          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} />
-        </AdvancedOptions>
-        <div className={C.CARD} {...targets?.drop}>
+        {seed.retryOf && (
+          <div className="contents" inert={busy}>
+            <SessionAction seed={seed} source={seed.retryOf.label} target={engineName} />
+          </div>
+        )}
+        <div className="contents" inert={busy}>
+          <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
+            <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
+            {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
+            <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} />
+          </AdvancedOptions>
+        </div>
+        <div className={C.CARD} {...(busy ? {} : targets?.drop)}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          <AttachmentThumbs
-            attachments={attachments}
-            onRemove={remove}
-            onRetry={retryAttachment}
-            onOpen={open}
-            returnFocus={area}
-          />
+          <div className="contents" inert={busy}>
+            <AttachmentThumbs
+              attachments={attachments}
+              onRemove={remove}
+              onRetry={retryAttachment}
+              onOpen={open}
+              returnFocus={area}
+            />
+          </div>
           <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea
@@ -309,9 +325,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               )}
               value={prompt}
               {...badges.field}
+              readOnly={busy}
             />
           </div>
-          <div className={C.CARD_ACTIONS}>
+          <div className={C.CARD_ACTIONS} inert={busy}>
             {targets && (
               <AttachPicker
                 className={(talks ? composerAttach : C.cardIcon)(attachments.length > 0)}
@@ -353,7 +370,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             )}
           </div>
         </div>
-        <div data-align-controls ref={bar} className={C.BAR}>
+        <div data-align-controls ref={bar} className={C.BAR} inert={busy}>
           <div className={C.BAR_GROUP}>
             <RepoChip
               model={model}
@@ -438,28 +455,30 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             />
           </div>
         </div>
-        <ComposerNote
-          progress={busy ? progress : ""}
-          error={error}
-          hint={
-            remoteProbe?.denied && !remoteList.problem
-              ? t("newSession.remoteFolderDenied", { machine: machineName })
-              : undefined
-          }
-          failure={
-            failure && (
-              <EngineFailure
-                model={model}
-                failure={failure}
-                elsewhere={remote && engineThere}
-                busy={busy}
-                onRetry={retry ? () => void start(retry.at) : undefined}
-              />
-            )
-          }
-          busy={busy}
-          onRetry={retry ? () => void start(retry.at) : undefined}
-        />
+        <div className="contents" inert={busy}>
+          <ComposerNote
+            progress={busy ? progress : ""}
+            error={error}
+            hint={
+              remoteProbe?.denied && !remoteList.problem
+                ? t("newSession.remoteFolderDenied", { machine: machineName })
+                : undefined
+            }
+            failure={
+              failure && (
+                <EngineFailure
+                  model={model}
+                  failure={failure}
+                  elsewhere={remote && engineThere}
+                  busy={busy}
+                  onRetry={retry ? () => void start(retry.at) : undefined}
+                />
+              )
+            }
+            busy={busy}
+            onRetry={retry ? () => void start(retry.at) : undefined}
+          />
+        </div>
       </form>
     </NewSessionFrame>
   )

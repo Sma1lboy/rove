@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Dots } from "./dots"
 import { Icon } from "./icon"
+import { focusAfterPress } from "./lib/focus-after-press.ts"
 import { Arrive } from "./motion"
 import { CLEAR_FILL } from "./recipes"
 
@@ -263,7 +264,7 @@ const QUEUE_FADE = {
 const QUEUE_ROW =
   "group/queued flex min-h-7 min-w-0 items-center gap-2 pr-3.5 pl-3 font-sans text-body leading-5 text-muted-foreground touch:min-h-11 touch:py-1 touch:pr-2.5"
 const QUEUE_CLOCK = "flex flex-none text-subtle-foreground [&_svg]:size-4"
-const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-icon border-none bg-transparent p-0 text-subtle-foreground hover:bg-accent hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
+const QUEUE_TOOL = `relative grid size-6 flex-none cursor-pointer place-items-center rounded-icon border-none bg-transparent p-0 text-subtle-foreground hover:bg-accent hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
 const QUEUE_TOOLS =
   "flex flex-none items-center gap-1 opacity-50 transition-opacity duration-120 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100 touch:gap-3 touch:opacity-100 motion-reduce:transition-none"
 
@@ -344,7 +345,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   canEdit?: (item: T) => boolean
   onRemove?: (item: T) => void
   canRemove?: (item: T) => boolean
-  busy?: (item: T) => boolean
+  busy?: (item: T) => "edit" | "remove" | null
   nowLabel?: string
   onNow?: (item: T) => void
   canNow?: (item: T) => boolean
@@ -358,7 +359,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
     const nth = (count.get(item.text) ?? 0) + 1
     count.set(item.text, nth)
     const tag = typeof props.tag === "function" ? props.tag(item) : props.tag
-    const busy = props.busy?.(item) === true
+    const busy = props.busy?.(item) ?? null
     return {
       item,
       busy,
@@ -426,12 +427,23 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                       title={props.editLabel}
                       aria-label={props.editLabel}
                       aria-describedby={`${own}${item.id}`}
-                      aria-busy={busy || undefined}
+                      aria-busy={busy === "edit" || undefined}
                       onClick={() => {
-                        if (!busy) onEdit(item)
+                        if (busy === null) onEdit(item)
                       }}
                     >
-                      {busy ? <Dots /> : <Icon name="edit" size="md" />}
+                      {busy === "edit" ? (
+                        <>
+                          <span className="[animation:fade-out_120ms_ease-in_300ms_forwards]">
+                            <Icon name="edit" size="md" />
+                          </span>
+                          <span className="absolute inset-0 grid place-items-center [animation:fade-in_140ms_ease-out_300ms_backwards]">
+                            <Dots />
+                          </span>
+                        </>
+                      ) : (
+                        <Icon name="edit" size="md" />
+                      )}
                     </button>
                   )}
                   <button
@@ -440,15 +452,31 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                     title={props.removeLabel}
                     aria-label={props.removeLabel}
                     aria-describedby={`${own}${item.id}`}
-                    aria-busy={busy || undefined}
+                    aria-busy={busy === "remove" || undefined}
                     onKeyDown={(event) => event.repeat && event.preventDefault()}
                     onClick={(event) => {
-                      if (busy) return
+                      if (busy !== null) return
                       if (event.detail === 0) stepOff(event.currentTarget)
+                      else
+                        focusAfterPress(
+                          event.currentTarget.closest("form")?.querySelector<HTMLTextAreaElement>("textarea"),
+                          event.currentTarget.closest("li"),
+                        )
                       onRemove(item)
                     }}
                   >
-                    {busy ? <Dots /> : <Icon name="close" size="md" />}
+                    {busy === "remove" ? (
+                      <>
+                        <span className="[animation:fade-out_120ms_ease-in_300ms_forwards]">
+                          <Icon name="close" size="md" />
+                        </span>
+                        <span className="absolute inset-0 grid place-items-center [animation:fade-in_140ms_ease-out_300ms_backwards]">
+                          <Dots />
+                        </span>
+                      </>
+                    ) : (
+                      <Icon name="close" size="md" />
+                    )}
                   </button>
                 </>
               )}

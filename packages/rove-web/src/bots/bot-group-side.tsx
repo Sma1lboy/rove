@@ -9,12 +9,14 @@ import type {
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import { SECTION, SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import type { Remembered } from "../lib/remembered.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { clock } from "../lib/when.ts"
@@ -114,6 +116,7 @@ function ThreadPane(props: SideProps & { root: string }) {
   const thread: GroupThread = { group, turn: props.turn, queue: props.queue }
   const [reply, setReply] = useState<GroupMsg | null>(null)
   const sending = useStore(groupSending)
+  const field = useRef<HTMLTextAreaElement>(null)
   const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean; gap?: boolean }>({
     turns: [],
     more: true,
@@ -211,7 +214,12 @@ function ThreadPane(props: SideProps & { root: string }) {
               turns={turns}
               task={props.task}
               locale={props.locale}
-              act={{ ...props.act, thread: undefined, reply: setReply }}
+              act={{
+                ...props.act,
+                thread: undefined,
+                reply: setReply,
+                focus: (scope) => focusAfterPress(field.current, scope, isTouch()),
+              }}
               counts={{ quoted: new Map(), threads: new Map() }}
               members={props.group.members}
               sending={sendingMsgs(sending, group.id, root)}
@@ -247,6 +255,7 @@ function ThreadPane(props: SideProps & { root: string }) {
               text: q.excerpt,
             })
           }
+          fieldRef={field}
         />
       </div>
     </div>

@@ -1,11 +1,13 @@
 import { handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import { focusAfterText } from "../keys/esc-interrupt.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { expandDraft } from "../review/link-badges.tsx"
@@ -120,13 +122,13 @@ export function InboxPeek(props: {
 }) {
   useLocale()
   const { model, taskId, tabId, mode } = props
-  const steps = useGateSteps(model, props.gates ?? [])
+  const field = useRef<HTMLTextAreaElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const steps = useGateSteps(model, props.gates ?? [], () => focusAfterPress(field.current, body.current, isTouch()))
   const gate = steps.current
   const { lines, readSoon } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
   const pinned = useRef(true)
-  const body = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
   const key = mode === "gate" && gate ? gateDraftKey(gate.id) : draftKey(taskId, tabId ?? "")
   const readDraft = () => getDraft(key)
   const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)

@@ -61,7 +61,7 @@ export function GroupStream(props: {
     }
   }
   for (const m of props.sending ?? []) {
-    if (props.turns.some((turn) => !turn.author && `${turn.seq}` === m.ref)) continue
+    if (m.seq !== Number.MAX_SAFE_INTEGER && props.turns.some((turn) => !turn.author && turn.seq === m.seq)) continue
     out.push(
       <Row
         key={m.ref}

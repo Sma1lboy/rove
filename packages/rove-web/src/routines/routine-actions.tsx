@@ -1,4 +1,5 @@
 import type { Automation, AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import type { Dispatch, SetStateAction } from "react"
 import type { TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { ahead, lastReply, remember } from "../lib/remembered.ts"
@@ -18,7 +19,7 @@ export function useRoutineActions(args: {
   reply: RoutinesReply | null
   selected: Automation | undefined
   busy: string | null
-  setBusy: (id: string | null) => void
+  setBusy: Dispatch<SetStateAction<string | null>>
   setNotice: (text: string | null) => void
   reload: () => void
   select: (routine: Automation) => void
@@ -65,7 +66,8 @@ export function useRoutineActions(args: {
 
   const runNow = async () => {
     if (!selected || busy) return
-    setBusy(selected.id)
+    const key = `run:${selected.id}`
+    setBusy(key)
     setNotice(fill(auto.running, { name: selected.name }))
     try {
       /* act-ok: 3 run button has busy and notice */
@@ -81,7 +83,7 @@ export function useRoutineActions(args: {
       setNotice(null)
       fail(auto.runFailed, selected.name, err)
     } finally {
-      setBusy(null)
+      setBusy((now) => (now === key ? null : now))
     }
   }
 
@@ -121,7 +123,7 @@ export function useRoutineActions(args: {
           } catch (err) {
             throw new Error(fill(auto.createFailed, { error: errorMessage(err) }))
           } finally {
-            setBusy(null)
+            setBusy((now) => (now === "new" ? null : now))
           }
         }}
       />,
@@ -129,8 +131,9 @@ export function useRoutineActions(args: {
   }
 
   const editRoutine = (startAt?: "name" | "schedule") => {
-    if (!selected || busy || selected.script) return
+    if (!selected || (busy !== null && !busy.startsWith("run:")) || selected.script) return
     const routine = selected
+    const key = `edit:${routine.id}`
     dialog.set(
       <RoutineComposer
         model={model}
@@ -139,7 +142,7 @@ export function useRoutineActions(args: {
         tasks={[]}
         editing={routine}
         onSubmit={async (draft) => {
-          setBusy(routine.id)
+          setBusy(key)
           try {
             /* act-ok: 3 edit form has busy */
             await c.request("routine.update", {
@@ -152,7 +155,7 @@ export function useRoutineActions(args: {
           } catch (err) {
             throw new Error(fill(t("pages.routineUpdateFailed"), { name: routine.name, error: errorMessage(err) }))
           } finally {
-            setBusy(null)
+            setBusy((now) => (now === key ? null : now))
           }
         }}
       />,
@@ -160,22 +163,23 @@ export function useRoutineActions(args: {
   }
 
   const requestDelete = () => {
-    if (!selected || busy) return
+    if (!selected || (busy !== null && !busy.startsWith("run:"))) return
     const routine = selected
+    const key = `delete:${routine.id}`
     dialog.set(
       <ConfirmDialog
         title={auto.deleteTitle}
         body={fill(auto.deleteBody, { name: routine.name })}
         confirmLabel={auto.deleteButton}
         onConfirm={async () => {
-          setBusy(routine.id)
+          setBusy(key)
           try {
             await c.request("routine.delete", { id: routine.id })
             reload()
           } catch (err) {
             fail(auto.deleteFailed, routine.name, err)
           } finally {
-            setBusy(null)
+            setBusy((now) => (now === key ? null : now))
           }
         }}
       />,
@@ -184,7 +188,8 @@ export function useRoutineActions(args: {
 
   const saveEngine = async (fields: Record<string, unknown>) => {
     if (!selected) return
-    setBusy(selected.id)
+    const key = `engine:${selected.id}`
+    setBusy(key)
     try {
       /* act-ok: 3 engine dialog has busy */
       const { automation } = await c.request<{ automation: Automation }>("routine.setEngine", {
@@ -198,11 +203,38 @@ export function useRoutineActions(args: {
         })
       reload()
     } finally {
-      setBusy(null)
+      setBusy((now) => (now === key ? null : now))
     }
   }
 
-  return { openRun, toggleEnabled, runNow, createRoutine, editRoutine, requestDelete, saveEngine }
+  const reorderEngine = async (fields: Record<string, unknown>) => {
+    if (!selected) return
+    const id = selected.id
+    const change = (now: RoutinesReply): RoutinesReply => ({
+      ...now,
+      automations: now.automations.map((a) =>
+        a.id === id
+          ? {
+              ...a,
+              vendor: fields.engine as Automation["vendor"],
+              model: typeof fields.model === "string" && fields.model ? fields.model : undefined,
+              modelEffort: typeof fields.effort === "string" && fields.effort ? fields.effort : undefined,
+              ...(typeof fields.engineFallback === "string" ? { engineFallback: fields.engineFallback } : {}),
+            }
+          : a,
+      ),
+    })
+    await ahead<RoutinesReply, unknown>(
+      c,
+      "routine.list",
+      undefined,
+      change,
+      /* act-ok: 1 reorder moves the rows at once */
+      () => c.request("routine.setEngine", { id, ...fields }),
+    )
+  }
+
+  return { openRun, toggleEnabled, runNow, createRoutine, editRoutine, requestDelete, saveEngine, reorderEngine }
 }
 
 export function useRoutineKeys(args: {

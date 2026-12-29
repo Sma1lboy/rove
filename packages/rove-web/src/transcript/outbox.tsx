@@ -373,7 +373,7 @@ export function OutboxWaiting({
             : sendNow(model, taskId, tabId, item.localId ?? Number(item.id))
         ).catch((err) => toast(sendError(err), "error"))
       }
-      busy={(item) => editing === item.id}
+      busy={(item) => (editing === item.id ? "edit" : null)}
       onEdit={(item) => {
         if (!item.followUp || editing !== null) return
         const match = all.find((one) => followUpKey(one) === item.followUp)
