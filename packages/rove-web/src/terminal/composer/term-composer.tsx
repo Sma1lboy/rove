@@ -274,7 +274,11 @@ export function TermComposer({
   const editHeld = async (item: { id: string; text: string; waits?: string; ask?: string; followUp?: string }) => {
     const aside = item.waits === "aside"
     if (aside) backInComposer(model, taskId, tabId, [item])
-    else if (item.followUp ? await cancelFollowUp(model, taskId, tabId, item.followUp) : await queue.cancel(item.id))
+    else if (
+      item.followUp
+        ? await cancelFollowUp(model, taskId, tabId, item.followUp, false)
+        : await queue.cancel(item.id, false)
+    )
       putBack(model, taskId, tabId, item.text, item.ask)
     else return
     flushSync(() => setRescued(true))
@@ -287,7 +291,8 @@ export function TermComposer({
       .filter((x) => !x.closest("[aria-hidden]"))
       .at(-1)
     if (skip) skip.click()
-    else if (skipOf(live?.ask) !== undefined) answerAsk(model, taskId, tabId, live?.ask?.id, "deny")
+    else if (skipOf(live?.ask) !== undefined)
+      void answerAsk(model, taskId, tabId, live?.ask?.id, "deny").catch(() => {})
     else if (running && !stopping) stop()
     else return false
     return true
@@ -368,13 +373,13 @@ export function TermComposer({
       menu={picker.menu}
       queue={
         <>
-          {chat && <OutboxWaiting model={model} taskId={taskId} tabId={tabId} onEdit={(item) => void editHeld(item)} />}
+          {chat && <OutboxWaiting model={model} taskId={taskId} tabId={tabId} onEdit={(item) => editHeld(item)} />}
           <QueueList
             model={model}
             taskId={taskId}
             items={queue.items}
             unread={queue.unread}
-            onEdit={(item) => void editHeld(item)}
+            onEdit={(item) => editHeld(item)}
             onRemove={(item) => void queue.cancel(item.id)}
             onNow={(item) => void queue.send(item.id)}
           />

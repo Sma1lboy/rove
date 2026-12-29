@@ -340,9 +340,10 @@ export function useLiveChat(o: {
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab &&
-              void model.client
-                .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
-                .catch((e) => toast(requestErrorText(e), "error"))
+              model.client.request("term.input", { stream: streamKey(task.id, engineTab), data: keys }).catch((e) => {
+                toast(requestErrorText(e), "error")
+                throw e
+              })
             }
           />
         )}

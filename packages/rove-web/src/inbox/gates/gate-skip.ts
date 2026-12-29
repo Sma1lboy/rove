@@ -7,6 +7,7 @@ import { toast } from "../../ui.ts"
 
 const NONE: ReadonlySet<string> = new Set()
 const skipped = createStore<ReadonlySet<string>>(NONE)
+const undoing = new Set<string>()
 
 const hide = (ids: readonly string[], hidden: boolean): void => {
   const next = new Set(skipped.get())
@@ -34,6 +35,21 @@ export async function skipGates(model: AppModel, gateIds: readonly string[]): Pr
     failed(err)
     return
   }
-  const run = () => void model.client.request("gate.unskip", { gateIds }).then(() => hide(gateIds, false), failed)
+  const run = () => {
+    const key = gateIds.join()
+    if (undoing.has(key)) return
+    undoing.add(key)
+    hide(gateIds, false)
+    void model.client
+      .request("gate.unskip", { gateIds })
+      .then(
+        () => {},
+        (err) => {
+          hide(gateIds, true)
+          failed(err)
+        },
+      )
+      .finally(() => undoing.delete(key))
+  }
   toast(t("inbox.skipped"), "info", { label: t("inbox.phone.undo"), run }, undefined, gateIds.join())
 }

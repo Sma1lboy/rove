@@ -7,7 +7,7 @@ import { t } from "../../i18n/index.ts"
 import { everyVisible } from "../../lib/every-visible.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
-import { useSelector } from "../../store.ts"
+import { useSelector, useStore } from "../../store.ts"
 import { toast } from "../../ui.ts"
 import { quoteOf, splitRefs } from "../attachments.tsx"
 import { liveKey } from "../headless-live.ts"
@@ -20,6 +20,15 @@ import { parseNotice } from "../transcript-data.ts"
 import { attachmentRead } from "../transcript-image-store.ts"
 import { ImageRef } from "../transcript-image.tsx"
 import { backToComposer } from "../uploads/refs.ts"
+import {
+  clearSendingNow,
+  hiddenQueued,
+  hideQueued,
+  markSendingNow,
+  pruneSendingNow,
+  sendingNow,
+  unhideQueued,
+} from "./hidden.ts"
 
 const QUEUE_POLL_MS = 4_000
 
@@ -111,27 +120,47 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
   const watch = asks || (kind !== undefined && kind !== "idle" && kind !== "unseen")
   const holding = missed !== null || (stamp === undefined && (items.length > 0 || held.length > 0 || watch))
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
-  const cancel = async (id: string): Promise<boolean> => {
+  const cancel = async (id: string, hide = true): Promise<boolean> => {
+    if (hide) hideQueued(id)
     const reply = await model.client
       .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId })
       .catch((e) => {
         toast(requestErrorText(e), "error")
         return null
       })
-    if (reply && !reply.cancelled)
-      toast(t(reply.reason === "not-found" ? "chatbar.queueGone" : "chatbar.queuePasting"), "error")
+    if (reply === null) {
+      if (hide) unhideQueued(id)
+      await refresh()
+      return false
+    }
+    if (reply.cancelled === true || reply.reason === "not-found") {
+      hideQueued(id)
+      await refresh()
+      unhideQueued(id)
+      return reply.cancelled === true
+    }
+    if (hide) unhideQueued(id)
+    toast(t(reply.reason === "sending" ? "chatbar.queuePasting" : "chatbar.queueGone"), "error")
     await refresh()
-    return reply?.cancelled === true
+    return false
   }
   const send = async (id: string) => {
+    markSendingNow(id)
     const reply = await model.client
       .request<{ sending?: boolean; reason?: string }>("queue.send", { id, taskId })
       .catch((e) => {
         toast(requestErrorText(e), "error")
         return null
       })
-    if (reply?.sending === false)
+    if (reply === null) {
+      clearSendingNow(id)
+      await refresh()
+      return
+    }
+    if (reply.sending === false) {
+      clearSendingNow(id)
       toast(t(reply.reason === "not-found" ? "chatbar.queueGone" : "chatbar.queueStillWaits"), "error")
+    }
     await refresh()
   }
   const optimistic = held
@@ -171,11 +200,25 @@ export function QueueList(props: {
   taskId: string
   items: readonly QueueItem[]
   unread: boolean
-  onEdit: (item: QueueItem) => void
+  onEdit: (item: QueueItem) => unknown
   onRemove: (item: QueueItem) => void
   onNow: (item: QueueItem) => void
 }) {
   const label = useNoticeLabel()
+  const hidden = useStore(hiddenQueued)
+  const sending = useStore(sendingNow)
+  const [editing, setEditing] = useState<string | null>(null)
+  const present = props.items.map((item) => item.id).join("\n")
+  useEffect(() => pruneSendingNow(new Set(present === "" ? [] : present.split("\n"))), [present])
+  const startEdit = (item: QueueItem) => {
+    if (editing !== null) return
+    const full = props.items.find((one) => one.id === item.id) ?? item
+    setEditing(item.id)
+    void Promise.resolve(props.onEdit(full)).finally(() => setEditing(null))
+  }
+  const rows = props.items
+    .filter((item) => !hidden.has(item.id))
+    .map((item) => (sending.has(item.id) ? { ...item, waits: "sending" } : item))
   const sent = new Map(props.items.map((item) => [item.id, item.restart ? null : parseNotice(item.text)]))
   const from = (item: QueueItem) => sent.get(item.id) ?? null
   return (
@@ -184,7 +227,7 @@ export function QueueList(props: {
         <output className="block px-3 py-1 font-sans text-meta text-warning">{t("chatbar.queueUnread")}</output>
       )}
       <QueueRows
-        items={props.items.map((item) => ({
+        items={rows.map((item) => ({
           ...item,
           text: item.restart ? restartText(item.restart) : (from(item)?.summary ?? refsAsText(quoteOf(item))),
         }))}
@@ -219,7 +262,8 @@ export function QueueList(props: {
           const full = props.items.find((one) => one.id === item.id)
           return !item.restart && !full?.by
         }}
-        onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
+        busy={(item) => editing === item.id}
+        onEdit={(item) => startEdit(item)}
         onRemove={props.onRemove}
         onNow={props.onNow}
         canNow={(item) => item.waits === "quiet"}

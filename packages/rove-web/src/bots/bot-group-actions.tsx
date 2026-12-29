@@ -92,9 +92,12 @@ export function useGroupActions(args: {
     answer: (m, key) =>
       m.who &&
       m.ask &&
-      void model.client
+      model.client
         .request("bots.groupAnswer", { id, seq: m.seq, member: m.who.taskId, askId: m.ask.id, key })
-        .catch(() => toast(t("bots.answerGone"), "error"))
+        .catch((err) => {
+          toast(t("bots.answerGone"), "error")
+          throw err
+        })
         .finally(reloadRead),
     me: () => openOwnerLook(model),
     boardItems: (ids) => {

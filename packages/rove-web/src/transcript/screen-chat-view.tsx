@@ -3,7 +3,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
@@ -181,7 +181,16 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
   )
 }
 
-function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: string) => void; skip?: string }) {
+function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: string) => unknown; skip?: string }) {
+  const id = [menu.title, ...menu.options.map((option) => option.label)].join("\n")
+  const [picked, setPicked] = useState<string | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a different question clears the picked option
+  useEffect(() => setPicked(null), [id])
+  const single = (keys: string) => {
+    if (picked !== null) return
+    setPicked(keys)
+    Promise.resolve(onAnswer(keys)).catch(() => setPicked(null))
+  }
   return (
     <section className={s.LIVE_MENU} data-tp-part="live-menu">
       {menu.tabs && (
@@ -206,7 +215,8 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
             title={t("transcript.skipQuestion")}
             aria-label={t("transcript.skipQuestion")}
             data-tp-part="live-menu-skip"
-            onClick={() => onAnswer(skip)}
+            aria-disabled={picked !== null || undefined}
+            onClick={() => single(skip)}
           >
             <Mark is="x" />
           </Button>
@@ -215,17 +225,21 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
       {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
       {menu.options.map((option, i) => {
         const { text, best } = askLabel(option.label)
+        const one = option.checked === undefined
+        const chosen = one && picked === option.keys
         return (
           <Button
             // biome-ignore lint/suspicious/noArrayIndexKey: a menu's options keep their order
             key={i}
             variant="row"
-            className={s.LIVE_MENU_OPTION}
-            role={option.checked === undefined ? undefined : "checkbox"}
+            className={chosen ? `${s.LIVE_MENU_OPTION} bg-primary-soft` : s.LIVE_MENU_OPTION}
+            role={one ? undefined : "checkbox"}
             aria-checked={option.checked}
             aria-label={option.label}
             aria-description={option.detail}
-            onClick={() => onAnswer(option.keys)}
+            aria-disabled={one && picked !== null && !chosen ? true : undefined}
+            aria-busy={chosen || undefined}
+            onClick={() => (one ? single(option.keys) : onAnswer(option.keys))}
           >
             <span className={s.LIVE_MENU_BADGE} aria-hidden="true">
               {String.fromCharCode(65 + i)}
@@ -260,7 +274,7 @@ export function ScreenBlocks({
   blocks: readonly ScreenBlock[]
   details: ReadonlyMap<number, ReactNode>
   menu: ScreenMenu | null
-  onAnswer: (keys: string) => void
+  onAnswer: (keys: string) => unknown
   skip?: string
 }) {
   const typed = useTyped(blocks)

@@ -23,10 +23,17 @@ export const liveKey = (taskId: string, tabId: string): string => `${taskId}/${t
 export const skipOf = (ask: HeadlessLive["ask"] | undefined): string | undefined =>
   ask && !ask.options.some((option) => option.key === "deny") ? "deny" : undefined
 
-export const answerAsk = (model: AppModel, taskId: string, tabId: string, id: string | undefined, key: string): void =>
-  void model.client
-    .request("live.control", { taskId, tabId, op: "answer", id, key })
-    .catch((e) => toast(requestErrorText(e), "error"))
+export const answerAsk = (
+  model: AppModel,
+  taskId: string,
+  tabId: string,
+  id: string | undefined,
+  key: string,
+): Promise<unknown> =>
+  model.client.request("live.control", { taskId, tabId, op: "answer", id, key }).catch((e) => {
+    toast(requestErrorText(e), "error")
+    throw e
+  })
 
 interface LiveUpdate {
   readonly taskId: string

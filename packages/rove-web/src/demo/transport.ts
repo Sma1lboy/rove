@@ -410,7 +410,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       ops["inbox.status"].tokens.push({ id, name: made.name, agent: false, routineId: null, lastUsedAt: null })
     return made
   }
-  if ((op === "gate.answer" || op === "gate.skip") && isObj(subscribed)) {
+  if (op === "gate.answer" && isObj(subscribed)) {
     const ids = Array.isArray(args.gateIds) ? args.gateIds : [args.gateId]
     const other = (row: Json) => !isObj(row) || !(ids.includes(row.id) || ids.includes(row.gateId))
     for (const field of ["gates", "attention"]) {
@@ -419,13 +419,27 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     }
     return { delivered: true }
   }
-  if (
-    op === "attention.update" &&
-    args.action === "handle" &&
-    isObj(subscribed) &&
-    Array.isArray(subscribed.attention)
-  ) {
-    subscribed.attention = subscribed.attention.filter((row) => !isObj(row) || !args.key || row.episodeKey !== args.key)
+  if (op === "gate.skip" || op === "gate.unskip") return { delivered: true }
+  if (op === "attention.update" && isObj(subscribed) && Array.isArray(subscribed.attention)) {
+    const same = (row: Json): boolean => {
+      if (!isObj(row)) return false
+      if (args.gateId) return row.gateId === args.gateId
+      return row.episodeKey === args.key && row.at === args.at
+    }
+    if (args.action === "handle") {
+      subscribed.attention = subscribed.attention.filter((row) => !same(row))
+    } else {
+      const change: Record<string, Json> | null =
+        args.action === "later"
+          ? { later: true }
+          : args.action === "restore"
+            ? { later: false }
+            : args.action === "read"
+              ? { unread: false }
+              : null
+      if (change)
+        subscribed.attention = subscribed.attention.map((row) => (same(row) ? { ...(row as Obj), ...change } : row))
+    }
     return { updated: true }
   }
   const routines = ops["routine.list"]
@@ -632,7 +646,14 @@ class DemoSocket {
           this.said("user", String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
         const moved = op === "task.move"
-        if (moved || op === "bots.chatNew" || op === "gate.answer" || op === "gate.skip" || op === "attention.update")
+        if (
+          moved ||
+          op === "bots.chatNew" ||
+          op === "gate.answer" ||
+          op === "gate.skip" ||
+          op === "gate.unskip" ||
+          op === "attention.update"
+        )
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
       delay,

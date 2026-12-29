@@ -144,6 +144,22 @@ const EDITS: Readonly<Record<string, (id: string, args: Args, now: readonly Task
   "task.move": (id, a, now) => orderEdit(stepped(now, id, a.direction === "up" ? -1 : 1)),
   "project.move": (_, a, now) => orderEdit(besideProject(now, String(a.repo), String(a.target), a.side === "after")),
   "bots.delete": (id) => deleteEdit(id, false),
+  "attention.update": (_, a) => (payload) => {
+    const rows = payload.attention ?? []
+    const same = (row: (typeof rows)[number]) =>
+      a.gateId ? row.gateId === a.gateId : row.episodeKey === a.key && row.at === a.at
+    if (a.action === "handle") return { ...payload, attention: rows.filter((row) => !same(row)) }
+    const change =
+      a.action === "later"
+        ? { later: true }
+        : a.action === "restore"
+          ? { later: false }
+          : a.action === "read"
+            ? { unread: false }
+            : null
+    if (!change) return payload
+    return { ...payload, attention: rows.map((row) => (same(row) ? { ...row, ...change } : row)) }
+  },
 }
 
 export const EDITED_OPS: readonly string[] = Object.keys(EDITS)

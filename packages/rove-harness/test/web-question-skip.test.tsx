@@ -43,9 +43,13 @@ const card = (id: string, more = {}) => ({
   ...more,
 })
 
-async function chat(gates: readonly object[], ask: object | null = null) {
+async function chat(
+  gates: readonly object[],
+  ask: object | null = null,
+  reply: (op: string) => Promise<unknown> = async () => ({}),
+) {
   const client = new BridgeClient("ws://test", "test")
-  const request = vi.spyOn(client, "request").mockImplementation((async () => ({})) as never)
+  const request = vi.spyOn(client, "request").mockImplementation((async (op: string) => reply(op)) as never)
   const model = new AppModel(client)
   model.tasks.set({ tasks: [{ id: "T1", label: "Fix login" }], gates, attention: [] } as never)
   headlessLive.set({ "T1/tab-1": { working: true, ask } as never })
@@ -98,4 +102,26 @@ test("Esc skips the engine's own question, never answers a permission card, and 
   expect(container.querySelector("[data-ask-skip]")).toBeNull()
   await approval.esc(approval.field())
   expect(approval.did()).toEqual(["tab.interrupt"])
+})
+
+test("undoing a skip shows the question at once and hides it again when the undo is refused", async () => {
+  const unskip = Promise.withResolvers<unknown>()
+  const { did, esc, shown, field } = await chat([card("g-undo")], null, (op) =>
+    op === "gate.unskip" ? unskip.promise : Promise.resolve({}),
+  )
+  await esc(field())
+  expect(shown("g-undo?")).toBe(false)
+  await act(async () => {
+    toasts.get()[0]?.action?.run()
+    toasts.get()[0]?.action?.run()
+  })
+  expect(did().filter(([op]) => op === "gate.unskip")).toHaveLength(1)
+  expect(shown("g-undo?")).toBe(true)
+  await act(async () => {
+    unskip.reject(new Error("gone"))
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  expect(shown("g-undo?")).toBe(false)
+  expect(toasts.get().at(-1)?.text).toContain("gone")
 })

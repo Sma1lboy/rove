@@ -1,7 +1,7 @@
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { flyFromComposer } from "../bots/bot-hello.tsx"
 import { t } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
@@ -28,6 +28,7 @@ import {
   unanswered,
 } from "./outbox-store.ts"
 import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups.ts"
+import { hiddenQueued, sendingNow } from "./queue/hidden.ts"
 import { midTurn, sendNow } from "./queue/send-now.ts"
 import { RefText } from "./refs/ref-text.tsx"
 import { refsAsText } from "./refs/session-refs.ts"
@@ -265,11 +266,14 @@ export function OutboxWaiting({
   model: AppModel
   taskId: string
   tabId: string
-  onEdit?: (item: { id: string; text: string; ask?: string; followUp: string }) => void
+  onEdit?: (item: { id: string; text: string; ask?: string; followUp: string }) => unknown
 }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key] ?? []
   const live = useStore(headlessLive)[key]
+  const hidden = useStore(hiddenQueued)
+  const sending = useStore(sendingNow)
+  const [editing, setEditing] = useState<string | null>(null)
   const task = useRow(model, taskId)
   const readsAtOnce = midTurn(task, useStore(model.tabs)[taskId], tabId) === "readsAtOnce"
   const kept = useStore(keptFollowUps)[key]
@@ -298,7 +302,7 @@ export function OutboxWaiting({
     all.filter((item) => item.sending === true && item.failed === undefined).map((item) => followUpKey(item)),
   )
   const sharedRows: WaitingRow[] = (shared ?? [])
-    .filter((item) => !item.taken && !sendingIds.has(item.id))
+    .filter((item) => !item.taken && !sendingIds.has(item.id) && !hidden.has(item.id))
     .map((item) => {
       const said = { text: quoteOf(item), images: attached(item.text).images }
       return {
@@ -308,7 +312,7 @@ export function OutboxWaiting({
         images: said.images,
         said: item.text,
         shared: true,
-        ...(item.sending ? { sending: true } : {}),
+        ...(item.sending || sending.has(item.id) ? { sending: true } : {}),
         nextStep: item.step === true,
         followUp: item.id,
       }
@@ -320,6 +324,7 @@ export function OutboxWaiting({
         !item.hold &&
         !item.sending &&
         item.failed === undefined &&
+        !hidden.has(followUpKey(item) ?? String(item.id)) &&
         !goesStraightIn(live, item) &&
         (shared === undefined || (!sharedIds.has(followUpKey(item) ?? "") && !takenIds.has(followUpKey(item) ?? ""))),
     )
@@ -368,10 +373,14 @@ export function OutboxWaiting({
             : sendNow(model, taskId, tabId, item.localId ?? Number(item.id))
         ).catch((err) => toast(sendError(err), "error"))
       }
+      busy={(item) => editing === item.id}
       onEdit={(item) => {
-        if (!item.followUp) return
+        if (!item.followUp || editing !== null) return
         const match = all.find((one) => followUpKey(one) === item.followUp)
-        onEdit?.({ id: item.followUp, text: item.said, ask: match?.ask, followUp: item.followUp })
+        setEditing(item.id)
+        void Promise.resolve(
+          onEdit?.({ id: item.followUp, text: item.said, ask: match?.ask, followUp: item.followUp }),
+        ).finally(() => setEditing(null))
       }}
       onRemove={(item) => {
         if (item.followUp) void cancelFollowUp(model, taskId, tabId, item.followUp)
