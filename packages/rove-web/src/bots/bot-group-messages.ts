@@ -9,6 +9,7 @@ import {
   groupBusy,
   groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
+import { type BotReaction, readReactions } from "@sma1lboy/rove-core/bots/react.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { requestRemembered } from "../lib/remembered.ts"
 import { currentComputer } from "../machines/computers.ts"
@@ -31,6 +32,7 @@ export interface GroupMsg {
   readonly fault?: GroupFault
   readonly ask?: GroupReply["ask"]
   readonly sending?: true
+  readonly reacted?: readonly { readonly emoji: BotReaction; readonly members: readonly GroupMember[] }[]
 }
 
 export function typing(turn: GroupTurn | null, runs: readonly GroupRun[] = []): GroupMember[] {
@@ -107,6 +109,13 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
         ...(turn.files && { files: turn.files }),
       },
     ]
+  const reacted = new Map<BotReaction, GroupMember[]>()
+  const said = turn.replies.map((row) => {
+    const read = readReactions(row.text ?? row.partial ?? "")
+    const emoji = read.reacts.at(-1)?.emoji
+    if (emoji) reacted.set(emoji, [...(reacted.get(emoji) ?? []), row.member])
+    return { text: read.text, only: !!emoji && read.text.trim() === "" && !row.offer && !row.ask && !row.board }
+  })
   const owner: GroupMsg = {
     ref: `${turn.seq}`,
     seq: turn.seq,
@@ -116,17 +125,18 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
     ...(turn.at && { at: turn.at }),
     ...(turn.quote && { quote: turn.quote }),
     ...(turn.files && { files: turn.files }),
+    ...(reacted.size > 0 && { reacted: [...reacted].map(([emoji, members]) => ({ emoji, members })) }),
   }
   const hidden = uncalledFailures(turn)
   const rows = turn.replies.flatMap((row, i) =>
-    (SHOWN.has(row.state) || writing(row) || (row.state === "pending" && !!row.ask)) && !hidden(row)
+    (SHOWN.has(row.state) || writing(row) || (row.state === "pending" && !!row.ask)) && !hidden(row) && !said[i]?.only
       ? [
           {
             ref: `${turn.seq}.${row.id ?? i + 1}`,
             seq: turn.seq,
             who: row.member,
             state: row.state,
-            text: row.text ?? row.partial ?? "",
+            text: said[i]?.text ?? "",
             ...((writing(row) || (row.state === "pending" && row.ask)) && { live: true }),
             ...(row.state === "pending" && row.ask && { ask: row.ask }),
             ...(row.at && { at: row.at }),

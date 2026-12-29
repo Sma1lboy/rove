@@ -1,4 +1,5 @@
 import { ENGINE_NOTE, ROVE_SENT, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { type BotReact, type BotReaction, landReactions, readReactions } from "@sma1lboy/rove-core/bots/react.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { FileNews, MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
@@ -99,6 +100,7 @@ export interface Entry {
   readonly fileNews?: FileNews
   readonly ref?: string
   readonly turn?: string
+  readonly reacts?: readonly BotReact[]
 }
 
 export interface Notice {
@@ -364,7 +366,9 @@ function parsePage(
       return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const raw = role === "assistant" ? withoutQuietLine(texts.join("\n\n")) : texts.join("\n\n")
+    const reacted = role === "assistant" ? readReactions(withoutQuietLine(texts.join("\n\n"))) : null
+    const raw = reacted ? reacted.text : texts.join("\n\n")
+    const reacts = reacted?.reacts.length ? { reacts: reacted.reacts } : {}
     const own = role === "user" ? withoutSkipNotes(raw) || raw : raw
     const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : own
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
@@ -381,7 +385,7 @@ function parsePage(
           ...scheduled,
           ...turn,
         }
-      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref }
+      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref, ...reacts }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }
@@ -462,9 +466,32 @@ export function dropConnectorEchoes(entries: readonly Entry[], failed: ReadonlyS
 
 export function visibleEntries(transcript: Transcript | undefined): Entry[] {
   if (!transcript) return []
+  const said = dropQuietTurns(transcript.entries).filter(
+    (entry) => !entry.reacts || entry.text !== "" || entry.tools.length > 0 || !!entry.images?.length,
+  )
   return dropConnectorEchoes(
-    foldToolRuns(dropQuietTurns(transcript.entries)).filter((entry) => !botHidden(entry)),
+    foldToolRuns(said).filter((entry) => !botHidden(entry)),
     transcript.failed,
+  )
+}
+
+const FROM_ROVE = /^(peer|report|worker|routine)$/
+
+function asks(entry: Entry): "owner" | "other" | undefined {
+  if (entry.notice) return FROM_ROVE.test(entry.notice.rove ?? "") ? "other" : undefined
+  if (entry.role !== "user" || entry.interrupted) return undefined
+  const owners = !entry.scheduled && !botHidden(entry) && (entry.via ? entry.via.owner : true)
+  return owners ? "owner" : "other"
+}
+
+export function ownerReactions(transcript: Transcript | undefined): ReadonlyMap<number, BotReaction> {
+  return landReactions(
+    (transcript?.entries ?? []).map((entry) => ({
+      index: entry.index,
+      asks: asks(entry),
+      text: entry.text,
+      reacts: entry.reacts,
+    })),
   )
 }
 

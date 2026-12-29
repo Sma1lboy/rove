@@ -1,5 +1,6 @@
 import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
+import { locale } from "../i18n/index.ts"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import { demoNoBoard, demoNoWorkspace } from "./bare.ts"
@@ -40,6 +41,7 @@ const botTurns = [
 ]
 const unreadDemo = query.has("unread") && query.has("bots")
 const longDemo = query.has("long") && query.has("bots")
+const reactDemo = query.has("react") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
 also("tasks.subscribe", "tasks", moreSessions)
 if (query.has("bots")) {
@@ -485,6 +487,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "bots.chatNew") return demoNewChat(ops, args) as Json
   if (longDemo && op === "output.read" && args.taskId === LONG_CHAT.taskId)
     return longChatRead(args.cursor) as unknown as Json
+  if (reactDemo && op === "output.read" && args.taskId === REACT_CHAT)
+    return reactChatRead(locale.get()) as unknown as Json
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
   if (op === "output.read" && args.taskId === "B-ALFRED" && args.tab === "tab-2" && ops["bots.routines"])
@@ -590,6 +594,8 @@ class DemoSocket {
     demoPose.watch(() =>
       this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) }),
     )
+    if (reactDemo)
+      reactChatWire((data) => this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data }) }))
     queueMicrotask(() => {
       this.readyState = 1
       this.onopen?.(new Event("open"))
@@ -644,6 +650,7 @@ class DemoSocket {
         if (op === "tab.send" && /^\/clear\b/i.test(String(args?.prompt ?? "").trim())) this.cleared(args)
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
+        if (reactDemo && op === "tab.send" && args?.taskId === REACT_CHAT) reactChatHeard(String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
         const moved = op === "task.move"
         if (

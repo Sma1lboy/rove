@@ -542,6 +542,7 @@ button:focus-visible {
   --font-*: initial;
   --font-mono: var(--mono);
   --font-sans: var(--sans);
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 
   --text-*: initial;
   --text-meta: var(--fs-meta);

@@ -34,7 +34,7 @@ export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
   `group/entry relative -mx-2 mt-4 flex min-w-0 flex-col rounded-item px-2 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 ${o.role === "user" || o.role === "other" ? "items-end" : "items-stretch"} ${o.flash ? "bg-primary-soft" : ""}`
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-panel group-data-bot/chat:px-5 group-data-bot/chat:py-2`
-const BUBBLE = `max-w-[88%] min-w-0 rounded-overlay bg-secondary px-4 py-2 [&_code]:bg-accent ${BOT_BUBBLE}`
+const BUBBLE = `relative max-w-[88%] min-w-0 rounded-overlay bg-secondary px-4 py-2 [&_code]:bg-accent ${BOT_BUBBLE}`
 const BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS =
   "group-data-bot/chat:[&_a]:text-inherit group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-foreground/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
 export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-primary group-data-bot/chat:text-primary-foreground ${BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS}`
@@ -51,6 +51,10 @@ export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })}
 export const MD_RISE = "motion-safe:animate-stream-fade"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle-foreground first:mt-0"
 export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
+export const REACTION =
+  "grid size-6.5 flex-none place-items-center rounded-full bg-background font-emoji text-display leading-none text-foreground outline-hairline outline-border select-none"
+export const CHAT_REACTION = `pointer-events-none absolute -bottom-3 -left-3 z-1 ${REACTION}`
+export const CHAT_REACTION_IN = `${CHAT_REACTION} origin-center motion-safe:animate-bubble-in`
 export const chatSaidClass = (role: string, fresh: boolean): string =>
   role === "other" ? CHAT_BUBBLE_OTHER : role !== "user" ? CHAT_SAID : fresh ? CHAT_BUBBLE_IN : CHAT_BUBBLE
 export const CHAT_FOOT =

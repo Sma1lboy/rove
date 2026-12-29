@@ -24,11 +24,12 @@ import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
 import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
-import { memberTone } from "../ui/chat/bot.ts"
+import { GROUP_REACTION, GROUP_REACTIONS, GROUP_REACTION_EMOJI, memberTone } from "../ui/chat/bot.ts"
 import { CopyButton, writeClipboard } from "../ui/controls/copy-button.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
 import { type GroupMsg, judgeFailures } from "./bot-group-messages.ts"
 import { OfferCard } from "./bot-group-offer.tsx"
+import { FaceStack } from "./bot-group-rows.tsx"
 import { OwnerAvatar } from "./bot-owner.tsx"
 
 const NO_DETAILS: ReadonlyMap<number, ReactNode> = new Map()
@@ -336,6 +337,25 @@ export function Row(props: {
           </div>
         )}
       </div>
+      {m.reacted && (
+        <div
+          className={`${GROUP_REACTIONS} ${head ? "" : "group-hover/msg:opacity-0"}`}
+          data-msg-reactions=""
+          role="img"
+          aria-label={m.reacted
+            .map((it) =>
+              t("bots.reacted", { name: it.members.map((member) => member.name).join(", "), emoji: it.emoji }),
+            )
+            .join(" · ")}
+        >
+          {m.reacted.map((it) => (
+            <span key={it.emoji} className={GROUP_REACTION}>
+              <span className={GROUP_REACTION_EMOJI}>{it.emoji}</span>
+              <FaceStack members={it.members} task={props.task} size="size-4" />
+            </span>
+          ))}
+        </div>
+      )}
       {tools}
       {stop}
     </div>
