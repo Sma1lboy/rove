@@ -133,7 +133,8 @@ describe("listPiModels", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     try {
       const together = Promise.allSettled([listPiModels(), listPiModels()])
-      while (!existsSync(runs)) await new Promise((turn) => setImmediate(turn))
+      while (!existsSync(runs) || readFileSync(runs, "utf8") !== "run\n")
+        await new Promise((turn) => setImmediate(turn))
       await vi.advanceTimersByTimeAsync(15_000)
       expect((await together).map((r) => r.status)).toEqual(["rejected", "rejected"])
       await expect(listPiModels()).rejects.toThrow(/timed out/)
