@@ -33,6 +33,7 @@ import {
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { engineTabId, streamKey } from "../terminal/term-contract.ts"
+import { withReactions } from "./reactions.ts"
 import {
   EMPTY,
   type ReadReply,
@@ -40,7 +41,6 @@ import {
   type TranscriptUpdateEvent,
   addPage,
   visibleEntries,
-  withReactions,
 } from "./transcript-data.ts"
 import {
   type ReadPage,

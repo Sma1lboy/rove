@@ -1,6 +1,6 @@
 import { ENGINE_NOTE, ROVE_SENT, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
-import { type BotReact, type BotReaction, landReactions, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
+import type { BotReact } from "@sma1lboy/rove-core/cards/react.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { FileNews, MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { botHidden, dropQuietTurns, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
@@ -472,58 +472,6 @@ export function visibleEntries(transcript: Transcript | undefined): Entry[] {
     foldToolRuns(said).filter((entry) => !botHidden(entry)),
     transcript.failed,
   )
-}
-
-const FROM_ROVE = /^(peer|report|worker|routine)$/
-
-function asks(entry: Entry): "owner" | "other" | undefined {
-  if (entry.notice) return FROM_ROVE.test(entry.notice.rove ?? "") ? "other" : undefined
-  if (entry.role !== "user" || entry.interrupted) return undefined
-  const owners = !entry.scheduled && !botHidden(entry) && (entry.via ? entry.via.owner : true)
-  return owners ? "owner" : "other"
-}
-
-export function newestAsk(
-  transcript: Transcript | undefined,
-): { readonly index: number; readonly open: boolean } | undefined {
-  const entries = transcript?.entries ?? []
-  const entry = entries.filter((one) => asks(one) !== undefined).at(-1)
-  return entry && asks(entry) === "owner" ? { index: entry.index, open: entry === entries.at(-1) } : undefined
-}
-
-const READ = new WeakMap<Entry, Entry>()
-const CHATS = new WeakMap<Transcript, Transcript>()
-
-function readEntry(entry: Entry): Entry {
-  if (entry.role !== "assistant" || !entry.text.trimStart().startsWith("[react")) return entry
-  const known = READ.get(entry)
-  if (known) return known
-  const read = readReactions(entry.text)
-  const next = read.text === entry.text ? entry : { ...entry, text: read.text, reacts: read.reacts }
-  READ.set(entry, next)
-  return next
-}
-
-export function withReactions(transcript: Transcript): Transcript {
-  const known = CHATS.get(transcript)
-  if (known) return known
-  const entries = transcript.entries.map(readEntry)
-  const next = entries.some((entry, i) => entry !== transcript.entries[i]) ? { ...transcript, entries } : transcript
-  CHATS.set(transcript, next)
-  return next
-}
-
-export function ownerReactions(
-  transcript: Transcript | undefined,
-  coming?: readonly BotReact[],
-): ReadonlyMap<number, BotReaction> {
-  const said = (transcript?.entries ?? []).map((entry) => ({
-    index: entry.index,
-    asks: asks(entry),
-    text: entry.text,
-    reacts: entry.reacts,
-  }))
-  return landReactions(coming ? [...said, { index: Number.POSITIVE_INFINITY, reacts: coming }] : said)
 }
 
 export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, declined = EMPTY.declined): string {

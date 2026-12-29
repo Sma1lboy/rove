@@ -1,13 +1,6 @@
 import { describe, expect, it } from "bun:test"
-import {
-  EMPTY,
-  type RawMessage,
-  addPage,
-  newestAsk,
-  ownerReactions,
-  visibleEntries,
-  withReactions,
-} from "../src/transcript/transcript-data.ts"
+import { newestAsk, ownerReactions, withReactions } from "../src/transcript/reactions.ts"
+import { EMPTY, type RawMessage, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 
 const said = (role: string, text: string): RawMessage =>
   ({ role, timestamp: "2026-12-29T10:00:00Z", blocks: [{ type: "text", text }] }) as RawMessage
