@@ -28,6 +28,10 @@ Each question leaves one line in the chat. Open it to see the questions and answ
 
 They wait above the chat box, and you can edit, remove or send them now. Every device that has the chat open shows the same list. A draft you have not sent stays on the device you typed it on.
 
+## When another session writes while a question is open
+
+If you have the chat open and used Rove in the last 2 minutes, a message from another session waits until you answer, for at most 10 minutes. After that, or when you are not looking, it goes in at once and the question moves to **Needs you** in the Inbox. Your own messages never wait.
+
 ## See also
 
 - [Chat view](WEB-CHAT.md)

@@ -12,12 +12,19 @@ import {
 import type { HeadlessHost, HeadlessLive, HeadlessSession } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 const noop: unknown = new Proxy(() => {}, { get: () => noop, apply: () => undefined })
 
-function busyBot(engine?: Partial<Pick<HostTurnState, "steer" | "unsteer" | "steersInto">>) {
+function busyBot(
+  engine?: Partial<Pick<HostTurnState, "steer" | "unsteer" | "steersInto">>,
+  watching = false,
+  followUpsPath: string | null = null,
+) {
   const steered: string[] = []
   const submitted: string[] = []
   let interrupts = 0
@@ -60,7 +67,8 @@ function busyBot(engine?: Partial<Pick<HostTurnState, "steer" | "unsteer" | "ste
     cwd: "/tmp",
     io: noop as never,
     live,
-    reporter: { report: async () => {}, raiseGate: async () => true } as never,
+    reporter: { report: async () => {}, raiseGate: async () => true, ownerWatching: async () => watching } as never,
+    followUpsPath,
     turn,
     report: () => {},
     onFollowUps: (waiting) => live.set({ followUpsWaiting: waiting }),
@@ -69,6 +77,7 @@ function busyBot(engine?: Partial<Pick<HostTurnState, "steer" | "unsteer" | "ste
     live,
     turn,
     pending: bridge.pending,
+    peers: bridge.peers,
     defer: bridge.defer,
     reply: bridge.reply,
     setMode: () => {},
@@ -81,7 +90,18 @@ function busyBot(engine?: Partial<Pick<HostTurnState, "steer" | "unsteer" | "ste
   }
   const waiting = () => (live.get().followUpsWaiting ?? []).map((one) => one.id)
   const sent = () => (live.get().followUpsSent ?? []).map((one) => one.id)
-  return { host: bridge.host, op, live, turn, steered, submitted, waiting, sent, interrupts: () => interrupts }
+  return {
+    host: bridge.host,
+    peers: bridge.peers,
+    op,
+    live,
+    turn,
+    steered,
+    submitted,
+    waiting,
+    sent,
+    interrupts: () => interrupts,
+  }
 }
 
 it("a message sent while the bot works goes to the engine at once, and stays in the queue until the engine reads it", async () => {
@@ -180,6 +200,82 @@ it("a message written before a question opened does not wait for its answer; the
   } as const
   await expect(bot.host.ask(card)).resolves.toBe("replied")
   expect(bot.live.get().ask).toBeNull()
+})
+
+const tea = (id = "q") =>
+  ({ id, title: "Tea or coffee?", body: [], options: [{ key: "0", label: "Tea" }], question: true }) as const
+const peerSays = (id: string) => ({ op: "message", id, text: `[ROVE PEER] ${id}`, peer: true })
+
+it("another session's message waits while the owner is looking at a question, and goes in after the answer", async () => {
+  const bot = busyBot(undefined, true)
+  const answer = bot.host.ask(tea())
+  await bot.op(peerSays("a"))
+  await bot.op(peerSays("a"))
+  await bot.op(peerSays("b"))
+  expect([bot.live.get().ask?.id, bot.submitted]).toEqual(["q", []])
+  expect(bot.live.get().took?.map((one) => one.id)).toEqual(["a", "b"])
+
+  await bot.op({ op: "answer", id: "q", key: "0" })
+  await settle()
+  expect(await answer).toBe("0")
+  expect(bot.submitted).toEqual(["[ROVE PEER] a", "[ROVE PEER] b"])
+})
+
+it("the owner's own message goes in at once, ahead of the ones waiting", async () => {
+  const bot = busyBot(undefined, true)
+  const answer = bot.host.ask(tea())
+  await bot.op(peerSays("a"))
+  await bot.op({ op: "message", id: "own", text: "coffee, no sugar", own: true })
+  await settle()
+  expect(await answer).toBe("said")
+  expect(bot.submitted).toEqual(["coffee, no sugar", "[ROVE PEER] a"])
+})
+
+it("a next question that opens right after the answer keeps the message waiting", async () => {
+  const bot = busyBot(undefined, true)
+  const next = bot.host.ask(tea("q1")).then(() => bot.host.ask(tea("q2")))
+  await bot.op(peerSays("a"))
+  await bot.op({ op: "answer", id: "q1", key: "0" })
+  await settle()
+  expect([bot.live.get().ask?.id, bot.submitted]).toEqual(["q2", []])
+  await bot.op({ op: "answer", id: "q2", key: "0" })
+  await settle()
+  expect([await next, bot.submitted]).toEqual(["0", ["[ROVE PEER] a"]])
+})
+
+it("nobody looking: another session's message goes in at once and the question moves to the Inbox", async () => {
+  const bot = busyBot(undefined, false)
+  const answer = bot.host.ask(tea())
+  await bot.op(peerSays("a"))
+  expect([await answer, bot.submitted]).toEqual(["replied", ["[ROVE PEER] a"]])
+})
+
+it("after ten minutes without an answer the message goes in and the question moves to the Inbox", async () => {
+  vi.useFakeTimers()
+  const bot = busyBot(undefined, true)
+  const answer = bot.host.ask(tea())
+  void bot.op(peerSays("a"))
+  await vi.advanceTimersByTimeAsync(10 * 60_000 - 1)
+  expect(bot.submitted).toEqual([])
+  await vi.advanceTimersByTimeAsync(1)
+  expect([await answer, bot.submitted]).toEqual(["replied", ["[ROVE PEER] a"]])
+})
+
+it("a message still waiting when the bot stops goes in once after it starts again", async () => {
+  const path = join(mkdtempSync(join(tmpdir(), "rove-peers-")), "t.follow-ups")
+  const before = busyBot(undefined, true, path)
+  void before.host.ask(tea())
+  await before.op(peerSays("a"))
+  before.peers.stop()
+  await before.op({ op: "answer", id: "q", key: "deny" })
+  await settle()
+  expect(before.submitted).toEqual([])
+  for (const expected of [["[ROVE PEER] a"], []]) {
+    const after = busyBot(undefined, true, path)
+    after.peers.settled()
+    await settle()
+    expect(after.submitted).toEqual(expected)
+  }
 })
 
 it("the owner's message turns a silent check-in into a turn they can see", async () => {

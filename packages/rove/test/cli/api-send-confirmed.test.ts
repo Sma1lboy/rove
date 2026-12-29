@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 import { followUpsPath } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
 import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { createControlDispatch } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
@@ -24,6 +25,7 @@ beforeEach(() => {
   vi.spyOn(process.stdout, "write").mockReturnValue(true)
 })
 afterEach(() => {
+  resetVerifiedSelfSession()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
@@ -181,4 +183,27 @@ it("a message that arrives while the session is being restarted goes to the new 
   await host.take()
   expect(await reply).toMatchObject({ ok: true, result: { delivered: true } })
   expect(host.read).toEqual(["the blue one"])
+})
+
+it("only another session's message is marked as one that may wait for the owner's answer", async () => {
+  const host = bot()
+  const marks = async (params: Record<string, string | boolean>) => {
+    const { reply } = send(params, `k${host.read.length + 1}`)
+    const lines = await host.arrived()
+    await host.take()
+    expect(await reply).toMatchObject({ ok: true })
+    return (JSON.parse(lines.at(-1) ?? "{}") as { peer?: true }).peer === true
+  }
+  expect(await marks({})).toBe(false)
+  resetVerifiedSelfSession()
+  await verifiedSelfSession(
+    { ROVE_TASK_ID: "sender-1", ROVE_TAB_ID: "tab-1" },
+    {
+      pid: 500,
+      sessions: async () => [{ key: "sender-1::tab-1", pid: 100, alive: true }],
+      ps: async () => "  100     1 /bin/zsh -il\n  500   100 bun rove api send",
+    },
+  )
+  expect(await marks({})).toBe(true)
+  expect(await marks({ plain: true })).toBe(false)
 })

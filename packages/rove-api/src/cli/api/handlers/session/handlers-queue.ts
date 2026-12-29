@@ -88,6 +88,7 @@ export async function giveToHost(
   task: SerializedTask,
   tab: string | undefined,
   text: string,
+  peer = false,
 ): Promise<DeliveredPrompt | null> {
   const tabId = targetTab(task, tab)
   const live = tabId ? readHeadlessLive(headlessLivePath(task.id, tabId)) : null
@@ -95,7 +96,12 @@ export async function giveToHost(
   if (!live?.took && written.ask !== undefined && written.ask !== openQuestion(live?.ask)) throw changed(task.id, tabId)
   if (!tabId || !live || (!live.took && (!defersOpenCard(live) || assertsOwnTurn(ctx)))) return null
   if (live.took) {
-    const outcome = await handOver(task.id, tabId, { id: ctx.once ?? randomUUID(), text, ...written })
+    const outcome = await handOver(task.id, tabId, {
+      id: ctx.once ?? randomUUID(),
+      text,
+      ...written,
+      ...(peer ? { peer } : {}),
+    })
     if (outcome === "refused") throw changed(task.id, tabId)
     if (outcome === "unknown")
       throw new ApiError("the session did not say whether it took this message", "UNCONFIRMED", {
