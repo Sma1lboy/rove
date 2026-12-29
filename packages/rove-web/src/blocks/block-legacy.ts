@@ -17,14 +17,11 @@ export const oldLayout = (): { readonly open: boolean; readonly sideChat: boolea
   sideChat: kept("localStorage", SIDE_KEY) === "1",
 })
 
-export function carryPanels(
-  panels: Readonly<Record<string, TaskPanel>>,
-  was: { readonly open: boolean; readonly sideChat: boolean },
-): Record<string, TaskPanel> {
+export function carryPanels(panels: Readonly<Record<string, TaskPanel>>, sideChat: boolean): Record<string, TaskPanel> {
   return Object.fromEntries(
     Object.entries(panels).map(([taskId, panel]) => [
       taskId,
-      { ...panel, columns: was.open ? panel.columns.filter((col) => col.kind !== "chat" || was.sideChat) : [] },
+      { ...panel, columns: panel.columns.filter((col) => col.kind !== "chat" || sideChat) },
     ]),
   )
 }

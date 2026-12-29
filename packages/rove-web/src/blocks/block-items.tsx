@@ -30,6 +30,7 @@ import {
   closeBrowserTab,
   closePanelColumn,
   editBrowserColumn,
+  pageAsleep,
   showPanel,
   useParkedBrowser,
   useTaskPanel,
@@ -212,7 +213,11 @@ export function useItems(
   }
   if (parked && !columns.some((column) => column.kind === "browser"))
     items.push(
-      ...pages(task, parked, titles).map((item) => ({ ...item, parked: true as const, always: true as const })),
+      ...pages(task, parked, titles).map((item) => ({
+        ...item,
+        parked: true as const,
+        ...(item.page && pageAsleep(item.page) ? {} : { always: true as const }),
+      })),
     )
   if (framed)
     items.push({

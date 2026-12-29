@@ -1,6 +1,6 @@
 import { carryPanels, oldLayout } from "../blocks/block-legacy.ts"
 import { blocksAreNew, revealTab, startBlocks, tabShown } from "../blocks/block-state.ts"
-import { type BrowserColumn, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
+import { type BrowserColumn, type BrowserTab, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
 import { localAddress, loopbackPort } from "../browser/browser-url.ts"
 import {
   browserPanelKey,
@@ -26,6 +26,7 @@ import {
   markPanelUnread,
 } from "./panel-marks.ts"
 import {
+  type Column,
   type DiffColumn,
   type PanelKind,
   type TaskPanel,
@@ -39,28 +40,52 @@ import {
   showFile,
   showKind,
 } from "./panel-model.ts"
-import { readPanels, remember, savePanels, withPanel } from "./panel-storage.ts"
+import { readPanels, readStowed, remember, savePanels, saveStowed, stowAll, withPanel } from "./panel-storage.ts"
 
-function keptPanels(): Record<string, TaskPanel> {
-  const kept = readPanels()
-  if (!blocksAreNew || isNarrow()) return kept
-  const carried = carryPanels(kept, oldLayout())
-  try {
-    savePanels(carried, Object.keys(carried))
-    startBlocks()
-  } catch (err) {
-    console.warn("[panels] layout not carried over", err)
+function keptPanels(): { panels: Record<string, TaskPanel>; stowed: Record<string, readonly Column[]> } {
+  let kept = readPanels()
+  if (isNarrow()) return { panels: kept, stowed: {} }
+  let kinds = readStowed()
+  if (blocksAreNew) {
+    const was = oldLayout()
+    if (was.open) kept = carryPanels(kept, was.sideChat)
+    else kinds = stowAll(kept)
+    try {
+      if (was.open) savePanels(kept, Object.keys(kept))
+      else saveStowed(kinds)
+      startBlocks()
+    } catch (err) {
+      console.warn("[panels] layout not carried over", err)
+    }
   }
-  return carried
+  const away = (id: string, col: Column): boolean => kinds[id]?.includes(col.kind) ?? false
+  const split = (stowed: boolean) =>
+    Object.entries(kept).map(([id, panel]) => [id, panel.columns.filter((col) => away(id, col) === stowed)] as const)
+  return {
+    panels: Object.fromEntries(split(false).map(([id, columns]) => [id, { ...(kept[id] as TaskPanel), columns }])),
+    stowed: Object.fromEntries(split(true)),
+  }
 }
 
+const start = keptPanels()
+const stowedAtStart = <K extends "browser" | "diff">(kind: K): Record<string, Extract<Column, { kind: K }>> =>
+  Object.fromEntries(
+    Object.entries(start.stowed).flatMap(([id, columns]) =>
+      columns.filter((col): col is Extract<Column, { kind: K }> => col.kind === kind).map((col) => [id, col] as const),
+    ),
+  )
+
 const panels = createStore(
-  returnedPlace ? withPanel(keptPanels(), returnedPlace.taskId, returnedPlace.panel) : keptPanels(),
+  returnedPlace ? withPanel(start.panels, returnedPlace.taskId, returnedPlace.panel) : start.panels,
 )
 const unsaved = new Set<string>()
 const FRESH: TaskPanel = { columns: [], weights: {} }
-const parkedBrowsers = createStore<Readonly<Record<string, BrowserColumn>>>({})
-const parkedDiffs = createStore<Readonly<Record<string, DiffColumn>>>({})
+const parkedBrowsers = createStore<Readonly<Record<string, BrowserColumn>>>(stowedAtStart("browser"))
+const parkedDiffs = createStore<Readonly<Record<string, DiffColumn>>>(stowedAtStart("diff"))
+const asleep = new WeakSet<BrowserTab | DiffColumn>([
+  ...Object.values(parkedBrowsers.get()).flatMap((col) => col.tabs),
+  ...Object.values(parkedDiffs.get()),
+])
 
 let activeTaskId: string | null = null
 let activeHostKey: string | undefined
@@ -88,7 +113,16 @@ export function parkedDiffOf(taskId: string): DiffColumn | null {
   return parkedDiffs.get()[taskId] ?? null
 }
 
+export const pageAsleep = (tab: BrowserTab): boolean => asleep.has(tab)
+
+function stowedColumns(taskId: string): readonly Column[] {
+  const browser = parkedBrowserOf(taskId)
+  const diff = parkedDiffOf(taskId)
+  return [...(browser ? [browser] : []), ...(diff && asleep.has(diff) ? [diff] : [])]
+}
+
 function parkBrowser(taskId: string, col: BrowserColumn): void {
+  unsaved.add(taskId)
   parkedBrowsers.set({ ...parkedBrowsers.get(), [taskId]: col })
 }
 
@@ -98,6 +132,8 @@ function unparkBrowser(taskId: string): BrowserColumn | null {
   if (!col) return null
   const next = { ...all }
   delete next[taskId]
+  for (const tab of col.tabs) asleep.delete(tab)
+  unsaved.add(taskId)
   parkedBrowsers.set(next)
   return col
 }
@@ -112,6 +148,8 @@ function unparkDiff(taskId: string): DiffColumn | null {
   if (!col) return null
   const next = { ...all }
   delete next[taskId]
+  asleep.delete(col)
+  unsaved.add(taskId)
   parkedDiffs.set(next)
   return col
 }
@@ -144,8 +182,9 @@ export const keptPanel = (taskId: string): TaskPanel => panels.get()[taskId] ?? 
 export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe(fn)
 
 export function flushPanelsStorage(): void {
+  if (unsaved.size === 0) return
   try {
-    savePanels(panels.get(), unsaved)
+    savePanels(panels.get(), unsaved, stowedColumns)
     unsaved.clear()
   } catch (err) {
     console.warn("[panels] layout not saved", err)
@@ -165,8 +204,7 @@ export function editPanel(
   if (opts?.persist !== false) flushPanelsStorage()
 }
 
-export function showPanel(taskId: string, kind: PanelKind): void {
-  clearPanelDismissed(taskId, kind)
+export function openColumn(taskId: string, kind: PanelKind): void {
   editPanel(taskId, (panel) => {
     const base =
       kind === "browser"
@@ -176,6 +214,11 @@ export function showPanel(taskId: string, kind: PanelKind): void {
           : panel
     return showKind(base, kind)
   })
+}
+
+export function showPanel(taskId: string, kind: PanelKind): void {
+  clearPanelDismissed(taskId, kind)
+  openColumn(taskId, kind)
   front(taskId, kind)
   if (isNarrow()) narrowTo(taskId, kind)
 }
@@ -270,6 +313,7 @@ export function closePanelColumn(taskId: string, kind: PanelKind): void {
   }
   dismissPanel(taskId, kind)
   editPanel(taskId, (panel) => closeColumn(panel, kind))
+  flushPanelsStorage()
   settleClosed(taskId, kind)
 }
 
@@ -305,6 +349,7 @@ export function closeDesktopBrowserTab(payload: { readonly id: string; readonly 
     const next = closeTab(parked, tabId)
     if (next) parkBrowser(taskId, next)
     else unparkBrowser(taskId)
+    flushPanelsStorage()
   }
   const current = panels.get()[taskId]
   const col = current ? columnOf(current, "browser") : undefined
@@ -334,6 +379,7 @@ function updateSilentBrowser(
     editPanel(taskId, (panel) => restoreBrowser(panel, nextCol))
   } else {
     parkBrowser(taskId, nextCol)
+    flushPanelsStorage()
   }
   markPanelUnread(taskId, unreadKind)
 }

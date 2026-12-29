@@ -6,8 +6,8 @@ import { useStore } from "../store.ts"
 import { SIDE_BODY, SIDE_COLUMN, SIDE_PANEL } from "../ui/shell/panel.ts"
 import { PanelColumn, useSettledDiff, viewKey } from "./panel-column.tsx"
 import { narrowView } from "./panel-layout.ts"
-import { type Column, type PanelKind, columnOf, showKind } from "./panel-model.ts"
-import { editPanel, useParkedBrowser, useTaskPanel } from "./panel-state.ts"
+import { type Column, type PanelKind, columnOf } from "./panel-model.ts"
+import { openColumn, useParkedBrowser, useTaskPanel } from "./panel-state.ts"
 
 export function PhonePanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
@@ -17,7 +17,7 @@ export function PhonePanel({ model, task }: { model: AppModel; task: TaskRow }) 
   const kind: PanelKind = view === "terminal" ? "files" : view
   const chosen = columnOf(panel, kind)
   useEffect(() => {
-    if (!chosen) editPanel(task.id, (p) => showKind(p, kind))
+    if (!chosen) openColumn(task.id, kind)
   }, [chosen, kind, task.id])
   const visible = useSettledDiff(task, chosen ? [chosen] : [])
   const kept = columnOf(panel, "browser") ?? parked

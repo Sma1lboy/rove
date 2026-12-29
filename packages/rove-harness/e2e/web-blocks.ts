@@ -409,6 +409,25 @@ try {
     { "rove.web.panels": panels([{ kind: "chat" }]), "rove.web.panelOpen": "1", "rove.web.chatSidebar": "1" },
     2,
   )
+  const pagesBehind = [1, 2, 3].map((n) => ({ id: `t${n}`, urls: [`http://localhost:499${n}/`], at: 0 }))
+  const collapsed = await browser.newContext({ viewport: WIDE })
+  await collapsed.addInitScript((stored) => {
+    if (window !== window.top || localStorage.getItem("rove.web.panels")) return
+    localStorage.setItem("rove.web.panels", stored)
+    localStorage.setItem("rove.web.panelOpen", "0")
+  }, panels([{ kind: "files" }, { kind: "browser", active: "t2", next: 4, tabs: pagesBehind }]))
+  const closed = await open(collapsed)
+  await blocks(closed, 1)
+  await closed.reload()
+  await blocks(closed, 1)
+  same("a side panel that was collapsed opens no block and loads none of its pages", {
+    heads: (await heads(closed)).length,
+    pages: await closed.locator("[data-block-body^='page:']").count(),
+  }, { heads: 1, pages: 0 })
+  await launch(closed, "browser").click()
+  await blocks(closed, 2)
+  same("the Browser icon brings its pages back with the same one in front", (await heads(closed))[1], ["page", "page*", "page"])
+  await collapsed.close()
   same("and a chat that was kept in the side panel stays on the right, beside its terminal", side, [["term*"], ["chat*"]])
 } catch (err) {
   failures.push(err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err))
