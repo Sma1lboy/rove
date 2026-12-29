@@ -18,6 +18,7 @@ export interface EngineCapabilities {
       }
   readonly preparePromptSubmission?: (prompt: string) => string | null
   readonly beforePromptSubmit?: string
+  readonly queuedPromptNow?: { readonly offer: string; readonly key: string }
   readonly pasteMenuLines?: number
   readonly terminalPresentation?: EngineTerminalPresentation
   readonly interruptSequence?: string

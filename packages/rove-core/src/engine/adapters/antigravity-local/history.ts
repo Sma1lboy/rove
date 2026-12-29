@@ -125,6 +125,9 @@ interface Step {
   readonly tool_calls?: readonly { readonly name?: string; readonly args?: unknown }[]
 }
 
+export const ANSWER_AFTER_STOP =
+  "<system-reminder>The user pressed Stop, then this turn started so that you answer their last message above.</system-reminder>"
+
 const userText = (content: string): string =>
   (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content).trim()
 
@@ -151,6 +154,7 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
   }
   const timestamp = step.created_at ?? new Date(0).toISOString()
   const text = typeof step.content === "string" ? step.content : ""
+  if (step.type === "USER_INPUT" && userText(text) === ANSWER_AFTER_STOP) return state
   if (step.type === "USER_INPUT" && text) {
     state.pending.length = 0
     state.idle = false

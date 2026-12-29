@@ -1,3 +1,4 @@
+import type { EngineCapabilities } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   ENGINE_NOT_RUNNING,
@@ -14,7 +15,13 @@ import { hasEngineInput } from "../screen/screen-input.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { pasteImages } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
-import { awaitEngineInput, inputBoxShown, refuseUnclearInput } from "./hosted-screen-readiness.ts"
+import {
+  awaitEngineInput,
+  engineWorking,
+  hostedScreen,
+  inputBoxShown,
+  refuseUnclearInput,
+} from "./hosted-screen-readiness.ts"
 import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
 import {
   PASTE_READY_POLL_MS,
@@ -44,6 +51,7 @@ export interface PromptWriteOutcome {
 const CONFIRM_TAIL_CHARS = 24
 const CONFIRM_TIMEOUT_MS = 2_000
 const CONFIRM_POLL_MS = 100
+const QUEUED_OFFER_WAIT_MS = 1_500
 
 async function confirmPromptLanded(
   rpc: HostedSessionRpc,
@@ -164,6 +172,20 @@ function engineWatch(rpc: HostedSessionRpc, key: string, opts: HostedPromptDeliv
   return { up: async () => (await look()).kind !== "none", requireUp, learnVendor }
 }
 
+async function moveQueuedIntoTurn(
+  rpc: HostedSessionRpc,
+  key: string,
+  { offer, key: press }: NonNullable<EngineCapabilities["queuedPromptNow"]>,
+): Promise<void> {
+  const deadline = Date.now() + QUEUED_OFFER_WAIT_MS
+  while (Date.now() < deadline) {
+    const screen = await hostedScreen(rpc, key)
+    if (screen === null) return
+    if (squash(screen).includes(squash(offer))) return void (await writeHosted(rpc, key, press))
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_POLL_MS))
+  }
+}
+
 export async function writeHostedPrompt(
   rpc: HostedSessionRpc,
   key: string,
@@ -200,8 +222,12 @@ export async function writeHostedPrompt(
     await untilTypedTextSeen(rpc, key, sent, before)
     if (typed === undefined && (await rpc.request<PtyPeekResult>("pty.peek", { key })).alive === false) return null
     await engine.requireUp(true)
+    const queues = capabilities?.queuedPromptNow
+    const busy = queues !== undefined && (await engineWorking(rpc, key, vendor))
     const entered = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)
-    return entered === false ? null : { bytes, sent }
+    if (entered === false) return null
+    if (busy) await moveQueuedIntoTurn(rpc, key, queues).catch(() => {})
+    return { bytes, sent }
   })
 }
 
