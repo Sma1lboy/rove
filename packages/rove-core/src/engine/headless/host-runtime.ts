@@ -20,6 +20,7 @@ import {
   plainTitle,
   replyKey,
 } from "./live.ts"
+import { type PeerHold, peerHold } from "./peer-hold.ts"
 import type { TurnPhase } from "./turn-progress.ts"
 
 const FLUSH_MS = 50
@@ -169,6 +170,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   readonly reply: (text: string, own?: boolean) => void
   readonly busy: () => boolean
   readonly pending: ReturnType<typeof followUps>
+  readonly peers: PeerHold
 } {
   const { io, live, reporter, turn, report } = ctx
   const turnStart = (): void => {
@@ -278,8 +280,14 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const yieldToWaiting = (): void => {
     if (pending.waiting().some((item) => !item.hold && !SLASH_COMMAND.test(item.text))) defer()
   }
-  const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending, read, yieldToWaiting })
-  return { host, turnStart, defer, reply, busy, pending }
+  const peers = peerHold({
+    asking: () => live.get().ask !== null,
+    watched: () => reporter.ownerWatching(),
+    deliver: reply,
+    path: ctx.followUpsPath ? `${ctx.followUpsPath}.peers` : null,
+  })
+  const actions = { turnStart, setCompacting, compacted, keep, pending, read, yieldToWaiting, peers }
+  return { host: buildHostCallbacks(ctx, actions), turnStart, defer, reply, busy, pending, peers }
 }
 
 function failureDetail(engine: string, error: string): EngineActivityDetail {
@@ -307,6 +315,7 @@ function buildHostCallbacks(
     readonly pending: ReturnType<typeof followUps>
     readonly read: (id: string) => void
     readonly yieldToWaiting: () => void
+    readonly peers: PeerHold
   },
 ): HeadlessHost {
   const { engine, cwd, io, live, turn, report } = ctx
@@ -332,6 +341,7 @@ function buildHostCallbacks(
       turn.answer = null
       moved()
       live.set({ ask: null })
+      actions.peers.settled()
       report("turn-start")
       if (live.get().working || turn.checkin) return
       report("turn-complete")

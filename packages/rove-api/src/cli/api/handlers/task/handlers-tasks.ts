@@ -257,8 +257,9 @@ async function deliverSendPrompt(
   tab: string | undefined,
   respawn: boolean | undefined,
   text: string,
+  peer: boolean,
 ): Promise<Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>> {
-  const given = await giveToHost(ctx, task, tab, text)
+  const given = await giveToHost(ctx, task, tab, text, peer)
   if (given) return given
   const alias = task.ptyAlias
   return ctx.runtime.deliverPrompt(
@@ -322,6 +323,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     throw awaitingChoiceError(taskId, waiting, option)
   }
   const owed = opts.reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
+  const peer = !owed && !ctx.args.bool("plain") && plain.startsWith("[ROVE PEER]")
   const answered = owed ? `${owed.text}\n\n${plain}` : plain
   const { claimId, deliveryId } = await admitAndArmDelivery(ctx, daemon, taskId, tab, opts.respawn, prompt, task)
   const ask: AskDaemon = (name, payload) => daemon.request(name, payload)
@@ -339,7 +341,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   }
   let delivered: Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>
   try {
-    delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, text)
+    delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, text, peer)
   } catch (err) {
     const mayLand = mayHaveLanded(err)
     if (mayLand || refusedAtMenu(err)) rollback.undo = undefined

@@ -1,6 +1,8 @@
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "./hook-events.ts"
 
+const OWNER_HERE_MS = 2 * 60_000
+
 export function createDaemonReporter(cwd: string, engine: string, hidden = false) {
   const taskId = hidden ? undefined : process.env.ROVE_TASK_ID?.trim()
   const tabId = process.env.ROVE_TAB_ID?.trim()
@@ -57,6 +59,19 @@ export function createDaemonReporter(cwd: string, engine: string, hidden = false
       try {
         await client.request("gate.raise", { taskId, ...(tabId ? { tabId } : {}), ...gate, report: false })
         return true
+      } catch {
+        return false
+      }
+    },
+    async ownerWatching(now = Date.now()): Promise<boolean> {
+      const client = await ensureClient()
+      if (!client || !taskId) return false
+      try {
+        const seen = await client.request<{ viewers: { tabId?: string }[]; ownerActiveAt?: string }>("ui.viewers", {
+          taskId,
+        })
+        const open = seen.viewers.some((one) => !one.tabId || !tabId || one.tabId === tabId)
+        return open && now - Date.parse(seen.ownerActiveAt ?? "") <= OWNER_HERE_MS
       } catch {
         return false
       }

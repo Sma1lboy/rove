@@ -115,6 +115,7 @@ export type HeadlessControl =
       readonly id: string
       readonly text: string
       readonly own?: true
+      readonly peer?: true
       readonly ask?: string
     }
   | { readonly op: "mode"; readonly mode: HeadlessMode }

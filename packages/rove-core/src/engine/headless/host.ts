@@ -298,7 +298,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     controlPath,
     reporter,
     turn,
-    beforeClose: () => bridge.pending.stop(),
+    beforeClose: () => {
+      bridge.pending.stop()
+      bridge.peers.stop()
+    },
   })
 
   turn.interrupt = (hard) => {
@@ -326,6 +329,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     live,
     turn,
     pending: bridge.pending,
+    peers: bridge.peers,
     defer: bridge.defer,
     reply: bridge.reply,
     setMode,
@@ -353,6 +357,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     turn.submit(session.prompt)
   }
   bridge.pending.drain()
+  bridge.peers.settled()
   try {
     await session.done
   } catch (err) {
