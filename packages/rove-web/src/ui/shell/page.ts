@@ -1,4 +1,3 @@
-import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 export const PAGE = "page min-h-0 flex-1 px-6 pt-6 pb-4 focus:outline-none narrow:px-3 narrow:pt-0 narrow:pb-8"
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
 export const PAGE_TITLE =
@@ -44,7 +43,8 @@ export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-2 p
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
-export const RAIL_NAV_BADGE = `ml-2 rounded-full px-2 py-0.5 font-sans text-meta leading-none uppercase ${chipTint("primary")}`
+export const RAIL_NAV_BADGE =
+  "ml-2 rounded-full bg-secondary px-1.5 py-0.5 font-sans text-meta leading-none text-subtle-foreground"
 
 export const ISSUE_SHEET = "flex flex-col gap-2 px-5 pt-1"
 export const ISSUE_SHEET_TITLE = "m-0 font-sans text-display font-semibold text-foreground wrap-anywhere"
