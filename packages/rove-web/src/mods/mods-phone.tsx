@@ -28,7 +28,17 @@ import { PHONE_FOOT_SWITCH, PhonePage } from "../ui/phone/phone.tsx"
 import { PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_SUB } from "../ui/shell/page.ts"
 import { about, modMeta, openWidgets, widgetCount } from "./mod-facts.tsx"
-import { BUILTIN_GLYPH, FLOW_REF, type Featured, type MarketRow, ModMark, boardOf, hasFlow } from "./mod-market.tsx"
+import {
+  BUILTIN_GLYPH,
+  FLOW_REF,
+  type Featured,
+  type MarketRow,
+  ModMark,
+  boardOf,
+  builtinAbout,
+  builtinName,
+  hasFlow,
+} from "./mod-market.tsx"
 import { useHiddenPages } from "./pages-host.tsx"
 
 const m = (key: string, params?: Record<string, string | number>): string => t(`mods.manage.${key}`, params)
@@ -66,10 +76,10 @@ function builtinDetail(builtin: Builtin, mod: BuiltinModRow): Detail {
   const flip = { label: m(on ? "turnOff" : "enable"), run: () => void builtin.flip(mod).catch(() => {}) }
   return {
     key: `builtin:${mod.id}`,
-    name: mod.name,
+    name: builtinName(mod),
     mark: <ModMark name={mod.name} glyph={BUILTIN_GLYPH[mod.id]} />,
-    line: kanban ? m("kanbanLine") : mod.description,
-    about: kanban ? m("kanbanDesc") : mod.description,
+    line: kanban ? m("kanbanLine") : builtinAbout(mod),
+    about: builtinAbout(mod),
     meta: t("settings.mods.builtIn"),
     state: stateOf(on),
     example: kanban ? "kanban" : undefined,

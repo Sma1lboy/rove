@@ -19,7 +19,17 @@ import { bentoCardClass } from "../ui/pages/settings.ts"
 import { Page, PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_LIST, PG_ROW_LINE, PG_SUB, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
 import { about, modMeta, openWidgets, widgetCount } from "./mod-facts.tsx"
-import { BUILTIN_GLYPH, type Featured, InstallFromGithub, ModCard, ModMark, ModMarket, hasFlow } from "./mod-market.tsx"
+import {
+  BUILTIN_GLYPH,
+  type Featured,
+  InstallFromGithub,
+  ModCard,
+  ModMark,
+  ModMarket,
+  builtinAbout,
+  builtinName,
+  hasFlow,
+} from "./mod-market.tsx"
 import { PhoneMods } from "./mods-phone.tsx"
 import { useHiddenPages } from "./pages-host.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
@@ -99,9 +109,9 @@ function Installed({ model, mods, stale, builtin, reload }: InstalledProps) {
             {builtin.mods.map((mod) => (
               <ModCard
                 key={mod.id}
-                name={mod.name}
+                name={builtinName(mod)}
                 meta={t("settings.mods.builtIn")}
-                description={mod.description}
+                description={builtinAbout(mod)}
                 glyph={BUILTIN_GLYPH[mod.id]}
                 on={builtin.installed.has(mod.id)}
                 onFlip={() => builtin.flip(mod)}
