@@ -3,6 +3,7 @@ import type { DiffFileRow as ChangedFile } from "rove-bridge/protocol"
 import { fileShown } from "../artifacts/live-reload.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { useDiffBase } from "../diff/diff-base.ts"
+import { type DiffGap, type OpenGaps, linesAbove, tidyRows } from "../diff/diff-tidy.ts"
 import {
   changedSinceViewed,
   fileHashes,
@@ -24,13 +25,14 @@ import { requestErrorText } from "../lib/request-error.ts"
 import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { type Note, locate } from "../review/review-notes.ts"
-import { foldedByDefault, shapeLine } from "../review/review-shape.ts"
+import { foldedByDefault } from "../review/review-shape.ts"
 import { useStore } from "../store.ts"
 import { type Preview, toast } from "../ui.ts"
 import { useChangedLines } from "./file-mode.tsx"
 import { type Loaded, diffCacheId, diffParams, keepSame, load, readableSource } from "./preview-load.ts"
 
 const NO_ROWS: DiffRow[] = []
+const NO_GAPS: OpenGaps = new Map()
 const DIFF_FRESH_MS = 3_000
 const MAX_FOLD_MEMORY = 50
 const foldMemory = new Map<string, ReadonlyMap<string, boolean>>()
@@ -232,15 +234,18 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload with the view.
   useEffect(refreshNotes, [c, view.taskId, nonce])
 
-  const rows = loaded?.kind === "rows" ? loaded.rows : NO_ROWS
+  const raw = loaded?.kind === "rows" ? loaded.rows : NO_ROWS
+  const [opened, setOpened] = useState<{ readonly raw: readonly DiffRow[]; readonly gaps: OpenGaps }>()
+  const gaps = opened?.raw === raw ? opened.gaps : NO_GAPS
   const checkPeers = active && !file && view.scope !== "turn" && connState === "open"
   const isDiff = loaded?.kind === "rows" && loaded.diff
+  const rows = useMemo(() => (isDiff ? tidyRows(raw, gaps) : raw), [raw, gaps, isDiff])
   const base = changes?.base ?? null
   const flips = view.path !== "." && view.scope === "working" && hasWorkingDiff(changes?.files ?? [], view.path)
   const changedLines = useChangedLines(c, view.taskId, view.path, file && flips && !isDiff, nonce)
   const rowIds = useMemo(() => rows.map((_, n) => `row-${n}`), [rows])
   const stats = useMemo(() => fileStats(rows), [rows])
-  const hashes = useMemo(() => fileHashes(rows), [rows])
+  const hashes = useMemo(() => fileHashes(raw), [raw])
   const viewed = useMemo(() => viewedFiles(marks, view.taskId, hashes), [marks, view.taskId, hashes])
   const seenIn = view.scope === "turn" ? null : `${view.scope}|${ws ? "ws" : ""}|${custom ?? ""}`
   const changedAgain = useMemo(
@@ -279,7 +284,6 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     () => [...stats.keys()].flatMap((i) => (rows[i]?.path ? [rows[i]?.path as string] : [])),
     [stats, rows],
   )
-  const shape = useMemo(() => shapeLine(stats, rows), [stats, rows])
   const allFolded = files.length > 0 && files.every((path) => folded.has(path))
   const total = useMemo(
     () =>
@@ -299,6 +303,23 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
       return choice
     })
   }
+  const openGap =
+    isDiff && (view.scope === "working" || view.scope === "task")
+      ? async (path: string, gap: DiffGap) => {
+          const read = { taskId: view.taskId, path, scope: "working", content: true }
+          try {
+            const got = await c.request<{ kind?: string; text?: string }>("diff.file", read)
+            if (got.kind !== "code" || typeof got.text !== "string") return
+            const more = linesAbove(got.text, gap)
+            setOpened((was) => {
+              const had = was?.raw === raw ? was.gaps : NO_GAPS
+              return { raw, gaps: new Map(had).set(gap.id, [...more, ...(had.get(gap.id) ?? [])]) }
+            })
+          } catch (err) {
+            toast(requestErrorText(err), "error")
+          }
+        }
+      : undefined
   const toggleWs = () => {
     saveIgnoreWs(!ws)
     setWs(!ws)
@@ -337,7 +358,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     covered,
     endingAt,
     files,
-    shape,
+    openGap,
     allFolded,
     total,
     toggleViewed,

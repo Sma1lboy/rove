@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Chevron } from "./chevron"
-import { MENU_WHY } from "./menu"
+import { MENU_NOTE, MENU_WHY } from "./menu"
 import type { MenuItem, MenuState } from "./menu-items"
 import { rowsIn } from "./motion"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetCheck, SheetRow } from "./sheet"
@@ -85,6 +85,7 @@ export function MenuSheet({
                     {item.label}
                     {item.unavailable && <span className={`${MENU_WHY} whitespace-normal`}>{item.unavailable}</span>}
                   </span>
+                  {item.note && <span className={MENU_NOTE}>{item.note}</span>}
                   {item.children ? (
                     <Chevron right className="ml-auto text-subtle-foreground" />
                   ) : (

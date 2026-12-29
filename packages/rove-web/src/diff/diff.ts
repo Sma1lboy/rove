@@ -1,5 +1,6 @@
 import { type StubNote, patchPath, readStub } from "@sma1lboy/rove-core/lib/pure/diff-patch.ts"
 import type { CSSProperties } from "react"
+import type { DiffGap } from "./diff-tidy.ts"
 import { patchNoteText } from "./patch-note.ts"
 
 export type DiffRowKind = "file" | "hunk" | "add" | "del" | "ctx" | "meta"
@@ -12,6 +13,8 @@ export interface DiffRow {
   readonly path: string | null
   readonly foreignOld?: true
   readonly stub?: StubNote
+  readonly change?: "added" | "deleted"
+  readonly gap?: DiffGap
 }
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/

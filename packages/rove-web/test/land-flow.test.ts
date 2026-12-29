@@ -3,7 +3,9 @@ import type { ReactElement } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
+import { commitRuns } from "../src/review/commit-run.ts"
 import { landFlow, syncBaseFlow } from "../src/sessions/task-flows.tsx"
+import { createStore } from "../src/store.ts"
 import { dialog, toasts } from "../src/ui.ts"
 
 const page = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement }
@@ -17,6 +19,7 @@ beforeEach(() => {
 afterEach(() => {
   dialog.set(null)
   toasts.set([])
+  commitRuns.set({})
   Object.assign(globalThis, page)
 })
 
@@ -34,8 +37,8 @@ function setup(
     return op === "task.land" ? land : { prompt: "p" }
   }
   const model = {
-    tasks: { get: () => ({ tasks: row.machine ? [] : [task] }) },
-    remote: { get: () => (row.machine ? [task] : []) },
+    tasks: createStore({ tasks: row.machine ? [] : [task] }),
+    remote: createStore(row.machine ? [task] : []),
     tabs: { get: () => ({}) },
     selection: { get: () => ({ taskId: "t", tabId: null }) },
     engineTarget: () => ({ taskId: "t" }),
@@ -67,7 +70,7 @@ test.each([
   expect(open().body).toContain(names)
   await open().onConfirm()
   await Bun.sleep(0)
-  expect(calls).toEqual(["task.landPreflight", next])
+  expect(calls).toEqual(["task.landPreflight", ...(next === "commit" ? ["commit", "tab.send"] : [next])])
 })
 
 test("with several repositories the confirm says for each one whether its worktree goes", async () => {
@@ -102,7 +105,8 @@ test("the confirm names what stays, and an open PR, and says so only when it is 
   await open().onConfirm()
   expect(toasts.get()[0]?.text).toContain("n.md")
   toasts.get()[0]?.action?.run()
-  expect(kept.calls.at(-1)).toBe("commit")
+  await Bun.sleep(0)
+  expect(kept.calls.slice(-2)).toEqual(["commit", "tab.send"])
 })
 
 test("the confirm is red only when landing removes a worktree", async () => {

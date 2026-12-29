@@ -1,6 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
-import { type ComponentProps, type PointerEvent, type RefObject, Suspense, useRef } from "react"
+import { type ComponentProps, type PointerEvent, type RefObject, Suspense, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { mainChatOf } from "../bots/conversations/conversations.ts"
@@ -15,11 +16,14 @@ import {
 } from "../browser/browser-tabs.ts"
 import { docOf } from "../browser/browser-url.ts"
 import { portHome } from "../browser/preview/port-home.ts"
+import { DiffBar } from "../diff/diff-toolbar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
 import { hasNoRepo } from "../review/code-home.ts"
-import { PrStrip } from "../review/pr-strip.tsx"
+import { openChanges } from "../review/open-changes.ts"
+import { CommitDone, PrButtons, prNews, usePrStrip } from "../review/pr-actions.tsx"
+import { Changed, PhoneStrip } from "../review/pr-strip.tsx"
 import { useMode } from "../sessions/task-colors.ts"
 import {
   BotPanel,
@@ -37,7 +41,7 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { useEngineTab } from "../transcript/screen-chat.ts"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
-import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, sideHeadClass } from "../ui/shell/panel.ts"
+import { COLUMN_TITLE, HEAD_BUTTONS, HEAD_SLOT, SIDE_DIVIDER, SIDE_VIEW, sideHeadClass } from "../ui/shell/panel.ts"
 import { panelExpanded } from "./panel-layout.ts"
 import {
   COLUMN_MIN_PX,
@@ -110,7 +114,14 @@ const docShown = ({ tabs, active }: BrowserColumn): boolean => {
   return tab !== undefined && docOf(browserUrl(tab)) !== null
 }
 
-export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {
+type HeadSlot = (el: HTMLElement | null) => void
+
+function ColumnHead({
+  taskId,
+  column,
+  narrow,
+  slot,
+}: { taskId: string; column: Column; narrow: boolean; slot: HeadSlot }) {
   useLocale()
   const expanded = useStore(panelExpanded)
   if (column.kind === "browser") {
@@ -142,10 +153,13 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
   const { text, hint } = title(column)
   const head = (
     <div className={sideHeadClass(narrow)}>
-      <span className={COLUMN_TITLE} title={hint} data-align-left="panel">
+      {column.kind === "diff" && column.path === "." && <span ref={slot} className={HEAD_SLOT} />}
+      <span className={`${COLUMN_TITLE} peer-not-empty:hidden`} title={hint} data-align-left="panel">
         {text}
       </span>
-      <WindowButtons taskId={taskId} kind={column.kind} expand={!narrow} />
+      <span className={HEAD_BUTTONS}>
+        <WindowButtons taskId={taskId} kind={column.kind} expand={!narrow} />
+      </span>
     </div>
   )
   return (
@@ -217,16 +231,58 @@ function BrowserTabs({
     ))
 }
 
-export function ColumnView({
-  model,
-  task,
-  column,
-  narrow,
-  restored,
-  index,
-  hidden = false,
-  filesOpen,
-}: {
+function ChangesView(props: {
+  model: AppModel
+  task: TaskRow
+  column: Extract<Column, { kind: "diff" }>
+  narrow: boolean
+  restored: boolean
+  filesOpen: boolean
+  slot: HTMLElement | null
+}) {
+  const { model, task, column, narrow, filesOpen, slot } = props
+  const beside = !narrow && !filesOpen
+  const strip = usePrStrip(model, task, { waits: true, hidden: !narrow && filesOpen })
+  const actions = beside && (
+    <>
+      <CommitDone strip={strip} />
+      <span className="flex-1" />
+      <PrButtons strip={strip} boxed />
+    </>
+  )
+  const news = beside && prNews(model, task, strip)
+  const whole = column.path === "."
+  return (
+    <>
+      {hasNoRepo(task) ? (
+        <p className={PLACEHOLDER_LINE}>{t("panel.noRepo")}</p>
+      ) : (
+        <>
+          {!whole && beside && (
+            <DiffBar actions={actions} news={news}>
+              <Button variant="pill" className="min-h-7" onClick={() => openChanges(task, ".")}>
+                <Changed task={task} />
+              </Button>
+            </DiffBar>
+          )}
+          <PreviewHost
+            key={task.id}
+            model={model}
+            view={{ taskId: task.id, path: column.path, scope: column.scope }}
+            reloadAt={column.at}
+            active
+            restored={props.restored}
+            onClose={() => closePanelColumn(task.id, "diff")}
+            bar={whole ? { slot, actions, news } : undefined}
+          />
+        </>
+      )}
+      {narrow && <PhoneStrip model={model} task={task} strip={strip} />}
+    </>
+  )
+}
+
+interface ColumnProps {
   model: AppModel
   task: TaskRow
   column: Column
@@ -235,11 +291,34 @@ export function ColumnView({
   restored: boolean
   index: number
   hidden?: boolean
-}) {
+}
+
+export function PanelColumn(props: ColumnProps) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      {!props.hidden && (
+        <ColumnHead taskId={props.task.id} column={props.column} narrow={props.narrow} slot={setSlot} />
+      )}
+      <ColumnView {...props} slot={slot} />
+    </>
+  )
+}
+
+function ColumnView({
+  model,
+  task,
+  column,
+  narrow,
+  restored,
+  index,
+  hidden = false,
+  filesOpen,
+  slot,
+}: ColumnProps & { slot: HTMLElement | null }) {
   const pack = useActiveThemePackage()
   const payload = useStore(model.tasks)
   const mode = useMode()
-  const withStrip = column.kind === "diff" && (narrow || !filesOpen)
   const defaultBody =
     column.kind === "browser" ? (
       <Suspense fallback={null}>
@@ -253,20 +332,17 @@ export function ColumnView({
           {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
           {column.kind === "bot" && <BotPanel model={model} task={mainChatOf(payload?.tasks ?? [], task) ?? task} />}
-          {withStrip && !narrow && <PrStrip model={model} task={task} why />}
-          {column.kind === "diff" && hasNoRepo(task) && <p className={PLACEHOLDER_LINE}>{t("panel.noRepo")}</p>}
-          {column.kind === "diff" && !hasNoRepo(task) && (
-            <PreviewHost
-              key={task.id}
+          {column.kind === "diff" && (
+            <ChangesView
               model={model}
-              view={{ taskId: task.id, path: column.path, scope: column.scope }}
-              reloadAt={column.at}
-              active
+              task={task}
+              column={column}
+              narrow={narrow}
               restored={restored}
-              onClose={() => closePanelColumn(task.id, "diff")}
+              filesOpen={filesOpen}
+              slot={slot}
             />
           )}
-          {withStrip && narrow && <PrStrip model={model} task={task} narrow why />}
         </Suspense>
       </div>
     )

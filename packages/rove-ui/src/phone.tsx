@@ -4,6 +4,7 @@ import { Dots } from "./dots"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
+import { Swap } from "./motion"
 
 export function GlassButton(props: { label: string; onClick: () => void; kind?: string; children: ReactNode }) {
   return (
@@ -101,6 +102,7 @@ export const PHONE_ROW =
   "flex min-h-13 items-center gap-3 rounded-none px-4 py-1 text-left font-sans text-title text-foreground hover:bg-accent"
 
 export interface PhoneAction {
+  readonly id?: string
   readonly label: string
   readonly tone?: "accent"
   readonly glyph?: ReactNode
@@ -114,12 +116,12 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   return (
     <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2" data-phone-actions>
       {actions.map((action) => {
-        const cls = `grid h-13 cursor-pointer place-items-center px-4 font-sans text-body font-medium no-underline disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
+        const cls = `grid h-13 cursor-pointer place-items-center px-4 font-sans text-body font-medium no-underline not-aria-busy:disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
         const content = action.glyph ?? (
-          <span className="flex max-w-full min-w-0 items-center gap-2">
+          <Swap on={action.label} className="flex max-w-full min-w-0 items-center gap-2">
             <span className="truncate">{action.label}</span>
             {action.busy && <Dots />}
-          </span>
+          </Swap>
         )
         const press = () => {
           haptic()
@@ -128,7 +130,7 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
         if (action.href && !action.disabled)
           return (
             <a
-              key={action.label}
+              key={action.id ?? action.label}
               href={action.href}
               target="_blank"
               rel="noopener noreferrer"
@@ -141,8 +143,9 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
           )
         return (
           <button
-            key={action.label}
+            key={action.id ?? action.label}
             type="button"
+            aria-busy={action.busy || undefined}
             disabled={action.disabled}
             aria-label={action.glyph ? action.label : undefined}
             className={cls}

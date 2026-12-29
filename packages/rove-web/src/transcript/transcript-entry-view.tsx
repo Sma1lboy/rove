@@ -64,9 +64,10 @@ export const EntryView = memo(function EntryView(props: {
   perspective?: TranscriptPerspective
 }) {
   const { entry, acts, forkAt, perspective } = props
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the short form of a Commit press is in the page's language
   const said = useMemo(
     () => (entry.role === "user" ? attached(entry.text) : { text: entry.text, images: [], files: [] }),
-    [entry.role, entry.text],
+    [entry.role, entry.text, props.locale],
   )
   const fresh = useRef(flies(entry)).current
   const typing = useRef(

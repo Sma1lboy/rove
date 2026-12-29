@@ -2,7 +2,7 @@
 
 Once the session's branch has an open pull request, **Files** shows a **Checks** section: how many checks passed, failed, or are running, and whether the PR can merge.
 
-![Files reads PR checks and review status, surfaces matching action buttons, and writes the agent prompt; only fix failing checks sends without Enter](assets/clients/pr-checks-actions.svg)
+![Files reads PR checks and review status, surfaces matching action buttons, and writes the agent prompt; of these, only fix failing checks sends without Enter](assets/clients/pr-checks-actions.svg)
 
 - **Log** beside a failed check shows its log.
 - **Refresh** re-reads the status now.
@@ -11,14 +11,16 @@ The buttons above the file list, which **Diff** also shows when Files is closed,
 
 | Button | Shown when | What it does |
 |---|---|---|
-| **Commit** | There are uncommitted changes | Writes a prompt in the agent's input. You press Enter |
-| **Resolve conflicts** | The PR conflicts with its base | Same |
+| **Commit** | There are uncommitted changes | Tells the agent to commit them, right away |
+| **Resolve conflicts** | The PR conflicts with its base | Writes a prompt in the agent's input. You press Enter |
 | **Address comments** | A reviewer requested changes | Same. The prompt includes the open threads |
 | **Fix failing checks** | Checks are failing | Sends the agent the failing checks and their logs |
 | **Land into base branch** | GitHub was asked, there is no PR, and the branch has commits to merge | Asks first, then [merges locally](WORKTREES-LAND.md) |
 | **Update branch** | The PR is behind its base and nothing else needs fixing | Writes a prompt that merges the base in and pushes. You press Enter |
 | **Merge PR** | The PR is open, every check passed, and GitHub reports nothing that blocks merging | Asks first, then merges on GitHub |
 | **Archive** | The PR is merged | Hides the session |
+
+**Commit** says **Committing** until the branch has a new commit, then **Committed**. If the agent is in the middle of a turn, the request waits and the button says **Commits after this turn**. If the agent stops without a commit, a line by the button gives the first sentence of its reply, and **Commit** is there to press again.
 
 When an open PR has none of these problems and still cannot merge, **Diff** in the web client says why above the buttons: checks are running, a review is missing, it is a draft, no checks ran, or the repository's rules block it. If the next step is on GitHub, the line links there.
 

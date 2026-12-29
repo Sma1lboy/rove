@@ -35,7 +35,7 @@ import type { Entry } from "./transcript-data.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { FileThumbs } from "./transcript-via.tsx"
-import { quoteOf, splitRefs } from "./uploads/refs.ts"
+import { quoteOf, shortAsk, splitRefs } from "./uploads/refs.ts"
 
 export {
   type SendReply,
@@ -56,7 +56,7 @@ export function attached(text: string): { text: string; images: string[]; files:
   const said = splitRefs({ text })
   const paths = (image: boolean) =>
     said.files.filter((file) => (file.kind === "image") === image).map((file) => file.path)
-  return { text: said.text, images: paths(true), files: paths(false) }
+  return { text: shortAsk(said.text), images: paths(true), files: paths(false) }
 }
 
 function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) {

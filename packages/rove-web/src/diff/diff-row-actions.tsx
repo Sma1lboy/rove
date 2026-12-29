@@ -6,21 +6,25 @@ import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "../ui/review/diff-row.
 
 export function DiffRowActions(props: {
   showRange: boolean
-  onComment: () => void
+  above: boolean
+  onNote: () => void
   onRange: () => void
   onAsk: () => void
 }) {
   return (
-    <div data-selection-actions="" className="absolute top-full right-3 z-1 flex gap-1">
+    <div
+      data-selection-actions=""
+      className={`absolute right-3 z-1 flex gap-1 ${props.above ? "bottom-full" : "top-full"}`}
+    >
       <Button
         variant="floating"
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation()
-          props.onComment()
+          props.onNote()
         }}
       >
-        {t("review.comment")}
+        {t("review.note")}
       </Button>
       {props.showRange && (
         <Button

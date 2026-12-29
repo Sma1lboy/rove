@@ -8,7 +8,7 @@ import { dayClock, clock as timeOf } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import type { DiffScope } from "../panels/panel-model.ts"
 import { SuggestField, type Suggestion } from "../transcript/suggest-field.tsx"
-import { menu } from "../ui.ts"
+import { menuUnder } from "../ui.ts"
 
 interface Refs {
   readonly branches: readonly string[]
@@ -115,6 +115,7 @@ export function DiffScopeMenu(props: {
     close()
   }
   const against = turnScope ? props.turn : (props.custom ?? props.base)
+  const named = turnScope ? props.turn : props.scope === "task" ? props.custom : null
   const all: { id: DiffScope; label: string }[] = [
     { id: "task", label: t("review.scopeTask") },
     { id: "working", label: t("review.scopeWorking") },
@@ -125,7 +126,8 @@ export function DiffScopeMenu(props: {
   const shown = scopes.find((s) => s.id === props.scope)?.label ?? ""
   return (
     <span
-      className="relative"
+      className="relative min-w-0"
+      data-align-left="panel"
       onKeyDown={(e) => {
         e.stopPropagation()
         if (e.key === "Escape" && open) {
@@ -134,44 +136,35 @@ export function DiffScopeMenu(props: {
       }}
     >
       <Button
-        size="lg"
+        variant="pill"
+        className="min-h-7 max-w-full min-w-0 px-2 font-medium text-foreground! narrow:px-0 narrow:text-title"
         aria-expanded={open}
         aria-haspopup="menu"
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect()
-          menu.set({
-            x: box.left,
-            y: box.bottom + 2,
-            target: e.currentTarget,
-            items: [
-              ...scopes.map((s) => ({
-                label: s.label,
-                section: "scope",
-                checked: s.id === props.scope,
-                run: () => props.onScope(s.id),
-              })),
-              ...(against === null
-                ? []
-                : [
-                    {
-                      label: turnScope ? t("review.pickTurn") : t("review.compareAgainst", { base: against }),
-                      section: "base",
-                      run: () => setOpen(true),
-                    },
-                  ]),
-            ],
-          })
-        }}
+        onClick={(e) =>
+          menuUnder(e.currentTarget, [
+            ...scopes.map((s) => ({
+              label: s.label,
+              section: "scope",
+              checked: s.id === props.scope,
+              run: () => props.onScope(s.id),
+            })),
+            ...(against === null
+              ? []
+              : [
+                  {
+                    label: turnScope ? t("review.pickTurn") : t("review.compareAgainst", { base: against }),
+                    section: "base",
+                    run: () => setOpen(true),
+                  },
+                ]),
+          ])
+        }
       >
-        {against === null
-          ? shown
-          : turnScope
-            ? `${shown} · ${against}`
-            : t("review.scopeMenu", { base: against, scope: shown })}{" "}
+        <span className="min-w-0 truncate">{named ? `${shown} · ${named}` : shown}</span>
         <Mark is="down" />
       </Button>
       {open && (
-        <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-overlay border-hairline border-line bg-popover p-2 shadow-popover">
+        <div className="absolute top-full left-0 z-3 mt-1 w-64 rounded-overlay border-hairline border-line bg-popover p-2 shadow-popover">
           <SuggestField
             field="diff-base"
             autoFocus

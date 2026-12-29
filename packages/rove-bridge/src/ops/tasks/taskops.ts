@@ -19,6 +19,7 @@ import {
   stripTrailingSlash,
 } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import { COMMIT_ASK } from "@sma1lboy/rove-core/lib/pure/pr/commit-ask.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { moveTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -177,9 +178,6 @@ function commentsPrompt(pr: string): string {
   return `${pr} has review feedback to address. Read it with \`gh pr view --comments\` and \`gh api repos/{owner}/{repo}/pulls/<number>/comments\`, make a change for each point (reply only where you disagree and say why), run the project's checks, then commit and push.`
 }
 
-const COMMIT_PROMPT =
-  "Commit the uncommitted changes in this worktree. Review them with `git status` and `git diff`, split them into logical commits when they are unrelated, write each message in the style of this repo's recent `git log`, and do not push."
-
 function relativePath(a: Args): string {
   const rel = optStr(a, "path") ?? ""
   if (!rel || rel.length > PATH_MAX || rel.startsWith("/") || rel.includes("\0") || rel.split(/[\\/]/).includes("..")) {
@@ -260,7 +258,7 @@ async function runTaskPrompt(a: Args, ctx: OpContext) {
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
   const { prNumber, baseRef, repos } = await codeOf(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
-  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT + repos }
+  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_ASK + repos }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
   if (kind === "behind") return { outcome: "ok", prompt: behindPrompt(pr, baseRef || "its base branch") }
   if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }

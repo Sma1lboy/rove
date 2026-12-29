@@ -24,7 +24,10 @@ export const sideHeadClass = (narrow: boolean): string =>
   `side-head flex min-h-6.5 min-w-0 wide:min-h-8 ${RAIL_SPACE} rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))] wide:in-[.side-col:last-of-type]:pr-[var(--shell-inset-right,0px)] items-center gap-0.5 pb-2 font-sans text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
 
 export const PANEL_GUTTER = "px-2"
-export const COLUMN_TITLE = `min-w-0 flex-1 truncate ${PANEL_GUTTER} text-foreground`
+export const COLUMN_TITLE = `min-w-0 flex-1 truncate ${PANEL_GUTTER} text-foreground narrow:px-0`
+
+export const HEAD_SLOT = "peer hidden min-w-0 flex-1 items-center gap-0.5 not-empty:flex"
+export const HEAD_BUTTONS = "contents peer-has-[[data-diff-search]]:hidden"
 
 export const PTABS_BOX = "flex min-w-0 flex-1 items-center gap-0.5"
 

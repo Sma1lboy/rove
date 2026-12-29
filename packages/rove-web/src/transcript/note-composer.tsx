@@ -21,8 +21,10 @@ import {
 import { type Note, anchorOf, draftRow, locate, noteLabel, placeNow } from "../review/review-notes.ts"
 import { bridgeError } from "../sessions/preview-load.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { toast } from "../ui.ts"
 import { OLD_GUTTER, diffRowClass } from "../ui/review/diff-row.ts"
+import { usePromptField } from "./prompt-field.ts"
 
 const NO_DRAFTS: readonly NoteDraft[] = []
 
@@ -215,6 +217,13 @@ function NoteComposer(props: {
       saving.set(new Set([...saving.get()].filter((other) => other !== key)))
     }
   }
+  const typing = usePromptField({
+    onChange: (next) => {
+      setValue(next)
+      typeNoteDraft(key, next)
+    },
+    onEnter: () => void submit(),
+  })
   return (
     <div
       data-note-box=""
@@ -243,18 +252,11 @@ function NoteComposer(props: {
           rows={3}
           value={value}
           disabled={busy}
-          onChange={(e) => {
-            setValue(e.target.value)
-            typeNoteDraft(key, e.target.value)
-          }}
+          onChange={typing.onChange}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault()
-              void submit()
-            } else if (e.key === "Escape") {
-              e.preventDefault()
-              props.onLeave()
-            }
+            if (e.key !== "Escape" || composing(e)) return typing.onKeyDown(e)
+            e.preventDefault()
+            props.onLeave()
           }}
         />
         <ErrorLine>{error}</ErrorLine>

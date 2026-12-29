@@ -19,7 +19,7 @@ export const PANE_SEARCH =
 
 const SIZE = "min-h-7 touch:min-h-11"
 const TOOLS =
-  "flex flex-none items-center touch:-mr-1.5 touch:[&>button]:after:absolute touch:[&>button]:after:-inset-y-0.5 touch:[&>button]:after:right-0 touch:[&>button]:after:-left-1 touch:[&>button]:after:content-['']"
+  "flex flex-none items-center has-[>[data-words]:last-child]:pr-1.75 touch:-mr-1.5 touch:[&>button]:after:absolute touch:[&>button]:after:-inset-y-0.5 touch:[&>button]:after:right-0 touch:[&>button]:after:-left-1 touch:[&>button]:after:content-['']"
 
 export function PaneTools({ className = "", children }: { className?: string; children: ReactNode }) {
   return (

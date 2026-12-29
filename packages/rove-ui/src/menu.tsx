@@ -26,6 +26,7 @@ const MENU_META = "flex-none pl-4 font-mono text-meta font-normal normal-nums"
 export const menuKeyClass = (s: { selected?: boolean; danger?: boolean }): string =>
   `${MENU_META} ${s.danger && s.selected ? "text-inherit" : "text-subtle-foreground"} touch:hidden!`
 export const menuChevronClass = (lit: boolean): string => `ml-4 ${lit ? "text-foreground" : "text-subtle-foreground"}`
+export const MENU_NOTE = "ml-auto flex-none pl-4 text-meta font-normal text-subtle-foreground tabular-nums"
 export const MENU_CHECK = "flex-none pl-4 text-title leading-none text-primary"
 
 export const MENU_WHY = "block text-meta font-normal text-subtle-foreground"
@@ -100,6 +101,7 @@ function MenuRow(props: {
           {item.label}
         </span>
       )}
+      {item.note && <span className={MENU_NOTE}>{item.note}</span>}
       {item.children ? (
         <Chevron right className={menuChevronClass(Boolean(props.selected || props.open))} />
       ) : item.checked ? (
