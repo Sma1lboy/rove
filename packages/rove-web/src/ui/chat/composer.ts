@@ -9,7 +9,7 @@ export const HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden text-center keyboard:hidden"
 
 export const COMPOSER = "relative mx-auto flex w-full max-w-196 flex-none flex-col gap-2 keyboard:mt-auto"
-export const SESSION_COMPOSER = `${COMPOSER} narrow:flex-row narrow:flex-wrap narrow:[&>div]:w-full`
+export const SESSION_COMPOSER = `${COMPOSER} narrow:flex-row narrow:flex-wrap narrow:[&>div]:w-full narrow:[&>.contents>div]:w-full`
 export const NOTE = "order-first narrow:order-last flex flex-none flex-col gap-1"
 export const CARD = `relative flex flex-col gap-2 rounded-overlay ${messageFrame()} px-2.5 py-2 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2`
 const ACTIONS = "flex flex-none items-center justify-end gap-1"
