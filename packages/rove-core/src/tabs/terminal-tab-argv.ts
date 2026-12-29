@@ -94,9 +94,7 @@ export function engineTabSpawnFor(
   })
   return {
     command: launch.command,
-    ...(launch.firstMessage
-      ? { firstMessage: launch.firstMessage, engineBin: base[0], engineVendor: vendor }
-      : {}),
+    ...(launch.firstMessage ? { firstMessage: launch.firstMessage, engineBin: base[0], engineVendor: vendor } : {}),
   }
 }
 

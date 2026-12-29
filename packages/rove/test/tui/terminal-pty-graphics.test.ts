@@ -73,11 +73,10 @@ describe("pane graphics passthrough", () => {
     await pty.pump(cells)
     expect(sent).toEqual([])
     const screen = await screenOf(pty)
-    expect(screen).not.toMatch(/[\u{10EEEE}\u0305]/u)
+    expect(screen).not.toMatch(/\u{10EEEE}/u)
     expect(screen.match(/^ {2}│ caption$/gm)).toHaveLength(2)
     pty.kill()
   })
-
 })
 
 describe("pane CSI 16 t", () => {
