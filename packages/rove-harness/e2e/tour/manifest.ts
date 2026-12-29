@@ -185,7 +185,7 @@ export const MANIFEST: readonly Entry[] = [
       ...open("Add rate limiting to /auth"),
       { click: { label: "Diff" } },
       { wait: "README.md" },
-      { click: { css: ".side-panel button[aria-haspopup=menu]" } },
+      { click: { css: '[data-block-body][data-kind="diff"] button[aria-haspopup=menu]' } },
     ],
   },
   { id: "panel-browser", caption: "Side panel: Browser", steps: [...open("Fix login redirect loop"), { click: { label: "Browser" } }] },

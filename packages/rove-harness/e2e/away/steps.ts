@@ -18,7 +18,7 @@ export const WEB_DIST = resolve(import.meta.dirname, "../../../rove-web/dist")
 
 export async function go(page: Page, title: string): Promise<void> {
   await row(page, title).click()
-  const toggle = page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first()
+  const toggle = page.locator("button:has(svg.tabler-icon-message-circle), [data-block-tab^='chat:']:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first()
   const shown = page.locator('[data-tp-part="transcript"]').filter({ visible: true })
   if (!(await until(async () => (await shown.count()) > 0, 3000))) await toggle.click()
 }

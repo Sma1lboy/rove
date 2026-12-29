@@ -19,8 +19,8 @@ export const DESKTOP: readonly Scenario[] = [
       taskApi(w, ["add", "--repo", w.a.repo, "--no-parent", "--title", title, "--command", late, "--start"])
       await run.step("a session whose engine starts a few seconds late shows", () => row(page, title).click())
       await run.step(
-        "its chat button shows once the engine is found",
-        () => page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().waitFor({ timeout: 25_000 }),
+        "its chat tab shows once the engine is found",
+        () => page.locator("button:has(svg.tabler-icon-message-circle), [data-block-tab^='chat:']:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().waitFor({ timeout: 25_000 }),
         25_000,
       )
     },

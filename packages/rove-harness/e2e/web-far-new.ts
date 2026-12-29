@@ -97,7 +97,7 @@ async function started(context: BrowserContext, A: string, phone: boolean): Prom
   const chat = await context.newPage()
   await chat.goto(address())
   await pick(chat, id, phone)
-  if (!phone) await chat.getByRole("button", { name: /^Chat/ }).filter({ visible: true }).first().click()
+  if (!phone) await chat.locator("[data-block-tab^='chat:']").filter({ visible: true }).first().click()
   const shown = chat.locator('[data-image-state="ready"] img').filter({ visible: true }).first()
   check(`${name}: the chat shows the picture`, await until(async () => (await shown.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0)) === 160, 30_000), (await chat.locator("body").innerText()).slice(-600))
   await shoot(chat, `new-far-chat-${name}`)

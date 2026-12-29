@@ -79,10 +79,17 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
   await check("a reload keeps them hidden", (await link(PADS).count()) + (await link(LIST).count()) === 0)
 
   await row(HERE).click()
-  await page.locator("[data-spaces-open]").click()
-  await seen(page, say("spaces.pin.add").replace("{title}", PADS)).waitFor()
-  await check("nor in a session", (await seen(page, say("spaces.pin.add").replace("{title}", LIST)).count()) === 0)
-  await seen(page, say("spaces.pin.add").replace("{title}", PADS)).click()
+  const dots = page.locator("[data-spaces-open]")
+  const alone = (await dots.getAttribute("data-block-one")) !== null
+  if (alone) {
+    await check("nor in a session", (await dots.getAttribute("aria-label")) === say("spaces.pin.add").replace("{title}", PADS))
+    await dots.click()
+  } else {
+    await dots.click()
+    await seen(page, say("spaces.pin.add").replace("{title}", PADS)).waitFor()
+    await check("nor in a session", (await seen(page, say("spaces.pin.add").replace("{title}", LIST)).count()) === 0)
+    await seen(page, say("spaces.pin.add").replace("{title}", PADS)).click()
+  }
   await pinned.waitFor()
   await check("a hidden space still opens above a session", true)
 

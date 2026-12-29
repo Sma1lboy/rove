@@ -26,7 +26,7 @@ import type { BlockItem } from "./block-items.tsx"
 
 const VIEWS = ["bot", "quota", "files", "diff", "browser"] as const satisfies readonly PanelKind[]
 const FOLDS_FIRST = ["share", "invite", "quota", "bot", "diff", "browser", "files", "new"]
-const ONE: Readonly<Record<string, IconName>> = { zoom: "maximize", pin: "pin", close: "close" }
+const ONE: Readonly<Record<string, IconName>> = { zoom: "maximize", pin: "layout-navbar", close: "close" }
 const SLOT = 30
 const TAB_ROOM = 104
 
@@ -64,19 +64,22 @@ export function BlockMore(props: {
   const [only] = props.items
   if (!only) return null
   const one = props.items.length === 1 && !only.children ? ONE[only.section ?? ""] : undefined
+  const pins = props.items.some((item) => item.section === "pin") ? "" : undefined
   if (one) {
-    const on = one === "pin" && props.pinned === true
+    const pin = only.section === "pin"
+    const on = pin && props.pinned === true
     return (
       <Button
         variant="row"
         className={iconButton({ on })}
         title={only.label}
         aria-label={only.label}
-        aria-pressed={one === "pin" ? on : undefined}
+        aria-pressed={pin ? on : undefined}
         data-block-one={props.leaf}
+        data-spaces-open={pins}
         onClick={() => only.run?.()}
       >
-        <Icon name={on ? "pin-filled" : one} size="md" />
+        <Icon name={one} size="md" />
       </Button>
     )
   }
@@ -88,6 +91,7 @@ export function BlockMore(props: {
       aria-label={t("panel.blockMenu")}
       aria-haspopup="menu"
       data-block-more={props.leaf}
+      data-spaces-open={pins}
       onClick={(e) => menuAtEnd(e.currentTarget, props.items)}
     >
       <Icon name="more" size="md" />

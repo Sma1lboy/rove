@@ -70,11 +70,24 @@ async function lift(page: Page, sel: string): Promise<void> {
   await page.mouse.down()
   for (let i = 1; i <= 6; i++) await page.mouse.move(from.x + i * 2, from.y + i)
 }
+const clicksLand = (): boolean => {
+  const probe = document.body.appendChild(document.createElement("i"))
+  let heard = false
+  const hear = () => {
+    heard = true
+  }
+  document.addEventListener("click", hear)
+  probe.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+  document.removeEventListener("click", hear)
+  probe.remove()
+  return heard
+}
 async function drop(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(x, y, { steps: 12 })
   await frame(page)
   await page.mouse.up()
   await frame(page)
+  await page.waitForFunction(clicksLand)
 }
 async function pull(page: Page, dx: number): Promise<void> {
   const bar = await page.evaluate(() => {

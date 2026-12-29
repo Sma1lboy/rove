@@ -54,7 +54,7 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   const page = await context.newPage()
   await page.goto(bridge.url)
   await page.getByRole("button", { name: title }).filter({ visible: true }).first().click()
-  if (!phone) await page.getByRole("button", { name: "Chat", exact: true }).filter({ visible: true }).first().click()
+  if (!phone) await page.locator("[data-block-tab^='chat:']").filter({ visible: true }).first().click()
   const input = page.locator('[data-tp-part="composer-input"]').filter({ visible: true }).last()
   await input.waitFor()
   const direct = page.locator('[data-tp-part="composer-attach"] input[type="file"]')
