@@ -6,17 +6,16 @@ import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { engineIn, useBlocks } from "../blocks/block-state.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { agentOf, askAgent, showEngine } from "../new-session/engine-prefill.ts"
-import { panelExpanded } from "../panels/panel-layout.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
-import { isChatMode } from "../transcript/chat-mode.ts"
 import { openMenu } from "../ui.ts"
 import { codeHost } from "./code-home.ts"
 import { type CommitShown, commitNow, useCommit } from "./commit-run.ts"
@@ -174,10 +173,10 @@ function WaitLine({ task }: { task: TaskRow }) {
 
 function useEngineInView(model: AppModel, task: TaskRow, tabId: string | undefined): boolean {
   const covered = useNarrow()
-  const expanded = useStore(panelExpanded)
+  const blocks = useBlocks(task.id)
   const shown = useStore(model.selection)
-  if (covered || expanded || shown.taskId !== task.id) return false
-  return tabId === undefined || isChatMode(task.id) || shown.tabId === tabId
+  if (covered || shown.taskId !== task.id) return false
+  return blocks ? engineIn(blocks, tabId) : tabId === undefined || shown.tabId === tabId
 }
 
 function AgentLine(props: {

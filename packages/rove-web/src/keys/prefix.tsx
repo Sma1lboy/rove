@@ -1,11 +1,12 @@
 import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
+import { closeBlockTab } from "../blocks/block-keys.ts"
 import { chatsAsBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { searchAsked } from "../files/search-asked.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { launchPanel, showPanel } from "../panels/panel-state.ts"
+import { showPanel, togglePanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
 import { aimedTask } from "../rail/rail-aim.ts"
 import { canFork, ownsCode } from "../review/code-home.ts"
@@ -100,7 +101,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!selectedTask(m),
     run: (model) => {
       const task = selectedTask(model)
-      if (task) launchPanel(task.id, "files")
+      if (task) togglePanel(task.id, "files")
     },
   },
   {
@@ -128,7 +129,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!m.selection.get().tabId && unsplit(m),
     run: (model) => {
       const { taskId, tabId } = model.selection.get()
-      if (!taskId || !tabId) return
+      if (!taskId || !tabId || closeBlockTab(model)) return
       void model.closeTab(taskId, tabId).catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
     },
   },

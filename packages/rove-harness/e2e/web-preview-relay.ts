@@ -94,7 +94,7 @@ async function open(on: Browser, url: string, task: string, active: number, phon
     await mkdir(SHOTS, { recursive: true })
     await page.screenshot({ path: join(SHOTS, `${what}.png`) })
   }
-  return { context, page, log, openTask, framed, shoot, tab: (n: number) => page.locator("[data-kind='browser'] [role='tab']").nth(n).click() }
+  return { context, page, log, openTask, framed, shoot, tab: (n: number) => page.locator("[data-block-tab^='page:'] [role='tab']").nth(n).click() }
 }
 
 const readsOf = (frame: Frame) =>

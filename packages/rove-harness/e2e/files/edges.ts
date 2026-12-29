@@ -18,7 +18,7 @@ async function closeUnsaved({ browser, at, check }: Edge, file: (name: string, t
   if (phone) {
     await page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first().click()
     await page.getByRole("menuitem", { name: /^Close/ }).first().click()
-  } else await page.locator("section[data-kind='browser']").getByRole("button", { name: /^Close/ }).first().click()
+  } else await page.locator("[data-block-tab^='page:']").getByRole("button", { name: /^Close/ }).first().click()
   const said = page.getByText(notSaved).filter({ visible: true }).first()
   check(`closing a file that could not be saved says so${where}`, await until(() => said.isVisible(), 5_000))
   if (SHOTS) {
@@ -38,7 +38,7 @@ export const LEAVING: readonly Scene[] = [
     const { page, type } = await openEditor(await browser.newContext(WIDE), at, path)
     await type(" two")
     await page.locator("[role=tab]").filter({ hasText: "close-tab.txt" }).first().hover()
-    await page.locator("section[data-kind='browser']").getByRole("button", { name: /^Close/ }).first().click()
+    await page.locator("[data-block-tab^='page:']").getByRole("button", { name: /^Close/ }).first().click()
     check("closing the tab right after typing saves", await holds(path, "one two"), await utf8(path))
   }],
   ["switch session right after typing", async ({ browser, at, check }, file) => {
@@ -111,7 +111,7 @@ export const LEAVING: readonly Scene[] = [
     const { page, type } = await openEditor(await browser.newContext(WIDE), at, path)
     await type(" two")
     await writeFile(path, "theirs")
-    await page.locator("section[data-kind='browser']").getByRole("button", { name: /^Close/ }).first().click()
+    await page.locator("[data-block-tab^='page:']").getByRole("button", { name: /^Close/ }).first().click()
     check("closing a file that changed on disk says the text is not saved", await until(() => page.getByText(notSaved).filter({ visible: true }).first().isVisible(), 5_000))
     check("and leaves the disk alone", (await utf8(path)) === "theirs", await utf8(path))
   }],

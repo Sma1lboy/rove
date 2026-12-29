@@ -42,7 +42,7 @@ A theme package is a directory under `~/.rove/themes/<name>/` (overrides `<name>
 
 `radius` rounds cards, dialogs and menus, `radiusSm` rounds buttons, fields and list rows, and `radiusXs` rounds the smallest marks. Leave them out to keep Rove's own shapes: 8px buttons and rows, 12px menus and cards, and on a phone or a touch screen pill buttons, 12px rows, 16px menus and 20px cards.
 
-Dragged column widths always take precedence over `railWidth` and `panelWidth`. The side panel's width is kept per session, so `panelWidth` still applies to a session whose panel was never dragged.
+A dragged session list keeps its width over `railWidth`. `panelWidth` is the starting width of the block a package fills through `panel.frame`, in a session whose blocks were never arranged.
 
 ## Slots
 
@@ -62,12 +62,12 @@ Each entry under `slots.<id>` uses one of:
 | `rail.groupHeader` | Workspace or state group header |
 | `rail.row` | Session row (`onContextMenu={data.onMenu}` keeps row menu) |
 | `rail.footer` | Rail bottom strip (usage and Settings) |
-| `session.header` | Session tab bar and panel buttons |
-| `session.body` | Center column (`defaultNode` is the terminal) |
+| `session.header` | On a phone, the session tab bar. On a computer, a strip above the session's blocks, drawn only when the package fills it |
+| `session.body` | The session itself: its blocks on a computer, its terminal on a phone (`defaultNode`) |
 | `session.footer` | Strip under terminal (empty by default) |
-| `panel.frame` | Entire right column (stays open when filled) |
-| `panel.tabs` | Right side-panel tab strip |
-| `panel.section` | Right side-panel inspector body |
+| `panel.frame` | On a computer, a tab named after the package in a block on the right; it cannot be closed while filled |
+| `panel.tabs` | Phone only: the head of a full-screen view. On a computer a view is a tab of a block |
+| `panel.section` | Body of a view (Files, Diff, Context) |
 | `package.view` | Session-free center view driven by `packageView` |
 | `status.bar` | Footer bar below terminal |
 
@@ -117,7 +117,7 @@ Packages must use Rove's controls from `ui` in `@rove/theme` for user input and 
 |---|---|---|
 | `ui.Composer` | Session prompt box (paste images, dictation, IME, drafts) | `taskId`, `placeholder`, `sendLabel` |
 | `ui.SearchField` | Single-line search (`esc` clears) | `value`, `onChange`, `placeholder` |
-| `ui.Terminal` | Session terminal (inside `session.body` only) | None |
+| `ui.Terminal` | The session as Rove draws it: its blocks on a computer, its terminal on a phone (inside `session.body` only) | None |
 | `ui.Transcript` | Live conversation view | `taskId`, `show` (`thinking`, `output`, `duration`, `edits`, `open`) |
 | `ui.Decision` | Decision option buttons or text reply | `decision`, `sendLabel` |
 

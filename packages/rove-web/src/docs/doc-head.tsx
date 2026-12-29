@@ -2,10 +2,7 @@ import type { ReactNode } from "react"
 import { SaveNote, useSaveNote } from "../editor/save-bar.tsx"
 import type { TextDoc } from "../editor/text-doc.ts"
 import { t } from "../i18n/index.ts"
-import { panelExpanded } from "../panels/panel-layout.ts"
-import { closePanelColumn } from "../panels/panel-state.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { useStore } from "../store.ts"
 import type { MenuItem } from "../ui.ts"
 import { DocGroup, DocTool, DocTop, openBelow } from "../ui/controls/doc-bar.tsx"
 import { DOC_ALERT, DOC_BELOW, DOC_FITS, DOC_ROOMY, DOC_STATE } from "../ui/controls/doc-paper.ts"
@@ -47,42 +44,15 @@ export function DocLead(props: {
   )
 }
 
-export function DocWindow({ taskId }: { taskId: string }) {
-  const expanded = useStore(panelExpanded)
-  if (useNarrow()) return null
-  return (
-    <>
-      <DocGroup>
-        <DocTool
-          look="round"
-          icon={expanded ? "collapse" : "expand-corners"}
-          label={t(expanded ? "panel.restore" : "panel.expand")}
-          on={expanded}
-          onClick={() => panelExpanded.set(!expanded)}
-        />
-      </DocGroup>
-      <DocGroup>
-        <DocTool
-          look="round"
-          icon="close"
-          label={t("panel.close")}
-          onClick={() => closePanelColumn(taskId, "browser")}
-        />
-      </DocGroup>
-    </>
-  )
-}
-
 export function DocTrail(props: {
   doc: TextDoc
-  taskId: string
   writing: boolean
   followers: ReactNode
   onNote?: () => void
   onSend: () => void
   onShare: () => void
 }) {
-  const { doc, taskId, writing, followers, onNote, onSend, onShare } = props
+  const { doc, writing, followers, onNote, onSend, onShare } = props
   const note = useSaveNote(doc)
   const narrow = useNarrow()
   return (
@@ -110,7 +80,6 @@ export function DocTrail(props: {
           <DocTool look="words" icon="share" label={t("docs.share")} text={t("docs.shareShort")} onClick={onShare} />
         </DocGroup>
       </span>
-      <DocWindow taskId={taskId} />
     </>
   )
 }
@@ -123,7 +92,7 @@ export function SaveAlert({ doc }: { doc: TextDoc }) {
   ) : null
 }
 
-export const DocBelow = ({ lead, trail, children }: { lead?: ReactNode; trail: ReactNode; children: ReactNode }) => (
+export const DocBelow = ({ lead, trail, children }: { lead?: ReactNode; trail?: ReactNode; children: ReactNode }) => (
   <div className={DOC_BELOW}>
     <DocTop trail={trail}>{lead}</DocTop>
     {children}

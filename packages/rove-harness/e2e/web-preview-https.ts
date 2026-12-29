@@ -74,7 +74,7 @@ async function open(on: Browser, token: string, task: string, phone: boolean) {
     }
     return found
   }
-  const tab = (n: number) => page.locator("[data-kind='browser'] [role='tab']").nth(n).click()
+  const tab = (n: number) => page.locator("[data-block-tab^='page:'] [role='tab']").nth(n).click()
   const shoot = async (what: string) => {
     if (!SHOTS) return
     await mkdir(SHOTS, { recursive: true })

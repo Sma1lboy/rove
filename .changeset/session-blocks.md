@@ -1,0 +1,5 @@
+---
+"@sma1lboy/rove": patch
+---
+
+[web] On a computer, a session is now laid out in blocks. The chat, terminals, web pages, Files, Diff and Context are tabs: drag one onto another block to move it, or onto a block's edge to split there, and drag the line between two blocks to resize them. A page or file the agent opens goes to a block on the right without taking the keyboard, and a tab that was behind another comes to the front. Each session keeps its own layout across reloads, and the side panel you had open is carried over. Files, Diff, Context and a new web page are now under **+** at the end of a block's tabs. The **Chat as a side column** setting is gone: right-click the Chat tab and pick **Split right** instead. `ctrl+[` / `ctrl+]`, `ctrl+1`–`9` and `ctrl+a` `w` act on the block that has the keyboard. A localhost address clicked in a terminal opens in a block; other addresses still open in your browser. Dividing one terminal into panes is now **Split terminal right** and **Split terminal down** in the menu. Phones are unchanged.

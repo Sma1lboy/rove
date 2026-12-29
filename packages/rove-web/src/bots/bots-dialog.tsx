@@ -11,7 +11,7 @@ import { BotAvatar } from "../bot-avatar.tsx"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { launchPanel } from "../panels/panel-state.ts"
+import { showPanel } from "../panels/panel-state.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { cancelForm, patchDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
@@ -158,7 +158,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
         return
       }
       page.set(null)
-      launchPanel(taskId, "bot")
+      showPanel(taskId, "bot")
       model.selectWhenListed(taskId)
     })
   const row = (id: Start, label: string, sub: string, face: ReactNode) => (

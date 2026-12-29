@@ -42,9 +42,6 @@ export const appearanceEn = {
   settingsStyle: "Settings opens as",
   settingsStyle_window: "Window",
   settingsStyle_page: "Full page",
-  chatSidebar: "Chat as a side column",
-  chatSidebarNote:
-    "Off: the Chat button switches the session between its terminal and Chat. On: Chat opens beside the terminal.",
   railGroupProject: "By workspace",
   railGroupState: "By state",
   railGroupLatest: "Latest activity",
@@ -118,8 +115,6 @@ export const appearanceZh: typeof appearanceEn = {
   settingsStyle: "设置的打开方式",
   settingsStyle_window: "浮窗",
   settingsStyle_page: "整页",
-  chatSidebar: "对话放在侧栏",
-  chatSidebarNote: "关闭时，对话按钮在终端和对话之间切换整个会话视图；打开时，对话在终端旁边单独一栏。",
   railGroupProject: "按工作区",
   railGroupState: "按状态",
   railGroupLatest: "按最新动态",

@@ -191,7 +191,6 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
   await current("opening the session from the Inbox")
   await shot("from-inbox")
   if (!phone) {
-    await page.evaluate(() => localStorage.setItem("rove.web.chatSidebar", "1"))
     await page.reload()
     await page.getByText(TITLE).first().waitFor()
     await seed(page)

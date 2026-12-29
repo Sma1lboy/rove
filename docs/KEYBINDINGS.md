@@ -125,7 +125,7 @@ A segmented control (a short row of choices, one picked) is one `tab` stop too, 
 
 **PROPOSED** In a chat with a question card open, `esc` skips the question when the message box is empty or focus is on the card. The turn goes on; press `esc` again to stop it. Undo stays for a few seconds. Permission cards are never skipped this way.
 
-The grip on the edge of the session list or a side panel is a `tab` stop: `←` and `→` move it 16px, `shift+←`/`shift+→` 64px, and `esc` while dragging puts it back where the drag started. In the command palette, `↑` and `↓` wrap from the last row to the first. In a menu, typing jumps to the next item that starts with what you typed, ignoring case and accents. `esc` closes only the topmost layer (a menu over a dialog closes the menu first), and focus goes back to what opened it.
+The grip on the edge of the session list is a `tab` stop: `←` and `→` move it 16px, `shift+←`/`shift+→` 64px, and `esc` while dragging puts it back where the drag started. **PROPOSED** In rove-web on a computer, the line between two [blocks](WEB.md#blocks) of a session is a `tab` stop too: `←` and `→` move an upright line 16px, `↑` and `↓` a flat one, and `shift` makes it 64px. `ctrl+[` / `ctrl+]`, `ctrl+1`–`9` and `ctrl+a` `w` act on the tabs of the block that has the keyboard. In the command palette, `↑` and `↓` wrap from the last row to the first. In a menu, typing jumps to the next item that starts with what you typed, ignoring case and accents. `esc` closes only the topmost layer (a menu over a dialog closes the menu first), and focus goes back to what opened it.
 
 ## In this section
 

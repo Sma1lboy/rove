@@ -201,9 +201,9 @@ try {
       const id = chats[at + (i % 2)] as string
       return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: said(id) }
     })
-    const files: Seen = { sel: '[data-tp-region="panel"] section[data-kind="files"]', text: "README" }
+    const files: Seen = { sel: 'section[data-kind="files"]', text: "README" }
     const closeFiles = async () => {
-      const close = page.locator('[data-tp-region="panel"] button[aria-label="Close"]').first()
+      const close = page.locator('[data-block-tab="files"] button[aria-label="Close"]').filter({ visible: true }).first()
       if (await close.count()) await close.click()
       await settle(page, 300)
     }
@@ -214,7 +214,10 @@ try {
           await row(id).click()
           await closeFiles()
         },
-        act: () => page.locator('button[aria-label="Files"]').first().click(),
+        act: async () => {
+          await page.locator("[data-block-add]").filter({ visible: true }).first().click()
+          await page.getByRole("menuitem", { name: "Files", exact: true }).click()
+        },
         seen: files,
       }
     })

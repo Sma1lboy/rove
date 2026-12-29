@@ -34,9 +34,8 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | bot questions in one card (`e2e:bot-asks`) | if the question cards, the chat message box, the bot panel, the Inbox peek, the demo or the check changed | same | no | no | no |
 | question over a running session (`e2e:ask-running`) | if the question cards, the chat's floating status line, the demo or the check changed | same | no | no | no |
 | slow or failed question answers (`e2e:ask-delivery`) | if the question cards, `gate.answer`, the gate store or the check changed | same | no | no | no |
-| side panel width per session (`e2e:panel-width`) | if the side panel's layout or storage, `app.tsx`, the native Browser's placement or the check changed | same | no | no | no |
+| session blocks (`e2e:blocks`) | if the blocks of a session, their storage, `app.tsx`, the native Browser's placement, the shared drag helpers or the check changed | same | no | no | no |
 | Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
-| Browser tab drag (`e2e:tab-drag`) | if the Browser tab strip, the shared drag helpers or the check changed | same | no | no | no |
 | publishing in Desktop's browser (`e2e:desktop-publish`) | no | no | no | no | no |
 | marking up a page (`e2e:markup`; `e2e:desktop-markup` in Desktop, no visible window) | no | no | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |

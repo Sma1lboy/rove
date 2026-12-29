@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED — Tab keys act on the block that has the keyboard
+
+2026-12-29 · rove-web on a computer shows a session as blocks, each with its own tabs (chat, terminals, web pages, Files, Diff, Context). `ctrl+[` / `ctrl+]`, `ctrl+1`–`9` and `prefix` `w` keep their chords. They now step through, jump to or close a tab of the block that has the keyboard; before, they only knew the session's engine and shell tabs, and a web page or Files had no key. The line between two blocks takes the keys the side panel's grip had: `←`/`→` 16px, 64px with `shift`, and `↑`/`↓` on a line that lies flat. No chord moves the keyboard to another block or a tab to another block yet: the pointer does both, and a tab's menu has Move left, Move right, Split right and Split down. Rivet, the bot that dispatched the work, agreed to the change of scope. Awaits owner sign-off.
+
 ## PROPOSED — Open the queued messages from the keyboard
 
 2026-12-22 · The TUI line that says how many messages wait for a session opens its list by click only. No key is bound. Proposal: `prefix` `s` (show queue) in the session pane, which nothing in the prefix table uses today. The list itself takes the keys every TUI picker takes: arrows, `enter` and `esc`. Awaits owner sign-off.

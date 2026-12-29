@@ -1,0 +1,137 @@
+import { createStore, useSelector } from "../store.ts"
+import { type BlockNode, type Blocks, activate, leafOf, leafWith, newBlocks, tabsOf } from "./block-model.ts"
+
+const KEY = "rove.web.blocks"
+const KEPT = 50
+
+const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
+
+function validNode(node: unknown): node is BlockNode {
+  if (!node || typeof node !== "object") return false
+  const n = node as Record<string, unknown>
+  if (n.kind === "leaf")
+    return typeof n.id === "string" && Array.isArray(n.tabs) && n.tabs.every((tab) => typeof tab === "string")
+  return (
+    n.kind === "split" &&
+    (n.dir === "row" || n.dir === "col") &&
+    Array.isArray(n.children) &&
+    Array.isArray(n.weights) &&
+    n.children.length === n.weights.length &&
+    n.children.length > 1 &&
+    n.children.every(validNode)
+  )
+}
+
+export function parseBlocks(raw: string | null | undefined): Record<string, Blocks> {
+  try {
+    const saved: unknown = JSON.parse(raw ?? "{}")
+    if (!saved || typeof saved !== "object") return {}
+    const out: Record<string, Blocks> = {}
+    for (const [taskId, value] of Object.entries(saved as Record<string, unknown>)) {
+      const one = value as Partial<Blocks> | null
+      if (one && validNode(one.root) && typeof one.focus === "string" && typeof one.next === "number")
+        out[taskId] = one as Blocks
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+const kept = storage()?.getItem(KEY) ?? null
+
+export const blocksAreNew = kept === null
+
+const all = createStore<Readonly<Record<string, Blocks>>>(parseBlocks(kept))
+const FRESH = newBlocks()
+
+const unsaved = new Set<string>()
+
+function save(): void {
+  if (unsaved.size === 0) return
+  try {
+    const saved = parseBlocks(storage()?.getItem(KEY))
+    for (const id of unsaved) {
+      delete saved[id]
+      const mine = all.get()[id]
+      if (mine) saved[id] = mine
+    }
+    storage()?.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-KEPT))))
+    unsaved.clear()
+  } catch (err) {
+    console.warn("[blocks] layout not saved", err)
+  }
+}
+
+export function startBlocks(): void {
+  if (storage()?.getItem(KEY) === null) storage()?.setItem(KEY, "{}")
+}
+
+export const flushBlocks = save
+
+export const onBlocksChange = (fn: () => void): (() => void) => all.subscribe(fn)
+
+export function useBlocks(taskId: string): Blocks | undefined {
+  return useSelector(all, (kept) => kept[taskId])
+}
+
+export const blocksOf = (taskId: string): Blocks => all.get()[taskId] ?? FRESH
+
+export function setBlocks(taskId: string, next: Blocks, persist = true): void {
+  if (all.get()[taskId] === next) return
+  const { [taskId]: _old, ...rest } = all.get()
+  all.set({ ...rest, [taskId]: next })
+  unsaved.add(taskId)
+  if (persist) save()
+}
+
+export function editBlocks(taskId: string, edit: (blocks: Blocks) => Blocks, persist = true): void {
+  const was = all.get()[taskId]
+  if (!was) return
+  const next = edit(was)
+  if (next !== was) setBlocks(taskId, next, persist)
+}
+
+export function revealTab(taskId: string, tab: string): void {
+  editBlocks(taskId, (now) => activate(now, tab, false))
+}
+
+const visible = (now: Blocks, tab: string): boolean => {
+  const at = leafWith(now, tab)
+  return !!at && at.active === tab && (now.zoom === undefined || now.zoom === at.id)
+}
+
+const sessionTabs = (now: Blocks, tabId: string | undefined, chatOnly: boolean): string[] =>
+  tabsOf(now).filter(
+    (id) =>
+      (id.startsWith("chat:") || (!chatOnly && id.startsWith("term:"))) &&
+      (tabId === undefined || id.slice(5) === tabId),
+  )
+
+export function tabShown(taskId: string, tab: string): boolean {
+  const now = all.get()[taskId]
+  return !!now && visible(now, tab)
+}
+
+export const engineIn = (now: Blocks | undefined, tabId?: string): boolean =>
+  !!now && sessionTabs(now, tabId, false).some((id) => visible(now, id))
+
+export const engineShown = (taskId: string, tabId?: string): boolean => engineIn(all.get()[taskId], tabId)
+
+export function showSessionTab(taskId: string, o: { readonly tabId?: string; readonly chat?: boolean } = {}): void {
+  editBlocks(taskId, (now) => {
+    const open = sessionTabs(now, o.tabId, o.chat === true)
+    if (open.length === 0 || open.some((id) => visible(now, id))) return now
+    return activate(now, open.find((id) => leafWith(now, id)?.active === id) ?? (open[0] as string))
+  })
+}
+
+export function focusedTabs(
+  taskId: string,
+): { readonly tabs: readonly string[]; readonly active: string | null } | null {
+  const now = all.get()[taskId]
+  const at = now && leafOf(now, now.focus)
+  return at ? { tabs: at.tabs, active: at.active } : null
+}
+
+export const blockBusy = createStore<"drag" | "resize" | null>(null)

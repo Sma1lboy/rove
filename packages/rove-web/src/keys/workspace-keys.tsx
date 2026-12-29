@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { gotoBlockTab, stepBlockTab } from "../blocks/block-keys.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "../inbox/inbox-open.ts"
@@ -98,7 +99,7 @@ const COMMANDS: readonly WebCommand[] = [
     prefix: false,
     surface: "workspace",
     live: hasTabs,
-    run: (model) => go(model, (current(model).at + 1) % tabsOf(model).length),
+    run: (model) => stepBlockTab(model, 1) || go(model, (current(model).at + 1) % tabsOf(model).length),
   },
   {
     id: "chat.tab.cycle-prev",
@@ -106,7 +107,8 @@ const COMMANDS: readonly WebCommand[] = [
     prefix: false,
     surface: "workspace",
     live: hasTabs,
-    run: (model) => go(model, (current(model).at - 1 + tabsOf(model).length) % tabsOf(model).length),
+    run: (model) =>
+      stepBlockTab(model, -1) || go(model, (current(model).at - 1 + tabsOf(model).length) % tabsOf(model).length),
   },
   {
     id: "chat.tab.goto",
@@ -119,7 +121,7 @@ const COMMANDS: readonly WebCommand[] = [
         allCommands()
           .find((c) => c.id === "chat.tab.goto" && !c.prefix)
           ?.chords.indexOf(chord) ?? -1
-      if (slot >= 0) go(model, slot)
+      if (slot >= 0 && !gotoBlockTab(model, slot)) go(model, slot)
     },
   },
   ...(["up", "down"] as const).map((way) => ({

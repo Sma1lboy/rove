@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
+import { nextKeepAliveTasks } from "../src/blocks/block-keep.ts"
+import { newBlocks } from "../src/blocks/block-model.ts"
+import { setBlocks } from "../src/blocks/block-state.ts"
 import { deliverToSession, sessionTarget } from "../src/browser/browser-deliver.ts"
 import { probeLoopbackUrl } from "../src/browser/browser-loopback-probe.ts"
 import { isOverlayOccluding, rectsOverlap } from "../src/browser/desktop-browser.ts"
@@ -7,16 +10,14 @@ import { sameTabInfo } from "../src/browser/use-native-browser.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { roveApiBrief } from "../src/mods/rove-api-brief.ts"
-import { nextKeepAliveTasks } from "../src/panels/side-panel.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
-import { setChatMode } from "../src/transcript/chat-mode.ts"
 import { handleLocalBrowserClick, isLocalBrowserHref } from "../src/transcript/markdown/markdown-body.tsx"
 import { activeStream } from "../src/ui.ts"
 
 afterEach(() => {
   activeStream.set(null)
-  setChatMode("T-chat", false)
+  setBlocks("T-chat", newBlocks(), false)
   setDraft(draftKey("T-chat", "eng-1"), "")
   locale.set("en")
   ;(globalThis as { window?: unknown }).window = undefined
@@ -155,8 +156,8 @@ describe("pick & annotate session delivery", () => {
     }
   })
 
-  test("delivers into Chat mode TermComposer draft when Chat mode is active", async () => {
-    setChatMode("T-chat", true)
+  test("delivers into the chat's message box when the chat tab is the one showing", async () => {
+    setBlocks("T-chat", newBlocks(["chat:eng-1"]), false)
     const model = {
       selection: { get: () => ({ taskId: "T-chat", tabId: "eng-1" }) },
       tabs: { get: () => ({ "T-chat": [{ id: "eng-1", kind: "engine" }] }) },

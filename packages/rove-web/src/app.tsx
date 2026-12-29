@@ -18,16 +18,8 @@ import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { useHiddenPages, usePageNav } from "./mods/pages-host.tsx"
 import { checkSkill } from "./mods/skill-status.ts"
-import {
-  type NarrowView,
-  PANEL_BOT_PX,
-  narrowView,
-  panelDrag,
-  panelExpanded,
-  panelWidthCss,
-} from "./panels/panel-layout.ts"
-import { usePanelShown, useTaskPanel } from "./panels/panel-state.ts"
-import { SidePanel } from "./panels/side-panel.tsx"
+import { type NarrowView, narrowView } from "./panels/panel-layout.ts"
+import { useTaskPanel } from "./panels/panel-state.ts"
 import { chatOnScreen, lastGroup, noteChatOpen } from "./rail/phone-return.ts"
 import { RailBar, VIEWS, showNarrowView, viewName } from "./rail/rail-chrome.tsx"
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail/rail-layout.ts"
@@ -228,8 +220,6 @@ function Shell({ model }: { model: AppModel }) {
   const pane = useStore(narrowPane)
   const swiping = useStore(backSwiping)
   const backing = swiping === "app" || swiping === "covered"
-  const panelDragged = useStore(panelDrag)
-  const panelWide = useStore(panelExpanded)
   const pageOn = useStore(page)
   const dragging = useStore(layoutMoving) === "drag"
   const composing = useStore(newSession) !== null
@@ -237,11 +227,7 @@ function Shell({ model }: { model: AppModel }) {
   const reachable = remote.find((row) => row.id === selection.taskId && !row.machine?.stale)
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
-  const panelShown = usePanelShown(task?.id ?? null)
-  const taskPanel = useTaskPanel(task?.id ?? "")
-  const sideCols = taskPanel.columns
-  const panelColumns = sideCols.length
-  const botOnly = panelColumns > 0 && sideCols.every((col) => col.kind === "bot")
+  const sideOpen = useTaskPanel(task?.id ?? "").columns.some((col) => col.kind !== "chat")
   const ownView = useStore(packageView)
   const viewOn = usePackageDraws("package.view") && ownView !== null
   const surface = narrow
@@ -272,7 +258,6 @@ function Shell({ model }: { model: AppModel }) {
   const packFrame = pack?.manifest.layout?.frame
   const packRailWidth = pack?.manifest.layout?.railWidth
   const framed = pack?.manifest.slots?.["panel.frame"]?.component !== undefined && !!task
-  const packPanelWidth = framed ? pack?.manifest.layout?.panelWidth : undefined
   const { prefs } = usePrefs()
   const statusFilter = useStatusFilter(payload?.tasks ?? [])
   const ownTabs = usePackageDraws("phone.tabs") && narrow
@@ -282,19 +267,13 @@ function Shell({ model }: { model: AppModel }) {
   const hiddenPages = useHiddenPages(model)
   const unread = useSelector(model.tabs, (tabs) => pendingCount(payload, tabs))
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
-  const panelPinned = panelDragged && panelDragged.taskId === task?.id ? panelDragged.px : taskPanel.width
-  const panelWant = panelPinned ?? packPanelWidth ?? (botOnly ? PANEL_BOT_PX : null)
-  const share = Math.max(1, panelColumns)
   const railVars = {
     "--rail-w": folded ? "0px" : settingsOn ? `max(${openPx}px, calc(50% - ${380 - openPx / 2}px))` : `${openPx}px`,
     "--rail-open-w": `${folded ? clampRailWidth(RAIL_DEFAULT_PX) : openPx}px`,
-    "--panel-w": panelWidthCss(panelWant ?? `calc((100% - var(--rail-w)) * ${share} / ${share + 2})`),
   } as CSSProperties
   const grid = (
     <div
       className={`${appClass({
-        panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow && !settingsOn,
-        expanded: panelWide && (panelShown || framed) && !narrow,
         surface: surface && backing ? "back" : surface,
         covered: swiping === "covered",
         folded: folded && !narrow,
@@ -323,7 +302,6 @@ function Shell({ model }: { model: AppModel }) {
       <Workspace model={model} narrow={narrow} />
       {!narrow && <PinnedPages model={model} />}
       {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
-      {!narrow && !settingsOn && <SidePanel model={model} task={task} remote={remoteTask?.machine} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
       <Overlays />
@@ -385,7 +363,7 @@ function Shell({ model }: { model: AppModel }) {
             <PhoneSlot slot="phone.topBar" fallback={null} />
             <ThemeSlot
               slot="shell.frame"
-              data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
+              data={{ ...shell, panelOpen: (sideOpen || framed) && !narrow, narrow }}
               fallback={grid}
             />
             {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}

@@ -29,10 +29,10 @@ Object.assign(globalThis, {
 
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
-const { panelOpen } = await import("../src/panels/panel-layout.ts")
+const { newBlocks } = await import("../src/blocks/block-model.ts")
+const { setBlocks } = await import("../src/blocks/block-state.ts")
 const { openFile, panelShown } = await import("../src/panels/panel-state.ts")
 const { railFolded } = await import("../src/rail/rail-layout.ts")
-const { isChatMode, setChatMode } = await import("../src/transcript/chat-mode.ts")
 
 const client = new BridgeClient("ws://test", "test")
 client.conn.set({ state: "open", hello: null, failures: 0 })
@@ -50,10 +50,9 @@ list(SESSIONS)
 const does: Record<string, (...args: never[]) => void> = {
   select: (id: string) => model.select(id),
   ends: (id: string) => list(SESSIONS.filter((other) => other !== id)),
-  panel: (open: boolean) => panelOpen.set(open),
   rail: (folded: boolean) => railFolded.set(folded),
   file: (id: string) => openFile(id, "README.md"),
-  chat: (id: string) => setChatMode(id, true),
+  layout: (id: string) => setBlocks(id, newBlocks([`term:${id}`])),
   elsewhere: (key: string, value: unknown) => void everyTab.set(key, JSON.stringify(value)),
 }
 for (const [name, ...args] of steps) does[name]?.(...(args as never[]))
@@ -65,10 +64,9 @@ console.log(
     shown: {
       session: model.selection.get().taskId,
       recent: model.visits.get().map((v) => v.taskId),
-      panel: panelOpen.get(),
       rail: railFolded.get(),
       files: SESSIONS.filter((id) => panelShown(id)),
-      chats: SESSIONS.filter(isChatMode),
+      layouts: Object.keys(JSON.parse(everyTab.get("rove.web.blocks") ?? "{}")).sort(),
     },
   }),
 )

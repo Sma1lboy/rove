@@ -25,7 +25,7 @@ import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { addToMessage, docMenu, findRenamed, followRename, shareSaved } from "./doc-actions.tsx"
-import { DocBelow, DocLead, type DocMode, DocTrail, DocWindow, SaveAlert } from "./doc-head.tsx"
+import { DocBelow, DocLead, type DocMode, DocTrail, SaveAlert } from "./doc-head.tsx"
 import { DocHistory, GoneDoc } from "./doc-history.tsx"
 import { DocLinks } from "./doc-links.tsx"
 import { docSource } from "./doc-source.ts"
@@ -177,7 +177,7 @@ export function DocView({
   if (state.phase === "loading" || state.phase === "failed")
     return (
       <div className={DOC_PAPER}>
-        <DocBelow trail={<DocWindow taskId={task.id} />}>
+        <DocBelow>
           <SectionPending
             failed={state.phase === "failed"}
             error={state.error}
@@ -206,7 +206,7 @@ export function DocView({
   if (state.phase === "gone")
     return (
       <div className={DOC_PAPER}>
-        <DocBelow trail={<DocWindow taskId={task.id} />}>
+        <DocBelow>
           <GoneDoc model={model} task={task} name={name} onRestored={() => void doc.refresh()} />
         </DocBelow>
         {notesBar}
@@ -257,7 +257,6 @@ export function DocView({
   const trail = (
     <DocTrail
       doc={doc}
-      taskId={task.id}
       writing={mode === "edit"}
       followers={<FollowersButton {...following} />}
       onNote={history || readOnly ? undefined : () => (chosen("note") ?? (() => toast(t("docNotes.selectFirst"))))()}

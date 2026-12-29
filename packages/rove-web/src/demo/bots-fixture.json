@@ -1120,7 +1120,7 @@
       "B-ALFRED": {
         "files": {
           "SOUL.md": "I am Alfred. I work for one person, on their machine.\nShort, conclusion first. I say when I am not sure.\nI ask before merging, publishing, deleting, or messaging anyone else.",
-          "MEMORY.md": "- payments-api: main is protected, squash only\n- Refund webhook test flakes on CI when the clock crosses midnight UTC\n- Owner reads the morning brief on Lark, not email"
+          "MEMORY.md": "- payments-api: main is protected, squash only\n- A Stripe SDK upgrade goes in a pull request of its own, never with other changes\n- Ask before touching the ledger tables: finance reads them every night\n- Refund webhook test flakes on CI when the clock crosses midnight UTC\n- Owner reads the morning brief on Lark, not email"
         }
       },
       "B-MOMO": {

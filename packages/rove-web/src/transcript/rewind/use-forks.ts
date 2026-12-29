@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from "react"
+import { openOnChat } from "../../blocks/block-legacy.ts"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { pickNarrowView } from "../../panels/panel-layout.ts"
 import { toast } from "../../ui.ts"
-import { chatSidebar, setChatMode } from "../chat-mode.ts"
 import type { Entry } from "../transcript-data.ts"
 import { type LargeFiles, codeOf, largeNames, rewindError } from "./rewind-data.ts"
 import { backInComposer } from "./set-aside.ts"
@@ -82,7 +82,7 @@ export function useForks(o: {
           ...(own ? {} : { through: true }),
         })
         if (own) backInComposer(model, reply.taskId, reply.tabId, [], entry)
-        if (!chatSidebar.get()) setChatMode(reply.taskId, true)
+        openOnChat(reply.taskId)
         pickNarrowView(reply.taskId, reply.tabId, "chat")
         model.selectWhenListed(reply.taskId)
         if (reply.started) toast(forkNote(reply))

@@ -163,4 +163,22 @@ const ALL: readonly Scene[] = [
   ),
 ]
 
-export const SCENES: readonly Scene[] = ALL.map(phoneWay)
+const IN_A_BLOCK: Readonly<Record<string, string>> = {
+  Bot: "Bot",
+  Context: "Context",
+  Files: "Files",
+  Diff: "Diff",
+  Browser: "New web page",
+}
+const blockWay = (scene: Scene): Scene => {
+  const [session = "", view = "", ...rest] = scene.steps
+  const item = IN_A_BLOCK[view]
+  if (!item) return scene
+  return {
+    ...scene,
+    steps: [session, "Add a tab", item, ...rest],
+    phone: scene.phone === undefined ? scene.steps : scene.phone,
+  }
+}
+
+export const SCENES: readonly Scene[] = ALL.map(phoneWay).map(blockWay)

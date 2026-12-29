@@ -21,13 +21,12 @@ give("window", {
   open: (url: string) => void left.push(url),
 })
 const { openTerminalLink } = await import("../src/terminal/xterm/term-open-link.ts")
-const { setActiveBrowserContext } = await import("../src/panels/panel-state.ts")
-const { panelOpen } = await import("../src/panels/panel-layout.ts")
+const { closePanelColumn, panelShown, setActiveBrowserContext } = await import("../src/panels/panel-state.ts")
 const { isLocalBrowserHref } = await import("../src/transcript/markdown/markdown-body.tsx")
 
 beforeEach(() => {
   left.length = 0
-  panelOpen.set(false)
+  closePanelColumn("T", "browser")
   setActiveBrowserContext("T")
 })
 
@@ -39,9 +38,9 @@ test("on a phone a link to the computer opens in Rove's Browser, other sites in 
     "http://0.0.0.0:8000/",
     "http://[::]:8000/",
   ]) {
-    panelOpen.set(false)
+    closePanelColumn("T", "browser")
     openTerminalLink(url)
-    expect(panelOpen.get()).toBe(true)
+    expect(panelShown("T")).toBe(true)
     expect(isLocalBrowserHref(url)).toBe(true)
   }
   expect(left).toEqual([])
@@ -49,13 +48,14 @@ test("on a phone a link to the computer opens in Rove's Browser, other sites in 
   expect(left).toEqual(["https://example.com/"])
 })
 
-test("on a desktop every link opens in a new tab as before", () => {
+test("on a desktop a link to the computer opens in Rove's Browser like one in the chat, other sites in a new tab", () => {
   phone = false
   openTerminalLink("http://localhost:5173/app")
-  openTerminalLink("http://0.0.0.0:8000/")
-  expect(left).toEqual(["http://localhost:5173/app", "http://0.0.0.0:8000/"])
-  expect(panelOpen.get()).toBe(false)
-  expect(isLocalBrowserHref("http://0.0.0.0:8000/")).toBe(false)
+  expect(left).toEqual([])
+  expect(panelShown("T")).toBe(true)
+  expect(isLocalBrowserHref("http://localhost:5173/app")).toBe(true)
+  openTerminalLink("https://example.com/")
+  expect(left).toEqual(["https://example.com/"])
 })
 
 test("a link printed on another computer opens in the panel, where it can reach that computer", () => {
@@ -63,7 +63,7 @@ test("a link printed on another computer opens in the panel, where it can reach 
   setActiveBrowserContext("T", "mac", "deck")
   openTerminalLink("http://localhost:5173/app")
   expect(left).toEqual([])
-  expect(panelOpen.get()).toBe(true)
+  expect(panelShown("T")).toBe(true)
   openTerminalLink("https://example.com/")
   expect(left).toEqual(["https://example.com/"])
 })

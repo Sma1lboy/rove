@@ -1,7 +1,8 @@
+import { openOnChat } from "../blocks/block-legacy.ts"
+import { showSessionTab } from "../blocks/block-state.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
-import { chatSidebar, setChatMode } from "./chat-mode.ts"
 import type { Entry } from "./transcript-data.ts"
 
 export interface TranscriptTarget {
@@ -27,8 +28,12 @@ export function openTranscriptAt(taskId: string, hit: HitRef & { readonly sessio
 }
 
 export function showChat(taskId: string): void {
-  if (!isNarrow() && !chatSidebar.get()) setChatMode(taskId, true)
-  else showPanel(taskId, "chat")
+  if (isNarrow()) {
+    showPanel(taskId, "chat")
+    return
+  }
+  openOnChat(taskId)
+  showSessionTab(taskId, { chat: true })
 }
 
 export interface HitRef {

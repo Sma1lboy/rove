@@ -95,7 +95,6 @@ export const en = {
     dismiss: "Dismiss",
     all: "Show all",
   },
-  unreadActivity: "Browser has new agent activity",
   cookieImport: "Import Chrome cookies",
   cookieImportTitle: "Import Chrome cookies",
   cookieImportHint:
@@ -211,7 +210,6 @@ export const zh: typeof en = {
     dismiss: "关闭",
     all: "展开全文",
   },
-  unreadActivity: "浏览器有新的 Agent 动态",
   cookieImport: "导入 Chrome Cookie",
   cookieImportTitle: "从本机 Chrome 导入 Cookie",
   cookieImportHint: "仅导入目标域名及其父域的 Chrome Cookie 到内嵌浏览器；macOS 可能会弹出钥匙串授权提示。",

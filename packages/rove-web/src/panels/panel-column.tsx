@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
-import { type ComponentProps, type PointerEvent, type RefObject, Suspense, useRef, useState } from "react"
+import { type ComponentProps, type ReactNode, Suspense, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { mainChatOf } from "../bots/conversations/conversations.ts"
@@ -41,19 +41,9 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { useEngineTab } from "../transcript/screen-chat.ts"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
-import { COLUMN_TITLE, HEAD_BUTTONS, HEAD_SLOT, SIDE_DIVIDER, SIDE_VIEW, sideHeadClass } from "../ui/shell/panel.ts"
-import { panelExpanded } from "./panel-layout.ts"
-import {
-  COLUMN_MIN_PX,
-  type Column,
-  type PanelKind,
-  diffName,
-  moveDivider,
-  resetWidths,
-  setWidths,
-} from "./panel-model.ts"
-import { closeBrowserTab, closePanelColumn, editBrowserColumn, editPanel, flushPanelsStorage } from "./panel-state.ts"
-import { BrowserTabStrip } from "./panel-tabs.tsx"
+import { COLUMN_TITLE, HEAD_BUTTONS, HEAD_SLOT, SIDE_HEAD, SIDE_VIEW } from "../ui/shell/panel.ts"
+import { type Column, type DiffScope, type PanelKind, autoScope, diffName } from "./panel-model.ts"
+import { closeBrowserTab, closePanelColumn, editBrowserColumn } from "./panel-state.ts"
 
 const SCOPE_LABEL = {
   working: "review.scopeWorking",
@@ -62,41 +52,38 @@ const SCOPE_LABEL = {
   turn: "review.scopeTurn",
 } as const
 
-function title(col: Exclude<Column, BrowserColumn>): { text: string; hint: string } {
+export function title(col: Exclude<Column, BrowserColumn>): { text: string; hint: string } {
   if (col.kind !== "diff") return { text: t(`panel.${col.kind}`), hint: t(`panel.${col.kind}`) }
   if (col.path === ".") return { text: t(SCOPE_LABEL[col.scope]), hint: t("preview.whole") }
   return { text: diffName(col.path), hint: col.path }
 }
 
-function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKind; expand: boolean }) {
+export const viewKey = (col: Column): string => (col.kind === "diff" ? `diff:${col.path}:${col.scope}` : col.kind)
+
+export function useSettledDiff<C extends Column>(task: TaskRow, columns: readonly C[]): readonly C[] {
+  const settled = useRef<{ readonly key: string; readonly scope: DiffScope } | null>(null)
+  return columns.map((col) => {
+    if (col.kind !== "diff" || !col.auto) return col
+    const key = `${task.id}:${col.path}`
+    const was = settled.current?.key === key ? settled.current.scope : col.scope
+    settled.current = { key, scope: autoScope(task.changes, was) }
+    return was === settled.current.scope && was === col.scope ? col : { ...col, scope: settled.current.scope }
+  })
+}
+
+function CloseButton({ taskId, kind }: { taskId: string; kind: PanelKind }) {
   useLocale()
-  const expanded = useStore(panelExpanded)
-  const label = expanded ? t("panel.restore") : t("panel.expand")
   return (
-    <>
-      {expand && (
-        <button
-          type="button"
-          className={iconButton({ tool: true })}
-          title={label}
-          aria-label={label}
-          aria-pressed={expanded}
-          onClick={() => panelExpanded.set(!expanded)}
-        >
-          {expanded ? <Icon name="collapse" /> : <Icon name="expand" />}
-        </button>
-      )}
-      <button
-        type="button"
-        className={iconButton({ tool: true })}
-        title={t("panel.close")}
-        aria-label={t("panel.close")}
-        data-align-right="pane-end"
-        onClick={() => closePanelColumn(taskId, kind)}
-      >
-        <Icon name="close" />
-      </button>
-    </>
+    <button
+      type="button"
+      className={iconButton({ tool: true })}
+      title={t("panel.close")}
+      aria-label={t("panel.close")}
+      data-align-right="pane-end"
+      onClick={() => closePanelColumn(taskId, kind)}
+    >
+      <Icon name="close" />
+    </button>
   )
 }
 
@@ -109,56 +96,20 @@ function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   ) : null
 }
 
-const docShown = ({ tabs, active }: BrowserColumn): boolean => {
-  const tab = tabs.find((one) => one.id === active)
-  return tab !== undefined && docOf(browserUrl(tab)) !== null
-}
-
 type HeadSlot = (el: HTMLElement | null) => void
 
-function ColumnHead({
-  taskId,
-  column,
-  narrow,
-  slot,
-}: { taskId: string; column: Column; narrow: boolean; slot: HeadSlot }) {
+function PhoneHead({ taskId, column, slot }: { taskId: string; column: Column; slot: HeadSlot }) {
   useLocale()
-  const expanded = useStore(panelExpanded)
-  if (column.kind === "browser") {
-    if (narrow) return null
-    const head = (
-      <div className={sideHeadClass(narrow)}>
-        <BrowserTabStrip taskId={taskId} column={column} />
-        {!docShown(column) && <WindowButtons taskId={taskId} kind="browser" expand />}
-      </div>
-    )
-    return (
-      <ThemeSlot
-        slot="panel.tabs"
-        data={{
-          taskId,
-          kind: "browser",
-          title: t("panel.browser"),
-          hint: t("panel.browser"),
-          tabCount: column.tabs.length,
-          expanded,
-          onToggleExpand: () => panelExpanded.set(!expanded),
-          onClose: () => closePanelColumn(taskId, "browser"),
-        }}
-        fallback={head}
-      />
-    )
-  }
-  if (narrow && column.kind !== "diff") return null
+  if (column.kind !== "diff") return null
   const { text, hint } = title(column)
   const head = (
-    <div className={sideHeadClass(narrow)}>
-      {column.kind === "diff" && column.path === "." && <span ref={slot} className={HEAD_SLOT} />}
+    <div className={SIDE_HEAD}>
+      {column.path === "." && <span ref={slot} className={HEAD_SLOT} />}
       <span className={`${COLUMN_TITLE} peer-not-empty:hidden`} title={hint} data-align-left="panel">
         {text}
       </span>
       <span className={HEAD_BUTTONS}>
-        <WindowButtons taskId={taskId} kind={column.kind} expand={!narrow} />
+        <CloseButton taskId={taskId} kind="diff" />
       </span>
     </div>
   )
@@ -167,20 +118,20 @@ function ColumnHead({
       slot="panel.tabs"
       data={{
         taskId,
-        kind: column.kind,
+        kind: "diff",
         title: text,
         hint,
         tabCount: 1,
-        expanded,
-        onToggleExpand: narrow ? undefined : () => panelExpanded.set(!expanded),
-        onClose: () => closePanelColumn(taskId, column.kind),
+        expanded: false,
+        onToggleExpand: undefined,
+        onClose: () => closePanelColumn(taskId, "diff"),
       }}
       fallback={head}
     />
   )
 }
 
-function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
+export function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
   const url = browserUrl(props.tab)
   const { jump } = props.tab
   const name = docOf(url)
@@ -297,15 +248,13 @@ export function PanelColumn(props: ColumnProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
     <>
-      {!props.hidden && (
-        <ColumnHead taskId={props.task.id} column={props.column} narrow={props.narrow} slot={setSlot} />
-      )}
+      {!props.hidden && <PhoneHead taskId={props.task.id} column={props.column} slot={setSlot} />}
       <ColumnView {...props} slot={slot} />
     </>
   )
 }
 
-function ColumnView({
+export function ColumnView({
   model,
   task,
   column,
@@ -316,9 +265,7 @@ function ColumnView({
   filesOpen,
   slot,
 }: ColumnProps & { slot: HTMLElement | null }) {
-  const pack = useActiveThemePackage()
   const payload = useStore(model.tasks)
-  const mode = useMode()
   const defaultBody =
     column.kind === "browser" ? (
       <Suspense fallback={null}>
@@ -346,6 +293,17 @@ function ColumnView({
         </Suspense>
       </div>
     )
+  return (
+    <PanelSection task={task} kind={column.kind} index={index}>
+      {defaultBody}
+    </PanelSection>
+  )
+}
+
+export function PanelSection(props: { task: TaskRow; kind: PanelKind; index: number; children: ReactNode }) {
+  const { task } = props
+  const pack = useActiveThemePackage()
+  const mode = useMode()
   const diffStats =
     task.changes && !("unreadable" in task.changes)
       ? { files: 0, added: task.changes.added, removed: task.changes.deleted }
@@ -356,8 +314,8 @@ function ColumnView({
       slot="panel.section"
       data={{
         taskId: task.id,
-        index,
-        kind: column.kind,
+        index: props.index,
+        kind: props.kind,
         title: task.label,
         branch: task.branch || undefined,
         repo: task.repo ? task.repo.split("/").pop() : undefined,
@@ -371,47 +329,7 @@ function ColumnView({
         todos,
         pr: task.pr?.number ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url } : undefined,
       }}
-      fallback={defaultBody}
-    />
-  )
-}
-
-export function ColumnDivider({
-  taskId,
-  kinds,
-  index,
-  body,
-  slot,
-}: { taskId: string; kinds: readonly PanelKind[]; index: number; body: RefObject<HTMLElement | null>; slot: number }) {
-  useLocale()
-  const drag = useRef<{ x: number; widths: number[] } | null>(null)
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    const widths = kinds.map(
-      (kind) => body.current?.querySelector(`[data-kind="${kind}"]`)?.getBoundingClientRect().width ?? 0,
-    )
-    drag.current = { x: e.clientX, widths }
-    body.current?.classList.add("is-resizing")
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const from = drag.current
-    if (!from) return
-    const widths = moveDivider(from.widths, index, e.clientX - from.x, COLUMN_MIN_PX)
-    editPanel(taskId, (p) => setWidths(p, widths, kinds), { persist: false })
-  }
-  return (
-    <div
-      className={SIDE_DIVIDER}
-      style={{ gridColumn: slot }}
-      title={t("panel.resizeSplit")}
-      onPointerDown={down}
-      onPointerMove={move}
-      onLostPointerCapture={() => {
-        drag.current = null
-        body.current?.classList.remove("is-resizing")
-        flushPanelsStorage()
-      }}
-      onDoubleClick={() => editPanel(taskId, resetWidths)}
+      fallback={props.children}
     />
   )
 }

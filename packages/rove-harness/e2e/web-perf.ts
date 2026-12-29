@@ -285,10 +285,11 @@ async function runBrowserSuite(
     metrics.browserViewDiffMs = await measureViewSwitch(
       page,
       async () => {
-        await page.locator('button[aria-label="Diff"]').first().click()
+        await page.locator("[data-block-add]").first().click()
+        await page.getByRole("menuitem", { name: "Diff", exact: true }).click()
       },
       async () => {
-        await page.locator(".side-panel").first().waitFor({ timeout: 5000 })
+        await page.locator("section[data-kind='diff']").first().waitFor({ timeout: 5000 })
       },
       "view:open:diff.files",
       mergedSummary,
@@ -297,10 +298,11 @@ async function runBrowserSuite(
     metrics.browserViewFilesMs = await measureViewSwitch(
       page,
       async () => {
-        await page.locator('button[aria-label="Files"]').first().click()
+        await page.locator("[data-block-add]").first().click()
+        await page.getByRole("menuitem", { name: "Files", exact: true }).click()
       },
       async () => {
-        await page.locator(".side-panel").first().waitFor({ timeout: 5000 })
+        await page.locator("section[data-kind='files']").first().waitFor({ timeout: 5000 })
       },
       "view:open:files.list",
       mergedSummary,

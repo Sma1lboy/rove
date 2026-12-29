@@ -60,6 +60,7 @@ export function PreviewView({
   onClose,
   notesTo,
   bar,
+  modes,
 }: {
   model: AppModel
   view: Preview
@@ -69,6 +70,7 @@ export function PreviewView({
   onClose: () => void
   notesTo?: { readonly taskId: string }
   bar?: ChangesBar
+  modes?: ReactNode
 }) {
   useLocale()
   const touch = isTouch()
@@ -230,8 +232,14 @@ export function PreviewView({
       ref={host}
       onKeyDown={controls.onKey}
     >
-      {data.flips && (data.file || !data.isDiff) && (
-        <OtherViewLink taskId={view.taskId} path={view.path} file={data.file} />
+      {modes ? (
+        <div className="flex flex-none items-center gap-x-3 px-2 py-1 font-sans">
+          {modes}
+          {data.flips && <OtherViewLink beside taskId={view.taskId} path={view.path} file={data.file} />}
+        </div>
+      ) : (
+        data.flips &&
+        (data.file || !data.isDiff) && <OtherViewLink taskId={view.taskId} path={view.path} file={data.file} />
       )}
       {(data.isDiff || view.path === "." || view.scope === "turn") && (
         <DiffHead

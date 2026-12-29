@@ -26,7 +26,7 @@ Open the first link on this computer. No token is needed. The second link pairs 
 |---|---|
 | Sidebar | Your workspaces, sessions and bots ([Sidebar](WEB-SIDEBAR.md)) |
 | **New session** | Pick a folder and an engine, then type ([Start a session](WEB-NEW-SESSION.md)) |
-| **Chat** button | Read the session as a conversation ([Chat view](WEB-CHAT.md)) |
+| **Chat** tab | Read the session as a conversation ([Chat view](WEB-CHAT.md)) |
 | **Files** | Browse, find and search files ([Find and open files](WEB-FILES.md)) |
 | **Chat** message buttons | Take work back or try another way ([Go back](WORKTREES-REWIND.md), [Fork](WORKTREES-FORK-MESSAGE.md)) |
 | **Diff** | Review changes ([Diff review](REVIEW.md)) |
@@ -37,6 +37,22 @@ Open the first link on this computer. No token is needed. The second link pairs 
 | Quota bar | Usage left, and what you spent ([Quota](ENGINES-QUOTA.md)) |
 
 `ctrl+a` `/` opens the command palette, or `cmd+k` in Rove Desktop on macOS. It runs commands, jumps to sessions and [searches conversations](WEB-SEARCH.md). `ctrl+a` `,` opens Settings.
+
+## Blocks
+
+On a computer, a session is laid out in blocks. Each block has its own row of tabs: the chat, terminals, web pages, **Files**, **Diff**, **Context**. A new session has one block.
+
+- **+** adds a tab. From the block with the chat, a web page or a view opens in a block on the right, so the chat stays in sight. From any other block it opens in that block.
+- Drag a tab onto another block's tabs to move it there. Drag it onto the edge of a block to split that block on that side, or onto the outer edge for a block as tall or as wide as the whole session. On a touch screen, press and hold the tab first. A tab's right-click menu and a block's **⋯** have **Split right** and **Split down**.
+- Drag the line between two blocks to resize them, or double-click it to make both the same size.
+- **Split terminal right** and **Split terminal down** in a terminal tab's menu are a different thing: they divide that one terminal into panes, which the TUI shows too.
+- **⋯** also has **Maximize this block** and **Close this block**. Closing a block's last tab gives its room to the blocks beside it.
+
+Web pages and list views (**Files**, **Diff**, **Context**) start in a block each, so opening a file leaves the file list where it was.
+
+A page or file the agent opens goes to a block on the right and leaves the keyboard where it was. If it is already open behind another tab, that tab comes to the front. If you closed it, it stays closed, and a dot on **+** says there is something new: the page is listed there.
+
+Each session keeps its own blocks, and they are back after a reload. A window too narrow for them shows one block with every tab. A phone shows one view at a time, as before.
 
 ## Keyboard
 

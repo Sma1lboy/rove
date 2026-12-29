@@ -37,9 +37,18 @@ test("a reload keeps this browser tab on its own session, and a new tab opens on
 
 test("what an earlier version saved still opens, also after the app was closed", () => {
   shared.set("rove.web.selection", JSON.stringify({ taskId: "OLD", tabId: "tab-1" }))
+  shared.set("rove.web.panels", JSON.stringify({ OLD: { columns: [{ kind: "files" }], weights: {} } }))
   shared.set("rove.web.panelOpen", "1")
   shared.set("rove.web.railFolded", "1")
-  expect(new Tab().load([])).toEqual(expect.objectContaining({ session: "OLD", panel: true, rail: true }))
+  expect(new Tab().load([])).toEqual(expect.objectContaining({ session: "OLD", files: ["OLD"], rail: true }))
+  expect(new Tab().load([])).toMatchObject({ files: ["OLD"] })
+})
+
+test("columns the old side panel kept while it was closed do not come back as blocks", () => {
+  shared.set("rove.web.panels", JSON.stringify({ OLD: { columns: [{ kind: "files" }], weights: {} } }))
+  expect(new Tab().load([])).toMatchObject({ files: [] })
+  expect(new Tab().load([["file", "A"]])).toMatchObject({ files: ["A"] })
+  expect(new Tab().load([])).toMatchObject({ files: ["A"] })
 })
 
 test("a session that ends in one tab does not empty what the next tab opens", () => {
@@ -53,31 +62,29 @@ test("a session that ends in one tab does not empty what the next tab opens", ()
   expect(new Tab().load([])).toMatchObject({ session: null })
 })
 
-test("folding the sidebar or closing the panel in one tab leaves the others as they were after a reload", () => {
+test("folding the sidebar in one tab leaves the others as they were after a reload", () => {
   const a = new Tab()
   const b = new Tab()
-  a.load([
-    ["panel", true],
-    ["rail", false],
-  ])
-  b.load([
-    ["panel", false],
-    ["rail", true],
-  ])
-  expect(a.load([])).toMatchObject({ panel: true, rail: false })
-  expect(new Tab().load([])).toMatchObject({ panel: false, rail: true })
+  a.load([["rail", false]])
+  b.load([["rail", true]])
+  expect(a.load([])).toMatchObject({ rail: false })
+  expect(new Tab().load([])).toMatchObject({ rail: true })
 })
 
 test("what another tab saved for its session survives when this tab, open since before, saves its own", () => {
   const panel = { columns: [{ kind: "files" }], weights: {} }
   new Tab().load([
     ["elsewhere", "rove.web.panels", { B: panel }],
-    ["elsewhere", "rove.web.chatModeTasks", ["B"]],
+    [
+      "elsewhere",
+      "rove.web.blocks",
+      { B: { root: { kind: "leaf", id: "b1", tabs: ["term:B"] }, focus: "b1", next: 2 } },
+    ],
     ["elsewhere", "rove.web.visits", [{ taskId: "B", tabId: null, at: 1 }]],
     ["file", "A"],
-    ["chat", "A"],
+    ["layout", "A"],
     ["select", "A"],
   ])
   const next = new Tab().load([])
-  expect(next).toMatchObject({ files: ["A", "B"], chats: ["A", "B"], recent: ["A", "B"] })
+  expect(next).toMatchObject({ files: ["A", "B"], layouts: ["A", "B"], recent: ["A", "B"] })
 })

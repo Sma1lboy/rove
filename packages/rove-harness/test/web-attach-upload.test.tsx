@@ -2,6 +2,8 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
+import { newBlocks } from "rove-web/src/blocks/block-model.ts"
+import { setBlocks } from "rove-web/src/blocks/block-state.ts"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { deliverToSession } from "rove-web/src/browser/browser-deliver.ts"
 import { IssueDrawer } from "rove-web/src/kanban/kanban-drawer.tsx"
@@ -10,7 +12,6 @@ import { useStore } from "rove-web/src/store.ts"
 import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, restoreDrafts, setDraft } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { useAttachments } from "rove-web/src/transcript/attachments.tsx"
-import { setChatMode } from "rove-web/src/transcript/chat-mode.ts"
 import { PART_BYTES } from "rove-web/src/transcript/uploads/engine.ts"
 import { dialog, toasts } from "rove-web/src/ui.ts"
 
@@ -460,7 +461,7 @@ for (const mounted of [true, false])
       })
     })
     const tab = `tab-browser-${mounted}`
-    setChatMode("T1", true)
+    setBlocks("T1", newBlocks([`chat:${tab}`]), false)
     if (mounted) await mount(model, tab)
     const files = [new File(["png"], "page.png", { type: "image/png" })]
     await act(async () => {
@@ -475,5 +476,4 @@ for (const mounted of [true, false])
     await act(async () => release())
     await vi.waitFor(() => expect(sent).toEqual(["Picked <h1>\n\nimages[0]: /h/a/page.png"]))
     expect(puts).toBe(1)
-    setChatMode("T1", false)
   })
