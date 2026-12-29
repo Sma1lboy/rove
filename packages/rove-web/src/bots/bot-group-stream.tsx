@@ -16,6 +16,7 @@ export function GroupStream(props: {
   counts: StreamCounts
   members?: readonly GroupMember[]
   menu?: (m: GroupMsg) => void
+  sending?: readonly GroupMsg[]
 }) {
   const out: ReactNode[] = []
   let prev: GroupMsg | undefined
@@ -58,6 +59,22 @@ export function GroupStream(props: {
       out.push(note)
       prev = undefined
     }
+  }
+  for (const m of props.sending ?? []) {
+    if (props.turns.some((turn) => !turn.author && `${turn.seq}` === m.ref)) continue
+    out.push(
+      <Row
+        key={m.ref}
+        m={m}
+        head={!joinsPrevious(prev, m)}
+        task={props.task}
+        locale={props.locale}
+        act={props.act}
+        counts={props.counts}
+        members={props.members}
+      />,
+    )
+    prev = m
   }
   return <>{out}</>
 }

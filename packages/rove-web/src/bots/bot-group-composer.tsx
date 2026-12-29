@@ -22,7 +22,7 @@ import { ahead } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useLinkBadges } from "../review/link-badges.tsx"
 import { useStore } from "../store.ts"
-import { getDraft, setDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
+import { getDraft, holdDraft, setDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
 import {
   AttachPicker,
   type Attachment,
@@ -39,8 +39,17 @@ import { HINT } from "../ui/controls/text.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { holdUploads, sendFromBox } from "../unsent/box.ts"
 import { LeftInGroup, typeBack } from "../unsent/left-notice.tsx"
-import { dropFailed } from "../unsent/log.ts"
+import { dropFailed, onceKey } from "../unsent/log.ts"
 import { type GroupMsg, typing } from "./bot-group-messages.ts"
+import {
+  type GroupSending,
+  addSending,
+  arrived,
+  dropSending,
+  groupSending,
+  patchSending,
+  sendingRows,
+} from "./group-sending.ts"
 
 const MENU_FACE = "block size-5 flex-none object-contain text-muted-foreground"
 const MENU_STATE = "flex flex-none items-center gap-1 text-meta text-subtle-foreground"
@@ -231,6 +240,10 @@ export function GroupComposer({
         : queue.length >= GROUP_QUEUE && busy
           ? t("bots.queueFull")
           : null
+  const waiting = useStore(groupSending)
+  useEffect(() => {
+    for (const one of waiting) if (one.id === group.id && arrived(one, turn, queue)) dropSending(one.key)
+  }, [waiting, group.id, turn, queue])
   const ready_ = !!message && !/(?:^|\s)@$/.test(message) && !sending && !(disabled && !confirm) && !error
   async function send() {
     if (!ready_) return
@@ -242,7 +255,24 @@ export function GroupComposer({
       ...(reply && { replyTo: reply.ref }),
       ...(inThread && { thread: inThread }),
     }
+    const one: GroupSending = {
+      key: onceKey(),
+      id: group.id,
+      ...(inThread && { thread: inThread }),
+      text: message,
+      at: Date.now(),
+      after: turn?.seq ?? 0,
+      ...(reply && {
+        quote: { ref: reply.ref, ...(reply.who && { member: reply.who }), excerpt: reply.text.split("\n")[0] ?? "" },
+      }),
+      toQueue: groupBusy(turn) || queue.some((q) => !q.state),
+    }
+    const hold = holdDraft(key)
+    addSending(one)
+    setText("")
+    // act-ok: 2 占位在 group-sending.ts
     const uploaded = holdUploads(key, "bots.groupSend", post, uploading())
+    let sent = false
     try {
       const files = (await ready()).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
       const now = disabled && confirm ? (await confirm()).group : group
@@ -255,15 +285,20 @@ export function GroupComposer({
         setFailed(t("bots.groupMembersChanged"))
         return
       }
-      const going = sendFromBox(model.client, key, "bots.groupSend", {
+      // act-ok: 2 占位在 group-sending.ts
+      const going = sendFromBox<{ seq?: number | null; queued?: string }>(model.client, key, "bots.groupSend", {
         ...post,
         updated: now.updated,
         queue: true,
         ...(files.length && { files }),
       })
       uploaded()
-      await going
-      setText("")
+      const said = await going
+      sent = true
+      if (said?.queued) patchSending(one.key, { queued: said.queued, toQueue: true })
+      else if (typeof said?.seq === "number") patchSending(one.key, { seq: said.seq, toQueue: false })
+      else dropSending(one.key)
+      if (said?.queued || typeof said?.seq === "number") setTimeout(() => dropSending(one.key), 8_000)
       clear()
       clearReply?.()
     } catch (err) {
@@ -278,6 +313,11 @@ export function GroupComposer({
               : t("bots.groupSendError"),
       )
     } finally {
+      if (!sent) {
+        dropSending(one.key)
+        typeBack(key, message)
+      }
+      hold()
       uploaded()
       reload()
       setSending(false)
@@ -336,16 +376,17 @@ export function GroupComposer({
           {scope}
         </p>
       )}
-      {reply && clearReply && <ReplyPreview m={reply} cancel={clearReply} />}
+      {reply && clearReply && !sending && <ReplyPreview m={reply} cancel={clearReply} />}
       <TermComposerBar
         composerKey={key}
         value={text}
         placeholder={t(inThread ? "bots.threadPrompt" : "bots.groupPrompt")}
         fieldRef={field}
         inPackage={{}}
-        busy={sending}
+        busy={false}
         drop={fileDrop.drop}
         attached={
+          !sending &&
           attachments.length > 0 && (
             <AttachmentThumbs
               attachments={attachments}
@@ -377,7 +418,7 @@ export function GroupComposer({
         queue={
           <>
             <QueueRows
-              items={here}
+              items={[...here, ...sendingRows(waiting, group.id, inThread)]}
               name={t("chatbar.queued")}
               tag={(item) => ({ label: t(item.state ? "bots.queueStale" : "chatbar.queued"), plain: !item.state })}
               fixed={(item) => !!item.quote && !quoteBack}
@@ -385,6 +426,8 @@ export function GroupComposer({
               removeLabel={t("chatbar.queueRemove")}
               onEdit={(item) => void edit(item)}
               onRemove={(item) => void cancel(item)}
+              canEdit={(item) => !item.id.startsWith("sending:")}
+              canRemove={(item) => !item.id.startsWith("sending:")}
             />
             {here.some((q) => q.state) && (
               <p className={`m-0 px-3 py-1 ${HINT}`} data-group-queue-stale="">
