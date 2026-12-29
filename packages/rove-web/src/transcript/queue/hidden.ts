@@ -22,8 +22,9 @@ export const unhideQueued = (id: string): void => remove(hiddenQueued.set, hidde
 export const markSendingNow = (id: string): void => add(sendingNow.set, sendingNow, id)
 export const clearSendingNow = (id: string): void => remove(sendingNow.set, sendingNow, id)
 
-export const pruneSendingNow = (present: ReadonlySet<string>): void => {
+export const pruneSendingNow = (gone: Iterable<string>): void => {
   const now = sendingNow.get()
-  const next = new Set([...now].filter((id) => present.has(id)))
+  const next = new Set(now)
+  for (const id of gone) next.delete(id)
   if (next.size !== now.size) sendingNow.set(next)
 }

@@ -30,14 +30,19 @@ afterEach(async () => {
 })
 
 type Menu = {
+  id?: string
   title: string
   body: string[]
   options: { label: string; keys: string; checked?: boolean }[]
 }
 
-const menu = (title: string, options: Menu["options"] = [{ label: "Yes", keys: "y" }, { label: "No", keys: "n" }]): Menu => ({
+const menu = (
+  title: string,
+  options: Menu["options"] = [{ label: "Yes", keys: "y" }, { label: "No", keys: "n" }],
+  body: string[] = [],
+): Menu => ({
   title,
-  body: [],
+  body,
   options,
 })
 
@@ -122,6 +127,59 @@ test("a new question lets the same option be picked again", async () => {
   await click("No")
   expect(calls).toEqual(["y"])
   await render(menu("Second?"))
+  await click("No")
+  expect(calls).toEqual(["y", "n"])
+})
+
+test("the same question with a new body can be answered again", async () => {
+  const calls: string[] = []
+  const waiting = new Promise(() => {})
+  const { render } = await mount(menu("Run?", undefined, ["rm a"]), (key) => {
+    calls.push(key)
+    return waiting
+  })
+  await click("Yes")
+  await click("No")
+  expect(calls).toEqual(["y"])
+  await render(menu("Run?", undefined, ["rm b"]))
+  await click("Yes")
+  expect(calls).toEqual(["y", "y"])
+})
+
+test("the ask id identifies the question when its body changes", async () => {
+  const calls: string[] = []
+  const waiting = new Promise(() => {})
+  const ask = (id: string, body: string[]): Menu => ({ id, title: "Run?", body, options: [{ label: "Yes", keys: "y" }, { label: "No", keys: "n" }] })
+  const { render } = await mount(ask("a1", ["rm a"]), (key) => {
+    calls.push(key)
+    return waiting
+  })
+  await click("Yes")
+  await render(ask("a1", ["rm b"]))
+  await click("No")
+  expect(calls).toEqual(["y"])
+  await render(ask("a2", ["rm b"]))
+  await click("No")
+  expect(calls).toEqual(["y", "n"])
+})
+
+test("a resolved answer keeps the menu locked for two seconds, then lets it be answered again", async () => {
+  const calls: string[] = []
+  await mount(menu("Which?"), (key) => {
+    calls.push(key)
+    return Promise.resolve()
+  })
+  await click("Yes")
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  await click("No")
+  expect(calls).toEqual(["y"])
+  expect(button("No").getAttribute("aria-disabled")).toBe("true")
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 2100))
+  })
   await click("No")
   expect(calls).toEqual(["y", "n"])
 })

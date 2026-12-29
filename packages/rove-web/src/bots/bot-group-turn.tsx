@@ -282,6 +282,7 @@ export function Row(props: {
               blocks={[]}
               details={NO_DETAILS}
               menu={{
+                id: m.ask.id,
                 title: m.ask.title,
                 question: m.ask.question,
                 tabs: m.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),

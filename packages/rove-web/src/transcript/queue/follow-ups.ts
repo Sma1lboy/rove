@@ -39,6 +39,7 @@ export async function cancelFollowUp(
       return null
     })
   if (reply?.cancelled === true || reply?.reason === "not-found") {
+    if (reply.reason === "not-found" && !hide) toast(t("chatbar.queueGone"), "error")
     hideQueued(id)
     dropFollowUp(key, id)
     return reply.cancelled === true

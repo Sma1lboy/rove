@@ -134,6 +134,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
       return false
     }
     if (reply.cancelled === true || reply.reason === "not-found") {
+      if (reply.reason === "not-found" && !hide) toast(t("chatbar.queueGone"), "error")
       hideQueued(id)
       await refresh()
       unhideQueued(id)
@@ -208,8 +209,14 @@ export function QueueList(props: {
   const hidden = useStore(hiddenQueued)
   const sending = useStore(sendingNow)
   const [editing, setEditing] = useState<string | null>(null)
+  const shownIds = useRef<ReadonlySet<string>>(new Set())
   const present = props.items.map((item) => item.id).join("\n")
-  useEffect(() => pruneSendingNow(new Set(present === "" ? [] : present.split("\n"))), [present])
+  useEffect(() => {
+    const now = new Set(present === "" ? [] : present.split("\n"))
+    const gone = [...shownIds.current].filter((id) => !now.has(id))
+    if (gone.length > 0) pruneSendingNow(gone)
+    shownIds.current = now
+  }, [present])
   const startEdit = (item: QueueItem) => {
     if (editing !== null) return
     const full = props.items.find((one) => one.id === item.id) ?? item

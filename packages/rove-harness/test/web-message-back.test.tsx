@@ -3,6 +3,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
+import { t } from "rove-web/src/i18n/index.ts"
 import { StartComposer } from "rove-web/src/new-session/new-session-view.tsx"
 import { AppModel } from "rove-web/src/model.ts"
 import { useStore } from "rove-web/src/store.ts"
@@ -251,6 +252,25 @@ test("pressing the picture opens it, and a picture that is gone says so and stil
   expect(words()).toBe("look")
   await submit()
   await vi.waitFor(() => expect(sent).toEqual([`look\n\nimages[0]: ${SHOT}`]))
+})
+
+test("editing a queued message the server no longer has says so and leaves the box empty", async () => {
+  let queued = true
+  const { model } = start((op) => {
+    if (op === "queue.list")
+      return { items: queued ? [{ id: "q-gone", tabId: "gone-edit", text: SENT, waits: "engine" }] : [] }
+    if (op === "queue.cancel") {
+      queued = false
+      return { cancelled: false, reason: "not-found" }
+    }
+    return undefined
+  })
+  await mount(model, "gone-edit", false)
+  await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).not.toBeNull())
+  await press("Edit")
+  await vi.waitFor(() => expect(toasts.get().map((item) => item.text)).toContain(t("chatbar.queueGone")))
+  expect(words() ?? "").toBe("")
+  await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).toBeNull())
 })
 
 const DESK_PDF = "/Users/me/Desktop/the spec.pdf"

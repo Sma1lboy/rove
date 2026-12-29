@@ -3,7 +3,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
-import { Fragment, type ReactNode, useEffect, useState } from "react"
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
@@ -182,14 +182,28 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
 }
 
 function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: string) => unknown; skip?: string }) {
-  const id = [menu.title, ...menu.options.map((option) => option.label)].join("\n")
+  const id = menu.id ?? [menu.title, ...menu.body, ...menu.options.map((option) => option.label)].join("\n")
   const [picked, setPicked] = useState<string | null>(null)
+  const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a different question clears the picked option
-  useEffect(() => setPicked(null), [id])
+  useEffect(() => {
+    clearTimeout(release.current)
+    setPicked(null)
+  }, [id])
+  useEffect(() => () => clearTimeout(release.current), [])
   const single = (keys: string) => {
     if (picked !== null) return
     setPicked(keys)
-    Promise.resolve(onAnswer(keys)).catch(() => setPicked(null))
+    clearTimeout(release.current)
+    Promise.resolve(onAnswer(keys)).then(
+      () => {
+        release.current = setTimeout(() => setPicked((now) => (now === keys ? null : now)), 2000)
+      },
+      () => {
+        clearTimeout(release.current)
+        setPicked(null)
+      },
+    )
   }
   return (
     <section className={s.LIVE_MENU} data-tp-part="live-menu">

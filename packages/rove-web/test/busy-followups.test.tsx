@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
+import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
@@ -566,6 +567,16 @@ test("a queued follow-up the server no longer has counts as removed without a to
   expect(await cancelFollowUp(model, taskId, tabId, "f-gone")).toBe(false)
   expect(hiddenQueued.get().has("f-gone")).toBe(true)
   expect(toasts.get()).toEqual([])
+  expect(outbox.get()[key]).toEqual([])
+})
+
+test("editing a queued follow-up the server no longer has keeps the old toast", async () => {
+  const model = {
+    client: { request: async () => ({ cancelled: false, reason: "not-found" }) },
+  } as unknown as AppModel
+  outbox.set({ [key]: [{ id: 1, text: "gone", waits: true, followUp: "f-gone", at: 1 }] })
+  expect(await cancelFollowUp(model, taskId, tabId, "f-gone", false)).toBe(false)
+  expect(toasts.get().map((item) => item.text)).toContain(t("chatbar.queueGone"))
   expect(outbox.get()[key]).toEqual([])
 })
 
