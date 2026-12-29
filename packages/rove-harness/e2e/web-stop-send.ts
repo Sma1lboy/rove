@@ -39,7 +39,7 @@ async function walk(browser: Browser, url: string, home: Home, phone: boolean, t
     await page.goto(url)
     await page.getByRole("button", { name: title }).filter({ visible: true }).first().click()
     const box = shown(page, "composer-input").first()
-    if (!phone) await page.getByRole("button", { name: "Chat", exact: true }).click()
+    if (!phone) await page.locator("[data-block-tab^='chat:']").filter({ visible: true }).first().click()
     await box.fill(`${where}: ${FIRST}`)
     await press(/^Send/)
     await page.waitForFunction(() =>

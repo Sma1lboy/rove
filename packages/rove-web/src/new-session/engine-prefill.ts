@@ -1,11 +1,11 @@
 import type { TaskRow } from "rove-bridge/protocol"
+import { engineShown, showSessionTab } from "../blocks/block-state.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { deliverToSession, sessionShown } from "../browser/browser-deliver.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { narrowTo, panelExpanded } from "../panels/panel-layout.ts"
+import { narrowTo } from "../panels/panel-layout.ts"
 import { isNarrow } from "../shell/layout.ts"
-import { isChatMode } from "../transcript/chat-mode.ts"
 import { toast } from "../ui.ts"
 
 export function engineTab(model: AppModel, taskId: string): string | undefined {
@@ -28,10 +28,10 @@ async function shownSoon(taskId: string, tab: string): Promise<boolean> {
 
 export function showEngine(model: AppModel, taskId: string, tab: string | undefined): void {
   const shown = model.selection.get()
-  if (shown.taskId !== taskId || (tab !== undefined && !isChatMode(taskId) && shown.tabId !== tab))
+  if (shown.taskId !== taskId || (tab !== undefined && shown.tabId !== tab && !engineShown(taskId, tab)))
     model.select(taskId, tab)
   if (isNarrow()) narrowTo(taskId, "terminal")
-  else panelExpanded.set(false)
+  else showSessionTab(taskId, tab ? { tabId: tab } : {})
 }
 
 export async function prefillEngine(model: AppModel, taskId: string, text: string): Promise<boolean> {

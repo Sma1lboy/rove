@@ -3,6 +3,7 @@ import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import { demoNoBoard, demoNoWorkspace } from "./bare.ts"
+import { demoBlocks, demoBlocksSetup } from "./blocks.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
 import { demoMediaReply } from "./demo-media.ts"
@@ -31,6 +32,7 @@ const also = (key: string, field: string, more: Json[]): void => {
   if (isObj(entry) && Array.isArray(entry[field])) ops[key] = { ...entry, [field]: [...entry[field], ...more] }
 }
 const query = new URLSearchParams(globalThis.location?.search)
+demoBlocksSetup(ops)
 const botTurns = [
   { taskId: "B-MOMO", tabId: "tab-1", state: "turn_complete", at: Date.now() - 2, unread: false },
   { taskId: "B-MOMO", tabId: "tab-2", state: "turn_complete", at: Date.now() - 1, unread: true },
@@ -174,6 +176,12 @@ const placed = new Set<string>()
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   const follow = demoFollowUps(op, args)
   if (follow !== undefined) return follow
+  const block = demoBlocks(op, args, (taskId) => {
+    const all = ops["task.tabs"]
+    const one = isObj(all) ? (all[taskId] ?? all["*"]) : null
+    return isObj(one) && Array.isArray(one.tabs) ? one.tabs : []
+  })
+  if (block !== undefined) return block
   if (
     op.startsWith("bots.group") ||
     op.startsWith("bots.board") ||

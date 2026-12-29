@@ -125,7 +125,7 @@ async function field({ page, start, agentIdle }: Scene, name: string, word: stri
 }
 
 const READ = "Ship the login fix first"
-const passage = (page: Page) => page.locator(".side-panel p", { hasText: READ }).filter({ visible: true })
+const passage = (page: Page) => page.locator(':is(.side-panel, [data-block-body][data-tp-region="panel"]) p', { hasText: READ }).filter({ visible: true })
 const chosen = (page: Page) => page.evaluate(() => String(getSelection()).trim())
 async function drag(page: Page, half?: () => Promise<void>): Promise<void> {
   const box = await passage(page).boundingBox()
@@ -241,7 +241,7 @@ try {
     fetch: () => new Response("<!doctype html><input id=box autocomplete=off>", { headers: { "content-type": "text/html" } }),
   })
   await play("page in the side panel", WIDE, "", async ({ page, start, agentIdle }) => {
-    const box = page.locator(".side-panel iframe").first().contentFrame().locator("#box")
+    const box = page.locator(':is(.side-panel, [data-block-body][data-tp-region="panel"]) iframe').first().contentFrame().locator("#box")
     await box.click()
     await page.keyboard.type("zsiteearly")
     await start()
@@ -262,7 +262,7 @@ try {
   }, "file:read.md")
   await writeFile(join(dir, "links.md"), "# Plan\n\nSee [the reading list](read.md).\n")
   await play("link reached by keyboard", WIDE, "", async ({ page, start }) => {
-    const link = page.locator(".side-panel").getByRole("link", { name: "the reading list" }).filter({ visible: true })
+    const link = page.locator(':is(.side-panel, [data-block-body][data-tp-region="panel"])').getByRole("link", { name: "the reading list" }).filter({ visible: true })
     await link.waitFor()
     await page.keyboard.press("Tab")
     await link.focus()
@@ -352,7 +352,7 @@ try {
   await play("something behind a dialog asks for the keyboard", WIDE, await file("behind.txt"), async (scene) => {
     const { page } = scene
     const name = await askName(scene)
-    for (const behind of [".rail", "[data-stream] textarea", ".side-panel .cm-content"]) {
+    for (const behind of [".rail", "[data-stream] textarea", ':is(.side-panel, [data-block-body][data-tp-region="panel"]) .cm-content']) {
       await page.locator(behind).first().evaluate((el) => (el as HTMLElement).focus())
       check(`behind a dialog, ${behind} does not keep the keyboard`, await until(() => inDialog(page), 1_000))
     }

@@ -15,12 +15,25 @@ A generic piece is in `packages/rove-ui/src/` and is imported from there (`@sma1
 | `controls/` | Rove UI pieces with our labels filled in (`dialogs.tsx`, `settings-rows.tsx`, `stale.tsx`, `toaster.tsx`), text and form classes |
 | `chat/` | transcript rows and spacing, composers, attachments, bot chat |
 | `rail/` | session rows and the sidebar |
-| `shell/` | app frame, side panel, page and search layout |
+| `shell/` | app frame, session blocks, the phone's side panel, page and search layout |
 | `status/` | status dots, orb and status colours (`tone.ts`) |
 | `phone/` | phone bar, tab bar, phone rows |
 | `review/` | diff rows, checks, comparing attempts, link badges |
 | `brand/` | engine and browser logos, the Rove mark |
 | `pages/` | classes for one page only: settings, inbox, kanban, routines, usage, mods, machines, updates |
+
+## Session blocks
+
+On a computer `src/blocks/` lays a session out as blocks, each with its own tabs (chat, terminals, web pages, Files, Diff, Context); a phone keeps `PhonePanel` and the view switcher. Two stores hold it. `rove.web.panels` (`panels/panel-state.ts`) says which views and pages are open, and is all a phone reads. `rove.web.blocks` (`blocks/block-state.ts`) says in which block each tab sits.
+
+- Open or close a view or a page through `panel-state` (`showPanel`, `closeBrowserTab`, `applyPanelPush`…), never by editing the tree. `reconcile` (`block-model.ts`) places what is new: session tabs in the block with the chat, views on the right in a block each, web pages on the right in one block.
+- A view is opened and closed from its icon at the right of the block with the chat (`block-launcher.tsx`); **+** only adds a tab (web page, terminal, conversation) to its own block. A new view gets an icon there, never an entry under **+**. Icons that do not fit fold into **⋯** in the order of `FOLDS_FIRST`.
+- A view or page behind another tab is `display: none`; a conversation or terminal behind another tab keeps its size and is only invisible (`blockBodyClass`). A narrow window draws several stored blocks as one (`fit`): act on the tab a box shows, not on the stored block with that box's id.
+- What an agent opens never takes the keyboard: bring a tab forward with `revealTab`, and leave `activate(…, true)` to a press by the person.
+- In Rove Desktop a web page is a native view drawn over the window: it hides while a tab is dragged (`blockBusy`) and under a menu, and follows its block through a divider drag. `e2e:desktop-blocks` checks this in real Electron (`desktop.yml`).
+- A tab id is `chat:<tabId>`, `term:<tabId>`, `page:<browserTabId>` or a view kind. A body keeps `data-kind` (`browser`, `files`, `diff`, `quota`, `bot`, `chat`, `terminal`), which is what walks and theme packages select.
+- `BlockWorkspace` (`block-view.tsx`) reads the stores and places tabs; `BlockFrame` under it draws, and is memoized so a store that fires without changing the tabs or the tree draws nothing. A new subscription goes in `BlockWorkspace`, and what it passes down keeps its identity while unchanged. `bun run perf:web:scale` counts what one session switch and one divider move draw.
+- Classes are in `ui/shell/blocks.ts`. `bun run --filter rove-harness e2e:blocks` walks dragging, splitting, resizing, a reload, narrow windows, the old side panel carried over and where Rove Desktop's native page sits; `pre-pr` runs it when `src/blocks/` or the panel stores change.
 
 ## Reuse before adding
 

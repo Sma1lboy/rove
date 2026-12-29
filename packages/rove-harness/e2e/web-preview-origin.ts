@@ -53,7 +53,7 @@ async function walk(name: string, open: Browser, url: string, task: string, port
   page.setDefaultTimeout(15_000)
   const rove = new URL(url).origin
   const openTask = () => page.locator(`[data-rail-body] [data-row='${task}']`).click()
-  const showTab = (n: number) => page.locator("[data-kind='browser'] [role='tab']").nth(n).click()
+  const showTab = (n: number) => page.locator("[data-block-tab^='page:'] [role='tab']").nth(n).click()
   const framed = async (has: string): Promise<Frame> => {
     let found: Frame | undefined
     await inPage(`a frame with ${has}`, async () => {

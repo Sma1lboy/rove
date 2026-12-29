@@ -2,19 +2,18 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import type { ReactElement } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { HTML_POLICY, htmlDocument } from "../src/artifacts/artifact.ts"
+import { newBlocks } from "../src/blocks/block-model.ts"
+import { setBlocks } from "../src/blocks/block-state.ts"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { deliverToSession, sessionTarget } from "../src/browser/browser-deliver.ts"
 import { browserUrl } from "../src/browser/browser-tabs.ts"
 import type { AppModel } from "../src/model.ts"
 import { prefillEngine } from "../src/new-session/engine-prefill.ts"
-import { columnMinPx, columnTracks, columnWeights, newPanel, showDiff, showFile } from "../src/panels/panel-model.ts"
 import { archiveFlow } from "../src/sessions/archive/archive-flow.tsx"
 import { deleteTaskDialog } from "../src/sessions/task-flows.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
-import { setChatMode } from "../src/transcript/chat-mode.ts"
 import { activeStream, dialog, toasts } from "../src/ui.ts"
-import { SIDE_BODY } from "../src/ui/shell/panel.ts"
 import { HEAD_FLOAT, appClass } from "../src/ui/shell/shell.ts"
 
 const savedGlobals = (["localStorage", "window", "document", "HTMLElement"] as const).map(
@@ -65,15 +64,14 @@ const { clearPreviewScroll, readPreviewScroll, writePreviewScroll } = await impo
 const {
   applyPanelPush,
   closePanelColumn,
-  launchPanel,
   openDiff,
   panelShown,
   parkedBrowserOf,
   parkedDiffOf,
+  showPanel,
   useTaskPanel,
 } = await import("../src/panels/panel-state.ts")
 const { dismissBrowser, isPanelDismissed, isPanelUnread } = await import("../src/panels/panel-marks.ts")
-const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { columnOf } = await import("../src/panels/panel-model.ts")
 
 afterAll(() => {
@@ -87,8 +85,8 @@ afterEach(() => {
   activeStream.set(null)
   dialog.set(null)
   toasts.set([])
-  setChatMode("T-chat", false)
-  setChatMode("T-pr", false)
+  setBlocks("T-chat", newBlocks(), false)
+  setBlocks("T-pr", newBlocks(), false)
   setDraft(draftKey("T-chat", "eng-1"), "")
   setDraft(draftKey("T-pr", "eng-1"), "")
   clearFilesMemory()
@@ -98,7 +96,7 @@ afterEach(() => {
 
 describe("deliverToSession & prefillEngine handoffs", () => {
   test("inline delivery inserts into composer draft without blank-line breaks", async () => {
-    setChatMode("T-chat", true)
+    setBlocks("T-chat", newBlocks(["chat:eng-1"]), false)
     setDraft(draftKey("T-chat", "eng-1"), "Check")
     const model = {
       selection: { get: () => ({ taskId: "T-chat", tabId: "eng-1" }) },
@@ -113,7 +111,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
 
   test("submit delivery sends tab.send in composer mode and paste+CR in terminal mode", async () => {
     const sent: Array<{ op: string; params: unknown }> = []
-    setChatMode("T-chat", true)
+    setBlocks("T-chat", newBlocks(["chat:eng-1"]), false)
     const chatModel = {
       client: {
         request: async (op: string, params: unknown) => {
@@ -211,7 +209,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       off()
     }
 
-    setChatMode("T-pr", true)
+    setBlocks("T-pr", newBlocks(["chat:eng-1"]), false)
     const chatModel = {
       client: {
         request: async () => {
@@ -237,12 +235,12 @@ describe("panel dismissal, unread & diff/files state preservation", () => {
     openDiff({ taskId: "D1", path: "src/app.ts", scope: "branch" })
     expect(panelShown("D1")).toBe(true)
 
-    launchPanel("D1", "diff")
+    closePanelColumn("D1", "diff")
     expect(panelShown("D1")).toBe(false)
     expect(isPanelDismissed("D1", "diff")).toBe(true)
     expect(parkedDiffOf("D1")).toMatchObject({ path: "src/app.ts", scope: "branch" })
 
-    launchPanel("D1", "diff")
+    showPanel("D1", "diff")
     expect(panelShown("D1")).toBe(true)
     expect(isPanelDismissed("D1", "diff")).toBe(false)
     expect(parkedDiffOf("D1")).toBeNull()
@@ -259,8 +257,8 @@ describe("panel dismissal, unread & diff/files state preservation", () => {
     expect(isPanelUnread("D2", "diff")).toBe(true)
     expect(parkedDiffOf("D2")).toMatchObject({ path: "src/b.ts", at: 10 })
 
-    launchPanel("D2", "files")
-    launchPanel("D2", "files")
+    showPanel("D2", "files")
+    closePanelColumn("D2", "files")
     expect(isPanelDismissed("D2", "files")).toBe(true)
     applyPanelPush({ taskId: "D2", view: "files", path: "README.md", at: 11 }, "D2")
     expect(panelShown("D2")).toBe(false)
@@ -269,7 +267,6 @@ describe("panel dismissal, unread & diff/files state preservation", () => {
   })
 
   test("dismissing browser does not block agent panel-show --view files --path", () => {
-    panelOpen.set(false)
     dismissBrowser("D3")
     expect(isPanelDismissed("D3", "browser")).toBe(true)
     expect(isPanelDismissed("D3", "files")).toBe(false)
@@ -294,11 +291,9 @@ describe("panel dismissal, unread & diff/files state preservation", () => {
   })
 })
 
-describe("side-panel CLS snap & 3-column min-widths", () => {
+describe("the app grid", () => {
   test("appClass and HEAD_FLOAT do not animate layout grid columns or right offset", () => {
     const cls = appClass({
-      panel: true,
-      expanded: false,
       surface: null,
       folded: false,
       peek: false,
@@ -306,20 +301,6 @@ describe("side-panel CLS snap & 3-column min-widths", () => {
     })
     expect(cls).not.toContain("transition-[grid-template-columns]")
     expect(HEAD_FLOAT).not.toContain("transition-[right]")
-    expect(SIDE_BODY).toContain("overflow-x-auto")
-  })
-
-  test("columnTracks enforces readable min-widths for 3-column desktop and minmax(0,1fr) for narrow/single", () => {
-    const panel = showFile(showDiff(newPanel(), ".", "working"), "docs/preview.html")
-    const shares = columnWeights(panel)
-    const tracks = columnTracks(panel.columns, shares, false)
-    expect(columnMinPx("files")).toBe(200)
-    expect(columnMinPx("diff")).toBe(250)
-    expect(columnMinPx("browser")).toBe(250)
-    expect(tracks).toContain("minmax(min(100%, 200px),")
-    expect(tracks).toContain("minmax(min(100%, 250px),")
-    expect(columnTracks([panel.columns[0]!], [1], true)).toBe("minmax(0, 1fr)")
-    expect(columnTracks([panel.columns[0]!], [1000], false)).toBe("minmax(0, 1000fr)")
   })
 })
 

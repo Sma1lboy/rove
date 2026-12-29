@@ -5,7 +5,6 @@ import type { AppModel } from "../model.ts"
 import { isNarrow, onNarrowChange } from "../shell/layout.ts"
 import { newSession, page } from "../ui.ts"
 import { isPanelPush, panelFields } from "./panel-contract.ts"
-import { panelOpen } from "./panel-layout.ts"
 import {
   applyPanelPush,
   closeDesktopBrowserTab,
@@ -31,7 +30,6 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
   model.tasks.subscribe(syncContext)
   model.remote.subscribe(syncContext)
   const report = () => model.reportViewing()
-  panelOpen.subscribe(report)
   onPanelsChange(report)
   newSession.subscribe(report)
   page.subscribe(report)

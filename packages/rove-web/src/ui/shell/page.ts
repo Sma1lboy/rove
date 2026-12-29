@@ -9,7 +9,7 @@ export const PAGE_COLUMN_FILL = "@container mx-auto flex min-h-0 w-full flex-1 f
 export const PAGE_BODY = "mt-3"
 export const PAGE_BODY_FILL = "mt-3 flex min-h-0 flex-1 flex-col"
 export const PG_TOP =
-  "flex flex-wrap items-start justify-between gap-x-4 gap-y-2 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
+  "flex flex-wrap items-start justify-between gap-x-4 gap-y-2 wide:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
 export const PG_EMPTY =
   "my-10 flex animate-blur-in flex-col items-center gap-3 text-center font-sans text-body text-muted-foreground motion-reduce:animate-none"
 export const PG_GROUP_LABEL =

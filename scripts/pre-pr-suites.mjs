@@ -242,22 +242,18 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     jobs.push(job("web bot avatars", [chromium, bun(["e2e/web-bot-avatars.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(app\.tsx|panels\/(panel-(layout|model|state|storage)|side-panel)|browser\/use-native-browser)|rove-ui\/src\/resize-grip|e2e\/web-panel-width/.test(
+      /rove-web\/src\/(app\.tsx|blocks\/|panels\/panel-(layout|model|state|storage)|browser\/use-native-browser|lib\/(drag-pointer|slide-order))|e2e\/web-blocks/.test(
         f,
       ),
     )
   )
-    walks.push(walk("web panel width", "e2e/web-panel-width.ts"))
+    walks.push(walk("web blocks", "e2e/web-blocks.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(diff\/diff-toolbar|sessions\/preview-(view|controls))|e2e\/web-diff-tools/.test(f),
     )
   )
     walks.push(walk("web diff tools", "e2e/web-diff-tools.ts"))
-  if (
-    touched.some((f) => /rove-web\/src\/(panels\/panel-tabs|lib\/(drag-pointer|slide-order))|e2e\/web-tab-drag/.test(f))
-  )
-    walks.push(walk("web tab drag", "e2e/web-tab-drag.ts"))
   if (
     touched.some((f) =>
       /widget-(frame|sandbox|card)|frame-strangers|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f),

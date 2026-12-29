@@ -34,11 +34,13 @@ async function measure(page: Page, name: string, each: Each): Promise<void> {
 const row = (page: Page, id: string) => page.locator(`[data-rail-body] [data-row="${id}"], [data-row="${id}"]`).filter({ visible: true }).first()
 const terminal = (id: string, tab = "tab-1"): Seen => ({ sel: `[data-stream="${id}::${tab}"] [data-term-painted="1"]` })
 const chat = (id: string, tab = "tab-1"): Seen => ({ sel: `[data-quote-to="${id}/${tab}"] [data-tp-part="entry"]` })
-const launcher = (page: Page, name: string) => page.locator(`button[aria-label="${name}"]`).filter({ visible: true }).first()
-const panel = (kind: string): Seen => ({ sel: `[data-tp-region="panel"] section[data-kind="${kind}"] .side-view > *` })
+const blockTab = (page: Page, id: string) => page.locator(`[data-block-tab="${id}"] [role="tab"]`).filter({ visible: true }).first()
+const openView = (page: Page, kind: string) => page.locator(`[data-block-launch="${kind}"]`).filter({ visible: true }).first().click()
+const VIEW_TAB = '[data-block-tab]:not([data-block-tab^="chat:"]):not([data-block-tab^="term:"])'
+const panel = (kind: string): Seen => ({ sel: `section[data-kind="${kind}"] > *` })
 const closePanels = async (page: Page) => {
   for (let i = 0; i < 6; i++) {
-    const close = page.locator('[data-tp-region="panel"] button[aria-label="Close"]').filter({ visible: true }).first()
+    const close = page.locator(`${VIEW_TAB} button[aria-label="Close"]`).filter({ visible: true }).first()
     if (!(await close.count())) return
     await close.click()
     await settle(page, 200)
@@ -81,41 +83,36 @@ async function desktop(origin: string): Promise<void> {
     }))
     await row(page, "T-IDLE").click()
     await settle(page, 600)
-    await measure(page, "desktop: switch tab (ctrl+1 / ctrl+2)", (i) => {
-      const [key, tab] = i % 2 ? ["Control+1", "tab-1"] : ["Control+2", "tab-3"]
+    await measure(page, "desktop: switch tab (ctrl+2 / ctrl+3)", (i) => {
+      const [key, tab] = i % 2 ? ["Control+2", "tab-1"] : ["Control+3", "tab-3"]
       return { act: () => page.keyboard.press(key as string), seen: { sel: `[data-stream="T-IDLE::${tab}"]` } }
     })
     await row(page, "T-LAND").click()
     await settle(page, 600)
     await measure(page, "desktop: Terminal -> Chat", () => ({
-      before: async () => {
-        if ((await launcher(page, "Chat").getAttribute("aria-pressed")) === "true") await launcher(page, "Chat").click()
-      },
-      act: () => launcher(page, "Chat").click(),
+      before: () => blockTab(page, "term:tab-1").click(),
+      act: () => blockTab(page, "chat:tab-1").click(),
       seen: chat("T-LAND"),
     }))
     await measure(page, "desktop: Chat -> Terminal", () => ({
-      before: async () => {
-        if ((await launcher(page, "Chat").getAttribute("aria-pressed")) !== "true") await launcher(page, "Chat").click()
-      },
-      act: () => launcher(page, "Chat").click(),
+      before: () => blockTab(page, "chat:tab-1").click(),
+      act: () => blockTab(page, "term:tab-1").click(),
       seen: { sel: `[data-quote-to="T-LAND/tab-1"]`, gone: true },
     }))
-    if ((await launcher(page, "Chat").getAttribute("aria-pressed")) === "true") await launcher(page, "Chat").click()
     for (const [name, kind] of [["Files", "files"], ["Diff", "diff"], ["Context", "quota"], ["Browser", "browser"]] as const) {
-      await measure(page, `desktop: open the ${name} panel`, () => ({
+      await measure(page, `desktop: open ${name} in a block`, () => ({
         before: () => closePanels(page),
-        act: () => launcher(page, name).click(),
+        act: () => openView(page, kind),
         seen: panel(kind),
       }))
     }
-    await measure(page, "desktop: close a panel", () => ({
+    await measure(page, "desktop: close a tab", () => ({
       before: async () => {
         await closePanels(page)
-        await launcher(page, "Files").click()
+        await openView(page, "files")
       },
-      act: () => page.locator('[data-tp-region="panel"] button[aria-label="Close"]').first().click(),
-      seen: { sel: '[data-tp-region="panel"] section', gone: true },
+      act: () => page.locator(`${VIEW_TAB} button[aria-label="Close"]`).filter({ visible: true }).first().click(),
+      seen: { sel: 'section[data-kind="files"]', gone: true },
     }))
     await closePanels(page)
 

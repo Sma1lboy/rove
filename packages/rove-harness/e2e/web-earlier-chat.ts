@@ -176,9 +176,14 @@ interface Steps {
 async function leave(page: Page, phone: boolean, { open, current, shot, fail }: Steps): Promise<void> {
   if (!phone) {
     await open()
-    await page.keyboard.press("Control+2")
+    await page.locator("[data-block-body][data-kind='chat']").filter({ visible: true }).first().click({ position: { x: 12, y: 12 } })
+    await page.waitForTimeout(200)
+    if (!(await page.getByRole("button", { name: "Back to the current one" }).filter({ visible: true }).count()))
+      fail("a press inside an earlier conversation closed it")
+    await page.locator("[data-block-tab^='term:']").first().click()
+    await page.locator("[data-block-body][data-kind='terminal']").filter({ visible: true }).first().waitFor()
+    await page.locator("[data-block-tab^='chat:']").first().click()
     await current("picking another tab of the session")
-    await page.keyboard.press("Control+1")
   }
   await open()
   await (phone ? page.locator('[data-phone-tabs] [data-tab="inbox"]') : page.getByText(/^Inbox \d+$/).first()).click()
@@ -191,13 +196,15 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
   await current("opening the session from the Inbox")
   await shot("from-inbox")
   if (!phone) {
-    await page.evaluate(() => localStorage.setItem("rove.web.chatSidebar", "1"))
     await page.reload()
     await page.getByText(TITLE).first().waitFor()
     await seed(page)
   }
   await open()
-  const box = page.locator("textarea:not(.xterm-helper-textarea)").filter({ visible: true }).last()
+  const box = page
+    .locator(phone ? "textarea:not(.xterm-helper-textarea)" : "[data-block-body][data-kind='chat'] textarea")
+    .filter({ visible: true })
+    .last()
   await box.fill("Ship it")
   await shot("typing")
   await box.press("ControlOrMeta+Enter")

@@ -52,7 +52,7 @@ export const seen = (run: () => Promise<unknown>) => run().then(() => true, () =
 
 export async function showsChat(page: Page): Promise<void> {
   const chat = page.locator('[data-tp-part="transcript"]').filter({ visible: true }).first()
-  if (!(await seen(() => chat.waitFor()))) await page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
+  if (!(await seen(() => chat.waitFor()))) await page.locator("button:has(svg.tabler-icon-message-circle), [data-block-tab^='chat:']:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
 }
 
 export async function stuck(page: Page | undefined, path: string): Promise<string> {

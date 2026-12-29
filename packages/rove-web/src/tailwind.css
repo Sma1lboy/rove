@@ -759,9 +759,7 @@ button:focus-visible {
 /* Wide with the rail docked beside the workspace. */
 @custom-variant rail-open (:where(.app:not(.is-narrow, .is-rail-folded)) &);
 @custom-variant rail-peek (:where(.app.is-rail-peek) &);
-@custom-variant panel-expanded (:where(.app.is-panel-expanded) &);
 @custom-variant hud-row (:where(.app.is-narrow, .app.is-rail-folded:has(main form[data-composer])) &);
-@custom-variant panel-closed (:where(.app:not(.is-narrow, .is-panel-open)) &);
 
 
 /* The phone layout (app.tsx `is-narrow`). */

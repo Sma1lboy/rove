@@ -18,7 +18,7 @@ A resizable panel beside the session terminal in `rove --web` for browsing dev s
 
 **Shipped:**
 
-- Multi-tab side panel with top/bottom split, drag-to-reorder, expand, and remembered per-session layout.
+- A session laid out in blocks: tabs you drag to another block or onto an edge to split it, with the layout remembered per session ([Blocks](WEB.md#blocks)).
 - **Files** and **Diff** views with inline line notes sent to the agent ([Diff review](REVIEW.md)).
 - **Browser** view for HTTPS pages and local dev servers, plus inline previews for Markdown, HTML, SVG, images, and PDFs ([Browser](BROWSER.md)).
 - Full-screen view switcher on phones.

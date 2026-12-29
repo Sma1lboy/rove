@@ -6,7 +6,7 @@ Read what an agent changed, leave notes on lines, and watch the pull request's c
 
 ## Open the diff
 
-In the web client or Rove Desktop, click **Diff** in a session's top bar. In the TUI, `ctrl+a` `z` opens the Files pane and `d` on a file opens its diff.
+In the web client or Rove Desktop, click **Diff** at the top right of a session's chat. In the TUI, `ctrl+a` `z` opens the Files pane and `d` on a file opens its diff.
 
 From a shell inside a session:
 

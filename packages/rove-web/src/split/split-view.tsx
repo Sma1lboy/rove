@@ -111,7 +111,8 @@ export function SplitPane({
   taskId,
   tab,
   shown = true,
-}: { model: AppModel; taskId: string; tab: TabRow; shown?: boolean }) {
+  focus = true,
+}: { model: AppModel; taskId: string; tab: TabRow; shown?: boolean; focus?: boolean }) {
   useLocale()
   const split = tab.split
   useStore(activeLeaves)
@@ -173,7 +174,7 @@ export function SplitPane({
               taskId={taskId}
               tabId={tab.id}
               leafId={box.id}
-              focused={shown && isActive}
+              focused={shown && focus && isActive}
               onActivate={() => {
                 acknowledgePaneFocus(model, taskId, tab.id, box.id)
                 if (split) setActiveLeaf(taskId, tab.id, split, box.id)

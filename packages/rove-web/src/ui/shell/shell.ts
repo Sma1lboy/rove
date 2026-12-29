@@ -3,9 +3,6 @@ import { PRESS, SQUARE, glass } from "@sma1lboy/rove-ui/glass.ts"
 
 export const PANE_HAIRLINE = {
   railRight: "rail-open:[border-right:var(--hairline)_solid_var(--line-faint)]",
-  panelLeft: "wide:[border-left:var(--hairline)_solid_var(--line-faint)] panel-expanded:[border-left:0]",
-  dividerBefore:
-    "before:absolute before:inset-y-0 before:left-[calc(var(--divider)/2)] before:[border-left:var(--hairline)_solid_var(--line-faint)] before:content-[''] hover:before:border-l-border-strong active:before:border-l-border-strong",
 } as const
 
 const META = "text-meta leading-[inherit]"
@@ -15,8 +12,6 @@ const HIT = "touch:relative touch:after:absolute touch:after:content-['']"
 export const APP_SHELL = "flex h-full flex-col has-[>.app:first-child]:[--bar-top:env(safe-area-inset-top)]"
 
 export const appClass = (o: {
-  panel: boolean
-  expanded: boolean
   surface: string | null
   folded: boolean
   peek: boolean
@@ -28,13 +23,10 @@ export const appClass = (o: {
     "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto]",
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
-      : o.panel
-        ? "is-panel-open grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)_minmax(0,var(--panel-w,33%))]"
-        : "grid-cols-[var(--rail-w,minmax(220px,280px))_1fr]",
+      : "grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)]",
     o.tabs
       ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
       : "",
-    o.expanded ? "is-panel-expanded transition-none" : "",
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
     o.dragging ? "is-dragging transition-none" : "",
@@ -56,8 +48,7 @@ export const RAIL_FRAME = railFrame(false)
 
 export const PAGE_CANVAS = "bg-background"
 export const WORKSPACE_FRAME =
-  "rail-folded:col-2 panel-expanded:invisible panel-expanded:col-2 narrow-sidebar:hidden narrow-content:motion-safe:animate-push-in narrow-back:motion-safe:animate-push-in narrow-back:z-1 narrow-back:col-1 narrow-back:translate-x-(--back-x) narrow-back:bg-background narrow-back:shadow-dialog"
-export const SIDE_PANEL_FRAME = `${PANE_HAIRLINE.panelLeft} rail-folded:col-3 panel-expanded:z-2 panel-expanded:col-[2/-1] panel-expanded:bg-background panel-expanded:pl-2`
+  "rail-folded:col-2 narrow-sidebar:hidden narrow-content:motion-safe:animate-push-in narrow-back:motion-safe:animate-push-in narrow-back:z-1 narrow-back:col-1 narrow-back:translate-x-(--back-x) narrow-back:bg-background narrow-back:shadow-dialog"
 
 export const HEAD_CHIP = `${HIT} touch:after:-inset-x-1.5 touch:after:-inset-y-3`
 
@@ -253,4 +244,4 @@ export const PHONE_BOT_TOP =
   "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_ROW = "contents has-[>nav]:flex has-[>nav]:min-w-0 has-[>nav]:items-start [&>nav]:flex-1"
 export const HEAD_FLOAT =
-  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-icon bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"
+  "absolute top-2 right-1 wide:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-icon bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:wide:mr-[var(--shell-inset-right,0px)]"

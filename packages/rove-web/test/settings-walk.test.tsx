@@ -62,13 +62,11 @@ test("Notify me comes first, and the switches under it are off limits while it i
   ])
 })
 
-test("settings search finds usage, the chat column and the phone's own rows", () => {
+test("settings search finds usage and the phone's own rows", () => {
   for (const query of ["usage", "quota", "cost"]) expect(searchWebSettings(query)[0]?.page).toBe("usage")
-  expect(searchWebSettings("chat").some((hit) => hit.id === "appearance.chatSidebar")).toBe(true)
   expect(searchWebSettings("chat").some((hit) => hit.id === "general.phoneChatFirst")).toBe(false)
   expect(searchWebSettings("chat", [], true).some((hit) => hit.id === "general.phoneChatFirst")).toBe(true)
   locale.set("zh")
   for (const query of ["用量", "额度"]) expect(searchWebSettings(query)[0]?.page).toBe("usage")
-  expect(searchWebSettings("对话").some((hit) => hit.id === "appearance.chatSidebar")).toBe(true)
   expect(searchWebSettings("跨会话")[0]?.id).toBe("notifications.crossTask")
 })

@@ -329,7 +329,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       check(`${name}: the app goes back after a reload left as its preview came back`, (await reads("/spa?step=2")).startsWith(at("/spa?step=2")), await bar.inputValue())
     })
   await step("inner container", async () => {
-    if (viewport === "desktop") await page.locator("[data-kind='browser'] [role='tab']").nth(1).click()
+    if (viewport === "desktop") await page.locator("[data-block-tab^='page:'] [role='tab']").nth(1).click()
     else await go("/box")
     await shows("/box")
     const before = await scroll(4321, "main")
@@ -339,7 +339,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     same(`${name}: a container that scrolls inside the page`, before, await rests(before, "main"))
     await shoot("box-after")
     if (viewport === "desktop") {
-      await page.locator("[data-kind='browser'] [role='tab']").nth(0).click()
+      await page.locator("[data-block-tab^='page:'] [role='tab']").nth(0).click()
       await shows("/spa?step=2")
       same(`${name}: the other tab kept its own place`, 3000, await rests(3000))
     }

@@ -215,11 +215,6 @@ function appearanceSettings(): WebSettingHit[] {
       groupLabel: gAppTasks,
       keywords: ["task list", "rail", "sidebar", "group", "project", "state", "任务列表"],
     }),
-    item("appearance", "appearance.chatSidebar", t("settings.appearance.chatSidebar"), {
-      groupLabel: gAppTasks,
-      hint: t("settings.appearance.chatSidebarNote"),
-      keywords: ["chat", "side", "column", "sidebar", "terminal", "对话", "聊天", "侧栏"],
-    }),
     item("appearance", "appearance.settingsStyle", t("settings.appearance.settingsStyle"), {
       groupLabel: gAppTasks,
       keywords: ["settings", "window", "dialog", "float", "page", "full page", "设置", "浮窗", "整页"],

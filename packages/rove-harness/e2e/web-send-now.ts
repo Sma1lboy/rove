@@ -69,7 +69,7 @@ async function open(browser: Browser, origin: string, name: string, engineId?: s
     await demo(page, "put", "tab.interrupt", {})
   }
   await page.getByRole("button", { name }).filter({ visible: true }).first().click()
-  if (engineId) await page.getByRole("button", { name: "Chat", exact: true }).click()
+  if (engineId) await page.getByRole("button", { name: "Chat", exact: true }).or(page.getByRole("tab", { name: "Chat", exact: true })).filter({ visible: true }).first().click()
   await box(page).waitFor()
   await box(page).click()
   return page

@@ -1,10 +1,10 @@
 # Chat view
 
-Click **Chat** at the top of a session to read it as a conversation instead of a terminal. Bots always open this way.
+Click the **Chat** tab at the top of a session to read it as a conversation instead of a terminal. Bots always open this way.
 
 ![The Chat message box with a question card above it: PR 236 is green, merge it now, with Merge, Wait for review and Close it buttons](assets/clients/web-chat-box.png)
 
-To keep the terminal and the chat side by side, turn on **Settings → Appearance → Chat as a side column**.
+To keep the terminal and the chat side by side, right-click one of the two tabs and pick **Split right** ([Blocks](WEB.md#blocks)). If the terminal is not a tab yet, **+** opens it.
 
 ## The message box
 

@@ -38,12 +38,22 @@ function desk(page: Page) {
     await until(async () => (await read("born")) !== "")
   }
   const dots = page.locator("[data-spaces-open]")
-  const choose = async (key: "add" | "remove") => {
+  const offered = async (): Promise<string[]> => {
+    if ((await dots.getAttribute("data-block-one")) !== null) return [(await dots.getAttribute("aria-label")) ?? ""]
     await dots.click()
-    await page.getByText(named(`spaces.pin.${key}`), { exact: true }).click()
+    const items = page.getByText(/above the chat$/).filter({ visible: true })
+    await items.first().waitFor()
+    const texts = await items.allInnerTexts()
+    await page.keyboard.press("Escape")
+    return texts
+  }
+  const choose = async (key: "add" | "remove") => {
+    const alone = (await dots.getAttribute("data-block-one")) !== null
+    await dots.click()
+    if (!alone) await page.getByText(named(`spaces.pin.${key}`), { exact: true }).click()
   }
   const tall = async () => Math.round((await frame.boundingBox())?.height ?? 0)
-  return { dock, frame, pad, row, read, strokes, stroke, pin, tall, dots, choose }
+  return { dock, frame, pad, row, read, strokes, stroke, pin, tall, dots, choose, offered }
 }
 
 const heightsAfter = (page: Page, press: () => Promise<void>) =>
@@ -77,7 +87,7 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
     }) as typeof JSON.stringify
   })
   const page = await look.newPage()
-  const { dock, frame, row, read, strokes, stroke, pin, tall, dots, choose } = desk(page)
+  const { dock, frame, row, read, strokes, stroke, pin, tall, dots, choose, offered } = desk(page)
   await page.goto(url)
   await row(HERE).click()
   await page.locator(".split-leaf, .term-host").first().waitFor()
@@ -91,12 +101,9 @@ async function onDesktop({ browser, line, home }: Stage, url: string, opened: Br
   placeSpace(manifest, "chat")
   await dots.waitFor()
   await check("and it leaves the sidebar, where the other one stays", (await until(async () => (await link(TITLE).count()) === 0)) && (await link(OTHER).count()) === 1)
-  await dots.click()
-  const offered = page.getByText(/above the chat$/).filter({ visible: true })
-  await offered.first().waitFor()
-  await check("once one says it goes above a chat, the button offers that one only", (await offered.allInnerTexts()).join() === named("spaces.pin.add"), await offered.allInnerTexts())
+  const offer = await offered()
+  await check("once one says it goes above a chat, the button offers that one only", offer.join() === named("spaces.pin.add"), offer)
   await shot(page, "offered")
-  await page.keyboard.press("Escape")
 
   await pin(HERE)
   const session = await read("session")

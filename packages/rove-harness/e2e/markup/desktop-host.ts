@@ -22,6 +22,14 @@ void app.whenReady().then(async () => {
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   })
   win.showInactive()
+  process.stdin.on("data", (chunk) => {
+    for (const line of String(chunk).split("\n")) {
+      const [ask, wide, tall] = line.trim().split(" ")
+      if (ask === "size") win.setContentSize(Number(wide), Number(tall))
+      if (ask === "views")
+        console.log(`views ${JSON.stringify(win.contentView.children.map((view) => ({ ...view.getBounds(), shown: view.getVisible() })))}`)
+    }
+  })
   const manager = new BrowserManager(console.log)
   registerBrowserRendererIpc(manager, () => origin)
   manager.setWindow(win, origin)

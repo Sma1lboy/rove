@@ -1,53 +1,27 @@
 import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
-import { PANE_HAIRLINE, SIDE_PANEL_FRAME } from "./shell.ts"
 
 export const ICON_BUTTON_DOT = "absolute top-0.75 right-0.75 size-1.5 rounded-full bg-primary"
 
 export const RAIL_BAR =
   "absolute top-2 left-[calc(--spacing(2)+var(--shell-inset-left,0px))] z-7 flex items-center gap-0.5 rounded-icon rail-folded:bg-background rail-peek:bg-transparent"
 
-const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
-
 export const TAB_STRIP =
   "flex min-w-0 items-center gap-0.5 font-sans text-meta/body rail-folded:min-h-7 touch:rail-folded:min-h-10"
 
-const RESIZING = "[&.is-resizing_iframe]:pointer-events-none [&:has([data-lifted])_iframe]:pointer-events-none"
+export const SIDE_PANEL = "side-panel relative row-1 flex min-h-0 min-w-0 flex-1 flex-col p-0"
 
-export const sidePanelClass = (narrow: boolean): string =>
-  `side-panel ${SIDE_PANEL_FRAME} relative row-1 flex min-h-0 min-w-0 flex-col ${RESIZING} ${narrow ? "flex-1 p-0" : "pt-2 pr-1 pb-1 pl-0"}`
-
-export const SIDE_BODY = `grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-x-auto [--divider:5px] ${RESIZING}`
+export const SIDE_BODY = "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-x-auto"
 
 export const SIDE_COLUMN = "side-col row-1 flex min-h-0 min-w-0 flex-col"
 
-export const sideHeadClass = (narrow: boolean): string =>
-  `side-head flex min-h-6.5 min-w-0 wide:min-h-8 ${RAIL_SPACE} rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))] wide:in-[.side-col:last-of-type]:pr-[var(--shell-inset-right,0px)] items-center gap-0.5 pb-2 font-sans text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
+export const SIDE_HEAD =
+  "side-head flex min-h-6.5 min-w-0 items-center gap-0.5 px-2 pt-0 pb-2 font-sans text-meta normal-nums"
 
 export const PANEL_GUTTER = "px-2"
 export const COLUMN_TITLE = `min-w-0 flex-1 truncate ${PANEL_GUTTER} text-foreground narrow:px-0`
 
 export const HEAD_SLOT = "peer hidden min-w-0 flex-1 items-center gap-0.5 not-empty:flex"
 export const HEAD_BUTTONS = "contents peer-has-[[data-diff-search]]:hidden"
-
-export const PTABS_BOX = "flex min-w-0 flex-1 items-center gap-0.5"
-
-export const PTABS = "scrollbar-none flex min-w-0 gap-0.5 overflow-x-auto"
-
-export const ptabClass = (o: { active: boolean; compact: boolean; dragging: boolean }): string =>
-  `group/ptab relative flex min-w-12 max-w-40 items-center rounded-control touch:select-none touch:touch-callout-none data-lifted:z-1 data-lifted:bg-background data-lifted:bg-linear-to-r data-lifted:from-primary-soft data-lifted:to-primary-soft data-lifted:transition-none hover:text-foreground ${o.dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${o.active ? "is-active text-foreground" : "text-muted-foreground"} ${o.compact && !o.active ? "max-w-24 flex-none" : "flex-initial"}`
-
-export const ptabMainClass = (active: boolean): string =>
-  `flex min-w-0 cursor-pointer items-center gap-1 border-none bg-transparent py-1 pl-2 text-inherit [font:inherit] ${active ? "pr-0.5" : "pr-2"}`
-
-export const PTAB_LABEL = "truncate"
-
-export const ptabCloseClass = (active: boolean): string =>
-  `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-icon border-none p-0 font-mono text-title leading-none text-subtle-foreground hover:bg-accent hover:text-foreground touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-background opacity-0 group-data-lifted/ptab:invisible group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
-
-export const TAB_STRIP_RIGHT = "ml-auto flex min-w-0 items-center gap-0.5"
-export const PANEL_LAUNCH = "flex gap-0.5"
-
-export const SIDE_DIVIDER = `relative row-1 cursor-col-resize touch-none ${PANE_HAIRLINE.dividerBefore} after:absolute after:inset-x-[-3px] after:inset-y-0 after:content-['']`
 
 export const SIDE_VIEW = "side-view flex min-h-0 min-w-0 flex-1 flex-col [&[hidden]]:hidden"
 

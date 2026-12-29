@@ -14,7 +14,8 @@ const saved = {
 afterEach(() => Object.assign(globalThis, saved))
 
 test("text goes to the terminal when its touch composer is mounted but not shown", () => {
-  const composer = { dataset: { composer: "a/tab-1" } }
+  let behind = false
+  const composer = { dataset: { composer: "a/tab-1" }, closest: () => (behind ? {} : null) }
   let display = "none"
   Object.assign(globalThis, {
     document: { querySelectorAll: () => [composer] },
@@ -25,6 +26,8 @@ test("text goes to the terminal when its touch composer is mounted but not shown
   expect(kind()).toBe("terminal")
   display = "flex"
   expect(kind()).toBe("composer")
+  behind = true
+  expect(kind()).toBe("terminal")
   off()
 })
 

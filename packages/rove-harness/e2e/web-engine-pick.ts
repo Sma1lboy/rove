@@ -99,6 +99,7 @@ const session = async (page: Page, name: string) => {
   const named = { name: "Chat", exact: true } as const
   await page
     .getByRole("button", named)
+    .or(page.getByRole("tab", named))
     .or(page.getByRole("menuitemradio", named))
     .or(page.getByRole("menuitem", named))
     .filter({ visible: true })

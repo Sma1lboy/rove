@@ -64,6 +64,9 @@ jobs:
       - name: Mark up a page in the built-in browser
         if: runner.os == 'Linux'
         run: timeout 240 xvfb-run -a bun packages/rove-harness/e2e/desktop-markup.ts
+      - name: Keep a page's own view on its block
+        if: runner.os == 'Linux'
+        run: timeout 300 xvfb-run -a bun packages/rove-harness/e2e/desktop-blocks.ts
       - name: Package
         working-directory: packages/rove-desktop
         run: bun run ${{ matrix.dist }}

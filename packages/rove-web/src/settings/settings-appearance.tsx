@@ -12,7 +12,6 @@ import { openSettings } from "../shell/open-actions.ts"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "../shell/status-mark.ts"
 import { useStore } from "../store.ts"
 import { ThemePackageNotes } from "../theme-package/settings-errors.tsx"
-import { chatSidebar, setChatSidebar } from "../transcript/chat-mode.ts"
 import { closeDialog, settingsAt, toast } from "../ui.ts"
 import { Choice, TextRow } from "../ui/controls/settings-rows.tsx"
 import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from "./prefs-theme.ts"
@@ -133,7 +132,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   const state = usePrefs()
   const grouping = useStore(railGroup)
   const narrow = useNarrow()
-  const sidebar = useStore(chatSidebar)
   const mark = useStatusMarkStyle()
   const pick = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
   const shown = useMode()
@@ -309,13 +307,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           hint={t("settings.appearance.railFoldShowsActiveNote")}
           checked={state.prefs.railFoldShowsActive}
           onChange={(next) => pick("railFoldShowsActive", next)}
-        />
-        <Toggle
-          settingId="appearance.chatSidebar"
-          label={t("settings.appearance.chatSidebar")}
-          hint={t("settings.appearance.chatSidebarNote")}
-          checked={sidebar}
-          onChange={setChatSidebar}
         />
         <Choice<StatusMarkStyle>
           settingId="appearance.statusMark"

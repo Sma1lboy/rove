@@ -1,7 +1,7 @@
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { SessionBlocks, ShowBlocks } from "../blocks/block-session.tsx"
 import { botTab, chatsAsBot, isConversation } from "../bots/bots.ts"
-import { ConversationHead } from "../bots/conversations/conversation-head.tsx"
 import { mainChatOf, newConversation } from "../bots/conversations/conversations.ts"
 import { NewConversation } from "../bots/conversations/new-conversation.tsx"
 import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
@@ -19,7 +19,7 @@ import { type NarrowView, chatAtMenu, forgetTrail, narrowView } from "../panels/
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { followPhonePlace } from "../panels/phone-place.ts"
-import { SidePanel } from "../panels/side-panel.tsx"
+import { PhonePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { ShareButton } from "../relay/share/share-button.tsx"
@@ -29,7 +29,6 @@ import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
 import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
 import { PinButton } from "../spaces/pinned/pin-button.tsx"
-import { PinnedDock } from "../spaces/pinned/pinned-dock.tsx"
 import { SplitPane } from "../split/split-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
 import { useStore } from "../store.ts"
@@ -41,10 +40,8 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { packageView } from "../theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
-import { chatSidebar, useChatMode } from "../transcript/chat-mode.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { useWaking } from "../transcript/outbox-store.ts"
-import { useChatReadable } from "../transcript/screen-chat.ts"
 import {
   type NewSessionStart,
   actionDrafts,
@@ -117,6 +114,7 @@ export function Workspace(props: WorkspaceProps) {
   return (
     <>
       <CurrentWorkspace {...props} composerKept={kept !== null} />
+      {!props.narrow && <SessionBlocks model={props.model} />}
       {kept && (
         <Activity mode={pageOn ? "hidden" : "visible"}>
           <ComposerPane {...props} seed={kept} />
@@ -163,12 +161,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const drawsView = usePackageDraws("package.view")
   const ownHead = usePackageDraws("phone.sessionHeader")
   const panelOn = view !== "terminal" && narrow && !!task
-  const chatPicked = useChatMode(task?.id)
-  const chatSide = useStore(chatSidebar)
-  const chatReadable = useChatReadable(model, task?.id)
   const bot = chatsAsBot(task)
   const phoneBot = narrow && bot
-  const chatOn = !!task && (bot ? !panelOn : chatPicked && chatReadable && !chatSide && !narrow)
+  const chatOn = phoneBot && !panelOn
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
@@ -280,6 +275,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </main>
     )
   }
+  if (task && !narrow) return <ShowBlocks taskId={task.id} />
   const noTabs = (task: TaskRow) => <EmptySession model={model} task={task} />
   const session = task
     ? {
@@ -347,18 +343,14 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         </div>
       )}
       <div className={chatOn || !narrow ? HEAD_ROW : "contents"}>
-        {task && !narrow && chatOn && mainChat && (
-          <ConversationHead model={model} task={mainChat} title={conversationTitle ?? ""} />
-        )}
         {task && !phoneBot && (
           <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
-            <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
+            <TabStrip model={model} task={task} tabs={tabs} />
           </div>
         )}
         {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
         {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
       </div>
-      {task && !narrow && <PinnedDock model={model} session={task.id} />}
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
           {task && !isConversation(task) && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
@@ -388,7 +380,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
           )}
           {task && panelOn && (
             <div className="flex min-w-0 flex-1 flex-col">
-              <SidePanel model={model} task={task} narrow />
+              <PhonePanel model={model} task={task} />
               {view === "chat" && selectedTab?.kind === "engine" && (
                 <>
                   <TermComposer

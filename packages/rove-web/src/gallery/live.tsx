@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import type { TabRow } from "rove-bridge/protocol"
+import { BlockWorkspace } from "../blocks/block-view.tsx"
 import { BotPanel } from "../bots/bot-panel.tsx"
 import { BotsView } from "../bots/bots-view.tsx"
 import { BridgeClient, bridgeUrl } from "../bridge.ts"
@@ -53,6 +54,7 @@ import { ContextView } from "../transcript/context/context-view.tsx"
 import { actionDrafts } from "../ui.ts"
 import { Select } from "../ui/controls/select.tsx"
 import { SETTINGS_BODY } from "../ui/pages/settings.ts"
+import { BLOCKS_FRAME } from "../ui/shell/blocks.ts"
 import { UsageView } from "../usage/usage-page.tsx"
 import { UsageChips } from "../usage/usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
@@ -185,8 +187,25 @@ function Tabs() {
   const state = prefsStore.get()
   return (
     <Scene enter={() => put(prefsStore, { ...state, prefs: { ...state.prefs, tabStrip: "always" } })}>
-      <On id="T-WAIT" show={(task) => <TabStrip model={model} task={task} tabs={tabs} narrow={false} />} />
+      <On id="T-WAIT" show={(task) => <TabStrip model={model} task={task} tabs={tabs} />} />
     </Scene>
+  )
+}
+
+function Blocks() {
+  const [tabs, setTabs] = useState<TabRow[] | null>(null)
+  useEffect(() => {
+    void client.request<{ tabs: TabRow[] }>("task.tabs", { taskId: "T-WORK" }).then((reply) => setTabs(reply.tabs))
+  }, [])
+  return (
+    <On
+      id="T-WORK"
+      show={(task) => (
+        <div className={`relative flex h-96 min-w-0 flex-col ${BLOCKS_FRAME}`}>
+          <BlockWorkspace model={model} task={task} tabs={tabs ?? []} tabsKnown={tabs !== null} active />
+        </div>
+      )}
+    />
   )
 }
 
@@ -222,6 +241,7 @@ const withPorts = Object.create(model, {
 
 const STRIPS: Record<string, () => ReactNode> = {
   Tabs: () => <Tabs />,
+  "Session blocks": () => <Blocks />,
   "Stack strip": () => <Stacked />,
   "Ports strip": () => <On id="T-WORK" show={(task) => <PortsStrip model={withPorts} task={task} />} />,
   "Update chip": () => (

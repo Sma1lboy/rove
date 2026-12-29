@@ -6,14 +6,9 @@ import {
   autoScope,
   closeColumn,
   columnOf,
-  columnWeights,
   editBrowser,
-  launch,
-  moveDivider,
   newPanel,
-  resetWidths,
   restoreDiff,
-  setWidths,
   showBrowser,
   showDiff,
   showFile,
@@ -124,86 +119,6 @@ describe("the Browser column", () => {
   test("an edit with no Browser column does nothing", () => {
     const panel = newPanel()
     expect(editBrowser(panel, () => null)).toBe(panel)
-  })
-})
-
-describe("the launcher buttons", () => {
-  test("each toggles its own column; the others stay", () => {
-    let state = launch(newPanel(), true, "browser")
-    expect(kinds(state.panel)).toEqual(["files", "browser"])
-    state = launch(state.panel, true, "diff")
-    expect(kinds(state.panel)).toEqual(["files", "diff", "browser"])
-    state = launch(state.panel, true, "browser")
-    expect(kinds(state.panel)).toEqual(["files", "diff"])
-    expect(state.open).toBe(true)
-  })
-
-  test("closing the last column closes the panel", () => {
-    expect(launch(newPanel(), true, "files")).toEqual({ panel: { columns: [], weights: {} }, open: false })
-  })
-
-  test("with the panel shut a button opens its own column alone, not the ones the task remembered", () => {
-    expect(kinds(launch(newPanel(), false, "browser").panel)).toEqual(["browser"])
-    const remembered = showKind(showKind(newPanel(), "diff"), "browser")
-    const diff = launch(remembered, false, "diff")
-    expect(kinds(diff.panel)).toEqual(["diff"])
-    expect(diff.open).toBe(true)
-    expect(diff.panel.columns[0]).toBe(remembered.columns[1])
-  })
-})
-
-describe("sharing the width", () => {
-  const three = () => showKind(showKind(newPanel(), "diff"), "quota")
-
-  test("until a divider is dragged, a diff or browser column gets twice a list's share", () => {
-    expect(columnWeights(three())).toEqual([250, 250, 500])
-  })
-
-  test("the bot column is as wide as a diff, so its approval card never wraps a word per line", () => {
-    expect(columnWeights(showKind(showKind(newPanel(), "bot"), "browser"))).toEqual([400, 200, 400])
-  })
-
-  test("a column opened later takes the mean of the others, not a sliver", () => {
-    let panel = setWidths(showKind(newPanel(), "diff"), [300, 100])
-    panel = showKind(panel, "quota")
-    const [quota, files, diff] = columnWeights(panel) as [number, number, number]
-    expect(files / diff).toBeCloseTo(3)
-    expect(quota).toBeCloseTo((files + diff) / 2, 0)
-  })
-
-  test("shares are keyed by kind, so closing a middle column leaves the others as they were", () => {
-    let panel = setWidths(three(), [100, 300, 100])
-    panel = closeColumn(panel, "files")
-    expect(kinds(panel)).toEqual(["quota", "diff"])
-    const [quota, diff] = columnWeights(panel) as [number, number]
-    expect(quota).toBeCloseTo(diff)
-  })
-
-  test("double-clicking a divider goes back to the default shares", () => {
-    const panel = setWidths(three(), [100, 300, 100])
-    expect(columnWeights(resetWidths(panel))).toEqual(columnWeights(three()))
-    expect(resetWidths(newPanel())).toEqual(newPanel())
-  })
-
-  test("a divider moves only its two neighbours and leaves each at least the minimum", () => {
-    expect(moveDivider([300, 300, 300], 0, 50, 220)).toEqual([350, 250, 300])
-    expect(moveDivider([300, 300, 300], 0, -500, 220)).toEqual([220, 380, 300])
-    expect(moveDivider([300, 300, 300], 1, 500, 220)).toEqual([300, 380, 220])
-  })
-
-  test("in a panel too narrow for the minimum a divider can still halve what its neighbours have", () => {
-    expect(moveDivider([100, 100], 0, 80, 220)).toEqual([100, 100])
-  })
-
-  test("a divider still moves while a column that is open is not drawn", () => {
-    const panel = setWidths(three(), [300, 100], ["files", "diff"])
-    const [files, diff] = columnWeights({ ...panel, columns: panel.columns.filter((c) => c.kind !== "quota") })
-    expect((files as number) / (diff as number)).toBeCloseTo(3)
-  })
-
-  test("widths for other columns than the open ones are ignored", () => {
-    const panel = three()
-    expect(setWidths(panel, [1, 2])).toBe(panel)
   })
 })
 

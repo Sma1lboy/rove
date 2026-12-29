@@ -30,16 +30,15 @@ const {
   closePanelColumn,
   focusDesktopBrowserTab,
   keptPanel,
-  launchPanel,
   openActiveBrowser,
   openBrowser,
   openFile,
   panelShown,
   parkedBrowserOf,
   setActiveBrowserContext,
+  showPanel,
 } = await import("../src/panels/panel-state.ts")
 const { isBrowserDismissed } = await import("../src/panels/panel-marks.ts")
-const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { columnOf } = await import("../src/panels/panel-model.ts")
 const { browserUrl } = await import("../src/browser/browser-tabs.ts")
 
@@ -48,13 +47,8 @@ test("a task's panel is its own: another task opening or closing one changes not
   expect(panelShown("A")).toBe(true)
   expect(panelShown("B")).toBe(false)
 
-  launchPanel("B", "files")
+  showPanel("B", "files")
   expect(panelShown("B")).toBe(true)
-  launchPanel("B", "files")
-  expect(panelShown("B")).toBe(false)
-  expect(panelShown("A")).toBe(true)
-
-  launchPanel("B", "files")
   closePanelColumn("B", "files")
   expect(panelShown("B")).toBe(false)
   expect(panelShown("A")).toBe(true)
@@ -159,21 +153,6 @@ test("a view picked before the session's tab is known stays when the tab arrives
   expect(narrowView.get()).toBe("browser")
 })
 
-test("toggling Browser off via launcher preserves open tabs and restores them on reopen", () => {
-  openBrowser("E", "http://127.0.0.1:5173/dashboard")
-  expect(panelShown("E")).toBe(true)
-
-  launchPanel("E", "browser")
-  expect(panelShown("E")).toBe(false)
-  expect(isBrowserDismissed("E")).toBe(true)
-  expect(parkedBrowserOf("E")?.tabs.map(browserUrl)).toEqual(["http://127.0.0.1:5173/dashboard"])
-
-  launchPanel("E", "browser")
-  expect(panelShown("E")).toBe(true)
-  expect(isBrowserDismissed("E")).toBe(false)
-  expect(parkedBrowserOf("E")).toBeNull()
-})
-
 test("manual collapse suppresses agent panel-show reopen and updates parked tab silently", () => {
   openBrowser("F", "http://127.0.0.1:5173/page1")
   closePanelColumn("F", "browser")
@@ -184,13 +163,13 @@ test("manual collapse suppresses agent panel-show reopen and updates parked tab 
   expect(panelShown("F")).toBe(false)
   expect(parkedBrowserOf("F")?.tabs.map(browserUrl)).toEqual(["http://127.0.0.1:5173/page4"])
 
-  launchPanel("F", "browser")
+  showPanel("F", "browser")
   expect(panelShown("F")).toBe(true)
   expect(isBrowserDismissed("F")).toBe(false)
+  expect(columnOf(keptPanel("F"), "browser")).toMatchObject({ kind: "browser" })
 })
 
 test("focusDesktopBrowserTab ignores wrong-session auto-open and respects dismissal unless forced", () => {
-  panelOpen.set(false)
   focusDesktopBrowserTab({
     taskId: "BG",
     desktopTabId: "b-9",
@@ -198,12 +177,11 @@ test("focusDesktopBrowserTab ignores wrong-session auto-open and respects dismis
     hereTaskId: "FG",
     forceOpen: false,
   })
-  expect(panelOpen.get()).toBe(false)
+  expect(panelShown("BG")).toBe(false)
   expect(parkedBrowserOf("BG")?.tabs.map(browserUrl)).toEqual(["http://127.0.0.1:3000/bg"])
 
   openBrowser("FG", "http://127.0.0.1:3000/fg")
-  launchPanel("FG", "browser")
-  panelOpen.set(false)
+  closePanelColumn("FG", "browser")
   focusDesktopBrowserTab({
     taskId: "FG",
     desktopTabId: "b-10",
@@ -211,7 +189,7 @@ test("focusDesktopBrowserTab ignores wrong-session auto-open and respects dismis
     hereTaskId: "FG",
     forceOpen: false,
   })
-  expect(panelOpen.get()).toBe(false)
+  expect(panelShown("FG")).toBe(false)
   expect(parkedBrowserOf("FG")?.tabs.map(browserUrl)).toEqual(["http://127.0.0.1:3000/fg2"])
 
   focusDesktopBrowserTab({
@@ -221,7 +199,7 @@ test("focusDesktopBrowserTab ignores wrong-session auto-open and respects dismis
     hereTaskId: "FG",
     forceOpen: true,
   })
-  expect(panelOpen.get()).toBe(true)
+  expect(panelShown("FG")).toBe(true)
 })
 
 test("a window a page opened gets a tab of its own, and closing it goes back to that page", () => {

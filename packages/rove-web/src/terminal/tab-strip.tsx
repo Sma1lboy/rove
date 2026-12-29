@@ -4,7 +4,6 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import type { AppModel } from "../model.ts"
-import { PanelLauncher } from "../panels/panel-launcher.tsx"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { PANEL_KINDS, type PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
@@ -12,12 +11,10 @@ import { VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { stateOf } from "../rail/rail-states.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { sessionTabMenu } from "../rail/row-actions.tsx"
-import { ShareButton } from "../relay/share/share-button.tsx"
 import { showsView } from "../review/code-home.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
-import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { useStore } from "../store.ts"
 import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
@@ -25,14 +22,9 @@ import { packageView, showPackageView } from "../theme-package/package-view.ts"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { openMenu } from "../ui.ts"
-import { TAB_STRIP, TAB_STRIP_RIGHT } from "../ui/shell/panel.ts"
+import { TAB_STRIP } from "../ui/shell/panel.ts"
 
-export function TabStrip({
-  model,
-  task,
-  tabs,
-  narrow,
-}: { model: AppModel; task: TaskRow; tabs: readonly TabRow[]; narrow: boolean }) {
+export function TabStrip({ model, task, tabs }: { model: AppModel; task: TaskRow; tabs: readonly TabRow[] }) {
   const selection = useStore(model.selection)
   const { prefs } = usePrefs()
   const ownView = useStore(packageView)
@@ -49,25 +41,18 @@ export function TabStrip({
           aria-selected={tab.id === selection.tabId}
           className={`group/tab flex items-center gap-1 whitespace-nowrap rounded-control px-3 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
           onClick={() => openTab(model, task.id, tab.id)}
-          onContextMenu={(e) => openMenu(e, sessionTabMenu(model, task, tab, narrow))}
+          onContextMenu={(e) => openMenu(e, sessionTabMenu(model, task, tab, true))}
         >
           <span className="text-subtle group-aria-selected/tab:text-primary">{i + 1}</span>
           {tabLabel(tab)}
         </button>
       ))}
-      {!narrow && (
-        <div className={TAB_STRIP_RIGHT}>
-          <PanelLauncher model={model} taskId={task.id} />
-          <PinButton model={model} task={task} />
-          <ShareButton model={model} task={task} />
-        </div>
-      )}
     </div>
   )
   return (
     <ThemeSlot
       slot="session.header"
-      data={sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView)}
+      data={sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, true, ownView)}
       fallback={defaultStrip}
     />
   )

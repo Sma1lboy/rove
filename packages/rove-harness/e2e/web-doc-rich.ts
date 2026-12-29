@@ -382,6 +382,7 @@ const level = (phone: boolean) => async (context: BrowserContext, A: string) => 
       }),
     )
   await text(page).getByText("Second words.").waitFor()
+  await text(page).evaluate((el) => Promise.all((el.closest("[data-block-body]") ?? el).getAnimations().map((one) => one.finished.catch(() => null))))
   const read = await places(text(page))
   const ticks = await text(page).locator("li [role=img] svg").evaluateAll((all) =>
     all.map((svg) => {

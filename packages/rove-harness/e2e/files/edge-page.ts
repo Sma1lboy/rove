@@ -35,6 +35,9 @@ export async function openSession(page: Page, task: string, inside: Locator): Pr
   })
   const began = performance.now()
   if (!(await inside.isVisible()) && (await row.isVisible())) await row.click()
+  const tab = page.locator("[data-block-tab^='page:']").first()
+  await until(async () => (await inside.isVisible()) || (await tab.isVisible()), 5_000)
+  if (!(await inside.isVisible()) && (await tab.isVisible())) await tab.click()
   return began
 }
 

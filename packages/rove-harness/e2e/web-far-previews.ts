@@ -84,7 +84,7 @@ async function openChat(phone: boolean): Promise<Page> {
   }, chatId)
   await page.goto(address())
   await pick(page, chatId, phone)
-  if (!(await seen(page, '[data-tp-part="transcript"]', 5000))) await shown(page, "button:has(svg.tabler-icon-message-circle)").click()
+  if (!(await seen(page, '[data-tp-part="transcript"]', 5000))) await shown(page, "button:has(svg.tabler-icon-message-circle), [data-block-tab^='chat:']:has(svg.tabler-icon-message-circle)").click()
   return page
 }
 
