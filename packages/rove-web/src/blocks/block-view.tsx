@@ -294,6 +294,8 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
     setDrag(null)
     blockBusy.set(null)
   }
+  const lifting = drag !== null
+  useEffect(() => (lifting ? () => blockBusy.set(null) : undefined), [lifting])
 
   const before = useRef(new Map<string, Box>())
   useLayoutEffect(() => {

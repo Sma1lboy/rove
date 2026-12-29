@@ -62,6 +62,6 @@ export const blockDividerClass = (row: boolean): string =>
 export const BLOCK_DROP =
   "pointer-events-none absolute z-5 rounded-overlay border-hairline border-primary/60 bg-sidebar/75 transition-[left,top,width,height] after:absolute after:inset-0 after:rounded-[inherit] after:bg-primary-soft after:content-[''] duration-120 ease-out motion-reduce:transition-none motion-safe:animate-fade-in"
 
-export const BLOCK_DROP_TAB = "absolute top-[3px] left-1 h-7 w-24 rounded-control bg-primary/20"
+export const BLOCK_DROP_TAB = "absolute top-[3px] left-1 h-7 w-44 max-w-[calc(100%-8px)] rounded-control bg-primary/20"
 
 export const BLOCK_DROP_MARK = "pointer-events-none absolute z-6 w-0.5 rounded-full bg-primary"

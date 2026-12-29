@@ -7,7 +7,7 @@ import { type Browser, type Page, chromium } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale, within } from "./away/cleanup.ts"
 import { browserColumn } from "./browser-place/site.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
-import { expect } from "./steps.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -96,28 +96,38 @@ try {
       const at = [...document.querySelectorAll("[data-native-browser]")].find((one) => one.getClientRects().length)?.getBoundingClientRect()
       return at ? { x: Math.round(at.left), y: Math.round(at.top), width: Math.round(at.width), height: Math.round(at.height) } : null
     })
-  const onStage = (what: string) =>
-    found(what, async () => {
+  const settled = async <T>(look: () => Promise<{ ok: boolean; seen: T }>): Promise<{ ok: boolean; seen: T }> => {
+    let got = await look()
+    for (const end = Date.now() + 8000; !got.ok && Date.now() < end; got = await look()) await Bun.sleep(100)
+    return got
+  }
+  const onStage = () =>
+    settled(async () => {
       const [all, at] = [await views(), await stage()]
-      return all.length === 1 && all[0] && at && same(all[0], at) ? at : null
+      return { ok: all.length === 1 && !!all[0] && !!at && same(all[0], at), seen: { all, at } }
     })
-  const away = (what: string) => found(what, async () => (await views()).length === 0)
-  const clear = (what: string, sel: string) =>
-    found(what, async () => {
-      const box = await rove.locator(sel).filter({ visible: true }).first().boundingBox()
-      return !!box && (await views()).every((view) => !over(view, box))
+  const away = () => settled(async () => ({ ok: (await views()).length === 0, seen: await views() }))
+  const clear = (sel: string) =>
+    settled(async () => {
+      const [all, box] = [await views(), await rove.locator(sel).filter({ visible: true }).first().boundingBox()]
+      return { ok: !!box && all.every((view) => !over(view, box)), seen: { all, box } }
     })
-  const kept = () => page.evaluate(() => [Reflect.get(window, "__kept"), Math.round(scrollY)])
+  const kept = () => page.evaluate(() => [Reflect.get(window, "__kept"), Math.round(scrollY)].join())
+  const check = (what: string, ok: boolean, seen?: unknown) => {
+    step()
+    console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : ` ${JSON.stringify(seen)}`}`)
+    if (!ok) failed ??= new Error("a check failed")
+  }
   const head = rove.locator("[data-block-head]").filter({ has: rove.locator("[data-block-tab='page:t1']") })
   const heads = () => rove.locator("[data-block-head]").filter({ visible: true }).count()
+  const wide = (at: Box | null | undefined) => at?.width ?? 0
 
-  const first = await onStage("the native page on its block")
-  expect(first.width, "the native page sits on its block").toBeGreaterThan(200)
+  const first = await onStage()
+  check("the native page sits on its block", first.ok && wide(first.seen.at) > 200, first.seen)
   await page.evaluate(() => {
     Reflect.set(window, "__kept", 1)
-    scrollTo(0, 300)
+    scrollTo({ top: 300, behavior: "instant" })
   })
-  expect(await kept(), "the page is scrolled and marked").toEqual([1, 300])
 
   const bar = await rove.evaluate(() => {
     const at = [...document.querySelectorAll("[data-block-divider]")].map((one) => one.getBoundingClientRect()).find((one) => one.height > one.width)
@@ -127,36 +137,46 @@ try {
   await rove.mouse.move(bar.x, bar.y)
   await rove.mouse.down()
   await rove.mouse.move(bar.x - 120, bar.y, { steps: 12 })
-  const held = await onStage("the native page on its block while the divider is held")
-  expect(held.width, "the native page follows its block while a divider is dragged").toBeGreaterThan(first.width + 60)
+  const held = await onStage()
+  check("it follows its block while a divider is dragged", held.ok && wide(held.seen.at) > wide(first.seen.at) + 60, { first: first.seen.at, held: held.seen })
   await rove.mouse.up()
-  expect(same(await onStage("the native page on its block after the divider is let go"), held), "and stays there when it is let go").toBe(true)
+  const back = async (what: string) => {
+    const now = await onStage()
+    check(what, now.ok && !!now.seen.at && !!held.seen.at && same(now.seen.at, held.seen.at), { held: held.seen.at, now: now.seen })
+  }
+  await back("and stays there when the divider is let go")
 
   for (const [sel, what] of [["[data-block-add]", "+"], ["[data-block-more]", "⋯"]] as const) {
     await head.locator(sel).click()
-    expect(await clear(`the native page out of the way of the ${what} menu`, "[role='menu']"), `the native page does not cover the ${what} menu`).toBe(true)
+    const free = await clear("[role='menu']")
+    check(`it does not cover the ${what} menu`, free.ok, free.seen)
     await rove.keyboard.press("Escape")
     await rove.locator("[role='menu']").waitFor({ state: "detached" })
-    expect(same(await onStage(`the native page back after the ${what} menu`), held), `and is back when the ${what} menu closes`).toBe(true)
+    await back(`and is back when the ${what} menu closes`)
   }
 
   await head.locator("[data-block-add]").click()
   await rove.getByRole("menuitem", { name: "New web page", exact: true }).click()
   await rove.locator("[data-block-tab='page:t2']").waitFor()
-  expect(await away("the native page hidden behind another tab"), "the native page disappears when another tab covers it").toBe(true)
+  const covered = await away()
+  check("it disappears when another tab covers it", covered.ok, covered.seen)
   await rove.locator("[data-block-tab='page:t1']").click()
-  expect(same(await onStage("the native page back with its tab"), held), "and comes back with its tab").toBe(true)
-  expect(await kept(), "as the same page, not loaded again").toEqual([1, 300])
+  await back("and comes back with its tab")
+  check("as the same page, not loaded again", (await kept()) === "1,300", await kept())
 
   child.stdin?.write("size 760 900\n")
-  await found("one block in a narrow window", async () => (await heads()) === 1)
+  const one = await settled(async () => ({ ok: (await heads()) === 1, seen: await heads() }))
+  check("a narrow window draws one block", one.ok, one.seen)
   await rove.locator("[data-block-tab^='chat:']").first().click()
-  expect(await away("the native page hidden behind the conversation"), "the native page disappears when a narrow window shows the conversation").toBe(true)
+  const behind = await away()
+  check("it disappears when that block shows the conversation", behind.ok, behind.seen)
   await rove.locator("[data-block-tab='page:t1']").click()
-  expect((await onStage("the native page on the one block")).width, "and sits on the one block when its tab is pressed").toBeGreaterThan(200)
+  const folded = await onStage()
+  check("and sits on the one block when its tab is pressed", folded.ok && wide(folded.seen.at) > 200, folded.seen)
   child.stdin?.write("size 1500 900\n")
-  await found("two blocks in a wide window", async () => (await heads()) === 2)
-  expect(same(await onStage("the native page back on its block in a wide window"), held), "and is back on its block when the window is wide again").toBe(true)
+  const two = await settled(async () => ({ ok: (await heads()) === 2, seen: await heads() }))
+  check("a wide window draws two blocks again", two.ok, two.seen)
+  await back("and it is back on its block")
 
   const from = await rove.locator("[data-block-tab='page:t2']").boundingBox()
   const body = await rove.locator("[data-block-body='page:t1']").boundingBox()
@@ -166,13 +186,15 @@ try {
   for (let i = 1; i <= 6; i++) await rove.mouse.move(from.x + from.width / 2 + i * 2, from.y + from.height / 2 + i)
   await rove.mouse.move(body.x + body.width / 2, body.y + body.height - 60, { steps: 12 })
   await rove.locator("[data-block-drop]").waitFor()
-  expect(await away("the native page hidden while a tab is dragged"), "the native page does not cover where a dragged tab will land").toBe(true)
+  const lifted = await away()
+  check("it does not cover where a dragged tab will land", lifted.ok, lifted.seen)
   await rove.mouse.up()
-  await found("three blocks after the drop", async () => (await heads()) === 3)
-  const half = await onStage("the native page on its block after the drop")
-  expect(half.height, "and is back on its block, now half as tall, after the drop").toBeLessThan(held.height - 100)
-  expect(await kept(), "still the same page").toEqual([1, 300])
-  console.log("desktop blocks: all steps passed")
+  const three = await settled(async () => ({ ok: (await heads()) === 3, seen: await heads() }))
+  check("the drop makes a third block", three.ok, three.seen)
+  const half = await onStage()
+  check("and it is back on its block, now shorter", half.ok && (half.seen.at?.height ?? 0) < (held.seen.at?.height ?? 0) - 100, { held: held.seen.at, half: half.seen })
+  check("still the same page", (await kept()) === "1,300", await kept())
+  if (!failed) console.log("desktop blocks: all steps passed")
 } catch (err) {
   failed = err
   console.error(err)

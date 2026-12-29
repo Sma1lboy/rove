@@ -220,6 +220,7 @@ export function BlockLauncher(props: {
             label: one.label,
             section: "launch",
             ...(one.unread ? { note: t("panel.blockNews") } : {}),
+            ...(one.on ? { checked: true } : {}),
             run: one.run,
           })),
           ...more,
