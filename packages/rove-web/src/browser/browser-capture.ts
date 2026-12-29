@@ -62,7 +62,28 @@ export function otherPicture(a: Uint8ClampedArray, b: Uint8ClampedArray): boolea
   return off / a.length > OTHER_PICTURE
 }
 
+export interface Cut {
+  readonly top: number
+  readonly bottom: number
+  readonly from: number
+  readonly to: number
+}
+
+export const cutOf = (box: Box, cut: Cut): Box => ({
+  left: box.left + box.width * cut.from,
+  top: box.top + box.height * cut.top,
+  width: box.width * (cut.to - cut.from),
+  height: box.height * (cut.bottom - cut.top),
+})
+
+export async function pngOf(canvas: HTMLCanvasElement, name: string): Promise<File> {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"))
+  if (!blob) throw new Error("empty capture")
+  return new File([blob], name, { type: "image/png" })
+}
+
 export interface Capture {
+  readonly grab: (box: Box, cut?: Cut) => HTMLCanvasElement
   readonly shot: (box: Box, name: string) => Promise<File>
   readonly settled: (box: Box) => Promise<boolean>
   readonly stop: () => void
@@ -112,41 +133,36 @@ export async function openCapture(): Promise<Capture> {
     }
     return false
   }
+  const grab = (box: Box, cut?: Cut) => {
+    const crop = cropOf(cut ? cutOf(box, cut) : box)
+    const canvas = document.createElement("canvas")
+    canvas.width = crop.width
+    canvas.height = crop.height
+    canvas
+      .getContext("2d", { willReadFrequently: true })
+      ?.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
+    last = thumb(cropOf(box))
+    return canvas
+  }
   return {
     stop,
     settled: async (box) => {
+      const first = !last
       if (!(await moved(box))) return false
-      await new Promise<void>((done) => {
-        let over = false
-        const end = () => {
-          over = true
-          clearTimeout(most)
-          clearTimeout(quiet)
-          done()
-        }
-        const most = setTimeout(end, MOVING_PICTURE_MS)
-        let quiet = setTimeout(end, NEW_PICTURE_MS)
-        const next = () => {
-          if (over) return
-          clearTimeout(quiet)
-          quiet = setTimeout(end, SAME_PICTURE_MS)
-          video.requestVideoFrameCallback?.(next)
-        }
-        video.requestVideoFrameCallback?.(next)
-      })
+      let held = thumb(cropOf(box))
+      let since = performance.now()
+      for (const end = since + MOVING_PICTURE_MS; performance.now() < end; ) {
+        if (performance.now() - since >= (first ? NEW_PICTURE_MS : SAME_PICTURE_MS)) break
+        await new Promise((next) => setTimeout(next, LOOK_MS))
+        const now = thumb(cropOf(box))
+        if (!held || !now || !otherPicture(held, now)) continue
+        held = now
+        since = performance.now()
+      }
       return true
     },
-    shot: async (box, name) => {
-      const crop = cropOf(box)
-      const canvas = document.createElement("canvas")
-      canvas.width = crop.width
-      canvas.height = crop.height
-      canvas.getContext("2d")?.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
-      last = thumb(crop)
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"))
-      if (!blob) throw new Error("empty capture")
-      return new File([blob], name, { type: "image/png" })
-    },
+    grab,
+    shot: (box, name) => pngOf(grab(box), name),
   }
 }
 

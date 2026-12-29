@@ -747,6 +747,18 @@ button:focus-visible {
   }
 }
 
+/* While pictures of a page are taken (browser-annotate.tsx) no rounded corner may cut into it: the page and every
+   box around it are square until the last picture. The pointer rests where the bar was, so the page must not
+   light up what is under it. */
+:has([data-shooting]),
+[data-shooting],
+[data-shooting] > iframe {
+  border-radius: 0 !important;
+}
+[data-shooting] > iframe {
+  pointer-events: none;
+}
+
 /* Page layout states set on `.app` (app.tsx). `wide` comes first so the folded and peek states override it. */
 @custom-variant wide (:where(.app:not(.is-narrow)) &);
 @custom-variant narrow-content (:where(.app.narrow-content) &);

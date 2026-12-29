@@ -201,5 +201,6 @@ export function injectHtmlShim(html: string, shim: string): string {
     const at = htmlOpen.index + htmlOpen[0].length
     return `${html.slice(0, at)}${shim}${html.slice(at)}`
   }
-  return `${shim}${html}`
+  const at = /^(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html)?.[0].length ?? 0
+  return `${html.slice(0, at)}${shim}${html.slice(at)}`
 }

@@ -25,6 +25,11 @@ ${section(1)}<div id="log">${Array.from({ length: 60 }, (_, i) => `<p id="l${i}"
 ${Array.from({ length: 11 }, (_, i) => section(i + 2)).join("")}</main>
 <script>window.keys=[];window.clicks=0;addEventListener("keydown",(e)=>keys.push(e.key));document.addEventListener("click",()=>clicks++)</script>`
 
+const MOVING = LESSON.replace(
+  '<section id="s6">',
+  '<style>@keyframes run{to{background-position:-200% 0}}#run{height:12px;margin:12px 0;background:linear-gradient(90deg,#7a3fb0 30%,#dde3ea 30%);background-size:200% 100%;animation:run 1s linear infinite}</style><div id="run"></div><section id="s6">',
+)
+
 const APP = `${HEAD}<style>html,body{height:100%;overflow:hidden}#pane{height:calc(100% - 56px);overflow:auto}#pane::-webkit-scrollbar{width:15px;background:#eee}#pane::-webkit-scrollbar-thumb{background:#888}</style>
 <header id="top">A page that scrolls inside itself</header><div id="pane"><main>${Array.from({ length: 9 }, (_, i) => section(i + 1)).join("")}</main></div>`
 
@@ -35,7 +40,7 @@ export const lesson = Bun.serve({
   hostname: "127.0.0.1",
   fetch(req) {
     const { pathname } = new URL(req.url)
-    const body = { "/app": APP, "/dialog": DIALOG }[pathname] ?? LESSON
+    const body = { "/app": APP, "/dialog": DIALOG, "/moving": MOVING }[pathname] ?? LESSON
     return new Response(body, {
       headers: { "Content-Type": "text/html", "Content-Security-Policy": "style-src 'unsafe-inline'; script-src 'unsafe-inline'" },
     })

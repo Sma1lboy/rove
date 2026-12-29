@@ -26,7 +26,23 @@ export function markSaidOf(raw: unknown): MarkSaid | null {
     return { marks: said.marks.slice(0, MOST_MARKS) as Mark[], on: String(said.on ?? "").slice(0, MOST_ADDRESS) }
   if (!said.shot || typeof said.shot !== "object") return null
   const count = (n: unknown) => (Number.isInteger(n) ? Math.min(MOST_MARKS, Math.max(0, Number(n))) : 0)
-  return { shot: { seen: said.shot.seen === true, left: count(said.shot.left), missed: count(said.shot.missed) } }
+  const part = (n: unknown, or: number) => (typeof n === "number" && n >= 0 && n <= 1 ? n : or)
+  const { seen, left, missed, top, bottom, from, to, lap, head, foot, same } = said.shot
+  const rows = part(bottom, 1) > part(top, 0) ? { top: part(top, 0), bottom: part(bottom, 1) } : { top: 0, bottom: 1 }
+  const cols = part(to, 1) > part(from, 0) ? { from: part(from, 0), to: part(to, 1) } : { from: 0, to: 1 }
+  return {
+    shot: {
+      seen: seen === true,
+      left: count(left),
+      missed: count(missed),
+      ...rows,
+      ...cols,
+      lap: part(lap, 0),
+      head: head === true,
+      foot: foot === true,
+      same: same === true,
+    },
+  }
 }
 
 export const MARK_SOURCE = `(() => {

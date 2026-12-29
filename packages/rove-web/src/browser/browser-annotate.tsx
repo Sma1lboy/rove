@@ -13,15 +13,20 @@ import {
   ANNOTATE_NOTE,
   ANNOTATE_PLACE,
 } from "../ui/shell/panel.ts"
-import { openCapture } from "./browser-capture.ts"
+import { type Cut, openCapture, pngOf } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { browserHost } from "./browser-tabs.ts"
 import { captureNative } from "./desktop-browser.ts"
+import { canvasOf, filmOf, trimmed } from "./markup/mark-film.ts"
 import { type HearMarks, type MarkLine, nativeMarks } from "./markup/mark-line.ts"
 import type { MarkLook, Mark as MarkOnPage, MarkShot, MarkTool } from "./markup/mark-page.ts"
 import { linkOf } from "./preview/frame-link.ts"
 
 const SHOT_MS = 5000
+const AROUND = 96
+const EDGE = 32
+type Part = Cut & { readonly head: boolean; readonly foot: boolean }
+const WHOLE: Part = { top: 0, bottom: 1, from: 0, to: 1, head: false, foot: false }
 
 type Mark =
   | { readonly kind: "pen"; readonly d: string }
@@ -133,7 +138,7 @@ export function BrowserAnnotate({
     return () => el.removeEventListener("wheel", onWheel)
   }, [live])
 
-  const shoot = (which: "now" | "next") =>
+  const shoot = (which: "now" | "next" | "apart") =>
     new Promise<MarkShot | null>((resolve) => {
       const done = (shot: MarkShot | null) => {
         clearTimeout(late)
@@ -178,32 +183,73 @@ export function BrowserAnnotate({
     setTyping(null)
   }
 
+  const drawn = (box: DOMRect): Part => {
+    const shapes = [...(layer.current?.children ?? [])].filter((one) => one.tagName !== "title")
+    const rows = shapes.map((one) => one.getBoundingClientRect())
+    if (rows.length === 0 || box.height <= 0) return WHOLE
+    const top = Math.min(...rows.map((r) => r.top)) - AROUND - box.top
+    const bottom = Math.max(...rows.map((r) => r.bottom)) + AROUND - box.top
+    const [head, foot] = [top >= 0, bottom <= box.height]
+    return { ...WHOLE, top: Math.max(0, top / box.height), bottom: Math.min(1, bottom / box.height), head, foot }
+  }
+
   const pictures = async (el: HTMLElement): Promise<File[]> => {
     const capture = nativeId ? null : await openCapture()
-    const files: File[] = []
-    let late = 0
-    const take = async () => {
-      const name = `browser-${browserHost(url)}${files.length > 0 ? `-${files.length + 1}` : ""}.png`
-      const box = el.getBoundingClientRect()
-      if (capture && !(await capture.settled(box))) {
-        late++
-        return
+    el.dataset.shooting = ""
+    let sized = el.getBoundingClientRect()
+    const ask = (which: "now" | "next" | "apart") => {
+      sized = el.getBoundingClientRect()
+      return shoot(which)
+    }
+    const round = async (strict: boolean) => {
+      const film = filmOf()
+      let late = 0
+      let taken = 0
+      const take = async (shot: MarkShot | null) => {
+        if (capture && !(taken > 0 && shot?.same) && !(await capture.settled(el.getBoundingClientRect()))) {
+          late++
+          return false
+        }
+        const box = el.getBoundingClientRect()
+        if (strict && Math.abs(box.width - sized.width) + Math.abs(box.height - sized.height) > 1) return null
+        const cut: Part = shot?.seen ? shot : live ? WHOLE : drawn(box)
+        const tall = box.height * (cut.bottom - cut.top)
+        taken++
+        const got = capture
+          ? capture.grab(box, cut)
+          : await canvasOf(
+              await captureNative(nativeId as string, "", {
+                x: Math.round(box.width * cut.from),
+                y: Math.round(box.height * cut.top),
+                width: Math.round(box.width * (cut.to - cut.from)),
+                height: Math.round(tall),
+              }),
+            )
+        const dense = tall > 0 ? got.height / tall : 1
+        const piece = trimmed(got, Math.round(EDGE * dense), cut.head, cut.foot)
+        return film.add(piece, shot?.seen ? Math.round(box.height * shot.lap * dense) : 0)
       }
-      files.push(await (capture ? capture.shot(box, name) : captureNative(nativeId as string, name)))
+      sized = el.getBoundingClientRect()
+      let shot = live ? await ask("now") : null
+      let joined = await take(shot)
+      while (joined !== null && shot && shot.left > 0) {
+        shot = await ask(joined ? "next" : "apart")
+        if (shot?.seen) joined = await take(shot)
+      }
+      return joined === null ? null : { film, missed: late + (shot ? shot.missed : live ? onPage : 0) }
     }
     try {
-      let shot = live ? await shoot("now") : null
-      await take()
-      while (shot && shot.left > 0) {
-        shot = await shoot("next")
-        if (shot?.seen) await take()
+      for (let tries = 0; ; tries++) {
+        const got = await round(tries < 2)
+        if (!got) continue
+        if (got.missed > 0) toast(t("browser.marksMissed", { count: got.missed }), "error")
+        const name = (n: number) => `browser-${browserHost(url)}${n > 0 ? `-${n + 1}` : ""}.png`
+        return await Promise.all(got.film.pictures().map((picture, n) => pngOf(picture, name(n))))
       }
-      const missed = late + (shot ? shot.missed : live ? onPage : 0)
-      if (missed > 0) toast(t("browser.marksMissed", { count: missed }), "error")
-      return files
     } finally {
       line.current?.ask({ shoot: "back" })
       capture?.stop()
+      delete el.dataset.shooting
     }
   }
 

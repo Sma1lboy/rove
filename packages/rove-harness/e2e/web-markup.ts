@@ -91,9 +91,19 @@ async function send(seat: Seat): Promise<Buffer[]> {
   await button(seat.page, "Add to chat").waitFor({ state: "hidden" })
   for (let i = 0; i < 400 && (await seat.page.locator('button[aria-label="Mark up this page"][aria-pressed="true"]').count()) > 0; i++) await seat.page.waitForTimeout(100)
   const fresh = [...(await sent())].filter(([name]) => !before.has(name))
-  fresh.sort(([a], [b]) => a.length - b.length || a.localeCompare(b))
+  const nth = (name: string) => Number(/-(\d{1,2})\.png$/.exec(name)?.[1] ?? 1)
+  fresh.sort(([a], [b]) => nth(a) - nth(b))
   return Promise.all(fresh.map(([, path]) => readFile(path)))
 }
+
+const markColor = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"))
+    probe.className = "text-primary"
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  })
 
 const PARTS = {
   async lesson(url: string, task: string) {
@@ -209,23 +219,80 @@ const PARTS = {
     await m.rest()
     await page.waitForTimeout(200)
     const place = [await m.top(), await m.top("#log")]
-    const color = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement("i"))
-      probe.className = "text-primary"
-      const { color } = getComputedStyle(probe)
-      probe.remove()
-      return color
-    })
+    const color = await markColor(page)
     const expected = await m.spots()
     const pictures = await send(seat)
     const seen = await Promise.all(pictures.map((png) => marksIn(page, png, color)))
-    check("each marked place has a picture of its own", pictures.length === 4 && new Set(pictures.map((png) => png.toString("base64"))).size === 4 && seen.slice(1).every((one) => one.marked > 80), { seen, expected })
-    check("the pictures show the page and not the bar's edge", seen.every((one) => one.width > 300 && Math.abs(one.width / one.height - b.width / b.height) < 0.05), seen)
+    check("each marked place has a picture of its own", pictures.length === 5 && new Set(pictures.map((png) => png.toString("base64"))).size === 5 && seen.every((one) => one.marked > 80), { seen, expected })
+    check("a picture is the rows around its marks, across the page", seen.every((one) => Math.abs(one.width - b.width) <= 1 && one.height >= 100 && one.height < b.height / 2), [seen, b])
     check("the page is back where it was", m.near(place, [await m.top(), await m.top("#log")]), [place, await m.top(), await m.top("#log")])
     check("nothing is left in the page", await m.until("a clean page", async () => (await (await m.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)) === 0))
     if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `${kind.name()}-sent-${i + 1}.png`), png)
     await page.waitForTimeout(800)
     return seat
+  },
+
+  async pictures(url: string, task: string) {
+    let last: Seat | null = null
+    const sentFrom = async (path: string, draw: (seat: Seat, m: ReturnType<typeof tools>) => Promise<void>) => {
+      await last?.page.context().close()
+      const seat = await visit(url, task, path, false)
+      last = seat
+      const m = tools(seat)
+      await m.until("the page", async () => (await (await m.frame()).evaluate(() => document.readyState)) === "complete")
+      await seat.page.waitForTimeout(300)
+      await m.begin()
+      await draw(seat, m)
+      const [b, place, marks] = [await m.box(), await m.top(), await m.spots()]
+      const tall = Math.max(...marks.map((one) => one.bottom)) - Math.min(...marks.map((one) => one.top)) + 192
+      const pictures = await send(seat)
+      const color = await markColor(seat.page)
+      const seen = await Promise.all(pictures.map((png) => marksIn(seat.page, png, color)))
+      const header = await Promise.all(pictures.map((png) => marksIn(seat.page, png, "rgb(36, 86, 166)")))
+      if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `${kind.name()}-${path.slice(1) || "lesson"}-${seen.length}of-${i + 1}.png`), png)
+      return { m, b, seen, tall, header: header.reduce((sum, one) => sum + one.marked, 0), back: (await m.top()) === place }
+    }
+    const to = async (m: ReturnType<typeof tools>, sel: string) => {
+      await (await m.frame()).evaluate((s) => document.querySelector(s)!.scrollIntoView({ block: "center", behavior: "instant" }), sel)
+      await m.rest()
+    }
+    const chain = async (seat: Seat, m: ReturnType<typeof tools>, times: number, sel = "") => {
+      for (let i = 0; i < times; i++) {
+        const b = await m.box()
+        await m.drag(Array.from({ length: 9 }, (_, n) => [b.x + 16 + (n % 2) * 3, b.y + 250 + n * 45] as const))
+        if (i === times - 1) break
+        await seat.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+        await seat.page.mouse.wheel(0, 300)
+        await seat.page.waitForTimeout(350)
+        await m.rest(sel)
+      }
+    }
+    const around = (height: number, tall: number) => height <= tall + 3 && height >= tall - 67
+    const none = await sentFrom("/", async () => {})
+    check("a page with no marks is sent whole", none.seen.length === 1 && Math.abs(none.seen[0]!.width / none.seen[0]!.height - none.b.width / none.b.height) < 0.05, none.seen)
+    const far = await sentFrom("/", async (_, m) => {
+      for (const sel of ["#h2", "#h11"]) {
+        await to(m, sel)
+        await m.circle(sel, [100, 24])
+      }
+    })
+    check("two marks far apart are two pictures, without what lies between", far.seen.length === 2 && far.seen.every((one) => one.marked > 80 && one.height < far.b.height / 2) && far.back, far.seen)
+    const long = await sentFrom("/", async (seat, m) => {
+      await to(m, "#h3")
+      await chain(seat, m, 5)
+    })
+    const one = long.seen[0]
+    check("marks longer than the page are one long picture", long.seen.length === 1 && one !== undefined && one.height > long.b.height * 1.5 && around(one.height, long.tall) && Math.abs(one.width - long.b.width) <= 1, [long.seen, long.tall, long.b])
+    check("the header that stays put is not in it, and the page is back where it was", long.header === 0 && none.header > 0 && long.back, [long.header, none.header])
+    const pane = await sentFrom("/app", async (seat, m) => chain(seat, m, 4, "#pane"))
+    const inner = await pane.m.rect("#pane")
+    check("marks down a box that scrolls by itself are one long picture of that box", pane.seen.length === 1 && around(pane.seen[0]?.height ?? 0, pane.tall) && (pane.seen[0]?.width ?? 0) < inner.width && (pane.seen[0]?.width ?? 0) > inner.width - 20, [pane.seen, pane.tall, inner])
+    const moving = await sentFrom("/moving", async (seat, m) => {
+      await to(m, "#h5")
+      await chain(seat, m, 4)
+    })
+    check("a part that keeps moving is never joined across", moving.seen.length > 1 && moving.seen.every((one) => one.marked > 80 && one.height <= moving.tall), [moving.seen, moving.tall])
+    return last as unknown as Seat
   },
 
   async app(url: string, task: string) {
