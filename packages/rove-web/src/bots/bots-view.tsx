@@ -39,9 +39,7 @@ import { loadBotFace } from "./face/face-cache.ts"
 function DirectoryRow({ children, open, action }: { children: ReactNode; open?: () => void; action?: ReactNode }) {
   const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left narrow:pl-4"
   return (
-    <li
-      className={`flex items-center gap-2 border-b-hairline border-line last:border-0 ${PG_CARD_ROW} narrow:gap-0 narrow:pr-2 narrow:before:left-19`}
-    >
+    <li className={`flex items-center gap-2 ${PG_CARD_ROW} narrow:gap-0 narrow:pr-2 narrow:before:left-19`}>
       {open ? (
         <Button
           variant="row"
