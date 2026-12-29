@@ -68,7 +68,7 @@ export function usePrStrip(
   { waits = false, hidden = false }: { readonly waits?: boolean; readonly hidden?: boolean } = {},
 ): PrStripState {
   const [pressed, setPressed] = useState<PrAction | null>(null)
-  const commit = useCommit(task)
+  const commit = useCommit(model, task)
   const read = useRemembered<{ readonly pr: unknown }>(
     model,
     "pr.check",

@@ -1,4 +1,6 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
+import { isCommitAsk } from "@sma1lboy/rove-core/lib/pure/pr/commit-ask.ts"
+import { useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -7,7 +9,8 @@ import type { AppModel } from "../model.ts"
 import { agentOf, engineTab } from "../new-session/engine-prefill.ts"
 import { createStore, useStore } from "../store.ts"
 import { type SendReply, sendError, unconfirmed } from "../transcript/outbox-store.ts"
-import type { ReadReply } from "../transcript/transcript-data.ts"
+import type { QueueItem } from "../transcript/queue/queue-list.tsx"
+import type { RawMessage, ReadReply } from "../transcript/transcript-data.ts"
 import { onceKey } from "../unsent/log.ts"
 
 interface Mark {
@@ -22,7 +25,9 @@ export interface CommitRun {
   readonly from: Mark
   readonly at: number
   readonly seen?: true
+  readonly waited?: true
   readonly end?: Mark
+  readonly over?: number
   readonly why?: string
 }
 
@@ -31,7 +36,11 @@ export type Verdict = "wait" | "done" | "still"
 const BUSY: ReadonlySet<string | undefined> = new Set(["busy", "running", "needs-input"])
 export const STILL_MS = 6_000
 export const UNSEEN_MS = 20_000
-const LAST_WORDS = 10
+const PAGE = 50
+const PAGES = 4
+const WRITTEN_MS = 3_000
+const LOOKS = 3
+const JUST_BEGAN_MS = 10_000
 
 export const commitRuns = createStore<Readonly<Record<string, CommitRun>>>({})
 
@@ -48,9 +57,10 @@ export function markOf(row: TaskRow | undefined): Mark | null {
 const moved = (from: Mark, now: Mark): boolean =>
   from.head && now.head ? from.head !== now.head : now.ahead > from.ahead
 
-function statusOf(run: CommitRun, row: TaskRow) {
-  const tab = run.tabId ? row.tabStatus?.[run.tabId] : undefined
-  return { kind: (tab ?? row.rowStatus)?.kind, queued: Boolean(tab?.queue) }
+function statusOf(run: Pick<CommitRun, "tabId">, row: TaskRow | undefined) {
+  const tab = run.tabId ? row?.tabStatus?.[run.tabId] : undefined
+  const { kind, since } = tab ?? row?.rowStatus ?? {}
+  return { kind, since, queued: Boolean(tab?.queue) }
 }
 
 export function commitVerdict(run: CommitRun, row: TaskRow): Verdict {
@@ -92,24 +102,86 @@ function hush(taskId: string): void {
 
 function fail(taskId: string, run: CommitRun, why?: string): void {
   hush(taskId)
-  if (commitRuns.get()[taskId]?.at === run.at) put(taskId, { ...run, phase: "failed", ...(why ? { why } : {}) })
+  if (commitRuns.get()[taskId]?.at === run.at)
+    put(taskId, { ...run, phase: "failed", over: Date.now(), ...(why ? { why } : {}) })
 }
 
+const textOf = (message: RawMessage): string =>
+  (message.blocks ?? []).flatMap((block) => (block.type === "text" && block.text) || []).join("\n")
+
+interface Turn {
+  readonly commit: boolean
+  readonly at: number
+  readonly last?: RawMessage
+}
+
+async function lastTurn(model: AppModel, taskId: string, tabId: string | undefined): Promise<Turn | null> {
+  const of = { taskId, ...(tabId ? { tab: tabId } : {}), source: "history", limit: PAGE }
+  let last: RawMessage | undefined
+  let cursor: string | null | undefined
+  for (let page = 0; page < PAGES && cursor !== null; page++) {
+    const read: ReadReply = await model.client.request("output.read", { ...of, ...(cursor ? { cursor } : {}) })
+    const messages = read.history?.messages ?? []
+    last ??= messages.at(-1)
+    const said = messages.filter((message) => message.role === "user" && textOf(message)).at(-1)
+    if (said) return { commit: isCommitAsk(textOf(said)), at: Date.parse(said.timestamp ?? "") || Date.now(), last }
+    cursor = read.olderCursor ?? null
+  }
+  return null
+}
+
+async function askedAt(model: AppModel, taskId: string, tabId: string | undefined): Promise<number | false | null> {
+  const row = rowOf(model, taskId)
+  if (!row) return null
+  const { kind, queued } = statusOf({ tabId }, row)
+  if (queued) {
+    const { items = [] } = await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId })
+    if (items.some((item) => item.tabId === tabId && isCommitAsk(item.text))) return Date.now()
+  }
+  if (!BUSY.has(kind)) return null
+  const turn = await lastTurn(model, taskId, tabId)
+  return turn?.commit && turn.at > (commitRuns.get()[taskId]?.over ?? 0) ? turn.at : turn && false
+}
+
+const newest = new Map<string, symbol>()
+
+export async function joinCommit(model: AppModel, taskId: string, tabId: string | undefined): Promise<void> {
+  const before = commitRuns.get()[taskId]
+  if (before?.phase === "doing" && !before.waited) return
+  const mine = Symbol(taskId)
+  newest.set(taskId, mine)
+  const look = () => askedAt(model, taskId, tabId).catch(() => null)
+  const { since = 0 } = statusOf({ tabId }, rowOf(model, taskId))
+  const looks = before || Date.now() - since < JUST_BEGAN_MS ? LOOKS : 1
+  let at = await look()
+  for (let i = 1; i < looks && at === false && newest.get(taskId) === mine; i++) {
+    await new Promise((resolve) => setTimeout(resolve, WRITTEN_MS))
+    at = await look()
+  }
+  if (newest.get(taskId) !== mine) return
+  const run = commitRuns.get()[taskId]
+  if (run?.phase === "doing") {
+    if (at !== false || !run.waited || run.at !== before?.at) return
+    const { [taskId]: _gone, ...rest } = commitRuns.get()
+    hush(taskId)
+    commitRuns.set(rest)
+    return
+  }
+  const from = markOf(rowOf(model, taskId))
+  if (!at || !from?.files) return
+  put(taskId, { phase: "doing", seen: true, from, at, ...(tabId ? { tabId } : {}) })
+  watch(model)
+  lookAt(model, taskId)
+}
+
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" })
+const firstSentence = (line: string): string => [...sentences.segment(line)][0]?.segment.trim() ?? line
+
 async function lastWords(model: AppModel, taskId: string, run: CommitRun): Promise<string | undefined> {
-  const reply = await model.client
-    .request<ReadReply>("output.read", {
-      taskId,
-      ...(run.tabId ? { tab: run.tabId } : {}),
-      source: "history",
-      limit: LAST_WORDS,
-    })
-    .catch(() => null)
-  const said = [...(reply?.history?.messages ?? [])]
-    .reverse()
-    .filter((message) => message.role === "assistant" && !(Date.parse(message.timestamp ?? "") < run.at))
-    .map((message) => (message.blocks ?? []).flatMap((block) => (block.type === "text" && block.text) || []).join("\n"))
-    .find((text) => text.trim())
-  return said && firstLine(said).replace(/[*_`]/g, "")
+  const turn = await lastTurn(model, taskId, run.tabId).catch(() => null)
+  const last = turn?.commit && turn.last?.role === "assistant" ? turn.last : null
+  const said = last && !last.blocks?.some((block) => block.type === "tool_call") ? textOf(last) : ""
+  return said.trim() ? firstSentence(firstLine(said).replace(/[*_`]/g, "")) : undefined
 }
 
 export function lookAt(model: AppModel, taskId: string): void {
@@ -120,13 +192,14 @@ export function lookAt(model: AppModel, taskId: string): void {
   if (verdict === "done") {
     hush(taskId)
     const { why: _why, ...rest } = run
-    put(taskId, { ...rest, phase: "done", end: markOf(row) ?? run.from })
+    put(taskId, { ...rest, phase: "done", over: run.over ?? Date.now(), end: markOf(row) ?? run.from })
     return
   }
   if (run.phase === "failed") return
   if (verdict === "wait") {
     hush(taskId)
-    if (!run.seen) put(taskId, { ...run, seen: true })
+    const waited = run.waited ?? (statusOf(run, row).queued || undefined)
+    if (!run.seen || waited !== run.waited) put(taskId, { ...run, seen: true, ...(waited ? { waited } : {}) })
     return
   }
   if (timers.has(taskId)) return
@@ -160,9 +233,15 @@ export async function commitNow(model: AppModel, taskId: string): Promise<void> 
   const tabId = engineTab(model, taskId)
   const from = markOf(rowOf(model, taskId)) ?? { ahead: 0, files: 0 }
   const run: CommitRun = { phase: "doing", from, at: Date.now(), ...(tabId ? { tabId } : {}) }
+  const already = askedAt(model, taskId, tabId).catch(() => null)
   hush(taskId)
   put(taskId, run)
   watch(model)
+  const joined = await already
+  if (joined) {
+    put(taskId, { ...run, at: joined, seen: true })
+    return lookAt(model, taskId)
+  }
   try {
     const { prompt } = await model.client.request<{ prompt: string }>("task.prompt", { taskId, kind: "commit" })
     const to = { taskId, ...(tabId ? { tabId } : {}), prompt, once: onceKey(), aside: true, queue: true }
@@ -177,4 +256,15 @@ export async function commitNow(model: AppModel, taskId: string): Promise<void> 
   lookAt(model, taskId)
 }
 
-export const useCommit = (task: TaskRow): CommitShown | null => commitShown(useStore(commitRuns)[task.id], task)
+export function useCommit(model: AppModel, task: TaskRow): CommitShown | null {
+  const { id } = task
+  useStore(model.tabs)
+  useStore(model.selection)
+  const tabId = engineTab(model, id)
+  const { kind, queued } = statusOf({ tabId }, task)
+  const turn = queued || BUSY.has(kind) ? `${tabId}|${(tabId && task.tabStatus?.[tabId]?.queue) || ""}` : null
+  useEffect(() => {
+    if (turn !== null) void joinCommit(model, id, tabId)
+  }, [model, id, tabId, turn])
+  return commitShown(useStore(commitRuns)[id], task)
+}
