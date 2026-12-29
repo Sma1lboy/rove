@@ -227,6 +227,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     onChange: setPrompt,
     area,
     field: promptField,
+    layer: C.PROMPT_PAD,
     onFilePaste: busy ? undefined : targets?.onPaste,
   })
   const { slow, progress, start } = useSessionSubmit({

@@ -16,7 +16,8 @@ const ACTIONS = "flex flex-none items-center justify-end gap-1"
 export const CARD_ACTIONS = `${ACTIONS} flex-wrap`
 export const HANDOFF_ACTIONS = `${ACTIONS} w-narrow:[&_[data-field=engine]]:min-h-11 touch:[&_[data-field=engine]]:min-h-11 touch:[&_[data-field=engine]]:after:hidden`
 export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col text-display leading-[22px]"
-export const PROMPT = `${GROWS} min-h-[66px] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-foreground [border:0] [outline:0]`
+export const PROMPT_PAD = "pl-1"
+export const PROMPT = `${GROWS} ${PROMPT_PAD} min-h-[66px] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-foreground [border:0] [outline:0]`
 export const OPTIONS = "flex flex-none items-start gap-1 narrow:contents"
 export const OPTION_ITEMS =
   "flex min-w-0 flex-wrap items-center gap-1 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=later]]:w-11 narrow:[&_button[data-field=later]]:justify-center motion-safe:animate-options-in"
