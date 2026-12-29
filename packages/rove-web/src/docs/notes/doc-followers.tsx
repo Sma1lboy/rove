@@ -34,7 +34,7 @@ export const followDoc = (
   { taskId, tabId }: Session,
   name: string,
   how: { readonly why?: DocFollowWhy; readonly on?: boolean },
-): Promise<unknown> => model.client.request("doc.follow", { taskId, tabId, name, ...how })
+): Promise<unknown> => model.client.request("doc.follow", { taskId, tabId, name, ...how }) // act-ok: 3 follower button has busy
 
 function Follower(props: {
   model: AppModel
@@ -60,6 +60,7 @@ function Follower(props: {
   }
   const tell = async () => {
     type Told = { delivered?: boolean; queued?: boolean; nothing?: boolean; reason?: string }
+    /* act-ok: 3 tell button has busy */
     const told = await model.client.request<Told>("doc.tell", { taskId, tabId, name })
     if (told.nothing) return toast(t("docFollow.knows"))
     if (!told.delivered && !told.queued) throw new Error(t("layout.composerNotSent", { reason: told.reason ?? "" }))
@@ -74,13 +75,13 @@ function Follower(props: {
       </div>
       <div className="flex flex-none gap-2">
         {follow.behind && (
-          <Button size="sm" disabled={busy} onClick={() => void act(tell)}>
+          <Button size="sm" busy={busy} onClick={() => void act(tell)}>
             {t("docFollow.tell")}
           </Button>
         )}
         <Button
           size="sm"
-          disabled={busy}
+          busy={busy}
           onClick={() => void act(() => followDoc(model, session, name, { on: !follow.on }))}
         >
           {t(follow.on ? "docFollow.stop" : "docFollow.start")}

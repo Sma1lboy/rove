@@ -206,6 +206,7 @@ export function TermComposer({
     submitting.current = true
     setBusy(true)
     const held = { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() }
+    /* act-ok: 3 composer send has busy */
     const uploaded = first ? () => {} : holdUploads(key, "tab.send", held, uploading())
     try {
       const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
@@ -231,7 +232,7 @@ export function TermComposer({
         ? how === "now"
           ? deliverNow(model, taskId, tabId, prompt, question)
           : deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold: how === "hold", ask: question })
-        : sendFromBox<SendReply>(model.client, key, "tab.send", {
+        : /* act-ok: 3 composer send has busy */ sendFromBox<SendReply>(model.client, key, "tab.send", {
             taskId,
             tabId,
             prompt,
@@ -338,7 +339,7 @@ export function TermComposer({
       inPackage={
         inPackage && {
           send: inPackage.sendLabel ? (
-            <Button tone="primary" type="submit" className="m-1 flex-none" data-tp-part="composer-send" disabled={busy}>
+            <Button tone="primary" type="submit" className="m-1 flex-none" data-tp-part="composer-send" busy={busy}>
               {inPackage.sendLabel}
             </Button>
           ) : undefined,

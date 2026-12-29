@@ -320,7 +320,7 @@ export function RoutineComposer(props: {
           <Button variant="link" onClick={() => cancelForm(key)}>
             {common.cancel}
           </Button>
-          <Button ref={at("confirm")} tone="primary" disabled={busy} onClick={() => void commit()}>
+          <Button ref={at("confirm")} tone="primary" busy={busy} onClick={() => void commit()}>
             {editing ? t("dialog.save") : capital(common.create)}
           </Button>
         </div>

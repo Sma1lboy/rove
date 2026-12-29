@@ -45,6 +45,7 @@ function FolderGone({
   useEffect(() => setStep((now) => (now === "reading" ? "idle" : now)), [error])
   const remake = () => {
     setStep("asking")
+    /* act-ok: 3 remake button has busy */
     model.client.request("task.ensureWorktree", { taskId: task.id }).then(
       () => {
         toast(t("files.remade"))
@@ -60,7 +61,7 @@ function FolderGone({
   return (
     <div data-folder-gone="">
       <p className={`${PANE_HINT} wrap-anywhere`}>{t("files.remakeHint", { branch: task.branch })}</p>
-      <Button size="sm" className="mt-1 mb-2 ml-7 touch:min-h-11 narrow:min-h-11" disabled={busy} onClick={remake}>
+      <Button size="sm" className="mt-1 mb-2 ml-7 touch:min-h-11 narrow:min-h-11" busy={busy} onClick={remake}>
         {t(busy ? "files.remaking" : "files.remake")}
       </Button>
     </div>

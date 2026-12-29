@@ -151,6 +151,7 @@ function askForce(model: AppModel, problem: FarArchiveProblem, on: string): void
 }
 
 const sendUndo = (model: AppModel, id: string) =>
+  /* act-ok: 3 undo/seen report waits on the reply */
   model.client.request("task.archiveFarEnd", { once: `${id}-undo`, id, undo: true })
 
 export const undoFailed = (err: unknown) =>
@@ -283,6 +284,7 @@ export function watchFarArchives(model: AppModel): void {
     seen = now
     for (const problem of fresh) {
       show(model, problem)
+      /* act-ok: 3 undo/seen report waits on the reply */
       model.client.request("task.archiveFarEnd", { once: `${problem.id}-seen`, id: problem.id }).catch(() => {})
     }
   }

@@ -340,7 +340,7 @@ export function useLiveChat(o: {
             menu={screen?.menu ?? null}
             skip={"\x1b"}
             onAnswer={(keys) =>
-              engineTab &&
+              engineTab && // act-ok: 1 picked answer locks the question
               model.client.request("term.input", { stream: streamKey(task.id, engineTab), data: keys }).catch((e) => {
                 toast(requestErrorText(e), "error")
                 throw e

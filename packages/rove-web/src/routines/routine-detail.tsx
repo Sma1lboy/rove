@@ -76,7 +76,7 @@ export function RoutineDetail(props: {
             aria-label={t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
             onFlip={props.onToggle}
           />
-          <Button disabled={busy} onClick={props.onRunNow}>
+          <Button busy={busy} onClick={props.onRunNow}>
             {t("pages.routineRunNow")}
           </Button>
           {props.onEdit && (

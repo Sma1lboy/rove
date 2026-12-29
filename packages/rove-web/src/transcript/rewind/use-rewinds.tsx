@@ -23,6 +23,7 @@ function RewoundRow(props: { model: AppModel; taskId: string; tabId: string; row
   const flip = async () => {
     setBusy(true)
     try {
+      /* act-ok: 3 undo rewind has busy */
       const reply = await model.client.request<RewindReply>("chat.rewind", { taskId, tabId, undo: row.id })
       backInComposer(model, taskId, tabId, reply.queued)
       toast(flippedText(row.undone === true, reply), "info", undefined, asideMs(reply))
@@ -39,7 +40,7 @@ function RewoundRow(props: { model: AppModel; taskId: string; tabId: string; row
         {t(row.undone ? "rewind.rowUndone" : "rewind.row", { text: quoteOf(row) })}
       </span>
       <span className={CHAT_COMPACTION_WHEN}>· {clock(row.at)}</span>
-      <Button size="sm" className="flex-none" disabled={busy} aria-busy={busy || undefined} onClick={() => void flip()}>
+      <Button size="sm" className="flex-none" busy={busy} aria-busy={busy || undefined} onClick={() => void flip()}>
         {t(row.undone ? "rewind.redo" : "rewind.undo")}
       </Button>
     </div>

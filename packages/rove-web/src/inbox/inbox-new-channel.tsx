@@ -54,6 +54,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
       if (bot && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
       if (hook && !(await supports(model, "webhook"))) throw new Error(c("hookUnsupported"))
       if (pick.logo && !(await supports(model, "logo"))) throw new Error(c("inboxLogoUnsupported"))
+      /* act-ok: 3 form has busy */
       const made = await client.request<Created | WebhookMade>("inbox.tokenAdd", {
         name: name.trim(),
         ...(hook ? { webhook: hook } : {}),
@@ -166,7 +167,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
         <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>
+          <Button type="submit" tone="primary" busy={busy} disabled={!name.trim() || pick.reading}>
             {c("inboxCreate")}
           </Button>
         </div>

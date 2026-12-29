@@ -45,6 +45,7 @@ export function ExternalMessage({
 
   const toAgent = () => {
     setBusy(true)
+    /* act-ok: 3 send button has busy */
     model.client.request("inbox.toAgent", { id: taskId }).catch((err: unknown) => {
       setBusy(false)
       toast(errorText(err), "error")
@@ -57,7 +58,7 @@ export function ExternalMessage({
         <header className="flex items-center gap-2 font-sans text-title">
           <ChannelMark model={model} icon={head?.now ? head.now.icon : head?.icon} size="md" />
           <span className={s.chatWho("user")}>{head?.now?.name ?? head?.from}</span>
-          <Button className="ml-auto" disabled={busy} onClick={toAgent}>
+          <Button className="ml-auto" busy={busy} onClick={toAgent}>
             {t("workspace.external.toAgent")}
           </Button>
         </header>

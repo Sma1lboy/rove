@@ -75,6 +75,7 @@ export function useForks(o: {
       making.add(which)
       toast(t("rewind.forking"))
       try {
+        /* act-ok: 3 fork toast shows making */
         const reply = await model.client.request<ForkReply>("chat.fork", {
           taskId,
           tabId,

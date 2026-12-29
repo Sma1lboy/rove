@@ -48,6 +48,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
   const repos = later.map((s) => s.repo)
   const cancel = async (start: PendingStart) => {
     try {
+      /* act-ok: 3 later-start cancel waits on the reply */
       await c.request("pendingStart.cancel", { id: start.id })
       setStarts((prev) => prev.filter((s) => s.id !== start.id))
       props.reload()

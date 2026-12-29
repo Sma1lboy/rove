@@ -94,7 +94,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const move = (next: readonly string[]) => {
     setOrder(next)
     settle(
-      client.request("engine.setOrder", { ids: next }).then(
+      client.request("engine.setOrder", /* act-ok: 1 engine order moves on the drop */ { ids: next }).then(
         () => {
           engineIconsChanged()
           void load()
@@ -314,6 +314,7 @@ function EngineDetail(props: {
               label={ts("engines.launchCommandTitle", { name: e.name })}
               placeholder={ts("engines.commandPlaceholder")}
               onCancel={() => setEditing(false)}
+              /* act-ok: 3 command form has busy */
               onSave={(command) => press("engine.setCommand", { id: e.id, command }, () => setEditing(false))}
             />
           ) : (
@@ -345,6 +346,7 @@ function EngineDetail(props: {
                     busy={busy === `${e.id}:engine.profile.remove`}
                     title={t("settings.engines.profileRemove", { name: profile.name })}
                     aria-label={t("settings.engines.profileRemove", { name: profile.name })}
+                    /* act-ok: 3 remove waits for engine reload */
                     onClick={() => press("engine.profile.remove", { name: profile.name })}
                   >
                     <Icon name="delete" />
@@ -359,6 +361,7 @@ function EngineDetail(props: {
                   label={t("settings.engines.profileName")}
                   placeholder={t("settings.engines.profileNamePlaceholder")}
                   onCancel={() => setAdding(false)}
+                  /* act-ok: 3 profile form has busy */
                   onSave={(name) => press("engine.profile.save", { id: e.id, name }, () => setAdding(false))}
                 />
               ) : (
@@ -375,6 +378,7 @@ function EngineDetail(props: {
           name={e.name}
           busy={busy === `${e.id}:engine.rename`}
           onCancel={() => setRenaming(false)}
+          /* act-ok: 3 rename form has busy */
           onSave={(name) => press("engine.rename", { id: e.id, name }, () => setRenaming(false))}
         />
       ) : e.custom || e.customized ? (
@@ -384,6 +388,7 @@ function EngineDetail(props: {
             variant={e.custom ? "linkDanger" : "link"}
             className={ENG_ACTION_END}
             busy={busy === `${e.id}:engine.reset`}
+            /* act-ok: 3 reset waits for engine reload */
             onClick={() => press("engine.reset", { id: e.id })}
           >
             {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
@@ -493,6 +498,7 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
             <Button
               tone="primary"
               busy={busy === "engines.hooks.install"}
+              /* act-ok: 3 install waits on the hooks reply */
               onClick={() => press("engines.hooks.install")}
             >
               {ts("engines.integrations.install", { count: needInstall })}
@@ -501,6 +507,7 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
             <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
           )}
           {onDisk > 0 ? (
+            /* act-ok: 3 remove waits on the hooks reply */
             <Button busy={busy === "engines.hooks.uninstall"} onClick={() => press("engines.hooks.uninstall")}>
               {ts("engines.integrations.remove", { count: onDisk })}
             </Button>

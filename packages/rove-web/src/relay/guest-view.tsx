@@ -98,7 +98,8 @@ function AskBox({ model, taskId }: { model: AppModel; taskId: string }) {
             tone="primary"
             type="submit"
             className={GUEST_ASK_SEND}
-            disabled={busy || !text.trim()}
+            busy={busy}
+            disabled={!text.trim()}
             aria-label={t("guest.send")}
             title={t("guest.send")}
           >

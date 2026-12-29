@@ -91,12 +91,14 @@ export function BotEngine(props: {
   const send = async (): Promise<string> => {
     const pick = setLabel(row, set, name)
     if (other) {
+      /* act-ok: 3 engine dialog has busy */
       await model.client.request("bots.setEngine", { ...target, engine: at, ...setPins(set) })
       setOptimisticBotModel(key, null)
       return t("enginePick.doneNow", { pick })
     }
     if (newModel) await pickBotModel(model, target, runtime, set.model)
     if (!newEffort) return t("enginePick.doneNow", { pick })
+    /* act-ok: 3 engine dialog has busy */
     const { applied } = await model.client.request<{ applied: "now" | "next-start" }>("bots.setEffort" as never, {
       ...target,
       ...(set.effort ? { effort: set.effort } : {}),

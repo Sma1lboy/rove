@@ -110,6 +110,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   const pick = (next: Backend) => {
     if (next === "cloud" && !setup.cloud?.hasKey) return setFillingCloud(true)
     setFillingCloud(false)
+    /* act-ok: 1 backend choice holds the pick */
     return act("voice.configure", { backend: next })
   }
   const state =
@@ -167,7 +168,8 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               </Button>
             ) : (
               !setup.blocked && (
-                <Button disabled={busy} onClick={() => void act("voice.install", { model: local?.id }).catch(() => {})}>
+                /* act-ok: 3 install button has busy */
+                <Button busy={busy} onClick={() => void act("voice.install", { model: local?.id }).catch(() => {})}>
                   {t("voice.setup.install")}
                 </Button>
               )
@@ -181,6 +183,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               onCancel={() => setAsking(null)}
               onConfirm={() => {
                 setAsking(null)
+                /* act-ok: 3 confirm has busy */
                 void act("voice.uninstall").catch(() => {})
               }}
             />
@@ -193,6 +196,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
             className="flex flex-col gap-3 py-3"
             onSubmit={(e) => {
               e.preventDefault()
+              /* act-ok: 3 cloud form has busy */
               void act("voice.configure", { backend: "cloud", baseURL, model, apiKey })
                 .then(() => setFillingCloud(false))
                 .catch(() => {})
@@ -240,7 +244,8 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               )}
               <Button
                 type="submit"
-                disabled={busy || !baseURL.trim() || !model.trim() || !(apiKey || setup.cloud?.hasKey)}
+                busy={busy}
+                disabled={!baseURL.trim() || !model.trim() || !(apiKey || setup.cloud?.hasKey)}
               >
                 {t(setup.backend === "cloud" ? "voice.setup.save" : "voice.setup.saveAndUse")}
               </Button>
@@ -256,6 +261,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 setAsking(null)
                 setBaseURL("")
                 setModel("")
+                /* act-ok: 3 confirm has busy */
                 void act("voice.forgetCloud").catch(() => {})
               }}
             />

@@ -31,6 +31,7 @@ export function UsageLimit(props: {
         onClick={() => {
           setResuming(true)
           model.client
+            /* act-ok: 3 resume button has busy */
             .request("task.resumeQuota", { taskId })
             .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
             .finally(() => setResuming(false))

@@ -68,6 +68,7 @@ export function useRoutineActions(args: {
     setBusy(selected.id)
     setNotice(fill(auto.running, { name: selected.name }))
     try {
+      /* act-ok: 3 run button has busy and notice */
       const res = await c.request<{ status: string }>("routine.runNow", { id: selected.id })
       setNotice(
         fill(auto.ranWith, {
@@ -103,6 +104,7 @@ export function useRoutineActions(args: {
           setBusy("new")
           try {
             const made = await c.request<{ automation?: Automation }>(
+              /* act-ok: 3 composer has busy */
               "routine.create",
               routineCreateArgs(draft, engine),
             )
@@ -139,6 +141,7 @@ export function useRoutineActions(args: {
         onSubmit={async (draft) => {
           setBusy(routine.id)
           try {
+            /* act-ok: 3 edit form has busy */
             await c.request("routine.update", {
               id: routine.id,
               name: draft.name,
@@ -183,6 +186,7 @@ export function useRoutineActions(args: {
     if (!selected) return
     setBusy(selected.id)
     try {
+      /* act-ok: 3 engine dialog has busy */
       const { automation } = await c.request<{ automation: Automation }>("routine.setEngine", {
         id: selected.id,
         ...fields,

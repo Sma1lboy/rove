@@ -31,6 +31,7 @@ export async function sendNow(
     const item = outbox.get()[key]?.find((one) => one.id === id && !one.failed)
     const followUp = item?.followUp ?? result?.followUp
     if (followUp) {
+      /* act-ok: 3 send-now waits on interrupt */
       const reply = await model.client.request<{ sending?: boolean; reason?: string }>("tab.interrupt", {
         taskId,
         tabId,
@@ -39,6 +40,7 @@ export async function sendNow(
       if (reply?.sending === false && !justSent)
         throw new Error(t(reply.reason === "sending" ? "chatbar.queuePasting" : "chatbar.queueGone"))
     } else if (item && turnSince(model, taskId, tabId) === turn)
+      /* act-ok: 3 send-now waits on interrupt */
       await model.client.request("tab.interrupt", { taskId, tabId })
   } catch (err) {
     mark(false)
@@ -78,6 +80,7 @@ export function deliverNow(
     ? sendNow(model, taskId, tabId, id, true)
     : sent.then(async ({ queued }) => {
         if (queued && turnSince(model, taskId, tabId) === turn)
+          /* act-ok: 3 send-now waits on interrupt */
           await model.client.request("tab.interrupt", { taskId, tabId })
       })
   now.catch((err) =>

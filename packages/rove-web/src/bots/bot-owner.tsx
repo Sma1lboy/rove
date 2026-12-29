@@ -46,6 +46,7 @@ function OwnerLookDialog({ model }: { model: AppModel }) {
     inFlight.current++
     keep(next)
     model.client
+      /* act-ok: 1 owner look is kept before the reply */
       .request("bots.ownerLookSet" as never, { look: next })
       .then(() => {
         settled.current = next

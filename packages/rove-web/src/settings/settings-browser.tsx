@@ -52,7 +52,7 @@ function ClearCookiesDialog({
           </Button>
           <Button
             tone="danger"
-            disabled={busy}
+            busy={busy}
             onClick={() => {
               setBusy(true)
               void onConfirm().finally(() => {

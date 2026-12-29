@@ -245,6 +245,7 @@ export async function commitNow(model: AppModel, taskId: string): Promise<void> 
   try {
     const { prompt } = await model.client.request<{ prompt: string }>("task.prompt", { taskId, kind: "commit" })
     const to = { taskId, ...(tabId ? { tabId } : {}), prompt, once: onceKey(), aside: true, queue: true }
+    /* act-ok: 3 commit button shows running */
     const sent = await model.client.request<SendReply>("tab.send", to)
     if (sent.delivered === false && !sent.queued)
       return fail(taskId, run, t("layout.composerNotSent", { reason: sent.reason ?? "" }))

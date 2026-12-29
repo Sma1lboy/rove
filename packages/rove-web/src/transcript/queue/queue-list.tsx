@@ -123,6 +123,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
   const cancel = async (id: string, hide = true): Promise<boolean> => {
     if (hide) hideQueued(id)
     const reply = await model.client
+      /* act-ok: 1 queued row leaves at once */
       .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId })
       .catch((e) => {
         toast(requestErrorText(e), "error")
@@ -148,6 +149,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
   const send = async (id: string) => {
     markSendingNow(id)
     const reply = await model.client
+      /* act-ok: 3 send-now waits on the reply */
       .request<{ sending?: boolean; reason?: string }>("queue.send", { id, taskId })
       .catch((e) => {
         toast(requestErrorText(e), "error")
@@ -184,6 +186,7 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
       !RELAYED.test(item.text),
   )
   for (const { id, text } of own.reverse()) {
+    /* act-ok: 1 queued row leaves at once */
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
     if (reply?.cancelled) backToComposer(model, taskId, tabId, [{ text }])
   }

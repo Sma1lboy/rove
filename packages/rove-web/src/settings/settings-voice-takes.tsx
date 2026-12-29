@@ -207,7 +207,7 @@ export function VoiceTakes({ client }: { client: BridgeClient }) {
         <span className="text-meta text-muted-foreground">
           {error ?? (takes ? t("voice.takes.count", { count: takes.length }) : t("voice.takes.notLoaded"))}
         </span>
-        <Button disabled={busy} onClick={() => void load()}>
+        <Button busy={busy} onClick={() => void load()}>
           {takes ? t("voice.takes.refresh") : t("voice.takes.load")}
         </Button>
       </div>

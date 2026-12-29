@@ -261,8 +261,10 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
       })
   }
   const press = (ref: ModControlRef): void => {
+    /* act-ok: 3 control press is guarded and reports pressing */
     void send(ref, "mod.press")
   }
+  /* act-ok: 3 control submit is guarded and reports pressing */
   const submit = (ref: ModControlRef, value: string): Promise<boolean> => send(ref, "mod.submit", { value })
 
   const move = (delta: -1 | 1): void => {

@@ -32,11 +32,13 @@ export function DevSection({ client }: { client: BridgeClient }) {
     setBusy(true)
     try {
       if (pending === "reset") {
+        /* act-ok: 3 confirm has busy */
         await client.request("dev.reset")
         localStorage.removeItem("rove.prefs")
         window.location.reload()
         return
       }
+      /* act-ok: 3 confirm has busy */
       await client.request("daemon.restart")
       toast(ts("restart.done"))
       setPending(null)
@@ -84,6 +86,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
       </Group>
       <Group hint={ts("dev.doctorHint")}>
         {ask("restart", ts("dev.restart"), t("prefs.restartHint"), t("prefs.restartButton"), false)}
+        {/* act-ok: 1 button text key, not a request */}
         {ask("reset", ts("dev.reset"), t("prefs.resetHint"), t("prefs.resetButton"), true)}
       </Group>
       <VoiceTakes client={client} />

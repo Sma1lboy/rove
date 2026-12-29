@@ -289,7 +289,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           <span className="flex-1">{t("menu.archiveNote")}</span>
           {hidden > 0 && <span className="text-warning">{t("menu.archiveHidden", { count: hidden })}</span>}
           {chosen.length > 0 && (
-            <Button tone="primary" className="ml-auto narrow:hidden" disabled={busy} onClick={submit}>
+            <Button tone="primary" className="ml-auto narrow:hidden" busy={busy} onClick={submit}>
               {archiveLabel(chosen.length)}
               {busy && <Dots />}
             </Button>

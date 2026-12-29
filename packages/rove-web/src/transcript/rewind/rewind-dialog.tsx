@@ -176,6 +176,7 @@ export function RewindDialog(props: {
     setBusy(true)
     setError(null)
     try {
+      /* act-ok: 3 rewind dialog has busy */
       const reply = await model.client.request<RewindReply>("chat.rewind", {
         taskId,
         tabId,

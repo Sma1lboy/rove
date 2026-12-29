@@ -50,6 +50,7 @@ export function useResumeInterrupted(model: AppModel) {
     setFailure(undefined)
     try {
       const replies = await Promise.all(
+        /* act-ok: 3 resume button has busy */
         (tabs ?? [{}]).map((at) => model.client.request<ResumeReply>("task.resumeInterrupted", at)),
       )
       const failed = replies.flatMap((reply) => reply.results).filter((result) => result.status === "failed")

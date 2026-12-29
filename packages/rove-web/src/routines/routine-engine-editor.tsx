@@ -38,7 +38,8 @@ function EngineChoiceRow(props: {
             variant="icon"
             title={t("pages.routineEarlier")}
             aria-label={t("pages.routineEarlier")}
-            disabled={busy || index === 0}
+            busy={busy}
+            disabled={index === 0}
             onClick={() => props.onMove(index - 1)}
           >
             <Icon name="arrow-up" />
@@ -47,7 +48,8 @@ function EngineChoiceRow(props: {
             variant="icon"
             title={t("pages.routineLater")}
             aria-label={t("pages.routineLater")}
-            disabled={busy || index === total - 1}
+            busy={busy}
+            disabled={index === total - 1}
             onClick={() => props.onMove(index + 1)}
           >
             <Icon name="arrow-down" />
@@ -56,7 +58,7 @@ function EngineChoiceRow(props: {
             variant="icon"
             title={t("pages.routineRemoveEngine")}
             aria-label={t("pages.routineRemoveEngine")}
-            disabled={busy}
+            busy={busy}
             onClick={() => props.onMove()}
           >
             <Mark is="x" />

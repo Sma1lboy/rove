@@ -40,6 +40,7 @@ export function useKanbanActions(args: {
     }
   }
   const setStatus = (issue: Issue, status: IssueStatus) =>
+    /* act-ok: 3 board action has pending state */
     mutate("issue.setStatus", { id: issue.id, status }, kanban.statusFailed, issue.id)
 
   const openTask = (taskId: string) => {
@@ -80,6 +81,7 @@ export function useKanbanActions(args: {
     if (outcome.body !== issue.body) patch.body = outcome.body
     if (patch.title !== undefined || patch.body !== undefined) {
       try {
+        /* act-ok: 3 issue dialog has busy */
         await model.client.request<Board>("issue.update", { repo: board.repoRoot, id: issue.id, ...patch })
       } catch (err) {
         throw new Error(fill(kanban.updateFailed, { id: String(issue.id), error: errorMessage(err) }))
@@ -94,6 +96,7 @@ export function useKanbanActions(args: {
     if (outcome.status !== issue.status) await setStatus(issue, outcome.status)
     if (outcome.kind === "open") openTask(outcome.taskId)
     else if (outcome.kind === "unlink") {
+      /* act-ok: 3 issue dialog has busy */
       await mutate("issue.update", { id: issue.id, task: "none" }, kanban.unlinkFailed, issue.id)
     } else if (outcome.kind === "start") {
       await start(repo, saved, outcome)
@@ -137,6 +140,7 @@ export function useKanbanActions(args: {
         onOutcome={async (outcome) => {
           if (outcome.kind !== "create") return
           const state = await model.client
+            /* act-ok: 3 issue dialog has busy */
             .request<Board>("issue.create", { repo, title: outcome.title, body: outcome.body })
             .catch((err) => {
               throw new Error(fill(kanban.createFailed, { error: errorMessage(err) }))

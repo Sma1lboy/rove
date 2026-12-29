@@ -122,7 +122,7 @@ function Machine(props: {
             <Button
               variant="link"
               className="flex-none"
-              disabled={update.busy}
+              busy={update.busy}
               title={t("machines.update", { machine: name })}
               onClick={work.runUpdate}
             >
@@ -189,7 +189,7 @@ function NewSandbox({ model, provider }: { model: AppModel; provider: "e2b" | "d
   if (!sandboxReady(model, provider)) return null
   return (
     <section className={MC_SECTION}>
-      <Button variant="row" className={MC_ADD} disabled={sandbox.busy} onClick={sandbox.open}>
+      <Button variant="row" className={MC_ADD} busy={sandbox.busy} onClick={sandbox.open}>
         <Icon name="cloud" />
         {t(provider === "daytona" ? "machines.newSandboxDaytona" : "machines.newSandbox")}
       </Button>

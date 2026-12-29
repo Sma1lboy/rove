@@ -207,7 +207,7 @@ export function InboxPeek(props: {
             {MENU_KEYS.map((key) => (
               <Button
                 key={key.id}
-                disabled={busy}
+                busy={busy}
                 onClick={() => void run(() => pressKeys(model, taskId, tabId, key.bytes(false)))}
               >
                 {key.cap}
@@ -239,7 +239,8 @@ export function InboxPeek(props: {
             <Button
               variant="icon"
               type="submit"
-              disabled={busy || text.trim() === ""}
+              busy={busy}
+              disabled={text.trim() === ""}
               aria-label={t("inbox.send")}
               title={t("inbox.send")}
             >

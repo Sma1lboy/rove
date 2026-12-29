@@ -108,6 +108,7 @@ export function SessionEngine(props: {
   }
   const apply = (when: When) =>
     run(async () => {
+      /* act-ok: 3 engine dialog has busy */
       const { applied } = await model.client.request<{ applied: Applied }>("tab.setEngine", {
         taskId,
         tabId,
@@ -119,6 +120,7 @@ export function SessionEngine(props: {
     })
   const atNextStart = () =>
     run(async () => {
+      /* act-ok: 3 engine dialog has busy */
       await model.client.request("task.setEngine", { taskId, engine: at, model: set.model, effort: set.effort })
       return "next-start"
     })
@@ -147,14 +149,14 @@ export function SessionEngine(props: {
             .filter(Boolean)
             .join(" ")
   const main = (copy: string, go: () => void) => (
-    <Button tone="primary" disabled={busy} onClick={go}>
+    <Button tone="primary" busy={busy} onClick={go}>
       {t(busy ? "enginePick.restarting" : copy, { engine: name })}
     </Button>
   )
   const actions = other ? (
     <>
       {tabId === "tab-1" && (
-        <Button variant="link" disabled={busy} onClick={() => void atNextStart()}>
+        <Button variant="link" busy={busy} onClick={() => void atNextStart()}>
           {t("enginePick.nextStart", { engine: name })}
         </Button>
       )}
@@ -165,7 +167,7 @@ export function SessionEngine(props: {
       <Button variant="link" disabled={busy} onClick={() => setAsking(false)}>
         {t("dialog.cancel")}
       </Button>
-      <Button tone="danger" disabled={busy} onClick={() => void apply("now")}>
+      <Button tone="danger" busy={busy} onClick={() => void apply("now")}>
         {t(busy ? "enginePick.restarting" : "enginePick.nowConfirm")}
       </Button>
     </>

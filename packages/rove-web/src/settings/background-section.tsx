@@ -118,6 +118,7 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
   const stop = (id: string) => {
     setStopping((cur) => new Set(cur).add(id))
     model.client
+      /* act-ok: 3 stop marks the row stopping */
       .request("background.stop", { taskId, id })
       .catch((err) => toast(requestErrorText(err), "error"))
       .then(() => {

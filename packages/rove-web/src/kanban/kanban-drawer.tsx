@@ -269,7 +269,7 @@ export function IssueDrawer(props: {
     <>
       <ErrorLine>{error}</ErrorLine>
       {!create && (
-        <Button className="self-start" disabled={busy} onClick={() => leave({ kind: "close", ...draft() })}>
+        <Button className="self-start" busy={busy} onClick={() => leave({ kind: "close", ...draft() })}>
           {t("dialog.save")}
         </Button>
       )}
@@ -398,11 +398,11 @@ export function IssueDrawer(props: {
               {failed}
               <div className={ACTIONS}>
                 {create && (
-                  <Button variant="link" disabled={busy} onClick={saveOnly}>
+                  <Button variant="link" busy={busy} onClick={saveOnly}>
                     {t("pages.storySave")}
                   </Button>
                 )}
-                <Button tone="primary" disabled={busy} onClick={commit}>
+                <Button tone="primary" busy={busy} onClick={commit}>
                   {t(create ? "pages.storySaveStart" : "pages.storyStart")}
                 </Button>
               </div>

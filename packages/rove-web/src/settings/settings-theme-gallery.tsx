@@ -172,6 +172,7 @@ export function ThemeGallery(props: {
     setInstalling(name)
     setFailed(null)
     try {
+      /* act-ok: 3 install shows installing at once */
       await client.request("theme.install", { name })
       await loadPrefs(client)
       await setPref(client, props.prefKey, name)
@@ -186,6 +187,7 @@ export function ThemeGallery(props: {
     setImporting(term.id)
     setImportFailed(null)
     try {
+      /* act-ok: 3 import shows installing at once */
       const reply = await client.request<{ name: string }>("theme.importTerminal", { terminal: term.id })
       await loadPrefs(client)
       await setPref(client, props.prefKey, reply.name)

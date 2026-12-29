@@ -211,6 +211,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         const alone = list.length === 1 && clones.length === 0
         const place = auto && !at && alone && pickIds.length <= 1 && attachmentCount === 0 && !commandFrom
         if (!at && !clones.length) setStarting(true)
+        /* act-ok: 3 start form has busy */
         const res = await request<SpawnReply>("task.spawn", {
           ...spawnArgs({
             repos: picked,

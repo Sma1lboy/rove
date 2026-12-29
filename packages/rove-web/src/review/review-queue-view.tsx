@@ -56,7 +56,7 @@ function Row(props: {
       <span className={PG_ROW_LINE}>
         <span className={pgRowNameClass(false)}>{pr.title}</span>
         <span className={PG_ROW_WHEN}>{Number.isFinite(created) ? relativeAge(created, props.now) : ""}</span>
-        <Button disabled={props.busy} onClick={props.onReview}>
+        <Button busy={props.busy} onClick={props.onReview}>
           {t("reviewQueue.start")}
         </Button>
       </span>
@@ -133,6 +133,7 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
     setBusy(pr.number)
     setNotice(t("reviewQueue.preparing", { number: pr.number }))
     try {
+      /* act-ok: 3 prepare button has busy */
       const { ref } = await c.request<{ ref: string }>("review.prepare", { repo: pr.repo, number: pr.number })
       openNewSessionFrom(
         reviewSeed(

@@ -175,6 +175,7 @@ export function usePreviewControls(args: {
   const send = () => {
     setSending(true)
     void c
+      /* act-ok: 3 send button shows busy */
       .request<{ sent: number; delivered: boolean; reason?: string }>("review.send", model.engineTarget(view.taskId))
       .then((r) => {
         toast(

@@ -232,12 +232,12 @@ function MachineLine(p: LineProps) {
         {detailOf(status)}
       </span>
       {actions && p.onSync && p.rove && (
-        <Button variant="link" disabled={p.busy} onClick={p.onSync}>
+        <Button variant="link" busy={p.busy} onClick={p.onSync}>
           {c("useRove")}
         </Button>
       )}
       {actions && p.onLogin && (
-        <Button variant="link" disabled={p.busy} onClick={p.onLogin}>
+        <Button variant="link" busy={p.busy} onClick={p.onLogin}>
           {c("loginThere")}
         </Button>
       )}
@@ -265,11 +265,13 @@ function useGithubActions(model: AppModel, everywhere?: boolean) {
   }
   const login = (key: string) =>
     run(key, async () => {
+      /* act-ok: 3 login action has busy */
       await hub.act("github.login", key === LOCAL ? {} : { machine: key })
       await hub.probe(key)
     })
   const cancel = (key: string) =>
     run(key, async () => {
+      /* act-ok: 3 login action has busy */
       await hub.act("github.login", key === LOCAL ? { cancel: true } : { machine: key, cancel: true })
       await hub.probe(key)
     })
@@ -285,6 +287,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
   const flowing = loginBusy(local?.status)
   const disconnect = () =>
     run(LOCAL, async () => {
+      /* act-ok: 3 logout confirm has busy */
       const out = await act("github.logout", {})
       if (out?.ok) setConfirming(false)
       await refresh()
@@ -364,7 +367,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
       {!local && <Pending rows={1} row="h-7" />}
       <CardFold open={!rove && !!local?.status && !flowing}>
         <div className={CONNECTOR_ACTIONS}>
-          <Button tone="primary" disabled={busy} onClick={() => void login(LOCAL)}>
+          <Button tone="primary" busy={busy} onClick={() => void login(LOCAL)}>
             {c("githubConnect")}
           </Button>
           <span className={SETTINGS_NOTE}>{c("githubUses")}</span>
@@ -390,6 +393,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
     useGithubActions(model)
   const sync = (alias: string) =>
     run(alias, async () => {
+      /* act-ok: 3 sync action has busy */
       const out = await act("github.sync", { machine: alias })
       if (out?.ok) toast(c("synced", { machine: alias, login: rove ?? "" }))
       await probe(alias)

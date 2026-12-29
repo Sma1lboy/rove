@@ -327,6 +327,7 @@ export async function openEditorFlow(model: AppModel, task: TaskRow): Promise<vo
   if (host) return toast(t("elsewhere.editor", { host }))
   try {
     const res = await model.client.request<{ outcome: "opened" | "noEditor" | "failed"; label?: string }>(
+      /* act-ok: 3 editor opens after the reply */
       "task.openEditor",
       { taskId: task.id },
     )

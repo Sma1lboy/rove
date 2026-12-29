@@ -69,6 +69,7 @@ export async function editSplit(
   after?: (reply: SplitReply) => void,
 ): Promise<void> {
   try {
+    /* act-ok: 3 split action waits for the reply */
     const reply = await model.client.request<SplitReply>("tab.split", args)
     if (typeof args.taskId === "string") await model.refreshTabsNow(args.taskId)
     after?.(reply)

@@ -24,6 +24,7 @@ export const typeBack = (box: string, text: string): void => {
 export function removeLeft(model: AppModel, taskId: string, tabId: string, item: Unsent): void {
   const { id, followUp } = item
   if (followUp)
+    /* act-ok: 1 left notice clears at once */
     void model.client.request("queue.cancel", { id: followUp, taskId, tabId, followUp: true }).catch(() => {})
   edit(liveKey(taskId, tabId), (old) => old.filter((one) => one.id !== id))
 }
@@ -137,6 +138,7 @@ export function LeftInGroup(props: {
     dropSend(send.once)
     recordSend({ ...rest, once })
     model.client
+      /* act-ok: 3 resend notice waits on the reply */
       .request("bots.groupSend", { ...send.args, updated: props.updated, once })
       .then(props.onSent, () => recordSend({ ...send, once: onceKey(), failed: true }))
   }

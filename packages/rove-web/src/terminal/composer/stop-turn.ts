@@ -75,6 +75,7 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
   const run = async () => {
     try {
       const unanswered = Symbol()
+      /* act-ok: 3 stop shows stopping state */
       const asked = model.client.request("tab.interrupt", { taskId, tabId })
       if ((await Promise.race([asked, wait(ANSWER_MS).then(() => unanswered)])) === unanswered)
         return toast(t("chatbar.stillWorking"), "error")

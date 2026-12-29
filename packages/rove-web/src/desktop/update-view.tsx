@@ -179,6 +179,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
       if (!installed || restarting) return
       setRestarting(true)
       return void client
+        /* act-ok: 3 restart sets busy at once */
         .request("update.restart", {})
         .catch((err) => err instanceof BridgeRequestError && setRestarting(false))
     }
@@ -187,6 +188,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
       setStarting(true)
       setStatus(null)
       return void client
+        /* act-ok: 3 update button shows busy */
         .request<{ status: RunStatus | null }>("update.run", {})
         .then(
           (r) => {

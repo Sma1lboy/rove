@@ -24,6 +24,7 @@ export async function keepRole(
   model: AppModel,
   role: { id?: string; name: string; purpose: string },
 ): Promise<BotRole> {
+  /* act-ok: 3 role dialog has busy */
   const reply = await model.client.request<Roles & { role: BotRole }>("bots.roleSave" as never, role)
   remember(model, "bots.roles", undefined, { roles: reply.roles })
   toast(t(role.id ? "bots.roleUpdated" : "bots.roleSaved", { name: reply.role.name }))
@@ -62,6 +63,7 @@ export function RoleDialog(props: {
   }
   const remove = (): void =>
     run(async () => {
+      /* act-ok: 3 role dialog has busy */
       const reply = await model.client.request<Roles>("bots.roleDelete" as never, { id: role.id })
       remember(model, "bots.roles", undefined, reply)
       toast(t("bots.roleRemoved", { name: role.name }))
@@ -122,7 +124,7 @@ export function RoleDialog(props: {
             <Button variant="link" onClick={() => cancelForm(key, onDone)}>
               {t("dialog.cancel")}
             </Button>
-            <Button tone="primary" type="submit" disabled={busy || unread || taken || !called || !purpose.trim()}>
+            <Button tone="primary" type="submit" busy={busy} disabled={unread || taken || !called || !purpose.trim()}>
               {t("dialog.save")}
             </Button>
           </div>

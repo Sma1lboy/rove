@@ -114,6 +114,7 @@ export function BotFile(props: FileTarget & { text: string }) {
   const save = () =>
     during(async () => {
       if (draft === null || busy || draft === latest) return
+      /* act-ok: 3 save button has busy */
       const result = await model.client.request<{ conflict?: string }>("bots.fileSave", {
         taskId,
         file: name,
@@ -147,7 +148,7 @@ export function BotFile(props: FileTarget & { text: string }) {
               variant="icon"
               aria-label={t("bots.fileEdit", { name })}
               title={t("bots.fileEdit", { name })}
-              disabled={busy}
+              busy={busy}
               onClick={() => void edit()}
             >
               <Icon name="edit" />
@@ -244,7 +245,7 @@ export function BotFile(props: FileTarget & { text: string }) {
             >
               {t("dialog.cancel")}
             </Button>
-            <Button tone="primary" disabled={busy || draft === latest} onClick={() => void save()}>
+            <Button tone="primary" busy={busy} disabled={draft === latest} onClick={() => void save()}>
               {conflict === null ? t("dialog.save") : t("bots.fileReplace")}
             </Button>
           </div>

@@ -46,6 +46,7 @@ function SessionEngineChip({ model, task, tabId, label }: ChipProps) {
     now.start.effort,
     async (next) => {
       const { applied } = await model.client.request<{ applied: "now" | "after-turn" | "next-start" }>(
+        /* act-ok: 1 engine chip holds the pick */
         "tab.setEngine",
         {
           taskId: task.id,
@@ -95,6 +96,7 @@ function BotEngineChip({ model, task, tabId, label }: ChipProps) {
     key,
     stored,
     async (next) => {
+      /* act-ok: 1 engine chip holds the pick */
       const { applied } = await model.client.request<{ applied: "now" | "next-start" }>("bots.setEffort" as never, {
         ...target,
         effort: next,

@@ -111,7 +111,7 @@ function PairByCode({ relay, onPaired }: { relay: string; onPaired: (computer: C
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-          <Button tone="primary" type="submit" disabled={busy || !code.trim()}>
+          <Button tone="primary" type="submit" busy={busy} disabled={!code.trim()}>
             {t("pairing.codeSubmit")}
           </Button>
         </div>
@@ -143,6 +143,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
       () => setList(otherwise),
     )
   const forget = (c: Computer) => {
+    /* act-ok: 3 forget waits on the reply */
     if (!relayed) return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
     const current = isCurrent(c)
     forgetPages(c)
@@ -219,6 +220,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
         {relay && (
           <PairByCode
             relay={relay}
+            /* act-ok: 3 pair dialog waits on the reply */
             onPaired={(c) => kept(client.request<Paired>("computers.remember", { ...c }), (old) => [...old, c])}
           />
         )}
