@@ -48,21 +48,21 @@ async function quoteInView(page: Page, task: string): Promise<void> {
     await page.waitForTimeout(300)
     return before === was
   })
-  const from = await line.boundingBox()
-  const to = await panel(page).locator(`[data-row="${BIG_LINE}"]`).boundingBox()
+  const from = await line.locator("[data-lines]").boundingBox()
+  const to = await panel(page).locator(`[data-row="${BIG_LINE}"] [data-lines]`).boundingBox()
   if (!from || !to) throw new Error("the lines are not drawn")
-  await page.mouse.move(from.x + 80, from.y + from.height / 2)
+  await page.mouse.move(Math.round(from.x + 12), Math.round(from.y + from.height / 2))
   await page.mouse.down()
-  await page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 })
+  await page.mouse.move(Math.round(to.x + 130), Math.round(to.y + to.height / 2), { steps: 8 })
   await page.mouse.up()
   const quote = page.locator("[data-quote-selection][data-open='true']")
   await quote.waitFor()
   await page.waitForTimeout(300)
   await shoot(page, "desktop-quote")
   const box = await quote.boundingBox()
-  const comment = await panel(page).getByRole("button", { name: "Comment", exact: true }).boundingBox()
-  const inLine = !!box && !!comment && Math.abs(box.y - comment.y) <= 1 && Math.abs(box.height - comment.height) <= 1
-  check("desktop: Quote stands in one line with Comment", inLine && box.x + box.width < comment.x, { box, comment })
+  const note = await panel(page).getByRole("button", { name: "Note", exact: true }).boundingBox()
+  const inLine = !!box && !!note && Math.abs(box.y - note.y) <= 1 && Math.abs(box.height - note.height) <= 1
+  check("desktop: Quote stands in one line with Note", inLine && box.x + box.width < note.x, { box, note })
   await quote.click()
   const typed = () => JSON.stringify(api(home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
   const wanted = `${work}/mix/big.ts:${BIG_LINE}-${BIG_LINE + 1}`

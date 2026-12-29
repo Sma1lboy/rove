@@ -98,12 +98,12 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
         const box = el?.closest("[data-diff-scroll]")?.getBoundingClientRect()
         if (!el || !box) return null
         const { top, bottom } = el.getBoundingClientRect()
-        return top >= box.top && bottom <= box.bottom ? Math.round(((top - box.top) / box.height) * 100) : null
+        return top >= box.top && bottom <= box.bottom ? { at: Math.round(((top - box.top) / box.height) * 100) } : null
       },
       [line - 1, text] as const,
     )
     await page.waitForTimeout(900)
-    return at.jsonValue()
+    return (await at.jsonValue())?.at ?? null
   }
   const quickOpen = async (typed: string) => {
     if (phone) {
@@ -185,8 +185,8 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     await page.getByRole("dialog").getByText("ignored.log").first().waitFor()
     await shot("quick-open-ignored")
     await input.press("Enter")
-    await lineShows(1, "needle")
-    check(`${name}: quick open finds a file Git ignores`, true)
+    const at = await lineShows(1, "needle")
+    check(`${name}: quick open finds a file Git ignores`, at !== null, at)
   })
   await step("quick open without waiting", async () => {
     await (await quickOpen("long:900")).press("Enter")
@@ -197,8 +197,8 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     const input = await quickOpen(`${outside}/not`)
     await page.getByRole("dialog").getByText("notes.txt").first().waitFor()
     await input.press("Enter")
-    await lineShows(1, "one")
-    check(`${name}: quick open opens a file by its whole path`, true)
+    const at = await lineShows(1, "one")
+    check(`${name}: quick open opens a file by its whole path`, at !== null, at)
   })
   await step("recent files", async () => {
     await quickOpen("")

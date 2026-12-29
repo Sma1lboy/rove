@@ -1,5 +1,6 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
+import { showSessionTab } from "../blocks/block-state.ts"
 import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
@@ -91,6 +92,7 @@ export function splitLeaf(
     if (!reply.changed) toast(t("layout.splitTooSmall"), "error")
     else if (reply.split) {
       leaveField()
+      showSessionTab(taskId, { tabId: tab.id, hold: true })
       setActiveLeaf(taskId, tab.id, reply.split, reply.leaf)
     }
   })

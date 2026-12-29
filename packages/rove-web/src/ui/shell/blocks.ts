@@ -9,8 +9,8 @@ export const BLOCK_HEAD =
   "absolute flex min-w-0 items-center gap-0.5 pr-0.5 pl-1 font-sans text-meta [--rail-tools-width:100px] touch:[--rail-tools-width:136px] rail-folded:data-lead:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))] data-trail:pr-[calc(--spacing(0.5)+var(--shell-inset-right,0px))]"
 
 export const blockBodyClass = (shown: boolean, side: boolean): string =>
-  `${side ? "side-panel " : ""}absolute flex min-h-0 min-w-0 flex-col overflow-hidden rounded-overlay border-hairline border-border bg-background ${
-    shown ? "z-1" : "pointer-events-none invisible z-0"
+  `${side ? "side-panel " : ""}absolute min-h-0 min-w-0 flex-col overflow-hidden rounded-overlay border-hairline border-border bg-background ${
+    shown ? "z-1 flex" : side ? "hidden" : "pointer-events-none invisible z-0 flex"
   }`
 
 export const BLOCK_WAVE = "pointer-events-none absolute z-3 overflow-hidden rounded-overlay empty:hidden"

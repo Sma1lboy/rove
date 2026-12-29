@@ -300,7 +300,6 @@ export function BlockHead(props: {
             items={items}
             shown={props.home}
             room={launchRoom(props.width, shown.length, props.corner !== null)}
-            pins={active?.kind === "chat"}
             more={more}
           />
         ) : (

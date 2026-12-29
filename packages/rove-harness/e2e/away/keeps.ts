@@ -67,9 +67,9 @@ export const KEEPS: readonly Scenario[] = [
         await page.mouse.move(400, 500)
       })
       await Bun.sleep(600)
-      await run.step("the files column fills the side panel", async () => {
+      await run.step("the files block reaches the right edge", async () => {
         const spare = await page.locator('section[data-kind="files"]').filter({ visible: true }).evaluate((el) => {
-          const panel = el.closest("aside")!
+          const panel = el.closest("[data-blocks]")!
           return Math.round(panel.getBoundingClientRect().right - el.getBoundingClientRect().right)
         })
         must(spare < 12, `${spare}px beside it are empty`)

@@ -280,6 +280,15 @@ try {
   await page.locator("[data-blocks-folded]").waitFor()
   const folded = await heads(page)
   check("a narrow window shows one block with every tab", folded.length === 1 && (folded[0]?.length ?? 0) === alone.length + 1, folded)
+  await page.locator("[data-block-tab^='page:']").first().click()
+  await page.locator("section[data-kind='browser'] input").filter({ visible: true }).first().click()
+  await page.waitForTimeout(250)
+  const pressed = (await heads(page))[0] ?? []
+  check("a press inside the one block keeps the tab that is looked at in front", pressed.at(-1) === "page*", pressed)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("Control+1")
+  await page.waitForFunction(() => document.querySelector("[data-blocks] [data-block-tab] [aria-selected='true']")?.closest("[data-block-tab]") === document.querySelector("[data-blocks] [data-block-tab]"))
+  check("and Ctrl+1 goes to the first tab that block shows", ((await heads(page))[0] ?? [])[0]?.endsWith("*") === true, await heads(page))
   await page.setViewportSize({ width: 520, height: WIDE.height })
   await page.locator("[data-blocks]").waitFor({ state: "detached" })
   check(

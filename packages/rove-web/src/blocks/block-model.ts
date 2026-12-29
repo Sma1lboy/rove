@@ -27,7 +27,10 @@ export interface Blocks {
   readonly next: number
 }
 
-export const BLOCK_MIN_W = 320
+const BLOCK_MIN_W = 320
+const VIEW_MIN_W = 250
+const LIST_MIN_W = 200
+const LISTS: ReadonlySet<string> = new Set(["files", "quota"])
 export const BLOCK_MIN_H = 150
 export const BLOCK_GAP = 8
 export const SIDE_SHARE = 0.46
@@ -61,6 +64,11 @@ export function leafWith(blocks: Blocks, tab: string): Leaf | undefined {
 export const tabsOf = (blocks: Blocks): readonly string[] => leavesOf(blocks.root).flatMap((one) => one.tabs)
 
 const isSession = (tab: string): boolean => tab.startsWith("chat:") || tab.startsWith("term:")
+
+export function minWidthOf(one: Leaf): number {
+  if (one.tabs.length === 0 || one.tabs.some((tab) => isSession(tab) || tab === "none")) return BLOCK_MIN_W
+  return one.tabs.every((tab) => LISTS.has(tab)) ? LIST_MIN_W : VIEW_MIN_W
+}
 
 export function mainLeaf(blocks: Blocks): Leaf {
   const all = leavesOf(blocks.root)
@@ -342,7 +350,11 @@ export function reconcile(blocks: Blocks, wanted: readonly Wanted[]): Blocks {
   let next = tabsOf(blocks).reduce((acc, tab) => (ids.has(tab) ? acc : remove(acc, tab)), blocks)
   for (const one of wanted) {
     if (leafWith(next, one.id)) continue
-    next = place(next, one.id, one.at ? { leaf: one.at } : one.home, !one.quiet)
+    const term = `term:${one.id.slice(5)}`
+    const twin = one.id.startsWith("chat:") ? leafWith(next, term) : undefined
+    next = twin
+      ? { ...next, root: keepActive(insert(next.root, twin.id, one.id, twin.tabs.indexOf(term)), twin, false) }
+      : place(next, one.id, one.at ? { leaf: one.at } : one.home, !one.quiet)
   }
   return next
 }

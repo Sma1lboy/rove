@@ -343,7 +343,7 @@ export function TranscriptView({
     </div>
   )
   const back = session && (
-    <div className={s.CHAT_EARLIER} data-tp-part="earlier-chat">
+    <div className={footer ? `${s.CHAT_EARLIER} bg-paper` : s.CHAT_EARLIER} data-tp-part="earlier-chat">
       <span className="min-w-0 flex-1">{t("transcript.earlierShown")}</span>
       <Button onClick={() => leaveEarlierChat()}>{t("transcript.earlierBack")}</Button>
     </div>
@@ -411,7 +411,8 @@ export function TranscriptView({
                   {liveStatus}
                 </div>
               )}
-              {back || footer}
+              {back}
+              {footer}
             </div>
           ) : (
             <>

@@ -86,8 +86,10 @@ export const kindOf = (item: BlockItem): string =>
 
 export function selectItem(model: AppModel, task: TaskRow, item: BlockItem): void {
   const { page } = item
-  if ((item.kind === "chat" || item.kind === "term") && item.tab) model.select(task.id, item.tab.id)
-  else if (page) editBrowserColumn(task.id, (col) => activateTab(col, page.id))
+  if ((item.kind === "chat" || item.kind === "term") && item.tab) {
+    const now = model.selection.get()
+    if (now.taskId !== task.id || now.tabId !== item.tab.id) model.select(task.id, item.tab.id)
+  } else if (page) editBrowserColumn(task.id, (col) => activateTab(col, page.id))
 }
 
 export function closeItem(model: AppModel, task: TaskRow, item: BlockItem): void {
@@ -132,6 +134,7 @@ export function useItems(
   const columns = useSettledDiff(task, panel.columns)
   const bot = chatsAsBot(task)
   const engines = tabs.filter((tab) => tab.kind === "engine")
+  const beside = panel.columns.some((col) => col.kind === "chat")
   const items: BlockItem[] = []
   if (bot) {
     const tab = engines[0]
@@ -149,8 +152,8 @@ export function useItems(
       const talks =
         tab.kind === "engine" &&
         screenChatParser(tab.engineProtocol ?? task.engine?.protocol ?? task.engine?.id ?? undefined) !== null
-      const chat = talks && readable
-      const beside = talks && !chat && !!stored && !!leafWith(stored, `term:${tab.id}`)
+      const chat = talks && (readable || beside)
+      const kept = talks && !chat && !!stored && !!leafWith(stored, `term:${tab.id}`)
       const name = tabLabel(tab)
       if (talks)
         items.push({
@@ -160,10 +163,10 @@ export function useItems(
           hint: name,
           icon: chat ? "message-circle" : "terminal",
           closable: false,
-          ...(beside ? { dormant: true as const } : {}),
+          ...(kept ? { dormant: true as const } : {}),
           tab,
         })
-      if (!talks || chat || beside)
+      if (!talks || chat || kept)
         items.push({
           id: `term:${tab.id}`,
           kind: "term",

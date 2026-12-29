@@ -83,8 +83,8 @@ async function desktop(origin: string): Promise<void> {
     }))
     await row(page, "T-IDLE").click()
     await settle(page, 600)
-    await measure(page, "desktop: switch tab (ctrl+1 / ctrl+2)", (i) => {
-      const [key, tab] = i % 2 ? ["Control+1", "tab-1"] : ["Control+2", "tab-3"]
+    await measure(page, "desktop: switch tab (ctrl+2 / ctrl+3)", (i) => {
+      const [key, tab] = i % 2 ? ["Control+2", "tab-1"] : ["Control+3", "tab-3"]
       return { act: () => page.keyboard.press(key as string), seen: { sel: `[data-stream="T-IDLE::${tab}"]` } }
     })
     await row(page, "T-LAND").click()

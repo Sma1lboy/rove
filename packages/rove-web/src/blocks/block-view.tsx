@@ -55,7 +55,7 @@ import {
   tabsOf,
 } from "./block-model.ts"
 import { seedBlocks } from "./block-seed.ts"
-import { blockBusy, editBlocks, setBlocks, useBlocks } from "./block-state.ts"
+import { blockBusy, editBlocks, noteFocused, setBlocks, useBlocks } from "./block-state.ts"
 import { grantWishes, wishOf } from "./block-wish.ts"
 
 interface Size {
@@ -217,6 +217,7 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
   for (const box of boxes.leaves) for (const tab of box.leaf.tabs) boxOf.set(tab, box)
   const focusedLeaf =
     boxes.leaves.length === 1 ? boxes.leaves[0]?.leaf.id : ((held ? boxOf.get(held)?.leaf.id : undefined) ?? seen.focus)
+  noteFocused(task.id, boxes.leaves.find((box) => box.leaf.id === focusedLeaf)?.leaf)
   const mainId = mainLeaf(seen).id
   const fronts = new Set(boxes.leaves.flatMap((box) => box.leaf.active ?? []))
   const mainBox = boxes.leaves.find((box) => box.leaf.tabs.some((tab) => leafWith(seen, tab)?.id === mainId))
@@ -321,8 +322,8 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
   })
 
   const focus = (leaf: string) => {
-    editBlocks(task.id, (now) => focusLeaf(now, leaf))
-    const shown = leafOf(seen, leaf)?.active
+    const shown = boxes.leaves.find((box) => box.leaf.id === leaf)?.leaf.active
+    editBlocks(task.id, (now) => focusLeaf(now, (shown ? leafWith(now, shown)?.id : undefined) ?? leaf))
     const item = shown ? byId.get(shown) : undefined
     if (item) selectItem(model, task, item)
   }

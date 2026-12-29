@@ -108,13 +108,12 @@ export function BlockLauncher(props: {
   items: ReadonlyMap<string, BlockItem>
   shown: ReadonlySet<string>
   room: number
-  pins: boolean
   more: readonly MenuItem[]
 }) {
   const { model, task, items, shown } = props
   useStore(spacesOf(model.client))
   const pinned = task.id in useStore(pins)
-  const pin = props.pins ? pinMenu(model, task) : null
+  const pin = pinMenu(model, task)
   const more = pin ? [...props.more, { ...pin, section: "pin" }] : props.more
   const unread = usePanelUnreadSet()
   const bot = chatsAsBot(task)

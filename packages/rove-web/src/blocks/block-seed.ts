@@ -21,7 +21,8 @@ export function seedBlocks(
     readonly packWidth?: number
   },
 ): Blocks {
-  const sideChat = panel.columns.some((col) => col.kind === "chat")
+  const sideChat =
+    panel.columns.some((col) => col.kind === "chat") && items.some((item) => isSession(item.id) && !isChat(item.id))
   const has = (id: string): boolean => items.some((item) => item.id === id)
   let blocks = newBlocks()
   for (const item of items) {

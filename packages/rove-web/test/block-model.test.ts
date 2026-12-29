@@ -67,7 +67,7 @@ test("boxes fill the room and keep every block above its minimum", () => {
   let b = place(place(newBlocks(), "chat:tab-1", "main"), "page:1", "side")
   b = setWeights(b, [], [0.95, 0.05])
   const { leaves, dividers } = layout(b.root, 1000, 600)
-  expect(leaves.map((l) => Math.round(l.w))).toEqual([672, 320])
+  expect(leaves.map((l) => Math.round(l.w))).toEqual([742, 250])
   expect(dividers).toHaveLength(1)
   expect(Math.round((leaves[1]?.x ?? 0) + (leaves[1]?.w ?? 0))).toBe(1000)
 })
@@ -75,13 +75,13 @@ test("boxes fill the room and keep every block above its minimum", () => {
 test("a window too narrow for two columns shows one block with every tab, and the stored tree is untouched", () => {
   let b = place(place(place(newBlocks(), "chat:tab-1", "main"), "page:1", "side"), "page:2", "side")
   b = applyDrop(b, "page:2", { kind: "edge", leaf: leavesOf(b.root)[1]?.id as string, edge: "down" })
-  const narrow = fit(b.root, 600, 700)
+  const narrow = fit(b.root, 560, 700)
   expect(narrow.kind).toBe("leaf")
   expect(leavesOf(narrow)[0]?.tabs).toEqual(["chat:tab-1", "page:1", "page:2"])
   expect(tabsOf(b)).toHaveLength(3)
   expect(leavesOf(fit(b.root, 1200, 700))).toHaveLength(3)
   expect(leavesOf(fit(b.root, 1200, 250))).toHaveLength(2)
-  expect(leavesOf(fit(b.root, 600, 700, "page:2"))[0]?.active).toBe("page:2")
+  expect(leavesOf(fit(b.root, 560, 700, "page:2"))[0]?.active).toBe("page:2")
 })
 
 test("a window with room for two columns keeps the chat beside the rest, and only the innermost side-by-side pair merges", () => {
@@ -97,6 +97,38 @@ test("a window with room for two columns keeps the chat beside the rest, and onl
   expect(leavesOf(fit(b.root, 640, 700))).toHaveLength(1)
 })
 
+test("a list needs 200px, another view or a page 250px and a conversation 320px, so the chat, Files, Diff and a page fit a 1440 window", () => {
+  let b = place(newBlocks(), "chat:tab-1", "main")
+  for (const tab of ["files", "diff", "page:1"]) b = place(b, tab, "side")
+  const wide = layout(fit(b.root, 1160, 700), 1160, 700)
+  expect(wide.leaves.map((one) => one.leaf.tabs.join(","))).toEqual(["chat:tab-1", "files", "diff", "page:1"])
+  expect(wide.leaves.map((one) => Math.round(one.w))).toEqual([436, 200, 250, 250])
+  expect(leavesOf(fit(b.root, 1000, 700)).map((one) => one.tabs.join(","))).toEqual([
+    "chat:tab-1",
+    "files",
+    "diff,page:1",
+  ])
+})
+
+test("blocks start and end on whole pixels whatever their shares, with the gap between them unchanged", () => {
+  let b = place(newBlocks(), "chat:tab-1", "main")
+  for (const tab of ["files", "page:1"]) b = place(b, tab, "side")
+  const { leaves } = layout(fit(b.root, 1144, 854), 1144, 854)
+  expect(leaves.map((one) => [one.x, one.w])).toEqual([
+    [0, 451],
+    [459, 226],
+    [693, 451],
+  ])
+})
+
+test("the old chat-in-the-sidebar layout with a single session tab keeps that tab in the first block, never an empty one", () => {
+  const panel: TaskPanel = { columns: [{ kind: "chat" }], weights: {} }
+  const alone = seedBlocks([{ id: "chat:tab-1" }], panel, { terminalFirst: true })
+  expect(shape(alone)).toBe("[chat:tab-1]")
+  const both = seedBlocks([{ id: "chat:tab-1" }, { id: "term:tab-1", optional: true }], panel, { terminalFirst: true })
+  expect(shape(both)).toBe("row([term:tab-1] [chat:tab-1])")
+})
+
 test("every view gets a block of its own and web pages share one, so opening a file leaves the file list in sight", () => {
   let b = place(place(newBlocks(["chat:tab-1"]), "files", "side"), "page:t1", "side")
   expect(shape(b)).toBe("row([chat:tab-1] [files] [page:t1])")
@@ -110,6 +142,18 @@ test("every view gets a block of its own and web pages share one, so opening a f
   ])
   const pageFirst = place(place(newBlocks(["chat:tab-1"]), "page:t1", "side"), "files", "side")
   expect(shape(pageFirst)).toBe("row([chat:tab-1] [files] [page:t1])")
+})
+
+test("a chat that turns up for a terminal already on screen joins its block without covering it", () => {
+  const typing = activate(place(newBlocks(["term:tab-1"]), "files", "side"), "term:tab-1")
+  const b = reconcile(typing, [
+    { id: "chat:tab-1", home: "main" },
+    { id: "term:tab-1", home: "main" },
+    { id: "files", home: "side" },
+  ])
+  expect(shape(b)).toBe("row([chat:tab-1 term:tab-1] [files])")
+  expect(leafWith(b, "term:tab-1")?.active).toBe("term:tab-1")
+  expect(b.focus).toBe(typing.focus)
 })
 
 test("with the terminal split below the chat, a view and a page still open in columns on the right", () => {

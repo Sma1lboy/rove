@@ -1,7 +1,6 @@
 import {
   BLOCK_GAP,
   BLOCK_MIN_H,
-  BLOCK_MIN_W,
   type BlockNode,
   type Blocks,
   type Dir,
@@ -10,14 +9,14 @@ import {
   type Split,
   leavesOf,
   mapLeaves,
+  minWidthOf,
   moveTab,
   splitOff,
   splitRoot,
 } from "./block-model.ts"
 
 function minAlong(node: BlockNode, dir: Dir): number {
-  const min = dir === "row" ? BLOCK_MIN_W : BLOCK_MIN_H
-  if (node.kind === "leaf") return min
+  if (node.kind === "leaf") return dir === "row" ? minWidthOf(node) : BLOCK_MIN_H
   const each = node.children.map((child) => minAlong(child, dir))
   return node.dir === dir ? each.reduce((a, b) => a + b, 0) + BLOCK_GAP * (each.length - 1) : Math.max(...each)
 }
@@ -81,14 +80,16 @@ export function splitAt(root: BlockNode, path: readonly number[]): Split | undef
 function fitSizes(kids: readonly BlockNode[], weights: readonly number[], dir: Dir, room: number): number[] {
   const free = room - BLOCK_GAP * (kids.length - 1)
   const mins = kids.map((kid) => minAlong(kid, dir))
+  const held = new Set<number>()
   let sizes = shares(weights, free)
   for (let pass = 0; pass < kids.length; pass++) {
-    const short = sizes.map((size, i) => size < (mins[i] as number))
-    if (!short.some(Boolean)) break
-    const fixed = sizes.reduce((sum, _size, i) => sum + (short[i] ? (mins[i] as number) : 0), 0)
-    const loose = weights.reduce((sum, w, i) => sum + (short[i] ? 0 : w), 0) || 1
+    const short = sizes.flatMap((size, i) => (!held.has(i) && size < (mins[i] as number) ? [i] : []))
+    if (short.length === 0) break
+    for (const i of short) held.add(i)
+    const fixed = mins.reduce((sum, min, i) => sum + (held.has(i) ? min : 0), 0)
+    const loose = weights.reduce((sum, w, i) => sum + (held.has(i) ? 0 : w), 0) || 1
     sizes = sizes.map((_size, i) =>
-      short[i] ? (mins[i] as number) : ((weights[i] as number) / loose) * (free - fixed),
+      held.has(i) ? (mins[i] as number) : ((weights[i] as number) / loose) * (free - fixed),
     )
   }
   return sizes
@@ -113,6 +114,18 @@ export interface DividerBox extends Box {
   readonly mins: readonly number[]
 }
 
+function wholePixels(sizes: readonly number[]): number[] {
+  let at = 0
+  let edge = 0
+  return sizes.map((size) => {
+    at += size
+    const next = Math.round(at)
+    const whole = next - edge
+    edge = next
+    return whole
+  })
+}
+
 export function layout(root: BlockNode, w: number, h: number): { leaves: LeafBox[]; dividers: DividerBox[] } {
   const leaves: LeafBox[] = []
   const dividers: DividerBox[] = []
@@ -122,7 +135,7 @@ export function layout(root: BlockNode, w: number, h: number): { leaves: LeafBox
       return
     }
     const row = node.dir === "row"
-    const sizes = fitSizes(node.children, node.weights, node.dir, row ? box.w : box.h)
+    const sizes = wholePixels(fitSizes(node.children, node.weights, node.dir, row ? box.w : box.h))
     const mins = node.children.map((kid) => minAlong(kid, node.dir))
     let at = row ? box.x : box.y
     node.children.forEach((child, i) => {

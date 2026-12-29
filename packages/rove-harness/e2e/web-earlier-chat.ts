@@ -176,9 +176,14 @@ interface Steps {
 async function leave(page: Page, phone: boolean, { open, current, shot, fail }: Steps): Promise<void> {
   if (!phone) {
     await open()
+    await page.locator("[data-block-body][data-kind='chat']").filter({ visible: true }).first().click({ position: { x: 12, y: 12 } })
+    await page.waitForTimeout(200)
+    if (!(await page.getByRole("button", { name: "Back to the current one" }).filter({ visible: true }).count()))
+      fail("a press inside an earlier conversation closed it")
     await page.keyboard.press("Control+2")
-    await current("picking another tab of the session")
+    await page.waitForFunction(() => document.activeElement?.matches("textarea.xterm-helper-textarea, textarea.gespenst__input"))
     await page.keyboard.press("Control+1")
+    await current("picking another tab of the session")
   }
   await open()
   await (phone ? page.locator('[data-phone-tabs] [data-tab="inbox"]') : page.getByText(/^Inbox \d+$/).first()).click()

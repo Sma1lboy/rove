@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "../store.ts"
-import { type BlockNode, type Blocks, activate, leafOf, leafWith, newBlocks, tabsOf } from "./block-model.ts"
+import { type BlockNode, type Blocks, type Leaf, activate, leafOf, leafWith, newBlocks, tabsOf } from "./block-model.ts"
 
 const KEY = "rove.web.blocks"
 const KEPT = 50
@@ -118,11 +118,15 @@ export const engineIn = (now: Blocks | undefined, tabId?: string): boolean =>
 
 export const engineShown = (taskId: string, tabId?: string): boolean => engineIn(all.get()[taskId], tabId)
 
-export function showSessionTab(taskId: string, o: { readonly tabId?: string; readonly chat?: boolean } = {}): void {
+export function showSessionTab(
+  taskId: string,
+  o: { readonly tabId?: string; readonly chat?: boolean; readonly hold?: boolean } = {},
+): void {
   editBlocks(taskId, (now) => {
     const open = sessionTabs(now, o.tabId, o.chat === true)
-    if (open.length === 0 || open.some((id) => visible(now, id))) return now
-    return activate(now, open.find((id) => leafWith(now, id)?.active === id) ?? (open[0] as string))
+    const seen = open.find((id) => visible(now, id))
+    if (open.length === 0 || (seen && !o.hold)) return now
+    return activate(now, seen ?? open.find((id) => leafWith(now, id)?.active === id) ?? (open[0] as string))
   })
 }
 
@@ -130,8 +134,15 @@ export function focusedTabs(
   taskId: string,
 ): { readonly tabs: readonly string[]; readonly active: string | null } | null {
   const now = all.get()[taskId]
-  const at = now && leafOf(now, now.focus)
+  const at = drawn.get(taskId) ?? (now && leafOf(now, now.focus))
   return at ? { tabs: at.tabs, active: at.active } : null
+}
+
+const drawn = new Map<string, Leaf>()
+
+export function noteFocused(taskId: string, leaf: Leaf | undefined): void {
+  if (leaf) drawn.set(taskId, leaf)
+  else drawn.delete(taskId)
 }
 
 export const blockBusy = createStore<"drag" | "resize" | null>(null)
