@@ -2,4 +2,4 @@
 "@sma1lboy/rove": patch
 ---
 
-[web] A final pass on the "clicked and nothing happened" controls: group messages keep their place when the placeholder becomes real, queued messages show dots only on the pressed action, failed bot endpoint saves keep what you typed, routine engine reorders move at once, connector and engine profile buttons wait independently, bot question answers keep focus and return it to the message box, waiting session rows keep their mark until dots arrive, routine pause and run now stay in step with the list, offer results are said once, new session keeps the keyboard while starting, and removing a queued message returns focus to the message box.
+[web] More controls that answer the press: reordering a routine's engines moves at once, each connector button waits on its own, answering a bot's question keeps the keyboard focus and returns it to the message box, the result of an offer is said once instead of in a toast and in the chat, New session keeps the keyboard while the session starts, and removing a queued message with the pointer returns focus to the message box.
