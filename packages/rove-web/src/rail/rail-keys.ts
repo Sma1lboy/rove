@@ -5,6 +5,7 @@ import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { chordCandidates } from "../keys/chord.ts"
 import { keysOf } from "../keys/user-keys.ts"
+import { engineEdit } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { offeredEngines } from "../new-session/new-session.ts"
 import { enterWorkspace, openCompare, openPage } from "../shell/layout.ts"
@@ -133,17 +134,20 @@ export function openTaskRow(model: AppModel, taskId: string): void {
   if (open && !talksFirst(model.client)) focusActiveTerminal()
 }
 
-async function cycleTaskEngine(model: AppModel, row: Stop | undefined): Promise<void> {
+export async function cycleTaskEngine(model: AppModel, row: Stop | undefined): Promise<void> {
   if (row?.kind !== "task" || row.machine !== undefined || chatsAsBot(row.task)) return
   try {
     const { engines } = await model.client.request<{
       engines: Array<{ id: string; name: string; ready?: boolean; enabled?: boolean }>
     }>("engines.list")
     const usable = offeredEngines(engines).filter((e) => e.ready !== false)
-    const i = usable.findIndex((e) => e.id === row.task.engine?.id)
+    const task = model.tasks.get()?.tasks.find((t) => t.id === row.task.id) ?? row.task
+    const i = usable.findIndex((e) => e.id === task.engine?.id)
     const next = usable[(i + 1) % usable.length]
-    if (!next || next.id === row.task.engine?.id) return
-    await model.client.request("task.setCommand", { taskId: row.task.id, engine: next.id })
+    if (!next || next.id === task.engine?.id) return
+    await model.optimistic(engineEdit(task.id, next), () =>
+      model.client.request("task.setCommand", { taskId: task.id, engine: next.id }),
+    )
     toast(t("rail.engineSwitched", { engine: next.name }))
   } catch (e) {
     toast(t("rail.engineSwitchFailed", { error: e instanceof Error ? e.message : String(e) }), "error")

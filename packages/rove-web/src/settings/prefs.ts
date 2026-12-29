@@ -209,10 +209,20 @@ function syncLocale(prefs: Prefs): void {
 }
 syncLocale(prefsStore.get().prefs)
 
+interface Waiting {
+  readonly seq: number
+  readonly value: unknown
+  confirmed: unknown
+}
+const waiting = new Map<PrefKey, Waiting>()
+let seq = 0
+
+const held = (): Partial<Prefs> => Object.fromEntries([...waiting].map(([key, w]) => [key, w.value])) as Partial<Prefs>
+
 function accept(reply: PrefsReply): void {
   const next: PrefsState = {
     loaded: true,
-    prefs: { ...DEFAULTS, ...reply.prefs },
+    prefs: { ...DEFAULTS, ...reply.prefs, ...held() },
     options: reply.options,
     info: reply.info,
     themes: reply.themes,
@@ -241,20 +251,28 @@ export async function setPref<K extends PrefKey>(
   value: Prefs[K],
   options?: SetPrefOptions,
 ): Promise<void> {
-  const before = prefsStore.get()
   const optimistic = options?.optimistic !== false
+  const mine = ++seq
   if (optimistic) {
+    const before = prefsStore.get()
+    const confirmed = waiting.has(key) ? waiting.get(key)?.confirmed : before.prefs[key]
+    waiting.set(key, { seq: mine, value, confirmed })
     prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: value } })
     syncLocale(prefsStore.get().prefs)
   }
   try {
     const reply = await client.request<{ prefs: Prefs }>("prefs.set", { key, value })
-    const now = prefsStore.get()
-    accept({ ...now, prefs: reply.prefs })
+    const latest = waiting.get(key)
+    if (latest?.seq === mine) waiting.delete(key)
+    else if (latest) latest.confirmed = value
+    accept({ ...prefsStore.get(), prefs: reply.prefs })
   } catch (err) {
-    if (optimistic) {
-      prefsStore.set(before)
-      syncLocale(before.prefs)
+    const latest = waiting.get(key)
+    if (latest?.seq === mine) {
+      waiting.delete(key)
+      const now = prefsStore.get()
+      prefsStore.set({ ...now, prefs: { ...now.prefs, [key]: latest.confirmed as Prefs[K] } })
+      syncLocale(prefsStore.get().prefs)
     }
     if (options?.onError) options.onError(err)
     else toast(err instanceof Error ? err.message : String(err), "error")

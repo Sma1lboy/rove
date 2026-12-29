@@ -237,6 +237,17 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     }
   }
   const subscribed = ops["tasks.subscribe"]
+  if (op === "task.move" && isObj(subscribed) && Array.isArray(subscribed.tasks)) {
+    const rows = subscribed.tasks.filter(isObj)
+    const at = rows.findIndex((row) => row.id === args.taskId)
+    const other = rows[at + (args.direction === "up" ? -1 : 1)]
+    const row = rows[at]
+    if (row && other && row.repo === other.repo) [row.order, other.order] = [other.order ?? 0, row.order ?? 0]
+    rows.sort((x, y) => Number(x.order) - Number(y.order))
+    subscribed.tasks = rows
+    return {}
+  }
+  if (op === "task.syncBase") return { baseRef: "main", alreadyCurrent: false }
   if ((op === "gate.answer" || op === "gate.skip") && isObj(subscribed)) {
     const ids = Array.isArray(args.gateIds) ? args.gateIds : [args.gateId]
     const other = (row: Json) => !isObj(row) || !(ids.includes(row.id) || ids.includes(row.gateId))
@@ -458,7 +469,8 @@ class DemoSocket {
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
-        if (op === "bots.chatNew" || op === "gate.answer" || op === "gate.skip" || op === "attention.update")
+        const moved = op === "task.move"
+        if (moved || op === "bots.chatNew" || op === "gate.answer" || op === "gate.skip" || op === "attention.update")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
       delay,

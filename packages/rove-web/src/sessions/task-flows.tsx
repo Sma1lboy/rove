@@ -13,6 +13,7 @@ import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
 import { everyRow } from "../lib/every-row.ts"
+import { once } from "../lib/press/once.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent, engineTab, showEngine } from "../new-session/engine-prefill.ts"
 import { projectNamer } from "../rail/project-namer.ts"
@@ -268,7 +269,10 @@ function publishFlow(
 
 export async function syncBaseFlow(model: AppModel, taskId: string): Promise<void> {
   try {
-    const res = await model.client.request<{ baseRef: string; alreadyCurrent: boolean }>("task.syncBase", { taskId })
+    const res = await once(`sync:${taskId}`, t("taskops.syncing"), () =>
+      model.client.request<{ baseRef: string; alreadyCurrent: boolean }>("task.syncBase", { taskId }),
+    )
+    if (!res) return
     toast(tc("tasks", res.alreadyCurrent ? "sync.alreadyCurrent" : "sync.done", { base: res.baseRef }))
   } catch (err) {
     const msg = errorText(err)
@@ -286,10 +290,13 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
 
 export async function fixChecksFlow(model: AppModel, taskId: string): Promise<void> {
   try {
-    const res = await model.client.request<{ outcome: "sent" | "none" | "unavailable"; detail?: string }>(
-      "task.fixChecks",
-      model.engineTarget(taskId),
+    const res = await once(`fix:${taskId}`, t("taskops.fixSending"), () =>
+      model.client.request<{ outcome: "sent" | "none" | "unavailable"; detail?: string }>(
+        "task.fixChecks",
+        model.engineTarget(taskId),
+      ),
     )
+    if (!res) return
     if (res.outcome === "unavailable") {
       toast(tc("files", "toast.ciChecksUnavailable", { detail: firstLine(res.detail ?? "") }), "error")
     } else if (res.outcome === "none") toast(tc("files", "toast.ciNoFailingChecks"), "error")

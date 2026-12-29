@@ -32,7 +32,7 @@ type Movable = Extract<NavRow, { kind: "task" }>
 
 export async function moveBot(model: AppModel, bot: TaskRow, to: TaskRow, side: "before" | "after"): Promise<boolean> {
   try {
-    await model.client.request("project.move", { repo: bot.repo, target: to.repo, side })
+    await model.act("project.move", { repo: bot.repo, target: to.repo, side })
     return true
   } catch (err) {
     toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
@@ -51,7 +51,7 @@ export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Pro
   }
   const direction = delta < 0 ? "up" : "down"
   try {
-    await model.client.request("task.move", { taskId: row.task.id, direction })
+    await model.act("task.move", { taskId: row.task.id, direction })
   } catch (err) {
     toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
   }
@@ -60,7 +60,7 @@ export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Pro
 export async function moveTaskBy(model: AppModel, taskId: string, steps: number): Promise<boolean> {
   const direction = steps < 0 ? "up" : "down"
   try {
-    for (let i = 0; i < Math.abs(steps); i++) await model.client.request("task.move", { taskId, direction })
+    await Promise.all(Array.from({ length: Math.abs(steps) }, () => model.act("task.move", { taskId, direction })))
     return true
   } catch (err) {
     toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")

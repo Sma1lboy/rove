@@ -283,7 +283,7 @@ export class AppModel {
   }
 
   act<T = unknown>(op: string, args: Readonly<Record<string, unknown>>): Promise<T> {
-    const edit = taskEdit(op, args)
+    const edit = taskEdit(op, args, [...(this.tasks.get()?.tasks ?? []), ...this.remote.get()])
     const send = () => this.client.request<T>(op, args)
     return edit ? this.optimistic(edit, send) : send()
   }

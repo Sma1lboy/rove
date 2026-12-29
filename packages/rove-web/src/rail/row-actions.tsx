@@ -70,8 +70,8 @@ export function projectMenu(model: AppModel, repo: string, info: ProjectInfo): M
       label,
       section: "edit",
       run: () =>
-        void model.client
-          .request("project.move", { repo, target, side })
+        void model
+          .act("project.move", { repo, target, side })
           .catch((e) => toast(tc("tasks", "toast.moveFailed", { error: String(e) }), "error")),
     })
   }
@@ -362,7 +362,10 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
       label: tc("tasks", "menu.moveOut"),
       section: "edit",
       phoneTop: true,
-      run: () => void model.act("task.moveOut", { taskId: task.id }),
+      run: () =>
+        void model
+          .act("task.moveOut", { taskId: task.id })
+          .catch((e) => toast(tc("tasks", "toast.moveFailed", { error: requestErrorText(e) }), "error")),
     })
   }
   if (local && !task.routine && !task.parentTaskId && !task.extraRepoCount) {
