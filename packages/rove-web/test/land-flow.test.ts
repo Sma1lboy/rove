@@ -245,6 +245,11 @@ test("a push whose other repositories could not be checked is not shown as a suc
 test("a sync the other computer never answered is not called a failure", async () => {
   const lost = new BridgeRequestError("MACHINE_NO_ANSWER", "may or may not have happened", {})
   const client = { request: async () => Promise.reject(lost) }
-  await syncBaseFlow({ client } as unknown as AppModel, "t")
+  const model = {
+    client,
+    tasks: createStore({ tasks: [{ id: "t", label: "t" } as TaskRow] }),
+    remote: createStore([] as TaskRow[]),
+  } as unknown as AppModel
+  await syncBaseFlow(model, "t")
   expect(toasts.get()[0]?.text).toBe(lost.message)
 })
