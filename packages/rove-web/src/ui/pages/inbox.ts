@@ -6,9 +6,11 @@ export const INBOX_LINE = "flex min-w-0 items-baseline gap-2"
 export const INBOX_BADGE = "flex-none font-sans text-meta font-normal normal-nums"
 export const INBOX_AGE = `${INBOX_BADGE} min-w-19 text-right text-subtle-foreground`
 export const INBOX_AGE_YIELDS = "group-hover/card:invisible group-focus-within/card:invisible"
-export const INBOX_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5"
+export const INBOX_TEXT = "grid min-w-0 flex-1 grid-cols-[4px_minmax(0,1fr)] items-center gap-x-1.5 gap-y-0.5"
+export const INBOX_UNREAD = "size-1 translate-y-px rounded-full bg-foreground"
 export const INBOX_LABEL = "row-title truncate leading-4.5"
-export const INBOX_SUB = "truncate font-sans text-meta leading-4 font-normal normal-nums text-subtle-foreground"
+export const INBOX_SUB =
+  "col-start-2 truncate font-sans text-meta leading-4 font-normal normal-nums text-subtle-foreground"
 export const INBOX_CARD = "group/card relative flex"
 export const INBOX_CARD_MAIN = "min-w-0 flex-1 pr-2"
 export const INBOX_ACTIONS = "absolute inset-y-0 right-2 flex items-center gap-0.5"
