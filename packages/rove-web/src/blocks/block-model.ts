@@ -206,15 +206,14 @@ export function place(
   const open = leafWith(blocks, tab)
   if (open) return show ? activate(blocks, tab) : blocks
   if (typeof where === "object") {
-    if (!leafOf(blocks, where.leaf)) return place(blocks, tab, "side", show)
+    if (!leafOf(blocks, where.leaf)) return place(blocks, tab, isSession(tab) ? "main" : "side", show)
     return surfaced(settle({ ...blocks, focus: where.leaf }, insert(blocks.root, where.leaf, tab, where.index)), tab)
   }
   const main = mainLeaf(blocks)
   const put = (next: Blocks): Blocks => (show ? surfaced(next, tab) : next)
   if (where === "main") return put({ ...blocks, root: keepActive(insert(blocks.root, main.id, tab), main, show) })
   const side = sideLeaf(blocks)
-  const kin = (one: Leaf): boolean =>
-    isSession(tab) || one.tabs.some((id) => !isSession(id) && isPage(id) === isPage(tab))
+  const kin = (one: Leaf): boolean => isSession(tab) || (isPage(tab) && one.tabs.some(isPage))
   const home = side && kin(side) ? side : leavesOf(blocks.root).find((one) => one.id !== main.id && kin(one))
   if (home) return put({ ...blocks, root: keepActive(insert(blocks.root, home.id, tab), home, show), side: home.id })
   const views = (one: Leaf): boolean => one.id !== main.id && !one.tabs.every(isSession)

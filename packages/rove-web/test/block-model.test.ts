@@ -97,12 +97,17 @@ test("a window with room for two columns keeps the chat beside the rest, and onl
   expect(leavesOf(fit(b.root, 640, 700))).toHaveLength(1)
 })
 
-test("web pages and list views get a block each, so opening a file leaves the file list in sight", () => {
+test("every view gets a block of its own and web pages share one, so opening a file leaves the file list in sight", () => {
   let b = place(place(newBlocks(["chat:tab-1"]), "files", "side"), "page:t1", "side")
   expect(shape(b)).toBe("row([chat:tab-1] [files] [page:t1])")
   expect(splitAt(b.root, [])?.weights).toEqual([0.4, 0.2, 0.4])
   b = place(place(b, "diff", "side"), "page:t2", "side")
-  expect(leavesOf(b.root).map((leaf) => leaf.tabs.join(","))).toEqual(["chat:tab-1", "files,diff", "page:t1,page:t2"])
+  expect(leavesOf(b.root).map((leaf) => leaf.tabs.join(","))).toEqual([
+    "chat:tab-1",
+    "files",
+    "diff",
+    "page:t1,page:t2",
+  ])
   const pageFirst = place(place(newBlocks(["chat:tab-1"]), "page:t1", "side"), "files", "side")
   expect(shape(pageFirst)).toBe("row([chat:tab-1] [files] [page:t1])")
 })

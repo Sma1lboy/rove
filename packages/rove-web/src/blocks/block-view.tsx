@@ -218,6 +218,7 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
   const focusedLeaf =
     boxes.leaves.length === 1 ? boxes.leaves[0]?.leaf.id : ((held ? boxOf.get(held)?.leaf.id : undefined) ?? seen.focus)
   const mainId = mainLeaf(seen).id
+  const fronts = new Set(boxes.leaves.flatMap((box) => box.leaf.active ?? []))
   const mainBox = boxes.leaves.find((box) => box.leaf.tabs.some((tab) => leafWith(seen, tab)?.id === mainId))
   const corner =
     zoomed || boxes.leaves.length > 1
@@ -389,7 +390,8 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
             several={boxes.leaves.length > 1 || !!zoomed}
             zoomed={seen.zoom ?? null}
             corner={box.leaf.id === corner ? mainId : null}
-            news={box === mainBox}
+            home={box === mainBox ? fronts : null}
+            width={box.w}
             lead={box.x === 0 && box.y === 0}
             trail={box.y === 0 && !!size && box.x + box.w >= size.w - 1}
             onPick={pick}

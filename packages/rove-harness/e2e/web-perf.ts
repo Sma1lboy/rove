@@ -285,8 +285,7 @@ async function runBrowserSuite(
     metrics.browserViewDiffMs = await measureViewSwitch(
       page,
       async () => {
-        await page.locator("[data-block-add]").first().click()
-        await page.getByRole("menuitem", { name: "Diff", exact: true }).click()
+        await page.locator('[data-block-launch="diff"]').first().click()
       },
       async () => {
         await page.locator("section[data-kind='diff']").first().waitFor({ timeout: 5000 })
@@ -298,8 +297,7 @@ async function runBrowserSuite(
     metrics.browserViewFilesMs = await measureViewSwitch(
       page,
       async () => {
-        await page.locator("[data-block-add]").first().click()
-        await page.getByRole("menuitem", { name: "Files", exact: true }).click()
+        await page.locator('[data-block-launch="files"]').first().click()
       },
       async () => {
         await page.locator("section[data-kind='files']").first().waitFor({ timeout: 5000 })

@@ -34,7 +34,8 @@ const shown = (tab: string) => leafWith(blocksOf("K"), tab)?.active
 const held = () => leafOf(blocksOf("K"), blocksOf("K").focus)?.active
 
 test("the tab keys move through the block that has the focus and leave the other blocks alone", () => {
-  const start = place(place(newBlocks(["term:tab-1", "term:tab-2"]), "files", "side"), "diff", "side")
+  const side = place(newBlocks(["term:tab-1", "term:tab-2"]), "files", "side")
+  const start = place(side, "diff", { leaf: leafWith(side, "files")?.id ?? "" })
   setBlocks("K", activate(activate(start, "files"), "term:tab-1"), false)
 
   expect(stepBlockTab(model, 1)).toBe(true)

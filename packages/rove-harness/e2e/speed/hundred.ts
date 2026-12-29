@@ -214,10 +214,7 @@ try {
           await row(id).click()
           await closeFiles()
         },
-        act: async () => {
-          await page.locator("[data-block-add]").filter({ visible: true }).first().click()
-          await page.getByRole("menuitem", { name: "Files", exact: true }).click()
-        },
+        act: () => page.locator('[data-block-launch="files"]').filter({ visible: true }).first().click(),
         seen: files,
       }
     })

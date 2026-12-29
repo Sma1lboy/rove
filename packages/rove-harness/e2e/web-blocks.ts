@@ -6,6 +6,7 @@ import { openWebSite } from "./web-site.ts"
 
 const SESSION = "T-WORK"
 const OTHER = "T-IDLE"
+const BOT = "B-ALFRED"
 const WIDE = { width: 1600, height: 900 }
 
 const site = await openWebSite(process.env.ROVE_BLOCKS_URL)
@@ -109,23 +110,32 @@ try {
   check("a session opens as one block", alone.length > 0 && (await heads(page)).length === 1, await heads(page))
   const first = await focused(page)
 
-  await page.locator("[data-block-add]").first().click()
-  await page.getByRole("menuitem", { name: "Files", exact: true }).click()
+  const launch = (on: Page, kind: string) => on.locator(`[data-block-launch='${kind}']`).first()
+  const add = async (on: Page, nth: number, name: string) => {
+    await on.locator("[data-block-add]").nth(nth).click()
+    await on.getByRole("menuitem", { name, exact: true }).click()
+  }
+  await launch(page, "files").click()
   await blocks(page, 2)
-  same("a view opened from the + of the block with the chat opens beside it", await heads(page), [alone, ["files*"]])
-  await tab(page, "files").hover()
-  await tab(page, "files").getByRole("button", { name: "Close", exact: true }).click()
+  same("the Files icon beside the chat opens Files in a block of its own", await heads(page), [alone, ["files*"]])
+  same("and stays pressed while Files is in sight", await launch(page, "files").getAttribute("aria-pressed"), "true")
+  await launch(page, "files").click()
   await blocks(page, 1)
+  same("pressing it again closes Files", await heads(page), [alone])
 
   await pushPage(page, "https://example.com/")
   await blocks(page, 2)
   same("a page the agent opens gets its own block on the right", (await heads(page))[1], ["page*"])
   same("and the block the person was in keeps the keyboard", await focused(page), first)
 
-  await page.locator("[data-block-add]").nth(1).click()
-  await page.getByRole("menuitem", { name: "Files", exact: true }).click()
-  await tab(page, "files").waitFor()
-  same("a view opened from another block's + opens in that block", (await heads(page))[1], ["page", "files*"])
+  await launch(page, "files").click()
+  await blocks(page, 3)
+  same("Files opens between the chat and the page", (await heads(page)).slice(1), [["files*"], ["page*"]])
+  await lift(page, "[data-block-tab^='files']")
+  const beside = await middle(page, "[data-block-tab^='page:']")
+  await drop(page, beside.x + beside.w / 4, beside.y)
+  await blocks(page, 2)
+  same("a tab dragged onto another block's tabs joins that block", (await heads(page))[1], ["page", "files*"])
 
   let drawn = await rowDraws(page)
   await tab(page, "page:").click()
@@ -219,18 +229,39 @@ try {
   await pushPage(page, "https://example.com/again")
   await page.locator("[data-browser-unread]").waitFor()
   same("a page the person closed is not opened again by the agent", await heads(page), [alone])
-  await page.locator("[data-block-add]").first().click()
-  await page.getByRole("menuitem").filter({ hasText: "example.com" }).first().click()
+  await launch(page, "browser").click()
   await blocks(page, 2)
-  same("it opens again from +, on the right", (await heads(page))[1], ["page*"])
-  await page.locator("[data-block-add]").nth(1).click()
-  await page.getByRole("menuitem", { name: "Files", exact: true }).click()
-  await tab(page, "files").click({ button: "right" })
+  same("it opens again from the Browser icon, on the right", (await heads(page))[1], ["page*"])
+  const mine = page.locator("[data-block-tab^='chat:'] ~ [data-block-tab^='page:']")
+  await add(page, 0, "New web page")
+  await mine.waitFor()
+  same("+ opens a web page as a tab of the block it is in", (await heads(page)).map((one) => one.at(-1)), ["page*", "page*"])
+  await mine.getByRole("button", { name: "Close", exact: true }).click()
+  await mine.waitFor({ state: "detached" })
+  same("and closing it shows the chat again", await heads(page), [alone, ["page*"]])
+  await add(page, 1, "New web page")
+  await page.locator("[data-block-tab^='page:'] ~ [data-block-tab^='page:']").waitFor()
+  same("+ of another block opens the page in that block", (await heads(page))[1], ["page", "page*"])
+  await page.locator("[data-block-tab^='page:'] ~ [data-block-tab^='page:']").click({ button: "right" })
   await page.getByRole("menuitem", { name: "Split right", exact: true }).click()
   await blocks(page, 3)
-  same("Split right in a tab's menu moves it into a new block", (await heads(page)).slice(1), [["page*"], ["files*"]])
-  await close("files")
+  same("Split right in a tab's menu moves it into a new block", (await heads(page)).slice(1), [["page*"], ["page*"]])
+  await close("page:")
   await blocks(page, 2)
+
+  await launch(page, "browser").click()
+  await blocks(page, 1)
+  same("the Browser icon, pressed while a page is in sight, puts the pages away", await heads(page), [alone])
+  await launch(page, "browser").click()
+  await blocks(page, 2)
+  same("and the next press brings them back", (await heads(page))[1], ["page*"])
+
+  await pull(page, -900)
+  const shown = await page.locator("[data-block-launch]").count()
+  await page.locator("[data-block-more]").first().click()
+  const tucked = await page.getByRole("menuitem", { name: "Share session", exact: true }).count()
+  await page.keyboard.press("Escape")
+  check("icons that do not fit a narrow block move into its ⋯ menu", shown > 0 && shown < 5 && tucked === 1, { shown, tucked })
 
   await page.setViewportSize({ width: 760, height: WIDE.height })
   await page.locator("[data-blocks-folded]").waitFor()
@@ -245,6 +276,15 @@ try {
   await page.setViewportSize(WIDE)
   await blocks(page, 2)
   same("widening it again puts the blocks back", (await heads(page))[1], ["page*"])
+
+  await row(page, BOT).click()
+  await page.locator("[data-blocks='1']").waitFor()
+  await page.locator("[data-block-add]").first().click()
+  await tab(page, "page:").waitFor()
+  same("a bot's + has one thing to open, so it opens it without a menu", {
+    tabs: (await heads(page)).map((one) => one.at(-1)),
+    menus: await page.getByRole("menu").count(),
+  }, { tabs: ["page*"], menus: 0 })
   await context.close()
 
   const touch = await browser.newContext({ viewport: WIDE, hasTouch: true })
@@ -252,10 +292,10 @@ try {
   await pushPage(held, "https://example.com/")
   await blocks(held, 2)
   await held.locator("[data-block-add]").nth(1).click()
-  await held.getByRole("menuitem", { name: "Files", exact: true }).click()
-  await tab(held, "files").waitFor()
+  await held.getByRole("menuitem", { name: "New web page", exact: true }).click()
+  await held.locator("[data-block-tab^='page:'] ~ [data-block-tab^='page:']").waitFor()
   const finger = await touching(held)
-  const from = await middle(held, "[data-block-tab^='files']")
+  const from = await middle(held, "[data-block-tab^='page:'] ~ [data-block-tab^='page:']")
   const onto = await middle(held, "[data-block-body][data-tp-region='panel']")
   await finger("touchStart", from)
   await held.waitForTimeout(700)
@@ -265,7 +305,7 @@ try {
   }
   await finger("touchEnd")
   await blocks(held, 3)
-  same("on a touch screen a tab pressed and held drags the same way", (await heads(held)).slice(1), [["page*"], ["files*"]])
+  same("on a touch screen a tab pressed and held drags the same way", (await heads(held)).slice(1), [["page*"], ["page*"]])
   await touch.close()
 
   const old = async (stored: Record<string, string>, count: number): Promise<string[][]> => {
@@ -320,9 +360,12 @@ try {
   await pull(native, -100)
   seen = await placed()
   check("and follows its block when a divider moves", seen.ok, seen.detail)
-  await native.locator("[data-block-add]").nth(1).click()
-  await native.getByRole("menuitem", { name: "Files", exact: true }).click()
+  await launch(native, "files").click()
   await tab(native, "files").waitFor()
+  await lift(native, "[data-block-tab^='files']")
+  const over = await middle(native, "[data-block-tab^='page:']")
+  await drop(native, over.x + over.w / 4, over.y)
+  await native.locator("[data-block-tab^='page:'] ~ [data-block-tab^='files']").waitFor()
   await native.waitForTimeout(400)
   same("a native page behind another tab is hidden", await native.evaluate(() => Object.keys(Reflect.get(window, "__views"))), [])
   await tab(native, "page:").click()

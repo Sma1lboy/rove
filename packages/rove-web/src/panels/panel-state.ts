@@ -245,6 +245,15 @@ function settleClosed(taskId: string, kind: PanelKind): void {
   }
 }
 
+export function hideBrowser(taskId: string): void {
+  const col = columnOf(panels.get()[taskId] ?? FRESH, "browser")
+  if (col?.kind !== "browser") return
+  parkBrowser(taskId, col)
+  dismissPanel(taskId, "browser")
+  editPanel(taskId, (panel) => closeColumn(panel, "browser"))
+  settleClosed(taskId, "browser")
+}
+
 export function closePanelColumn(taskId: string, kind: PanelKind): void {
   if (kind === "browser") {
     const col = columnOf(panels.get()[taskId] ?? FRESH, "browser")

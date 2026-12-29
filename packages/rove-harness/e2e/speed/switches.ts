@@ -35,10 +35,7 @@ const row = (page: Page, id: string) => page.locator(`[data-rail-body] [data-row
 const terminal = (id: string, tab = "tab-1"): Seen => ({ sel: `[data-stream="${id}::${tab}"] [data-term-painted="1"]` })
 const chat = (id: string, tab = "tab-1"): Seen => ({ sel: `[data-quote-to="${id}/${tab}"] [data-tp-part="entry"]` })
 const blockTab = (page: Page, id: string) => page.locator(`[data-block-tab="${id}"] [role="tab"]`).filter({ visible: true }).first()
-const openView = async (page: Page, name: string) => {
-  await page.locator("[data-block-add]").filter({ visible: true }).first().click()
-  await page.getByRole("menuitem", { name, exact: true }).click()
-}
+const openView = (page: Page, kind: string) => page.locator(`[data-block-launch="${kind}"]`).filter({ visible: true }).first().click()
 const VIEW_TAB = '[data-block-tab]:not([data-block-tab^="chat:"]):not([data-block-tab^="term:"])'
 const panel = (kind: string): Seen => ({ sel: `section[data-kind="${kind}"] > *` })
 const closePanels = async (page: Page) => {
@@ -102,17 +99,17 @@ async function desktop(origin: string): Promise<void> {
       act: () => blockTab(page, "term:tab-1").click(),
       seen: { sel: `[data-quote-to="T-LAND/tab-1"]`, gone: true },
     }))
-    for (const [name, kind] of [["Files", "files"], ["Diff", "diff"], ["Context", "quota"], ["New web page", "browser"]] as const) {
+    for (const [name, kind] of [["Files", "files"], ["Diff", "diff"], ["Context", "quota"], ["Browser", "browser"]] as const) {
       await measure(page, `desktop: open ${name} in a block`, () => ({
         before: () => closePanels(page),
-        act: () => openView(page, name),
+        act: () => openView(page, kind),
         seen: panel(kind),
       }))
     }
     await measure(page, "desktop: close a tab", () => ({
       before: async () => {
         await closePanels(page)
-        await openView(page, "Files")
+        await openView(page, "files")
       },
       act: () => page.locator(`${VIEW_TAB} button[aria-label="Close"]`).filter({ visible: true }).first().click(),
       seen: { sel: 'section[data-kind="files"]', gone: true },

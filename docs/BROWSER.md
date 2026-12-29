@@ -6,7 +6,7 @@ Open a local dev server, a file, or any web page beside your session, and send a
 
 ## Open it
 
-Press **+** at the end of a session's tabs, pick **New web page** and enter a URL, or pick a running dev server from the blank tab. On a phone, switch to **Browser** in the view switcher.
+Click **Browser** at the top right of a session's chat and enter a URL, or pick a running dev server from the blank tab. **+** at the end of a block's tabs has **New web page**, which opens one in that block. On a phone, switch to **Browser** in the view switcher.
 
 Drag a tab to reorder it (press and hold first on a touch screen), or right-click it and pick **Move left** / **Move right**. The order is kept per session. On a computer a tab can also go to another block or get one of its own ([Blocks](WEB.md#blocks)).
 

@@ -42,15 +42,14 @@ Open the first link on this computer. No token is needed. The second link pairs 
 
 On a computer, a session is laid out in blocks. Each block has its own row of tabs: the chat, terminals, web pages, **Files**, **Diff**, **Context**. A new session has one block.
 
-- **+** adds a tab. From the block with the chat, a web page or a view opens in a block on the right, so the chat stays in sight. From any other block it opens in that block.
+- **+** adds a tab to the block it is in: a web page, a terminal, or another conversation with the engine. In a bot's chat a web page is all there is to add, so **+** opens one straight away.
+- The icons at the top right of the block with the chat open **Files**, **Diff**, **Context**, a bot's panel and the **Browser**. Each opens in a block of its own on the right (web pages share one), so opening a file leaves the file list where it was. Press the icon again to close it; if another tab hides it, the first press brings it to the front. In a narrow block the icons that do not fit are under **⋯**.
 - Drag a tab onto another block's tabs to move it there. Drag it onto the edge of a block to split that block on that side, or onto the outer edge for a block as tall or as wide as the whole session. On a touch screen, press and hold the tab first. A tab's right-click menu and a block's **⋯** have **Split right** and **Split down**.
 - Drag the line between two blocks to resize them, or double-click it to make both the same size.
 - **Split terminal right** and **Split terminal down** in a terminal tab's menu are a different thing: they divide that one terminal into panes, which the TUI shows too.
 - **⋯** also has **Maximize this block** and **Close this block**. Closing a block's last tab gives its room to the blocks beside it.
 
-Web pages and list views (**Files**, **Diff**, **Context**) start in a block each, so opening a file leaves the file list where it was.
-
-A page or file the agent opens goes to a block on the right and leaves the keyboard where it was. If it is already open behind another tab, that tab comes to the front. If you closed it, it stays closed, and a dot on **+** says there is something new: the page is listed there.
+A page or file the agent opens goes to a block on the right and leaves the keyboard where it was. If it is already open behind another tab, that tab comes to the front. If you closed it, it stays closed, and a dot on its icon says there is something new: press the icon to open it.
 
 Each session keeps its own blocks, and they are back after a reload. A window too narrow for them shows one block with every tab. A phone shows one view at a time, as before.
 

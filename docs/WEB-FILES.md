@@ -1,6 +1,6 @@
 # Find and open files
 
-Open **Files** (under **+** at the end of a session's tabs, or in the view switcher on a phone) to browse a session's files, jump to one by name, or [search their text](WEB-FILES-SEARCH.md).
+Open **Files** (the folder icon at the top right of a session's chat, or the view switcher on a phone) to browse a session's files, jump to one by name, or [search their text](WEB-FILES-SEARCH.md).
 
 ![The Open a file box with "retry" typed, listing retry.ts and retry.test.ts with the matching letters marked](assets/clients/web-files-open.png)
 

@@ -176,7 +176,6 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if (size <= 390) await page.mouse.click(8, 8)
         else await page.getByRole("button", { name: "Close", exact: true }).last().click({ timeout: STEP_MS })
         await field.waitFor({ state: "detached", timeout: STEP_MS })
-        if (size > 390) await click(page, "Add a tab")
         await click(page, "Bot")
         await field.scrollIntoViewIfNeeded({ timeout: STEP_MS })
         if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("The bot file draft was lost")

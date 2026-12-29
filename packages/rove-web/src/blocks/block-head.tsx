@@ -1,29 +1,20 @@
 import { useDraggable } from "@dnd-kit/core"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { ContextWedge } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { type CSSProperties, type MouseEvent, useEffect, useRef } from "react"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
+import { type CSSProperties, useEffect, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { inviteBot } from "../bots/bot-group-dialog.tsx"
-import { canGroup } from "../bots/bot-groups.ts"
 import { chatsAsBot } from "../bots/bots.ts"
-import { mainChatOf, startConversation } from "../bots/conversations/conversations.ts"
 import { newTab } from "../browser/browser-tabs.ts"
 import { t } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { panelUnreadKey, usePanelUnreadSet } from "../panels/panel-marks.ts"
-import { type PanelKind, columnOf } from "../panels/panel-model.ts"
-import { editBrowserColumn, keptPanel, showPanel } from "../panels/panel-state.ts"
+import { columnOf } from "../panels/panel-model.ts"
+import { editBrowserColumn, keptPanel, parkedBrowserOf, showPanel } from "../panels/panel-state.ts"
 import { sessionTabMenu } from "../rail/row-actions.tsx"
-import { ShareButton } from "../relay/share/share-button.tsx"
-import { showsView } from "../review/code-home.ts"
-import { openTab } from "../sessions/task-dialogs.tsx"
-import { pinMenu } from "../spaces/pinned/pin-menu.ts"
-import { useSelector } from "../store.ts"
-import { useContextPercent } from "../transcript/context/context-percent.ts"
-import { type MenuItem, menu, menuUnder, openMenu, toast } from "../ui.ts"
+import { newChatHere, openTab } from "../sessions/task-dialogs.tsx"
+import { type MenuItem, menuUnder, openMenu, toast } from "../ui.ts"
 import {
   BLOCK_HEAD,
   BLOCK_HEAD_END,
@@ -33,38 +24,30 @@ import {
   blockTabClass,
   blockTabCloseClass,
 } from "../ui/shell/blocks.ts"
-import { ICON_BUTTON_DOT } from "../ui/shell/panel.ts"
-import { type BlockItem, closeItem, selectItem } from "./block-items.tsx"
-import { type Edge, type Leaf, closeLeaf, leafWith, mainLeaf, moveTab, place, splitOff, zoom } from "./block-model.ts"
-import { blocksOf, editBlocks } from "./block-state.ts"
+import { type BlockItem, closeItem } from "./block-items.tsx"
+import { BlockLauncher, BlockMore, launchRoom } from "./block-launcher.tsx"
+import { type Edge, type Leaf, closeLeaf, leafWith, moveTab, place, splitOff, zoom } from "./block-model.ts"
+import { editBlocks } from "./block-state.ts"
 import { wishFor } from "./block-wish.ts"
-
-const VIEWS = ["files", "diff", "quota", "bot"] as const satisfies readonly PanelKind[]
-
-function viewsOf(task: TaskRow): readonly PanelKind[] {
-  const bot = chatsAsBot(task)
-  return VIEWS.filter((kind) => showsView(task, kind) && (bot ? kind !== "quota" : kind !== "bot"))
-}
-
-function openView(taskId: string, kind: PanelKind, leaf: string | null): void {
-  if (leaf) {
-    wishFor((tab) => tab === kind, leaf)
-    editBlocks(taskId, (blocks) => (leafWith(blocks, kind) ? moveTab(blocks, kind, leaf) : blocks))
-  }
-  showPanel(taskId, kind)
-}
 
 function openItems(
   model: AppModel,
   task: TaskRow,
+  tabs: readonly TabRow[],
   leaf: Leaf,
   items: ReadonlyMap<string, BlockItem>,
-  unread: ReadonlySet<string>,
 ): MenuItem[] {
   const out: MenuItem[] = []
-  const here = mainLeaf(blocksOf(task.id)).id === leaf.id ? null : leaf.id
-  const pageHere = () => here && wishFor((tab) => tab.startsWith("page:"), here)
-  if (!chatsAsBot(task))
+  if (!chatsAsBot(task)) {
+    if (tabs.some((tab) => tab.kind === "engine"))
+      out.push({
+        label: t("menu.newChat"),
+        section: "open",
+        run: () => {
+          wishFor((tab) => tab.startsWith("chat:"), leaf.id)
+          void newChatHere(model, task.id)
+        },
+      })
     out.push({
       label: t("panel.blockNewTerminal"),
       section: "open",
@@ -73,28 +56,17 @@ function openItems(
         void openTab(model, task.id, { kind: "shell" }).catch((e) => toast(requestErrorText(e), "error"))
       },
     })
-  const news = (kind: PanelKind): { note?: string } =>
-    unread.has(panelUnreadKey(task.id, kind)) ? { note: t("panel.blockNews") } : {}
-  const parked = [...items.values()].filter((item) => item.parked)
-  for (const item of parked)
-    out.push({
-      label: item.label,
-      ...news("browser"),
-      section: "open",
-      run: () => {
-        pageHere()
-        showPanel(task.id, "browser")
-        selectItem(model, task, item)
-      },
-    })
+  }
   out.push({
     label: t("panel.blockPage"),
     section: "open",
     run: () => {
-      pageHere()
       const open = columnOf(keptPanel(task.id), "browser")
+      const parked = parkedBrowserOf(task.id)
       if (!open) showPanel(task.id, "browser")
-      if (open || parked.length > 0) editBrowserColumn(task.id, newTab)
+      if (open || parked) editBrowserColumn(task.id, newTab)
+      const col = columnOf(keptPanel(task.id), "browser")
+      if (col?.kind === "browser") wishFor((tab) => tab === `page:${col.active}`, leaf.id)
     },
   })
   for (const item of items.values()) {
@@ -108,13 +80,6 @@ function openItems(
         ),
     })
   }
-  for (const kind of viewsOf(task))
-    out.push({
-      label: t(`panel.${kind}`),
-      ...news(kind),
-      section: "views",
-      run: () => openView(task.id, kind, here),
-    })
   return out
 }
 
@@ -162,11 +127,6 @@ function tabItems(
       },
     })
   return out
-}
-
-function menuAtEnd(button: Element, items: readonly MenuItem[]): void {
-  const box = button.getBoundingClientRect()
-  menu.set({ x: box.left, y: box.bottom + 2, right: box.right, items, target: button, fromKeyboard: true })
 }
 
 function Tab(props: {
@@ -238,52 +198,6 @@ function Tab(props: {
   )
 }
 
-function ContextButton({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
-  const percent = useContextPercent(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
-  if (percent === null || !showsView(task, "quota") || chatsAsBot(task)) return null
-  const label = t("chatbar.context", { percent: Math.round(percent) })
-  return (
-    <Button
-      variant="icon"
-      title={label}
-      aria-label={label}
-      data-block-context=""
-      onClick={() => showPanel(task.id, "quota")}
-    >
-      <ContextWedge percent={percent} />
-    </Button>
-  )
-}
-
-function BotButtons({ model, task }: { model: AppModel; task: TaskRow }) {
-  const mainChat = useSelector(model.tasks, (payload) => mainChatOf(payload?.tasks ?? [], task)) ?? task
-  return (
-    <>
-      {!task.machine && (
-        <Button
-          variant="icon"
-          title={t("bots.newConversation")}
-          aria-label={t("bots.newConversation")}
-          onClick={() => startConversation(model, task)}
-        >
-          <Icon name="message-plus" />
-        </Button>
-      )}
-      {canGroup(mainChat) && (
-        <Button
-          variant="icon"
-          title={t("bots.addToGroup")}
-          aria-label={t("bots.addToGroup")}
-          aria-haspopup="dialog"
-          onClick={() => inviteBot(model, mainChat)}
-        >
-          <Icon name="users-plus" />
-        </Button>
-      )}
-    </>
-  )
-}
-
 export function BlockHead(props: {
   model: AppModel
   task: TaskRow
@@ -296,50 +210,46 @@ export function BlockHead(props: {
   several: boolean
   zoomed: string | null
   corner: string | null
-  news: boolean
+  home: ReadonlySet<string> | null
+  width: number
   lead: boolean
   trail: boolean
   onPick: (id: string) => void
   onFocus: () => void
 }) {
   const { model, task, leaf, items, focused, several } = props
-  const unread = usePanelUnreadSet()
-  const kinds = props.news
-    ? (["browser", "files", "diff"] as const).filter((kind) => unread.has(panelUnreadKey(task.id, kind)))
-    : []
   const zoomed = props.zoomed === leaf.id
   const flip = (to: string | null) => editBlocks(task.id, (blocks) => zoom(blocks, to))
   const shown = leaf.tabs.flatMap((id) => items.get(id) ?? [])
   const active = leaf.active ? items.get(leaf.active) : undefined
-  const chat = active?.kind === "chat" ? active : undefined
-  const more = (e: MouseEvent) => {
-    const closable = shown.filter((item) => item.closable)
-    menuAtEnd(e.currentTarget, [
-      ...(active ? splitItems(task.id, leaf, active.id) : []),
-      ...(several
-        ? [
-            {
-              label: zoomed ? t("panel.blockUnzoom") : t("panel.blockZoom"),
-              section: "zoom",
-              run: () => flip(zoomed ? null : leaf.id),
+  const closable = shown.filter((item) => item.closable)
+  const more: MenuItem[] = [
+    ...(active ? splitItems(task.id, leaf, active.id) : []),
+    ...(several
+      ? [
+          {
+            label: zoomed ? t("panel.blockUnzoom") : t("panel.blockZoom"),
+            section: "zoom",
+            run: () => flip(zoomed ? null : leaf.id),
+          },
+        ]
+      : []),
+    ...(closable.length > 0
+      ? [
+          {
+            label: t("panel.blockCloseAll"),
+            section: "close",
+            run: () => {
+              for (const item of closable) if (!item.optional) closeItem(model, task, item)
+              editBlocks(task.id, (blocks) => closeLeaf(blocks, leaf.id, (id) => !items.get(id)?.optional))
             },
-          ]
-        : []),
-      ...(closable.length > 0
-        ? [
-            {
-              label: t("panel.blockCloseAll"),
-              section: "close",
-              run: () => {
-                for (const item of closable) if (!item.optional) closeItem(model, task, item)
-                editBlocks(task.id, (blocks) => closeLeaf(blocks, leaf.id, (id) => !items.get(id)?.optional))
-              },
-            },
-          ]
-        : []),
-      ...(chat ? [pinMenu(model, task)].flatMap((item) => item ?? []) : []),
-    ])
-  }
+          },
+        ]
+      : []),
+  ]
+  const adds = openItems(model, task, props.tabs, leaf, items)
+  const only = adds.length === 1 ? adds[0] : undefined
+  const add = only ? only.label : t("panel.blockOpen")
   return (
     <div
       className={BLOCK_HEAD}
@@ -372,50 +282,41 @@ export function BlockHead(props: {
       </div>
       <Button
         variant="icon"
-        title={t("panel.blockOpen")}
-        aria-label={t("panel.blockOpen")}
-        aria-haspopup="menu"
+        title={add}
+        aria-label={add}
+        aria-haspopup={only ? undefined : "menu"}
         data-block-add={leaf.id}
-        onClick={(e) => menuUnder(e.currentTarget, openItems(model, task, leaf, items, unread))}
+        onClick={(e) => (only ? only.run?.() : menuUnder(e.currentTarget, adds))}
       >
         <Icon name="add" />
-        {kinds[0] && (
-          <span
-            className={ICON_BUTTON_DOT}
-            data-panel-unread={kinds[0]}
-            data-browser-unread={kinds.includes("browser") ? "" : undefined}
-            aria-hidden="true"
-          />
-        )}
       </Button>
       <span className={BLOCK_HEAD_END}>
-        {chat && (
-          <>
-            {chatsAsBot(task) && <BotButtons model={model} task={task} />}
-            <ContextButton model={model} task={task} tabId={chat.id.slice("chat:".length)} />
-            <ShareButton model={model} task={task} />
-          </>
+        {props.home ? (
+          <BlockLauncher
+            model={model}
+            task={task}
+            tabs={props.tabs}
+            leaf={leaf.id}
+            items={items}
+            shown={props.home}
+            room={launchRoom(props.width, shown.length, props.corner !== null)}
+            pins={active?.kind === "chat"}
+            more={more}
+          />
+        ) : (
+          <BlockMore leaf={leaf.id} items={more} />
         )}
-        <Button
-          variant="icon"
-          title={t("panel.blockMenu")}
-          aria-label={t("panel.blockMenu")}
-          aria-haspopup="menu"
-          data-block-more={leaf.id}
-          onClick={more}
-        >
-          <Icon name="more" />
-        </Button>
         {props.corner !== null && (
           <Button
-            variant={props.zoomed === null ? "icon" : "iconOn"}
+            variant="row"
+            className={iconButton({ on: props.zoomed !== null })}
             title={props.zoomed ? t("panel.blockUnzoom") : t("panel.blockSolo")}
             aria-label={props.zoomed ? t("panel.blockUnzoom") : t("panel.blockSolo")}
             aria-pressed={props.zoomed !== null}
             data-block-corner=""
             onClick={() => flip(props.zoomed ? null : props.corner)}
           >
-            <Icon name="layout-sidebar-right" />
+            <Icon name="layout-sidebar-right" size="md" />
           </Button>
         )}
       </span>
