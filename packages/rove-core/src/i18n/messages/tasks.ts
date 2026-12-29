@@ -35,8 +35,8 @@ export const en = {
     footer: "↑↓ choose · enter move · esc cancel",
   },
   sync: {
-    done: "Merged {base} into this worktree",
-    alreadyCurrent: "Already up to date with {base}",
+    done: "Merged {base} into {title}",
+    alreadyCurrent: "{title} is already up to date with {base}",
     conflict: "Merge conflict — resolve then commit: {files}",
     dirty: "Commit the worktree's changes first, then sync: {files}",
     failed: "Sync failed: {error}",
@@ -221,8 +221,8 @@ export const zh: typeof en = {
     footer: "↑↓ 选择 · enter 移动 · esc 取消",
   },
   sync: {
-    done: "已把 {base} 合并进该 worktree",
-    alreadyCurrent: "已经和 {base} 同步",
+    done: "已把 {base} 合进 {title}",
+    alreadyCurrent: "{title} 已经和 {base} 同步",
     conflict: "合并冲突——解决后提交：{files}",
     dirty: "请先提交 worktree 里的改动，再同步：{files}",
     failed: "同步失败：{error}",

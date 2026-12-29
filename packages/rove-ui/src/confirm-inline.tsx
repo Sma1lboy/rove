@@ -36,10 +36,17 @@ export function ConfirmInline(props: {
         {props.title && <strong className="font-semibold">{props.title}</strong>}
         <p>{props.body}</p>
         <div className={ACTIONS}>
-          <Button size="lg" tone="raised" disabled={props.busy} onClick={props.onCancel}>
+          <Button
+            size="lg"
+            tone="raised"
+            aria-disabled={props.busy || undefined}
+            onClick={() => {
+              if (!props.busy) props.onCancel()
+            }}
+          >
             {props.cancelLabel ?? "Cancel"}
           </Button>
-          <Button size="lg" tone={props.tone ?? "danger"} disabled={props.busy} onClick={props.onConfirm}>
+          <Button size="lg" tone={props.tone ?? "danger"} busy={props.busy} onClick={props.onConfirm}>
             {props.action}
           </Button>
         </div>

@@ -112,7 +112,32 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 ## A click shows before the server answers
 
-A write that changes the task list or tabs goes through `model.act` (add its edit to `lib/optimistic.ts`), and a switch takes `onFlip`, which holds where it was pressed. A write with nothing to draw ahead (sync, a check, a prompt to an agent) goes through `once(key, label, run)` (`lib/press/once.ts`): it says what it is doing and drops a second press; a dialog's form already gets this from `useSubmit`. `test/act-on-click.test.ts` refuses a new write that does none of these; `// act-ok: <reason>` is for one that needs none.
+| | ① Change at once | ② Show a placeholder | ③ Only wait | ④ Ask first |
+| --- | --- | --- | --- | --- |
+| Use for | Changing something already on screen: a switch, a choice, a tick, a rename, an order, marking handled, a move that can be undone | Creating something new: a message, a tab, a board item | A result the other side computes: sync, fix checks, run, install, save a password, check before archiving | Cannot be undone: delete, land/merge, dissolve, reset |
+| On press (0 ms) | Final state | Placeholder in the final position: `opacity-60` + `<Dots />`, not clickable; the input clears | The button ignores presses; **not `disabled`** (focus would drop), use `<Button busy>` | The confirm dialog opens at once, waiting for no request |
+| While waiting | Nothing else; do not disable other controls | It is the placeholder | After 300 ms the text becomes `<Dots />` (`Button busy` has this delay). For menu items see `once` | Confirm buttons follow ③; Cancel and Esc do nothing |
+| Success | No toast; a removed item gets an Undo toast | The placeholder turns real in place | No toast when the result is visible | The dialog closes |
+| Failure | Back to the previous value + `toast(…, "error")` naming the action and why | The message stays marked "not sent · retry"; other placeholders disappear, the text returns to the input, error toast | `<ErrorLine>` in dialogs and forms, otherwise an error toast | The dialog stays, `<ErrorLine>` |
+| Repeat press | First press sends at once; later presses only change the shown value, then the final value is sent once after the reply | One press creates one | Second press does nothing | Second press and Enter do nothing |
+| How to write it | `model.act` (task list/tabs), `ahead` (`useRemembered` lists), local `createStore`/`useState`, or return the Promise from a control handler | The surface's own placeholder store | `<Button busy>` / `once(key, label, run, on)` | `ConfirmDialog` / `ConfirmInline` (already) |
+
+Three hard rules:
+
+1. The only waiting mark is `<Dots />` (`@sma1lboy/rove-ui/dots.tsx`). No spinner, no new animation.
+2. One wait shows in one place. When the row shows the three dots, no toast, and vice versa.
+3. A function that sends a request must reject when it fails. After `catch` shows a toast, `throw err`; returning `false` or `.catch(() => {})` is not allowed — controls need the rejection to know to roll back.
+
+**① Which shape to use**, read mechanically from how the value is read in the UI:
+
+| How the list is read | Shape |
+| --- | --- |
+| `model.tasks` (task rows, inbox `attention`) | `model.act(op, args)`, with an entry in `EDITS` in `lib/optimistic.ts` |
+| `useRemembered(source, op, params)` | `ahead(source, op, params, change, send)` — `op` / `params` match the read exactly |
+| Its own `createStore` or `useState` | Set the changed value first and keep the previous one; on rejection write the previous one back and toast |
+| A switch, segmented, dropdown or radio control's value | Return the Promise from its handler to the control (`useHeld`), nothing else |
+
+`test/act-on-click.test.ts` refuses a new write that does none of these; `// act-ok: <reason>` is for one that needs none.
 
 ## Loading: one look for every region that shows bridge data
 

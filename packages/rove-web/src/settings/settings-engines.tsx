@@ -86,7 +86,10 @@ export function EnginesSection({ model }: { model: AppModel }) {
         engineIconsChanged()
         onDone?.()
       })
-      .catch((e) => toast(errorText(e), "error"))
+      .catch((e) => {
+        toast(errorText(e), "error")
+        throw e
+      })
   const { settle } = useDropSettle(value, () => setOrder(null))
   const move = (next: readonly string[]) => {
     setOrder(next)
@@ -209,7 +212,7 @@ function EngineItem(props: {
               type="button"
               className={ENG_MAKE_DEFAULT}
               aria-label={t("settings.engines.default", { name: e.name })}
-              onClick={() => run("engine.setDefault", { id: e.id })}
+              onClick={() => void run("engine.setDefault", { id: e.id }).catch(() => {})}
             >
               {ts("engines.makeDefault")}
             </button>
@@ -259,7 +262,9 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
               label={ts("engines.launchCommandTitle", { name: e.name })}
               placeholder={ts("engines.commandPlaceholder")}
               onCancel={() => setEditing(false)}
-              onSave={(command) => run("engine.setCommand", { id: e.id, command }, () => setEditing(false))}
+              onSave={(command) =>
+                void run("engine.setCommand", { id: e.id, command }, () => setEditing(false)).catch(() => {})
+              }
             />
           ) : (
             <>
@@ -289,7 +294,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
                     variant="icon"
                     title={t("settings.engines.profileRemove", { name: profile.name })}
                     aria-label={t("settings.engines.profileRemove", { name: profile.name })}
-                    onClick={() => run("engine.profile.remove", { name: profile.name })}
+                    onClick={() => void run("engine.profile.remove", { name: profile.name }).catch(() => {})}
                   >
                     <Icon name="delete" />
                   </Button>
@@ -302,7 +307,9 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
                   label={t("settings.engines.profileName")}
                   placeholder={t("settings.engines.profileNamePlaceholder")}
                   onCancel={() => setAdding(false)}
-                  onSave={(name) => run("engine.profile.save", { id: e.id, name }, () => setAdding(false))}
+                  onSave={(name) =>
+                    void run("engine.profile.save", { id: e.id, name }, () => setAdding(false)).catch(() => {})
+                  }
                 />
               ) : (
                 <Button variant="link" onClick={() => setAdding(true)}>
@@ -317,7 +324,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
         <EngineRename
           name={e.name}
           onCancel={() => setRenaming(false)}
-          onSave={(name) => run("engine.rename", { id: e.id, name }, () => setRenaming(false))}
+          onSave={(name) => void run("engine.rename", { id: e.id, name }, () => setRenaming(false)).catch(() => {})}
         />
       ) : e.custom || e.customized ? (
         <div className={ENG_ACTIONS}>
@@ -325,7 +332,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
           <Button
             variant={e.custom ? "linkDanger" : "link"}
             className={ENG_ACTION_END}
-            onClick={() => run("engine.reset", { id: e.id })}
+            onClick={() => void run("engine.reset", { id: e.id }).catch(() => {})}
           >
             {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
           </Button>
@@ -338,7 +345,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
 function IconPicker(props: { id: string; icon: EngineIconData | undefined; run: Run }) {
   const input = useRef<HTMLInputElement>(null)
   const save = (image: string) => {
-    props.run("engine.setIcon", { id: props.id, image })
+    void props.run("engine.setIcon", { id: props.id, image }).catch(() => {})
   }
   const pick = (file: File | undefined) =>
     file &&
@@ -419,14 +426,14 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
       <Row label={ts("engines.integrations.summary", { installed: current, total: hookable.length })}>
         <div className={SETTINGS_ACTIONS}>
           {needInstall > 0 ? (
-            <Button tone="primary" onClick={() => run("engines.hooks.install")}>
+            <Button tone="primary" onClick={() => void run("engines.hooks.install").catch(() => {})}>
               {ts("engines.integrations.install", { count: needInstall })}
             </Button>
           ) : (
             <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
           )}
           {onDisk > 0 ? (
-            <Button onClick={() => run("engines.hooks.uninstall")}>
+            <Button onClick={() => void run("engines.hooks.uninstall").catch(() => {})}>
               {ts("engines.integrations.remove", { count: onDisk })}
             </Button>
           ) : null}

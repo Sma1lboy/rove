@@ -266,9 +266,11 @@ export function PhoneStatusRow(
     line2: ReactNode
     trail?: ReactNode
     status: ReactNode
+    pressing?: string
   },
 ) {
-  const { lead, mark, title, dim, flash, line2, trail, status, ...rest } = props
+  const { lead, mark, title, dim, flash, line2, trail, status, pressing, ...rest } = props
+  const press = pressing ? { "data-pressing": pressing, "aria-busy": true } : {}
   const body = (
     <>
       {!!flash && <span key={flash} className={FLASH} aria-hidden="true" data-row-flash />}
@@ -289,11 +291,11 @@ export function PhoneStatusRow(
     </>
   )
   return rest.onClick ? (
-    <button type="button" className={`${ROW} ${ROW_PRESS}`} data-phone-row {...rest}>
+    <button type="button" className={`${ROW} ${ROW_PRESS}`} data-phone-row {...rest} {...press}>
       {body}
     </button>
   ) : (
-    <div className={ROW} data-phone-row {...(rest as object)}>
+    <div className={ROW} data-phone-row {...(rest as object)} {...press}>
       {body}
     </div>
   )

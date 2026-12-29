@@ -68,7 +68,10 @@ function WidgetGroup({ client, row, phone }: { client: BridgeClient; row: Widget
   const now = useMinute()
   const [reading, setReading] = useState(false)
   const send = (op: string, args: Record<string, unknown> = {}) =>
-    client.request(op, { widget: row.widget, ...args }).catch((e) => toast(errorText(e), "error"))
+    client.request(op, { widget: row.widget, ...args }).catch((e) => {
+      toast(errorText(e), "error")
+      throw e
+    })
   const allow = (ask: readonly string[], lock: boolean) => send("widgets.allow", { scope: row.scope, ask, lock })
   const state = { off: undefined, on: t("settings.widgets.keepHint"), paused: t("settings.widgets.paused") }
   const stale = row.expiresAt !== undefined && row.expiresAt <= now
@@ -122,7 +125,9 @@ function WidgetGroup({ client, row, phone }: { client: BridgeClient; row: Widget
           disabled={reading}
           onClick={() => {
             setReading(true)
-            void send("widgets.refresh").finally(() => setReading(false))
+            void send("widgets.refresh")
+              .catch(() => {})
+              .finally(() => setReading(false))
           }}
         >
           {t(reading ? "settings.widgets.refreshing" : "settings.widgets.refresh")}

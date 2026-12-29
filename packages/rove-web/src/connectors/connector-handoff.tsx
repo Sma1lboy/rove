@@ -105,7 +105,11 @@ export function handConnector(
     }
     toast(c(o.to ? "handNow" : "handNowNone", names))
   }
-  if (kind === "give") return move().catch((err) => toast(said(err), "error"))
+  if (kind === "give")
+    return move().catch((err) => {
+      toast(said(err), "error")
+      throw err
+    })
   const copy = handoffCopy(kind, names)
   dialog.set(
     <ConfirmDialog tone="primary" title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />,

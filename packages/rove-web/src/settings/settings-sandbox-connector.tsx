@@ -94,14 +94,15 @@ export function SandboxConnector({
       void requestRemembered(model, "machines.list").catch(() => {})
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      throw err
     } finally {
       setBusy(false)
     }
   }
-  const connect = () => key.trim() && void send(`${provider}.connect`, { apiKey: key })
+  const connect = () => key.trim() && void send(`${provider}.connect`, { apiKey: key }).catch(() => {})
   const github = (allow: boolean) => send(`${provider}.github`, { allow })
-  const disconnect = () => void send(`${provider}.disconnect`, {})
-  const pickSize = (next: SandboxSize) => void send("daytona.size", { size: next })
+  const disconnect = () => void send(`${provider}.disconnect`, {}).catch(() => {})
+  const pickSize = (next: SandboxSize) => void send("daytona.size", { size: next }).catch(() => {})
 
   const toggle = status?.key && status.github !== null
   const sizePicker =
@@ -176,10 +177,10 @@ export function SandboxConnector({
               <div className="px-3 py-2" data-field={`${provider}-github`}>
                 <p className="m-0 font-sans text-meta text-muted-foreground">{c(`${provider}GithubAsk`)}</p>
               </div>
-              <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => github(true)}>
+              <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void github(true).catch(() => {})}>
                 {c(`${provider}GithubAllow`)}
               </PhoneConnectorActionRow>
-              <PhoneConnectorActionRow disabled={busy} onClick={() => github(false)}>
+              <PhoneConnectorActionRow disabled={busy} onClick={() => void github(false).catch(() => {})}>
                 {c(`${provider}GithubDeny`)}
               </PhoneConnectorActionRow>
             </>
@@ -235,7 +236,7 @@ export function SandboxConnector({
                 ? [
                     {
                       label: c(status.github ? `${provider}GithubStop` : `${provider}GithubAllow`),
-                      run: () => github(!status.github),
+                      run: () => void github(!status.github).catch(() => {}),
                     },
                   ]
                 : []),
@@ -287,10 +288,10 @@ export function SandboxConnector({
         <div className={CONFIRM_INLINE} data-field={`${provider}-github`}>
           <p>{c(`${provider}GithubAsk`)}</p>
           <div className={SETTINGS_ACTIONS}>
-            <Button disabled={busy} onClick={() => github(true)}>
+            <Button disabled={busy} onClick={() => void github(true).catch(() => {})}>
               {c(`${provider}GithubAllow`)}
             </Button>
-            <Button disabled={busy} onClick={() => github(false)}>
+            <Button disabled={busy} onClick={() => void github(false).catch(() => {})}>
               {c(`${provider}GithubDeny`)}
             </Button>
           </div>

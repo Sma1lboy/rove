@@ -57,6 +57,7 @@ export function useRoutineActions(args: {
     } catch (err) {
       if (reply) remember(c, "routine.list", undefined, reply)
       fail(nextEnabled ? auto.enableFailed : auto.disableFailed, selected.name, err)
+      throw err
     } finally {
       setBusy(null)
     }
@@ -254,7 +255,7 @@ export function useRoutineKeys(args: {
         reload()
         return true
       case "e":
-        void toggleEnabled()
+        void toggleEnabled().catch(() => {})
         return true
       case "s":
         void runNow()

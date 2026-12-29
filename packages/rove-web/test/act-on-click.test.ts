@@ -222,7 +222,6 @@ const TODO_ONLY_SHRINKS: readonly string[] = [
   "terminal/terminal-view.tsx term.revive",
   "transcript/chat-engine-chip.tsx bots.setEffort",
   "transcript/chat-engine-chip.tsx tab.setEngine",
-  "transcript/chat-tools.tsx live.control",
   "transcript/chat-tools.tsx term.input",
   "transcript/context/context-popover.tsx context.openFile",
   "transcript/headless-live.ts live.control",
@@ -273,12 +272,20 @@ function handled(node: ts.Node, op: string): boolean {
     if (ts.isCallExpression(at)) {
       const name = calleeName(at)
       if (name === "optimistic") return true
-      if (EDITED.has(op) ? DRAWS_EDITS.test(name) : name === "once" || name === "submit") return true
+      if (EDITED.has(op) ? DRAWS_EDITS.test(name) : name === "once" || name === "submit" || name === "ahead")
+        return true
     }
     if (ts.isJsxAttribute(at)) {
       const name = at.name.getText()
       const element = at.parent.parent.tagName.getText()
-      if (!EDITED.has(op) && (name === "onFlip" || SUBMIT_DIALOGS.test(element))) return true
+      if (
+        !EDITED.has(op) &&
+        (name === "onFlip" ||
+          name === "onPick" ||
+          (name === "onChange" && element === "Toggle") ||
+          SUBMIT_DIALOGS.test(element))
+      )
+        return true
     }
   }
   return false

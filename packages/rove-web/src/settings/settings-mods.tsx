@@ -47,7 +47,10 @@ export function useBuiltinMods(model: AppModel) {
         if (!next && page.get() === mod.id) page.set(null)
         return model.refreshMods()
       })
-      .catch((e) => toast(errorText(e), "error"))
+      .catch((e) => {
+        toast(errorText(e), "error")
+        throw e
+      })
   }
   return { mods: value?.mods, installed, failed, reload, flip }
 }
@@ -132,7 +135,10 @@ export function setModEnabled(model: AppModel, p: ModRow, onDone: () => void, en
     .request("plugin.setEnabled", { id: p.id, enabled })
     .then(() => requestRemembered(model.client, "plugins.list"))
     .then(onDone)
-    .catch((e) => toast(errorText(e), "error"))
+    .catch((e) => {
+      toast(errorText(e), "error")
+      throw e
+    })
 }
 
 export function askRemove(model: AppModel, p: ModRow, onDone: () => void): void {

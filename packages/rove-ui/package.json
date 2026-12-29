@@ -10,6 +10,7 @@
     "./package.json": "./package.json",
     "./registry.json": "./registry.json",
     "./theme.css": "./theme.css",
+    "./held.ts": "./src/forms/held.ts",
     "./scripts/*": "./scripts/*",
     "./*": "./src/*"
   },

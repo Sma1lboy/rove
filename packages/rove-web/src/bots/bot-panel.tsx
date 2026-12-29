@@ -195,6 +195,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       .then(reload, (err) => {
         reload()
         toast(err instanceof Error ? err.message : String(err), "error")
+        throw err
       })
   const conns: Conn[] = [
     ...(["lark", "weixin"] as const).map((id) => {
@@ -268,7 +269,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       .request<{ off: string[] }>("bots.connectorSet" as never, { taskId: task.id, tabId: botTab([]), id: conn.id, on })
       .then(
         (reply) => put(reply.off ?? list),
-        (err) => toast(err instanceof Error ? err.message : String(err), "error"),
+        (err) => {
+          toast(err instanceof Error ? err.message : String(err), "error")
+          throw err
+        },
       )
   }
   const flip = (conn: Conn, on: boolean) => (owned(conn) ? route(conn, on) : allow(conn, on))

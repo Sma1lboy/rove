@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { codeText } from "./code-text"
+import { useHeld } from "./forms/held"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
 import { MenuSheet } from "./menu-sheet"
@@ -117,19 +118,20 @@ export function Choice<T extends string | number>(props: {
   value: T
   picks: readonly Pick<T>[]
   settingId?: string
-  onPick: (next: T) => void
+  onPick: (next: T) => unknown
   narrow?: boolean
   openMenu?: (state: MenuState) => void
 }) {
   const measured = usePhoneWide()
   const narrow = props.narrow ?? measured
-  const pick = { label: props.label, value: props.value, picks: props.picks, onPick: props.onPick }
+  const [shown, pick] = useHeld(props.value, props.onPick)
+  const view = { label: props.label, value: shown, picks: props.picks, onPick: pick }
   return (
     <Row label={props.label} hint={props.hint} sample={props.sample} settingId={props.settingId}>
       {fitsJoined(props.picks, narrow) ? (
-        <Segmented {...pick} />
+        <Segmented {...view} />
       ) : (
-        <Select {...pick} narrow={() => narrow} openMenu={props.openMenu} />
+        <Select {...view} narrow={() => narrow} openMenu={props.openMenu} />
       )}
     </Row>
   )

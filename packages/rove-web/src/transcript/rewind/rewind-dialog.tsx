@@ -232,7 +232,7 @@ export function RewindDialog(props: {
           </div>
         )}
         <ErrorLine>{error}</ErrorLine>
-        <DialogActions busy={busy || nothingPicked} submitLabel={t(busy ? "rewind.going" : "rewind.act")} />
+        <DialogActions busy={busy} disabled={nothingPicked} submitLabel={t(busy ? "rewind.going" : "rewind.act")} />
       </form>
     </DialogShell>
   )

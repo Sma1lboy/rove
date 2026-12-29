@@ -237,12 +237,12 @@ export function ModMarket(props: {
                 <Button tone="primary" onClick={() => openPage("kanban")}>
                   {m("open")}
                 </Button>
-                <Button variant="link" onClick={() => flip(kanban)}>
+                <Button variant="link" onClick={() => void flip(kanban).catch(() => {})}>
                   {m("turnOff")}
                 </Button>
               </>
             ) : (
-              <Button tone="primary" onClick={() => flip(kanban)}>
+              <Button tone="primary" onClick={() => void flip(kanban).catch(() => {})}>
                 {m("enable")}
               </Button>
             )}

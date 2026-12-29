@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { useStore } from "../store.ts"
@@ -79,6 +79,45 @@ function diskMirror(): Map<string, unknown> | null {
 const clientOf = (source: Source): BridgeClient => ("client" in source ? source.client : source)
 const keyOf = (op: string, params?: Record<string, unknown>): string =>
   params ? `${op} ${JSON.stringify(params)}` : op
+
+type Change = (value: unknown) => unknown
+const changes = new Map<string, readonly Change[]>()
+const changeWatchers = new Map<string, Set<() => void>>()
+
+const putChanges = (key: string, next: readonly Change[]): void => {
+  if (next.length) changes.set(key, next)
+  else changes.delete(key)
+  for (const tell of changeWatchers.get(key) ?? []) tell()
+}
+
+export async function ahead<T, R>(
+  source: Source,
+  op: string,
+  params: Record<string, unknown> | undefined,
+  change: (now: T) => T,
+  send: () => Promise<R>,
+): Promise<R> {
+  const key = keyOf(op, params)
+  putChanges(key, [...(changes.get(key) ?? []), change as Change])
+  const drop = () =>
+    putChanges(
+      key,
+      (changes.get(key) ?? []).filter((c) => c !== change),
+    )
+  try {
+    const reply = await send()
+    await inflight
+      .get(clientOf(source))
+      ?.get(key)
+      ?.catch(() => {})
+    await requestRemembered(source, op, params).catch(() => {})
+    drop()
+    return reply
+  } catch (err) {
+    drop()
+    throw err
+  }
+}
 const keptAt = (key: string): string => {
   const computer = currentComputer()
   return computer ? `${computer.server} ${computer.code} ${key}` : key
@@ -365,5 +404,25 @@ export function useRemembered<T>(
       return age !== null && age < freshMs
     })()
   const reply = resolveRemembered({ last, here, freshHit, reload })
-  return hold ? { value: reply.value, stale: false, failed: false, reload } : reply
+  const edits = useSyncExternalStore(
+    useCallback(
+      (tell: () => void) => {
+        if (key === null) return () => {}
+        const told = changeWatchers.get(key) ?? new Set<() => void>()
+        changeWatchers.set(key, told.add(tell))
+        return () => void told.delete(tell)
+      },
+      [key],
+    ),
+    () => (key === null ? undefined : changes.get(key)),
+    () => (key === null ? undefined : changes.get(key)),
+  )
+  const value = useMemo(
+    () =>
+      edits?.length && reply.value !== undefined
+        ? (edits.reduce((now, change) => change(now), reply.value as unknown) as T)
+        : reply.value,
+    [edits, reply.value],
+  )
+  return hold ? { value, stale: false, failed: false, reload } : { ...reply, value }
 }

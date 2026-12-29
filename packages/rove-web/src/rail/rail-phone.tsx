@@ -1,5 +1,6 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { CountPill } from "@sma1lboy/rove-ui/count-badge.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import {
@@ -19,6 +20,7 @@ import type { Hello } from "../bridge.ts"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { pendingCount } from "../inbox/inbox.ts"
+import { pressing } from "../lib/press/once.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
 import { openComputers } from "../machines/computers-dialog.tsx"
 import { nameCurrentComputer } from "../machines/computers.ts"
@@ -122,6 +124,7 @@ function PhoneRailRowInner(props: RailRowProps) {
   const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
   const action = botPose(task, props.asks, status)
   const said = bot ? botLine(task, props.asks, status) : null
+  const waiting = useSelector(pressing, (p) => p[task.id])
   const native = (
     <PhoneStatusRow
       lead={
@@ -168,7 +171,18 @@ function PhoneRailRowInner(props: RailRowProps) {
         </>
       }
       trail={<PrChip tasks={props.prTasks ?? [task]} sheet />}
-      status={said ? said.unread && <BotUnread /> : <StatusGlyph status={status} />}
+      status={
+        waiting ? (
+          <span className="[animation:fade-in_140ms_ease-out_300ms_backwards]" title={waiting}>
+            <Dots />
+          </span>
+        ) : said ? (
+          said.unread && <BotUnread />
+        ) : (
+          <StatusGlyph status={status} />
+        )
+      }
+      pressing={waiting ? task.id : undefined}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
       {...props.place}

@@ -90,7 +90,9 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
               <EngineRename
                 name={e.name}
                 onCancel={() => setRenaming(false)}
-                onSave={(name) => run("engine.rename", { id: e.id, name }, () => setRenaming(false))}
+                onSave={(name) =>
+                  void run("engine.rename", { id: e.id, name }, () => setRenaming(false)).catch(() => {})
+                }
               />
             </div>
           ) : (
@@ -99,7 +101,7 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
               {canDefault && (
                 <SheetRow
                   onClick={() => {
-                    run("engine.setDefault", { id: e.id })
+                    void run("engine.setDefault", { id: e.id }).catch(() => {})
                     close()
                   }}
                 >
@@ -111,7 +113,7 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
                 <SheetRow
                   tone={e.custom ? "danger" : "ink"}
                   onClick={() => {
-                    run("engine.reset", { id: e.id })
+                    void run("engine.reset", { id: e.id }).catch(() => {})
                     close()
                   }}
                 >
