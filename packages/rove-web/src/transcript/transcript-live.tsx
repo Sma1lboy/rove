@@ -159,6 +159,7 @@ function buildHeadlessResult(o: {
           details={details}
           menu={
             headless.ask && {
+              id: headless.ask.id,
               title: headless.ask.title,
               question: headless.ask.question,
               tabs: headless.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),
@@ -340,9 +341,10 @@ export function useLiveChat(o: {
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab &&
-              void model.client
-                .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
-                .catch((e) => toast(requestErrorText(e), "error"))
+              model.client.request("term.input", { stream: streamKey(task.id, engineTab), data: keys }).catch((e) => {
+                toast(requestErrorText(e), "error")
+                throw e
+              })
             }
           />
         )}

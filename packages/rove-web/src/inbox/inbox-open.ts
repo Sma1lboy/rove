@@ -15,7 +15,7 @@ export async function updateEpisode(
 
 export function sendEpisode(model: AppModel, row: AttentionRow, action: string, once?: string): Promise<unknown> {
   const { episodeKey: key, gateId, taskId, at } = row
-  return model.client.request("attention.update", { key, gateId, taskId, at, action, ...(once ? { once } : {}) })
+  return model.act("attention.update", { key, gateId, taskId, at, action, ...(once ? { once } : {}) })
 }
 
 export function openRoutineEpisode(model: AppModel, row: AttentionRow): void {

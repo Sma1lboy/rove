@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
+import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
@@ -18,6 +19,7 @@ import {
   queueRead,
 } from "../src/transcript/outbox.tsx"
 import { cancelFollowUp, sendFollowUpNow } from "../src/transcript/queue/follow-ups.ts"
+import { hiddenQueued, hideQueued, markSendingNow, sendingNow } from "../src/transcript/queue/hidden.ts"
 import { QueueList } from "../src/transcript/queue/queue-list.tsx"
 import { deliverNow, sendNow } from "../src/transcript/queue/send-now.ts"
 import { EMPTY, type Entry, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
@@ -44,6 +46,9 @@ function fixture(request: (op: string, args: unknown) => Promise<unknown>, conne
 afterEach(() => {
   outbox.set({})
   headlessLive.set({})
+  hiddenQueued.set(new Set())
+  sendingNow.set(new Set())
+  toasts.set([])
 })
 
 test("Queue shows the text before tab.send returns and hands it off to the next queue read", async () => {
@@ -532,4 +537,85 @@ test("messages a stopped bot still holds stay in the queue and say when they go 
   expect(waitingMarkup(ui.model)).toContain("When the bot is back")
   keptFollowUps.set({})
   expect(waitingMarkup(ui.model)).not.toContain("remember the date")
+})
+
+test("cancelling a queued follow-up hides it on the click and brings it back with the reason when it is sending", async () => {
+  const deferred = Promise.withResolvers<{ cancelled: boolean; reason?: string }>()
+  const calls: [string, unknown][] = []
+  const model = {
+    client: {
+      request: async (op: string, args: unknown) => {
+        calls.push([op, args])
+        return deferred.promise
+      },
+    },
+  } as unknown as AppModel
+  outbox.set({ [key]: [{ id: 1, text: "first", waits: true, followUp: "f-hidden", at: 1 }] })
+  const going = cancelFollowUp(model, taskId, tabId, "f-hidden")
+  expect(hiddenQueued.get().has("f-hidden")).toBe(true)
+  deferred.resolve({ cancelled: false, reason: "sending" })
+  expect(await going).toBe(false)
+  expect(hiddenQueued.get().has("f-hidden")).toBe(false)
+  expect(toasts.get().map((item) => item.text)).toContain("Already going in")
+})
+
+test("a queued follow-up the server no longer has counts as removed without a toast", async () => {
+  const model = {
+    client: { request: async () => ({ cancelled: false, reason: "not-found" }) },
+  } as unknown as AppModel
+  outbox.set({ [key]: [{ id: 1, text: "gone", waits: true, followUp: "f-gone", at: 1 }] })
+  expect(await cancelFollowUp(model, taskId, tabId, "f-gone")).toBe(false)
+  expect(hiddenQueued.get().has("f-gone")).toBe(true)
+  expect(toasts.get()).toEqual([])
+  expect(outbox.get()[key]).toEqual([])
+})
+
+test("editing a queued follow-up the server no longer has keeps the old toast", async () => {
+  const model = {
+    client: { request: async () => ({ cancelled: false, reason: "not-found" }) },
+  } as unknown as AppModel
+  outbox.set({ [key]: [{ id: 1, text: "gone", waits: true, followUp: "f-gone", at: 1 }] })
+  expect(await cancelFollowUp(model, taskId, tabId, "f-gone", false)).toBe(false)
+  expect(toasts.get().map((item) => item.text)).toContain(t("chatbar.queueGone"))
+  expect(outbox.get()[key]).toEqual([])
+})
+
+test("sending a follow-up now shows sending on the click and takes the mark back when refused", async () => {
+  const deferred = Promise.withResolvers<{ sending?: boolean; reason?: string }>()
+  const model = { client: { request: () => deferred.promise } } as unknown as AppModel
+  const going = sendFollowUpNow(model, taskId, tabId, "f-now")
+  expect(sendingNow.get().has("f-now")).toBe(true)
+  deferred.reject(new Error("offline"))
+  await expect(going).rejects.toThrow("offline")
+  expect(sendingNow.get().has("f-now")).toBe(false)
+})
+
+test("a hidden queue row is gone at once and one sent now says sending", () => {
+  hideQueued("q-hidden")
+  markSendingNow("q-now")
+  const markup = renderToStaticMarkup(
+    <QueueList
+      model={{ client: {} } as AppModel}
+      taskId={taskId}
+      items={[
+        { id: "q-hidden", tabId, text: "hidden one", waits: "quiet" },
+        { id: "q-now", tabId, text: "going now", waits: "quiet" },
+      ]}
+      unread={false}
+      onEdit={() => {}}
+      onRemove={() => {}}
+      onNow={() => {}}
+    />,
+  )
+  expect(markup).not.toContain("hidden one")
+  expect(markup).toContain("going now")
+  expect(markup).toContain("Sending")
+})
+
+test("a shared waiting row hidden by its remove button disappears before the live list agrees", () => {
+  const ui = fixture(async () => ({}), "bot")
+  headlessLive.set({ [key]: botLive({ followUpsWaiting: [{ id: "f-1", text: "first" }], took: [{ id: "f-1" }] }) })
+  expect(waitingMarkup(ui.model)).toContain("first")
+  hideQueued("f-1")
+  expect(waitingMarkup(ui.model)).not.toContain("first")
 })

@@ -9,6 +9,9 @@ import { type PanelEngine, setLabel, setPins, useEngineSets } from "../../engine
 import { t } from "../../i18n/index.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
+import { openingWords } from "../../new-session/opening-session.ts"
+import { lastSent, stopTurn, useStopping } from "../../terminal/composer/stop-turn.ts"
+import { draftKey } from "../../terminal/composer/term-drafts.ts"
 import { liveKey } from "../../transcript/headless-live.ts"
 import { toast } from "../../ui.ts"
 import { HINT } from "../../ui/controls/text.ts"
@@ -71,6 +74,7 @@ export function BotEngine(props: {
   const [picked, setPicked] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const stopping = useStopping(target.taskId, target.tabId)
   const engines = botRows(props.offer, runtime)
   const at = picked ?? current
   const sets = useEngineSets(engines, at, { engine: current, model: selectedModelId, effort })
@@ -163,7 +167,18 @@ export function BotEngine(props: {
             <ErrorLine>{error}</ErrorLine>
             <div className={ACTIONS}>
               {working && (
-                <Button variant="link" onClick={() => void act("tab.interrupt")}>
+                <Button
+                  variant="link"
+                  busy={stopping}
+                  onClick={() =>
+                    void stopTurn(
+                      model,
+                      target.taskId,
+                      target.tabId,
+                      lastSent.get(draftKey(target.taskId, target.tabId)) ?? openingWords.get()[target.taskId] ?? "",
+                    )
+                  }
+                >
                   {t("bots.engineStop")}
                 </Button>
               )}

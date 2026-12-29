@@ -56,6 +56,7 @@ export interface ScreenMenuTab {
 }
 
 export interface ScreenMenu {
+  readonly id?: string
   readonly title: string
   readonly question?: boolean
   readonly tabs?: readonly ScreenMenuTab[]

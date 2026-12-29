@@ -10,6 +10,7 @@ import { useMentionItems } from "../bots/conversations/mention-menu.tsx"
 import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
+import { once } from "../lib/press/once.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { ChipPopover, ChoiceMenu } from "../new-session/new-session-menus.tsx"
@@ -79,9 +80,12 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
         title={title}
         part={part}
         onClick={() =>
-          void model.client
-            .request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
-            .catch((e) => toast(requestErrorText(e), "error"))
+          void once(
+            `mode:${task.id}/${tabId}`,
+            "",
+            () => model.client.request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB }),
+            { silent: true },
+          ).catch((e) => toast(requestErrorText(e), "error"))
         }
       />
     )

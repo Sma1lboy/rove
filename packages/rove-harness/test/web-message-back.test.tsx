@@ -3,6 +3,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
+import { t } from "rove-web/src/i18n/index.ts"
 import { StartComposer } from "rove-web/src/new-session/new-session-view.tsx"
 import { AppModel } from "rove-web/src/model.ts"
 import { useStore } from "rove-web/src/store.ts"
@@ -105,7 +106,9 @@ const words = () => box().querySelector("textarea")?.value
 const tiles = () => [...box().querySelectorAll('[data-field="attachments"] li')].map((li) => li.getAttribute("title"))
 const press = async (label: string) => {
   const button = [...document.querySelectorAll("button")].find(
-    (b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label,
+    (b) =>
+      !b.closest('[aria-hidden="true"], [inert]') &&
+      (b.getAttribute("aria-label") === label || b.textContent?.trim() === label),
   )
   if (!button) throw new Error(`no ${label} button`)
   await act(async () => button.click())
@@ -228,9 +231,11 @@ test("a file can be removed or added before the message goes again, and the numb
 
 test("pressing the picture opens it, and a picture that is gone says so and still goes with the message", async () => {
   let gone = false
+  const openQueue = held("open", `look\n\nimages[0]: ${SHOT}`)
+  const goneQueue = held("gone", `look\n\nimages[0]: ${SHOT}`)
   const { model, sent } = start((op, args) => {
     if (op === "attachment.get" && gone) throw new BridgeRequestError("NOT_FOUND", "no such attachment")
-    return held(gone ? "gone" : "open", `look\n\nimages[0]: ${SHOT}`)(op, args)
+    return (gone ? goneQueue : openQueue)(op, args)
   })
   await mount(model, "open")
   await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).not.toBeNull())
@@ -247,6 +252,25 @@ test("pressing the picture opens it, and a picture that is gone says so and stil
   expect(words()).toBe("look")
   await submit()
   await vi.waitFor(() => expect(sent).toEqual([`look\n\nimages[0]: ${SHOT}`]))
+})
+
+test("editing a queued message the server no longer has says so and leaves the box empty", async () => {
+  let queued = true
+  const { model } = start((op) => {
+    if (op === "queue.list")
+      return { items: queued ? [{ id: "q-gone", tabId: "gone-edit", text: SENT, waits: "engine" }] : [] }
+    if (op === "queue.cancel") {
+      queued = false
+      return { cancelled: false, reason: "not-found" }
+    }
+    return undefined
+  })
+  await mount(model, "gone-edit", false)
+  await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).not.toBeNull())
+  await press("Edit")
+  await vi.waitFor(() => expect(toasts.get().map((item) => item.text)).toContain(t("chatbar.queueGone")))
+  expect(words() ?? "").toBe("")
+  await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).toBeNull())
 })
 
 const DESK_PDF = "/Users/me/Desktop/the spec.pdf"

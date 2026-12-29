@@ -40,7 +40,7 @@ export interface StreamActions {
   readonly board: (m: GroupMsg) => void
   readonly reveal: (ref: string) => void
   readonly stop?: (m: GroupMsg) => void
-  readonly answer?: (m: GroupMsg, key: string) => void
+  readonly answer?: (m: GroupMsg, key: string) => unknown
   readonly me?: () => void
   readonly offer?: (m: GroupMsg, picks: readonly number[] | null) => void
   readonly hand?: (m: GroupMsg) => void
@@ -285,6 +285,7 @@ export function Row(props: {
               blocks={[]}
               details={NO_DETAILS}
               menu={{
+                id: m.ask.id,
                 title: m.ask.title,
                 question: m.ask.question,
                 tabs: m.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),

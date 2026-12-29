@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test
 import { useSubmit } from "@sma1lboy/rove-ui/dialog.tsx"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { AttentionRow, TaskRow } from "rove-bridge/protocol"
 
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -22,6 +22,7 @@ const { keepAttempt } = await import("../src/diff/compare-keep.tsx")
 const { fixChecksFlow, syncBaseFlow } = await import("../src/sessions/task-flows.tsx")
 const { openingTabs } = await import("../src/sessions/tabs/opening-tabs.ts")
 const { prefsStore, setPref } = await import("../src/settings/prefs.ts")
+const { updateEpisode } = await import("../src/inbox/inbox-open.ts")
 const { headlessLive } = await import("../src/transcript/headless-live.ts")
 const { pressing } = await import("../src/lib/press/once.ts")
 const { tc } = await import("../src/shell/tui-copy.ts")
@@ -48,7 +49,7 @@ afterEach(() => {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-async function harness(rows: Partial<TaskRow>[] = []) {
+async function harness(rows: Partial<TaskRow>[] = [], attention: AttentionRow[] = []) {
   const client = new BridgeClient("ws://test", "test")
   client.conn.set({ state: "open", hello: null, failures: 0 })
   const calls: Array<{
@@ -64,7 +65,7 @@ async function harness(rows: Partial<TaskRow>[] = []) {
   spyOn(client, "on").mockImplementation(() => () => {})
   const model = new AppModel(client)
   const tasks = rows.map((row, i) => ({ label: row.id, repo: "/a", rank: i, order: i, ...row }) as TaskRow)
-  calls[0]?.resolve({ tasks, attention: [] })
+  calls[0]?.resolve({ tasks, attention })
   await flush()
   calls.length = 0
   const ids = () =>
@@ -342,4 +343,57 @@ test("Max mode stays on after the bridge accepts it, ahead of the next live upda
   headlessLive.set({ "a:tab-1": { compactWindow: null } as never })
   setObservedCompactWindow("a:tab-1", 1_000_000)
   expect(headlessLive.get()["a:tab-1"]?.compactWindow).toBe(1_000_000)
+})
+
+const attentionRow = (patch: Partial<AttentionRow> = {}): AttentionRow =>
+  ({
+    episodeKey: "e1",
+    taskId: "a",
+    tabId: null,
+    state: "turn_complete",
+    unread: true,
+    at: 1,
+    ...patch,
+  }) as AttentionRow
+
+test("Handle in the inbox hides the row before the reply and brings it back with the reason when refused", async () => {
+  const rows = [attentionRow({ episodeKey: "e1", at: 1 }), attentionRow({ episodeKey: "e2", at: 2 })]
+  const { model, sent } = await harness([{ id: "a" }], rows)
+  const going = updateEpisode(model, model.tasks.get()?.attention[0] as AttentionRow, "handle")
+  expect(model.tasks.get()?.attention.map((row) => row.episodeKey)).toEqual(["e2"])
+  sent("attention.update")[0]?.reject(new Error("refused"))
+  await going
+  expect(model.tasks.get()?.attention.map((row) => row.episodeKey)).toEqual(["e1", "e2"])
+  expect(said().join()).toContain("refused")
+})
+
+test("Later moves an inbox row before the reply and puts it back when refused", async () => {
+  const { model, sent } = await harness([{ id: "a" }], [attentionRow()])
+  const going = updateEpisode(model, model.tasks.get()?.attention[0] as AttentionRow, "later")
+  expect(model.tasks.get()?.attention[0]?.later).toBe(true)
+  sent("attention.update")[0]?.reject(new Error("no later"))
+  await going
+  expect(model.tasks.get()?.attention[0]?.later).toBeUndefined()
+  expect(said().join()).toContain("no later")
+})
+
+test("Restore un-laters an inbox row before the reply and puts it back when refused", async () => {
+  const { model, sent } = await harness([{ id: "a" }], [attentionRow({ later: true })])
+  const going = updateEpisode(model, model.tasks.get()?.attention[0] as AttentionRow, "restore")
+  expect(model.tasks.get()?.attention[0]?.later).toBe(false)
+  sent("attention.update")[0]?.reject(new Error("no restore"))
+  await going
+  expect(model.tasks.get()?.attention[0]?.later).toBe(true)
+})
+
+test("a gate row in the inbox is matched by its gate id", async () => {
+  const rows = [
+    attentionRow({ episodeKey: "e1", gateId: "g-1", state: "decision_needed", at: 1 }),
+    attentionRow({ episodeKey: "e2", gateId: "g-2", state: "decision_needed", at: 2 }),
+  ]
+  const { model, sent } = await harness([{ id: "a" }], rows)
+  const going = updateEpisode(model, model.tasks.get()?.attention[0] as AttentionRow, "read")
+  expect(model.tasks.get()?.attention.map((row) => row.unread)).toEqual([false, true])
+  sent("attention.update")[0]?.resolve({ updated: true })
+  await going
 })
