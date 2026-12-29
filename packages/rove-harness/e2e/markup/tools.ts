@@ -85,7 +85,14 @@ export function tools({ page, bar, frame, box }: Marked) {
     await page.waitForTimeout(200)
   }
   const begin = async () => {
-    await button(bar, "Mark up this page").click()
+    const mark = button(bar, "Mark up this page")
+    const more = button(bar, "More tools")
+    await mark.or(more).first().waitFor()
+    if (await mark.isVisible()) await mark.click()
+    else {
+      await more.click()
+      await bar.getByRole("menuitem", { name: "Mark up this page", exact: true }).click()
+    }
     return until("the page takes marks", async () => (await frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length === 2))
   }
   return { frame, box, spots, until, top, rest, rect, middle, drag, circle, off, near, use, begin }

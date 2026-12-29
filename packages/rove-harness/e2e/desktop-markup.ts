@@ -129,7 +129,7 @@ try {
   })
   await button(rove, "Add to chat").click()
   const dir = join(home.home, ".rove", "attachments")
-  await rove.locator('button[aria-label="Mark up this page"][aria-pressed="false"]').filter({ visible: true }).waitFor({ timeout: 30_000 })
+  await rove.locator('button[aria-label="Mark up this page"][aria-pressed="false"]').first().waitFor({ state: "attached", timeout: 30_000 })
   const names = (await readdir(dir)).filter((name) => name.endsWith(".png"))
   names.sort((a, b) => a.length - b.length || a.localeCompare(b))
   const pictures = await Promise.all(names.map((name) => readFile(join(dir, name))))
