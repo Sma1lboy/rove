@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useMemo, useState } from "react"
@@ -13,17 +14,9 @@ import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import type { TranscriptPerspective } from "../transcript/transcript-via.tsx"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
 
-import {
-  GUEST_ASK_CARD,
-  GUEST_ASK_FIELD,
-  GUEST_ASK_SEND,
-  GUEST_DOT,
-  GUEST_HEAD,
-  GUEST_THREAD,
-  GUEST_TITLE,
-} from "../ui/pages/guest.ts"
-
-import { GUEST_NAME_KEY, GuestNotice } from "./guest-notice.tsx"
+import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_ASK_SEND, GUEST_DOT, GUEST_THREAD } from "../ui/pages/guest.ts"
+import { GUEST_NAME_KEY } from "./guest-notice.tsx"
+import { SharedCard, SharedNotice, useSharedLook } from "./shared-card.tsx"
 
 const timeOf = dayClock
 
@@ -58,7 +51,6 @@ function AskBox({ model, taskId }: { model: AppModel; taskId: string }) {
   }
   return (
     <form
-      className="pb-1"
       onSubmit={(e) => {
         e.preventDefault()
         send()
@@ -141,21 +133,28 @@ export function GuestApp({ model }: { model: AppModel }) {
   const hostName = conn.hello?.name
   const perspective = useMemo<TranscriptPerspective>(() => ({ role: "guest", hostName }), [hostName])
   useEffect(() => model.client.on("guest.ended", () => setStopped(true)), [model])
-  useEffect(() => document.documentElement.style.setProperty("--fs-shift", "2px"), [])
+  useSharedLook()
   const ended = stopped || (conn.state === "retrying" && conn.hello === null && conn.failures >= 2)
-  if (ended) return <GuestNotice title={t("guest.ended")} body={t("guest.endedBody")} />
-  if (!task || !guest) return <GuestNotice title={t("guest.offline")} />
+  if (ended) return <SharedNotice title={guest?.title} heading={t("guest.ended")} body={t("guest.endedBody")} />
+  if (!task || !guest) return <SharedNotice heading={conn.failures === 0 ? <Dots /> : t("guest.offline")} />
   const live = conn.state === "open"
   return (
-    <div className="relative flex h-full min-h-0 flex-col font-sans" data-no-wordmark>
-      <header className={GUEST_HEAD}>
-        <h1 className={GUEST_TITLE}>{guest.title}</h1>
-        <p className="relative mt-2 mb-0 flex flex-wrap gap-x-3 pl-4 text-meta text-muted-foreground">
-          <span className={`${GUEST_DOT} ${live ? "bg-success" : "bg-subtle"}`} aria-hidden="true" />
-          <span>{live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}</span>
-          {live && <span className="text-subtle">{t("guest.until", { time: timeOf(guest.expiresAt) })}</span>}
-        </p>
-      </header>
+    <SharedCard
+      title={guest.title}
+      meta={
+        <>
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className={`${GUEST_DOT} ${live ? "bg-success" : "bg-subtle"}`} aria-hidden="true" />
+            <span className="truncate">
+              {live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}
+            </span>
+          </span>
+          {live && (
+            <span className="text-subtle-foreground">{t("guest.until", { time: timeOf(guest.expiresAt) })}</span>
+          )}
+        </>
+      }
+    >
       <div className={GUEST_THREAD}>
         <TranscriptView
           model={model}
@@ -165,6 +164,6 @@ export function GuestApp({ model }: { model: AppModel }) {
           footer={<AskBox model={model} taskId={task.id} />}
         />
       </div>
-    </div>
+    </SharedCard>
   )
 }

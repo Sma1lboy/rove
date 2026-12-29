@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -18,14 +19,12 @@ import {
   GUEST_ASK_FIELD,
   GUEST_ASK_SEND,
   GUEST_DOT,
-  GUEST_HEAD,
   GUEST_OWNER_WAIT,
   GUEST_QUEUE_WRAP,
   GUEST_STATE_PILL,
   GUEST_THREAD,
-  GUEST_TITLE,
 } from "../../ui/pages/guest.ts"
-import { GuestNotice } from "../guest-notice.tsx"
+import { SharedCard, SharedNotice, useSharedLook } from "../shared-card.tsx"
 
 const VIEW_POLL_MS = 4_000
 const timeOf = dayClock
@@ -191,7 +190,13 @@ function ParticipantComposer(props: {
       : t("participant.placeholder", { name })
 
   return (
-    <div className="pb-1">
+    <div>
+      {live && view.state === "waiting-owner" && (
+        <output className={GUEST_OWNER_WAIT} data-participant-waiting-owner>
+          <Icon name="shield-lock" size="sm" className="text-warning" />
+          <span>{t("participant.waitingOwnerNotice")}</span>
+        </output>
+      )}
       {!live && (
         <output className="mb-2 block px-1 text-meta text-warning" data-participant-reconnecting>
           {t("participant.reconnecting")}
@@ -333,7 +338,7 @@ export function ParticipantApp({ model }: { model: AppModel }) {
     const timer = window.setInterval(refreshView, VIEW_POLL_MS)
     return () => window.clearInterval(timer)
   }, [participant, refreshView])
-  useEffect(() => document.documentElement.style.setProperty("--fs-shift", "2px"), [])
+  useSharedLook()
 
   const task = useMemo<TaskRow | null>(
     () =>
@@ -362,23 +367,23 @@ export function ParticipantApp({ model }: { model: AppModel }) {
   )
 
   const ended = stopped || (conn.state === "retrying" && conn.hello === null && conn.failures >= 2)
-  if (ended) return <GuestNotice title={t("participant.ended")} body={t("participant.endedBody")} />
-  if (!task || !participant) return <GuestNotice title={t("guest.offline")} />
+  if (ended)
+    return (
+      <SharedNotice title={participant?.title} heading={t("participant.ended")} body={t("participant.endedBody")} />
+    )
+  if (!task || !participant) return <SharedNotice heading={conn.failures === 0 ? <Dots /> : t("guest.offline")} />
   const live = conn.state === "open"
   return (
-    <div
-      className="relative flex h-full min-h-0 flex-col font-sans"
-      data-no-wordmark
-      data-participant-view={participant.id}
-    >
-      <header className={GUEST_HEAD}>
-        <h1 className={GUEST_TITLE}>{participant.title}</h1>
-        <div className="relative mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-4 text-meta text-muted-foreground">
-          <span className={`${GUEST_DOT} ${stateDot(live, view.state)}`} aria-hidden="true" />
-          <span>{live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}</span>
-          <span className={GUEST_STATE_PILL} data-participant-identity>
-            <Icon name="users-group" size="xs" />
-            <span>{t("participant.joinedAs", { name: participant.name })}</span>
+    <SharedCard
+      title={participant.title}
+      participant={participant.id}
+      meta={
+        <>
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className={`${GUEST_DOT} ${stateDot(live, view.state)}`} aria-hidden="true" />
+            <span className="truncate">
+              {live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}
+            </span>
           </span>
           {live && (
             <span className={GUEST_STATE_PILL} data-participant-state={view.state}>
@@ -388,14 +393,9 @@ export function ParticipantApp({ model }: { model: AppModel }) {
           {live && (
             <span className="text-subtle-foreground">{t("guest.until", { time: timeOf(participant.expiresAt) })}</span>
           )}
-        </div>
-        {live && view.state === "waiting-owner" && (
-          <output className={GUEST_OWNER_WAIT} data-participant-waiting-owner>
-            <Icon name="shield-lock" size="sm" className="text-warning" />
-            <span>{t("participant.waitingOwnerNotice")}</span>
-          </output>
-        )}
-      </header>
+        </>
+      }
+    >
       <div className={GUEST_THREAD}>
         <TranscriptView
           model={model}
@@ -415,6 +415,6 @@ export function ParticipantApp({ model }: { model: AppModel }) {
           }
         />
       </div>
-    </div>
+    </SharedCard>
   )
 }
