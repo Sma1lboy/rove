@@ -269,7 +269,7 @@ function publishFlow(
 
 export async function syncBaseFlow(model: AppModel, taskId: string): Promise<void> {
   const key = `sync:${taskId}`
-  const title = everyRow(model).find((task) => task.id === taskId)?.label ?? taskId
+  const title = model.tasks?.get()?.tasks.find((task) => task.id === taskId)?.label ?? taskId
   try {
     const res = await once(
       key,
@@ -296,7 +296,7 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
 
 export async function fixChecksFlow(model: AppModel, taskId: string): Promise<void> {
   const key = `fix:${taskId}`
-  const title = everyRow(model).find((task) => task.id === taskId)?.label ?? taskId
+  const title = model.tasks?.get()?.tasks.find((task) => task.id === taskId)?.label ?? taskId
   try {
     const res = await once(
       key,

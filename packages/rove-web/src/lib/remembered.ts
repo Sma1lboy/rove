@@ -415,6 +415,7 @@ export function useRemembered<T>(
       [key],
     ),
     () => (key === null ? undefined : changes.get(key)),
+    () => (key === null ? undefined : changes.get(key)),
   )
   const value = useMemo(
     () =>
