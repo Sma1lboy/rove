@@ -63,7 +63,7 @@ describe("readers' page notes the owner sent", () => {
       [
         { name: "Sam", snippet: "Hero\ntitle", text: "too\nbig" },
         { name: "Kim", text: "typo" },
-      ] as Parameters<typeof pageNotesGates>[1],
+      ] as unknown as Parameters<typeof pageNotesGates>[1],
     )
     const forward = gate?.forward ?? ""
     expect(viaOf(user(`${forward}\n\n${forward}`))).toMatchObject({ connector: "page", owner: false })
