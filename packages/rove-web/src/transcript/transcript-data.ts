@@ -357,7 +357,7 @@ function parsePage(
         text: via.text,
         tools: [],
         via,
-        ...(via.images?.length ? { images: via.images } : {}),
+        ...(via.images?.length || images.length ? { images: [...(via.images ?? []), ...images] } : {}),
         ...(via.files?.length ? { files: via.files } : {}),
         ...ref,
       })

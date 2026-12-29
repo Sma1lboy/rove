@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { readParticipantPrompt } from "@sma1lboy/rove-daemon/daemon/contracts/participant-contracts.ts"
+import { readGuestPrompt, readPageNotesPrompt } from "@sma1lboy/rove-daemon/daemon/contracts/relayed-contracts.ts"
 import { writeTextAtomicSync } from "@sma1lboy/rove-daemon/daemon/infra/json-file.ts"
 import { roveStateDir } from "../env.ts"
 import { withLockSync } from "../orchestrator/index/lockfile.ts"
@@ -53,19 +54,29 @@ function readInbound(file: string): Map<string, MessageVia> {
   return byPrompt
 }
 
+export function relayedVia(said: string): MessageVia | null {
+  const text = said.match(PASTED)?.[2] ?? said
+  const participant = readParticipantPrompt(text)
+  if (participant) {
+    const { id, name, text: words } = participant
+    return { connector: "participant", participantId: id, owner: false, sender: name, text: words }
+  }
+  const guest = readGuestPrompt(text)
+  if (guest)
+    return { connector: "guest", owner: false, ...(guest.name ? { sender: guest.name } : {}), text: guest.text }
+  const notes = readPageNotesPrompt(text)
+  return notes ? { connector: "page", owner: false, sender: notes.title, text: notes.text } : null
+}
+
 export function withConnectorSources(messages: readonly Message[], file = inboundLogPath()): readonly Message[] {
   const byPrompt = readInbound(file)
   return messages.map((message) => {
-    if (message.role !== "user" || message.blocks.some((b) => b.type !== "text")) return message
-    const raw = message.blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n\n")
+    if (message.role !== "user") return message
+    const raw = message.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n\n")
+    const relayed = relayedVia(raw)
+    if (relayed) return { ...message, via: relayed }
+    if (byPrompt.size === 0 || message.blocks.some((b) => b.type !== "text")) return message
     const text = raw.match(PASTED)?.[2] ?? raw
-    const participant = readParticipantPrompt(text)
-    if (participant) {
-      const { id, name, text: said } = participant
-      const via = { connector: "participant", participantId: id, owner: false, sender: name, text: said } as const
-      return { ...message, via }
-    }
-    if (byPrompt.size === 0) return message
     const marker = text.match(/^\s*(\[Rove (mod|inbox) \S+ [a-f0-9-]+\])(?:\r?\n\r?\n|\s)/)
     if (marker) {
       const via = byPrompt.get(marker[1]!)

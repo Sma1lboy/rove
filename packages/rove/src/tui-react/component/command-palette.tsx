@@ -38,6 +38,7 @@ type Entry =
       readonly role: "user" | "assistant"
       readonly at: string
       readonly snippet: string
+      readonly from?: string
     }
 
 export type PaletteExtra = { readonly id: string; readonly name: string; readonly run: () => void }
@@ -104,6 +105,7 @@ export function CommandPalette({
           role: hit.role,
           at: hit.at,
           snippet: hit.snippet,
+          from: hit.from,
         }))
       : []
   const rows = [...commands, ...tasks, ...hits]
@@ -197,7 +199,7 @@ export function CommandPalette({
                       )}
                       {row.kind === "said" && (
                         <text fg={theme.textMuted} flexShrink={0}>
-                          {`${row.machine ? `${row.machine} · ` : ""}${row.earlier ? `${t("search.earlier")} · ` : ""}${t(row.role === "user" ? "search.you" : "search.agent")} · ${relativeAge(Date.parse(row.at), now)}`}
+                          {`${row.machine ? `${row.machine} · ` : ""}${row.earlier ? `${t("search.earlier")} · ` : ""}${row.from || t(row.from === "" ? "search.guest" : row.role === "user" ? "search.you" : "search.agent")} · ${relativeAge(Date.parse(row.at), now)}`}
                         </text>
                       )}
                     </box>

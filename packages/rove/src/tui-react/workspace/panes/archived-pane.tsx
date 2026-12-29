@@ -4,6 +4,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { withoutEngineNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { conversationLinks, transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { relayedVia } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { taskConversations } from "@sma1lboy/rove-core/engine/history/search/task-conversations.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
@@ -19,6 +20,7 @@ const SHOWN_MESSAGES = 200
 interface Said {
   readonly role: "user" | "assistant"
   readonly text: string
+  readonly from?: string
 }
 
 async function readSaid(
@@ -38,8 +40,11 @@ async function readSaid(
     : (await reader.readHistory(sessionId)).slice(-SHOWN_MESSAGES)
   return messages.flatMap(({ role, blocks }) => {
     const said = blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n\n")
-    const text = role === "user" ? withoutEngineNotes(said) : said
-    return role !== "system" && text.trim() ? [{ role, text }] : []
+    const own = role === "user" ? withoutEngineNotes(said) : said
+    const via = role === "user" ? relayedVia(own) : null
+    const text = via?.text ?? own
+    const from = via && "sender" in via ? (via.sender ?? "") : via ? "" : undefined
+    return role !== "system" && text.trim() ? [{ role, text, from }] : []
   })
 }
 
@@ -84,7 +89,10 @@ export function ArchivedPane(props: {
         {said.map((message, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the conversation has ended, so positions never move
           <box key={i} flexDirection="column" paddingBottom={1}>
-            <text fg={theme.textMuted}>{t(message.role === "user" ? "search.you" : "search.agent")}</text>
+            <text fg={theme.textMuted}>
+              {message.from ||
+                t(message.from === "" ? "search.guest" : message.role === "user" ? "search.you" : "search.agent")}
+            </text>
             <MarkdownText content={message.text} />
           </box>
         ))}
