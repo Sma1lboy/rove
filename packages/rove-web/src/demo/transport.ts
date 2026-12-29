@@ -55,6 +55,7 @@ if (query.has("bots")) {
       title: "Prepare payment retries",
       noWorktree: true,
       branch: "fix/payment-retries",
+      startsAt: { $ago_min: -30 },
     },
     {
       id: "T-OPENING",
@@ -244,7 +245,35 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       return {}
     }
   }
+  if (op === "tab.new" && typeof args.taskId === "string") {
+    const box = ops["task.tabs"]
+    const taskId = args.taskId
+    const kind = typeof args.kind === "string" ? args.kind : "engine"
+    if (isObj(box)) {
+      const current = isObj(box[taskId]) && Array.isArray(box[taskId].tabs) ? (box[taskId].tabs as Obj[]) : []
+      const id = `tab-${current.length + 1}`
+      const tab: Obj = {
+        id,
+        kind,
+        title: kind === "shell" ? "shell" : "session",
+        alive: true,
+        engineAlive: true,
+        conversation: null,
+        status: { kind: "idle", since: 0, alive: true, restored: false, tracked: false },
+      }
+      box[taskId] = { tabs: [...current, tab] }
+      return { tabId: id }
+    }
+  }
   const subscribed = ops["tasks.subscribe"]
+  if ((op === "task.startScheduledNow" || op === "task.cancelScheduledStart") && typeof args.taskId === "string") {
+    const row =
+      isObj(subscribed) && Array.isArray(subscribed.tasks)
+        ? subscribed.tasks.find((task) => isObj(task) && task.id === args.taskId)
+        : undefined
+    if (isObj(row)) Reflect.deleteProperty(row, "startsAt")
+    return {}
+  }
   if (op === "task.move" && isObj(subscribed) && Array.isArray(subscribed.tasks)) {
     const rows = subscribed.tasks.filter(isObj)
     const at = rows.findIndex((row) => row.id === args.taskId)

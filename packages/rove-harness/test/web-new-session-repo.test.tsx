@@ -369,6 +369,31 @@ describe("New session recovery", () => {
     expect(promptDraft()).toBe("Review checkout")
   })
 
+  test("a failed start leaves the prompt editable and focused again", async () => {
+    const gate = Promise.withResolvers<never>()
+    const { model } = setup({
+      "task.spawn": () => gate.promise,
+    })
+    root = createRoot(container)
+    await act(async () =>
+      root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "Try once" }} />),
+    )
+    await flush()
+    const area = container.querySelector("textarea") as HTMLTextAreaElement
+    await act(async () => area.focus())
+    const form = container.querySelector("form")
+    if (!form) throw new Error("missing form")
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    })
+    expect(area.disabled).toBe(false)
+    expect(document.activeElement).toBe(area)
+    await act(async () => gate.reject(new Error("no engine")))
+    await flush()
+    expect(document.activeElement).toBe(area)
+    expect(container.textContent).toContain("no engine")
+  })
+
   test("failed worktree delivery sends the edited prompt to the existing session", async () => {
     const { model, calls } = setup({
       "task.spawn": () => {

@@ -40,7 +40,7 @@ function act(model: AppModel, task: TaskRow, action: PrAction): Promise<void> {
   if (action === "archive") return archiveFlow(model, task)
   if (action === "land") return landFlow(model, task)
   if (action === "merge") return Promise.resolve(mergePrFlow(model, task))
-  if (action === "fixCI") return fixChecksFlow(model, task.id)
+  if (action === "fixCI") return fixChecksFlow(model, task.id, true)
   return askAgent(model, task.id, action)
 }
 

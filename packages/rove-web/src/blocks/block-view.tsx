@@ -221,6 +221,7 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
   const mainId = mainLeaf(seen).id
   const fronts = new Set(boxes.leaves.flatMap((box) => box.leaf.active ?? []))
   const mainBox = boxes.leaves.find((box) => box.leaf.tabs.some((tab) => leafWith(seen, tab)?.id === mainId))
+  const drawnLeaves = new Set(boxes.leaves.map((box) => box.leaf.id))
   const corner =
     zoomed || boxes.leaves.length > 1
       ? boxes.leaves.filter((box) => box.y === 0).sort((a, b) => b.x + b.w - a.x - a.w)[0]?.leaf.id
@@ -394,6 +395,7 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
             zoomed={seen.zoom ?? null}
             corner={box.leaf.id === corner ? mainId : null}
             home={box === mainBox ? fronts : null}
+            drawn={drawnLeaves}
             width={box.w}
             lead={box.x === 0 && box.y === 0}
             trail={box.y === 0 && !!size && box.x + box.w >= size.w - 1}

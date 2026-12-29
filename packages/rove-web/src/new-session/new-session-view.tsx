@@ -178,6 +178,12 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     if (!talksFirst(model.client)) area.current?.focus()
   }, [model.client])
 
+  const wasBusy = useRef(busy)
+  useEffect(() => {
+    if (wasBusy.current && !busy && error) area.current?.focus()
+    wasBusy.current = busy
+  }, [busy, error])
+
   const dismissState = useRef({ empty: true, busy: false })
   dismissState.current = { empty: prompt.trim() === "" && attachments.length === 0, busy }
   useEffect(() => {
@@ -302,7 +308,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                 listening ? "voice.listening" : sh.on ? "newSession.shellPlaceholder" : "newSession.placeholder",
               )}
               value={prompt}
-              disabled={busy}
               {...badges.field}
             />
           </div>

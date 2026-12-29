@@ -1,5 +1,6 @@
 import { tabStripVisible } from "@sma1lboy/rove-core/state/prefs/tab-strip.ts"
 import type { SessionHeaderSlotData, ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
@@ -12,6 +13,7 @@ import { stateOf } from "../rail/rail-states.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { sessionTabMenu } from "../rail/row-actions.tsx"
 import { showsView } from "../review/code-home.ts"
+import { openingTabs } from "../sessions/tabs/opening-tabs.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -24,6 +26,9 @@ import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { openMenu } from "../ui.ts"
 import { TAB_STRIP } from "../ui/shell/panel.ts"
 
+const TAB_CHIP =
+  "group/tab flex items-center gap-1 whitespace-nowrap rounded-control px-3 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none"
+
 export function TabStrip({ model, task, tabs }: { model: AppModel; task: TaskRow; tabs: readonly TabRow[] }) {
   const selection = useStore(model.selection)
   const { prefs } = usePrefs()
@@ -31,6 +36,7 @@ export function TabStrip({ model, task, tabs }: { model: AppModel; task: TaskRow
   const pack = useActiveThemePackage()
   const mode = useMode()
   const hidden = !tabStripVisible(prefs.tabStrip, tabs.length)
+  const opening = useStore(openingTabs)[task.id] ?? []
   const defaultStrip = (
     <div className={TAB_STRIP} role="tablist">
       {tabs.map((tab, i) => (
@@ -39,13 +45,19 @@ export function TabStrip({ model, task, tabs }: { model: AppModel; task: TaskRow
           role="tab"
           key={tab.id}
           aria-selected={tab.id === selection.tabId}
-          className={`group/tab flex items-center gap-1 whitespace-nowrap rounded-control px-3 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
+          className={`${TAB_CHIP} ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
           onClick={() => openTab(model, task.id, tab.id)}
           onContextMenu={(e) => openMenu(e, sessionTabMenu(model, task, tab, true))}
         >
           <span className="text-subtle group-aria-selected/tab:text-primary">{i + 1}</span>
           {tabLabel(tab)}
         </button>
+      ))}
+      {opening.map((one) => (
+        <span key={one.key} aria-busy="true" className={`${TAB_CHIP} ${hidden ? "hidden" : ""} opacity-60`}>
+          {one.kind === "shell" ? t("menu.newShell") : t("menu.newChat")}
+          <Dots />
+        </span>
       ))}
     </div>
   )

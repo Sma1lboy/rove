@@ -1,5 +1,6 @@
 import { useDraggable } from "@dnd-kit/core"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
@@ -13,7 +14,9 @@ import type { AppModel } from "../model.ts"
 import { columnOf } from "../panels/panel-model.ts"
 import { editBrowserColumn, keptPanel, parkedBrowserOf, showPanel } from "../panels/panel-state.ts"
 import { sessionTabMenu } from "../rail/row-actions.tsx"
+import { openingTabs } from "../sessions/tabs/opening-tabs.ts"
 import { newChatHere, openTab } from "../sessions/task-dialogs.tsx"
+import { useStore } from "../store.ts"
 import { type MenuItem, menuUnder, openMenu, toast } from "../ui.ts"
 import {
   BLOCK_HEAD,
@@ -45,7 +48,7 @@ function openItems(
         section: "open",
         run: () => {
           wishFor((tab) => tab.startsWith("chat:"), leaf.id)
-          void newChatHere(model, task.id)
+          void newChatHere(model, task.id, leaf.id)
         },
       })
     out.push({
@@ -53,7 +56,7 @@ function openItems(
       section: "open",
       run: () => {
         wishFor((tab) => tab.startsWith("term:"), leaf.id)
-        void openTab(model, task.id, { kind: "shell" }).catch((e) => toast(requestErrorText(e), "error"))
+        void openTab(model, task.id, { kind: "shell", leaf: leaf.id }).catch((e) => toast(requestErrorText(e), "error"))
       },
     })
   }
@@ -211,6 +214,7 @@ export function BlockHead(props: {
   zoomed: string | null
   corner: string | null
   home: ReadonlySet<string> | null
+  drawn: ReadonlySet<string>
   width: number
   lead: boolean
   trail: boolean
@@ -250,6 +254,9 @@ export function BlockHead(props: {
   const adds = openItems(model, task, props.tabs, leaf, items)
   const only = adds.length === 1 ? adds[0] : undefined
   const add = only ? only.label : t("panel.blockOpen")
+  const opening = (useStore(openingTabs)[task.id] ?? []).filter(
+    (one) => one.leaf === leaf.id || ((!one.leaf || !props.drawn.has(one.leaf)) && props.home !== null),
+  )
   return (
     <div
       className={BLOCK_HEAD}
@@ -278,6 +285,16 @@ export function BlockHead(props: {
             lifted={props.lifted === item.id}
             onPick={() => props.onPick(item.id)}
           />
+        ))}
+        {opening.map((one) => (
+          <span
+            key={one.key}
+            aria-busy="true"
+            className={`${blockTabClass({ active: false, focused, lifted: false })} opacity-60`}
+          >
+            <span className={BLOCK_TAB_LABEL}>{one.kind === "shell" ? t("menu.newShell") : t("menu.newChat")}</span>
+            <Dots />
+          </span>
         ))}
       </div>
       <Button

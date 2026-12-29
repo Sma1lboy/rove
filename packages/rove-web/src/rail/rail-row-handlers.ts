@@ -15,6 +15,7 @@ import { tc } from "../shell/tui-copy.ts"
 import { taskSplitItems } from "../split/split-actions.tsx"
 import { cancelWarmTranscript, warmTranscript } from "../transcript/transcript-load.ts"
 import { type MenuItem, openMenu, phoneRowMenu, startNewTask, tuckRare } from "../ui.ts"
+import { holdRail } from "./rail-aim.ts"
 import { keepsUnderFold } from "./rail-glyphs.ts"
 import type { RailGroup } from "./rail-group.ts"
 import { openTaskRow, type useRailFilters, type useRailKeys } from "./rail-keys.ts"
@@ -181,6 +182,7 @@ export function useRailRowHandlers(latest: {
         const cur = latestRef.current
         const row = cur.rowsById.get(rowId)
         if (!row) return
+        holdRail(e.currentTarget as Element)
         if (row.kind === "project" && (row.machine !== undefined || row.id === `project:${BOTS_KEY}`)) return
         if (row.kind === "project" && row.noProject) {
           openMenu(e, ungroupedMenu(cur.model))

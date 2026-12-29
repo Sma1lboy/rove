@@ -1,5 +1,5 @@
 import { bindLayer, createTypeahead, isTypeaheadKey, keepFocus } from "@ui-sdk/core"
-import { type CSSProperties, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
 import { type MenuItem, type MenuState, menuKeyHit } from "./menu-items"
@@ -121,7 +121,19 @@ function MenuRow(props: {
 type Beside = () => { outer: DOMRect; anchor: DOMRect } | null
 
 export function Menu({ state, onClose }: { state: MenuState | null; onClose: () => void }) {
-  return <Level state={state} onClose={onClose} onDone={onClose} active />
+  const opener = useRef<Element | null>(null)
+  const open = state !== null
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement
+  }, [open])
+  const done = useCallback(() => {
+    const back = opener.current
+    const now = document.activeElement
+    if (back instanceof HTMLElement && back !== document.body && back.isConnected && now?.closest("[role=menu]"))
+      back.focus({ preventScroll: true })
+    onClose()
+  }, [onClose])
+  return <Level state={state} onClose={onClose} onDone={done} active />
 }
 
 function Level({
