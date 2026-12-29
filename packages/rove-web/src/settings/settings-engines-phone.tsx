@@ -65,7 +65,7 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
           <Switch
             on={e.enabled}
             aria-label={t("settings.engines.enabled", { name: e.name })}
-            onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
+            onFlip={(enabled) => run("engine.setEnabled", { id: e.id, enabled })}
           />
         </span>
       )}

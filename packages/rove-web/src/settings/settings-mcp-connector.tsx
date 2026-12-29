@@ -195,9 +195,8 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                     <span className="min-w-0 flex-1 font-sans text-body text-ink">{c("mcpToggle")}</span>
                     <Switch
                       on={status.enabled}
-                      disabled={busy}
                       aria-label={c("mcpToggle")}
-                      onClick={() => void configure({ enabled: !status.enabled })}
+                      onFlip={(enabled) => configure({ enabled })}
                     />
                   </div>
                   <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
@@ -260,9 +259,9 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
           >
             <Switch
               on={status?.enabled === true}
-              disabled={busy || !status}
+              disabled={!status}
               aria-label={c("mcpToggle")}
-              onClick={() => status && void configure({ enabled: !status.enabled })}
+              onFlip={(enabled) => configure({ enabled })}
             />
           </CardHead>
           {example && <CardFold open={!status?.enabled}>{example}</CardFold>}

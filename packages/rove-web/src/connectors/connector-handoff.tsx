@@ -85,7 +85,10 @@ export async function moveConnector(ask: Ask, o: Handoff): Promise<ChatRows> {
   return after
 }
 
-export function handConnector(model: AppModel, o: Handoff & { readonly done: (rows: ChatRows) => void }): void {
+export function handConnector(
+  model: AppModel,
+  o: Handoff & { readonly done: (rows: ChatRows) => void },
+): Promise<void> | undefined {
   const kind = handoffKind(o.from?.id, o.to?.id ?? null)
   if (kind === "none") return
   const names = { name: o.name, from: o.from?.name ?? "", to: o.to?.name ?? "" }
@@ -102,7 +105,7 @@ export function handConnector(model: AppModel, o: Handoff & { readonly done: (ro
     }
     toast(c(o.to ? "handNow" : "handNowNone", names))
   }
-  if (kind === "give") return void move().catch((err) => toast(said(err), "error"))
+  if (kind === "give") return move().catch((err) => toast(said(err), "error"))
   const copy = handoffCopy(kind, names)
   dialog.set(
     <ConfirmDialog tone="primary" title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />,

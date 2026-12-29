@@ -4,7 +4,7 @@ import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
+import { type Flip, Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -86,7 +86,7 @@ export function ModCard(props: {
   icon?: string
   glyph?: ModGlyph
   on?: boolean
-  onFlip?: () => void
+  onFlip?: Flip
   action?: ReactNode
 }) {
   return (
@@ -102,7 +102,7 @@ export function ModCard(props: {
           </span>
         </div>
         {props.action}
-        {props.onFlip && <Switch on={props.on === true} aria-label={props.name} onClick={props.onFlip} />}
+        {props.onFlip && <Switch on={props.on === true} aria-label={props.name} onFlip={props.onFlip} />}
       </div>
       <p className={MOD_CARD_DESC} title={props.description}>
         {codeText(props.description)}

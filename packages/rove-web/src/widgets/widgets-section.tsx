@@ -69,7 +69,7 @@ function WidgetGroup({ client, row, phone }: { client: BridgeClient; row: Widget
   const [reading, setReading] = useState(false)
   const send = (op: string, args: Record<string, unknown> = {}) =>
     client.request(op, { widget: row.widget, ...args }).catch((e) => toast(errorText(e), "error"))
-  const allow = (ask: readonly string[], lock: boolean) => void send("widgets.allow", { scope: row.scope, ask, lock })
+  const allow = (ask: readonly string[], lock: boolean) => send("widgets.allow", { scope: row.scope, ask, lock })
   const state = { off: undefined, on: t("settings.widgets.keepHint"), paused: t("settings.widgets.paused") }
   const stale = row.expiresAt !== undefined && row.expiresAt <= now
   return (
@@ -81,7 +81,7 @@ function WidgetGroup({ client, row, phone }: { client: BridgeClient; row: Widget
             label={t("settings.widgets.keep")}
             hint={state[row.state]}
             checked={row.state === "on"}
-            onChange={(on) => (on ? allow([], false) : void send("widgets.stop"))}
+            onChange={(on) => (on ? allow([], false) : send("widgets.stop"))}
           />
           {row.ask.length > 0 && (
             <Fold open={row.state === "on"}>

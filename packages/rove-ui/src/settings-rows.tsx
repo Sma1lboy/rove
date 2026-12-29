@@ -25,7 +25,7 @@ import {
   SETTINGS_TEXT,
   SETTINGS_VALUE,
 } from "./settings-recipes"
-import { Switch } from "./switch"
+import { type Flip, Switch } from "./switch"
 import { TextField } from "./text-field"
 
 export function Group(props: { title?: string; hint?: string; settingId?: string; children: ReactNode }) {
@@ -83,17 +83,12 @@ export function Toggle(props: {
   checked: boolean
   disabled?: boolean
   settingId?: string
-  onChange: (next: boolean) => void
+  onChange: Flip
 }) {
   const id = useId()
   return (
     <Row label={props.label} hint={props.hint} labelId={id} settingId={props.settingId} inline>
-      <Switch
-        on={props.checked}
-        aria-labelledby={id}
-        disabled={props.disabled}
-        onClick={() => props.onChange(!props.checked)}
-      />
+      <Switch on={props.checked} aria-labelledby={id} disabled={props.disabled} onFlip={props.onChange} />
     </Row>
   )
 }

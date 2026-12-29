@@ -12,8 +12,8 @@ export function AutoFixLine({ model, task }: { model: AppModel; task: TaskRow })
   useLocale()
   const state = task.autoFixCi
   const set = (enabled: boolean) =>
-    void model.client
-      .request("task.autoFixCi", { taskId: task.id, enabled })
+    model
+      .act("task.autoFixCi", { taskId: task.id, enabled })
       .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
   return (
     <div
@@ -25,7 +25,7 @@ export function AutoFixLine({ model, task }: { model: AppModel; task: TaskRow })
           ? t(state.stopped ? "files.autoFix.stopped" : "files.autoFix.count", { n: state.attempts, max: MAX })
           : t("files.autoFix.on")}
       </span>
-      <Switch on={!!state} aria-label={t("files.autoFix.on")} onClick={() => set(!state)} />
+      <Switch key={task.id} on={!!state} aria-label={t("files.autoFix.on")} onFlip={set} />
     </div>
   )
 }
