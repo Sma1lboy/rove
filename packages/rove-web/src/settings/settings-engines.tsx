@@ -293,7 +293,7 @@ function EngineDetail(props: {
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const press = (op: string, args: Record<string, unknown>, onDone?: () => void) => {
-    const key = `${e.id}:${op}`
+    const key = op === "engine.profile.remove" ? `${e.id}:${op}:${String(args.name ?? "")}` : `${e.id}:${op}`
     if (busy === key) return
     setBusy(key)
     void run(op, args, onDone)
@@ -343,7 +343,7 @@ function EngineDetail(props: {
                   <span className={ENG_FACT_PATH}>{profile.name}</span>
                   <Button
                     variant="icon"
-                    busy={busy === `${e.id}:engine.profile.remove`}
+                    busy={busy === `${e.id}:engine.profile.remove:${profile.name}`}
                     title={t("settings.engines.profileRemove", { name: profile.name })}
                     aria-label={t("settings.engines.profileRemove", { name: profile.name })}
                     /* act-ok: 3 remove waits for engine reload */

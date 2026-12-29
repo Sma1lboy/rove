@@ -4,7 +4,6 @@ import type {
   ThemePackageManifest,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
-import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type SwipeAction, SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
@@ -51,6 +50,7 @@ import { stateOf } from "./rail-states.ts"
 import { BOTS_KEY, type NavRow, type RowFold } from "./rail.ts"
 import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
+import { WaitingMark } from "./status/waiting-mark.tsx"
 
 export interface RailRowProps {
   row: Exclude<NavRow, { kind: "pane" | "round" }>
@@ -322,15 +322,9 @@ function RailRowInner(props: RailRowProps) {
         {task.startsAt && <StartsChip at={task.startsAt} />}
         <PrChip tasks={props.prTasks ?? [task]} onOpen={tip.hide} />
         {props.cloud && <CloudMark label={props.cloud} onOpen={tip.hide} />}
-        {waiting ? (
-          <span className="[animation:fade-in_140ms_ease-out_300ms_backwards]" title={waiting}>
-            <Dots />
-          </span>
-        ) : line ? (
-          line.unread && <BotUnread />
-        ) : (
-          !byEngine && <StatusGlyph status={status} />
-        )}
+        <WaitingMark waiting={waiting}>
+          {line ? line.unread && <BotUnread /> : !byEngine && <StatusGlyph status={status} />}
+        </WaitingMark>
       </span>
     </button>
   )

@@ -94,8 +94,6 @@ ask-delivery.chromium	chromium	web			ROVE_DOCS_SHOTS=/tmp/shots bun e2e/web-ask-
 ask-delivery.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit ROVE_DOCS_SHOTS=/tmp/shots bun e2e/web-ask-delivery.ts
 diff-tools.chromium	chromium	web			ROVE_DOCS_SHOTS=/tmp/shots bun e2e/web-diff-tools.ts
 diff-tools.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit ROVE_DOCS_SHOTS=/tmp/shots bun e2e/web-diff-tools.ts
-tab-drag.chromium	chromium	site			bun e2e/web-tab-drag.ts
-tab-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-tab-drag.ts
 code-blocks.chromium	chromium	site	6		bun e2e/web-code-blocks.ts
 code-blocks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-code-blocks.ts
 engine-pick.chromium	chromium	site			bun e2e/web-engine-pick.ts

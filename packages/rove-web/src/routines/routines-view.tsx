@@ -40,6 +40,7 @@ import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
 
 const POLL_MS = 5_000
+const NO_ROUTINES: readonly Automation[] = []
 
 type EngineName = { readonly id: string; readonly name: string }
 
@@ -59,6 +60,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const [cursorId, setCursorId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [preview, setPreview] = useState<Readonly<Record<string, boolean>>>({})
   const root = usePageFocus()
   const cronT = useCronTranslate()
   const detail = useRef<HTMLDivElement>(null)
@@ -68,8 +70,12 @@ export function RoutinesView({ model }: { model: AppModel }) {
     useRemembered<{ engines: EngineName[] }>(c, "engines.list", { all: true }, { cue: enginesVersion }).value
       ?.engines ?? []
 
-  const listed = reply?.automations ?? []
-  const visible = listed.filter((routine) => matchesRoutineFilter(routine, modeFilter))
+  const listed = reply?.automations ?? NO_ROUTINES
+  const shown = (routine: Automation): Automation =>
+    preview[routine.id] === undefined || preview[routine.id] === routine.enabled
+      ? routine
+      : { ...routine, enabled: preview[routine.id] }
+  const visible = listed.filter((routine) => matchesRoutineFilter(routine, modeFilter)).map(shown)
   const lastFailure = reply?.lastFailure ?? {}
   const needsYou = (routine: Automation) => routineNeedsYou(reply, routine)
   const sections = [
@@ -82,7 +88,24 @@ export function RoutinesView({ model }: { model: AppModel }) {
     0,
     rows.findIndex((routine) => routine.id === cursorId),
   )
-  const selected = rows[at]
+  const selectedShown = rows[at]
+  const selected = selectedShown
+    ? (listed.find((routine) => routine.id === selectedShown.id) ?? selectedShown)
+    : undefined
+  useEffect(() => {
+    setPreview((now) => {
+      let changed = false
+      const next = { ...now }
+      for (const [id, on] of Object.entries(now)) {
+        const routine = listed.find((one) => one.id === id)
+        if (!routine || routine.enabled === on) {
+          delete next[id]
+          changed = true
+        }
+      }
+      return changed ? next : now
+    })
+  }, [listed])
   useEffect(() => {
     if (cursorId === null && rows[0]) setCursorId(rows[0].id)
   }, [cursorId, rows])
@@ -133,23 +156,24 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const when = whenText(auto.when, now)
   const titleOf = (taskId: string) => payload?.tasks.find((task) => task.id === taskId)?.label ?? taskId
 
-  const { openRun, toggleEnabled, runNow, createRoutine, editRoutine, requestDelete, saveEngine } = useRoutineActions({
-    model,
-    auto,
-    payload,
-    taskRepos,
-    focusRepo,
-    reply,
-    selected,
-    busy,
-    setBusy,
-    setNotice,
-    reload,
-    select: (routine) => {
-      if (!matchesRoutineFilter(routine, modeFilter)) setModeFilter("all")
-      setCursorId(routine.id)
-    },
-  })
+  const { openRun, toggleEnabled, runNow, createRoutine, editRoutine, requestDelete, saveEngine, reorderEngine } =
+    useRoutineActions({
+      model,
+      auto,
+      payload,
+      taskRepos,
+      focusRepo,
+      reply,
+      selected,
+      busy,
+      setBusy,
+      setNotice,
+      reload,
+      select: (routine) => {
+        if (!matchesRoutineFilter(routine, modeFilter)) setModeFilter("all")
+        setCursorId(routine.id)
+      },
+    })
   useRoutineKeys({
     rowCount: rows.length,
     at,
@@ -176,8 +200,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
       defaultList: reply?.engineFallback,
       defaultVendor: selected.repo ? reply?.defaultTaskVendor : reply?.directoryVendor,
       engineNames,
-      busy: busy === selected.id,
+      busy: busy === `engine:${selected.id}`,
       save: saveEngine,
+      reorder: reorderEngine,
     })
   const repoName = (repo: string | undefined) =>
     repo === undefined
@@ -197,7 +222,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     historyNotice: history === null ? t("runLog.failed") : undefined,
     runsPending: history === undefined,
     runsStale: selectedRuns.stale,
-    busy: busy === selected.id,
+    busy: busy === `edit:${selected.id}` || busy === `delete:${selected.id}` || busy === `engine:${selected.id}`,
     project: repoName(selected.repo),
     engine: engineOf(selected)?.full ?? null,
     targetTitle: selected.target ? titleOf(selected.target.taskId) : undefined,
@@ -206,6 +231,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
     openRun: openRun,
     onRunNow: () => void runNow(),
     onToggle: (next: boolean) => toggleEnabled(next),
+    onToggleShown: (next: boolean) =>
+      setPreview((now) => (now[selected.id] === next ? now : { ...now, [selected.id]: next })),
     onEdit: selected.script ? undefined : editRoutine,
     zone,
     onDelete: requestDelete,

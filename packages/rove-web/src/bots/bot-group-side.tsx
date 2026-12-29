@@ -114,6 +114,7 @@ function ThreadPane(props: SideProps & { root: string }) {
   const thread: GroupThread = { group, turn: props.turn, queue: props.queue }
   const [reply, setReply] = useState<GroupMsg | null>(null)
   const sending = useStore(groupSending)
+  const field = useRef<HTMLTextAreaElement>(null)
   const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean; gap?: boolean }>({
     turns: [],
     more: true,
@@ -211,7 +212,7 @@ function ThreadPane(props: SideProps & { root: string }) {
               turns={turns}
               task={props.task}
               locale={props.locale}
-              act={{ ...props.act, thread: undefined, reply: setReply }}
+              act={{ ...props.act, thread: undefined, reply: setReply, focus: () => field.current?.focus() }}
               counts={{ quoted: new Map(), threads: new Map() }}
               members={props.group.members}
               sending={sendingMsgs(sending, group.id, root)}
@@ -247,6 +248,7 @@ function ThreadPane(props: SideProps & { root: string }) {
               text: q.excerpt,
             })
           }
+          fieldRef={field}
         />
       </div>
     </div>

@@ -65,7 +65,7 @@ export function gateGroups(gates: readonly GateRow[]): GateRow[][] {
   return [...groups.values()]
 }
 
-export function useGateSteps(model: AppModel, given: readonly GateRow[]) {
+export function useGateSteps(model: AppModel, given: readonly GateRow[], onAnswered?: () => void) {
   const gates = useUnskipped(given)
   const [answered, setAnswered] = useState<ReadonlyMap<string, Answered>>(new Map())
   const [at, setAt] = useState<string | null>(null)
@@ -106,6 +106,7 @@ export function useGateSteps(model: AppModel, given: readonly GateRow[]) {
     }
     setAnswered((prev) => new Map(prev).set(gate.id, { ...reply, gate }))
     setLast(gate.id)
+    onAnswered?.()
     const moveOn = () => {
       setChosen(null)
       setAt((viewing) => (viewing === null || viewing === gate.id ? null : viewing))
@@ -201,10 +202,12 @@ export function GateFace({ steps }: { steps: GateSteps }) {
         {!steps.answered.has(current.id) && (
           <Button
             variant="link"
-            disabled={steps.busy}
+            aria-disabled={steps.busy || undefined}
             aria-expanded={editing}
             aria-haspopup={narrow ? "dialog" : undefined}
-            onClick={() => setOpen(editing ? null : current.id)}
+            onClick={() => {
+              if (!steps.busy) setOpen(editing ? null : current.id)
+            }}
           >
             {t("bots.faceEdit")}
           </Button>
@@ -282,11 +285,12 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
             variant="row"
             aria-label={option.label}
             aria-description={option.detail}
-            busy={steps.busy}
-            disabled={steps.chosen !== null}
+            aria-busy={option.key === steps.chosen || undefined}
+            aria-disabled={steps.busy || (steps.chosen !== null && option.key !== steps.chosen) || undefined}
             data-ask-option={best ? "best" : ""}
             className={askOptionClass(option.key === steps.chosen)}
             onClick={(e) => {
+              if (steps.busy || steps.chosen !== null) return
               const first = firstPress.current
               if (e.detail > 1 && first?.gate === steps.slidFrom && first.at === at) return
               firstPress.current = { gate: gate.id, at }
@@ -345,8 +349,16 @@ function GateCard({ steps }: { steps: GateSteps }) {
   )
 }
 
-function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
-  const steps = useGateSteps(model, gates)
+function GateAsk({
+  model,
+  gates,
+  onAnswered,
+}: {
+  model: AppModel
+  gates: readonly GateRow[]
+  onAnswered?: () => void
+}) {
+  const steps = useGateSteps(model, gates, onAnswered)
   const settled = useRef(false)
   settled.current = steps.done
   if (steps.done) return null
@@ -359,11 +371,21 @@ function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] 
 
 const NONE: readonly GateRow[] = []
 
-export function GateAsks({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
+export function GateAsks({
+  model,
+  gates,
+  onAnswered,
+}: {
+  model: AppModel
+  gates: readonly GateRow[]
+  onAnswered?: () => void
+}) {
   const seen = useRef(new Set<string>())
   const groups = new Map(gateGroups(gates).map((group) => [group[0]?.group ?? group[0]?.id ?? "", group]))
   for (const key of groups.keys()) seen.current.add(key)
-  return [...seen.current].map((key) => <GateAsk key={key} model={model} gates={groups.get(key) ?? NONE} />)
+  return [...seen.current].map((key) => (
+    <GateAsk key={key} model={model} gates={groups.get(key) ?? NONE} onAnswered={onAnswered} />
+  ))
 }
 
 export function AskStack(props: {
@@ -373,6 +395,7 @@ export function AskStack(props: {
   chat: boolean
   together: boolean
   stack?: Ref<HTMLDivElement>
+  onAnswered?: () => void
 }) {
   const { model, chat } = props
   const mine = props.gates.filter((gate) => gate.taskId === props.taskId)
@@ -384,7 +407,11 @@ export function AskStack(props: {
         .map((gate) => (
           <OwedAnswer key={gate.id} model={model} gate={gate} />
         ))}
-      {props.together ? <GateAsk model={model} gates={open} /> : <GateAsks model={model} gates={open} />}
+      {props.together ? (
+        <GateAsk model={model} gates={open} onAnswered={props.onAnswered} />
+      ) : (
+        <GateAsks model={model} gates={open} onAnswered={props.onAnswered} />
+      )}
     </div>
   )
 }

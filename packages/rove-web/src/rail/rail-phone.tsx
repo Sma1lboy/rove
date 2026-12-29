@@ -1,6 +1,5 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { CountPill } from "@sma1lboy/rove-ui/count-badge.tsx"
-import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import {
@@ -66,6 +65,7 @@ import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } 
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { AUTO_FOLD_CHILDREN, BOTS_KEY } from "./rail.ts"
+import { WaitingMark } from "./status/waiting-mark.tsx"
 
 function PhoneRowThemedSlot({
   props,
@@ -172,15 +172,9 @@ function PhoneRailRowInner(props: RailRowProps) {
       }
       trail={<PrChip tasks={props.prTasks ?? [task]} sheet />}
       status={
-        waiting ? (
-          <span className="[animation:fade-in_140ms_ease-out_300ms_backwards]" title={waiting}>
-            <Dots />
-          </span>
-        ) : said ? (
-          said.unread && <BotUnread />
-        ) : (
-          <StatusGlyph status={status} />
-        )
+        <WaitingMark waiting={waiting}>
+          {said ? said.unread && <BotUnread /> : <StatusGlyph status={status} />}
+        </WaitingMark>
       }
       pressing={waiting ? task.id : undefined}
       onClick={props.onClick}

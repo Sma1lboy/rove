@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { codeText } from "./code-text"
+import { ErrorLine } from "./error-line"
 import { useHeld } from "./forms/held"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
@@ -173,6 +174,11 @@ export function IntRow(props: {
   )
 }
 
+const isThenable = (value: unknown): value is PromiseLike<unknown> => {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return false
+  return "then" in value && typeof value.then === "function"
+}
+
 export function TextRow(props: {
   settingId: string
   label: string
@@ -182,13 +188,15 @@ export function TextRow(props: {
   value: string
   suggest?: readonly string[]
   sample?: (draft: string) => ReactNode
-  onCommit: (next: string) => void
+  onCommit: (next: string) => unknown
   openMenu?: (state: MenuState) => void
 }) {
   const [own, setOwn] = useState<MenuState | null>(null)
   const show = props.openMenu ?? setOwn
   const phone = usePhoneWide()
   const [draft, setDraft] = useState(props.value)
+  const [error, setError] = useState<string | null>(null)
+  const attempt = useRef(0)
   const cancel = useRef(false)
   const typing = useRef(false)
   const lastSent = useRef<string | null>(null)
@@ -211,7 +219,21 @@ export function TextRow(props: {
     }
     if (!force && next === lastSent.current) return
     lastSent.current = next
-    props.onCommit(next)
+    const token = ++attempt.current
+    setError(null)
+    const reply = props.onCommit(next)
+    if (!isThenable(reply)) return
+    void Promise.resolve(reply).then(
+      () => {
+        if (token === attempt.current) lastSent.current = null
+      },
+      (err: unknown) => {
+        if (token !== attempt.current) return
+        lastSent.current = null
+        setDraft(next)
+        setError(err instanceof Error ? err.message : String(err))
+      },
+    )
   }
   const pick = (value: string) => {
     setDraft(value)
@@ -226,52 +248,60 @@ export function TextRow(props: {
         ) : (
           <Menu state={own} onClose={() => setOwn(null)} />
         ))}
-      <TextField
-        label={props.label}
-        value={draft}
-        placeholder={props.placeholder}
-        clearLabel={props.clearLabel}
-        onChange={(next) => {
-          typing.current = true
-          lastSent.current = null
-          setDraft(next)
-        }}
-        onBlur={() => commit(draft)}
-        onClear={() => pick("")}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return
-          if (e.key === "Enter") {
-            e.preventDefault()
-            commit(draft, true)
-            e.currentTarget.blur()
-          } else if (e.key === "Escape") {
-            e.preventDefault()
-            e.stopPropagation()
-            e.nativeEvent.stopImmediatePropagation()
-            if (draft !== props.value) {
-              cancel.current = true
-              typing.current = false
-              lastSent.current = null
-              setDraft(props.value)
+      <div className="flex min-w-0 flex-col items-end gap-1">
+        <TextField
+          label={props.label}
+          value={draft}
+          placeholder={props.placeholder}
+          clearLabel={props.clearLabel}
+          invalid={error !== null}
+          onChange={(next) => {
+            attempt.current += 1
+            typing.current = true
+            lastSent.current = null
+            setError(null)
+            setDraft(next)
+          }}
+          onBlur={() => commit(draft)}
+          onClear={() => pick("")}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
+            if (e.key === "Enter") {
+              e.preventDefault()
+              commit(draft, true)
+              e.currentTarget.blur()
+            } else if (e.key === "Escape") {
+              e.preventDefault()
+              e.stopPropagation()
+              e.nativeEvent.stopImmediatePropagation()
+              if (draft !== props.value) {
+                attempt.current += 1
+                cancel.current = true
+                typing.current = false
+                lastSent.current = null
+                setError(null)
+                setDraft(props.value)
+              }
+              e.currentTarget.blur()
             }
-            e.currentTarget.blur()
+          }}
+          onOpen={
+            suggest.length > 0
+              ? (box, target) =>
+                  show({
+                    x: box.left,
+                    y: box.bottom + 4,
+                    right: box.right,
+                    minWidth: box.width,
+                    start: Math.max(suggest.indexOf(draft), 0),
+                    target,
+                    items: suggest.map((value) => ({ label: value, checked: value === draft, run: () => pick(value) })),
+                  })
+              : undefined
           }
-        }}
-        onOpen={
-          suggest.length > 0
-            ? (box, target) =>
-                show({
-                  x: box.left,
-                  y: box.bottom + 4,
-                  right: box.right,
-                  minWidth: box.width,
-                  start: Math.max(suggest.indexOf(draft), 0),
-                  target,
-                  items: suggest.map((value) => ({ label: value, checked: value === draft, run: () => pick(value) })),
-                })
-            : undefined
-        }
-      />
+        />
+        <ErrorLine className="text-right">{error}</ErrorLine>
+      </div>
     </Row>
   )
 }

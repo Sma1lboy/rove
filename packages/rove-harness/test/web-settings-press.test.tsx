@@ -715,6 +715,61 @@ test("the bot endpoint drops an identical repeat while its save is pending and s
     await flush()
   })
   expect(toasted("refused")).toBe(true)
+  expect(url.value).toBe("http://127.0.0.1:3425")
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("refused")
+  await typeIn(url, "http://127.0.0.1:3426")
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
+test("removing one engine profile dots only that profile button", async () => {
+  const saves: Array<ReturnType<typeof deferred>> = []
+  const settings = {
+    ...enginesReply(),
+    engines: enginesReply().engines.map((e) =>
+      e.id === "codex" ? { ...e, profilable: true, profiles: [{ name: "work" }, { name: "home" }] } : e,
+    ),
+  }
+  await show(
+    (m) => <EnginesSection model={m} />,
+    (op) => {
+      if (op === "engines.settings") return settings
+      if (op === "skill.missing") return { engines: ["codex"] }
+      if (op === "bots.endpoint") return { baseUrl: "", model: "", keyHint: "" }
+      if (op === "prefs.get") return { prefs: prefsStore.get().prefs }
+      if (op === "engines.list") return { engines: [] }
+      if (op === "engine.profile.remove") {
+        const save = deferred()
+        saves.push(save)
+        return save.promise
+      }
+      return {}
+    },
+  )
+  await act(async () => flush())
+  await click(document.querySelector('[data-engine="codex"] button[aria-expanded]'))
+  const work = document.querySelector<HTMLButtonElement>('button[aria-label="Remove profile work"]')
+  const home = document.querySelector<HTMLButtonElement>('button[aria-label="Remove profile home"]')
+  expect(work, container.textContent ?? "").toBeDefined()
+  expect(home, container.textContent ?? "").toBeDefined()
+  await click(work)
+  expect(work?.getAttribute("aria-busy")).toBe("true")
+  expect(home?.getAttribute("aria-busy")).toBeNull()
+  await click(home)
+  expect(saves).toHaveLength(2)
+  expect(work?.getAttribute("aria-busy")).toBeNull()
+  expect(home?.getAttribute("aria-busy")).toBe("true")
+  await act(async () => {
+    saves[1]?.resolve({})
+    await flush()
+  })
+  expect(home?.getAttribute("aria-busy")).toBeNull()
+  await act(async () => {
+    saves[0]?.reject(new Error("refused"))
+    await flush()
+  })
+  expect(work?.getAttribute("aria-busy")).toBeNull()
+  expect(home?.getAttribute("aria-busy")).toBeNull()
+  expect(toasted("refused")).toBe(true)
 })
 
 test("desktop snapshot toggles stay on the click and roll back with a toast on refusal", async () => {

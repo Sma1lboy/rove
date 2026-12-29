@@ -151,11 +151,12 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
 }
 
 interface LineProps {
+  readonly id: string
   readonly name: string
   readonly probe: Probe | undefined
   readonly machine: MachineRow["state"] | null
   readonly rove: string | null
-  readonly busy: boolean
+  readonly busy: string | null
   readonly stale: boolean
   readonly onSync?: () => void
   readonly onLogin?: () => void
@@ -191,12 +192,12 @@ function MachineLinePhone(p: LineProps) {
         {actions && (p.onSync || p.onLogin) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
             {p.onSync && p.rove && (
-              <PhoneConnectorLink disabled={p.busy} onClick={p.onSync}>
+              <PhoneConnectorLink disabled={p.busy !== null} onClick={p.onSync}>
                 {c("useRove")}
               </PhoneConnectorLink>
             )}
             {p.onLogin && (
-              <PhoneConnectorLink disabled={p.busy} onClick={p.onLogin}>
+              <PhoneConnectorLink disabled={p.busy !== null} onClick={p.onLogin}>
                 {c("loginThere")}
               </PhoneConnectorLink>
             )}
@@ -232,12 +233,12 @@ function MachineLine(p: LineProps) {
         {detailOf(status)}
       </span>
       {actions && p.onSync && p.rove && (
-        <Button variant="link" busy={p.busy} onClick={p.onSync}>
+        <Button variant="link" busy={p.busy === `sync:${p.id}`} onClick={p.onSync}>
           {c("useRove")}
         </Button>
       )}
       {actions && p.onLogin && (
-        <Button variant="link" busy={p.busy} onClick={p.onLogin}>
+        <Button variant="link" busy={p.busy === `login:${p.id}`} onClick={p.onLogin}>
           {c("loginThere")}
         </Button>
       )}
@@ -264,18 +265,18 @@ function useGithubActions(model: AppModel, everywhere?: boolean) {
     }
   }
   const login = (key: string) =>
-    run(key, async () => {
+    run(`login:${key}`, async () => {
       /* act-ok: 3 login action has busy */
       await hub.act("github.login", key === LOCAL ? {} : { machine: key })
       await hub.probe(key)
     })
   const cancel = (key: string) =>
-    run(key, async () => {
+    run(`cancel:${key}`, async () => {
       /* act-ok: 3 login action has busy */
       await hub.act("github.login", key === LOCAL ? { cancel: true } : { machine: key, cancel: true })
       await hub.probe(key)
     })
-  return { ...hub, busy: busy !== null, local, rove, run, login, cancel }
+  return { ...hub, busy, local, rove, run, login, cancel }
 }
 
 export function GithubCard({ model, example }: { model: AppModel; example?: ReactNode }) {
@@ -286,7 +287,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
   const look = local ? staleClass(stale) : ""
   const flowing = loginBusy(local?.status)
   const disconnect = () =>
-    run(LOCAL, async () => {
+    run(`logout:${LOCAL}`, async () => {
       /* act-ok: 3 logout confirm has busy */
       const out = await act("github.logout", {})
       if (out?.ok) setConfirming(false)
@@ -317,13 +318,21 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
           )}
           {!local && <Pending rows={1} row="h-11" className="px-3" />}
           {rove ? (
-            <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
+            <PhoneConnectorActionRow
+              tone="danger"
+              disabled={busy === `logout:${LOCAL}` || busy === `login:${LOCAL}`}
+              onClick={() => setConfirming(true)}
+            >
               {c("disconnect")}
             </PhoneConnectorActionRow>
           ) : (
             local?.status &&
             !flowing && (
-              <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void login(LOCAL)}>
+              <PhoneConnectorActionRow
+                tone="accent"
+                disabled={busy === `login:${LOCAL}` || busy === `logout:${LOCAL}`}
+                onClick={() => void login(LOCAL)}
+              >
                 {c("githubConnect")}
               </PhoneConnectorActionRow>
             )
@@ -334,7 +343,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
             title="GitHub"
             body={c("disconnectBody")}
             action={c("disconnect")}
-            busy={busy}
+            busy={busy === `logout:${LOCAL}`}
             onConfirm={() => void disconnect()}
             onCancel={() => setConfirming(false)}
           />
@@ -358,7 +367,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
         {rove && (
           <MoreButton
             label={c("moreFor", { name: "GitHub" })}
-            disabled={busy}
+            disabled={busy !== null}
             items={[{ label: c("disconnect"), danger: true, run: () => setConfirming(true) }]}
           />
         )}
@@ -367,7 +376,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
       {!local && <Pending rows={1} row="h-7" />}
       <CardFold open={!rove && !!local?.status && !flowing}>
         <div className={CONNECTOR_ACTIONS}>
-          <Button tone="primary" busy={busy} onClick={() => void login(LOCAL)}>
+          <Button tone="primary" busy={busy === `login:${LOCAL}`} onClick={() => void login(LOCAL)}>
             {c("githubConnect")}
           </Button>
           <span className={SETTINGS_NOTE}>{c("githubUses")}</span>
@@ -377,7 +386,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
         <ConfirmInline
           body={c("disconnectBody")}
           action={c("disconnect")}
-          busy={busy}
+          busy={busy === `logout:${LOCAL}`}
           onCancel={() => setConfirming(false)}
           onConfirm={() => void disconnect()}
         />
@@ -392,7 +401,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
   const { machines, probes, unconfirmed, refreshing, refresh, probe, act, busy, local, rove, run, login, cancel } =
     useGithubActions(model)
   const sync = (alias: string) =>
-    run(alias, async () => {
+    run(`sync:${alias}`, async () => {
       /* act-ok: 3 sync action has busy */
       const out = await act("github.sync", { machine: alias })
       if (out?.ok) toast(c("synced", { machine: alias, login: rove ?? "" }))
@@ -413,6 +422,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
       >
         <PhoneGroup>
           <MachineLinePhone
+            id={LOCAL}
             name={c("thisMachine")}
             probe={local}
             stale={unconfirmed(LOCAL)}
@@ -423,6 +433,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           />
           {machines.map((m) => (
             <MachineLinePhone
+              id={m.alias}
               key={m.alias}
               name={m.hostLabel || m.alias}
               probe={probes[m.alias]}
@@ -465,6 +476,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
       </div>
       <ul className={MACHINE_LIST}>
         <MachineLine
+          id={LOCAL}
           name={c("thisMachine")}
           probe={local}
           stale={unconfirmed(LOCAL)}
@@ -475,6 +487,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
         />
         {machines.map((m) => (
           <MachineLine
+            id={m.alias}
             key={m.alias}
             name={m.hostLabel || m.alias}
             probe={probes[m.alias]}

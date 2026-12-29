@@ -38,7 +38,6 @@ function EngineChoiceRow(props: {
             variant="icon"
             title={t("pages.routineEarlier")}
             aria-label={t("pages.routineEarlier")}
-            busy={busy}
             disabled={index === 0}
             onClick={() => props.onMove(index - 1)}
           >
@@ -48,7 +47,6 @@ function EngineChoiceRow(props: {
             variant="icon"
             title={t("pages.routineLater")}
             aria-label={t("pages.routineLater")}
-            busy={busy}
             disabled={index === total - 1}
             onClick={() => props.onMove(index + 1)}
           >
@@ -58,7 +56,6 @@ function EngineChoiceRow(props: {
             variant="icon"
             title={t("pages.routineRemoveEngine")}
             aria-label={t("pages.routineRemoveEngine")}
-            busy={busy}
             onClick={() => props.onMove()}
           >
             <Mark is="x" />
@@ -77,6 +74,7 @@ export function routineEngineEditor(props: {
   engineNames: readonly { id: string; name: string }[]
   busy: boolean
   save: (update: Update) => Promise<void>
+  reorder: (update: Update) => Promise<void>
 }) {
   const { routine, busy } = props
   let choices: Choice[]
@@ -86,17 +84,20 @@ export function routineEngineEditor(props: {
     choices = []
   }
   if (!choices.length) choices.push({ vendor: routine.vendor ?? props.defaultVendor ?? "claude", model: routine.model })
-  const save = async (next: Choice[], effort?: string) => {
+  const fieldsOf = (next: Choice[], effort?: string): Update => {
     const [primary, ...backups] = next
-    if (!primary) return
-    await props.save({
-      engine: primary.vendor,
-      model: primary.model ?? "",
-      effort: effort ?? (primary.vendor === routine.vendor ? routine.modelEffort : "") ?? "",
+    return {
+      engine: primary?.vendor ?? routine.vendor ?? props.defaultVendor ?? "claude",
+      model: primary?.model ?? "",
+      effort: effort ?? (primary?.vendor === routine.vendor ? routine.modelEffort : "") ?? "",
       ...(routine.engineFallback === undefined && effort !== undefined
         ? {}
         : { engineFallback: backups.map((e) => [e.vendor, e.model].filter(Boolean).join(":")).join(",") }),
-    })
+    }
+  }
+  const save = async (next: Choice[], effort?: string) => {
+    if (!next[0]) return
+    await props.save(fieldsOf(next, effort))
   }
   const change = (index: number) => {
     const current = choices[index]
@@ -122,7 +123,8 @@ export function routineEngineEditor(props: {
     const next = [...choices]
     const [row] = next.splice(from, 1)
     if (row && to !== undefined) next.splice(to, 0, row)
-    void save(next).catch((err) => toast(errorMessage(err), "error"))
+    if (!next[0]) return
+    void props.reorder(fieldsOf(next)).catch((err) => toast(errorMessage(err), "error"))
   }
   const list = (
     <div className="flex min-w-0 flex-col gap-2">

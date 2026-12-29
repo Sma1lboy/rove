@@ -500,6 +500,7 @@ export function TermComposer({
         chat={chat === true}
         together={bot}
         stack={stack}
+        onAnswered={() => field.current?.focus()}
       />
       {bar}
     </>

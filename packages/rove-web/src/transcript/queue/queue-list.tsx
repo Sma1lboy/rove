@@ -130,20 +130,25 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
         return null
       })
     if (reply === null) {
-      if (hide) unhideQueued(id)
-      await refresh()
+      if (hide) {
+        unhideQueued(id)
+        await refresh()
+      } else void refresh()
       return false
     }
     if (reply.cancelled === true || reply.reason === "not-found") {
       if (reply.reason === "not-found" && !hide) toast(t("chatbar.queueGone"), "error")
       hideQueued(id)
-      await refresh()
-      unhideQueued(id)
+      if (hide) {
+        await refresh()
+        unhideQueued(id)
+      } else void refresh().finally(() => unhideQueued(id))
       return reply.cancelled === true
     }
     if (hide) unhideQueued(id)
     toast(t(reply.reason === "sending" ? "chatbar.queuePasting" : "chatbar.queueGone"), "error")
-    await refresh()
+    if (hide) await refresh()
+    else void refresh()
     return false
   }
   const send = async (id: string) => {
@@ -272,7 +277,7 @@ export function QueueList(props: {
           const full = props.items.find((one) => one.id === item.id)
           return !item.restart && !full?.by
         }}
-        busy={(item) => editing === item.id}
+        busy={(item) => (editing === item.id ? "edit" : null)}
         onEdit={(item) => startEdit(item)}
         onRemove={props.onRemove}
         onNow={props.onNow}

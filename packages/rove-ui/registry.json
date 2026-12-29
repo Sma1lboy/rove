@@ -781,6 +781,7 @@
       "description": "The rows a settings page is built from: Group, Row, Toggle, Choice (segments when the picks fit, a Select when they do not), TextRow, IntRow and ReadOnlyRow. A group is a rounded card, with a thin line between its rows.",
       "registryDependencies": [
         "@rove/theme",
+        "@rove/error-line",
         "@rove/menu",
         "@rove/menu-sheet",
         "@rove/select",

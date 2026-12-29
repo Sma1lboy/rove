@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react"
+import { type ButtonHTMLAttributes, useEffect, useRef } from "react"
 import { useHeld } from "./forms/held"
 import { PRESS } from "./motion"
 
@@ -17,13 +17,19 @@ export function useFlip(on: boolean, send?: Flip): [shown: boolean, flip: () => 
 export function Switch({
   on,
   onFlip,
+  onShown,
   onClick,
   ...rest
-}: { on: boolean; onFlip?: Flip } & Omit<
+}: { on: boolean; onFlip?: Flip; onShown?: (shown: boolean) => void } & Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "type" | "role" | "className" | "aria-checked"
 >) {
   const [shown, flip] = useFlip(on, onFlip)
+  const tell = useRef(onShown)
+  tell.current = onShown
+  useEffect(() => {
+    tell.current?.(shown)
+  }, [shown])
   return (
     <button
       type="button"

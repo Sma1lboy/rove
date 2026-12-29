@@ -50,11 +50,11 @@ test("arrived matches an uncommitted queued row with the same text", () => {
   expect(arrived(one(), null, [queued("q1", "other")])).toBe(false)
 })
 
-test("sendingMsgs uses the real ref once the reply gives a seq, keeping it until then", () => {
+test("sendingMsgs keeps one ref for the placeholder while the seq is known", () => {
   const [pending] = sendingMsgs([one()], "g1", undefined)
   expect(pending?.ref).toBe("sending:k1")
   expect(pending?.sending).toBe(true)
   const [sent] = sendingMsgs([one({ seq: 5 })], "g1", undefined)
-  expect(sent?.ref).toBe("5")
+  expect(sent?.ref).toBe("sending:k1")
   expect(sent?.seq).toBe(5)
 })

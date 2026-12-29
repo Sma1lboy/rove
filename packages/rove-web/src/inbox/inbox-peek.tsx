@@ -120,13 +120,13 @@ export function InboxPeek(props: {
 }) {
   useLocale()
   const { model, taskId, tabId, mode } = props
-  const steps = useGateSteps(model, props.gates ?? [])
+  const field = useRef<HTMLTextAreaElement>(null)
+  const steps = useGateSteps(model, props.gates ?? [], () => field.current?.focus())
   const gate = steps.current
   const { lines, readSoon } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
   const pinned = useRef(true)
   const body = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
   const key = mode === "gate" && gate ? gateDraftKey(gate.id) : draftKey(taskId, tabId ?? "")
   const readDraft = () => getDraft(key)
   const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)

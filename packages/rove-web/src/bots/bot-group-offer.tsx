@@ -70,7 +70,12 @@ const KIND = {
   link: "bots.boardLink",
 } as const satisfies Record<BoardKind, string>
 
-export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: readonly number[] | null) => void }) {
+export function OfferCard(props: {
+  m: GroupMsg
+  room?: number
+  take: (picks: readonly number[] | null) => void
+  focus?: () => void
+}) {
   const offer = props.m.offer
   const [off, setOff] = useState<ReadonlySet<number>>(new Set())
   const state = useStore(offers)[props.m.ref]
@@ -120,7 +125,10 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
           busy={taking}
           disabled={!picks.length}
           data-offer-add=""
-          onClick={() => props.take(picks)}
+          onClick={() => {
+            props.take(picks)
+            props.focus?.()
+          }}
         >
           {t("bots.offerAdd", { count: picks.length })}
         </Button>
@@ -129,7 +137,10 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
           aria-disabled={taking || undefined}
           data-offer-skip=""
           onClick={() => {
-            if (!taking) props.take(null)
+            if (!taking) {
+              props.take(null)
+              props.focus?.()
+            }
           }}
         >
           {t("bots.offerSkip")}
@@ -174,10 +185,11 @@ export interface Taken {
 }
 
 export function tookToast({ added = [], same = [], left = 0 }: Partial<Taken>): void {
+  if (!left) return
   const said = [
-    added.length || (!same.length && !left) ? t("bots.offerAdded", { count: added.length }) : "",
+    added.length ? t("bots.offerAdded", { count: added.length }) : "",
     same.length ? t("bots.offerSame", { count: same.length }) : "",
     left ? t("bots.offerLeft", { count: left }) : "",
   ]
-  toast(said.filter(Boolean).join(" · "), left ? "error" : undefined)
+  toast(said.filter(Boolean).join(" · "), "error")
 }

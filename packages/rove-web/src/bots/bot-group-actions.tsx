@@ -101,6 +101,7 @@ export function useGroupActions(args: {
         })
         .finally(reloadRead),
     me: () => openOwnerLook(model),
+    focus: () => field.current?.focus(),
     boardItems: (ids) => {
       setMarked(ids)
       side("board")
