@@ -228,27 +228,31 @@ function useDeletedDocs(model: AppModel, task: TaskRow, onRestored: (name: strin
     { poll: POLL_MS },
   )
   const gone = (list.value?.docs ?? []).filter((doc) => doc.deleted && doc.text !== null)
+  const [busy, setBusy] = useState<string | null>(null)
   const restore = async ({ name, text }: ListedHistory) => {
     setError(null)
+    setBusy(name)
     try {
       await model.client.request("doc.restoreVersion", { taskId: task.id, name, version: text })
       list.reload()
       onRestored(name)
     } catch (err) {
       setError(docErrorText(err))
+    } finally {
+      setBusy(null)
     }
   }
-  return { gone, restore, error }
+  return { gone, restore, error, busy }
 }
 
 export function GoneDoc(props: { model: AppModel; task: TaskRow; name: string; onRestored: () => void }) {
-  const { gone, restore, error } = useDeletedDocs(props.model, props.task, props.onRestored)
+  const { gone, restore, error, busy } = useDeletedDocs(props.model, props.task, props.onRestored)
   const doc = gone.find(({ name }) => name === props.name)
   return (
     <div className={SIDE_EMPTY} data-gone-doc="">
       <p className="m-0">{t("docs.gone")}</p>
       {doc && (
-        <Button size="sm" onClick={() => void restore(doc)}>
+        <Button size="sm" busy={busy === doc.name} onClick={() => void restore(doc)}>
           {t("docs.restoreDeleted")}
         </Button>
       )}
@@ -263,7 +267,7 @@ export function DeletedDocs({
   onRestored,
 }: { model: AppModel; task: TaskRow; onRestored: (name: string) => void }) {
   const [open, setOpen] = useState(false)
-  const { gone, restore, error } = useDeletedDocs(model, task, onRestored)
+  const { gone, restore, error, busy } = useDeletedDocs(model, task, onRestored)
   if (gone.length === 0) return null
   const now = Date.now()
   return (
@@ -280,6 +284,7 @@ export function DeletedDocs({
             tools={
               <Button
                 variant="icon"
+                busy={busy === doc.name}
                 aria-label={t("docs.restoreDeleted")}
                 title={t("docs.restoreDeleted")}
                 onClick={() => void restore(doc)}
