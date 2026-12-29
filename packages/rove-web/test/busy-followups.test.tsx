@@ -482,6 +482,22 @@ test("a message is not drawn twice when the engine writes its time without fract
   expect(shows("2026-12-29T08:46:18Z")).toContain("skip the docs")
 })
 
+test("a message sent before the loaded part of the chat starts is not drawn again at the bottom", () => {
+  const ui = fixture(async () => ({}), "bot")
+  outbox.set({ [key]: [] })
+  const sentAt = Date.parse("2026-12-28T05:00:00Z")
+  const live = botLive({ working: true, followUpsSent: [{ id: "f-1", text: "skip the docs", at: sentAt }] })
+  const drawn = (...at: string[]) => {
+    const entries = at.map((time, index): Entry => ({ index, role: "assistant", at: time, text: "on it", tools: [] }))
+    const props = { model: ui.model, taskId, tabId, live, entries }
+    return renderToStaticMarkup(<SentFollowUps {...props} />).includes("skip the docs")
+  }
+  expect(drawn("2026-12-28T05:01:00Z", "2026-12-28T05:02:00Z")).toBe(false)
+  expect(drawn("2026-12-28T04:59:00Z", "2026-12-28T05:02:00Z")).toBe(true)
+  expect(drawn("")).toBe(true)
+  expect(drawn()).toBe(true)
+})
+
 test("a message goes straight into the chat when the bot takes it at once, and into the queue while it has to wait", () => {
   const ui = fixture(async () => ({}), "bot")
   const at = 1000
