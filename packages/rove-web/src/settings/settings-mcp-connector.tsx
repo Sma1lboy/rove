@@ -106,6 +106,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
   const configure = async (patch: { enabled?: boolean; mode?: McpMode }) => {
     setBusy(true)
     try {
+      /* act-ok: 1 mode select and switch hold the pick */
       const next = await client.request<McpStatus>("mcp.configure", patch)
       setStatus(next)
       setStale(false)
@@ -135,6 +136,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
   const rotateToken = async () => {
     setBusy(true)
     try {
+      /* act-ok: 3 rotate confirm has busy */
       const reply = await client.request<McpTokenReply>("mcp.rotateToken", {})
       setToken(reply.token)
       setConfirmRotate(false)
@@ -297,7 +299,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                   </Fact>
                   <Fact term={c("mcpToken")}>
                     <code className="min-w-0 select-all break-all">{token ?? "••••••••••••••••"}</code>
-                    <Button variant="link" disabled={busy} onClick={() => (token ? setToken(null) : void fetchToken())}>
+                    <Button variant="link" busy={busy} onClick={() => (token ? setToken(null) : void fetchToken())}>
                       {token ? c("mcpHideToken") : c("mcpShowToken")}
                     </Button>
                     <Button variant="link" disabled={busy} onClick={() => setConfirmRotate(true)}>

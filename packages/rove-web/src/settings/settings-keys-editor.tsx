@@ -41,6 +41,7 @@ export function useBindingEditor(client: BridgeClient): BindingEditor {
     const before = userKeys.get()
     userKeys.set(withUserKeysChange(before, id, change))
     try {
+      /* act-ok: 1 recorded binding shows at once */
       const saved = await client.request<{ lines: string[] }>("keybindings.set", { id, ...change })
       setNotice({ id, lines: saved.lines })
       await loadUserKeys(client)

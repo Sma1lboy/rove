@@ -72,7 +72,7 @@ export function EngineFailure(props: {
           <Button
             size="sm"
             tone={cause === "unknown" || cause === "stopped" ? "primary" : "neutral"}
-            disabled={busy}
+            busy={busy}
             onClick={onRetry}
           >
             {t(busy ? "engineFailure.retrying" : cause === "stopped" ? "engineFailure.resume" : "workspace.retry")}

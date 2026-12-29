@@ -29,6 +29,7 @@ export async function skipGates(model: AppModel, gateIds: readonly string[]): Pr
   }
   hide(gateIds, true)
   try {
+    /* act-ok: 1 gate hides at once */
     await model.client.request("gate.skip", { gateIds })
   } catch (err) {
     hide(gateIds, false)
@@ -41,6 +42,7 @@ export async function skipGates(model: AppModel, gateIds: readonly string[]): Pr
     undoing.add(key)
     hide(gateIds, false)
     void model.client
+      /* act-ok: 1 undo shows the gate at once */
       .request("gate.unskip", { gateIds })
       .then(
         () => {},

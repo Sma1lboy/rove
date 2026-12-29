@@ -102,6 +102,7 @@ export function SandboxConnector({
   const connect = () => key.trim() && void send(`${provider}.connect`, { apiKey: key }).catch(() => {})
   const github = (allow: boolean) => send(`${provider}.github`, { allow })
   const disconnect = () => void send(`${provider}.disconnect`, {}).catch(() => {})
+  /* act-ok: 3 size buttons have busy */
   const pickSize = (next: SandboxSize) => void send("daytona.size", { size: next }).catch(() => {})
 
   const toggle = status?.key && status.github !== null
@@ -115,7 +116,7 @@ export function SandboxConnector({
               key={one}
               aria-pressed={status.size === one}
               className="aria-pressed:border-primary"
-              disabled={busy}
+              busy={busy}
               onClick={() => pickSize(one)}
             >
               {c(`daytonaSize_${one}`)}
@@ -263,7 +264,7 @@ export function SandboxConnector({
             onChange={(e) => setKey(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && connect()}
           />
-          <Button tone="primary" disabled={busy || !key.trim()} onClick={connect}>
+          <Button tone="primary" busy={busy} disabled={!key.trim()} onClick={connect}>
             {busy ? c(`${provider}Checking`) : c(`${provider}Connect`)}
           </Button>
         </div>
@@ -288,10 +289,10 @@ export function SandboxConnector({
         <div className={CONFIRM_INLINE} data-field={`${provider}-github`}>
           <p>{c(`${provider}GithubAsk`)}</p>
           <div className={SETTINGS_ACTIONS}>
-            <Button disabled={busy} onClick={() => void github(true).catch(() => {})}>
+            <Button busy={busy} onClick={() => void github(true).catch(() => {})}>
               {c(`${provider}GithubAllow`)}
             </Button>
-            <Button disabled={busy} onClick={() => void github(false).catch(() => {})}>
+            <Button busy={busy} onClick={() => void github(false).catch(() => {})}>
               {c(`${provider}GithubDeny`)}
             </Button>
           </div>

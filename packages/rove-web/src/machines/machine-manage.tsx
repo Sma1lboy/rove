@@ -45,7 +45,7 @@ export function RenameMachine({ model, row, onClose }: ManageProps) {
           <Button className="flex-none" onClick={onClose}>
             {t("dialog.cancel")}
           </Button>
-          <Button type="submit" tone="primary" className="flex-none" disabled={busy}>
+          <Button type="submit" tone="primary" className="flex-none" busy={busy}>
             {t("machines.save")}
           </Button>
         </div>

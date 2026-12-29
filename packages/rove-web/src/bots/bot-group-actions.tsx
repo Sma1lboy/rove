@@ -93,6 +93,7 @@ export function useGroupActions(args: {
       m.who &&
       m.ask &&
       model.client
+        /* act-ok: 1 chosen answer stays picked */
         .request("bots.groupAnswer", { id, seq: m.seq, member: m.who.taskId, askId: m.ask.id, key })
         .catch((err) => {
           toast(t("bots.answerGone"), "error")

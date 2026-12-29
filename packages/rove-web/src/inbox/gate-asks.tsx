@@ -282,7 +282,8 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
             variant="row"
             aria-label={option.label}
             aria-description={option.detail}
-            disabled={steps.busy || steps.chosen !== null}
+            busy={steps.busy}
+            disabled={steps.chosen !== null}
             data-ask-option={best ? "best" : ""}
             className={askOptionClass(option.key === steps.chosen)}
             onClick={(e) => {

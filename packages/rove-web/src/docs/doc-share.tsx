@@ -30,6 +30,7 @@ function ShareDialog({ model, task, name }: { model: AppModel; task: TaskRow; na
     setBusy(true)
     setError(null)
     try {
+      /* act-ok: 3 share button has busy */
       const done = await model.client.request<{ page: DocSharedPage }>("doc.share", { taskId: task.id, name, rev })
       setMade({ page: done.page, rev })
     } catch (err) {
@@ -102,7 +103,12 @@ function ShareDialog({ model, task, name }: { model: AppModel; task: TaskRow; na
           {current ? (
             <Button onClick={closeDialog}>{t("docs.shareDone")}</Button>
           ) : (
-            <Button tone="primary" disabled={busy || read.stale || read.failed} onClick={() => void publish(shown.rev)}>
+            <Button
+              tone="primary"
+              busy={busy}
+              disabled={read.stale || read.failed}
+              onClick={() => void publish(shown.rev)}
+            >
               {t(page ? "docs.shareUpdate" : "docs.sharePublish")}
             </Button>
           )}

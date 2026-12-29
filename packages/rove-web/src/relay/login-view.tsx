@@ -68,7 +68,7 @@ export function LoginScreen() {
         />
         <ErrorLine>{error && codeText(error)}</ErrorLine>
         <div className={ACTIONS}>
-          <Button type="submit" tone="primary" disabled={busy || !password}>
+          <Button type="submit" tone="primary" busy={busy} disabled={!password}>
             {busy ? t("login.checking") : t("login.submit")}
           </Button>
         </div>

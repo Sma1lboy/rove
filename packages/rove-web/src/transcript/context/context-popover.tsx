@@ -87,6 +87,7 @@ function openCost(model: AppModel, task: TaskRow, tabId: string, item: ContextCo
     return
   }
   model.client
+    /* act-ok: 3 menu opens the file after the reply */
     .request<{ label: string }>("context.openFile", { taskId: task.id, tabId, path })
     .then(({ label }) => toast(t("context.opened", { name: leaf(path), app: label })))
     .catch((e) => {

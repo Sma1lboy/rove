@@ -180,6 +180,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         bot={task.label}
         onSubmit={async (draft) => {
           try {
+            /* act-ok: 3 composer form has busy */
             await model.client.request("routine.create", routineCreateArgs(draft))
             reload()
           } catch (err) {
@@ -190,6 +191,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     )
   const setRoutine = (id: string, enabled: boolean) =>
     model.client
+      /* act-ok: 1 switch holds the pick until the list reloads */
       .request("routine.setEnabled" as never, { id, enabled })
       .then(() => requestRemembered(model.client, "bots.routines", { taskId: task.id }))
       .then(reload, (err) => {
@@ -266,7 +268,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     const put = (next: readonly string[]) =>
       botFaces.set({ ...botFaces.get(), [task.id]: { ...(face ?? { images: {} }), off: next } })
     return model.client
-      .request<{ off: string[] }>("bots.connectorSet" as never, { taskId: task.id, tabId: botTab([]), id: conn.id, on })
+      .request<{ off: string[] }>("bots.connectorSet" as never, { taskId: task.id, tabId: botTab([]), id: conn.id, on }) // act-ok: 1 connector switch holds the pick
       .then(
         (reply) => put(reply.off ?? list),
         (err) => {

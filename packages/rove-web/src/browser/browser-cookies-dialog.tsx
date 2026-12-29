@@ -135,7 +135,7 @@ function ChromeCookiesDialog({
           <Button variant="link" onClick={closeDialog} disabled={busy}>
             {t("dialog.cancel")}
           </Button>
-          <Button tone="primary" type="submit" disabled={busy}>
+          <Button tone="primary" type="submit" busy={busy}>
             {busy ? t("browser.cookieImporting") : t("browser.cookieImportSubmit")}
           </Button>
         </div>

@@ -144,6 +144,7 @@ export function pickBotModel(
 ): Promise<void> {
   const key = liveKey(at.taskId, at.tabId)
   setOptimisticBotModel(key, { engine: runtime.engineId, from: runtime.serverModel, model: id })
+  /* act-ok: 1 model choice is optimistic */
   return model.client.request("bots.setModel" as never, { ...at, model: id }).then(
     () => {},
     (err) => {

@@ -133,6 +133,7 @@ function ExportDialog({ model, task, name }: { model: AppModel; task: TaskRow; n
     const { path, rev, base } = shown
     const args = { taskId: task.id, name, path, rev, ...(base ? { base } : {}) }
     const wrote = await explained(
+      /* act-ok: 3 export dialog has busy */
       model.client.request<TextWrite | { conflict: true; kept?: string }>("doc.export", args),
     ).catch((err) => {
       read.reload()

@@ -140,18 +140,22 @@ function ChatCard({
     }
   }
   const connect = async () => {
+    /* act-ok: 3 connect button has busy */
     const out = await run("connectors.chatConnect")
     setNext(out?.ok === false && typeof out.message === "string" ? out.message : null)
   }
   const allow = row.allow ?? []
+  /* act-ok: 3 edit controls have busy */
   const setAllow = (ids: readonly string[]) => void run("connectors.chatUpdate", { allow: ids })
   const commitAllow = (value: string): boolean | Promise<boolean> => {
     const id = value.trim()
     if (!id) return true
+    /* act-ok: 3 edit controls have busy */
     return run("connectors.chatUpdate", { allow: [...allow, id] }).then((out) => out !== null)
   }
   const commitTone = (value: string): boolean | Promise<boolean> => {
     if (value.trim() === row.tone) return true
+    /* act-ok: 3 edit controls have busy */
     return run("connectors.chatUpdate", { tone: value }).then((out) => out !== null)
   }
   const tasks = useStore(model.tasks)
@@ -243,7 +247,7 @@ function ChatCard({
                       </span>
                       <Button
                         hit="tight"
-                        disabled={busy}
+                        busy={busy}
                         aria-label={c("chatRemove", { id })}
                         title={c("chatRemove", { id })}
                         onClick={() => setAllow(allow.filter((a) => a !== id))}
@@ -300,6 +304,7 @@ function ChatCard({
             body={c("chatDisconnectBody", { name: c(`${meta.copy}Name`), command: meta.command })}
             action={c("disconnect")}
             busy={busy}
+            /* act-ok: 3 confirm has busy */
             onConfirm={() => void run("connectors.chatDisconnect").then(() => setConfirming(false))}
             onCancel={() => setConfirming(false)}
           />
@@ -322,7 +327,7 @@ function ChatCard({
       {example && <CardFold open={!row.connected}>{example}</CardFold>}
       <CardFold open={!row.connected && row.connectable === true}>
         <div className={CONNECTOR_ACTIONS}>
-          <Button tone="primary" disabled={busy} onClick={() => void connect()}>
+          <Button tone="primary" busy={busy} onClick={() => void connect()}>
             {busy ? c("chatConnecting") : c("chatSetUp", { name: c(`${meta.copy}Name`) })}
           </Button>
           <span className={SETTINGS_NOTE}>{c("chatWho")}</span>
@@ -366,7 +371,7 @@ function ChatCard({
                 <Button
                   variant="icon"
                   className="-my-1.5 self-center"
-                  disabled={busy}
+                  busy={busy}
                   aria-label={c("chatRemove", { id })}
                   title={c("chatRemove", { id })}
                   onClick={() => setAllow(allow.filter((a) => a !== id))}
@@ -410,6 +415,7 @@ function ChatCard({
           action={c("disconnect")}
           busy={busy}
           onCancel={() => setConfirming(false)}
+          /* act-ok: 3 confirm has busy */
           onConfirm={() => void run("connectors.chatDisconnect").then(() => setConfirming(false))}
         />
       )}

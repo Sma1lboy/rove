@@ -68,6 +68,7 @@ export function ShareSpaceDialog({ client, space }: { client: Client; space: str
   const make = async (): Promise<string | null> => {
     const kept = urls[role]
     if (kept) return kept
+    /* act-ok: 3 share dialog has busy */
     const said = await run(() => client.request<SpaceLinkOps["space.share"]["out"]>("space.share", { space, role }))
     if (!said) return null
     put(role, said.link, said.url)
@@ -76,6 +77,7 @@ export function ShareSpaceDialog({ client, space }: { client: Client; space: str
   const stop = (roles: readonly SpaceLinkRole[]) =>
     run(async () => {
       for (const of of roles) {
+        /* act-ok: 3 share dialog has busy */
         await client.request("space.unshare", { space, role: of })
         put(of, null)
       }

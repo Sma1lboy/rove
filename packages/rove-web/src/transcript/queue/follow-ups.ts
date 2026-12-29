@@ -32,6 +32,7 @@ export async function cancelFollowUp(
   if (hide) hideQueued(id)
   const key = liveKey(taskId, tabId)
   const reply = await model.client
+    /* act-ok: 1 follow-up leaves at once */
     .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId, tabId, followUp: true })
     .catch((err) => {
       toast(requestErrorText(err), "error")
@@ -52,6 +53,7 @@ export async function cancelFollowUp(
 export async function sendFollowUpNow(model: AppModel, taskId: string, tabId: string, id: string): Promise<void> {
   markSendingNow(id)
   const reply = await model.client
+    /* act-ok: 3 send-now waits on interrupt */
     .request<{ sending?: boolean; reason?: string }>("tab.interrupt", { taskId, tabId, followUp: id })
     .catch((err) => {
       clearSendingNow(id)

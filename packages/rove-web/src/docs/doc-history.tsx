@@ -50,6 +50,7 @@ async function putBack(
     toast(t("docs.settleFirst"), "error")
     return null
   }
+  /* act-ok: 3 restore button has busy */
   const wrote = await model.client.request<RestoredText>("doc.restoreVersion", {
     taskId,
     name: doc.source.name,
@@ -130,7 +131,7 @@ function Version(props: {
             {restorable && (
               <Button
                 size="sm"
-                disabled={busy}
+                busy={busy}
                 onClick={() => {
                   setBusy(true)
                   void props.onRestore().finally(() => setBusy(false))
@@ -233,6 +234,7 @@ function useDeletedDocs(model: AppModel, task: TaskRow, onRestored: (name: strin
     setError(null)
     setBusy(name)
     try {
+      /* act-ok: 3 restore button has busy */
       await model.client.request("doc.restoreVersion", { taskId: task.id, name, version: text })
       list.reload()
       onRestored(name)

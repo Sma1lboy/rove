@@ -30,7 +30,7 @@ export function useSkillStatus(client: BridgeClient): void {
 
 export function installSkill(client: BridgeClient): Promise<void> {
   return client
-    .request<{ error: string | null }>("skill.install")
+    .request<{ error: string | null }>("skill.install") // act-ok: 3 install button waits with busy
     .then((r) => {
       if (r.error) toast(ts("engines.skill.failed", { reason: r.error }), "error")
     })

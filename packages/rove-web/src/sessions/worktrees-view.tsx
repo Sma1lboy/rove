@@ -130,6 +130,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
   const remove = async (row: WorktreeRow, force: boolean): Promise<void> => {
     setRemoving((paths) => [...paths, row.path])
     try {
+      /* act-ok: 3 remove sets busy at once */
       const res = await c.request<{ residue?: { path: string; reason: string } }>("worktrees.remove", {
         path: row.path,
         force,

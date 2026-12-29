@@ -25,6 +25,7 @@ export class RunAsks {
   async run(job: string, given: Params): Promise<unknown> {
     if (this.asking.get()) return DECLINED
     const press = { space: this.space, job, params: structuredClone(given) }
+    /* act-ok: 3 waits for the host run confirmation */
     const said = await this.client.request<SpaceRunReply>("space.run", press)
     if (said.state !== "confirm") return said
     return this.asking.get() ? DECLINED : this.ask(press, said)
@@ -45,8 +46,10 @@ export class RunAsks {
         said,
         cancel: () => settle(() => resolve(DECLINED)),
         confirm: async (always) => {
+          /* act-ok: 4 confirm dialog runs the allowed job */
           if (always) await this.client.request("space.allow", { space: press.space, job: press.job, allowed: true })
           if (settled) return
+          /* act-ok: 3 waits for the host run confirmation */
           const ran = this.client.request<SpaceRunReply>("space.run", { ...press, confirmed: true })
           settle(() => ran.then(resolve, reject))
         },

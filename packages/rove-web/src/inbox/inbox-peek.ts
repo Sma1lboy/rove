@@ -36,6 +36,7 @@ export async function sendReply(
   box = draftKey(taskId, tabId),
 ): Promise<"sent" | "unsure" | null> {
   try {
+    /* act-ok: 3 peek send has busy */
     const res = await sendFromBox<SendReply>(model.client, box, "tab.send", {
       taskId,
       tabId,
@@ -93,6 +94,7 @@ export async function answerGate(
   answer: ({ readonly option: string } | { readonly text: string }) & { readonly look?: BotLook },
 ): Promise<boolean> {
   try {
+    /* act-ok: 3 peek answer has busy */
     const res = await model.client.request<{ delivered: boolean; pending?: boolean }>("gate.answer", {
       gateId,
       ...answer,
@@ -108,6 +110,7 @@ export async function answerGate(
 
 export async function resendGate(model: AppModel, gateId: string): Promise<void> {
   try {
+    /* act-ok: 3 peek resend has busy */
     await model.client.request("gate.resend", { gateId })
   } catch (err) {
     toast(err instanceof Error ? err.message : String(err), "error")

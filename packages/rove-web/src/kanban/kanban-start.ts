@@ -33,6 +33,7 @@ export async function startStory(client: BridgeClient, req: StartRequest): Promi
   })
   const warnings: StartResult["warnings"][number][] = []
   if (req.placement !== "project") {
+    /* act-ok: 3 start flow has busy */
     const { taskId } = await client.request<{ taskId: string }>("task.create", {
       repo: req.repo,
       engine: req.engine,
@@ -41,6 +42,7 @@ export async function startStory(client: BridgeClient, req: StartRequest): Promi
       prompt,
     })
     await client
+      /* act-ok: 3 start flow has busy */
       .request("issue.update", { repo: req.repo, id: req.issue.id, task: taskId })
       .catch((err: unknown) => warnings.push({ kind: "link", error: errorMessage(err) }))
     return { taskId, warnings }
@@ -56,6 +58,7 @@ export async function startStory(client: BridgeClient, req: StartRequest): Promi
   )
   if (!taskId) throw new Error("the session did not start")
   await client
+    /* act-ok: 3 start flow has busy */
     .request("issue.setStatus", { repo: req.repo, id: req.issue.id, status: "doing" })
     .catch((err: unknown) => warnings.push({ kind: "status", error: errorMessage(err) }))
   return { taskId, warnings }

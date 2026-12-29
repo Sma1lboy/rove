@@ -440,6 +440,7 @@ export async function spawnOnMachine(
   request: BridgeClient["request"],
   input: RemoteStartInput,
 ): Promise<string | undefined> {
+  /* act-ok: 3 new session form shows busy */
   return taskOrLaunch(model, await request<Spawned>("task.spawn", remoteSpawnArgs(input)))
 }
 
@@ -453,6 +454,7 @@ export async function spawnInSandbox(
   prompt: string,
   pins: EnginePins,
 ): Promise<string | undefined> {
+  /* act-ok: 3 new session form shows busy */
   const res = await request<Spawned>("task.spawn", {
     repo,
     sandbox: provider,
@@ -503,7 +505,7 @@ export function ComposerNote(props: {
             {isDiskFull(error) ? tc("tasks", "toast.noDiskSpace") : error}
           </ErrorLine>
           {props.onRetry && (
-            <Button hit="tight" disabled={props.busy} onClick={props.onRetry}>
+            <Button hit="tight" busy={props.busy} onClick={props.onRetry}>
               {t("newSession.retry")}
             </Button>
           )}
@@ -522,6 +524,7 @@ export function startError(err: unknown): string {
 
 export async function cloneForSession(model: AppModel, url: string, setProgress: (message: string) => void) {
   setProgress(t("newSession.cloning", { source: url }))
+  /* act-ok: 3 clone reports progress */
   const res = await model.client.request<{ path: string }>("repo.clone", { url }, setProgress)
   return res.path
 }

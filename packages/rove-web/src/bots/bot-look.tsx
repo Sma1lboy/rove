@@ -150,6 +150,7 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
     inFlight.current++
     botFaces.set({ ...faces, [task.id]: { images: faces[task.id]?.images ?? {}, look } })
     model.client
+      /* act-ok: 1 look is kept before the reply */
       .request("bots.lookSet" as never, { taskId: task.id, look })
       .then(() => {
         settled.current = look

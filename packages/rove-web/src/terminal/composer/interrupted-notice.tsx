@@ -47,6 +47,7 @@ export function InterruptedNotice({
     const revive = () => {
       setReviving(true)
       model.client
+        /* act-ok: 3 revive button has busy */
         .request("term.revive", { taskId, tabId, restartExited: true })
         .catch((err) => {
           if (!startFailureOf(err)) toast(err instanceof Error ? err.message : String(err), "error")

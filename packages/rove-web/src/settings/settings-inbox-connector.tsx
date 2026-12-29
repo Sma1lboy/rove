@@ -153,7 +153,7 @@ function TokenCard({
           {(row.pending || row.noToken) && <span className="text-muted-foreground">{c("inboxPending")}</span>}
           <Button
             variant="link"
-            disabled={busy}
+            busy={busy}
             onClick={() => (row.pending || row.noToken ? void run(onIssue) : setReissue(true))}
           >
             {c(row.pending || row.noToken ? "inboxIssue" : "inboxReissue")}
@@ -268,8 +268,10 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
         onRetry={retry}
         busy={busy}
         onNewToken={() => dialog.set(<NewTokenDialog model={model} />)}
+        /* act-ok: 3 rotate confirm has busy */
         onRotate={() => void act("inbox.rotate").then(() => toast(c("inboxRotated")))}
         onOpenTask={openTask}
+        /* act-ok: 3 revoke confirm has busy */
         onRevokeToken={(id) => act("inbox.tokenRevoke", { id })}
         onBind={(row) => dialog.set(<BindDialog model={model} row={row} onDone={() => void reload()} />)}
         onRenamed={() => void reload()}
@@ -317,6 +319,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
               busy={busy}
               onCancel={() => setConfirmRotate(false)}
               onConfirm={() =>
+                /* act-ok: 3 rotate confirm has busy */
                 void act("inbox.rotate").then(() => {
                   setConfirmRotate(false)
                   toast(c("inboxRotated"))
@@ -336,6 +339,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
               page.set(null)
               model.select(taskId)
             }}
+            /* act-ok: 3 revoke confirm has busy */
             onRevoke={() => act("inbox.tokenRevoke", { id: row.id })}
             onBind={() => dialog.set(<BindDialog model={model} row={row} onDone={() => void reload()} />)}
             onIssue={() =>

@@ -33,6 +33,7 @@ export function useConnect(model: AppModel) {
     setAsked(args)
     setState({ at, doing })
     try {
+      /* act-ok: 3 connect dialog shows doing */
       const step = await model.client.request<ConnectStep>("machines.add", args)
       if (step.step === "added") await requestRemembered(model, "machines.list").catch(() => {})
       setState({ at, doing: null, step })
@@ -190,6 +191,7 @@ export function AddMachine(props: {
     <section className={MC_SECTION}>
       <Button variant="row" className={MC_ADD} onClick={() => setOpen(true)}>
         <Icon name="add" />
+        {/* act-ok: 1 button text key, not a request */}
         {t("machines.add")}
       </Button>
     </section>
@@ -256,7 +258,8 @@ function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: stri
               type="submit"
               tone={connect.state ? "neutral" : "primary"}
               className="flex-none"
-              disabled={!typed || connect.busy}
+              busy={connect.busy}
+              disabled={!typed}
             >
               {t("machines.connect")}
             </Button>

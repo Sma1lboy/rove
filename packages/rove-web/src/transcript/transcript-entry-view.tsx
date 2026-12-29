@@ -32,7 +32,7 @@ function ForkButton({ fork }: { fork: () => Promise<void> | undefined }) {
       aria-label={t("rewind.fork")}
       title={t("rewind.fork")}
       data-tp-part="entry-fork"
-      disabled={busy}
+      busy={busy}
       aria-busy={busy || undefined}
       onClick={() => {
         setBusy(true)

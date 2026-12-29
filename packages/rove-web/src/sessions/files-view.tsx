@@ -303,9 +303,11 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           .request(op, { taskId: task.id, path })
           .then(() => done && toast(done))
           .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+  /* act-ok: 3 menu opens after the reply */
   const openExternal = (path: string) => onMac("file.openExternal", path, t("taskops.openedExternal"))
   const openTerminal = (path: string) =>
     void model.client
+      /* act-ok: 3 menu opens after the reply */
       .request("file.openTerminal", { taskId: task.id, path })
       .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
 
@@ -344,6 +346,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       ...(r.dir
         ? []
         : [{ label: t("files.menu.openExternal"), key: "o", section: "open", run: () => openExternal(r.path) }]),
+      /* act-ok: 3 menu reveals after the reply */
       { label: t("files.menu.reveal"), section: "open", run: () => onMac("file.reveal", rel) },
       { label: t("files.menu.terminal"), section: "terminal", run: () => openTerminal(rel) },
     ]

@@ -103,6 +103,7 @@ function EngineSheet(props: {
                 onSave={(name) => {
                   if (renamingBusy) return
                   setRenamingBusy(true)
+                  /* act-ok: 3 rename form has busy */
                   void run("engine.rename", { id: e.id, name }, () => setRenaming(false))
                     .catch(() => {})
                     .finally(() => setRenamingBusy(false))
@@ -127,6 +128,7 @@ function EngineSheet(props: {
                 <SheetRow
                   tone={e.custom ? "danger" : "ink"}
                   onClick={() => {
+                    /* act-ok: 3 reset waits for engine reload */
                     void run("engine.reset", { id: e.id }).catch(() => {})
                     close()
                   }}

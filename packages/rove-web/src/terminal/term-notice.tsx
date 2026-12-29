@@ -113,7 +113,7 @@ export function TermNotice(props: {
     <div className={termNotice(notice.kind === "failed" || !!revive.error)}>
       <span>{text}</span>
       {props.onReopen && (reopenable || lostEngine) && (
-        <Button variant="link" hit="tight" disabled={revive.busy} onClick={() => props.onReopen?.(lostEngine !== null)}>
+        <Button variant="link" hit="tight" busy={revive.busy} onClick={() => props.onReopen?.(lostEngine !== null)}>
           {revive.busy ? t("workspace.reopening") : lostEngine ? t("workspace.retry") : t("workspace.reopen")}
         </Button>
       )}

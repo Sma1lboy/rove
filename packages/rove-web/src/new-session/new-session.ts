@@ -168,6 +168,7 @@ export async function startUngrouped(
 ): Promise<string> {
   const pick = engine ? { engine } : {}
   const title = message.trim() ? deriveTitleFromPrompt(message) : ""
+  /* act-ok: 3 new session form shows starting */
   const { taskId } = await request<{ taskId: string }>("task.openScratch", {
     ...pick,
     ...setPins(pins),
@@ -175,6 +176,7 @@ export async function startUngrouped(
   })
   const release = onOpening?.(taskId)
   try {
+    /* act-ok: 3 new session form shows starting */
     await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message.trim() })
     return taskId
   } finally {
@@ -196,6 +198,7 @@ export async function startInCheckout(
   const pick = engine ? { engine } : {}
   const title = prompt.trim() ? deriveTitleFromPrompt(prompt) : ""
   const clone = isAbsolutePath(repo) ? undefined : repo
+  /* act-ok: 3 new session form shows starting */
   const { taskId, pendingStartId } = await request<{ taskId?: string; pendingStartId?: string }>("task.openCheckout", {
     ...(clone ? { clones: [clone], ...(at ? {} : { prompt: message }) } : { repo }),
     ...pick,
@@ -207,6 +210,7 @@ export async function startInCheckout(
   if (at || !taskId) return undefined
   const release = onOpening?.(taskId)
   try {
+    /* act-ok: 3 new session form shows starting */
     await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message })
     return taskId
   } finally {

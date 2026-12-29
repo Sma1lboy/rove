@@ -42,7 +42,7 @@ export function useBuiltinMods(model: AppModel) {
   const flip = (mod: BuiltinModRow) => {
     const next = !installed.has(mod.id)
     return model.client
-      .request("builtinMod.setInstalled", { id: mod.id, installed: next })
+      .request("builtinMod.setInstalled", { id: mod.id, installed: next }) // act-ok: 1 builtin switch holds the pick
       .then(() => {
         if (!next && page.get() === mod.id) page.set(null)
         return model.refreshMods()
@@ -132,7 +132,7 @@ export function InstallForm(props: {
 
 export function setModEnabled(model: AppModel, p: ModRow, onDone: () => void, enabled = !p.enabled): Promise<void> {
   return model.client
-    .request("plugin.setEnabled", { id: p.id, enabled })
+    .request("plugin.setEnabled", { id: p.id, enabled }) // act-ok: 1 mod switch holds the pick
     .then(() => requestRemembered(model.client, "plugins.list"))
     .then(onDone)
     .catch((e) => {

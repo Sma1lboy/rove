@@ -101,6 +101,7 @@ function TurnOnDialog({ model, row, onDone }: { model: AppModel; row: WebhookRow
     setBusy(true)
     setError(null)
     try {
+      /* act-ok: 3 webhook dialog has busy */
       const made = await model.client.request<WebhookMade>("inbox.tokenWebhook", {
         id: row.id,
         op: "on",
@@ -122,7 +123,7 @@ function TurnOnDialog({ model, row, onDone }: { model: AppModel; row: WebhookRow
         <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button tone="primary" disabled={busy} onClick={() => void save()}>
+          <Button tone="primary" busy={busy} onClick={() => void save()}>
             {c("hookOn")}
           </Button>
         </div>
@@ -146,6 +147,7 @@ export function WebhookControls({
   const edit = async (op: "rotate" | "off") => {
     setBusy(true)
     try {
+      /* act-ok: 3 webhook dialog has busy */
       const made = await model.client.request<WebhookMade>("inbox.tokenWebhook", {
         id: row.id,
         op,

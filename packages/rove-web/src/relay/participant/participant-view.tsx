@@ -284,7 +284,8 @@ function ParticipantComposer(props: {
               tone="primary"
               type="submit"
               className={GUEST_ASK_SEND}
-              disabled={busy || !live || !text.trim()}
+              busy={busy}
+              disabled={!live || !text.trim()}
               aria-label={t("guest.send")}
               title={t("guest.send")}
               data-participant-send

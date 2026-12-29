@@ -192,6 +192,7 @@ function IssueList({ model }: { model: AppModel }) {
     setStarting(true)
     setNotice(fill(copy.starting, { number: item.number }))
     try {
+      /* act-ok: 3 start button has busy */
       const res = await c.request<{ started: boolean; taskId: string; title?: string }>("workitem.start", {
         repo,
         number: item.number,

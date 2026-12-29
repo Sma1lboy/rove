@@ -42,13 +42,15 @@ export async function startShell(request: Request, place: ShellPlace, command: s
   const title = line ? deriveTitleFromPrompt(line) : t("newSession.shell")
   if (place !== null && typeof place === "object") {
     const args = spawnArgs({ repos: place.repos, branch: place.branch, engine: "", prompt: "" })
+    /* act-ok: 3 starting shell shows busy */
     const res = await request<{ taskIds: string[] }>("task.spawn", { ...args, title, shell: true, ...run })
     return res.taskIds[0]
   }
   const { taskId } =
     place === null
-      ? await request<{ taskId: string }>("task.openScratch", line ? { title } : {})
-      : await request<{ taskId: string }>("task.openCheckout", { repo: place, title })
+      ? await request<{ taskId: string }>("task.openScratch", line ? { title } : {}) // act-ok: 3 starting shell shows busy
+      : await request<{ taskId: string }>("task.openCheckout", { repo: place, title }) // act-ok: 3 starting shell shows busy
+  /* act-ok: 3 starting shell shows busy */
   await request("tab.new", { taskId, kind: "shell", own: true, ...run })
   return taskId
 }
@@ -61,6 +63,7 @@ export async function fixShell(
 ): Promise<string | undefined> {
   if (!under) return startShell(request, null, command)
   const line = command.trim()
+  /* act-ok: 3 starting shell shows busy */
   const { taskId } = await request<{ taskId?: string }>("tab.new", { taskId: under, kind: "shell", type: line })
   if (taskId) await act("task.rename", { taskId, title: deriveTitleFromPrompt(line) })
   return taskId ?? under

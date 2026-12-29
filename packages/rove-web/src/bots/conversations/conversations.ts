@@ -51,6 +51,7 @@ export function conversationTitle(prompt: string): string {
 
 export async function sendFirst(model: AppModel, bot: TaskRow, prompt: string): Promise<void> {
   const { pins, bring } = conversationDrafts.get()[bot.id] ?? {}
+  /* act-ok: 3 new conversation form has busy */
   const { taskId } = await model.client.request<{ taskId: string }>("bots.chatNew" as never, {
     taskId: bot.id,
     title: conversationTitle(refsAsText(prompt)),

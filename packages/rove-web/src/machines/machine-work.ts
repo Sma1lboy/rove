@@ -20,6 +20,7 @@ export function useStartSandbox(model: AppModel, alias: string) {
   const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false })
   const start = () => {
     setState({ busy: true, note: t("machines.startingSandbox") })
+    /* act-ok: 3 sandbox start shows busy */
     model.client.request("machines.sandboxStart", { machine: alias }).then(
       () => void reload(model).then(() => setState({ busy: false })),
       (err: unknown) => setState({ busy: false, note: t("machines.startSandboxFailed", { message: errText(err) }) }),
@@ -35,6 +36,7 @@ export function useMachineWork(model: AppModel, row: MachineRow) {
   const [closing, setClosing] = useState<"ask" | "busy" | null>(null)
   const closeSandbox = () => {
     setClosing("busy")
+    /* act-ok: 3 sandbox close shows busy */
     model.client.request("machines.sandboxClose", { machine: row.alias }).then(
       () => void reload(model),
       (err: unknown) => {
@@ -45,6 +47,7 @@ export function useMachineWork(model: AppModel, row: MachineRow) {
   }
   const runUpdate = () => {
     setUpdate({ busy: true })
+    /* act-ok: 3 machine update shows busy */
     model.client.request<UpdateReply>("machines.update", { machine: row.alias }).then(
       (out) =>
         setUpdate({
@@ -86,6 +89,7 @@ export function useSandbox(model: AppModel, provider: "e2b" | "daytona" = "e2b")
       busy: true,
       note: t(provider === "daytona" ? "machines.openingSandboxDaytona" : "machines.openingSandbox"),
     })
+    /* act-ok: 3 sandbox open shows busy */
     model.client.request("machines.sandboxNew", { provider }).then(
       () => {
         setState({ busy: false })
@@ -105,6 +109,7 @@ export function useRename(model: AppModel, row: MachineRow, onDone: () => void) 
     if (busy) return
     setBusy(true)
     try {
+      /* act-ok: 3 rename dialog has busy */
       await model.client.request("machines.rename", { machine: row.alias, name: name.trim() })
       await reload(model)
       onDone()
@@ -124,6 +129,7 @@ export function useRemoval(model: AppModel, row: MachineRow, tasks: readonly Tas
     setBusy(true)
     setError("")
     try {
+      /* act-ok: 3 machine action has busy */
       const out = await model.client.request<{ toldHost?: boolean }>("machines.remove", { machine: row.alias })
       toast(t(out.toldHost === false ? "machines.removedUntold" : "machines.removed", { machine }))
       await reload(model)

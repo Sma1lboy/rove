@@ -68,6 +68,7 @@ function LegacyAdoptPrompt(props: { model: AppModel; tasks: readonly Leftover[] 
     setBusy(true)
     setError(null)
     try {
+      /* act-ok: 3 adopt dialog has busy */
       const { taskId } = await props.model.client.request<{ taskId: string }>("worktree.legacyCleanup", {
         title: tc("tasks", "confirm.legacyAdoptSessionTitle"),
         prompt: prompt(props.tasks),
@@ -97,7 +98,7 @@ function LegacyAdoptPrompt(props: { model: AppModel; tasks: readonly Leftover[] 
             {tc("tasks", "confirm.legacyAdoptNever")}
           </Button>
           <Button onClick={closeDialog}>{tc("tasks", "confirm.legacyAdoptLater")}</Button>
-          <Button tone="primary" disabled={busy} autoFocus onClick={() => void clean()}>
+          <Button tone="primary" busy={busy} autoFocus onClick={() => void clean()}>
             {tc("tasks", "confirm.legacyAdoptClean")}
           </Button>
         </div>

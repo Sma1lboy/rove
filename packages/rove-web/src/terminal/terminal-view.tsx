@@ -268,6 +268,7 @@ function WebTerminal(props: TerminalViewProps) {
     reopening.current = true
     setRevive({ busy: true, error: null })
     try {
+      /* act-ok: 3 revive shows busy */
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
       await Promise.all([mounted.reattach(), props.model.refreshTabsNow(taskId)])
       giveTerminalFocus(streamKey(taskId, tabId, leafId), true, () => mounted.term.focus())

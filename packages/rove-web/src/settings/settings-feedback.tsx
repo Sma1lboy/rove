@@ -85,12 +85,14 @@ export function FeedbackSection({ model }: { model: AppModel }) {
         <div className={ACTIONS}>
           <Button
             type="button"
-            disabled={busy || empty}
+            busy={busy}
+            disabled={empty}
             onClick={() => {
               setBusy(true)
               setReply(null)
               setReportFailed(false)
               void model.client
+                /* act-ok: 3 send button has busy */
                 .request<Reply>("feedback.send", { title: issueTitle(text), body: text.trim(), kind })
                 .then((r) => {
                   setReply(r)
@@ -102,7 +104,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           >
             {t("settings.feedback.fileAsIs")}
           </Button>
-          <Button tone="primary" type="submit" disabled={busy}>
+          <Button tone="primary" type="submit" busy={busy}>
             {t("settings.feedback.draft")}
           </Button>
         </div>

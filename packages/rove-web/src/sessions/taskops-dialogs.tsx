@@ -63,6 +63,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     setDeleteError(null)
     setDeleting(true)
     try {
+      /* act-ok: 3 delete confirm has busy */
       await model.client.request("notes.delete", { repo, id: note.id })
       setConfirming(null)
       await load()

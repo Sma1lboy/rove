@@ -210,6 +210,7 @@ function GoBack({
     onGoing(true)
     setError(null)
     try {
+      /* act-ok: 3 button has busy */
       await client.request("space.restore", restoreOf(space, one, back))
       toast(t(newest ? "spaces.versions.wentData" : "spaces.versions.went", { n: one.version }), "success")
       onClose()
@@ -241,7 +242,7 @@ function GoBack({
           <Button disabled={busy} onClick={onClose}>
             {t("dialog.cancel")}
           </Button>
-          <Button tone="primary" disabled={busy} onClick={() => void go()}>
+          <Button tone="primary" busy={busy} onClick={() => void go()}>
             {t(newest ? "spaces.versions.dataTo" : "spaces.versions.backTo", { n: one.version })}
           </Button>
         </div>
@@ -266,6 +267,7 @@ function SharedData({ client, space }: { client: BridgeClient; space: string }) 
     setBusy(true)
     setError(null)
     try {
+      /* act-ok: 3 button has busy */
       await client.request("space.clearShared", { space, to })
       toast(t("spaces.versions.cleared"), "success")
     } catch (err) {

@@ -321,6 +321,7 @@ export function useGhosttyRevive(args: {
     reopening.current = true
     setRevive({ busy: true, error: null })
     try {
+      /* act-ok: 3 reopen shows busy */
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
       await Promise.all([desktopTerminal()?.reattach(surfaceId), model.refreshTabsNow(taskId)])
       setAnswered(engineExit?.since ?? null)

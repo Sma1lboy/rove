@@ -63,6 +63,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
       const base = baseRef.trim() || task.branch
       let res: { taskIds: string[]; groupId?: string; forkRefused?: string }
       try {
+        /* act-ok: 3 fork dialog has busy */
         res = await model.client.request("tab.forkTask", {
           repo: task.repo,
           source: taskId,
@@ -220,6 +221,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
   const submit = () =>
     run(async () => {
       if (!brief?.prompt || !task) return
+      /* act-ok: 3 new session form has busy */
       const res = await request<{ taskIds: string[] }>("task.spawn", {
         repo: brief.repo,
         prompt: brief.prompt,
@@ -271,7 +273,8 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
               type="submit"
               tone="primary"
               className={FORM_HEIGHT}
-              disabled={!brief?.prompt || !task || busy || blocked}
+              busy={busy}
+              disabled={!brief?.prompt || !task || blocked}
             >
               {tc("tasks", "runAgain.confirm")}
             </Button>

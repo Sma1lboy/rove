@@ -128,6 +128,7 @@ export function BindDialog({ model, row, onDone }: { model: AppModel; row: Chann
     try {
       if (pick && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
       const bot = bots.find((b) => b.id === pick)
+      /* act-ok: 3 bind dialog has busy */
       await model.client.request("inbox.tokenBind", {
         id: row.id,
         bot: bot?.id ?? null,
@@ -162,7 +163,7 @@ export function BindDialog({ model, row, onDone }: { model: AppModel; row: Chann
         <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button tone="primary" disabled={busy || pick === (row.bot?.id ?? "")} onClick={() => void save()}>
+          <Button tone="primary" busy={busy} disabled={pick === (row.bot?.id ?? "")} onClick={() => void save()}>
             {c("inboxBindSave")}
           </Button>
         </div>
@@ -187,6 +188,7 @@ export async function issueToken(
     readonly expect?: ReturnType<typeof seenAs>
   } = {},
 ): Promise<void> {
+  /* act-ok: 3 token dialog waits with busy */
   const created = await model.client.request<Created>("inbox.tokenIssue", { id, ...only })
   dialog.set(<SecretDialog created={created} onClose={() => dialog.set(null)} />)
 }
@@ -212,6 +214,7 @@ function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; 
     setError(null)
     try {
       if (pick.logo && !(await supports(model, "logo"))) throw new Error(c("inboxLogoUnsupported"))
+      /* act-ok: 3 edit dialog has busy */
       await model.client.request("inbox.tokenEdit", {
         id: row.id,
         ...edit,
@@ -242,7 +245,7 @@ function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; 
         <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>
+          <Button type="submit" tone="primary" busy={busy} disabled={!name.trim() || pick.reading}>
             {t("dialog.save")}
           </Button>
         </div>
@@ -312,7 +315,7 @@ export function ClaimDialog({ model, link, taskId }: { model: AppModel; link: st
           {view.state === "ready" && (
             <Button
               tone="primary"
-              disabled={busy}
+              busy={busy}
               onClick={() => {
                 setBusy(true)
                 issueToken(model, tokenId, { claim, botTask: taskId }).catch((err: unknown) => {

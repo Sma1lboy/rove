@@ -71,6 +71,7 @@ export async function moveConnector(ask: Ask, o: Handoff): Promise<ChatRows> {
   if (!landed(before, o.id, o.from?.id ?? null))
     throw new HandoffChanged(`${c("handChanged", names)} ${goes(before)}`, before)
   try {
+    /* act-ok: 3 handoff dialog has busy */
     await ask("connectors.chatUpdate", { id: o.id, botTaskId: o.to?.id ?? null })
   } catch (err) {
     if (err instanceof BridgeRequestError && err.code !== "NOT_CONNECTED")

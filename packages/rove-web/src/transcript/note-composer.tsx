@@ -95,15 +95,25 @@ export function useNoteComposer(o: {
   const save = async (draft: NoteDraft, body: string) => {
     const sent = o.notes.some((note) => note.id === draft.noteId && note.sentAt !== undefined)
     const add = () =>
-      o.client.request("review.add", { taskId: o.taskId, ...placeNow(draft, o.rows), body }).catch((err) => {
-        throw bridgeError(err)
-      })
+      o.client
+        .request(
+          "review.add", // act-ok: 3 note editor shows saving
+          { taskId: o.taskId, ...placeNow(draft, o.rows), body },
+        )
+        .catch((err) => {
+          throw bridgeError(err)
+        })
     if (draft.noteId === undefined || sent) await add()
     else
-      await o.client.request("review.edit", { taskId: o.taskId, id: draft.noteId, body }).catch((err) => {
-        if (err instanceof BridgeRequestError && err.code === "NOT_FOUND") return add()
-        throw bridgeError(err)
-      })
+      await o.client
+        .request(
+          "review.edit", // act-ok: 3 note editor shows saving
+          { taskId: o.taskId, id: draft.noteId, body },
+        )
+        .catch((err) => {
+          if (err instanceof BridgeRequestError && err.code === "NOT_FOUND") return add()
+          throw bridgeError(err)
+        })
     o.onSaved(draft.noteId === undefined)
     close(draft.key)
   }
@@ -261,7 +271,7 @@ function NoteComposer(props: {
         />
         <ErrorLine>{error}</ErrorLine>
         <div className="flex items-center gap-3">
-          <Button hit="tight" disabled={busy || !body} onClick={() => void submit()}>
+          <Button hit="tight" busy={busy} disabled={!body} onClick={() => void submit()}>
             {t(editing ? "review.noteSave" : "review.noteAdd")}
           </Button>
           <Button hit="tight" className="text-muted-foreground" disabled={busy} onClick={props.onCancel}>

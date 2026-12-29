@@ -30,10 +30,15 @@ export const answerAsk = (
   id: string | undefined,
   key: string,
 ): Promise<unknown> =>
-  model.client.request("live.control", { taskId, tabId, op: "answer", id, key }).catch((e) => {
-    toast(requestErrorText(e), "error")
-    throw e
-  })
+  model.client
+    .request(
+      "live.control", // act-ok: 1 picked answer locks the question
+      { taskId, tabId, op: "answer", id, key },
+    )
+    .catch((e) => {
+      toast(requestErrorText(e), "error")
+      throw e
+    })
 
 interface LiveUpdate {
   readonly taskId: string
