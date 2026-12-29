@@ -1,3 +1,4 @@
+import { glassSurface } from "@sma1lboy/rove-ui/glass.ts"
 import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
 export const PLACEHOLDER_LINE = "mx-2 my-3 font-sans text-meta text-subtle-foreground"
 
@@ -20,5 +21,7 @@ export const suggestRowClass = (o: { readonly cursor: boolean; readonly accent: 
 export const KICKER = "m-0 font-sans text-meta font-medium normal-nums"
 
 export const COMPOSER_FRAME = `rounded-overlay ${FIELD_EDGE} bg-card/65`
+export const messageFrame = (faint = false): string =>
+  `${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120`
 
 export const EMPTY = "px-2 py-4 font-sans text-size-meta [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-1"
