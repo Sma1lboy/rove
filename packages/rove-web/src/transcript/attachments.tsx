@@ -187,9 +187,9 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
     }
   }, [])
 
-  const ready = async (): Promise<readonly Attachment[]> => {
+  const ready = async (only?: ReadonlySet<string>): Promise<readonly Attachment[]> => {
     for (;;) {
-      const now = list.get()
+      const now = only ? list.get().filter((a) => only.has(a.id)) : list.get()
       const failed = now.find((a) => a.status === "failed")
       if (failed) throw errors.get(failed.id) ?? new UploadFailure(failed.error ?? t("attach.reason", { reason: "" }))
       const pending = now.filter((a) => a.path === undefined)
@@ -230,16 +230,28 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
     begin(id, file)
   }
 
-  const clear = (): void => {
-    for (const id of jobs.keys()) finished(id)
-    for (const id of files.keys()) forgetFile(id)
-    for (const id of cache.keys()) forgetFile(id)
-    for (const gate of waits.values()) gate.resolve()
-    jobs.clear()
-    files.clear()
-    errors.clear()
-    waits.clear()
-    update(() => [])
+  const clear = (only?: ReadonlySet<string>): void => {
+    if (only && only.size === 0) return
+    const scoped = (id: string) => !only || only.has(id)
+    for (const id of [...jobs.keys()]) if (scoped(id)) finished(id)
+    for (const id of [...files.keys()]) if (scoped(id)) forgetFile(id)
+    for (const id of [...cache.keys()]) if (scoped(id)) forgetFile(id)
+    for (const [id, gate] of [...waits]) {
+      if (!scoped(id)) continue
+      gate.resolve()
+      waits.delete(id)
+    }
+    if (!only) {
+      jobs.clear()
+      files.clear()
+      errors.clear()
+      waits.clear()
+      update(() => [])
+      return
+    }
+    for (const id of [...files.keys()]) if (scoped(id)) files.delete(id)
+    for (const id of [...errors.keys()]) if (scoped(id)) errors.delete(id)
+    update((now) => now.filter((a) => !only.has(a.id)))
   }
 
   const unsaved = attachments.some((a) => !keepKey || a.path === undefined)

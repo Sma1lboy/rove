@@ -167,6 +167,8 @@ export function GroupComposer({
   const editing = useRef<string | null>(null)
   const replyNow = useRef(reply)
   replyNow.current = reply
+  const sentReply = useRef<GroupMsg | null>(null)
+  const sentFiles = useRef<readonly string[]>([])
   const field = fieldRef ?? own
   const { attachments, attach, remove, retry, open, ready, uploading, restore, clear } = useAttachments(
     model,
@@ -247,12 +249,17 @@ export function GroupComposer({
   const ready_ = !!message && !/(?:^|\s)@$/.test(message) && !sending && !(disabled && !confirm) && !error
   async function send() {
     if (!ready_) return
+    const replying = replyNow.current ?? null
+    const fileIds = attachments.map((a) => a.id)
+    const own = new Set(fileIds)
+    sentFiles.current = fileIds
+    sentReply.current = replying
     setFailed(null)
     setSending(true)
     const post = {
       id: group.id,
       text: message,
-      ...(reply && { replyTo: reply.ref }),
+      ...(replying && { replyTo: replying.ref }),
       ...(inThread && { thread: inThread }),
     }
     const one: GroupSending = {
@@ -262,8 +269,12 @@ export function GroupComposer({
       text: message,
       at: Date.now(),
       after: turn?.seq ?? 0,
-      ...(reply && {
-        quote: { ref: reply.ref, ...(reply.who && { member: reply.who }), excerpt: reply.text.split("\n")[0] ?? "" },
+      ...(replying && {
+        quote: {
+          ref: replying.ref,
+          ...(replying.who && { member: replying.who }),
+          excerpt: replying.text.split("\n")[0] ?? "",
+        },
       }),
       toQueue: groupBusy(turn) || queue.some((q) => !q.state),
     }
@@ -274,7 +285,7 @@ export function GroupComposer({
     const uploaded = holdUploads(key, "bots.groupSend", post, uploading())
     let sent = false
     try {
-      const files = (await ready()).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
+      const files = (await ready(own)).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
       const now = disabled && confirm ? (await confirm()).group : group
       const same = (list: readonly GroupMember[]) =>
         list
@@ -299,8 +310,8 @@ export function GroupComposer({
       else if (typeof said?.seq === "number") patchSending(one.key, { seq: said.seq, toQueue: false })
       else dropSending(one.key)
       if (said?.queued || typeof said?.seq === "number") setTimeout(() => dropSending(one.key), 8_000)
-      clear()
-      clearReply?.()
+      clear(own)
+      if (replying && replyNow.current === replying) clearReply?.()
     } catch (err) {
       const why = err instanceof Error ? err.message : ""
       setFailed(
@@ -352,6 +363,7 @@ export function GroupComposer({
         reload()
       })
   }
+  const shownAttachments = sending ? attachments.filter((a) => !sentFiles.current.includes(a.id)) : attachments
   const scope = fileScope(attachments)
   useEffect(() => {
     if (text === "") dropFailed(key)
@@ -376,7 +388,9 @@ export function GroupComposer({
           {scope}
         </p>
       )}
-      {reply && clearReply && !sending && <ReplyPreview m={reply} cancel={clearReply} />}
+      {reply && clearReply && !(sending && sentReply.current === reply) && (
+        <ReplyPreview m={reply} cancel={clearReply} />
+      )}
       <TermComposerBar
         composerKey={key}
         value={text}
@@ -386,10 +400,9 @@ export function GroupComposer({
         busy={false}
         drop={fileDrop.drop}
         attached={
-          !sending &&
-          attachments.length > 0 && (
+          shownAttachments.length > 0 && (
             <AttachmentThumbs
-              attachments={attachments}
+              attachments={shownAttachments}
               onRemove={remove}
               onRetry={retry}
               onOpen={open}
