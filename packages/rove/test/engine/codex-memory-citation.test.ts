@@ -38,6 +38,11 @@ describe("Codex memory citations in history", () => {
     expect(texts(row("assistant", `${BODY}\n${CITATION}\n\n${old}\n`))).toEqual([["assistant", BODY]])
   })
 
+  it("drops a block glued to the reply's last sentence", () => {
+    expect(texts(row("assistant", `${BODY}. All set.${CITATION}`))).toEqual([["assistant", `${BODY}. All set.`]])
+    expect(texts(row("assistant", `全部整理好了。${CITATION}${CITATION}`))).toEqual([["assistant", "全部整理好了。"]])
+  })
+
   it("leaves nothing for a reply that is only a citation", () => {
     expect(texts(row("assistant", CITATION))).toEqual([])
   })
@@ -116,6 +121,23 @@ describe("Codex memory citations in a bot's live snapshot", () => {
     for (const cut of [5, 22, 60, CITATION.length - 3])
       expect(read("codex", `${BODY}\n\n${CITATION.slice(0, cut)}`, "")?.text).toBe(BODY)
     expect(read("codex", `${BODY}\n<`, "")?.text).toBe(`${BODY}\n<`)
+  })
+
+  it("hides a block on the last sentence's line at every point of the stream", () => {
+    const said = "全部整理好了。"
+    for (let cut = 2; cut <= CITATION.length; cut++)
+      expect(read("codex", `${said}${CITATION.slice(0, cut)}`, "")?.text, CITATION.slice(0, cut)).toBe(said)
+  })
+
+  it("keeps a tag that is only mentioned while the reply streams", () => {
+    for (const text of [
+      "The tag `<oai-mem-cita",
+      "The tag `<oai-mem-citation>` marks",
+      "Two ticks ``<oai-mem-citation>",
+      "The <oai-mem-citation> tag marks it",
+      "```xml\nsee <oai-mem-cita",
+    ])
+      expect(read("codex", text, "")?.text).toBe(text)
   })
 
   it("leaves other engines alone", () => {

@@ -3,15 +3,15 @@ const CLOSE = "</oai-mem-citation>"
 const PARTS = ["citation_entries", "rollout_ids", "thread_ids"]
 const MAX_BLOCKS = 8
 
-function isCitationBody(body: string): boolean {
+function isCitationBody(body: string, partial = false): boolean {
   let at = 0
   for (;;) {
     while (at < body.length && /\s/.test(body[at] as string)) at++
     if (at === body.length) return true
     const part = PARTS.find((name) => body.startsWith(`<${name}>`, at))
-    if (!part) return false
+    if (!part) return partial && [CLOSE, ...PARTS.map((name) => `<${name}>`)].some((t) => t.startsWith(body.slice(at)))
     const close = body.indexOf(`</${part}>`, at)
-    if (close < 0) return false
+    if (close < 0) return partial
     at = close + part.length + 3
   }
 }
@@ -27,7 +27,12 @@ function inFence(text: string): boolean {
   return open !== ""
 }
 
-const lineStart = (text: string, at: number): boolean => at === 0 || text[at - 1] === "\n"
+function inCodeSpan(text: string): boolean {
+  let open = 0
+  for (const [run] of text.slice(text.lastIndexOf("\n") + 1).matchAll(/`+/g))
+    open = !open ? run.length : run.length === open ? 0 : open
+  return open !== 0
+}
 
 export function withoutMemoryCitations(text: string, streaming = false): string {
   let rest = text
@@ -36,13 +41,16 @@ export function withoutMemoryCitations(text: string, streaming = false): string 
     let cut: number
     if (end.endsWith(CLOSE)) {
       cut = end.lastIndexOf(OPEN)
-      if (cut < 0 || !lineStart(end, cut) || !isCitationBody(end.slice(cut + OPEN.length, -CLOSE.length))) break
+      if (cut < 0 || !isCitationBody(end.slice(cut + OPEN.length, -CLOSE.length))) break
     } else {
       if (!streaming) break
-      const at = end.lastIndexOf(OPEN)
-      cut = at >= 0 && lineStart(end, at) && !end.includes(CLOSE, at) ? at : end.lastIndexOf("\n") + 1
-      const partial = end.slice(cut)
-      if (cut !== at && !(partial.length > 1 && OPEN.startsWith(partial))) break
+      cut = end.lastIndexOf(OPEN)
+      if (cut < 0 || end.includes(CLOSE, cut) || !isCitationBody(end.slice(cut + OPEN.length), true)) {
+        cut = end.lastIndexOf("<")
+        const partial = end.slice(cut)
+        if (!(partial.length > 1 && OPEN.startsWith(partial))) break
+      }
+      if (inCodeSpan(end.slice(0, cut))) break
     }
     if (inFence(end.slice(0, cut))) break
     rest = end.slice(0, cut)
