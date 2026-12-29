@@ -12,6 +12,8 @@ const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[PX^_][^\x1b]*\x1b\\|\x1b\][^\x07\x
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping raw control bytes is the point
 const CONTROL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g
 
+const PICTURE_CELL_RE = /\u{10EEEE}\p{M}*/gu
+
 export function stripTerminalControls(text: string): string {
   return text.replace(ANSI_RE, "").replace(CONTROL_RE, "")
 }
@@ -113,6 +115,7 @@ export function terminalRows(
   opts: { readonly cols?: number; readonly maxLineChars?: number } = {},
 ): string[] {
   return breakRowsOnCursorMotion(raw)
+    .replace(PICTURE_CELL_RE, " ")
     .replace(ANSI_RE, (code) => (LINE_EDIT_RE.test(code) ? code : ""))
     .replace(LINE_END_RE, "\n")
     .split("\n")

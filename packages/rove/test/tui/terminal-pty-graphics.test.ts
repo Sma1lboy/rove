@@ -65,21 +65,19 @@ describe("pane graphics passthrough", () => {
     pty.kill()
   })
 
-  it("leaves xterm's input untouched when the GUI's terminal does not draw Kitty graphics", async () => {
+  it("shows blank cells, live and replayed, when the GUI's terminal does not draw Kitty graphics", async () => {
     const sent = install({ width: 9, height: 18 }, false)
     const pty = new ReplyPty({ taskId: "t", cwd: "/wt", cols: 40, rows: 6, scrollback: 10 })
-    await pty.pump(ompOutput)
+    const cells = `\x1b[38;2;18;52;86m${PLACEHOLDER}${PLACEHOLDER}\x1b[39m│ caption\r\n`
+    pty.replay(ompOutput + cells)
+    await pty.pump(cells)
     expect(sent).toEqual([])
-    expect(await screenOf(pty)).toContain(PLACEHOLDER)
+    const screen = await screenOf(pty)
+    expect(screen).not.toMatch(/[\u{10EEEE}\u0305]/u)
+    expect(screen.match(/^ {2}│ caption$/gm)).toHaveLength(2)
     pty.kill()
   })
 
-  it("is a no-op outside a GUI (no host installed)", async () => {
-    const pty = new ReplyPty({ taskId: "t", cwd: "/wt", cols: 40, rows: 6, scrollback: 10 })
-    await pty.pump(ompOutput)
-    expect(await screenOf(pty)).toContain(PLACEHOLDER)
-    pty.kill()
-  })
 })
 
 describe("pane CSI 16 t", () => {

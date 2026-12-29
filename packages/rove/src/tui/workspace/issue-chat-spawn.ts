@@ -14,7 +14,6 @@ import {
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
-import { terminalDrawsKitty } from "../lib/terminal-graphics"
 import { defaultShell } from "../panes/terminal/pty-types"
 
 export interface IssueChatBackgroundSpawn {
@@ -50,7 +49,6 @@ export function buildIssueChatBackgroundSpawn(input: {
     prompt: input.prompt ?? issueWorktreePrompt(input.issue, input.api),
     task: { id: input.taskId, kind: input.kind ?? "task", vendor: input.vendor, repo: input.repoRoot },
     worktreePath: input.worktreePath,
-    inlineImages: terminalDrawsKitty(),
   })
   return {
     ptyKey: tabPtyKey(input.taskId, tab.id),
@@ -87,7 +85,6 @@ export function buildIssueTabSpawn(input: {
     prompt: input.prompt,
     task: { id: input.taskId, kind: "dir", vendor: input.vendor, repo: input.repoRoot },
     worktreePath: input.worktreePath,
-    inlineImages: terminalDrawsKitty(),
   })
   return {
     ptyKey: tabPtyKey(input.taskId, fresh.id),

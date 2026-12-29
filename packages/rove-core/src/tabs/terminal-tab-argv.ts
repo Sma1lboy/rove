@@ -63,7 +63,6 @@ export function engineTabSpawnFor(
     task: EngineSessionLaunchTask
     worktreePath: string
     protocolGates?: EngineSessionProtocolGates
-    inlineImages?: boolean
   },
 ): TabSpawn {
   const { live, shell, prompt } = opts
@@ -80,21 +79,23 @@ export function engineTabSpawnFor(
         ? ({ kind: "repo-init" } as const)
         : ({ kind: "none" } as const)
   const ref = tab.ptyTask
-  trustEngineWorktree(tab.vendor ?? opts.task.vendor, ref?.worktree ?? opts.worktreePath)
+  const vendor = tab.vendor ?? opts.task.vendor
+  const { profile, ...rest } = opts.task
+  const task = { ...rest, vendor, ...(profile && vendor === opts.task.vendor ? { profile } : {}) }
+  trustEngineWorktree(vendor, ref?.worktree ?? opts.worktreePath)
   const launch = buildEngineSessionLaunch({
-    task: ref ? { ...opts.task, id: ref.id, kind: undefined } : opts.task,
+    task: ref ? { ...task, id: ref.id, kind: undefined } : task,
     worktreePath: ref?.worktree ?? opts.worktreePath,
     shell,
     argv: engineTabArgv(tab, base, live, opts.task.vendor),
     promptIntent,
     protocolGates: opts.protocolGates,
-    inlineImages: opts.inlineImages,
     tabId: ref ? (ref.tabId ?? "tab-1") : tab.id,
   })
   return {
     command: launch.command,
     ...(launch.firstMessage
-      ? { firstMessage: launch.firstMessage, engineBin: base[0], engineVendor: tab.vendor ?? opts.task.vendor }
+      ? { firstMessage: launch.firstMessage, engineBin: base[0], engineVendor: vendor }
       : {}),
   }
 }

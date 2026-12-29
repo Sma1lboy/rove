@@ -218,7 +218,6 @@ export interface EngineSessionLaunchInput {
   readonly tabId?: string
   readonly isRemoteWorkspace?: (dir: string) => boolean
   readonly firstMessageDelivery?: "argv" | "paste"
-  readonly inlineImages?: boolean
   readonly gateway?: { readonly baseUrl: string; readonly token: string }
   readonly envPolicy?: AutomationEnvPolicy
 }
@@ -357,8 +356,7 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     })
   const taskId = quoteShellArg(input.task.id)
   const tabId = quoteShellArg(input.tabId ?? "tab-1")
-  const imageEnv = input.inlineImages ? protocolSpec(input.task.vendor).capabilities?.inlineImageEnv : undefined
-  const imageExports = Object.entries(imageEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
+  const imageExports = Object.entries(protocol.capabilities?.inlineImageEnv ?? {}).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const profileEnv = input.task.profile
     ? prepareEngineProfileEnv(sessionProtocol(input.task.vendor), input.task.profile)
     : undefined
