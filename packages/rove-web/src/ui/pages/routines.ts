@@ -20,16 +20,17 @@ export const RT_PROMPT_CLAMP = "line-clamp-4"
 export const RT_RUN = "min-w-0 text-meta leading-[inherit] text-foreground"
 const RUN_LINE = "flex w-full min-w-0 items-center gap-2 py-0.5 text-inherit"
 export const RT_RUN_COUNT = "ml-2 text-subtle-foreground"
+const RUN_INDENT = "pl-[calc(11px+8px)]"
+export const RT_RUN_UNDER = `${RUN_INDENT} text-muted-foreground wrap-anywhere`
 export const RT_RUN_LINE = RUN_LINE
 export const RT_RUN_OPEN = `${RUN_LINE} cursor-pointer border-none bg-transparent p-0 text-left font-[inherit] hover:underline transition-transform duration-120 active:scale-99 motion-reduce:active:scale-none motion-reduce:transition-none`
 export const RT_GROW = "min-w-0 flex-1 truncate"
-export const RT_RUN_ERROR =
-  "pl-[calc(11px+10px)] text-subtle-foreground [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:truncate [&_summary::-webkit-details-marker]:hidden [&[open]_summary]:whitespace-normal [&_pre]:mx-0 [&_pre]:mt-1 [&_pre]:mb-2 [&_pre]:max-h-[16lh] [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-secondary [&_pre]:px-2 [&_pre]:py-2 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere [&_pre]:text-muted-foreground"
+export const RT_RUN_ERROR = `${RUN_INDENT} text-subtle-foreground [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:truncate [&_summary::-webkit-details-marker]:hidden [&[open]_summary]:whitespace-normal [&_pre]:mx-0 [&_pre]:mt-1 [&_pre]:mb-2 [&_pre]:max-h-[16lh] [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-secondary [&_pre]:px-2 [&_pre]:py-2 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere [&_pre]:text-muted-foreground`
 export const RT_RESPONSE = "[&+&]:mt-2"
 export const rtResponseClass = (mono: boolean): string =>
   `select-text wrap-anywhere text-meta ${mono ? "whitespace-pre-wrap" : "leading-[inherit]"}`
 export const RT_RUN_HEAD = "flex items-center gap-2 text-meta"
-export const RT_RESPONSE_TEXT = "pl-[calc(11px+10px)]"
+export const RT_RESPONSE_TEXT = RUN_INDENT
 export const RT_RESPONSE_MD = "[&_p]:mb-2"
 
 export const RT_WHEN = "flex flex-wrap items-center gap-2"

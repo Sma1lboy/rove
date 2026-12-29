@@ -5,8 +5,10 @@ import {
   routinePausedByFailures,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { DotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
+import type { TaskRow } from "rove-bridge/protocol"
 import { day } from "../lib/when.ts"
 import { fill } from "../mods/pages-kit.ts"
+import { isNoProject } from "../rail/rail.ts"
 
 export interface RoutinesReply {
   readonly defaultTaskVendor?: string
@@ -24,6 +26,10 @@ export interface RoutineFailure {
   readonly cause?: string
   readonly taskId?: string
   readonly tabId?: string
+}
+
+export function workspaceOf(task: TaskRow | undefined): string | null | undefined {
+  return task && isNoProject(task) ? null : task?.repo
 }
 
 type Judged = Pick<Automation, "id" | "enabled" | "failureStreak">

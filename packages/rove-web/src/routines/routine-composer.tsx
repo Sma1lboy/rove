@@ -64,13 +64,18 @@ export function routineCreateArgs(draft: ComposerDraft, engine: RoutineEngine = 
 
 export type RoutineEngine = EnginePins & { readonly engine?: string }
 
+export function startingRepo(repos: readonly string[], current: string | null | undefined): string | null {
+  if (current === null) return null
+  return repos.find((repo) => current && repoKey(repo) === repoKey(current)) ?? repos[0] ?? null
+}
+
 const SHOWN_AT_FIELD = new Set(["name", "repo", "target", "targetTab", "prompt"])
 
 export function RoutineComposer(props: {
   model: AppModel
   repos: readonly string[]
   tasks: readonly TargetTask[]
-  defaultRepo?: string
+  defaultRepo?: string | null
   defaultTarget?: ComposerDraft["target"]
   bot?: string
   editing?: Automation
@@ -89,10 +94,7 @@ export function RoutineComposer(props: {
       triggerMode: editing.schedule ? "schedule" : "event",
       schedule: editing.schedule ?? EMPTY_DRAFT.schedule,
     }),
-    repo:
-      props.repos.find((repo) => props.defaultRepo && repoKey(repo) === repoKey(props.defaultRepo)) ??
-      props.repos[0] ??
-      null,
+    repo: startingRepo(props.repos, props.defaultRepo),
   })
   const draft = form.now
   const [engine, setEngine] = useState("")

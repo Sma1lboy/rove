@@ -2,7 +2,7 @@ import type { EngineRoute } from "../quota/engine-fallback.ts"
 import type { AutomationEventTrigger } from "./automation-event-contracts.ts"
 export { engineQueue, routineQueue } from "../quota/engine-fallback.ts"
 import type { VendorId } from "../contracts/contracts.ts"
-import type { DeliveryStatus } from "../contracts/delivery-contracts.ts"
+import type { DeliveryMissingCause, DeliveryStatus } from "../contracts/delivery-contracts.ts"
 import type { SkipVerdict } from "../contracts/runnability-contracts.ts"
 
 export {
@@ -132,6 +132,7 @@ export interface AutomationRun {
   readonly compactedAt?: string
   readonly response?: AutomationRunResponse
   readonly deliveryStatus?: DeliveryStatus | "rate-limited"
+  readonly deliveryMissing?: { readonly cause: DeliveryMissingCause; readonly reason: string }
 }
 
 export interface AutomationRunResponse {

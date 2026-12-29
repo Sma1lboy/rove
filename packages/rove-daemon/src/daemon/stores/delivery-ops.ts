@@ -42,9 +42,13 @@ export function withDeliveryReport(run: AutomationRun, deliveries: Pick<Deliveri
   const delivery = run.deliveryId ? deliveries.get(run.deliveryId) : undefined
   if (!delivery) return run
   const { response: _stored, ...rest } = run
+  const missing = delivery.status === "missing" ? delivery.missing : undefined
   return {
     ...rest,
     deliveryStatus: delivery.missing?.cause === "rate-limited" ? "rate-limited" : delivery.status,
+    ...(missing && missing.cause !== "rate-limited"
+      ? { deliveryMissing: { cause: missing.cause, reason: missingText(missing) } }
+      : {}),
     ...(delivery.report ? { response: { text: delivery.report.summary, at: delivery.report.at } } : {}),
   }
 }
