@@ -33,6 +33,9 @@ export type SdkMessage = {
   model?: string
   session_id?: string
   hook_event?: string
+  capabilities?: readonly string[]
+  command_uuid?: string
+  state?: string
   task_id?: string
   task_type?: string
   is_backgrounded?: boolean
@@ -206,6 +209,7 @@ export async function readClaudeStream(params: {
   readonly watchLatestCommandOutput: (sessionId: string, taskId: string) => void
   readonly unwatch: () => void
   readonly onChat?: (toolUseId: string | undefined) => void
+  readonly onRead?: (uuid: string) => void
 }): Promise<void> {
   const { session, host, modelState, handleSystem, watchLatestCommandOutput, unwatch } = params
   for await (const message of session) {
@@ -222,6 +226,10 @@ export async function readClaudeStream(params: {
       else if (m.subtype === "task_notification") unwatch()
       const model = handleSystem(m)
       if (model) modelState.currentModel = model
+      continue
+    }
+    if (m.type === "command_lifecycle") {
+      if (m.command_uuid && (m.state === "started" || m.state === "completed")) params.onRead?.(m.command_uuid)
       continue
     }
     if (m.parent_tool_use_id) {

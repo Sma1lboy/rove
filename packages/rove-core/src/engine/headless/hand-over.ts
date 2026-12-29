@@ -11,6 +11,8 @@ import {
 const ANSWER_MS = 10_000
 const LOOK_MS = 25
 
+const inLine = new Map<string, Promise<void>>()
+
 export type HandOver = "taken" | "refused" | "unknown"
 
 export async function followUpAck(
@@ -35,10 +37,23 @@ export async function followUpAck(
 export async function handOver(
   taskId: string,
   tabId: string,
-  message: Omit<Extract<HeadlessControl, { op: "message" }>, "op"> & { readonly op?: "follow-up" },
+  message: Omit<Extract<HeadlessControl, { op: "message" }>, "op"> & {
+    readonly op?: "follow-up"
+    readonly when?: "turnEnd" | "now"
+  },
   waitMs = ANSWER_MS,
 ): Promise<HandOver> {
-  return withHostDelivery(`${taskId}::${tabId}`, () => deliver(taskId, tabId, message, waitMs))
+  const key = `${taskId}::${tabId}`
+  const mine = (inLine.get(key) ?? Promise.resolve()).then(() =>
+    withHostDelivery(key, () => deliver(taskId, tabId, message, waitMs)),
+  )
+  const over = mine.then(
+    () => {},
+    () => {},
+  )
+  inLine.set(key, over)
+  void over.then(() => inLine.get(key) === over && inLine.delete(key))
+  return mine
 }
 
 async function deliver(

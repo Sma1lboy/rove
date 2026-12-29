@@ -6,7 +6,12 @@ import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
-import { followUpsPath, keepsFollowUp, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import {
+  type FollowUpWhen,
+  followUpsPath,
+  keepsFollowUp,
+  takeFollowUp,
+} from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
 import { followUpAck, handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
   defersOpenCard,
@@ -245,15 +250,16 @@ async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams 
   const tab = tabId(a)
   const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
   const { ask } = a
-  const waits = a.followUp === true && a.queue !== true && live?.followUps === true
+  const waits = a.followUp === true && (a.queue !== true || a.when === "turnEnd") && live?.followUps === true
   if (typeof ask === "string" && a.aside !== true && live && (waits || !live.took) && ask !== openQuestion(live.ask))
     throw new BridgeError("QUESTION_CHANGED", "the question on screen changed before this message arrived")
   if (waits) {
     const token = text(a, "once", 200)
+    const when: { when?: FollowUpWhen } = a.when === "turnEnd" || a.when === "now" ? { when: a.when } : {}
     began()
     if (!live.followUpsKept)
       sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
-    else if ((await handOver(id, tab, { op: "follow-up", id: token, text: prompt })) !== "taken")
+    else if ((await handOver(id, tab, { op: "follow-up", id: token, text: prompt, ...when })) !== "taken")
       throw new BridgeError("UNCONFIRMED", "the session did not say whether it took this message", { spent: true })
     return { delivered: true, followUp: token }
   }
@@ -481,7 +487,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send. With `ask` (the id of the question the page showed, empty for none) a headless tab showing another question refuses with QUESTION_CHANGED; without it the message goes to whatever is open. `aside` marks a message that is not an answer (a card button, review notes, an Inbox reply): it is never refused, and an open question stays in the Inbox",
+        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host, which hands it to the engine for the running turn's next step when the engine can take one, else sends it when the turn ends; `when: turnEnd` always waits for the end, `when: now` stops the turn first. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send. With `ask` (the id of the question the page showed, empty for none) a headless tab showing another question refuses with QUESTION_CHANGED; without it the message goes to whatever is open. `aside` marks a message that is not an answer (a card button, review notes, an Inbox reply): it is never refused, and an open question stays in the Inbox",
       run: (a, ctx) => runTabSend(a, ctx),
     },
     ...QUEUE_OPS,

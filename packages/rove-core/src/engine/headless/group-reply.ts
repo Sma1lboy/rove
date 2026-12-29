@@ -124,6 +124,7 @@ export async function runGroupReply([engine = "", model, mode, botId = ""]: stri
     compacting: ignore,
     compacted: ignore,
     update: ignore,
+    read: ignore,
     turnStart: ignore,
     turnEnd: (error) => (error || !reply ? result.reject(new Error(error || "Empty reply")) : result.resolve(reply)),
     ask: (card) => {

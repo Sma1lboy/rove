@@ -116,22 +116,22 @@ export function createControlDispatch(opts: {
       if (got.pid === process.pid && got.until > Date.now() && got.movedAt === state.movedAt && canRenewHost(state))
         opts.renew?.()
     } else if (got.op === "follow-up") {
-      if (pending.add(got.id, got.text)) tookNow(live, { id: got.id })
+      if (pending.add(got.id, got.text, got.when)) tookNow(live, { id: got.id })
     } else if (got.op === "send-now") {
-      const outcome = pending.now(got.id)
-      if (got.token)
-        ackNow(live, {
-          token: got.token,
-          ok: outcome === "now",
-          ...(outcome === "now" ? {} : { reason: outcome === "sending" ? "sending" : "not-found" }),
-        })
-    } else if (got.op === "cancel-follow-up") {
-      const outcome = pending.cancel(got.id)
-      ackNow(live, {
-        token: got.token,
-        ok: outcome.ok,
-        ...(outcome.ok ? {} : { reason: outcome.reason }),
+      const { token } = got
+      void pending.now(got.id).then((outcome) => {
+        if (token)
+          ackNow(live, {
+            token,
+            ok: outcome === "now",
+            ...(outcome === "now" ? {} : { reason: outcome === "sending" ? "sending" : "not-found" }),
+          })
       })
+    } else if (got.op === "cancel-follow-up") {
+      const { token } = got
+      void pending
+        .cancel(got.id)
+        .then((outcome) => ackNow(live, { token, ok: outcome.ok, ...(outcome.ok ? {} : { reason: outcome.reason }) }))
     } else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
     else if (got.op === "answer" && state.ask?.id === got.id) turn.answer?.(got.key)
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim())
@@ -192,7 +192,6 @@ export function createSubmitter(opts: {
     }
   }
   let rules = rulesNow()
-  let queue: Promise<void> | null = null
   let clears = 0
   const send = (text: string, wrapped: string): void => {
     const now = rulesNow()
@@ -201,13 +200,13 @@ export function createSubmitter(opts: {
     session.send(stale ? `${wrapped}\n\n${BOT_RULES_CHANGED}` : wrapped)
   }
   const after = (step: () => Promise<void> | void, opened = false): void => {
-    const mine = (queue ?? Promise.resolve()).then(step).catch((err) => {
+    const mine = (turn.opening ?? Promise.resolve()).then(step).catch((err) => {
       note(`not sent: ${errorText(err)}`)
       unsent(opened, errorText(err))
     })
-    queue = mine
+    turn.opening = mine
     void mine.then(() => {
-      if (queue === mine) queue = null
+      if (turn.opening === mine) turn.opening = null
     })
   }
   return (text: string): void => {
@@ -225,7 +224,7 @@ export function createSubmitter(opts: {
     }
     turnStart()
     if (!handoff || text === "/clear") {
-      if (queue) after(() => send(text, text), opened)
+      if (turn.opening) after(() => send(text, text), opened)
       else
         try {
           send(text, text)

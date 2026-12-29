@@ -107,7 +107,13 @@ export function createCodexNotifier(
     "turnStart" | "stream" | "tool" | "settle" | "turnEnd" | "note" | "compacting" | "compacted"
   > &
     Partial<Pick<HeadlessHost, "output" | "keep" | "moved" | "plan">>,
-  hooks?: { readonly onTurn?: (turnId: string) => void; readonly onModel?: (model: string) => void },
+  hooks?: {
+    readonly onTurn?: (turnId: string) => void
+    readonly onModel?: (model: string) => void
+    readonly onReply?: () => void
+    readonly onWriting?: (writing: boolean) => void
+    readonly onEnded?: (interrupted: boolean) => void
+  },
 ): (method: string, params: Record<string, unknown>) => void {
   let compacting = false
   const tools = new Map<string, { label: string; output: string }>()
@@ -132,6 +138,8 @@ export function createCodexNotifier(
       host.turnStart()
     } else if (method === "item/agentMessage/delta") host.stream(String(params.delta ?? ""))
     else if (method === "item/started") {
+      if (item.type === "reasoning" || item.type === "agentMessage") hooks?.onReply?.()
+      if (item.type === "agentMessage") hooks?.onWriting?.(true)
       if (item.type === "contextCompaction") {
         compacting = true
         host.compacting(true)
@@ -160,6 +168,7 @@ export function createCodexNotifier(
       } else if (item.type === "reasoning") {
         if (!active) host.moved?.("preparing")
       } else if (item.type === "agentMessage" && typeof item.text === "string") {
+        hooks?.onWriting?.(false)
         host.settle(item.text)
         if (Array.isArray(item.questions))
           for (const [n, q] of (item.questions as { title?: unknown; options?: unknown }[]).entries())
@@ -189,11 +198,13 @@ export function createCodexNotifier(
       if (typeof done.model === "string" && done.model) hooks?.onModel?.(done.model)
       compacting = false
       hooks?.onTurn?.("")
+      hooks?.onWriting?.(false)
       tools.clear()
       turn = ""
       host.turnEnd(
         done.error?.message || failure || (done.status === "failed" ? t("gates.decision.failed") : undefined),
       )
+      hooks?.onEnded?.(done.status === "interrupted")
     } else if (method === "error") {
       const message = String((params.error as Json | undefined)?.message ?? t("gates.decision.failed"))
       if (params.willRetry === false) failure = message
@@ -278,6 +289,8 @@ interface CodexSessionState {
   model: string | null
   thread: string
   turn: string
+  unanswered: boolean
+  written: PromiseWithResolvers<void> | null
 }
 
 function createCodexRpc(child: ReturnType<typeof spawn>) {
@@ -354,6 +367,7 @@ function wireCodexStdout(
   rpc: ReturnType<typeof createCodexRpc>,
   host: HeadlessHost,
   state: CodexSessionState,
+  answer: () => void,
 ): void {
   let pendingRequest = Promise.resolve()
   const notify = createCodexNotifier(host, {
@@ -364,6 +378,20 @@ function wireCodexStdout(
       if (nextModel === state.model) return
       state.model = nextModel
       host.update({ model: state.model })
+    },
+    onReply: () => {
+      state.unanswered = false
+    },
+    onWriting: (writing) => {
+      if (writing) state.written ??= Promise.withResolvers<void>()
+      else {
+        state.written?.resolve()
+        state.written = null
+      }
+    },
+    onEnded: (interrupted) => {
+      if (interrupted && state.unanswered) answer()
+      state.unanswered = false
     },
   })
   createInterface({ input: child.stdout! }).on("line", (line) => {
@@ -402,12 +430,14 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     model: args.model ?? null,
     thread: "",
     turn: "",
+    unanswered: false,
+    written: null,
   }
   const done = new Promise<void>((resolve, reject) => {
     child.on("error", reject)
     child.on("exit", (code) => (code ? reject(new Error(`codex app-server exited with code ${code}`)) : resolve()))
   })
-  wireCodexStdout(child, rpc, host, state)
+  wireCodexStdout(child, rpc, host, state, () => void startTurn([]).catch(() => {}))
   const orKill = <T>(step: Promise<T>): Promise<T> =>
     step.catch((err) => {
       child.kill()
@@ -421,6 +451,16 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   refreshCodexModels(rpc.call, host)
   const policy = () =>
     state.group ? GROUP_POLICY : state.asksFirst && state.mode === "default" ? ASKING_POLICY : POLICY[state.mode]
+  const textInput = (text: string) => [{ type: "text", text, text_elements: [] }]
+  const startTurn = (input: readonly Json[]): Promise<Json> =>
+    rpc.call("turn/start", {
+      threadId: state.thread,
+      input,
+      approvalPolicy: policy()?.approval,
+      sandboxPolicy: policy()?.policy,
+      ...(state.model ? { model: state.model } : {}),
+      ...(effort ? { effort } : {}),
+    })
   const config = {
     ...(args.effort ? { model_reasoning_effort: args.effort } : {}),
     ...(state.group ? await orKill(groupConfig(rpc.call, host.cwd)) : {}),
@@ -443,14 +483,18 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   }
   await orKill(openConversation(host, open, args.resume, async (id) => (await findRolloutFile(id)) ?? null))
 
-  const steer = (text: string): Promise<Json> =>
-    state.turn
-      ? rpc.call("turn/steer", {
-          threadId: state.thread,
-          expectedTurnId: state.turn,
-          input: [{ type: "text", text, text_elements: [] }],
-        })
-      : Promise.reject(new Error("no running turn"))
+  const held = new Set<string>()
+  const steer = async (text: string, id?: string): Promise<void> => {
+    if (state.written) {
+      if (id) held.add(id)
+      await state.written.promise
+      if (id && !held.delete(id)) return
+    }
+    if (!state.turn) throw new Error("no running turn")
+    await rpc.call("turn/steer", { threadId: state.thread, expectedTurnId: state.turn, input: textInput(text) })
+    state.unanswered = true
+    if (id) host.read(id)
+  }
 
   return {
     mode: state.mode,
@@ -465,18 +509,16 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
               .then(() => host.turnEnd())
           : text === "/compact"
             ? rpc.call("thread/compact/start", { threadId: state.thread })
-            : steer(text).catch(() =>
-                rpc.call("turn/start", {
-                  threadId: state.thread,
-                  input: [{ type: "text", text, text_elements: [] }],
-                  approvalPolicy: policy()?.approval,
-                  sandboxPolicy: policy()?.policy,
-                  ...(state.model ? { model: state.model } : {}),
-                  ...(effort ? { effort } : {}),
-                }),
-              )
+            : steer(text).catch(() => startTurn(textInput(text)))
       start.catch((err) => host.turnEnd(err instanceof Error ? err.message : String(err)))
     },
+    steer: (text, id) =>
+      steer(text, id).then(
+        () => true,
+        () => false,
+      ),
+    steersInto: "now",
+    unsteer: async (id) => held.delete(id),
     interrupt: async () =>
       state.turn ? rpc.call("turn/interrupt", { threadId: state.thread, turnId: state.turn }) : undefined,
     setMode: async (want) => {

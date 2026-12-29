@@ -6,11 +6,23 @@ You can write to an agent while it works. The key you press decides whether your
 
 | Press | While the agent answers |
 |---|---|
-| `Enter` | Goes in now. A bot takes it when its turn ends |
+| `Enter` | Goes in now, without stopping the turn |
 | `⌘ Enter` or `Ctrl Enter` | Held until the turn ends |
 | `⌥ Enter` or `Alt Enter` | Stops the turn, then sends |
 
 With nothing running, all three send. `Shift Enter` starts a new line.
+
+## Messages to a working bot
+
+The bot reads your message at its next step. The command it is running keeps going, and it finishes the reply it is writing first.
+
+- **Claude** reads it when the current command ends. Until then the message waits above the box, where you can still edit or remove it.
+- **Codex** takes it at once, so it goes straight into the chat. While Codex is writing a reply, the message waits above the box until that reply is done.
+- **Antigravity** can't take a message mid-turn. The row says **After this turn**.
+
+Slash commands such as `/compact` always wait for the turn to end. A question the bot asks after you wrote your message moves to the Inbox, so your message doesn't wait behind it.
+
+If you press Stop while a message is waiting, the bot stops and then answers that message.
 
 ## Held messages
 

@@ -370,7 +370,12 @@ export async function deliver(
   tabId: string,
   prompt: string,
   waits: boolean,
-  { again, hold = false, ask: shownAsk }: { again?: number; hold?: boolean; ask?: string } = {},
+  {
+    again,
+    hold = false,
+    now = false,
+    ask: shownAsk,
+  }: { again?: number; hold?: boolean; now?: boolean; ask?: string } = {},
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
@@ -409,6 +414,7 @@ export async function deliver(
   }
   try {
     const bot = chatsAsBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
+    const when = hold ? "turnEnd" : now ? "now" : undefined
     const ask = (tab: boolean) =>
       model.client.request<SendReply>("tab.send", {
         taskId,
@@ -417,7 +423,7 @@ export async function deliver(
         once,
         ...(question === undefined ? { aside: true } : { ask: question }),
         ...(hold ? { queue: true } : {}),
-        ...(bot && waits && !hold && tab ? { followUp: true } : {}),
+        ...(bot && waits && tab ? { followUp: true, ...(when ? { when } : {}) } : {}),
       })
     const coldStart = bot && tabId === botTab([]) && !model.tabs.get()[taskId]?.some((tab) => tab.kind === "engine")
     const askCold = () => {

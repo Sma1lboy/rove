@@ -8,7 +8,7 @@ import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { knownFailure } from "../session/start-failure.ts"
 import { askQueue } from "./ask-queue.ts"
-import { type WaitingFollowUp, followUps } from "./follow-ups.ts"
+import { type FollowUp, type WaitingFollowUp, followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
   type HeadlessAsk,
@@ -141,7 +141,10 @@ export interface HostTurnState {
   stops: number
   accept: () => void
   answer: ((key: string) => void) | null
+  opening?: Promise<void> | null
   submit: (text: string) => void
+  steer?: (text: string, id: string) => Promise<boolean>
+  unsteer?: (id: string) => Promise<boolean>
   interrupt: (hard: boolean) => void
 }
 
@@ -244,15 +247,36 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const stop = () => {
     if (!turn.interrupted) turn.interrupt(false)
   }
-  const goIn = (text: string, id: string) => {
+  const wentIn = ({ id, text, at = Date.now() }: FollowUp) => {
     if (ctx.onFollowUps && !SLASH_COMMAND.test(text))
-      live.set({
-        followUpsSent: [...(live.get().followUpsSent ?? []).slice(1 - SENT_KEPT), { id, text, at: Date.now() }],
-      })
-    reply(text)
+      live.set({ followUpsSent: [...(live.get().followUpsSent ?? []).slice(1 - SENT_KEPT), { id, text, at }] })
   }
-  const pending = followUps(busy, goIn, stop, ctx.followUpsPath, ctx.onFollowUps)
-  const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending })
+  const goIn = (item: FollowUp) => {
+    wentIn(item)
+    reply(item.text)
+  }
+  const pending = followUps(busy, goIn, stop, ctx.followUpsPath, ctx.onFollowUps, {
+    takes: (text) => turn.steer !== undefined && !SLASH_COMMAND.test(text),
+    give: (text, id) => turn.steer?.(text, id) ?? Promise.resolve(false),
+    takeBack: (id) => turn.unsteer?.(id) ?? Promise.resolve(false),
+  })
+  const read = (id: string): void => {
+    const item = pending.read(id)
+    if (!item) return
+    io.prose.end()
+    io.fresh()
+    io.say(`> ${withoutSentFrom(withoutEngineNotes(item.text))}\n`)
+    wentIn(item)
+    if (turn.checkin) {
+      turn.checkin = false
+      live.set({ checkin: false, nudge: false })
+    }
+    turnStart()
+  }
+  const yieldToWaiting = (): void => {
+    if (pending.waiting().some((item) => !item.hold && !SLASH_COMMAND.test(item.text))) defer()
+  }
+  const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending, read, yieldToWaiting })
   return { host, turnStart, defer, reply, busy, pending }
 }
 
@@ -279,6 +303,8 @@ function buildHostCallbacks(
     readonly compacted: () => void
     readonly keep: (card: HeadlessAsk) => void
     readonly pending: ReturnType<typeof followUps>
+    readonly read: (id: string) => void
+    readonly yieldToWaiting: () => void
   },
 ): HeadlessHost {
   const { engine, cwd, io, live, turn, report } = ctx
@@ -349,6 +375,7 @@ function buildHostCallbacks(
         io.note(`[tool] ${label}`)
         actions.turnStart()
       }
+      actions.pending.drain()
       if (turn.checkin) return
       moved(label ? "tool" : "preparing")
       live.set({ tool: label, toolId, output: "" })
@@ -402,8 +429,13 @@ function buildHostCallbacks(
       if (!asking) actions.pending.drain()
       else actions.pending.unlock()
     },
-    ask: asks.ask,
+    ask: (card, signal) => {
+      const answer = asks.ask(card, signal)
+      actions.yieldToWaiting()
+      return answer
+    },
     keep: actions.keep,
+    read: actions.read,
     session: (id) => {
       if (id === turn.sessionId) return
       turn.sessionId = id

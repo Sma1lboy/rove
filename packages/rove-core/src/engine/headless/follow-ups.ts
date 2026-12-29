@@ -6,10 +6,21 @@ import { headlessBase } from "./live.ts"
 export interface FollowUp {
   readonly id: string
   readonly text: string
+  readonly at?: number
+  readonly hold?: true
 }
 
 export interface WaitingFollowUp extends FollowUp {
   readonly sending?: true
+  readonly step?: true
+}
+
+export type FollowUpWhen = "turnEnd" | "now"
+
+export interface MidTurn {
+  readonly takes: (text: string) => boolean
+  readonly give: (text: string, id: string) => Promise<boolean>
+  readonly takeBack: (id: string) => Promise<boolean>
 }
 
 export type FollowUpNow = "now" | "sending" | "missing"
@@ -18,9 +29,10 @@ export type FollowUpCancel = { readonly ok: true } | { readonly ok: false; reado
 export interface FollowUpQueue {
   drain(): void
   waiting(): readonly WaitingFollowUp[]
-  add(id: string, text: string): boolean
-  now(id: string): FollowUpNow
-  cancel(id: string): FollowUpCancel
+  add(id: string, text: string, when?: FollowUpWhen): boolean
+  read(id: string): FollowUp | null
+  now(id: string): Promise<FollowUpNow>
+  cancel(id: string): Promise<FollowUpCancel>
   unlock(): void
   stop(): void
 }
@@ -42,6 +54,8 @@ function keep(path: string, waiting: readonly FollowUp[]): void {
   else writeTextAtomicSync(path, JSON.stringify(waiting), OWNER_ONLY_FILE_MODE)
 }
 
+export const keptFollowUps = (path: string): FollowUp[] => readKept(path).map(({ id, text }) => ({ id, text }))
+
 export const keepsFollowUp = (path: string, id: string): boolean => readKept(path).some((item) => item.id === id)
 
 export function takeFollowUp(path: string, id: string): boolean {
@@ -54,17 +68,26 @@ export function takeFollowUp(path: string, id: string): boolean {
 
 export function followUps(
   busy: () => boolean,
-  submit: (text: string, id: string) => void,
+  submit: (item: FollowUp) => void,
   interrupt: () => void,
   path: string | null = null,
   changed?: (waiting: readonly WaitingFollowUp[]) => void,
+  midTurn?: MidTurn,
 ): FollowUpQueue {
   const waiting: FollowUp[] = path ? readKept(path) : []
   const known = new Set<string>(waiting.map((item) => item.id))
   const sending = new Set<string>()
+  const given = new Set<string>()
+  let giving = false
   let stopped = false
   const view = (): readonly WaitingFollowUp[] =>
-    waiting.map((item) => ({ ...item, ...(sending.has(item.id) ? { sending: true as const } : {}) }))
+    waiting.map(({ id, text, hold }) => ({
+      id,
+      text,
+      ...(hold ? { hold } : {}),
+      ...(sending.has(id) ? { sending: true as const } : {}),
+      ...(given.has(id) ? { step: true as const } : {}),
+    }))
   const tell = (): void => changed?.(view())
   const save = (): boolean => {
     try {
@@ -74,56 +97,84 @@ export function followUps(
       return false
     }
   }
-  const drain = () => {
-    if (stopped || busy()) return
-    const next = waiting.shift()
-    if (!next) return
-    sending.delete(next.id)
+  const take = (index: number): FollowUp | null => {
+    const item = waiting[index]
+    if (!item) return null
+    waiting.splice(index, 1)
+    sending.delete(item.id)
+    given.delete(item.id)
     save()
     tell()
-    submit(next.text, next.id)
+    return item
   }
-  const moveFront = (index: number): void => {
-    const [next] = waiting.splice(index, 1)
-    if (next) waiting.unshift(next)
+  const at = (id: string): number => waiting.findIndex((item) => item.id === id)
+  const giveNext = async (): Promise<void> => {
+    if (!midTurn || giving) return
+    giving = true
+    let refused = false
+    while (!stopped && !refused && busy() && sending.size === 0) {
+      const next = waiting.find((item) => !given.has(item.id) && !item.hold)
+      if (!next || !midTurn.takes(next.text)) break
+      given.add(next.id)
+      tell()
+      refused = !(await midTurn.give(next.text, next.id))
+      if (refused && given.delete(next.id)) tell()
+    }
+    giving = false
+    if (!busy()) drain()
+  }
+  const drain = (): void => {
+    if (stopped) return
+    if (busy()) return void giveNext()
+    const next = waiting[0]
+    if (!next || given.size > 0) return
+    take(0)
+    submit(next)
+    if (busy()) void giveNext()
+  }
+  const takeBack = async (id: string): Promise<boolean> => {
+    if (!(await midTurn?.takeBack(id))) return false
+    given.delete(id)
+    return true
+  }
+  const now = async (id: string): Promise<FollowUpNow> => {
+    const index = at(id)
+    if (index < 0) return "missing"
+    if (sending.has(id)) return "sending"
+    if (index > 0) waiting.unshift(...waiting.splice(index, 1))
+    if (!busy()) {
+      drain()
+      return "now"
+    }
+    sending.add(id)
+    save()
+    tell()
+    await Promise.all([...given].map(takeBack))
+    tell()
+    if (at(id) >= 0 && busy()) interrupt()
+    else drain()
+    return "now"
   }
   tell()
   return {
     drain,
     waiting: view,
-    add(id: string, text: string): boolean {
+    now,
+    add(id, text, when): boolean {
       if (known.has(id)) return true
       known.add(id)
-      waiting.push({ id, text })
+      waiting.push({ id, text, at: Date.now(), ...(when === "turnEnd" ? { hold: true } : {}) })
       const saved = save()
-      drain()
+      if (when === "now") void now(id)
+      else drain()
       tell()
       return saved
     },
-    now(id: string): FollowUpNow {
-      const index = waiting.findIndex((item) => item.id === id)
-      if (index < 0) return "missing"
-      if (sending.has(id)) return "sending"
-      if (!busy()) {
-        if (index > 0) moveFront(index)
-        drain()
-        return "now"
-      }
-      moveFront(index)
-      sending.add(id)
-      save()
-      tell()
-      interrupt()
-      return "now"
-    },
-    cancel(id: string): FollowUpCancel {
-      const index = waiting.findIndex((item) => item.id === id)
-      if (index < 0) return { ok: false, reason: "not-found" }
-      if (sending.has(id)) return { ok: false, reason: "sending" }
-      waiting.splice(index, 1)
-      save()
-      tell()
-      return { ok: true }
+    read: (id) => take(at(id)),
+    async cancel(id): Promise<FollowUpCancel> {
+      if (at(id) < 0) return { ok: false, reason: "not-found" }
+      if (sending.has(id) || (given.has(id) && !(await takeBack(id)))) return { ok: false, reason: "sending" }
+      return take(at(id)) ? { ok: true } : { ok: false, reason: "not-found" }
     },
     unlock(): void {
       if (sending.size === 0) return

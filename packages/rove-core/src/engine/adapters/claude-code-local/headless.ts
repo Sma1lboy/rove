@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { type PermissionMode, type Query, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../../bots/endpoint.ts"
 import { botOfTask } from "../../../bots/home/chats.ts"
@@ -46,6 +47,7 @@ const VALUE_FLAGS = new Set([
   "--group-session",
 ])
 const OUTPUT_POLL_MS = 1000
+const REPORTS_READ = "msg_lifecycle_v1"
 const isMode = (value: string | undefined): value is HeadlessMode => HEADLESS_MODES.includes(value as HeadlessMode)
 
 export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadlessArgs {
@@ -322,10 +324,18 @@ export async function runClaudeWith(
     await session.setPermissionMode(next as PermissionMode)
     mode = next
   }
-  const send = (text: string) => {
+  const send = (text: string, extra = {}) => {
     group?.turnStart()
-    waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null })
+    waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, ...extra })
     wake?.()
+  }
+  let reportsRead = false
+  const unread = new Map<string, string>()
+  const withdraw = async (uuid: string): Promise<boolean> => {
+    const { cancelAsyncMessage } = session as Query & { cancelAsyncMessage?: (uuid: string) => Promise<boolean> }
+    const gone = (await cancelAsyncMessage?.call(session, uuid).catch(() => false)) === true
+    if (gone) unread.delete(uuid)
+    return gone
   }
   let unwatch = () => {}
   const watcher = createCommandOutputWatcher(host)
@@ -335,10 +345,15 @@ export async function runClaudeWith(
     modelState,
     handleSystem: (m) => {
       if (isMode(m.permissionMode)) mode = m.permissionMode
+      if (m.capabilities) reportsRead = m.capabilities.includes(REPORTS_READ)
       return handleClaudeSystemMessage(m, host)
     },
     watchLatestCommandOutput: watcher.watch,
     unwatch: watcher.unwatch,
+    onRead: (uuid) => {
+      const id = unread.get(uuid)
+      if (id !== undefined && unread.delete(uuid)) host.read(id)
+    },
     ...(group && { onChat: group.chatStarted }),
   })
 
@@ -349,7 +364,18 @@ export async function runClaudeWith(
     compactWindow,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done,
-    send,
+    send: (text) => send(text),
+    steer: async (text, id) => {
+      if (!reportsRead) return false
+      const uuid = randomUUID()
+      unread.set(uuid, id)
+      send(text, { uuid, priority: "next" })
+      return true
+    },
+    unsteer: async (id) => {
+      const uuid = [...unread].find(([, one]) => one === id)?.[0]
+      return uuid !== undefined && (await withdraw(uuid))
+    },
     ready: () => {
       if (group)
         unwatch = group.ready({
@@ -377,6 +403,7 @@ export async function runClaudeWith(
     },
     close: () => {
       unwatch()
+      for (const uuid of unread.keys()) void withdraw(uuid)
       closed = true
       watcher.unwatch()
       wake?.()

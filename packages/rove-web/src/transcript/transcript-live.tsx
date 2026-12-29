@@ -137,13 +137,7 @@ function buildHeadlessResult(o: {
             show={NOTE_SHOW}
           />
         )}
-        <SentFollowUps
-          model={model}
-          taskId={task.id}
-          tabId={engineTab}
-          sent={headless.followUpsSent}
-          entries={entries}
-        />
+        <SentFollowUps model={model} taskId={task.id} tabId={engineTab} live={headless} entries={entries} />
         {headless.error && !headless.working && !headless.ask && (
           <FailedTurn
             model={model}

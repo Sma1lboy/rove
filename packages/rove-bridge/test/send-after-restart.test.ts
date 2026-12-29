@@ -160,7 +160,7 @@ test("a follow-up its stopped bot still holds is sent once when the page sends i
   const again = await bridge()
   expect(await again.send(FOLLOW_UP)).toEqual({ delivered: true })
   expect(again.verbs).toHaveLength(1)
-  expect(readFileSync(followUpsPath(TASK, "tab-1"), "utf8")).toBe(JSON.stringify([{ id: "k2", text: "green" }]))
+  expect(JSON.parse(readFileSync(followUpsPath(TASK, "tab-1"), "utf8"))).toMatchObject([{ id: "k2", text: "green" }])
 })
 
 test("a follow-up its stopped bot had already started on is reported as unknown, not as delivered", async () => {
