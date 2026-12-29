@@ -30,6 +30,56 @@ export async function marksIn(page: Page, png: Buffer, color: string): Promise<S
   )
 }
 
+export async function seamOf(page: Page, above: Buffer, below: Buffer) {
+  return page.evaluate(
+    async (pngs) => {
+      const [a, b] = await Promise.all(
+        pngs.map(async (data) => {
+          const img = new Image()
+          img.src = `data:image/png;base64,${data}`
+          await img.decode()
+          const canvas = document.createElement("canvas")
+          canvas.width = img.naturalWidth
+          canvas.height = img.naturalHeight
+          const ctx = canvas.getContext("2d") as CanvasRenderingContext2D
+          ctx.drawImage(img, 0, 0)
+          return { canvas, ctx, px: ctx.getImageData(0, 0, canvas.width, canvas.height).data }
+        }),
+      )
+      if (!a || !b || a.canvas.width !== b.canvas.width) return { widths: [a?.canvas.width, b?.canvas.width] }
+      const [wide, most] = [a.canvas.width, Math.min(a.canvas.height, b.canvas.height)]
+      let best = { lap: 0, off: Number.POSITIVE_INFINITY, box: [0, 0, 0, 0] }
+      for (let lap = Math.min(100, most); lap <= most; lap++) {
+        const box = [wide, lap, 0, 0]
+        let off = 0
+        for (let y = 0; y < lap && off < best.off; y++)
+          for (let x = 0; x < wide; x++) {
+            const [i, j] = [((a.canvas.height - lap + y) * wide + x) * 4, (y * wide + x) * 4]
+            const d = Math.abs(a.px[i]! - b.px[j]!) + Math.abs(a.px[i + 1]! - b.px[j + 1]!) + Math.abs(a.px[i + 2]! - b.px[j + 2]!)
+            if (d <= 24) continue
+            off++
+            box[0] = Math.min(box[0]!, x)
+            box[1] = Math.min(box[1]!, y)
+            box[2] = Math.max(box[2]!, x)
+            box[3] = Math.max(box[3]!, y)
+          }
+        if (off < best.off) best = { lap, off, box }
+      }
+      const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = best.box
+      const [w, h] = [Math.min(wide, x1 - x0 + 17), Math.min(96, y1 - y0 + 17)]
+      const crop = document.createElement("canvas")
+      crop.width = w
+      crop.height = h * 2 + 4
+      const ctx = crop.getContext("2d") as CanvasRenderingContext2D
+      const [sx, sy] = [Math.max(0, x0 - 8), Math.max(0, y0 - 8)]
+      ctx.drawImage(a.canvas, sx, a.canvas.height - best.lap + sy, w, h, 0, 0, w, h)
+      ctx.drawImage(b.canvas, sx, sy, w, h, 0, h + 4, w, h)
+      return { ...best, heights: [a.canvas.height, b.canvas.height], crop: crop.toDataURL("image/png") }
+    },
+    [above.toString("base64"), below.toString("base64")],
+  )
+}
+
 export async function drawnCapture(page: Page): Promise<void> {
   await page.exposeFunction("__roveWindow", async () => (await page.screenshot()).toString("base64"))
   await page.addInitScript((lag) => {
