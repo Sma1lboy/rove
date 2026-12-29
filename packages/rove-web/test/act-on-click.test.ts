@@ -4,9 +4,10 @@ import { join } from "node:path"
 import ts from "typescript"
 import { EDITED_OPS } from "../src/lib/optimistic.ts"
 
-// ponytail: a path tsc cannot follow, so the bridge's whole server stays out of rove-web's type program
-const bridgeOps = join(import.meta.dir, "../../rove-bridge/src/ops/index.ts")
-const { AREA_OPS } = (await import(bridgeOps)) as { AREA_OPS: Record<string, { kind: "read" | "write" }> }
+const bridgeOpsOutsideTypecheck = join(import.meta.dir, "../../rove-bridge/src/ops/index.ts")
+const { AREA_OPS } = (await import(bridgeOpsOutsideTypecheck)) as {
+  AREA_OPS: Record<string, { kind: "read" | "write" }>
+}
 
 const HANDLE_WRITES = [
   "term.paste",
