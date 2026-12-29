@@ -68,6 +68,18 @@ describe("a bot's [react] line becomes an emoji on the owner's message", () => {
     expect(shown.join("\n")).not.toContain("[react")
   })
 
+  it("a check-in that reacts and then goes quiet still leaves nothing, its tool rows included", () => {
+    const { shown } = chat([
+      said("user", "good morning"),
+      said("assistant", "morning"),
+      said("user", "[check-in] Nobody wrote this."),
+      { role: "assistant", blocks: [{ type: "tool_call", callId: "a", name: "exec", input: "ls" }] } as RawMessage,
+      { role: "user", blocks: [{ type: "tool_result", callId: "a", output: "ok" }] } as RawMessage,
+      said("assistant", "[react 👀]\n[quiet]"),
+    ])
+    expect(shown).toEqual(["good morning", "morning"])
+  })
+
   it("only a line at the very start counts", () => {
     const { shown, on } = chat([said("user", "how do I react?"), said("assistant", "Write `[react 👌]` first.")])
     expect(on("how do I react?")).toBeUndefined()

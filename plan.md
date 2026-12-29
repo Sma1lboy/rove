@@ -4,8 +4,9 @@ A bot puts one emoji on one of the owner's messages when a person would. The mod
 message and which emoji. Rove marks nothing by itself: no "read", no "on it" that turns into "done".
 
 Review page (round 1): https://personal.sma1lboy.me/s/rove-bot-reactions
-Prototype: `demo.html?bots&react` on branch `proto/bot-reactions`. Open Yuzu, press the four buttons at the top or
-type a message. The group is **Release planning**.
+Prototype: `demo.html?bots&react` on branch `proto/bot-reactions`. Open Yuzu, press the five buttons at the top or
+type a message. The group is **Release planning**. In the demo the lone 👌 and the emoji arriving 0.9 s before the
+words are the goal, not what a real bot did in the test below.
 
 ## Decisions
 
@@ -77,12 +78,17 @@ Gemini Hydrogen low and Claude Sonnet 5.5 low (both through Antigravity) reacted
 fitting emoji and never to the question, the task, the check-in or the peer message. Codex `gpt-5.6-luna` low never
 wrote the line in 20 turns and put the emoji inside its sentence instead; it could quote the rule when asked.
 Claude Code itself was not tested: `claude` is logged out on that machine. No model made the line its whole reply.
-The first wording had no "which emoji for what" examples and did worse (no 👌 at all); keep the examples.
+The first wording had no "which emoji for what" examples and did worse (no 👌 at all); keep the examples. A third
+wording that added "An emoji inside your sentence is not a reaction: use the line." changed nothing for Codex and
+is not kept. Five of the ten test messages were chosen to carry feeling, so the test does not show how rare
+reactions are in everyday use.
 
 ### 2. Everywhere `[quiet]` is cleaned, clean the line too
 
 A reaction line must never be shown, searched, summarised or sent on. Use `withoutReactions` / `readReactions`
-from `react.ts`; do not write a second regex.
+from `react.ts`; do not write a second regex. Read the reaction lines first and strip `[quiet]` after: the other
+order turns `[react 👀]` + `[quiet]` into an empty reply, and a quiet check-in then shows its tool rows
+(`parsePage` and its test already do it this way).
 
 | File | Function | Change |
 | --- | --- | --- |
@@ -119,7 +125,8 @@ The prototype reads the line only in the web (`turnMessages`). Move it to the co
 - `group-run.ts`: when a reply's text is stored, keep the line (the web needs it), but compute `BotGroup.last` /
   `lastBy` from `withoutReactions(text)`; a reply that was only the line does not become `last`.
 - `group-public.ts` (`PublicMessage`), `group-search.ts`, `group-offer.ts`: use the stripped text.
-- A group reaction lands on the owner's post of that turn. Quotes are ignored in a group.
+- A group reaction lands on the owner's post of that turn. A reaction with a quote is dropped in a group (the
+  prototype does this); reaching an earlier post there is not built.
 - Group rules text (the string behind `groupRules`): add one sentence, "The Reactions section of your `AGENTS.md`
   applies here too: react to the owner's message, never to another bot's."
 - `bot-group-turn.tsx`: a joined row (no name line) fades its chips while the hover tools show. Better placement
@@ -138,7 +145,9 @@ The prototype reads the line only in the web (`turnMessages`). Move it to the co
   the line is neither found nor handed over.
 - `packages/rove-web/test/` group messages: two bots, one only-the-line reply → one row, two chips.
 - `packages/rove/test/state/bots-store.test.ts`: `agentsMd` contains every `BOT_REACTIONS` entry.
-- `bun run --filter rove-harness e2e:chat-open` and `bun run web:align` must stay green.
+- `bun run --filter rove-harness e2e:chat-open` and `bun run web:align` must stay green. On 2026-12-29
+  `web:align` failed on this branch in two views that this work does not touch (`group-sort` and `retry-edited`,
+  the engine buttons of the new-session bar, 2px); compare with `main` before fixing anything here.
 
 ### 7. Docs and changeset
 

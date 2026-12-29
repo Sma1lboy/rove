@@ -366,8 +366,8 @@ function parsePage(
       return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const reacted = role === "assistant" ? readReactions(withoutQuietLine(texts.join("\n\n"))) : null
-    const raw = reacted ? reacted.text : texts.join("\n\n")
+    const reacted = role === "assistant" ? readReactions(texts.join("\n\n")) : null
+    const raw = reacted ? withoutQuietLine(reacted.text) : texts.join("\n\n")
     const reacts = reacted?.reacts.length ? { reacts: reacted.reacts } : {}
     const own = role === "user" ? withoutSkipNotes(raw) || raw : raw
     const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : own

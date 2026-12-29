@@ -7,6 +7,7 @@ import { REACT_CASES, reactChatPlay } from "./react-chat.ts"
 const COPY = {
   en: {
     label: "What you send Yuzu",
+    ok: "An instruction",
     joke: "A joke",
     news: "Good news",
     ask: "A question",
@@ -14,6 +15,7 @@ const COPY = {
   },
   zh: {
     label: "给 Yuzu 发什么",
+    ok: "一句吩咐",
     joke: "一个玩笑",
     news: "好消息",
     ask: "一个问题",

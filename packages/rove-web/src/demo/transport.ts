@@ -1,6 +1,5 @@
 import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
-import { locale } from "../i18n/index.ts"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import { demoNoBoard, demoNoWorkspace } from "./bare.ts"
@@ -488,8 +487,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "bots.chatNew") return demoNewChat(ops, args) as Json
   if (longDemo && op === "output.read" && args.taskId === LONG_CHAT.taskId)
     return longChatRead(args.cursor) as unknown as Json
-  if (reactDemo && op === "output.read" && args.taskId === REACT_CHAT)
-    return reactChatRead(locale.get()) as unknown as Json
+  if (reactDemo && op === "output.read" && args.taskId === REACT_CHAT) return reactChatRead() as unknown as Json
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
   if (op === "output.read" && args.taskId === "B-ALFRED" && args.tab === "tab-2" && ops["bots.routines"])

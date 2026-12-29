@@ -9,7 +9,7 @@ import {
   groupBusy,
   groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { type BotReaction, readReactions } from "@sma1lboy/rove-core/bots/react.ts"
+import { type BotReaction, reactionComing, readReactions } from "@sma1lboy/rove-core/bots/react.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { requestRemembered } from "../lib/remembered.ts"
 import { currentComputer } from "../machines/computers.ts"
@@ -112,9 +112,11 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
   const reacted = new Map<BotReaction, GroupMember[]>()
   const said = turn.replies.map((row) => {
     const read = readReactions(row.text ?? row.partial ?? "")
-    const emoji = read.reacts.at(-1)?.emoji
+    const emoji = read.reacts.filter((react) => !react.quote).at(-1)?.emoji
     if (emoji) reacted.set(emoji, [...(reacted.get(emoji) ?? []), row.member])
-    return { text: read.text, only: !!emoji && read.text.trim() === "" && !row.offer && !row.ask && !row.board }
+    const text = row.text === undefined && reactionComing(read.text) ? "" : read.text
+    const only = read.reacts.length > 0 && text.trim() === "" && !row.offer && !row.ask && !row.board
+    return { text, only: only && row.state === "done" }
   })
   const owner: GroupMsg = {
     ref: `${turn.seq}`,

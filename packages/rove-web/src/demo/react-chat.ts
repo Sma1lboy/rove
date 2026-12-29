@@ -2,7 +2,7 @@ import type { Locale } from "../i18n/index.ts"
 import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript/transcript-data.ts"
 
 export const REACT_CHAT = "B-MOMO"
-export const REACT_CASES = ["joke", "news", "ask", "pair"] as const
+export const REACT_CASES = ["ok", "joke", "news", "ask", "pair"] as const
 export type ReactCase = (typeof REACT_CASES)[number]
 
 type Step = readonly [afterMs: number, role: "user" | "assistant", text: string]
@@ -11,11 +11,11 @@ type Push = (data: TranscriptUpdateEvent) => void
 const READS = 1100
 const WRITES = 900
 
-const SCRIPT: Record<Locale, { past: readonly Step[] } & Record<ReactCase, readonly Step[]>> = {
+const SCRIPT: Record<Locale, Record<ReactCase, readonly Step[]>> = {
   zh: {
-    past: [
+    ok: [
       [0, "user", "以后回我都先说结论,别铺垫。"],
-      [0, "assistant", "[react 👌]"],
+      [READS, "assistant", "[react 👌]"],
     ],
     joke: [
       [0, "user", "哈哈哈我刚发现我们有个测试叫 test_final_final_v2_really"],
@@ -38,9 +38,9 @@ const SCRIPT: Record<Locale, { past: readonly Step[] } & Record<ReactCase, reado
     ],
   },
   en: {
-    past: [
+    ok: [
       [0, "user", "From now on, lead with the conclusion."],
-      [0, "assistant", "[react 👌]"],
+      [READS, "assistant", "[react 👌]"],
     ],
     joke: [
       [0, "user", "Ha, I just found a test called test_final_final_v2_really"],
@@ -68,38 +68,32 @@ const SCRIPT: Record<Locale, { past: readonly Step[] } & Record<ReactCase, reado
   },
 }
 
-const messages: RawMessage[] = []
-let seeded: Locale | null = null
+const played: RawMessage[] = []
 let push: Push = () => {}
 
 export function reactChatWire(to: Push): void {
   push = to
 }
 
-function add(role: string, text: string, at = Date.now()): TranscriptUpdateEvent {
-  const firstIndex = messages.length
-  messages.push({ role, blocks: [{ type: "text", text }], index: firstIndex, timestamp: new Date(at).toISOString() })
+function add(role: string, text: string): TranscriptUpdateEvent {
+  const firstIndex = played.length
+  const said = { role, blocks: [{ type: "text", text }], index: firstIndex, timestamp: new Date().toISOString() }
+  played.push(said)
   return {
     taskId: REACT_CHAT,
     tab: "tab-1",
     source: "history",
-    history: { messages: messages.slice(firstIndex), firstIndex },
-    cursor: `new:${messages.length}`,
+    history: { messages: [said], firstIndex },
+    cursor: `new:${played.length}`,
   }
 }
 
-export function reactChatRead(lang: Locale): ReadReply {
-  if (seeded === null) {
-    seeded = lang
-    for (const [, role, text] of SCRIPT[lang].past) add(role, text, Date.now() - 26 * 3_600_000)
-  }
-  return {
-    source: "history",
-    history: { messages: [...messages], firstIndex: 0 },
-    cursor: `new:${messages.length}`,
-    olderCursor: null,
-  }
-}
+export const reactChatRead = (): ReadReply => ({
+  source: "history",
+  history: { messages: [...played], firstIndex: 0 },
+  cursor: `new:${played.length}`,
+  olderCursor: null,
+})
 
 function run(steps: readonly Step[]): void {
   let wait = 0
