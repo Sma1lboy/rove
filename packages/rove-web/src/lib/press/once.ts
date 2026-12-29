@@ -1,4 +1,4 @@
-import { dismissToastsAbout, toast } from "../ui.ts"
+import { dismissToastsAbout, toast } from "../../ui.ts"
 
 const running = new Set<string>()
 

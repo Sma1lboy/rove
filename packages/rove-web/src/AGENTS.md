@@ -99,7 +99,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 ## A click shows before the server answers
 
-A write that changes the task list or tabs goes through `model.act` (add its edit to `lib/optimistic.ts`), and a switch takes `onFlip`, which holds where it was pressed. A write with nothing to draw ahead (sync, a check, a prompt to an agent) goes through `once(key, label, run)` (`lib/once.ts`): it says what it is doing and drops a second press; a dialog's form already gets this from `useSubmit`. `test/act-on-click.test.ts` refuses a new write that does none of these; `// act-ok: <reason>` is for one that needs none.
+A write that changes the task list or tabs goes through `model.act` (add its edit to `lib/optimistic.ts`), and a switch takes `onFlip`, which holds where it was pressed. A write with nothing to draw ahead (sync, a check, a prompt to an agent) goes through `once(key, label, run)` (`lib/press/once.ts`): it says what it is doing and drops a second press; a dialog's form already gets this from `useSubmit`. `test/act-on-click.test.ts` refuses a new write that does none of these; `// act-ok: <reason>` is for one that needs none.
 
 ## Loading: one look for every region that shows bridge data
 

@@ -11,6 +11,7 @@
     "./cli-args": "./src/cli-args.ts",
     "./direct-lines": "./src/transport/direct/lines.ts",
     "./protocol": "./src/transport/protocol.ts",
+    "./ops": "./src/ops/index.ts",
     "./pack-rows": "./src/feeds/packed/pack.ts",
     "./packed-rows": "./src/feeds/packed/rows.ts",
     "./tasks-patch": "./src/feeds/tasks-patch.ts",

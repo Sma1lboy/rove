@@ -4,10 +4,8 @@ import { join } from "node:path"
 import ts from "typescript"
 import { EDITED_OPS } from "../src/lib/optimistic.ts"
 
-const bridgeOpsOutsideTypecheck = join(import.meta.dir, "../../rove-bridge/src/ops/index.ts")
-const { AREA_OPS } = (await import(bridgeOpsOutsideTypecheck)) as {
-  AREA_OPS: Record<string, { kind: "read" | "write" }>
-}
+const opsOutsideTypecheck = ["rove-bridge", "ops"].join("/")
+const { AREA_OPS } = (await import(opsOutsideTypecheck)) as { AREA_OPS: Record<string, { kind: "read" | "write" }> }
 
 const HANDLE_WRITES = [
   "term.paste",
