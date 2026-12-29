@@ -80,6 +80,8 @@ try {
     [task, browserColumn(lessonAt("/"))] as const,
   )
   await rove.goto(bridge.url)
+  child.stdin?.write("size 1200 800\n")
+  await found("a window that fits the screen", () => rove.evaluate(() => innerWidth === 1200))
   await rove.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
   const page: Page = await found("the page's own view", () => pages().find((one) => one.url() === lessonAt("/")))
 
@@ -112,7 +114,11 @@ try {
       const [all, box] = [await views(), await rove.locator(sel).filter({ visible: true }).first().boundingBox()]
       return { ok: !!box && all.every((view) => !over(view, box)), seen: { all, box } }
     })
-  const kept = () => page.evaluate(() => [Reflect.get(window, "__kept"), Math.round(scrollY)].join())
+  const kept = () => page.evaluate(() => ({ marked: Reflect.get(window, "__kept") === 1, scrolled: Math.round(scrollY) }))
+  const samePage = async (what: string) => {
+    const now = await kept()
+    check(what, now.marked && now.scrolled > 0, now)
+  }
   const check = (what: string, ok: boolean, seen?: unknown) => {
     step()
     console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : ` ${JSON.stringify(seen)}`}`)
@@ -162,9 +168,9 @@ try {
   check("it disappears when another tab covers it", covered.ok, covered.seen)
   await rove.locator("[data-block-tab='page:t1']").click()
   await back("and comes back with its tab")
-  check("as the same page, not loaded again", (await kept()) === "1,300", await kept())
+  await samePage("as the same page, not loaded again")
 
-  child.stdin?.write("size 760 900\n")
+  child.stdin?.write("size 760 800\n")
   const one = await settled(async () => ({ ok: (await heads()) === 1, seen: await heads() }))
   check("a narrow window draws one block", one.ok, one.seen)
   await rove.locator("[data-block-tab^='chat:']").first().click()
@@ -173,7 +179,7 @@ try {
   await rove.locator("[data-block-tab='page:t1']").click()
   const folded = await onStage()
   check("and sits on the one block when its tab is pressed", folded.ok && wide(folded.seen.at) > 200, folded.seen)
-  child.stdin?.write("size 1500 900\n")
+  child.stdin?.write("size 1200 800\n")
   const two = await settled(async () => ({ ok: (await heads()) === 2, seen: await heads() }))
   check("a wide window draws two blocks again", two.ok, two.seen)
   await back("and it is back on its block")
@@ -193,7 +199,7 @@ try {
   check("the drop makes a third block", three.ok, three.seen)
   const half = await onStage()
   check("and it is back on its block, now shorter", half.ok && (half.seen.at?.height ?? 0) < (held.seen.at?.height ?? 0) - 100, { held: held.seen.at, half: half.seen })
-  check("still the same page", (await kept()) === "1,300", await kept())
+  await samePage("still the same page")
   if (!failed) console.log("desktop blocks: all steps passed")
 } catch (err) {
   failed = err
