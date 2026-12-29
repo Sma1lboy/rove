@@ -1,24 +1,11 @@
-import type { Page } from "@playwright/test"
 import { engine, flick } from "./browser.ts"
 import { step } from "./steps.ts"
+import { type Sent, engines, spyOps } from "./web-engine-drag.ts"
 import { checkRowDraws, countRowDraws } from "./web-row-draws.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_RAIL_DRAG_URL)
 const origin = site.origin
-
-type Sent = { op: string; args: Record<string, unknown> }
-function spyOps(): void {
-  const parse = JSON.parse
-  const sent: Sent[] = []
-  Reflect.set(window, "__sent", sent)
-  JSON.parse = function (this: unknown, text: string, reviver?: Parameters<typeof parse>[1]) {
-    const value = parse.call(this, text, reviver)
-    if (value && typeof value === "object" && typeof value.op === "string" && "id" in value)
-      sent.push({ op: value.op, args: value.args ?? {} })
-    return value
-  } as typeof JSON.parse
-}
 
 const browser = await engine.launch()
 const failures: string[] = []
@@ -88,9 +75,15 @@ try {
   await over("B-ALFRED")
   await page.mouse.up()
   await page.waitForTimeout(3600)
-  await check("save never answers", { order: home })
+  await check("save never answers", { order: moved })
   await demo(`__roveDemo.load.set("live")`)
-  await page.waitForTimeout(3500)
+  await page.waitForTimeout(600)
+  await check("save answers late", { order: moved })
+  await lift("B-MOMO")
+  await over("B-ALFRED", "bottom")
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  await check("dragged back after a late answer", { order: home })
 
   await demo(`__roveDemo.load.set("hold")`)
   await lift("B-MOMO")
@@ -222,6 +215,20 @@ try {
   await page.keyboard.press("Escape")
   await row("T-WAIT").click()
 
+  const below = (order: (string | null)[]) => order.indexOf("T-WAIT") === order.indexOf("T-REV") + 1
+  await page.locator("[data-sonner-toast]").first().waitFor({ state: "hidden" })
+  await demo(`__roveDemo.load.set("hold")`)
+  await lift("T-WAIT")
+  await over("T-REV", "bottom", "T-")
+  await page.mouse.up()
+  await page.waitForTimeout(3600)
+  expect("a session stays where it was let go while the save waits", below((await state("T-")).order), await state("T-"))
+  await demo(`__roveDemo.load.set("fail")`)
+  await page.waitForTimeout(400)
+  await check("a session goes back when the save fails", { order: tasks.order }, "T-")
+  expect("a session save that fails says so", (await page.locator("[data-sonner-toast]").count()) > 0, "no toast")
+  await demo(`__roveDemo.load.set("live")`)
+
   from = await mark()
   await lift("T-WAIT")
   await over("T-REV", "bottom", "T-")
@@ -230,7 +237,6 @@ try {
   await page.waitForTimeout(600)
   const landed = (await state("T-")).order
   const steps = (await writes(from)).filter((s) => s.op === "task.move")
-  const below = (order: (string | null)[]) => order.indexOf("T-WAIT") === order.indexOf("T-REV") + 1
   let late = 600
   if (!below(landed)) while (late < 4_000 && !below((await state("T-")).order)) await page.waitForTimeout(100).then(() => (late += 100))
   expect("a session lands below the row let go on", below(landed), { landed, late, steps })
@@ -249,7 +255,7 @@ try {
   await page.mouse.move(idle.x + 60, idle.y + 10, { steps: 8 })
   await page.mouse.up()
   await page.waitForTimeout(300)
-  await check("across workspaces", { order: tasks.order }, "T-")
+  await check("across workspaces", { order: landed }, "T-")
   expect("across workspaces writes nothing", (await writes(from)).length === 0, await writes(from))
   from = await mark()
   await lift("T-WAIT")
@@ -257,17 +263,17 @@ try {
   await flick(page, idle.x + 60, idle.y + 10)
   await page.mouse.up()
   await page.waitForTimeout(300)
-  await check("let go in another workspace before the last move is drawn", { order: tasks.order }, "T-")
+  await check("let go in another workspace before the last move is drawn", { order: landed }, "T-")
   expect("a quick let go in another workspace writes nothing", (await writes(from)).length === 0, await writes(from))
   await page.waitForTimeout(3500)
 
   await lift("T-WAIT")
-  const rev = await row("T-REV").boundingBox()
-  if (!rev) throw new Error("no T-REV")
-  await flick(page, rev.x + rev.width / 2, rev.y + rev.height - 4)
+  const land = await row("T-LAND").boundingBox()
+  if (!land) throw new Error("no T-LAND")
+  await flick(page, land.x + land.width / 2, land.y + 4)
   await page.mouse.up()
   await page.waitForTimeout(600)
-  expect("a quick let go in its own workspace lands where it was let go", below((await state("T-")).order), await state("T-"))
+  await check("a quick let go in its own workspace lands where it was let go", { order: tasks.order }, "T-")
   await page.waitForTimeout(3500)
 
   from = await mark()
@@ -279,6 +285,7 @@ try {
   expect("bot onto a session writes nothing", (await writes(from)).length === 0, await writes(from))
 
   from = await mark()
+  const workspaces = (await state("project:")).order
   await row("project:/work/marketing-site").scrollIntoViewIfNeeded()
   await lift("project:/work/marketing-site")
   await over("project:/work/payments-api", "top", "project:")
@@ -292,7 +299,15 @@ try {
       projects[0]?.args.side === "before",
     projects,
   )
-  await page.waitForTimeout(3500)
+  await page.waitForTimeout(600)
+  const above = (order: (string | null)[]) =>
+    order.indexOf("project:/work/marketing-site") === order.indexOf("project:/work/payments-api") - 1
+  expect("a workspace is drawn where it was let go", above((await state("project:")).order), await state("project:"))
+  await lift("project:/work/marketing-site")
+  await over("project:/work/payments-api", "bottom", "project:")
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  await check("a workspace dragged back", { order: workspaces }, "project:")
 
   const pins = new Set(["T-LAND", "T-REV"])
   await refresh({ ...sub, tasks: sub.tasks.map((t) => (pins.has(t.id) ? { ...t, pinned: true } : t)) })
@@ -419,118 +434,11 @@ try {
   )
   await page.setViewportSize({ width: 1440, height: 1300 })
 
-  await engines(failures)
+  await engines(browser, origin, failures)
   step()
   if (failures.length > 0) throw new Error(`rail drag:\n${failures.join("\n")}`)
   console.log("rail drag ok")
 } finally {
   await browser.close()
   site.close()
-}
-
-async function engines(failures: string[]): Promise<void> {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  const page: Page = await context.newPage()
-  page.setDefaultTimeout(10_000)
-  await page.addInitScript(spyOps)
-  await page.addInitScript(() => sessionStorage.setItem("rove.web.settings", JSON.stringify({ section: "engines" })))
-  await page.goto(`${origin}/demo.html`)
-  const list = page.locator("[data-engine-list] [data-engine]")
-  await list.nth(1).waitFor()
-  await page.waitForTimeout(800)
-  const order = () => page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")]
-      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-      .map((e) => e.dataset.engine))
-  const before = await order()
-  const drag = async (escape = false) => {
-    const a = await list.nth(0).boundingBox()
-    const b = await list.nth(1).boundingBox()
-    if (!a || !b) throw new Error("no engine rows")
-    await page.mouse.move(b.x + 200, b.y + 20)
-    await page.mouse.down()
-    await page.mouse.move(a.x + 200, a.y + 10, { steps: 8 })
-    if (escape) await page.keyboard.press("Escape")
-    await page.mouse.up()
-  }
-  await drag(true)
-  await page.waitForTimeout(300)
-  if ((await order()).join() !== before.join()) failures.push(`engines escape: ${(await order()).join()}`)
-  await page.evaluate(`__roveDemo.load.set("hold")`)
-  await drag()
-  const swapped = [before[1], before[0], ...before.slice(2)].join()
-  for (let i = 0; i < 5; i++) {
-    await page.waitForTimeout(100)
-    const now = (await order()).join()
-    if (now !== swapped) failures.push(`engines held drop at ${i * 100}ms: ${now} (want ${swapped})`)
-  }
-  const saves = await page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).filter((s) => s.op === "engine.setOrder"))
-  if (saves.length !== 1 || (saves[0]?.args.ids as string[]).slice(0, 2).join() !== swapped.split(",").slice(0, 2).join())
-    failures.push(`engines save: ${JSON.stringify(saves)}`)
-  await page.evaluate(`__roveDemo.load.set("live")`)
-  await context.close()
-  await engineEdge(failures)
-}
-
-async function engineEdge(failures: string[]): Promise<void> {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 240 } })
-  const page: Page = await context.newPage()
-  page.setDefaultTimeout(10_000)
-  await page.addInitScript(spyOps)
-  await page.addInitScript(() => sessionStorage.setItem("rove.web.settings", JSON.stringify({ section: "engines" })))
-  const list = page.locator("[data-engine-list] [data-engine]")
-  const load = async () => {
-    await page.goto(`${origin}/demo.html`)
-    await list.nth(2).waitFor({ state: "attached" })
-    await page.waitForTimeout(800)
-  }
-  await load()
-  const ids = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")].map((e) => e.dataset.engine as string),
-  )
-  const box = async (i: number) => {
-    const b = await list.nth(i).boundingBox()
-    if (!b) throw new Error(`no engine ${i}`)
-    return b
-  }
-  const last = ids.length - 1
-  const view = page.viewportSize()?.height ?? 240
-  const order = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")]
-        .sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top)
-        .map((e) => e.dataset.engine)
-        .join(),
-    )
-  const saved = () => page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).filter((s) => s.op === "engine.setOrder"))
-  const listEnd = () => page.locator("[data-engine-list]").evaluate((el) => el.getBoundingClientRect().bottom)
-  const dragPastTheEnd = async () => {
-    if ((await box(last)).y + 30 < view) failures.push("engines edge: the last engine starts in view")
-    const a = await box(0)
-    await page.mouse.move(a.x + 200, a.y + 20)
-    await page.mouse.down()
-    for (let i = 1; i <= 5; i++) await page.mouse.move(a.x + 200, a.y + 20 + i * 2)
-    await page.mouse.move(a.x + 200, view - 6, { steps: 8 })
-    for (let i = 0; i < 200 && (await listEnd()) > view - 6; i++) await page.waitForTimeout(25)
-    await page.waitForTimeout(300)
-    if ((await listEnd()) > view - 6) failures.push("engines edge: the page never scrolled past the list")
-  }
-  const want = [...ids.slice(1), ids[0]].join()
-  await dragPastTheEnd()
-  await page.keyboard.press("Escape")
-  await page.mouse.up()
-  await page.waitForTimeout(300)
-  const cancelled = await saved()
-  if (cancelled.length !== 0) failures.push(`engines Escape saved: ${JSON.stringify(cancelled)}`)
-  if ((await order()) !== ids.join()) failures.push(`engines Escape order: ${await order()}`)
-  await load()
-  await dragPastTheEnd()
-  const now = await order()
-  await page.mouse.up()
-  await page.waitForTimeout(300)
-  if (now !== want) failures.push(`engines edge preview before letting go: ${now} (want ${want})`)
-  const saves = await saved()
-  if (saves.length !== 1 || (saves[0]?.args.ids as string[]).join() !== want)
-    failures.push(`engines edge save: ${JSON.stringify(saves)}`)
-  await context.close()
 }

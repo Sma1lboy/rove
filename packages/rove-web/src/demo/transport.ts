@@ -15,6 +15,7 @@ import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
 import { moreSessions } from "./more-sessions.ts"
+import { demoMove } from "./moves.ts"
 import { demoNewChat, demoUpdating } from "./new-chat.ts"
 import { createDemoPose } from "./poses.ts"
 import { demoRoutinePreview, demoRoutineWrite } from "./routines.ts"
@@ -274,16 +275,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     if (isObj(row)) Reflect.deleteProperty(row, "startsAt")
     return {}
   }
-  if (op === "task.move" && isObj(subscribed) && Array.isArray(subscribed.tasks)) {
-    const rows = subscribed.tasks.filter(isObj)
-    const at = rows.findIndex((row) => row.id === args.taskId)
-    const other = rows[at + (args.direction === "up" ? -1 : 1)]
-    const row = rows[at]
-    if (row && other && row.repo === other.repo) [row.order, other.order] = [other.order ?? 0, row.order ?? 0]
-    rows.sort((x, y) => Number(x.order) - Number(y.order))
-    subscribed.tasks = rows
-    return {}
-  }
+  if (isObj(subscribed) && demoMove(op, args, subscribed)) return {}
   if (op === "task.syncBase") return { baseRef: "main", alreadyCurrent: false }
   if (op === "mcp.configure" && isObj(ops["mcp.status"])) {
     const mcp: Obj = { ...ops["mcp.status"], ...args }
@@ -645,7 +637,7 @@ class DemoSocket {
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
-        const moved = op === "task.move"
+        const moved = op === "task.move" || op === "project.move"
         if (
           moved ||
           op === "bots.chatNew" ||
