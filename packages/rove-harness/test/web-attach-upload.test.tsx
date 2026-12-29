@@ -3,12 +3,14 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
+import { deliverToSession } from "rove-web/src/browser/browser-deliver.ts"
 import { IssueDrawer } from "rove-web/src/kanban/kanban-drawer.tsx"
 import { AppModel } from "rove-web/src/model.ts"
 import { useStore } from "rove-web/src/store.ts"
 import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, restoreDrafts, setDraft } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { useAttachments } from "rove-web/src/transcript/attachments.tsx"
+import { setChatMode } from "rove-web/src/transcript/chat-mode.ts"
 import { PART_BYTES } from "rove-web/src/transcript/uploads/engine.ts"
 import { dialog, toasts } from "rove-web/src/ui.ts"
 
@@ -443,3 +445,35 @@ test("a pending file whose bytes were not kept after reload says it must be pick
   expect(document.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
   expect(document.body.textContent).toContain("shot.png")
 })
+
+for (const mounted of [true, false])
+  test(`a picture added from the Browser is an attachment, not its path, with the message box ${mounted ? "open" : "opened later"}`, async () => {
+    let puts = 0
+    let release = () => {}
+    const sent: string[] = []
+    const model = start((op, args) => {
+      if (op === "tab.send") sent.push(String(args?.prompt))
+      if (op !== "attachment.put") return {}
+      puts++
+      return new Promise((resolve) => {
+        release = () => resolve({ path: "/h/a/page.png", kind: "image" })
+      })
+    })
+    const tab = `tab-browser-${mounted}`
+    setChatMode("T1", true)
+    if (mounted) await mount(model, tab)
+    const files = [new File(["png"], "page.png", { type: "image/png" })]
+    await act(async () => {
+      expect(await deliverToSession(model, "T1", { text: "Picked <h1>", files, tabId: tab })).toBe("sent")
+    })
+    if (!mounted) await mount(model, tab)
+    expect(document.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
+    await vi.waitFor(() => expect(puts).toBe(1))
+    expect(getDraft(draftKey("T1", tab)).trim()).toBe("Picked <h1>")
+    await act(async () => (document.querySelector("form[data-composer]") as HTMLFormElement).requestSubmit())
+    expect(sent).toEqual([])
+    await act(async () => release())
+    await vi.waitFor(() => expect(sent).toEqual(["Picked <h1>\n\nimages[0]: /h/a/page.png"]))
+    expect(puts).toBe(1)
+    setChatMode("T1", false)
+  })

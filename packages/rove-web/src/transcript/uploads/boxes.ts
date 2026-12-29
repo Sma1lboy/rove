@@ -23,6 +23,7 @@ interface Gate {
 }
 
 export interface Box {
+  readonly kept: boolean
   readonly list: Store<readonly Attachment[]>
   readonly files: Map<string, File>
   readonly jobs: Map<string, Job>
@@ -119,6 +120,7 @@ export function openBox(keepKey?: string): Box {
     waits.set(a.id, { promise, resolve })
   }
   return {
+    kept: Boolean(keepKey),
     list,
     files: new Map(),
     jobs: new Map(),

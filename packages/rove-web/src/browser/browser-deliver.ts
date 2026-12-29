@@ -14,6 +14,8 @@ import { termFor } from "../terminal/term-control.ts"
 import { hasParked, liveHandle } from "../terminal/term-pool.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
+import { uploadsInto } from "../transcript/uploads/attach.ts"
+import { ATTACH, boxAt } from "../transcript/uploads/boxes.ts"
 import { PART_BYTES, putAttachment } from "../transcript/uploads/engine.ts"
 import { activeStream, toast } from "../ui.ts"
 import { focusDesktopRenderer } from "./desktop-browser.ts"
@@ -194,10 +196,15 @@ export async function deliverToSession(
     else held.push(text)
   }
   if (payload.text) put(payload.text)
-  for (const file of payload.files ?? []) {
+  const files = payload.files ?? []
+  if (target.kind === "composer") {
+    const box = boxAt(`${ATTACH}${draftKey(taskId, target.tabId)}`)
+    uploadsInto(model.client, box, taskId).attach(files)
+  }
+  for (const file of target.kind === "terminal" ? files : []) {
     if (file.size > PART_BYTES) toast(t("layout.dropUploading", { name: file.name }))
     try {
-      put(`${await putAttachment(model.client, file, taskId)} `)
+      held.push(`${await putAttachment(model.client, file, taskId)} `)
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "error")
     }
