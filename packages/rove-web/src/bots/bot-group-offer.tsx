@@ -1,7 +1,6 @@
 import type { BoardKind, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -62,7 +61,6 @@ export function takeOffer(
     })
 }
 
-const LEAD = { decision: "flag", point: "point-filled", link: "link" } as const
 const KIND = {
   point: "bots.boardPoint",
   todo: "bots.boardTodo",
@@ -99,22 +97,20 @@ export function OfferCard(props: {
       <p className={`m-0 ${HINT}`}>
         {t(offer.full ? "bots.offerFull" : "bots.offerTitle", { name: props.m.who?.name ?? "" })}
       </p>
-      {offer.items.map((item, i) => {
-        const lead = item.kind === "todo" ? null : LEAD[item.kind]
-        return (
-          <CheckRow
-            key={`${item.kind}:${item.text}`}
-            icon={lead && <Icon name={lead} className="text-subtle-foreground" />}
-            name={item.text}
-            subtitle={t(KIND[item.kind])}
-            checked={!off.has(i)}
-            disabled={taking}
-            onToggle={() => {
-              if (!taking) setOff(new Set(off.has(i) ? [...off].filter((n) => n !== i) : [...off, i]))
-            }}
-          />
-        )
-      })}
+      {offer.items.map((item, i) => (
+        <CheckRow
+          key={`${item.kind}:${item.text}`}
+          quiet
+          icon={null}
+          name={item.text}
+          subtitle={t(KIND[item.kind])}
+          checked={!off.has(i)}
+          disabled={taking}
+          onToggle={() => {
+            if (!taking) setOff(new Set(off.has(i) ? [...off].filter((n) => n !== i) : [...off, i]))
+          }}
+        />
+      ))}
       {props.room !== undefined && props.room < picks.length && !(offer.full && !props.room) && (
         <p className={`m-0 ${HINT} text-warning`} data-offer-room={props.room}>
           {t(props.room ? "bots.offerRoom" : "bots.offerNoRoom", { count: props.room })}
