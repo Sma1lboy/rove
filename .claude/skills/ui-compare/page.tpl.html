@@ -77,7 +77,7 @@ function ping(doc,el,note){
 async function fresh(f){
   const loaded=new Promise((r)=>f.addEventListener("load",r,{once:true}))
   f.contentWindow.location.reload();await loaded
-  for(let i=0;i<100&&!f.contentDocument.querySelector("[data-wordmark]");i++)await wait(150)
+  for(let i=0;i<200&&!f.contentDocument.querySelector("[data-wordmark]");i++)await wait(150)
   await wait(700);return f.contentDocument
 }
 const byText=(d,sel,text)=>[...d.querySelectorAll(sel)].find((e)=>e.textContent.includes(text))
