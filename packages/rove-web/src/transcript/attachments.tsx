@@ -14,12 +14,12 @@ import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
 import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { openSlides } from "./transcript-image.tsx"
-import { type Job, boxAt, nextAttachmentId, openBox, restoreInto, thumbOf } from "./uploads/boxes.ts"
-import { storeAttachment } from "./uploads/engine.ts"
-import { UploadCanceled, UploadFailure, canRetryUploadError, uploadErrorReason } from "./uploads/errors.ts"
-import { dropFile, keepFile, takeFile } from "./uploads/file-cache.ts"
+import { uploadsInto } from "./uploads/attach.ts"
+import { boxAt, openBox, restoreInto } from "./uploads/boxes.ts"
+import { UploadFailure } from "./uploads/errors.ts"
+import { takeFile } from "./uploads/file-cache.ts"
 import { isStored } from "./uploads/refs.ts"
-import type { Attachment, Outcome, StoredFile } from "./uploads/types.ts"
+import type { Attachment, StoredFile } from "./uploads/types.ts"
 
 export { type Said, quoteOf, splitRefs, withRefs } from "./uploads/refs.ts"
 export type { Attachment, AttachmentStatus, StoredFile } from "./uploads/types.ts"
@@ -133,91 +133,9 @@ export function AttachPicker(props: {
 export function useAttachments(model: AppModel, keepKey?: string, task?: string) {
   const [own] = useState(() => (keepKey ? boxAt(keepKey) : openBox()))
   const box = keepKey ? boxAt(keepKey) : own
-  const { list, files, jobs, errors, waits, cache, update, save } = box
+  const { list, files, jobs, errors, waits, cache, update } = box
+  const { patch, forgetFile, begin, attach } = uploadsInto(model.client, box, task)
   const attachments = useStore(list)
-
-  const patch = (id: string, change: (a: Attachment) => Attachment): void =>
-    update((now) => now.map((a) => (a.id === id ? change(a) : a)))
-
-  const forgetFile = (id: string): void => {
-    const cached = cache.get(id)
-    cache.delete(id)
-    if (cached) void cached.finally(() => dropFile(id))
-    else void dropFile(id)
-  }
-
-  const begin = (id: string, file: File, resume?: { uploadId?: string; offset?: number }): void => {
-    const controller = new AbortController()
-    let settle: (outcome: Outcome) => void = () => {}
-    const settled = new Promise<Outcome>((resolve) => {
-      settle = resolve
-    })
-    const job: Job = { controller, settled, settle }
-    jobs.set(id, job)
-    errors.delete(id)
-    void (async () => {
-      try {
-        const res = await storeAttachment(model.client, file, task, {
-          signal: controller.signal,
-          ...(resume && (resume.uploadId || resume.offset) ? { resume } : {}),
-          hooks: {
-            onProgress: (done, total) =>
-              patch(id, (a) =>
-                a.path === undefined
-                  ? { ...a, size: total, done, status: a.status === "waiting" ? "waiting" : "uploading" }
-                  : a,
-              ),
-            onWaiting: (waiting) =>
-              patch(id, (a) =>
-                a.path === undefined && a.status !== "failed" ? { ...a, status: waiting ? "waiting" : "uploading" } : a,
-              ),
-            onPart: (uploadId, offset) => {
-              patch(id, (a) => (a.path === undefined ? { ...a, uploadId, offset } : a))
-              save()
-            },
-          },
-        })
-        if (controller.signal.aborted) {
-          settle({ ok: false, removed: true })
-          return
-        }
-        jobs.delete(id)
-        files.delete(id)
-        forgetFile(id)
-        patch(id, (a) => ({
-          ...a,
-          path: res.path,
-          kind: res.kind,
-          status: undefined,
-          done: a.size ?? file.size,
-          error: undefined,
-          canRetry: undefined,
-          uploadId: undefined,
-          offset: undefined,
-        }))
-        settle({ ok: true, ...res })
-      } catch (err) {
-        if (controller.signal.aborted || err instanceof UploadCanceled) {
-          settle({ ok: false, removed: true })
-          return
-        }
-        jobs.delete(id)
-        const reason = uploadErrorReason(err)
-        const failure = new UploadFailure(reason)
-        errors.set(id, failure)
-        const canRetry = canRetryUploadError(err)
-        patch(id, (a) => (a.path === undefined ? { ...a, status: "failed", error: reason, canRetry } : a))
-        settle({ ok: false, error: failure })
-      }
-    })()
-    patch(id, (a) => ({
-      ...a,
-      status: "uploading",
-      done: resume?.offset,
-      error: undefined,
-      canRetry: undefined,
-    }))
-  }
 
   const finished = (id: string): void => {
     const job = jobs.get(id)
@@ -233,7 +151,7 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
   useEffect(() => {
     if (box.resumeStarted) return
     box.resumeStarted = true
-    const pending = list.get().filter((a) => a.path === undefined)
+    const pending = list.get().filter((a) => a.path === undefined && !jobs.has(a.id))
     if (pending.length === 0) return
     for (const rec of pending) {
       void (async () => {
@@ -268,17 +186,6 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
       })()
     }
   }, [])
-
-  const attach = (picked: Iterable<File>): void => {
-    for (const file of picked) {
-      const id = nextAttachmentId()
-      update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type, status: "uploading" }])
-      files.set(id, file)
-      if (keepKey) cache.set(id, keepFile(id, file))
-      void thumbOf(file).then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
-      begin(id, file)
-    }
-  }
 
   const ready = async (): Promise<readonly Attachment[]> => {
     for (;;) {
