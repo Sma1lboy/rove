@@ -18,6 +18,7 @@ import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart
 import { moreSessions } from "./more-sessions.ts"
 import { demoNewChat, demoUpdating } from "./new-chat.ts"
 import { createDemoPose } from "./poses.ts"
+import { REACT_CHAT, reactChatHeard, reactChatRead, reactChatWire } from "./react-chat.ts"
 import { demoRoutinePreview, demoRoutineWrite } from "./routines.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"

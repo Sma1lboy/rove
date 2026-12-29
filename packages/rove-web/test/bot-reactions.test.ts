@@ -1,0 +1,76 @@
+import { describe, expect, it } from "bun:test"
+import { EMPTY, type RawMessage, addPage, ownerReactions, visibleEntries } from "../src/transcript/transcript-data.ts"
+
+const said = (role: string, text: string): RawMessage =>
+  ({ role, timestamp: "2026-12-29T10:00:00Z", blocks: [{ type: "text", text }] }) as RawMessage
+
+function chat(messages: RawMessage[]) {
+  const transcript = addPage(EMPTY, messages, 0)
+  const landed = ownerReactions(transcript)
+  return {
+    shown: visibleEntries(transcript).map((entry) => entry.text),
+    on: (text: string) => landed.get(transcript.entries.find((entry) => entry.text === text)?.index ?? -1),
+  }
+}
+
+describe("a bot's [react] line becomes an emoji on the owner's message", () => {
+  it("lands on the newest message, and a reply that is only the line shows nothing else", () => {
+    const { shown, on } = chat([said("user", "lead with the conclusion"), said("assistant", "[react 👌]")])
+    expect(on("lead with the conclusion")).toBe("👌")
+    expect(shown).toEqual(["lead with the conclusion"])
+  })
+
+  it("keeps the words that follow the line and never shows the line", () => {
+    const { shown, on } = chat([said("user", "we shipped"), said("assistant", "[react 🎉]\n\nCongratulations!")])
+    expect(on("we shipped")).toBe("🎉")
+    expect(shown[1]?.trim()).toBe("Congratulations!")
+  })
+
+  it("a quoted part picks an earlier message, so the newer one stays bare", () => {
+    const { on } = chat([
+      said("user", "yesterday's suggestion worked, thanks"),
+      said("user", "read me notes.txt"),
+      said("assistant", '[react ❤️ "yesterday\'s suggestion"]\nIt says: buy coffee.'),
+    ])
+    expect(on("yesterday's suggestion worked, thanks")).toBe("❤️")
+    expect(on("read me notes.txt")).toBeUndefined()
+  })
+
+  it("a heart written without its variation selector is still the heart", () => {
+    expect(chat([said("user", "thanks"), said("assistant", "[react \u2764]")]).on("thanks")).toBe("❤️")
+  })
+
+  it("an emoji outside the set, or a quote nothing matches, is dropped with its line", () => {
+    const odd = chat([said("user", "hello"), said("assistant", "[react 🦄]\nHi.")])
+    expect(odd.on("hello")).toBeUndefined()
+    expect(odd.shown).toEqual(["hello", "Hi."])
+    expect(chat([said("user", "hello"), said("assistant", '[react 👍 "no such words"]')]).on("hello")).toBeUndefined()
+  })
+
+  it("a later reaction to the same message replaces the earlier one", () => {
+    const { on } = chat([
+      said("user", "tests are red again"),
+      said("assistant", "[react 😢]"),
+      said("assistant", '[react 💪 "tests are red"]\nFixed.'),
+    ])
+    expect(on("tests are red again")).toBe("💪")
+  })
+
+  it("nothing lands on a check-in or on a message from another session", () => {
+    const { on, shown } = chat([
+      said("user", "good morning"),
+      said("user", "[check-in] Nobody wrote this."),
+      said("assistant", "[react 👀]\nYou have two open reviews."),
+      said("user", "[ROVE PEER] from task 01ABC (reply only if needed): CI passed"),
+      said("assistant", "[react 🎉]"),
+    ])
+    expect(on("good morning")).toBeUndefined()
+    expect(shown.join("\n")).not.toContain("[react")
+  })
+
+  it("only a line at the very start counts", () => {
+    const { shown, on } = chat([said("user", "how do I react?"), said("assistant", "Write `[react 👌]` first.")])
+    expect(on("how do I react?")).toBeUndefined()
+    expect(shown[1]).toBe("Write `[react 👌]` first.")
+  })
+})
