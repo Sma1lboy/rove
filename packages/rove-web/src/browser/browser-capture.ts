@@ -51,7 +51,8 @@ export function canCapture(): boolean {
 
 type Box = Size & { readonly left: number; readonly top: number }
 
-const START_MS = 8000
+const START_MS = 2000
+const START_TRIES = 4
 const NEW_PICTURE_MS = 300
 const SAME_PICTURE_MS = 150
 const MOVING_PICTURE_MS = 1500
@@ -143,12 +144,14 @@ export function watch(see: (box: Box) => Seen | Promise<Seen>, hold: (first: boo
   }
 }
 
-async function started(video: HTMLVideoElement): Promise<void> {
-  let timer = 0
-  const late = new Promise<never>((_, fail) => {
-    timer = window.setTimeout(() => fail(new Error(t("browser.captureStuck"))), START_MS)
-  })
-  await Promise.race([video.play(), late]).finally(() => window.clearTimeout(timer))
+async function start(video: HTMLVideoElement, stream: MediaStream): Promise<void> {
+  for (let tries = 0; tries < START_TRIES; tries++) {
+    video.srcObject = stream
+    const late = new Promise<false>((done) => setTimeout(done, START_MS, false))
+    if (await Promise.race([video.play().then(() => true), late])) return
+    video.srcObject = null
+  }
+  throw new Error(t("browser.captureStuck"))
 }
 
 export async function openCapture(): Promise<Capture> {
@@ -166,9 +169,8 @@ export async function openCapture(): Promise<Capture> {
     video.muted = true
     video.playsInline = true
     video.className = CAPTURE_VIDEO
-    video.srcObject = stream
     document.body.append(video)
-    await started(video)
+    await start(video, stream)
   } catch (err) {
     stop()
     throw err
