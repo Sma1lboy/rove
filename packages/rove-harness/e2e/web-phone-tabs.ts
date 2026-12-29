@@ -121,7 +121,7 @@ try {
   try {
     check((await current(page)) === "sessions", "the home list does not light Sessions")
     const barTop = await top(page, "[data-phone-tabs]")
-    check((await tab(page, "more").getAttribute("aria-label")) === "More, 1", "the More tab lost the routines that need you")
+    check((await tab(page, "more").getAttribute("aria-label")) === "More, 2", "the More tab lost the routines that need you")
     const captions = await page.locator("[data-phone-tabs] [data-tab]").evaluateAll((all) => all.map((el) => (el as HTMLElement).innerText.split("\n").at(-1)))
     check(captions.join() === "Sessions,Bots,New,Inbox,More", `the tabs are not named: ${captions}`)
 
