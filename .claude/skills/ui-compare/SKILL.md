@@ -27,7 +27,7 @@ The owner judges a UI change by clicking it, not by reading about it. A board of
    ```bash
    .claude/skills/ui-compare/build.sh packages/rove-harness/.scratch/<name>/steps.js "标题"
    ```
-   It builds `after`, reverses your diff against `BASE` (default `origin/main`), builds `before`, puts the diff back, publishes all three and prints the link. Two vite builds, about two minutes; check `uptime` first. If it dies between the two builds it re-applies the diff on exit; run `git status` to confirm.
+   It builds `after`, reverses your diff against `BASE` (default `origin/main`), builds `before`, puts the diff back, publishes with `publish.py` and prints the link. `SERIES=<slug> ROUND=<n>` publishes the compare page as that review round. Two vite builds, about two minutes; check `uptime` first. If it dies between the two builds it re-applies the diff on exit; run `git status` to confirm.
 5. Run every step on the published link and open the screenshots:
    ```bash
    cd packages/rove-harness && bun e2e/ui-compare-check.ts <link> .scratch/<name>
@@ -42,7 +42,7 @@ The owner judges a UI change by clicking it, not by reading about it. A board of
 
 ## Limits
 
-- Each packed copy must stay under the share server's 4 MB. It is about 3.4 MB now, half of it the icon font; `pack.py` already drops every font except JetBrains Mono latin and the symbols font.
+- The share server caps a page at 4 MB and a packed copy is about 12 MB, so `publish.py` moves each copy's long base64 runs into part pages (identical ones shared by both copies) and publishes a small page that fetches them and writes itself out. A copy takes a few seconds to appear.
 - The demo transport answers every op with canned data and remembers nothing except `prefs.set`. A flow that depends on the server changing state (install a mod and see it listed) shows the first screen only. Say so in `NOTES`.
 - The terminal pane renders in the demo, but it replays a recording. Changes to terminal input are not something this page can show.
 - `SHARE` overrides the publish command (default `~/.local/bin/brand-studio-share`). The pages must be served from one origin with no `X-Frame-Options`, or the walk-through cannot reach into the iframes.
