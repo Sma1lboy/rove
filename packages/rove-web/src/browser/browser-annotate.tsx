@@ -13,7 +13,7 @@ import {
   ANNOTATE_NOTE,
   ANNOTATE_PLACE,
 } from "../ui/shell/panel.ts"
-import { type Cut, openCapture, pngOf } from "./browser-capture.ts"
+import { type Cut, openCapture, pngOf, snapCapture } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { browserHost } from "./browser-tabs.ts"
 import { captureNative } from "./desktop-browser.ts"
@@ -194,7 +194,9 @@ export function BrowserAnnotate({
   }
 
   const pictures = async (el: HTMLElement): Promise<File[]> => {
-    const capture = nativeId ? null : await openCapture()
+    const capture = nativeId
+      ? snapCapture(async (part) => canvasOf(await captureNative(nativeId, "", part)))
+      : await openCapture()
     el.dataset.shooting = ""
     let sized = el.getBoundingClientRect()
     const ask = (which: "now" | "next" | "apart") => {
@@ -204,9 +206,8 @@ export function BrowserAnnotate({
     const round = async (strict: boolean) => {
       const film = filmOf()
       let late = 0
-      let taken = 0
       const take = async (shot: MarkShot | null) => {
-        if (capture && !(taken > 0 && shot?.same) && !(await capture.settled(el.getBoundingClientRect()))) {
+        if (!(await capture.settled(el.getBoundingClientRect(), shot?.seen === true && !shot.same))) {
           late++
           return false
         }
@@ -214,22 +215,13 @@ export function BrowserAnnotate({
         if (strict && Math.abs(box.width - sized.width) + Math.abs(box.height - sized.height) > 1) return null
         const cut: Part = shot?.seen ? shot : live ? WHOLE : drawn(box)
         const tall = box.height * (cut.bottom - cut.top)
-        taken++
-        const got = capture
-          ? capture.grab(box, cut)
-          : await canvasOf(
-              await captureNative(nativeId as string, "", {
-                x: Math.round(box.width * cut.from),
-                y: Math.round(box.height * cut.top),
-                width: Math.round(box.width * (cut.to - cut.from)),
-                height: Math.round(tall),
-              }),
-            )
+        const got = await capture.grab(box, cut)
         const dense = tall > 0 ? got.height / tall : 1
         const piece = trimmed(got, Math.round(EDGE * dense), cut.head, cut.foot)
         return film.add(piece, shot?.seen ? Math.round(box.height * shot.lap * dense) : 0)
       }
       sized = el.getBoundingClientRect()
+      if (live) await capture.look(sized)
       let shot = live ? await ask("now") : null
       let joined = await take(shot)
       while (joined !== null && shot && shot.left > 0) {
@@ -248,7 +240,7 @@ export function BrowserAnnotate({
       }
     } finally {
       line.current?.ask({ shoot: "back" })
-      capture?.stop()
+      capture.stop()
       delete el.dataset.shooting
     }
   }

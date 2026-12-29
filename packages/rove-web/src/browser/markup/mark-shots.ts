@@ -151,6 +151,11 @@ export function shotsOf(
     const view = windowOf(box)
     move(box, slide(r.left, r.right, view.left, view.right), slide(r.top, r.bottom, view.top, view.bottom))
   }
+  const reveal = (spot: Spot | undefined, box: Element) => {
+    if (!spot || box === root()) return
+    for (const outer of [...spot.boxes.slice(spot.boxes.indexOf(box) + 1), root()])
+      show(outer, box.getBoundingClientRect())
+  }
 
   const whole = async (band: Band): Promise<Rows | null> => {
     for (const spot of band.spots)
@@ -170,6 +175,7 @@ export function shotsOf(
       place()
       free = rides
     }
+    place()
     await painted()
     const seen = band.spots.filter(onScreen)
     for (const spot of band.spots) {
@@ -203,9 +209,7 @@ export function shotsOf(
 
   const part = async (band: Band, box: Element): Promise<Rows | null> => {
     calm(box)
-    const around = band.spots[0]?.boxes ?? []
-    if (box !== root())
-      for (const outer of [...around.slice(around.indexOf(box) + 1), root()]) show(outer, box.getBoundingClientRect())
+    reveal(band.spots[0], box)
     for (let twice = 0; twice < 2; twice++) {
       const view = windowOf(box)
       const h = hullOf(band.spots)
@@ -305,6 +309,7 @@ export function shotsOf(
       const lead = riders[0]
       const same = lead !== undefined && riders.every((one) => boxOf(one) === boxOf(lead))
       const box = same ? boxOf(lead) : root()
+      reveal(lead, box)
       const view = windowOf(box)
       const h = hullOf(riders)
       const long = band.done > 0 || (same && h.bottom - h.top > view.bottom - view.top)

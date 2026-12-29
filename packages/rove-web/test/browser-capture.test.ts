@@ -1,5 +1,18 @@
 import { expect, test } from "bun:test"
-import { cropRect, cutOf, otherPicture, pageIn } from "../src/browser/browser-capture.ts"
+import { cropRect, cutOf, otherPicture, pageIn, watch } from "../src/browser/browser-capture.ts"
+
+test("a picture after a scroll waits until the screen is seen to have changed", async () => {
+  const box = { left: 0, top: 0, width: 10, height: 10 }
+  const [before, after] = [new Uint8ClampedArray(16).fill(10), new Uint8ClampedArray(16).fill(200)]
+  let looks = 0
+  const eye = watch(
+    () => (++looks > 4 ? after : before),
+    () => 0,
+  )
+  await eye.look(box)
+  expect(await eye.settled(box, true)).toBe(true)
+  expect(looks).toBe(5)
+})
 
 test("the frame's box is cut out in the picture's own pixels, and never past its edge", () => {
   const viewport = { width: 1440, height: 900 }
