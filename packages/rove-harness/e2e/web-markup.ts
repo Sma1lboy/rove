@@ -292,6 +292,19 @@ const PARTS = {
       await chain(seat, m, 4)
     })
     check("a part that keeps moving is never joined across", moving.seen.length > 1 && moving.seen.every((one) => one.marked > 80 && one.height <= moving.tall), [moving.seen, moving.tall])
+    let stays = false
+    const wide = await sentFrom("/wide", async (seat, m) => {
+      await to(m, "#wide")
+      const [b, r] = [await m.box(), await m.rect("#wide")]
+      await m.use("Text")
+      await seat.page.mouse.click(b.x + r.left + 120, b.y + r.top + 2)
+      await seat.page.keyboard.type("too wide")
+      await seat.page.keyboard.press("Enter")
+      stays = await m.until("the note", async () => (await m.spots()).some((one) => one.text === "too wide" && !one.hidden), 2000)
+      await m.use("Pen")
+      await chain(seat, m, 3)
+    })
+    check("a note at the top edge of a part that scrolls sideways stays, and goes in the same long picture", stays && wide.seen.length === 1 && around(wide.seen[0]?.height ?? 0, wide.tall), [stays, wide.seen, wide.tall])
     return last as unknown as Seat
   },
 

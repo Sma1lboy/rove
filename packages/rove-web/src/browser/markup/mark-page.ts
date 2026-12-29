@@ -151,8 +151,9 @@ export function markInPage(
       const at: Point = spot.el ? [left + spot.dx, top + spot.dy] : [spot.x - win.scrollX, spot.y - win.scrollY]
       const from = spot.node.getBoundingClientRect()
       const body = spot.shape.getBoundingClientRect()
-      const cx = at[0] + body.left + body.width / 2 - from.left
-      const cy = at[1] + body.top + body.height / 2 - from.top
+      const typed = spot.shape === spot.node || spot.shape.localName === "text"
+      const cx = typed ? at[0] : at[0] + body.left + body.width / 2 - from.left
+      const cy = typed ? at[1] : at[1] + body.top + body.height / 2 - from.top
       const [rx, ry] = spot.shot === "reach" ? [body.width / 2, body.height / 2] : [0, 0]
       const cut = spot.boxes.some((box) => {
         const b = box.getBoundingClientRect()

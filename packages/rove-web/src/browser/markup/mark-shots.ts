@@ -46,7 +46,7 @@ export function shotsOf(
   const fixed = new Set<Spot>()
   const bandOf = (all: Spot[], alone = false): Band => ({ spots: all, alone, done: 0, lap: 0, long: 0, apart: false })
   const rectOf = (spot: Spot) => spot.shape.getBoundingClientRect()
-  const boxOf = (spot: Spot) => spot.boxes[0] ?? root()
+  const boxOf = (spot: Spot) => spot.boxes.find((box) => box.scrollHeight > box.clientHeight) ?? root()
   const hidden = (spot: Spot) => spot.node.style.visibility === "hidden"
   const lost = (spot: Spot) => {
     const r = spot.el?.getBoundingClientRect()
@@ -204,8 +204,9 @@ export function shotsOf(
 
   const part = async (band: Band, box: Element): Promise<Rows | null> => {
     calm(box)
+    const around = band.spots[0]?.boxes ?? []
     if (box !== root())
-      for (const outer of [...(band.spots[0]?.boxes.slice(1) ?? []), root()]) show(outer, box.getBoundingClientRect())
+      for (const outer of [...around.slice(around.indexOf(box) + 1), root()]) show(outer, box.getBoundingClientRect())
     for (let twice = 0; twice < 2; twice++) {
       const view = windowOf(box)
       const h = hullOf(band.spots)
