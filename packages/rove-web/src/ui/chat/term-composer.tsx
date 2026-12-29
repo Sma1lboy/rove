@@ -25,7 +25,7 @@ const BAR_SIDE = "px-0.5"
 const BAR = `relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-2 touch:flex`
 const BAR_JOINED =
   "narrow:has-[+.term-keys]:h-[calc(52px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
-const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-2`
+const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-2 wide:pb-1.5`
 const WITH_QUEUE = "has-[[data-queue]_:is(li,p,output)]:h-auto!"
 const QUEUE_ONLY =
   "has-[[data-queue]_:is(li,p,output)]:flex [@media(hover:hover),(pointer:fine)]:[&>div>:not([data-queue])]:hidden [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:-mb-0.5 [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:rounded-b-[inherit] [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:border-b-0"
