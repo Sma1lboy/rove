@@ -394,7 +394,6 @@ export function BrowserView({
             pressedIn.current = document.activeElement !== e.currentTarget
           }}
           onFocus={(e) => {
-            // the full address must be in the input before it is selected, or the swap drops the selection
             flushSync(() => setEditing(true))
             if (!pressedIn.current) e.currentTarget.select()
           }}

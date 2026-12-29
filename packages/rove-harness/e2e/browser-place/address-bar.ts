@@ -12,7 +12,6 @@ export async function addressBar(page: Page, say: (what: string, ok: boolean, de
   await leave()
   await (touch ? bar.tap() : bar.click())
   await whole(touch ? "a tap" : "a click")
-  // a tap inside a selection is the browser's own: Chromium keeps the selection, WebKit moves the caret
   if (!touch) {
     await page.waitForTimeout(600)
     await bar.click({ position: { x: 60, y: 8 } })
