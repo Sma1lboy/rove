@@ -132,7 +132,8 @@ export function HitEntry(props: {
       <span className={s.SEARCH_ROW_HEAD}>
         <span className={s.SEARCH_ROW_TITLE}>{hit.title}</span>
         <span className={s.SEARCH_ROW_META}>
-          {t(hit.role === "user" ? "search.you" : "search.agent")} · {compactAge(Date.now() - Date.parse(hit.at))}
+          {hit.from || t(hit.from === "" ? "search.guest" : hit.role === "user" ? "search.you" : "search.agent")} ·{" "}
+          {compactAge(Date.now() - Date.parse(hit.at))}
         </span>
       </span>
       {place && <span className={`${s.SEARCH_ROW_META} truncate`}>{place}</span>}

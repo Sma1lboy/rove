@@ -19,7 +19,7 @@ Let someone follow one session live in their browser. They see the conversation 
 | The live conversation | Other sessions and settings |
 | | Attached images |
 
-They can send a question of up to 400 characters, five waiting at a time. It stops in your Inbox: **Send to the session** passes it on marked as from a guest, **Dismiss** drops it.
+They can send a question of up to 400 characters, five waiting at a time. It stops in your Inbox: **Send to the session** passes it on marked as from a guest, and the chat shows it under their name. **Dismiss** drops it.
 
 For engines whose history Rove cannot read, they see the end of the terminal instead.
 

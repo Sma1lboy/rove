@@ -9,6 +9,7 @@ export interface Hit {
   readonly role: "user" | "assistant"
   readonly at: string
   readonly snippet: string
+  readonly from?: string
 }
 
 export interface Reply {

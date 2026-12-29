@@ -39,6 +39,8 @@ export type MessageVia = (
       readonly owner: false
       readonly sender: string
     }
+  | { readonly connector: "guest"; readonly owner: false; readonly sender?: string }
+  | { readonly connector: "page"; readonly owner: false; readonly sender: string }
   | {
       readonly connector: "inbox"
       readonly tokenId: string

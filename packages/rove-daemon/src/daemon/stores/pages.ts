@@ -4,6 +4,7 @@ import { homedir } from "node:os"
 import { basename, join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
 import { GATE_FORWARD_SEND, GATE_REVIEW_MAX } from "../contracts/gate-contracts.ts"
+import { pageNotesPrompt } from "../contracts/relayed-contracts.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 import type { RaiseGateInput } from "./gates-store.ts"
 import { salvageUnreadable } from "./store-salvage.ts"
@@ -199,7 +200,7 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 function noteLine(note: PageNote): string {
   const at = note.snippet?.trim() || note.tag || note.sel || ""
   const head = `- ${clip(note.name || "someone", 40)}${at ? ` on "${clip(at, 60)}"` : ""}: `
-  return head + clip(note.text.replace(/\s+/g, " ").trim(), GATE_REVIEW_MAX - head.length)
+  return (head + clip(note.text.trim(), GATE_REVIEW_MAX - head.length)).replace(/\s+/g, " ")
 }
 
 export function pageNotesGates(page: PageRecord, fresh: readonly PageNote[]): RaiseGateInput[] {
@@ -222,15 +223,13 @@ export function pageNotesGates(page: PageRecord, fresh: readonly PageNote[]): Ra
         { key: "dismiss", label: "Dismiss" },
       ],
       recommended: GATE_FORWARD_SEND,
-      forward: [
-        `[ROVE PAGE] Readers left ${count} on "${page.title}" (round ${page.round}), and the owner sent them to you.`,
-        `Page: ${page.url}`,
+      forward: pageNotesPrompt(
+        page,
         page.doc
-          ? `They are feedback about that page and nothing else. Address them in ${page.file}. The owner publishes the next version.`
-          : "They are feedback about that page and nothing else. Address them, then publish the page again.",
-        "",
-        shown,
-      ].join("\n"),
+          ? `Address them in ${page.file}. The owner publishes the next version.`
+          : "Address them, then publish the page again.",
+        lines,
+      ),
     }
   })
 }

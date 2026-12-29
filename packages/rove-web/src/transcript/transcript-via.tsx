@@ -74,7 +74,11 @@ export function ViaLabel({
   const isMe =
     via.connector === "participant" && perspective?.role === "participant" && perspective.id === via.participantId
   const icon =
-    via.connector === "mod" ? "puzzle" : via.connector === "participant" ? "users-group" : CONN_ICON[via.connector]
+    via.connector === "mod"
+      ? "puzzle"
+      : via.connector === "participant" || via.connector === "guest" || via.connector === "page"
+        ? "users-group"
+        : CONN_ICON[via.connector]
   return (
     <span
       className={s.CHAT_VIA}
@@ -83,7 +87,7 @@ export function ViaLabel({
       data-participant={via.connector === "participant" ? via.participantId : undefined}
       data-align-skip="right-aligned: its left edge follows the text width"
     >
-      {!via.owner && via.connector !== "mod" && (
+      {!via.owner && via.connector !== "mod" && (via.connector !== "guest" || via.sender) && (
         <>
           <span className={s.CHAT_VIA_WHO} title={via.sender}>
             {via.sender ?? t("transcript.viaSomeone")}

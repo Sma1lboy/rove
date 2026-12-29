@@ -5,6 +5,7 @@ import { saysQuiet, withoutEngineNotes } from "@sma1lboy/rove-core/bots/quiet.ts
 import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { snippetOf } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
+import { relayedVia } from "../../connectors/inbound-log.ts"
 import type { HistoryPos } from "./history-window.ts"
 import {
   type ConversationLink,
@@ -34,6 +35,7 @@ export interface SearchMatch {
   readonly role: "user" | "assistant"
   readonly at: string
   readonly snippet: string
+  readonly from?: string
 }
 
 export interface SearchResult {
@@ -59,6 +61,7 @@ interface MessageHit {
   readonly at: string
   readonly snippet: string
   readonly exact: boolean
+  readonly from?: string
 }
 
 const botHidden = (role: string, text: string): boolean =>
@@ -69,16 +72,23 @@ export function matchMessages(messages: readonly Message[], query: string, max: 
   const loose: MessageHit[] = []
   for (const m of messages) {
     if (m.role !== "user" && m.role !== "assistant") continue
+    let from: string | undefined
     const said = m.blocks.flatMap((b) => {
       if (b.type !== "text") return []
-      const text = m.role === "user" ? withoutEngineNotes(b.text) : b.text
+      let text = m.role === "user" ? withoutEngineNotes(b.text) : b.text
+      const via = m.role === "user" ? relayedVia(text) : null
+      if (via) {
+        text = via.text
+        from = "sender" in via ? (via.sender ?? "") : ""
+      }
       const found = botHidden(m.role, text) ? null : snippetOf(text, query)
       return found ? [found] : []
     })
     const best = said.find((s) => s.exact) ?? said[0]
     if (!best) continue
     const into = best.exact ? exact : loose
-    into.push({ role: m.role, at: m.timestamp, snippet: best.text, exact: best.exact })
+    const by = from === undefined ? {} : { from }
+    into.push({ role: m.role, at: m.timestamp, snippet: best.text, exact: best.exact, ...by })
     if (exact.length >= max) break
   }
   return [...exact, ...loose].slice(0, max)

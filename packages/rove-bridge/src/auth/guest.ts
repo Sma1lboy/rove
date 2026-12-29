@@ -3,6 +3,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { GATE_REVIEW_MAX } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { guestPrompt } from "@sma1lboy/rove-daemon/daemon/contracts/relayed-contracts.ts"
 import { DEFAULT_RELAY_SERVER } from "../cli-args.ts"
 import type { TranscriptFeed } from "../feeds/transcript-feed.ts"
 import { AREA_OPS } from "../ops/index.ts"
@@ -74,7 +75,7 @@ export function guestAskGate(
       { key: "dismiss", label: "Dismiss" },
     ],
     recommended: "send",
-    forward: `[ROVE GUEST] ${who}, who is watching this session through a guest link, asks (the owner approved sending this):\n\n${text}`,
+    forward: guestPrompt(name, text),
   }
 }
 
