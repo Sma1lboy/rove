@@ -111,7 +111,7 @@ async function applyTurnReport(ctx: DaemonHandlerContext, report: TurnReport): P
   if (kind === "awaiting-input") lookAgain(ctx, report)
   if (!explicit || held) return false
   const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
-  if (!closed) {
+  if (!closed && !(kind === "turn-complete" && detail?.quiet)) {
     await ctx.inbox
       .record(taskId, kind, detail, tabId ?? null, at)
       .catch((err) => logDaemonError("attention-inbox-record", err))

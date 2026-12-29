@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test"
+import type { GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
+import { postedReactions, turnMessages } from "../src/bots/bot-group-messages.ts"
 import { newestAsk, ownerReactions, withReactions } from "../src/transcript/reactions.ts"
 import { EMPTY, type RawMessage, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 
@@ -120,6 +122,63 @@ describe("a bot's [react] line becomes an emoji on the owner's message", () => {
     const asked = addPage(EMPTY, [said("assistant", "morning"), said("user", "we shipped")], 0)
     expect(newestAsk(asked)).toEqual({ index: 1, open: true })
     expect(newestAsk(addPage(asked, [said("assistant", "Congrats")], 2))).toEqual({ index: 1, open: false })
+  })
+})
+
+describe("a reply whose reactions the bridge already took out", () => {
+  it("draws the same emoji, and an emoji alone adds no row", () => {
+    const lifted = (text?: string) =>
+      ({
+        ...said("assistant", ""),
+        blocks: text ? [{ type: "text", text }] : [],
+        reacts: [{ emoji: "🎉" }],
+      }) as RawMessage
+    const { shown, on } = chat([said("user", "we shipped"), lifted("Congrats"), said("user", "thanks"), lifted()])
+    expect([on("we shipped"), on("thanks")]).toEqual(["🎉", "🎉"])
+    expect(shown).toEqual(["we shipped", "Congrats", "thanks"])
+  })
+})
+
+describe("a message a bot posted to a group from its own session", () => {
+  const [yuzu, lime] = ["yuzu", "lime"].map((id) => ({ id, taskId: `T-${id}`, name: id, handle: id }))
+  const owner = (seq: number, text: string): GroupTurn => ({ seq, text, replies: [] })
+  const posted = (seq: number, author: typeof yuzu, text: string, ref?: string): GroupTurn => ({
+    seq,
+    text,
+    author,
+    replies: [],
+    ...(ref && { quote: { ref, excerpt: "" } }),
+  })
+  const drawn = (turns: GroupTurn[]) => {
+    const on = postedReactions(turns)
+    return turns
+      .flatMap((turn) => turnMessages(turn, on.get(turn.seq)))
+      .map((m) => [m.ref, m.text.trim(), ...(m.reacted ?? []).map((r) => `${r.emoji} ${r.members.map((x) => x.id)}`)])
+  }
+
+  it("never shows the line and puts the emoji on the owner's message it answers", () => {
+    expect(
+      drawn([
+        owner(1, "we shipped"),
+        owner(2, "good night"),
+        posted(3, yuzu, "[react ❤️]"),
+        posted(4, lime, "[react 🎉]\nCongrats", "1"),
+        posted(5, yuzu, "[react 🎉]", "1"),
+        posted(6, lime, "[react 🦄]"),
+      ]),
+    ).toEqual([
+      ["1", "we shipped", "🎉 lime,yuzu"],
+      ["2", "good night", "❤️ yuzu"],
+      ["4", "Congrats"],
+    ])
+  })
+
+  it("an emoji for another bot's message lands nowhere", () => {
+    const turns = [owner(1, "hi"), posted(2, lime, "hello"), posted(3, yuzu, "[react 😂]", "2")]
+    expect(drawn(turns)).toEqual([
+      ["1", "hi"],
+      ["2", "hello"],
+    ])
   })
 })
 

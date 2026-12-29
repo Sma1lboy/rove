@@ -58,6 +58,7 @@ export interface RawMessage {
   readonly scheduled?: true
   readonly fileNews?: FileNews
   readonly ref?: string
+  readonly reacts?: readonly BotReact[]
 }
 
 export type RawBlock = {
@@ -365,7 +366,8 @@ function parsePage(
       })
       return
     }
-    if (texts.length === 0 && tools.length === 0 && images.length === 0) return
+    const reacts = message.reacts ? { reacts: message.reacts } : {}
+    if (texts.length === 0 && tools.length === 0 && images.length === 0 && !message.reacts) return
     const all = texts.join("\n\n")
     const raw = role === "assistant" && !saysQuiet(all) ? withoutQuietLine(all) : all
     const own = role === "user" ? withoutSkipNotes(raw) || raw : raw
@@ -384,7 +386,7 @@ function parsePage(
           ...scheduled,
           ...turn,
         }
-      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref }
+      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref, ...reacts }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }

@@ -9,7 +9,13 @@ import {
   groupBusy,
   groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { type BotReaction, reactionComing, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
+import {
+  type BotReaction,
+  reactionComing,
+  reactsOnly,
+  readReactions,
+  withoutReactions,
+} from "@sma1lboy/rove-core/cards/react.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { requestRemembered } from "../lib/remembered.ts"
 import { currentComputer } from "../machines/computers.ts"
@@ -94,30 +100,62 @@ export function judgeFailures(turn: GroupTurn): Map<GroupFault, GroupMember[]> {
   return out
 }
 
-export function turnMessages(turn: GroupTurn): GroupMsg[] {
-  if (turn.author)
+interface Reactor {
+  readonly emoji: BotReaction
+  readonly member: GroupMember
+}
+
+const emojiOf = (read: ReturnType<typeof readReactions>): BotReaction | undefined =>
+  read.reacts.filter((react) => !react.quote).at(-1)?.emoji
+
+export function postedReactions(turns: readonly GroupTurn[]): ReadonlyMap<number, readonly Reactor[]> {
+  const owners = new Set(turns.flatMap((turn) => (turn.author ? [] : [turn.seq])))
+  const on = new Map<number, Reactor[]>()
+  let newest: number | undefined
+  for (const turn of turns) {
+    if (!turn.author) newest = turn.seq
+    const emoji = turn.author && emojiOf(readReactions(turn.text))
+    const seq = turn.quote ? Number(turn.quote.ref) : newest
+    if (turn.author && emoji && seq !== undefined && owners.has(seq))
+      on.set(seq, [...(on.get(seq) ?? []), { emoji, member: turn.author }])
+  }
+  return on
+}
+
+function byEmoji(reactors: readonly Reactor[]): GroupMsg["reacted"] {
+  const last = new Map(reactors.map((one) => [one.member.taskId, one]))
+  const out = new Map<BotReaction, GroupMember[]>()
+  for (const { emoji, member } of last.values()) out.set(emoji, [...(out.get(emoji) ?? []), member])
+  return [...out].map(([emoji, members]) => ({ emoji, members }))
+}
+
+export function turnMessages(turn: GroupTurn, posted: readonly Reactor[] = []): GroupMsg[] {
+  if (turn.author) {
+    if (reactsOnly(turn.text) && !turn.files?.length) return []
     return [
       {
         ref: `${turn.seq}`,
         seq: turn.seq,
         who: turn.author,
         state: turn.status ?? "done",
-        text: turn.text,
+        text: withoutReactions(turn.text),
         ...(turn.at && { at: turn.at }),
         ...(turn.quote && { quote: turn.quote }),
         ...(turn.fault && { fault: turn.fault }),
         ...(turn.files && { files: turn.files }),
       },
     ]
-  const reacted = new Map<BotReaction, GroupMember[]>()
+  }
+  const reactors: Reactor[] = []
   const said = turn.replies.map((row) => {
     const read = readReactions(row.text ?? row.partial ?? "")
-    const emoji = read.reacts.filter((react) => !react.quote).at(-1)?.emoji
-    if (emoji) reacted.set(emoji, [...(reacted.get(emoji) ?? []), row.member])
+    const emoji = emojiOf(read)
+    if (emoji) reactors.push({ emoji, member: row.member })
     const text = row.text === undefined && reactionComing(read.text) ? "" : read.text
     const only = read.reacts.length > 0 && text.trim() === "" && !row.offer && !row.ask && !row.board
     return { text, only: only && row.state === "done" }
   })
+  const reacted = byEmoji([...reactors, ...posted])
   const owner: GroupMsg = {
     ref: `${turn.seq}`,
     seq: turn.seq,
@@ -127,7 +165,7 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
     ...(turn.at && { at: turn.at }),
     ...(turn.quote && { quote: turn.quote }),
     ...(turn.files && { files: turn.files }),
-    ...(reacted.size > 0 && { reacted: [...reacted].map(([emoji, members]) => ({ emoji, members })) }),
+    ...(reacted?.length && { reacted }),
   }
   const hidden = uncalledFailures(turn)
   const rows = turn.replies.flatMap((row, i) =>

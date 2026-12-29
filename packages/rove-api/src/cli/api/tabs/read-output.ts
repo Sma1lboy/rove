@@ -30,7 +30,7 @@ import {
   chainLatest,
   readWindow,
 } from "./read-output-chain.ts"
-import { readFinalMessage } from "./read-output-final.ts"
+import { liftReactions, readFinalMessage } from "./read-output-final.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -467,7 +467,7 @@ export async function readOutputFromDaemon(
   return {
     vendor: vendor ?? null,
     ...(running ? { running: await running } : {}),
-    ...envelope,
+    ...(runsBot(task.connector) ? liftReactions(envelope) : envelope),
     ...(engineError ? { engineError } : {}),
     ...(startedOver ? { startedOver } : {}),
   }

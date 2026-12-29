@@ -3,6 +3,7 @@ import type {
   EngineQuotaUsage,
   EngineQuotaWindow,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { BotReact } from "../cards/react.ts"
 import type { ContentBlock } from "./content"
 import type { EngineTerminalPresentation } from "./terminal-presentation"
 
@@ -74,6 +75,7 @@ export interface Message {
   readonly scheduled?: true
   readonly fileNews?: FileNews
   readonly ref?: string
+  readonly reacts?: readonly BotReact[]
   readonly usage?: {
     readonly input_tokens: number
     readonly output_tokens: number

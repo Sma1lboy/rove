@@ -201,3 +201,13 @@ describe("the task a routine started for one run", () => {
     expect(h.deleted).toEqual([])
   })
 })
+
+it("a bot's turn that only put an emoji on the owner's message files no Inbox row", async () => {
+  const { ctx, rec } = fakeCtx({ getTask: () => ({ id: TASK }), listTasks: () => [{ id: TASK }] })
+  const end = (detail?: object) =>
+    dispatch("engine.reportEvent", { taskId: TASK, tabId: TAB, kind: "turn-complete", detail }, ctx)
+  await end({ quiet: true })
+  expect(rec.inboxRecords).toEqual([])
+  await end()
+  expect(rec.inboxRecords.map((row) => row.kind)).toEqual(["turn-complete"])
+})
