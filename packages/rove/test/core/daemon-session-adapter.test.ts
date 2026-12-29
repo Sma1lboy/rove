@@ -126,7 +126,7 @@ describe("daemon session adapter", () => {
       return (name === "task.get" ? { task } : { worktreePath: "/worktrees/story" }) as never
     })
     await ensureTaskSessionAdapter(daemon, "task-1")
-    const launch = mocks.ensureEngine.mock.calls[0]?.[2] as unknown as { command: string[] }
+    const launch = (mocks.ensureEngine.mock.calls[0] as unknown[])[2] as { command: string[] }
     expect(launch.command[2]).toContain("PI_KITTY_PLACEHOLDERS='1'")
   })
 
