@@ -139,11 +139,17 @@ export function RollWord({
 }: { words: readonly string[]; value: string; ref?: Ref<HTMLSpanElement>; wordClass?: string }) {
   const at = Math.max(0, words.indexOf(value))
   const strip = useRef<HTMLSpanElement>(null)
-  const [width, setWidth] = useState<string>()
+  const [{ width, grows }, setSize] = useState<{ width?: string; grows: boolean }>({ grows: true })
   useLayoutEffect(() => {
     const measure = () => {
       const word = strip.current?.children[at]
-      if (word) setWidth(getComputedStyle(word).width)
+      if (!word) return
+      const next = getComputedStyle(word).width
+      setSize((now) =>
+        now.width === next
+          ? now
+          : { width: next, grows: Number.parseFloat(next) > Number.parseFloat(now.width ?? "0") },
+      )
     }
     measure()
     void document.fonts?.ready.then(measure)
@@ -152,20 +158,23 @@ export function RollWord({
     <span
       ref={ref}
       aria-hidden="true"
-      className="-mr-3 box-content inline-block h-6 flex-none overflow-hidden pr-3 text-left [mask-image:linear-gradient(transparent,#000_20%,#000_80%,transparent)] transition-[width] duration-120 ease-snap motion-reduce:transition-none"
+      className={cn(
+        "-mr-3 box-content inline-block h-5 flex-none overflow-hidden pr-3 text-left [mask-image:linear-gradient(transparent,#000_20%,#000_80%,transparent)] transition-[width] ease-snap motion-reduce:transition-none",
+        grows ? "duration-75" : "delay-75 duration-120",
+      )}
       style={{ width }}
     >
       <span
         ref={strip}
         className="flex flex-col items-start transition-[translate] duration-180 ease-snap motion-reduce:transition-none"
-        style={{ translate: `0 ${at * -1.5}rem` }}
+        style={{ translate: `0 ${at * -1.25}rem` }}
       >
         {words.map((word) => (
           <span
             key={word}
             data-roll={word === value ? "on" : undefined}
             data-word={word}
-            className={cn("h-6 flex-none leading-6 whitespace-pre before:content-[attr(data-word)]", word && wordClass)}
+            className={cn("h-5 flex-none leading-5 whitespace-pre before:content-[attr(data-word)]", word && wordClass)}
           />
         ))}
       </span>

@@ -69,7 +69,9 @@ export function EngineSetChip(props: {
             </span>
             {!several && !!engine?.effortLevels?.length && (
               <>
-                {effort && <span className="flex-none whitespace-pre"> · </span>}
+                {effort && (
+                  <span className="flex-none animate-fade-in whitespace-pre motion-reduce:animate-none"> · </span>
+                )}
                 <EffortWord
                   key={engine.id}
                   levels={engine.effortLevels}
