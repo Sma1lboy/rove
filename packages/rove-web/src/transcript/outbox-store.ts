@@ -231,8 +231,10 @@ const same = (said: string, text: string): boolean => {
   return there === here || (here.length >= WHOLE_CHARS && there.includes(here))
 }
 
+const latestAt = (at: string): number => Date.parse(at) + (/\.\d/.test(at) ? 0 : 999)
+
 export const saidSince = (text: string, at: string | number | undefined, item: Pick<Unsent, "text" | "at">): boolean =>
-  same(text, item.text) && !((typeof at === "string" ? Date.parse(at) : (at ?? Number.NaN)) < (item.at ?? 0))
+  same(text, item.text) && !((typeof at === "string" ? latestAt(at) : (at ?? Number.NaN)) < (item.at ?? 0))
 
 const opensTurn = (entry: Entry): boolean => entry.role === "user" || entry.notice !== undefined || !!entry.scheduled
 

@@ -18,7 +18,7 @@ The bot reads your message at its next step. The command it is running keeps goi
 
 - **Claude** reads it when the current command ends. Until then the message waits above the box, where you can still edit or remove it.
 - **Codex** takes it at once, so it goes straight into the chat. While Codex is writing a reply, the message waits above the box until that reply is done.
-- **Antigravity** can't take a message mid-turn. The row says **After this turn**.
+- **Antigravity** takes it at once too, and reads it when the current command ends. This needs Antigravity CLI 1.5.0 or later. With an older one, the row says **After this turn**.
 
 Slash commands such as `/compact` always wait for the turn to end. A question the bot asks after you wrote your message moves to the Inbox, so your message doesn't wait behind it.
 

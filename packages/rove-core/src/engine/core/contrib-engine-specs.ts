@@ -53,7 +53,10 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
       typeof ROVE_HEADLESS_TARGET === "undefined" || ROVE_HEADLESS_TARGET === "antigravity"
         ? {
             modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
-            load: () => import("../adapters/acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
+            load: () =>
+              import("../adapters/acp-local/headless.ts").then((m) =>
+                m.acpHeadless(["agy", "acp"], { steersSince: "1.5.0" }),
+              ),
           }
         : undefined,
   },

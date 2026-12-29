@@ -463,6 +463,25 @@ test("a message the bot took stays in the chat until the transcript has it, and 
   }
 })
 
+test("a message is not drawn twice when the engine writes its time without fractions of a second", () => {
+  const ui = fixture(async () => ({}), "bot")
+  const at = Date.parse("2026-12-29T08:46:19.640Z")
+  const live = botLive({ followUpsWaiting: [], followUpsSent: [{ id: "f-1", text: "skip the docs", at }] })
+  const shows = (written: string) => {
+    const message = {
+      role: "user" as const,
+      blocks: [{ type: "text" as const, text: "skip the docs" }],
+      timestamp: written,
+    }
+    const entries = visibleEntries(addPage(EMPTY, [message], 0))
+    return renderToStaticMarkup(
+      <SentFollowUps model={ui.model} taskId={taskId} tabId={tabId} live={live} entries={entries} />,
+    )
+  }
+  expect(shows("2026-12-29T08:46:19Z")).toBe("")
+  expect(shows("2026-12-29T08:46:18Z")).toContain("skip the docs")
+})
+
 test("a message goes straight into the chat when the bot takes it at once, and into the queue while it has to wait", () => {
   const ui = fixture(async () => ({}), "bot")
   const at = 1000

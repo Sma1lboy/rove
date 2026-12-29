@@ -1,11 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process"
+import { compareSemver } from "../../../version.ts"
 import type { HeadlessAsk, HeadlessHost, HeadlessMode, HeadlessRunner, HeadlessSession } from "../../headless/live.ts"
 import { openConversation } from "../../headless/reopen.ts"
 import { planOf } from "../../headless/turn-progress.ts"
-import { antigravityHistoryReader } from "../antigravity-local/history.ts"
+import { ANSWER_AFTER_STOP, antigravityHistoryReader } from "../antigravity-local/history.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
-import { type AcpNewSessionResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
+import { type AcpNewSessionResult, type AcpPromptResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
 
 export interface AcpHeadlessArgs {
   readonly resume?: string
@@ -72,7 +73,32 @@ interface AcpHeadlessState {
   replaying: boolean
   asked: readonly Question[]
   readonly tools: Set<string>
+  readonly openTools: Set<string>
   reply: string
+  step: unknown
+  midStep: boolean
+  unanswered: boolean
+  permission: Promise<unknown> | null
+}
+
+function settleReply(state: AcpHeadlessState, host: HeadlessHost): void {
+  if (state.reply.trim()) host.settle(state.reply)
+  state.reply = ""
+}
+
+function wrote(update: AcpSessionUpdate, state: AcpHeadlessState, host: HeadlessHost): void {
+  state.midStep = true
+  if (update.messageId === undefined || update.messageId === state.step) return
+  state.step = update.messageId
+  state.unanswered = false
+  settleReply(state, host)
+}
+
+function ranTool(id: string, state: AcpHeadlessState, host: HeadlessHost): void {
+  if (!state.midStep && state.openTools.size === 0) state.unanswered = false
+  settleReply(state, host)
+  state.midStep = false
+  state.openTools.add(id)
 }
 
 function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, host: HeadlessHost): AcpClient {
@@ -81,11 +107,14 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
       if (state.replaying) return
       const kind = update.sessionUpdate
       if (kind === "agent_message_chunk") {
+        wrote(update, state, host)
         const text = extractAcpText(update.content)
         state.reply += text
         if (!ENGINE_NOTICE.test(state.reply)) host.stream(text)
-      } else if (kind === "agent_thought_chunk") host.moved("thinking")
-      else if (kind === "plan") {
+      } else if (kind === "agent_thought_chunk") {
+        wrote(update, state, host)
+        host.moved("thinking")
+      } else if (kind === "plan") {
         const steps = Array.isArray(update.entries) ? (update.entries as { status?: unknown }[]) : []
         host.plan(planOf(steps.map((step) => step.status)))
       } else if (kind === "tool_call" || kind === "tool_call_update") {
@@ -95,8 +124,12 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
           state.tools.add(id)
         } else if (kind === "tool_call" && !state.tools.has(id)) {
           state.tools.add(id)
+          ranTool(id, state, host)
           host.tool(String(update.title ?? update.name ?? "tool"))
-        } else if (update.status === "completed" || update.status === "failed") host.tool(null)
+        } else if (update.status === "completed" || update.status === "failed") {
+          state.openTools.delete(id)
+          host.tool(null)
+        }
       } else if (kind === "current_mode_update" && state.group) {
         if (update.currentModeId !== "default" && !state.blocked) {
           state.blocked = `the agent switched to "${String(update.currentModeId)}", which a group reply may not run in`
@@ -125,11 +158,15 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
     onPermissionRequest: async (params) => {
       if (state.group) return { outcome: "cancelled" }
       if (state.mode === "bypassPermissions") return pickAutoApproveOption(params.options)
-      const key = await host.ask({
+      const asked = host.ask({
         id: String(params.toolCall?.toolCallId ?? Date.now()),
         title: params.toolCall?.title ?? params.toolCall?.name ?? "Allow this?",
         body: [],
         options: params.options.map((o) => ({ key: o.optionId, label: o.name })),
+      })
+      state.permission = asked
+      const key = await asked.finally(() => {
+        if (state.permission === asked) state.permission = null
       })
       return params.options.some((o) => o.optionId === key)
         ? { outcome: "selected", optionId: key }
@@ -211,8 +248,64 @@ async function askAcpQuestion(host: HeadlessHost, questions: readonly Question[]
   return labels[Number(key)]
 }
 
+export interface AcpHeadlessOptions {
+  readonly steersSince?: string
+}
+
+const isVersion = (version: string | undefined): version is string => /^\d+\.\d+\.\d+/.test(version ?? "")
+
+interface AcpPrompts {
+  running(): boolean
+  prompt(text: string): Promise<AcpPromptResult>
+  steer(text: string): Promise<boolean>
+}
+
+function acpPrompts(client: AcpClient, state: AcpHeadlessState): AcpPrompts {
+  let running: Promise<AcpPromptResult> | null = null
+  let steering: Promise<boolean> = Promise.resolve(true)
+  const put = async (text: string): Promise<boolean> => {
+    if (state.permission) {
+      await state.permission
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    const before = running
+    if (!before) return false
+    const sent = client.prompt(state.session, text)
+    running = sent
+    const took = await Promise.race([before, sent]).then(
+      () => true,
+      () => false,
+    )
+    if (took) state.unanswered = true
+    else if (running === sent) running = before
+    return took
+  }
+  return {
+    running: () => running !== null,
+    async prompt(text) {
+      let last = client.prompt(state.session, text)
+      running = last
+      try {
+        for (;;) {
+          const result = await last
+          if (running === last) return result
+          state.asked = []
+          last = running
+        }
+      } finally {
+        running = null
+      }
+    },
+    steer: (text) => {
+      steering = steering.then(() => put(text))
+      return steering
+    },
+  }
+}
+
 async function runAcpHeadless(
   command: readonly string[],
+  options: AcpHeadlessOptions,
   argv: readonly string[],
   host: HeadlessHost,
 ): Promise<HeadlessSession> {
@@ -231,13 +324,25 @@ async function runAcpHeadless(
     replaying: false,
     asked: [],
     tools: new Set<string>(),
+    openTools: new Set<string>(),
     reply: "",
+    step: undefined,
+    midStep: false,
+    unanswered: false,
+    permission: null,
   }
   const client = createAcpHeadlessClient(child, state, host)
   child.stderr.resume()
 
+  let steers = false
   try {
-    await client.initialize()
+    const { agentInfo } = await client.initialize()
+    const { steersSince } = options
+    steers =
+      !state.group &&
+      steersSince !== undefined &&
+      isVersion(agentInfo?.version) &&
+      compareSemver(agentInfo.version, steersSince) >= 0
     await openConversation(
       host,
       (resume) => openAcpSession(client, state, host, resume),
@@ -251,6 +356,7 @@ async function runAcpHeadless(
   }
 
   const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+  const prompts = acpPrompts(client, state)
   const queue: string[] = []
   let active = false
   let closed = false
@@ -258,15 +364,17 @@ async function runAcpHeadless(
   const runTurn = async (text: string): Promise<void> => {
     state.asked = []
     state.reply = ""
+    state.openTools.clear()
+    state.unanswered = false
     let failure: string | undefined
     let stopReason: string | undefined
     const one = async (promptText: string): Promise<void> => {
       if (state.blocked) throw new Error(state.blocked)
-      const result = await client.prompt(state.session, promptText)
+      const result = await prompts.prompt(promptText)
       stopReason = result.stopReason
       if (state.blocked) throw new Error(state.blocked)
       const failed = ENGINE_NOTICE.exec(state.reply)
-      if (!failed) host.settle(state.reply)
+      if (!failed) settleReply(state, host)
       else {
         const said = state.reply.slice(0, failed.index)
         if (said.trim()) host.settle(said)
@@ -288,7 +396,9 @@ async function runAcpHeadless(
     } catch (err) {
       failure = messageOf(err)
     }
+    const owed = state.unanswered && stopReason === "cancelled"
     host.turnEnd(failure ?? (stopReason === "refusal" ? "refused" : undefined))
+    if (owed && queue.length === 0) queue.push(ANSWER_AFTER_STOP)
   }
   const pump = (): void => {
     if (closed || active) return
@@ -301,10 +411,15 @@ async function runAcpHeadless(
       if (!closed) pump()
     })
   }
-  const send = (text: string): void => {
-    if (closed) return
+  const enqueue = (text: string): void => {
     queue.push(text)
     pump()
+  }
+  const send = (text: string): void => {
+    if (closed) return
+    if (steers && prompts.running() && !text.startsWith("/"))
+      void prompts.steer(text).then((took) => took || enqueue(text))
+    else enqueue(text)
   }
 
   return {
@@ -313,6 +428,16 @@ async function runAcpHeadless(
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done,
     send,
+    ...(steers
+      ? {
+          steer: async (text: string, id: string) => {
+            const took = await prompts.steer(text)
+            if (took) host.read(id)
+            return took
+          },
+          steersInto: "now" as const,
+        }
+      : {}),
     interrupt: async () => client.cancel(state.session),
     setMode: async (want) => {
       if (state.group) return
@@ -331,6 +456,6 @@ async function runAcpHeadless(
   }
 }
 
-export function acpHeadless(command: readonly string[]): HeadlessRunner {
-  return (argv, host) => runAcpHeadless(command, argv, host)
+export function acpHeadless(command: readonly string[], options: AcpHeadlessOptions = {}): HeadlessRunner {
+  return (argv, host) => runAcpHeadless(command, options, argv, host)
 }

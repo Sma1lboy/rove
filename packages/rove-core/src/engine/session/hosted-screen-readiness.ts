@@ -104,6 +104,16 @@ export async function inputBoxShown(
   return engineWaits(protocol, (await hostedScreenRows(rpc, key)) ?? [])?.for === "input"
 }
 
+export async function engineWorking(
+  rpc: HostedSessionRpc,
+  key: string,
+  vendor: VendorId | null | undefined,
+): Promise<boolean> {
+  const manifest = vendor ? protocolSpec(vendor).screenManifest : undefined
+  const screen = manifest && (await hostedScreen(rpc, key))
+  return Boolean(manifest && screen && classifyScreen(manifest, screen) === "working")
+}
+
 export async function inputBoxEmpty(
   rpc: HostedSessionRpc,
   key: string,
