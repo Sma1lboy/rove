@@ -322,7 +322,11 @@ stdout sink. The sink and the measured cell size are installed by
 kitty (not under tmux/screen/zellij); any other process leaves the emulator
 untouched. `CSI 16 t` is answered from the same measured size, never guessed.
 omp is told to emit placeholders through `EngineCapabilities.inlineImageEnv`,
-exported only by GUI-initiated launches.
+exported by every engine launch: the terminal app, the daemon, Rove Web,
+Desktop, routines and `rove api`. Rove Web draws them itself. Whoever starts a
+session cannot know which screen opens it later, so the reader decides: a GUI
+whose terminal does not draw Kitty graphics shows placeholder cells as blanks
+(`xterm-chunks.ts`), and plain-text reads of a screen (`terminalRows`) do too.
 
 Forwarded: transmits (`a=t`, `a=T` with `U=1`), virtual placements (`a=p`,
 `U=1`), deletes by image id (`d=i|I`). Every command is rewritten with `q=2`.
@@ -335,10 +339,11 @@ Limits:
 
 - **Direct placements are unsupported**; a program must use the placeholder path (`U=1`).
 - Images are re-sent from the byte ring on reattach, but a parked-and-woken tab restores its screen from a serialized stream that holds no APCs, so its images come back only if they reappear in the delta.
-- Images reach only GUIs attached while the bytes are fed; a session started elsewhere shows raw placeholder cells in a GUI that does not draw them.
+- Images reach only GUIs attached while the bytes are fed, live or from the replay. A GUI that does not draw them leaves an empty space where the picture is.
 - Image ids are the program's own; two panes that pick the same id overwrite each other.
 - The cell size is measured once at boot; a font change needs a restart.
-- Engines launched by the daemon or `rove api` (routines, `add`) and bare shell tabs get no image env.
+- Bare shell tabs get no image env, and an engine that was already running keeps the env it started with.
+- pi has no placeholder mode, only direct placements, so it gets no image env and keeps its text label.
 
 <a id="prior-work"></a>
 
