@@ -12,11 +12,13 @@ import {
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ChatChip, QueueRows, SendOrStop, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
+import { ahead } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useLinkBadges } from "../review/link-badges.tsx"
 import { useStore } from "../store.ts"
@@ -73,6 +75,36 @@ function fileScope(list: readonly Attachment[]): string {
     .join(" ")
 }
 
+export async function cancelQueued(model: AppModel, id: string, item: GroupQueued): Promise<boolean> {
+  try {
+    await ahead(
+      model,
+      "bots.groupRead",
+      { id },
+      (now: GroupThread) => ({
+        ...now,
+        ...(now.queue && { queue: now.queue.filter((q) => q.id !== item.id) }),
+      }),
+      () => model.client.request("bots.groupCancel", { id, queued: item.id }),
+    )
+    return true
+  } catch (err) {
+    const sent = err instanceof Error && /Already sent/.test(err.message)
+    toast(t(sent ? "bots.queueGone" : "bots.queueCancelFailed"), "error")
+    return false
+  }
+}
+
+export async function resumeQueue(model: AppModel, id: string): Promise<void> {
+  try {
+    // act-ok: 3 恢复排队的链接等待时变三个点
+    await model.client.request("bots.groupResume", { id })
+  } catch (err) {
+    toast(t("bots.queueResumeFailed"), "error")
+    throw err
+  }
+}
+
 function ReplyPreview({ m, cancel }: { m: GroupMsg; cancel: () => void }) {
   return (
     <div
@@ -121,6 +153,7 @@ export function GroupComposer({
   const setText = (value: string) => setDraft(key, value)
   const [failed, setFailed] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const [resuming, setResuming] = useState(false)
   const own = useRef<HTMLTextAreaElement>(null)
   const editing = useRef<string | null>(null)
   const replyNow = useRef(reply)
@@ -250,18 +283,7 @@ export function GroupComposer({
       setSending(false)
     }
   }
-  const cancel = async (item: GroupQueued) => {
-    try {
-      await model.client.request("bots.groupCancel", { id: group.id, queued: item.id })
-      return true
-    } catch (err) {
-      const sent = err instanceof Error && /Already sent/.test(err.message)
-      toast(t(sent ? "bots.queueGone" : "bots.queueCancelFailed"), "error")
-      return false
-    } finally {
-      reload()
-    }
-  }
+  const cancel = (item: GroupQueued) => cancelQueued(model, group.id, item)
   const here = queue.filter((q) => q.thread === inThread)
   const elsewhere = queue.length - here.length
   const edit = async (item: GroupQueued) => {
@@ -280,6 +302,16 @@ export function GroupComposer({
     field.current?.focus()
   }
   const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
+  const resume = () => {
+    if (resuming) return
+    setResuming(true)
+    void resumeQueue(model, group.id)
+      .catch(() => {})
+      .finally(() => {
+        setResuming(false)
+        reload()
+      })
+  }
   const scope = fileScope(attachments)
   useEffect(() => {
     if (text === "") dropFailed(key)
@@ -368,17 +400,8 @@ export function GroupComposer({
         }
         bar={{
           start: resumable ? (
-            <Button
-              variant="link"
-              data-group-resume=""
-              onClick={() =>
-                void model.client
-                  .request("bots.groupResume", { id: group.id })
-                  .catch(() => {})
-                  .finally(reload)
-              }
-            >
-              {t("bots.queueResume")}
+            <Button variant="link" busy={resuming} data-group-resume="" onClick={resume}>
+              {resuming ? <Dots /> : t("bots.queueResume")}
             </Button>
           ) : null,
           end: (

@@ -1,10 +1,4 @@
-import {
-  type GroupBoard,
-  type GroupQuote,
-  type GroupThread,
-  type GroupTurn,
-  groupBusy,
-} from "@sma1lboy/rove-core/bots/group.ts"
+import { type GroupQuote, type GroupThread, type GroupTurn, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { JumpToLatest } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
@@ -22,6 +16,7 @@ import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { PANE } from "../ui/shell/shell.ts"
 import { useGroupActions } from "./bot-group-actions.tsx"
 import { ActivityStrip } from "./bot-group-activity.tsx"
+import type { ShownBoard } from "./bot-group-board.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { EmptyGroup, GoneDraft } from "./bot-group-empty.tsx"
 import { sentNames } from "./bot-group-handoff.tsx"
@@ -100,7 +95,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const cue = turn ? `${turn.seq}:${turn.replies.filter((r) => r.state !== "pending").length}` : "0"
   const boardCue = turn ? `${turn.seq}:${turn.replies.reduce((n, r) => n + (r.board?.length ?? 0), 0)}` : "0"
   const threadCue = Math.max(0, ...history.turns.filter((x) => x.thread).map((x) => x.seq))
-  const board = useRemembered<GroupBoard>(model, "bots.boardRead", { id }, { cue: boardCue })
+  const board = useRemembered<ShownBoard>(model, "bots.boardRead", { id }, { cue: boardCue })
   const names = sentNames(tasks, useTaskRepos(model), board.value?.sent ?? [])
   const pending = (board.value?.items ?? []).filter((item) => !item.done)
   const boardCount = { todo: pending.filter((item) => item.kind === "todo").length, open: pending.length }

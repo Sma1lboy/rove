@@ -111,6 +111,8 @@ if (new URLSearchParams(globalThis.location?.search).has("archive")) {
   sent.set(archive.group.id, archive.sent)
 }
 const asides = new Map<number, GroupTurn>()
+const typingDemo = new URLSearchParams(globalThis.location?.search).has("typing")
+const live = new Map<string, GroupTurn>()
 
 function demoFollow(op: string, args: Record<string, unknown>, id: string) {
   const items = boards.get(id) ?? []
@@ -230,6 +232,20 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
         ],
       }
     }
+    if (typingDemo) {
+      let liveTurn = live.get(id)
+      if (!liveTurn) {
+        liveTurn = {
+          seq: (turn?.seq ?? 0) + 1,
+          at: Date.now(),
+          text: "Can you both check the launch checklist?",
+          open: true,
+          replies: group.members.map((member) => ({ member, state: "pending" as const, stage: "reply" as const })),
+        }
+        live.set(id, liveTurn)
+      }
+      return { group, turn: liveTurn, ...(id === "archive" && waiting.length && { queue: waiting }) }
+    }
     return { group, turn, ...(id === "archive" && waiting.length && { queue: waiting }) }
   }
   if (op.startsWith("bots.board")) return demoBoard(op, args, id)
@@ -258,7 +274,22 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
     if (at < 0) throw new Error("Already sent")
     waiting.splice(at, 1)
   }
-  if (op === "bots.groupCancel" || op === "bots.groupStop" || op === "bots.groupResume") return { ok: true }
+  if (op === "bots.groupStop") {
+    const liveTurn = live.get(id)
+    const who = typeof args.member === "string" ? args.member : null
+    if (liveTurn && liveTurn.seq === Number(args.seq)) {
+      live.set(id, {
+        ...liveTurn,
+        replies: liveTurn.replies.map((reply) =>
+          (!who || reply.member.taskId === who) && reply.state === "pending"
+            ? { ...reply, state: "stopped" as const }
+            : reply,
+        ),
+      })
+    }
+    return { ok: true }
+  }
+  if (op === "bots.groupCancel" || op === "bots.groupResume") return { ok: true }
   if (op === "bots.groupHistory") return { turns: turns.filter((turn) => turn.seq < Number(args.before)).slice(-8) }
   if (op === "bots.groupSearch" || op === "bots.groupAround") return demoFind(op, args, turns)
   if (op === "bots.groupSend") {

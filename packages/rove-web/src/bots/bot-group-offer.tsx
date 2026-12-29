@@ -4,9 +4,63 @@ import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
+import { createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { HINT } from "../ui/controls/text.ts"
 import type { GroupMsg } from "./bot-group-messages.ts"
+
+export type OfferState = "taking" | "declining" | "gone"
+export const offers = createStore<Readonly<Record<string, OfferState>>>({})
+
+export const setOffer = (ref: string, state: OfferState | null): void => {
+  const cur = offers.get()
+  if (state === null) {
+    if (!(ref in cur)) return
+    const { [ref]: _, ...rest } = cur
+    offers.set(rest)
+  } else if (cur[ref] !== state) {
+    offers.set({ ...cur, [ref]: state })
+  }
+}
+
+export function takeOffer(
+  model: AppModel,
+  id: string,
+  m: { readonly ref: string; readonly seq: number },
+  picks: readonly number[] | null,
+  after: {
+    readonly reloadRead: () => void
+    readonly reloadBoard: () => void
+    readonly reloadHistoryAt: (seq: number) => Promise<unknown>
+  },
+): void {
+  const ref = m.ref
+  if (offers.get()[ref] === "taking") return
+  setOffer(ref, picks ? "taking" : "declining")
+  void model.client
+    // act-ok: 3 提议卡等回话时按钮三个点
+    .request<Partial<Taken>>(picks ? "bots.offerTake" : "bots.offerDecline", {
+      id,
+      ref,
+      ...(picks && { picks }),
+    })
+    .then((took) => {
+      if (picks) {
+        setOffer(ref, "gone")
+        tookToast(took)
+      }
+    })
+    .catch(() => {
+      setOffer(ref, null)
+      toast(t("bots.offerBusy"), "error")
+    })
+    .finally(() => {
+      after.reloadRead()
+      after.reloadBoard()
+      void after.reloadHistoryAt(m.seq + 1).catch(() => {})
+    })
+}
 
 const LEAD = { decision: "flag", point: "point-filled", link: "link" } as const
 const KIND = {
@@ -19,13 +73,16 @@ const KIND = {
 export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: readonly number[] | null) => void }) {
   const offer = props.m.offer
   const [off, setOff] = useState<ReadonlySet<number>>(new Set())
+  const state = useStore(offers)[props.m.ref]
   if (!offer) return null
-  if (offer.closed)
+  if (state === "gone") return null
+  if (offer.closed || state === "declining")
     return (
       <p className={`m-0 mt-1 ${HINT}`} data-msg-offer="declined">
         {t("bots.offerDeclined")}
       </p>
     )
+  const taking = state === "taking"
   const picks = offer.items.flatMap((_, i) => (off.has(i) ? [] : [i]))
   return (
     <div
@@ -44,7 +101,10 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
             name={item.text}
             subtitle={t(KIND[item.kind])}
             checked={!off.has(i)}
-            onToggle={() => setOff(new Set(off.has(i) ? [...off].filter((n) => n !== i) : [...off, i]))}
+            disabled={taking}
+            onToggle={() => {
+              if (!taking) setOff(new Set(off.has(i) ? [...off].filter((n) => n !== i) : [...off, i]))
+            }}
           />
         )
       })}
@@ -54,10 +114,24 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
         </p>
       )}
       <div className="flex gap-2 pt-1">
-        <Button size="sm" tone="primary" disabled={!picks.length} data-offer-add="" onClick={() => props.take(picks)}>
+        <Button
+          size="sm"
+          tone="primary"
+          busy={taking}
+          disabled={!picks.length}
+          data-offer-add=""
+          onClick={() => props.take(picks)}
+        >
           {t("bots.offerAdd", { count: picks.length })}
         </Button>
-        <Button size="sm" data-offer-skip="" onClick={() => props.take(null)}>
+        <Button
+          size="sm"
+          aria-disabled={taking || undefined}
+          data-offer-skip=""
+          onClick={() => {
+            if (!taking) props.take(null)
+          }}
+        >
           {t("bots.offerSkip")}
         </Button>
       </div>

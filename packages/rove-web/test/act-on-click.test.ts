@@ -38,16 +38,7 @@ const EXPLAINED: Readonly<Record<string, string>> = {
 
 const TODO_ONLY_SHRINKS: readonly string[] = [
   "bots/bot-file.tsx bots.fileSave",
-  "bots/bot-group-actions.tsx bots.boardAdd",
   "bots/bot-group-actions.tsx bots.groupAnswer",
-  "bots/bot-group-actions.tsx bots.offerDecline",
-  "bots/bot-group-actions.tsx bots.offerTake",
-  "bots/bot-group-activity.tsx bots.groupStop",
-  "bots/bot-group-board.tsx bots.boardAdd",
-  "bots/bot-group-board.tsx bots.boardDone",
-  "bots/bot-group-board.tsx bots.boardRemove",
-  "bots/bot-group-composer.tsx bots.groupCancel",
-  "bots/bot-group-composer.tsx bots.groupResume",
   "bots/bot-group-composer.tsx bots.groupSend",
   "bots/bot-group-handoff.tsx bots.handOff",
   "bots/bot-look.tsx bots.lookSet",
