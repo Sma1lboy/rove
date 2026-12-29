@@ -305,6 +305,14 @@ const PARTS = {
       await chain(seat, m, 3)
     })
     check("a note at the top edge of a part that scrolls sideways stays, and goes in the same long picture", stays && wide.seen.length === 1 && around(wide.seen[0]?.height ?? 0, wide.tall), [stays, wide.seen, wide.tall])
+    const late = await sentFrom("/late", async (seat, m) => {
+      await to(m, "#h3")
+      await (await m.frame()).evaluate(() => Reflect.set(window, "late", scrollY + 500))
+      await chain(seat, m, 6)
+      await seat.page.mouse.wheel(0, -1500)
+      await m.rest()
+    })
+    check("a button that shows up only after the page has scrolled does not split the long picture", late.seen.length === 1 && around(late.seen[0]?.height ?? 0, late.tall), [late.seen, late.tall])
     return last as unknown as Seat
   },
 

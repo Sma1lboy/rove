@@ -37,7 +37,6 @@ export function shotsOf(
   let pending: Band[] = []
   let last: Band | null = null
   let missed = 0
-  let pins: HTMLElement[] = []
   const kept = new Map<Element, Point>()
   const stirred = new Map<Element, Point>()
   const calmed = new Set<Element>()
@@ -215,7 +214,9 @@ export function shotsOf(
       move(box, slide(h.left, h.right, view.left, view.right), h.top - PAD + band.done - band.lap - view.top)
     }
     const starts = band.done === 0
-    if (starts) pins = pinsOf(box)
+    await painted()
+    const pins = band.apart ? [] : pinsOf(box)
+    for (const el of [...veiled.keys()]) if (!pins.includes(el)) shed(veiled, el, "visibility")
     const rows = () => {
       const view = windowOf(box)
       const h = hullOf(band.spots)
@@ -231,7 +232,7 @@ export function shotsOf(
       const inside = r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right
       const head = r.bottom <= view.top + Math.floor(half) && band.done > 0
       const foot = r.top >= view.top + Math.ceil(half) && first.bottom < first.h.bottom + PAD - 1
-      if (inside && !band.apart && (head || foot)) wear(veiled, el, "visibility", "hidden")
+      if (inside && (head || foot)) wear(veiled, el, "visibility", "hidden")
       else shed(veiled, el, "visibility")
     }
     place()
@@ -346,7 +347,6 @@ export function shotsOf(
       for (const spot of spots()) spot.shot = undefined
       calmed.clear()
       fixed.clear()
-      pins = []
       pending = []
       last = null
       return null

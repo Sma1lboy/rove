@@ -35,6 +35,11 @@ const WIDE = LESSON.replace(
   '<div id="wide" style="overflow:auto;border:1px solid #b9c7da"><p style="width:1400px;height:120px;margin:0;padding:8px">A table that is wider than the page and scrolls sideways.</p></div><section id="s6">',
 )
 
+const LATE = LESSON.replace(
+  "</main>",
+  '</main><div id="up" hidden style="position:fixed;right:24px;bottom:24px;width:48px;height:48px;border-radius:24px;background:#0a7d4f"></div><script>addEventListener("scroll",()=>{up.hidden=scrollY<(window.late??1e9)})</script>',
+)
+
 const APP = `${HEAD}<style>html,body{height:100%;overflow:hidden}#pane{height:calc(100% - 56px);overflow:auto}#pane::-webkit-scrollbar{width:15px;background:#eee}#pane::-webkit-scrollbar-thumb{background:#888}</style>
 <header id="top">A page that scrolls inside itself</header><div id="pane"><main>${Array.from({ length: 9 }, (_, i) => section(i + 1)).join("")}</main></div>`
 
@@ -45,7 +50,7 @@ export const lesson = Bun.serve({
   hostname: "127.0.0.1",
   fetch(req) {
     const { pathname } = new URL(req.url)
-    const body = { "/app": APP, "/dialog": DIALOG, "/moving": MOVING, "/wide": WIDE }[pathname] ?? LESSON
+    const body = { "/app": APP, "/dialog": DIALOG, "/moving": MOVING, "/wide": WIDE, "/late": LATE }[pathname] ?? LESSON
     return new Response(body, {
       headers: { "Content-Type": "text/html", "Content-Security-Policy": "style-src 'unsafe-inline'; script-src 'unsafe-inline'" },
     })
