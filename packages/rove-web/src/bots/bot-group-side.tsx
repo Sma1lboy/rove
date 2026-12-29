@@ -1,4 +1,3 @@
-import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
 import type {
   BotGroup,
   GroupMember,
@@ -24,7 +23,7 @@ import { useStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { ActivityStrip } from "./bot-group-activity.tsx"
-import { BoardPane } from "./bot-group-board.tsx"
+import { BoardPane, type ShownBoard } from "./bot-group-board.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
 import { type GroupMsg, turnIn } from "./bot-group-messages.ts"
@@ -60,7 +59,7 @@ export interface SideProps {
   mention: (member: GroupMember) => void
   close?: () => void
   marked: readonly string[]
-  board: Remembered<GroupBoard>
+  board: Remembered<ShownBoard>
   threads: Remembered<{ threads: { root: string; quote: GroupQuote; count: number; at: number }[] }>
   cue: unknown
   act: StreamActions

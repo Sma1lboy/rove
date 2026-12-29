@@ -9,6 +9,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
@@ -16,7 +17,7 @@ import { SECTION, SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type FormEvent, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import type { Remembered } from "../lib/remembered.ts"
+import { type Remembered, ahead } from "../lib/remembered.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { dropDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
@@ -24,10 +25,61 @@ import { toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
 
+export type ShownItem = BoardItem & { readonly pending?: true }
+export type ShownBoard = Omit<GroupBoard, "items"> & { readonly items: readonly ShownItem[] }
+
 export const boardFailed = (err: unknown) =>
   err instanceof Error && /Board full/.test(err.message)
     ? t("bots.boardFull", { max: BOARD_ITEMS })
     : t("bots.boardError")
+
+let pendingSeq = 0
+
+export interface BoardAdd {
+  readonly kind: BoardKind
+  readonly text: string
+  readonly url?: string
+  readonly from?: string
+}
+
+export function addBoardItem(model: AppModel, id: string, args: BoardAdd): Promise<{ readonly same?: boolean }> {
+  const item: ShownItem = {
+    id: `pending:${++pendingSeq}`,
+    kind: args.kind,
+    text: args.text,
+    ...(args.url === undefined ? {} : { url: args.url }),
+    by: { kind: "owner" },
+    at: Date.now(),
+    pending: true,
+  }
+  return ahead(
+    model,
+    "bots.boardRead",
+    { id },
+    (now: ShownBoard) => ({ ...now, items: [...now.items, item] }),
+    () => model.client.request<{ readonly same?: boolean }>("bots.boardAdd", { id, ...args }),
+  )
+}
+
+export function boardRun(model: AppModel, id: string, op: string, args: Record<string, unknown>): void {
+  const at = Date.now()
+  const change = (now: ShownBoard): ShownBoard => {
+    if (op === "bots.boardDone")
+      return {
+        ...now,
+        items: now.items.map((item) => {
+          if (item.id !== args.item) return item
+          const { done: _, ...rest } = item
+          return args.done ? { ...rest, done: { by: { kind: "owner" as const }, at } } : rest
+        }),
+      }
+    if (op === "bots.boardRemove") return { ...now, items: now.items.filter((item) => item.id !== args.item) }
+    return now
+  }
+  void ahead(model, "bots.boardRead", { id }, change, () => model.client.request(op, { id, ...args })).catch(() =>
+    toast(t("bots.boardError"), "error"),
+  )
+}
 
 const KINDS: readonly BoardKind[] = ["todo", "decision", "point", "link"]
 const LEAD = { decision: "flag", point: "point-filled", link: "link" } as const
@@ -39,7 +91,7 @@ const KIND_LABEL = {
 } as const
 
 function Item(props: {
-  item: BoardItem
+  item: ShownItem
   locale: string
   marked: boolean
   run: (op: string, args: Record<string, unknown>) => void
@@ -53,21 +105,26 @@ function Item(props: {
   const { item } = props
   const by = item.by.kind === "owner" ? t("bots.you") : item.by.member.name
   const done = !!item.done
+  const pending = !!item.pending
   const lead = item.kind === "todo" ? "check" : LEAD[item.kind]
   return (
     <li
-      className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-item px-2 py-2 transition-colors duration-120 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
+      className={`group/item relative -mx-2 flex min-w-0 gap-2 rounded-item px-2 py-2 transition-colors duration-120 hover:bg-accent/50 data-flash:bg-primary-soft ${pending ? "opacity-60" : "motion-safe:animate-fade-in"}`}
       data-board-item={item.id}
       data-flash={props.marked ? "" : undefined}
       data-board-kind={item.kind}
     >
       {item.kind === "todo" ? (
         // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox is the control
-        <label className="mt-0.5 flex-none cursor-pointer">
+        <label className={pending ? "mt-0.5 flex-none cursor-default" : "mt-0.5 flex-none cursor-pointer"}>
           <Checkbox
             checked={done}
+            disabled={pending}
             aria-label={item.text}
-            onChange={() => props.run("bots.boardDone", { item: item.id, done: !done })}
+            onChange={() => {
+              // act-ok: 1 看板勾选立刻变，失败恢复
+              if (!pending) props.run("bots.boardDone", { item: item.id, done: !done })
+            }}
           />
         </label>
       ) : (
@@ -99,38 +156,50 @@ function Item(props: {
           </p>
         )}
       </div>
-      <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-icon bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">
-        {item.from && (
+      {pending && (
+        <span className="mt-0.5 flex-none text-subtle-foreground">
+          <Dots />
+        </span>
+      )}
+      {!pending && (
+        <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-icon bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">
+          {item.from && (
+            <Button
+              variant="icon"
+              aria-label={t("bots.boardSource")}
+              title={t("bots.boardSource")}
+              data-board-source={item.from}
+              onClick={() => props.reveal(item.from ?? "")}
+            >
+              <Icon name="reply" size="md" />
+            </Button>
+          )}
+          {props.hand && !done && (
+            <Button
+              variant="icon"
+              aria-label={t("bots.hand")}
+              title={t("bots.hand")}
+              data-board-hand={item.id}
+              onClick={() => props.hand?.(item)}
+            >
+              <Icon name="forward" size="md" />
+            </Button>
+          )}
           <Button
             variant="icon"
-            aria-label={t("bots.boardSource")}
-            title={t("bots.boardSource")}
-            data-board-source={item.from}
-            onClick={() => props.reveal(item.from ?? "")}
+            // act-ok: 1 按钮文案键，不是请求
+            aria-label={t("bots.boardRemove")}
+            // act-ok: 1 按钮文案键，不是请求
+            title={t("bots.boardRemove")}
+            onClick={() => {
+              // act-ok: 1 看板移除立刻变，失败恢复
+              props.run("bots.boardRemove", { item: item.id })
+            }}
           >
-            <Icon name="reply" size="md" />
+            <Icon name="delete" size="md" />
           </Button>
-        )}
-        {props.hand && !done && (
-          <Button
-            variant="icon"
-            aria-label={t("bots.hand")}
-            title={t("bots.hand")}
-            data-board-hand={item.id}
-            onClick={() => props.hand?.(item)}
-          >
-            <Icon name="forward" size="md" />
-          </Button>
-        )}
-        <Button
-          variant="icon"
-          aria-label={t("bots.boardRemove")}
-          title={t("bots.boardRemove")}
-          onClick={() => props.run("bots.boardRemove", { item: item.id })}
-        >
-          <Icon name="delete" size="md" />
-        </Button>
-      </span>
+        </span>
+      )}
     </li>
   )
 }
@@ -138,7 +207,7 @@ function Item(props: {
 export function BoardPane(props: {
   model: AppModel
   id: string
-  read: Remembered<GroupBoard>
+  read: Remembered<ShownBoard>
   locale: string
   reveal: (ref: string) => void
   marked: readonly string[]
@@ -159,29 +228,22 @@ export function BoardPane(props: {
     if (first && loaded)
       box.current?.querySelector(`[data-board-item="${CSS.escape(first)}"]`)?.scrollIntoView({ block: "center" })
   }, [first, loaded])
-  const run = (op: string, args: Record<string, unknown>) =>
-    void model.client
-      .request(op, { id, ...args })
-      .catch(() => toast(t("bots.boardError"), "error"))
-      .finally(read.reload)
+  const run = (op: string, args: Record<string, unknown>) => boardRun(model, id, op, args)
   const add = (e: FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
     if (kind === "link" && !/^https:\/\/\S+$/.test(url.trim())) return toast(t("bots.boardBadLink"), "error")
-    void model.client
-      .request<{ same?: boolean }>("bots.boardAdd", {
-        id,
-        kind,
-        text: text.trim(),
-        ...(kind === "link" && { url: url.trim() }),
-      })
+    const args = { kind, text: text.trim(), ...(kind === "link" ? { url: url.trim() } : {}) }
+    clear()
+    void addBoardItem(model, id, args)
       .then((res) => {
         if (res.same) toast(t("bots.boardSame"))
-        clear()
         setAdding(false)
       })
-      .catch((err: unknown) => toast(boardFailed(err), "error"))
-      .finally(read.reload)
+      .catch((err: unknown) => {
+        patch({ kind, text, url })
+        toast(boardFailed(err), "error")
+      })
   }
   const items = [...(read.value?.items ?? [])].reverse()
   const open = KINDS.flatMap((k) => items.filter((item) => !item.done && item.kind === k))
@@ -250,6 +312,7 @@ export function BoardPane(props: {
           )}
           <div className="flex gap-2">
             <Button type="submit" size="sm" tone="primary" disabled={!text.trim()}>
+              {/* act-ok: 1 按钮文案键，不是请求 */}
               {t("bots.boardAdd")}
             </Button>
             <Button

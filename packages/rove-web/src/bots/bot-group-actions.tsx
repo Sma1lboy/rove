@@ -5,13 +5,13 @@ import type { AppModel } from "../model.ts"
 import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { dialog, toast } from "../ui.ts"
 import { stopMember } from "./bot-group-activity.tsx"
-import { boardFailed } from "./bot-group-board.tsx"
+import { addBoardItem, boardFailed } from "./bot-group-board.tsx"
 import { groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
 import { followUpDialog } from "./bot-group-followup.tsx"
 import { type HandSource, handOffDialog } from "./bot-group-handoff.tsx"
 import type { GroupMsg } from "./bot-group-messages.ts"
-import { type Taken, tookToast } from "./bot-group-offer.tsx"
+import { takeOffer } from "./bot-group-offer.tsx"
 import type { SideTab } from "./bot-group-side.tsx"
 import type { StreamActions } from "./bot-group-stream.tsx"
 import { openOwnerLook } from "./bot-owner.tsx"
@@ -64,20 +64,7 @@ export function useGroupActions(args: {
 
   const act: StreamActions = {
     model,
-    offer: (m, picks) =>
-      void model.client
-        .request<Partial<Taken>>(picks ? "bots.offerTake" : "bots.offerDecline", {
-          id,
-          ref: m.ref,
-          ...(picks && { picks }),
-        })
-        .then((took) => picks && tookToast(took))
-        .catch(() => toast(t("bots.offerBusy"), "error"))
-        .finally(() => {
-          reloadRead()
-          reloadBoard()
-          void reloadHistoryAt(m.seq + 1).catch(() => {})
-        }),
+    offer: (m, picks) => takeOffer(model, id, m, picks, { reloadRead, reloadBoard, reloadHistoryAt }),
     hand: (m) => hand({ from: m.ref, text: m.text }),
     handItem: (item) => hand({ item: item.id, text: [item.text, item.url].filter(Boolean).join("\n") }),
     room: board && Math.max(0, BOARD_ITEMS - board.items.length),
@@ -93,16 +80,13 @@ export function useGroupActions(args: {
       side("threads")
     },
     board: (m) =>
-      void model.client
-        .request<{ same?: boolean }>("bots.boardAdd", {
-          id,
-          kind: "point",
-          text: m.text.replace(/\s+/g, " ").trim().slice(0, 280),
-          from: m.ref,
-        })
+      void addBoardItem(model, id, {
+        kind: "point",
+        text: m.text.replace(/\s+/g, " ").trim().slice(0, 280),
+        from: m.ref,
+      })
         .then((res) => toast(t(res.same ? "bots.boardSame" : "bots.addedToBoard")))
-        .catch((err: unknown) => toast(boardFailed(err), "error"))
-        .finally(reloadBoard),
+        .catch((err: unknown) => toast(boardFailed(err), "error")),
     reveal: (ref) => void reveal(ref),
     stop: (m) => m.who && stopMember(model, id, m.seq, m.who, reloadRead),
     answer: (m, key) =>
