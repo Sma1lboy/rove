@@ -26,7 +26,7 @@ if (!built.success) throw new AggregateError(built.logs, "the host did not build
 const zip = Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.from("fake package")])
 const files = {
   "bad.zip": Buffer.from("nope"),
-  "interleaf.zip": zip,
+  "demo-reader.zip": zip,
   "wrong.png": png(64),
   "icon.png": png(128),
   "shot.png": png(1280, 800),
@@ -159,7 +159,7 @@ async function publish(mode: (typeof MODES)[number]): Promise<void> {
     expect(lost.error).toContain("missing.zip")
     await upload("Select file", "bad.zip")
     await sees("not a ZIP")
-    await upload("Select file", "interleaf.zip")
+    await upload("Select file", "demo-reader.zip")
     await sees("Package uploaded")
     expect(site.state.item?.package.sha256).toBe(createHash("sha256").update(zip).digest("hex"))
 
