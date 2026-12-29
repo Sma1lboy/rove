@@ -160,7 +160,6 @@ test("an older read that lands after the send does not flash the old value", asy
     await Promise.resolve()
     await Promise.resolve()
   })
-  // The send finished, but the read started before it is still in flight.
   await act(async () => {
     reads[0]?.resolve({ rows: [{ id: "1", v: "old" }] })
     await Promise.resolve()
