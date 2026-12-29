@@ -102,7 +102,8 @@ export async function drawnCapture(page: Page): Promise<void> {
       const stream = canvas.captureStream(10)
       const again = async () => {
         if (stream.getTracks().every((track) => track.readyState === "ended")) return
-        await draw().catch(() => {})
+        if (Reflect.get(window, "__roveStill")) ctx.drawImage(canvas, 0, 0)
+        else await draw().catch(() => {})
         setTimeout(again, 60)
       }
       void again()

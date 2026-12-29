@@ -318,6 +318,26 @@ const PARTS = {
     return last as unknown as Seat
   },
 
+  async still(url: string, task: string) {
+    const seat = await visit(url, task, "/", false)
+    const m = tools(seat)
+    await m.until("the page", async () => (await m.rect("#h2")).height > 0)
+    await m.begin()
+    await (await m.frame()).evaluate(() => document.querySelector("#h2")!.scrollIntoView({ block: "center", behavior: "instant" }))
+    await m.rest()
+    await m.circle("#h2", [100, 24])
+    await seat.page.mouse.wheel(0, 2600)
+    await m.rest()
+    await seat.page.evaluate(() => Reflect.set(window, "__roveStill", true))
+    const b = await m.box()
+    const color = await markColor(seat.page)
+    const toast = seat.page.getByText("1 of your marks did not get into the pictures").first()
+    const [pictures, said] = await Promise.all([send(seat), toast.waitFor().then(() => true, () => false)])
+    const seen = await Promise.all(pictures.map((png) => marksIn(seat.page, png, color)))
+    check("a shared screen that stops changing still sends the whole view, and says a mark is missing", (await m.top()) > 2600 && seen.length === 1 && Math.abs(seen[0]!.height - b.height) <= 1 && said, [seen, b, said])
+    return seat
+  },
+
   async app(url: string, task: string) {
     const seat = await visit(url, task, "/app", false)
     const m = tools(seat)
