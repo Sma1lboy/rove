@@ -101,6 +101,7 @@ test("an offer card focuses the composer from both buttons and only notices item
   await act_(() => (container.querySelector("[data-offer-add]") as HTMLElement).click())
   expect(take).toHaveBeenCalledWith([0])
   expect(focus).toHaveBeenCalledTimes(1)
+  expect(focus.mock.calls[0]?.[0]).toBe(container.querySelector('[data-msg-offer="3.1"]'))
   await act_(() => (container.querySelector("[data-offer-skip]") as HTMLElement).click())
   expect(take).toHaveBeenCalledWith(null)
   expect(focus).toHaveBeenCalledTimes(2)

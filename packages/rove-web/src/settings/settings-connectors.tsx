@@ -261,7 +261,7 @@ function useGithubActions(model: AppModel, everywhere?: boolean) {
     try {
       await work()
     } finally {
-      setBusy(null)
+      setBusy((now) => (now === key ? null : now))
     }
   }
   const login = (key: string) =>

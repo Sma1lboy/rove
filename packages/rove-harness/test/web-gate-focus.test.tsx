@@ -93,3 +93,70 @@ test("answering a gate keeps focus on the picked option and moves it to the mess
   })
   expect(document.activeElement).toBe(field())
 })
+
+test("answering a gate leaves focus alone on touch and when typing elsewhere", async () => {
+  const original = window.matchMedia
+  const setup = async () => {
+    const answer = Promise.withResolvers<unknown>()
+    const client = new BridgeClient("ws://test", "test")
+    vi.spyOn(client, "request").mockImplementation(((op: string) => {
+      if (op === "gate.answer") return answer.promise
+      return Promise.resolve({ lines: [], gates: [] })
+    }) as never)
+    const model = new AppModel(client)
+    model.tasks.set({ tasks: [{ id: "T1", label: "Alfred" }], gates: [gate], attention: [] } as never)
+    root = createRoot(container)
+    await act(async () =>
+      root?.render(
+        <InboxPeek
+          model={model}
+          taskId="T1"
+          tabId="tab-1"
+          mode="gate"
+          gates={[gate] as never}
+          onOpenTab={() => {}}
+          onReplied={() => {}}
+        />,
+      ),
+    )
+    await act(async () => flush())
+    return answer
+  }
+  try {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("coarse"),
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    const touchAnswer = await setup()
+    const touchOption = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (el) => el.getAttribute("aria-label") === "Only shadcn's",
+    )!
+    await act(async () => touchOption.click())
+    await act(async () => {
+      touchAnswer.resolve({ delivered: true })
+      await flush()
+    })
+    expect(document.activeElement).not.toBe(container.querySelector("form textarea"))
+    await act(async () => root?.unmount())
+    root = undefined
+    container.replaceChildren()
+    window.matchMedia = original
+
+    const fieldAnswer = await setup()
+    const option = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (el) => el.getAttribute("aria-label") === "Only shadcn's",
+    )!
+    await act(async () => option.click())
+    const other = document.createElement("input")
+    document.body.append(other)
+    other.focus()
+    await act(async () => {
+      fieldAnswer.resolve({ delivered: true })
+      await flush()
+    })
+    expect(document.activeElement).toBe(other)
+  } finally {
+    window.matchMedia = original
+  }
+})

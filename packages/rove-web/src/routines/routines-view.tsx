@@ -230,9 +230,30 @@ export function RoutinesView({ model }: { model: AppModel }) {
     when: when,
     openRun: openRun,
     onRunNow: () => void runNow(),
-    onToggle: (next: boolean) => toggleEnabled(next),
-    onToggleShown: (next: boolean) =>
-      setPreview((now) => (now[selected.id] === next ? now : { ...now, [selected.id]: next })),
+    onToggle: async (next: boolean) => {
+      const id = selected.id
+      try {
+        await toggleEnabled(next)
+      } finally {
+        setPreview((now) => {
+          if (!(id in now)) return now
+          const { [id]: _, ...rest } = now
+          return rest
+        })
+      }
+    },
+    onToggleShown: (next: boolean) => {
+      const id = selected.id
+      setPreview((now) => {
+        const routine = listed.find((one) => one.id === id)
+        if (!routine || routine.enabled === next) {
+          if (!(id in now)) return now
+          const { [id]: _, ...rest } = now
+          return rest
+        }
+        return now[id] === next ? now : { ...now, [id]: next }
+      })
+    },
     onEdit: selected.script ? undefined : editRoutine,
     zone,
     onDelete: requestDelete,

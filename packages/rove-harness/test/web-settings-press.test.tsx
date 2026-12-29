@@ -714,10 +714,42 @@ test("the bot endpoint drops an identical repeat while its save is pending and s
     saves[0]?.reject(new Error("refused"))
     await flush()
   })
-  expect(toasted("refused")).toBe(true)
+  expect(toasted("refused")).toBe(false)
   expect(url.value).toBe("http://127.0.0.1:3425")
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("refused")
   await typeIn(url, "http://127.0.0.1:3426")
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
+test("the bot endpoint key still shows its notice when saving fails", async () => {
+  const saves: Array<ReturnType<typeof deferred>> = []
+  const { sent } = await show(
+    (m) => <BotEndpoint client={m.client} />,
+    (op) => {
+      if (op === "bots.endpoint") return { baseUrl: "http://127.0.0.1:3425", model: "", keyHint: "" }
+      if (op === "bots.endpointSet") {
+        const save = deferred()
+        saves.push(save)
+        return save.promise
+      }
+      return {}
+    },
+  )
+  await act(async () => flush())
+  const key = container.querySelector('[data-setting-id="bots.endpoint.key"] input') as HTMLInputElement
+  expect(key, container.textContent ?? "").toBeDefined()
+  await typeIn(key, "secret")
+  await act(async () => {
+    key.focus()
+    key.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+  })
+  expect(saves).toHaveLength(1)
+  expect(sent[0]?.args).toEqual({ token: "secret" })
+  await act(async () => {
+    saves[0]?.reject(new Error("refused"))
+    await flush()
+  })
+  expect(toasted("refused")).toBe(true)
   expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 

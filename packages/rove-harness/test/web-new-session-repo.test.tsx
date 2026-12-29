@@ -399,6 +399,39 @@ describe("New session recovery", () => {
     expect(container.textContent).toContain("no engine")
   })
 
+  test("starting on touch does not open the keyboard", async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("coarse"),
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    try {
+      const gate = Promise.withResolvers<never>()
+      const { model } = setup({
+        "task.spawn": () => gate.promise,
+      })
+      root = createRoot(container)
+      await act(async () =>
+        root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "Try once" }} />),
+      )
+      await flush()
+      const area = container.querySelector("textarea") as HTMLTextAreaElement
+      const start = container.querySelector<HTMLButtonElement>('button[aria-label="Start session"]')
+      if (!start) throw new Error("missing start button")
+      await act(async () => {
+        start.focus()
+        start.click()
+      })
+      expect(area.readOnly).toBe(true)
+      expect(document.activeElement).not.toBe(area)
+      await act(async () => gate.reject(new Error("no engine")))
+      await flush()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   test("failed worktree delivery sends the edited prompt to the existing session", async () => {
     const { model, calls } = setup({
       "task.spawn": () => {

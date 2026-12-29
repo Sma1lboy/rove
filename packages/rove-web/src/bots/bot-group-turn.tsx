@@ -50,7 +50,7 @@ export interface StreamActions {
   readonly openSent?: (h: GroupHandoff) => void
   readonly sentNames?: ReadonlyMap<string, string>
   readonly model?: AppModel
-  readonly focus?: () => void
+  readonly focus?: (scope: Element | null) => void
 }
 
 export interface StreamCounts {

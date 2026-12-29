@@ -2,7 +2,7 @@ import type { BoardKind, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
@@ -74,9 +74,10 @@ export function OfferCard(props: {
   m: GroupMsg
   room?: number
   take: (picks: readonly number[] | null) => void
-  focus?: () => void
+  focus?: (scope: Element | null) => void
 }) {
   const offer = props.m.offer
+  const card = useRef<HTMLDivElement>(null)
   const [off, setOff] = useState<ReadonlySet<number>>(new Set())
   const state = useStore(offers)[props.m.ref]
   if (!offer) return null
@@ -91,6 +92,7 @@ export function OfferCard(props: {
   const picks = offer.items.flatMap((_, i) => (off.has(i) ? [] : [i]))
   return (
     <div
+      ref={card}
       className="mt-2 flex max-w-lg flex-col gap-1 rounded-panel outline-hairline outline-border bg-panel p-3 motion-safe:animate-fade-in"
       data-msg-offer={props.m.ref}
     >
@@ -127,7 +129,7 @@ export function OfferCard(props: {
           data-offer-add=""
           onClick={() => {
             props.take(picks)
-            props.focus?.()
+            props.focus?.(card.current)
           }}
         >
           {t("bots.offerAdd", { count: picks.length })}
@@ -139,7 +141,7 @@ export function OfferCard(props: {
           onClick={() => {
             if (!taking) {
               props.take(null)
-              props.focus?.()
+              props.focus?.(card.current)
             }
           }}
         >

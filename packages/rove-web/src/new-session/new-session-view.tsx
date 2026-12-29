@@ -1,10 +1,12 @@
 import { SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { useEffect, useRef, useState } from "react"
 import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
 import { panelRows } from "../engine-pick/engine-rows.ts"
 import { useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { useReturnField } from "../lib/soft-return.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -125,6 +127,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     keepPlace(prompt.trim() || attachments.length ? { repos, clones: toClones, bases } : null)
   }, [seed.retryOf, seed.machine, repos, toClones, bases, prompt, attachments.length])
   const area = useRef<HTMLTextAreaElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const voiceHosted = useVoiceHosted(model.client)
@@ -186,7 +189,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     wasBusy.current = busy
   }, [busy, error])
   useEffect(() => {
-    if (busy) area.current?.focus()
+    if (busy) focusAfterPress(area.current, formRef.current, isTouch())
   }, [busy])
 
   const dismissState = useRef({ empty: true, busy: false })
@@ -280,6 +283,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   return (
     <NewSessionFrame seed={seed} scroller={scroller} placed={remote ? remotePick !== null : pickedCount > 0}>
       <form
+        ref={formRef}
         className={C.SESSION_COMPOSER}
         onSubmit={(e) => {
           e.preventDefault()

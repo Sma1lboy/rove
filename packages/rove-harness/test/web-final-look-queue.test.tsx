@@ -23,6 +23,7 @@ let container: HTMLDivElement
 beforeEach(() => {
   container = document.body.appendChild(document.createElement("div"))
   hiddenQueued.set(new Set())
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never
 })
 
 afterEach(async () => {
@@ -82,6 +83,46 @@ test("editing a queued row dots only the edit button, ignores the other and retu
   })
   expect(onRemove).toHaveBeenCalledTimes(1)
   expect(document.activeElement).toBe(field)
+})
+
+test("removing a queued row on touch or while another field has focus leaves focus alone", async () => {
+  const onRemove = vi.fn()
+  root = createRoot(container)
+  const item = { id: "q1", text: "later" }
+  const render = () =>
+    act(async () => {
+      root?.render(
+        <form>
+          <textarea />
+          <QueueRows
+            items={[item]}
+            name="Queued"
+            tag="Queued"
+            editLabel="Edit"
+            removeLabel="Remove"
+            busy={() => null}
+            onRemove={onRemove}
+          />
+        </form>,
+      )
+    })
+  await render()
+  const field = container.querySelector("textarea") as HTMLTextAreaElement
+  window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as never
+  const remove = container.querySelector('[aria-label="Remove"]') as HTMLButtonElement
+  await act(async () => {
+    remove.focus()
+    remove.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }))
+  })
+  expect(document.activeElement).not.toBe(field)
+
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never
+  const other = document.createElement("input")
+  container.append(other)
+  other.focus()
+  await act(async () => remove.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })))
+  expect(document.activeElement).toBe(other)
+  expect(document.activeElement).not.toBe(field)
 })
 
 test("cancelling for an edit answers before the list refresh finishes", async () => {

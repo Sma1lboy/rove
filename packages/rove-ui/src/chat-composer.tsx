@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Dots } from "./dots"
 import { Icon } from "./icon"
+import { focusAfterPress } from "./lib/focus-after-press.ts"
 import { Arrive } from "./motion"
 import { CLEAR_FILL } from "./recipes"
 
@@ -456,7 +457,11 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                     onClick={(event) => {
                       if (busy !== null) return
                       if (event.detail === 0) stepOff(event.currentTarget)
-                      else event.currentTarget.closest("form")?.querySelector<HTMLTextAreaElement>("textarea")?.focus()
+                      else
+                        focusAfterPress(
+                          event.currentTarget.closest("form")?.querySelector<HTMLTextAreaElement>("textarea"),
+                          event.currentTarget.closest("li"),
+                        )
                       onRemove(item)
                     }}
                   >

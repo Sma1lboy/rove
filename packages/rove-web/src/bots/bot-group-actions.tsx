@@ -1,6 +1,8 @@
 import { BOARD_ITEMS, type GroupBoard, type GroupMember, type GroupThread } from "@sma1lboy/rove-core/bots/group.ts"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import type { RefObject } from "react"
 import { t } from "../i18n/index.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { dialog, toast } from "../ui.ts"
@@ -101,7 +103,7 @@ export function useGroupActions(args: {
         })
         .finally(reloadRead),
     me: () => openOwnerLook(model),
-    focus: () => field.current?.focus(),
+    focus: (scope) => focusAfterPress(field.current, scope, isTouch()),
     boardItems: (ids) => {
       setMarked(ids)
       side("board")

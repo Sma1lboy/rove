@@ -89,15 +89,15 @@ test("one machine actions dots only the pressed button", async () => {
   await act(async () => useRove?.click())
   expect(useRove?.getAttribute("aria-busy")).toBe("true")
   expect(loginThere?.getAttribute("aria-busy")).toBeNull()
+  await act(async () => loginThere?.click())
+  expect(loginThere?.getAttribute("aria-busy")).toBe("true")
+  expect(useRove?.getAttribute("aria-busy")).toBeNull()
   await act(async () => {
     sync.resolve({ ok: true, result: {} })
     await flush()
     await flush()
   })
-  expect(useRove?.getAttribute("aria-busy")).toBeNull()
-  await act(async () => loginThere?.click())
   expect(loginThere?.getAttribute("aria-busy")).toBe("true")
-  expect(useRove?.getAttribute("aria-busy")).toBeNull()
   await act(async () => {
     login.resolve({ ok: false, reason: "failed", message: "nope" })
     await flush()

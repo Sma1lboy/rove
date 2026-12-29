@@ -44,6 +44,10 @@ let container: HTMLDivElement
 beforeEach(() => {
   locale.set("en")
   toasts.set([])
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: () => null, setItem() {}, removeItem() {}, clear() {} },
+  })
   container = document.body.appendChild(document.createElement("div"))
 })
 
@@ -82,6 +86,56 @@ const rowSection = (name: string) => {
   const row = [...container.querySelectorAll<HTMLElement>("[data-row]")].find((el) => el.textContent?.includes(name))
   return row?.closest("section")?.querySelector("h2")?.textContent ?? ""
 }
+
+test("a mounted switch does not pin an old state after another routine is selected", async () => {
+  let list = [makeRoutine("r1", "Morning brief"), makeRoutine("r2", "Evening sweep")]
+  const { model } = setup(list, {
+    "routine.list": () => Promise.resolve({ automations: list, keepsDaemonAlive: false }),
+  })
+  await act(async () => root?.render(<RoutinesView model={model} />))
+  await act(async () => flush())
+  await act(async () => (container.querySelector('[data-row="1"]') as HTMLElement).click())
+  await act(async () => flush())
+  list = [makeRoutine("r1", "Morning brief", { enabled: false }), list[1]!]
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"))
+    await flush()
+  })
+  expect(rowSection("Morning brief")).toContain("Paused")
+})
+
+test("a toggle refusal clears its preview after another routine is selected", async () => {
+  const calls: Array<PromiseWithResolvers<unknown>> = []
+  const { model } = setup([makeRoutine("r1", "Morning brief"), makeRoutine("r2", "Evening sweep")], {
+    "routine.setEnabled": () => {
+      const next = Promise.withResolvers<unknown>()
+      calls.push(next)
+      return next.promise
+    },
+  })
+  await act(async () => root?.render(<RoutinesView model={model} />))
+  await act(async () => flush())
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>("[role=switch]")!.click()
+    await flush()
+  })
+  expect(calls).toHaveLength(1)
+  expect(rowSection("Morning brief")).toContain("Paused")
+  const second = [...container.querySelectorAll<HTMLElement>("[data-row]")].find((row) =>
+    row.textContent?.includes("Evening sweep"),
+  )!
+  await act(async () => {
+    second.click()
+    await flush()
+  })
+  await act(async () => {
+    calls[0]!.reject(new Error("nope"))
+    await flush()
+    await flush()
+  })
+  expect(rowSection("Morning brief")).toContain("Active")
+  expect(toasts.get().map((one) => one.text).join()).toContain("nope")
+})
 
 test("two quick pause presses move the routine on both presses and a refusal puts it back", async () => {
   const calls: Array<PromiseWithResolvers<unknown>> = []
