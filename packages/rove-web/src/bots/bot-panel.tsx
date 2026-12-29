@@ -32,6 +32,7 @@ import { doing, headlessLive } from "../transcript/headless-live.ts"
 import { dialog, routineFocus, toast } from "../ui.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import {
+  BOT_ASKS,
   BOT_AVATAR_HERO,
   BOT_CONNS,
   BOT_CONN_NOTE,
@@ -330,7 +331,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       </header>
       {needsCount > 0 && (
         <Section title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{needsCount}</span>}>
-          <GateAsks model={model} gates={gates} />
+          <div className={BOT_ASKS}>
+            <GateAsks model={model} gates={gates} />
+          </div>
           {needs.map((row) => (
             <BotWorkerRow key={row.id} row={row} live={liveAll} onSelect={() => model.select(row.id)} />
           ))}

@@ -1,22 +1,23 @@
 import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { GROW as GROWS } from "@sma1lboy/rove-ui/grow.ts"
 import { CLIP, DIM, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
-import { COMPOSER_FRAME } from "../controls/text.ts"
+import { messageFrame } from "../controls/text.ts"
 
 export const NEW_SESSION =
   "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 narrow:px-3 [html:not([data-keyboard])_&]:narrow:pb-0 keyboard:py-1 keyboard:[container-type:size] font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"
 export const HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden text-center keyboard:hidden"
 
-export const COMPOSER = "relative mx-auto flex w-full max-w-187 flex-none flex-col gap-2 keyboard:mt-auto"
+export const COMPOSER = "relative mx-auto flex w-full max-w-196 flex-none flex-col gap-2 keyboard:mt-auto"
 export const SESSION_COMPOSER = `${COMPOSER} narrow:flex-row narrow:flex-wrap narrow:[&>div]:w-full`
 export const NOTE = "order-first narrow:order-last flex flex-none flex-col gap-1"
-export const CARD = `relative flex flex-col gap-2 ${COMPOSER_FRAME} px-3 py-2 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2`
+export const CARD = `relative flex flex-col gap-2 rounded-overlay ${messageFrame()} px-2.5 py-2 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2`
 const ACTIONS = "flex flex-none items-center justify-end gap-1"
 export const CARD_ACTIONS = `${ACTIONS} flex-wrap`
 export const HANDOFF_ACTIONS = `${ACTIONS} w-narrow:[&_[data-field=engine]]:min-h-11 touch:[&_[data-field=engine]]:min-h-11 touch:[&_[data-field=engine]]:after:hidden`
-export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
-export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-foreground [border:0] [outline:0]`
+export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col text-display leading-[22px]"
+export const PROMPT_PAD = "pl-1"
+export const PROMPT = `${GROWS} ${PROMPT_PAD} min-h-[66px] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-foreground [border:0] [outline:0]`
 export const OPTIONS = "flex flex-none items-start gap-1 narrow:contents"
 export const OPTION_ITEMS =
   "flex min-w-0 flex-wrap items-center gap-1 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=later]]:w-11 narrow:[&_button[data-field=later]]:justify-center motion-safe:animate-options-in"

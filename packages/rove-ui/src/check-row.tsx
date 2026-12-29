@@ -10,6 +10,7 @@ export interface PickProps {
   readonly disabled?: boolean
   readonly onToggle: () => void
   readonly right?: ReactNode
+  readonly quiet?: boolean
 }
 
 export function Checkbox({ checked, disabled, ...rest }: Omit<ComponentProps<"input">, "type" | "className">) {
@@ -43,13 +44,14 @@ export function CheckRow({
   disabled,
   onToggle,
   right,
+  quiet,
 }: PickProps & { icon: ReactNode }) {
   const box = useId()
   return (
     <div
       className={cn(
         "flex items-center gap-2 rounded-item px-2 py-2 transition-colors duration-120 ease-out motion-reduce:transition-none",
-        !disabled && (checked ? "bg-primary-soft" : "hover:bg-accent"),
+        !disabled && (checked && !quiet ? "bg-primary-soft" : "hover:bg-accent"),
       )}
     >
       <label

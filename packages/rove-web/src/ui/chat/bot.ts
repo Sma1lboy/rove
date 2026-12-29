@@ -27,6 +27,14 @@ export function memberTone(members: readonly { taskId: string }[] | undefined, t
   return at < 0 ? "text-foreground" : (MEMBER_TONES[at % MEMBER_TONES.length] ?? "text-foreground")
 }
 export const BOT_ROW_SUB = "truncate text-meta text-subtle-foreground"
+export const GROUP_FRAME =
+  "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background font-sans text-body wide:overflow-visible wide:bg-transparent"
+export const GROUP_CARD =
+  "flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background wide:rounded-overlay wide:border-hairline wide:border-border"
+export const GROUP_HEAD =
+  "flex h-8.5 flex-none items-center gap-0.5 pr-0.5 pl-1 [--rail-tools-width:100px] rail-folded:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))]"
+export const GROUP_TITLE =
+  "flex h-7 min-w-0 flex-initial cursor-pointer items-center gap-2 rounded-control px-2 text-left focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
 export const BOT_UNREAD = "size-2 flex-none rounded-full bg-error motion-safe:animate-bubble-in"
 export const BOT_TROUBLE = "mr-1 inline-flex translate-y-px text-warning"
 export const BOT_ASKS_LINK = `${ROOMY_HIT} cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-foreground`
@@ -54,6 +62,7 @@ export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1 text-meta tex
 export const BOT_COUNT = "text-warning tabular-nums"
 export const BOT_ASK =
   "flex flex-col gap-2 rounded-panel border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-panel px-4 py-4 [&+&]:mt-1"
+export const BOT_ASKS = "flex flex-col gap-3 not-has-[[data-tp-part=gate-ask]]:hidden"
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted-foreground wrap-anywhere"
 export const BOT_ASK_HEAD = "flex min-w-0 items-start gap-1"
 export const BOT_ASK_SKIP = "ml-auto -my-1 flex-none pr-3 touch:-my-2 [&_svg]:[justify-self:end]"

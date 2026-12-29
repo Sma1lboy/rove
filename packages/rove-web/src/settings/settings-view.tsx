@@ -24,9 +24,9 @@ import { type PageId, closeDialog, settingsAt } from "../ui.ts"
 import {
   SETTINGS_BODY,
   SETTINGS_CLOSE,
-  SETTINGS_COLUMN,
   SETTINGS_DESC,
   SETTINGS_DIALOG,
+  SETTINGS_DIALOG_COLUMN,
   SETTINGS_HEAD,
   SETTINGS_OVERLAY,
   SETTINGS_SCROLL,
@@ -408,6 +408,7 @@ export function SettingsDialog({
           <div ref={narrow ? backPanel(back) : undefined} className={settingsPageClass(swiping)}>
             {!narrow && searching ? (
               <DesktopSearchResults
+                column={SETTINGS_DIALOG_COLUMN}
                 query={query}
                 results={results}
                 selected={activeIndex}
@@ -430,7 +431,7 @@ export function SettingsDialog({
               </PhoneScreen>
             ) : (
               <div key={view.section} ref={scrollRef} className={SETTINGS_SCROLL}>
-                <div className={SETTINGS_COLUMN}>
+                <div className={SETTINGS_DIALOG_COLUMN}>
                   <header className={SETTINGS_HEAD}>
                     <h1 className={SETTINGS_TITLE}>{sectionLabel(view.section)}</h1>
                     <p className={SETTINGS_DESC}>{t(`settings.pages.${view.section}`)}</p>

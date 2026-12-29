@@ -28,6 +28,7 @@ import {
   INBOX_LABEL,
   INBOX_SUB,
   INBOX_TEXT,
+  INBOX_UNREAD,
 } from "../ui/pages/inbox.ts"
 import { GLYPH, rowClass } from "../ui/rail/row.ts"
 import { PageEmpty } from "../ui/shell/page-frame.tsx"
@@ -205,10 +206,12 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
               {badge && <Mark is={badge.mark} />}
             </span>
             <span className={INBOX_TEXT}>
-              <span className={INBOX_LABEL}>
-                {card.attention?.unread && "• "}
-                {card.label}
-              </span>
+              {card.attention?.unread ? (
+                <span className={INBOX_UNREAD} role="img" aria-label={t("inbox.phone.unread")} />
+              ) : (
+                <span />
+              )}
+              <span className={INBOX_LABEL}>{card.label}</span>
               <span className={INBOX_SUB}>
                 {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} still />}
                 {[card.project, card.subtitle].filter(Boolean).join(" · ")}

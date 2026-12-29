@@ -25,7 +25,7 @@ function EngineChoiceRow(props: {
   const { row, index, total, label, value, busy } = props
   return (
     <div key={row.vendor} className="flex min-w-0 items-center gap-2">
-      <Swap on={index + value} className="min-w-0 flex-1 wrap-anywhere">
+      <Swap on={index + value} className="min-w-0 flex-initial wrap-anywhere">
         <span className="mr-2 text-meta text-muted-foreground">{label}</span>
         {value}
       </Swap>
@@ -33,7 +33,7 @@ function EngineChoiceRow(props: {
         {t("pages.routineChangeEngine")}
       </Button>
       {total > 1 && (
-        <div className="flex shrink-0 gap-1">
+        <div className="ml-auto flex shrink-0 gap-1">
           <Button
             variant="icon"
             title={t("pages.routineEarlier")}

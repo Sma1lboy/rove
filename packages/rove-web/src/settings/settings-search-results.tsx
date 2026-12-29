@@ -39,6 +39,7 @@ export function DesktopSearchResults(props: {
   onSelect: (index: number) => void
   onPick: (hit: WebSettingHit) => void
   onClear: () => void
+  column?: string
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when selection moves
@@ -47,7 +48,7 @@ export function DesktopSearchResults(props: {
   }, [props.selected])
   return (
     <div className={SETTINGS_SCROLL}>
-      <div className={SETTINGS_COLUMN}>
+      <div className={props.column ?? SETTINGS_COLUMN}>
         <header className={SETTINGS_HEAD}>
           <h1 className={SETTINGS_TITLE}>{ts("search.title")}</h1>
           <p className={SETTINGS_DESC}>{resultCountText(props.results.length)}</p>

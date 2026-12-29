@@ -26,7 +26,7 @@ import { spaceMenu } from "../spaces/pinned/space-menu.tsx"
 import { SpaceIcon } from "../spaces/space-icon.tsx"
 import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
-import { type MenuItem, type PageId, modFocus, openMenu, page, spaceFocus, startNewTask } from "../ui.ts"
+import { type MenuItem, type PageId, botGroupFocus, modFocus, openMenu, page, spaceFocus, startNewTask } from "../ui.ts"
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { RAIL_NAV, RAIL_NAV_BADGE, RAIL_NAV_CUE } from "../ui/shell/page.ts"
@@ -76,6 +76,7 @@ function useEveryPage(model: AppModel): PageLink[] {
   const mods = modRailRows(useStore(model.mods))
   const spaces = useStore(spacesOf(model.client)) ?? []
   const space = useStore(spaceFocus)
+  const group = useStore(botGroupFocus)
   const focused = mods.some((mod) => mod.mod === focus)
   const openMods = (mod: string | null) => () => {
     modFocus.set(mod)
@@ -86,7 +87,7 @@ function useEveryPage(model: AppModel): PageLink[] {
       id: "bots",
       label: t("bots.manager"),
       icon: "ghost" as const,
-      active: open === "bots",
+      active: open === "bots" && !group,
       onOpen: () => openPage("bots"),
     },
     ...NAV.filter((item) => !item.mod || installed.has(item.mod)).flatMap((item) => [

@@ -6,7 +6,7 @@ import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type Flip, Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { type ReactNode, useState } from "react"
-import { t } from "../i18n/index.ts"
+import { t, tuiCopy } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import {
@@ -57,6 +57,24 @@ function monogram(name: string): string {
 }
 
 export type ModGlyph = IconName | EngineIconData
+
+const BUILTIN_ABOUT: Readonly<Record<string, string>> = {
+  kanban: "kanbanDesc",
+  issues: "issuesDesc",
+  magpie: "magpieDesc",
+}
+
+type BuiltinCopy = { readonly id: string; readonly name: string; readonly description: string }
+
+export function builtinName(mod: BuiltinCopy): string {
+  const { nav } = tuiCopy("tasks")
+  return mod.id === "kanban" ? nav.kanban : mod.id === "issues" ? nav.issues : mod.name
+}
+
+export function builtinAbout(mod: BuiltinCopy): string {
+  const key = BUILTIN_ABOUT[mod.id]
+  return key ? m(key) : mod.description
+}
 
 export const BUILTIN_GLYPH: Readonly<Record<string, ModGlyph>> = {
   kanban: "layout-kanban",
@@ -230,7 +248,13 @@ export function ModMarket(props: {
         </Feature>
       )}
       {shown === "kanban" && kanban && (
-        <Feature key="kanban" id="kanban" name={kanban.name} meta={t("settings.mods.builtIn")} glyph="layout-kanban">
+        <Feature
+          key="kanban"
+          id="kanban"
+          name={builtinName(kanban)}
+          meta={t("settings.mods.builtIn")}
+          glyph="layout-kanban"
+        >
           <div className={ACTIONS_ROW}>
             {builtin.installed.has("kanban") ? (
               <>
@@ -269,7 +293,7 @@ export function ModMarket(props: {
               shown !== "kanban" && (
                 <ModCard
                   key={mod.id}
-                  name={mod.name}
+                  name={builtinName(mod)}
                   glyph="layout-kanban"
                   meta={t("settings.mods.builtIn")}
                   description={m("kanbanLine")}
@@ -279,10 +303,10 @@ export function ModMarket(props: {
             ) : (
               <ModCard
                 key={mod.id}
-                name={mod.name}
+                name={builtinName(mod)}
                 glyph={BUILTIN_GLYPH[mod.id]}
                 meta={t("settings.mods.builtIn")}
-                description={mod.description}
+                description={builtinAbout(mod)}
                 on={builtin.installed.has(mod.id)}
                 onFlip={() => flip(mod)}
               />
