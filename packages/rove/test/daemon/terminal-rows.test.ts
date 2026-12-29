@@ -137,6 +137,11 @@ describe("plainTail (the death record's tail)", () => {
 
 const SIGKILL_TAIL = "boot\x1b[31mRED\x1b[0m\x07back\bspace\x1b(Bcharset"
 
+it("a picture's placeholder cells read as blanks, not as private-use characters", () => {
+  const cells = "\u{10EEEE}\u0305\u0305\u{10EEEE}\u0305\u030D"
+  expect(terminalRows(`\x1b[38;2;1;2;3m${cells}\x1b[39m│ caption\r\n${cells}`)).toEqual(["  │ caption", "  "])
+})
+
 describe("control bytes never reach a non-terminal consumer", () => {
   const bareControls = (text: string): string[] =>
     [...text].filter((ch) => ch.charCodeAt(0) < 0x20 && ch !== "\n" && ch !== "\t")

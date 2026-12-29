@@ -115,6 +115,21 @@ describe("daemon session adapter", () => {
     expect(mocks.close).toHaveBeenCalledOnce()
   })
 
+  it("an omp session the daemon starts is told to draw pictures", async () => {
+    const real = await vi.importActual<{ buildEngineSessionLaunch: (typeof mocks)["buildLaunch"] }>(
+      "@sma1lboy/rove-core/engine/session/session-launch.ts",
+    )
+    mocks.buildLaunch.mockImplementationOnce(real.buildEngineSessionLaunch)
+    const daemon = link()
+    vi.mocked(daemon.request).mockImplementation(async (name: string) => {
+      const task = { id: "task-1", repo: "/repo/rove", kind: "task", vendor: "omp", worktreePath: "" }
+      return (name === "task.get" ? { task } : { worktreePath: "/worktrees/story" }) as never
+    })
+    await ensureTaskSessionAdapter(daemon, "task-1")
+    const launch = (mocks.ensureEngine.mock.calls[0] as unknown[])[2] as { command: string[] }
+    expect(launch.command[2]).toContain("PI_KITTY_PLACEHOLDERS='1'")
+  })
+
   it("launches an explicit first prompt as a new-task intent (branch-rename coda)", async () => {
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({
       started: true,

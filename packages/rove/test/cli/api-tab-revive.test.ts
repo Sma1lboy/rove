@@ -190,6 +190,7 @@ it("a running omp turn survives a child's start and finish from an older extensi
     host.engine = "engine"
     expect(await revive()).toMatchObject({ resumed: true, sessionId: MAIN })
     expect(launchLine()).toContain(`omp -r ${MAIN}`)
+    expect(launchLine()).toContain("PI_KITTY_PLACEHOLDERS='1'")
   } finally {
     activity.close()
   }

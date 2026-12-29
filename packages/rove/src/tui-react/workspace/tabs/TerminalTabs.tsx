@@ -41,7 +41,6 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { buildDiffReview } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
-import { terminalDrawsKitty } from "../../../tui/lib/terminal-graphics"
 import { warmHostedShell } from "../../../tui/panes/terminal/pty-hosted"
 import { defaultShell } from "../../../tui/panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"
@@ -183,13 +182,12 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
       task: {
         id: props.taskId,
         kind: props.taskKind,
-        vendor: tab.vendor ?? props.vendor,
-        ...(props.profile && (!tab.vendor || tab.vendor === props.vendor) ? { profile: props.profile } : {}),
+        vendor: props.vendor,
+        ...(props.profile ? { profile: props.profile } : {}),
         repo: props.repo,
         repos: props.repos,
       },
       worktreePath: props.worktree,
-      inlineImages: terminalDrawsKitty(),
     })
   }
   const engineTabSpawnRef = useLatest(engineTabSpawn)

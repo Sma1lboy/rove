@@ -177,6 +177,30 @@ describe("engineTabSpawnFor with a tab-owned handoff prompt", () => {
   })
 })
 
+describe("engineTabSpawnFor on a tab whose engine is not the session's", () => {
+  const spawn = (session: "claude" | "omp", tab: "claude" | "omp", spawned = false) => {
+    const second: EngineTab = { kind: "engine", id: "tab-2", title: null, ordinal: 2, vendor: tab, spawned }
+    const state: TabsState = {
+      tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1 }, second],
+      activeId: "tab-2",
+      nextOrdinal: 3,
+    }
+    return engineTabSpawnFor(state, second, [tab], {
+      live: false,
+      shell: "/bin/zsh",
+      task: { id: "task-1", kind: "task", vendor: session, repo: "/repo" },
+      worktreePath: "/repo/wt",
+      protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
+    }).command[2]
+  }
+
+  it("takes the picture env from the tab's engine, on the first start and on a resume", () => {
+    expect(spawn("claude", "omp")).toContain("PI_KITTY_PLACEHOLDERS='1'")
+    expect(spawn("claude", "omp", true)).toContain("PI_KITTY_PLACEHOLDERS='1'")
+    expect(spawn("omp", "claude")).not.toContain("PI_")
+  })
+})
+
 describe("engineTabSpawnFor with a paste-delivery vendor (kimi)", () => {
   const opts = {
     live: false,

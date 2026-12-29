@@ -1,4 +1,5 @@
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
+import { terminalDrawsKitty } from "../../lib/terminal-graphics"
 import { ATTR, type Chunk, type RGB, ansi256ToRgb } from "./sgr"
 
 const XTERM_COLOR_MODE_DEFAULT = 0
@@ -105,6 +106,13 @@ function isVisibleCell(cell: XtermCellLike): boolean {
   return !cell.isAttributeDefault() || !cell.isFgDefault() || !cell.isBgDefault()
 }
 
+const PLACEHOLDER = "\u{10EEEE}"
+
+function cellText(cell: XtermCellLike): string {
+  const chars = cell.getChars() || " "
+  return chars.length > 1 && chars.startsWith(PLACEHOLDER) && !terminalDrawsKitty() ? " " : chars
+}
+
 let scratchCell: XtermCellLike | undefined
 
 export type XtermLineLike = {
@@ -193,7 +201,7 @@ export function xtermLineToChunks(
       activeAttrs = attrs
       activeIsFill = fg !== -1 && fg === bg
     }
-    const chars = cell.getChars() || " "
+    const chars = cellText(cell)
     buf += activeIsFill && isSolidBlock(chars) ? " " : chars
   }
   if (buf !== "") out.push(buildChunk(buf, activeFg, activeBg, activeAttrs))
@@ -247,7 +255,7 @@ export function xtermLineMatchesChunks(
 
     if (fg !== chunkFg || bg !== chunkBg || attrs !== chunkAttrs) return false
 
-    const raw = cell.getChars() || " "
+    const raw = cellText(cell)
     const text = chunkIsFill && isSolidBlock(raw) ? " " : raw
     if (text.length === 1) {
       if (chunk.text.charCodeAt(textOffset) !== text.charCodeAt(0)) return false

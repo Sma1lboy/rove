@@ -105,6 +105,14 @@ it("a shell that ended before the --type text went in is a failure, not a tab th
   ).rejects.toMatchObject({ code: "SESSION_FAILED" })
 })
 
+it("an omp tab is told to draw pictures, whoever opens it", async () => {
+  seed({})
+  await defaultApiRuntime.openTab(tabsDaemon({ seed: {} }).client, target({ vendor: "omp" }), "engine")
+
+  const command = host.calls.find((c) => c.name === "pty.open")?.payload.command as string[]
+  expect(command[2]).toContain("PI_KITTY_PLACEHOLDERS='1'")
+})
+
 it("a home shell on a fresh task is its tab-1, never an engine tab-1 with a shell behind it", async () => {
   seed({})
   const daemon = tabsDaemon({ seed: {} })

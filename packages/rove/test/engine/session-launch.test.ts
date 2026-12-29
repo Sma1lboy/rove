@@ -9,12 +9,13 @@ import {
   initMarkerSaysFinished,
   withCursorImages,
 } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { corePath } from "../core-package.ts"
 
 const tempDirs: string[] = []
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -90,7 +91,7 @@ describe("hosted engine session launch", () => {
   })
 
   describe("inline image env", () => {
-    const launchFor = (vendor: "omp" | "claude" | "codex", inlineImages?: boolean) =>
+    const launchFor = (vendor: string) =>
       buildEngineSessionLaunch({
         task: { id: "task-1", kind: "task", vendor, repo: "/repo" },
         worktreePath: "/repo/.worktrees/task-1",
@@ -98,27 +99,27 @@ describe("hosted engine session launch", () => {
         argv: [vendor],
         promptIntent: { kind: "none" },
         protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
-        inlineImages,
       }).command[2] as string
 
     test("cursor images are scoped to the Web engine command", () => {
       expect(withCursorImages(() => launchFor("codex"))).toContain("TERM_PROGRAM='rove-kitty' codex;")
       expect(withCursorImages(() => launchFor("claude"))).not.toContain("TERM_PROGRAM")
-      expect(launchFor("codex", true)).not.toContain("TERM_PROGRAM")
+      expect(launchFor("codex")).not.toContain("TERM_PROGRAM")
     })
 
-    test("omp launched from a Kitty-capable GUI gets the placeholder env", () => {
-      const script = launchFor("omp", true)
+    test("omp gets the placeholder env no matter who starts it", () => {
+      const script = launchFor("omp")
       expect(script).toContain("PI_FORCE_IMAGE_PROTOCOL='kitty' PI_KITTY_PLACEHOLDERS='1' PI_FORCE_HYPERLINKS='1'")
     })
 
-    test("a launch that never learned the outer terminal (daemon, CLI) gets none", () => {
-      expect(launchFor("omp")).not.toContain("PI_")
-      expect(launchFor("omp", false)).not.toContain("PI_")
+    test("a custom engine that speaks omp's protocol gets it too", () => {
+      const state = { customEngineIds: ["mine"], "engineCommand.mine": "my-omp", "engineProtocol.mine": "omp" }
+      vi.stubEnv("ROVE_HOME_DIR", makeWorktree({ ".config/rove/state.json": JSON.stringify(state) }))
+      expect(launchFor("mine")).toContain("PI_KITTY_PLACEHOLDERS='1'")
     })
 
-    test("engines that do not declare it get none even from a Kitty-capable GUI", () => {
-      expect(launchFor("claude", true)).not.toContain("PI_")
+    test("engines that do not declare it get none", () => {
+      expect(launchFor("claude")).not.toContain("PI_")
     })
   })
 
