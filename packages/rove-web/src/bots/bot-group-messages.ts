@@ -30,6 +30,7 @@ export interface GroupMsg {
   readonly live?: boolean
   readonly fault?: GroupFault
   readonly ask?: GroupReply["ask"]
+  readonly sending?: true
 }
 
 export function typing(turn: GroupTurn | null, runs: readonly GroupRun[] = []): GroupMember[] {

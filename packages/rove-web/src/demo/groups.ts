@@ -88,6 +88,7 @@ const waiting: GroupQueued[] = new URLSearchParams(globalThis.location?.search).
         : []),
     ]
   : []
+const queuedGroups = new Set<string>()
 const boards = new Map<string, BoardItem[]>([
   [
     first.id,
@@ -244,9 +245,13 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
         }
         live.set(id, liveTurn)
       }
-      return { group, turn: liveTurn, ...(id === "archive" && waiting.length && { queue: waiting }) }
+      return {
+        group,
+        turn: liveTurn,
+        ...(waiting.length && (id === "archive" || queuedGroups.has(id)) && { queue: waiting }),
+      }
     }
-    return { group, turn, ...(id === "archive" && waiting.length && { queue: waiting }) }
+    return { group, turn, ...(waiting.length && (id === "archive" || queuedGroups.has(id)) && { queue: waiting }) }
   }
   if (op.startsWith("bots.board")) return demoBoard(op, args, id)
   if (op.startsWith("bots.offer") || op === "bots.handOff") return demoFollow(op, args, id)
@@ -294,6 +299,13 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
   if (op === "bots.groupSearch" || op === "bots.groupAround") return demoFind(op, args, turns)
   if (op === "bots.groupSend") {
     const text = String(args.text)
+    const last = live.get(id) ?? turns.at(-1) ?? null
+    if (last?.replies.some((reply) => reply.state === "pending")) {
+      const queued = `q-${waiting.length + 1}`
+      waiting.push({ id: queued, members: [], text })
+      queuedGroups.add(id)
+      return { queued }
+    }
     const seq = turns.length + 1
     const lead = groupOrder(group.members, { text }, seq)[0]
     turns.push({

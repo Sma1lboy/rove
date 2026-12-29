@@ -73,6 +73,7 @@ export function useGroupScroll(args: {
   historyMore: boolean
   loadOlder: () => Promise<boolean>
   onOpenThread: (thread: string, ref: string) => void
+  sending?: number
 }) {
   const { model, id, turn, main, first, historyMore, loadOlder, onOpenThread } = args
   const scroll = useRef<HTMLDivElement>(null)
@@ -103,6 +104,8 @@ export function useGroupScroll(args: {
   }, [])
 
   useLayoutEffect(keepAtEnd)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: placeholder rows change the scroll height
+  useLayoutEffect(keepAtEnd, [args.sending])
 
   const toLatest = () => {
     followAgain()

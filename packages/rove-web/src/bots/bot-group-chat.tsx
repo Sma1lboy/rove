@@ -37,6 +37,7 @@ import { GroupSide, type SideTab, useStepAside } from "./bot-group-side.tsx"
 import { GroupStream, quotedIndex } from "./bot-group-stream.tsx"
 import { followGroup, groupsChanged } from "./bot-groups.ts"
 import { loadOwnerFace } from "./bot-owner.tsx"
+import { groupSending, sendingMsgs } from "./group-sending.ts"
 
 const SIDE_KEY = "rove.web.group.side"
 type Threads = { threads: { root: string; quote: GroupQuote; count: number; at: number }[] }
@@ -123,6 +124,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const [reply, setReply] = useState<GroupMsg | null>(null)
   const [marked, setMarked] = useState<readonly string[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
+  const sending = useStore(groupSending).filter((one) => one.id === id && one.thread === undefined && !one.toQueue)
   const side = (next?: SideTab) => {
     if (sheetSide) {
       if (next) setTab(next)
@@ -143,6 +145,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     first,
     historyMore: history.more,
     loadOlder: history.older,
+    sending: sending.length,
     onOpenThread: (root, ref) => {
       backTo.current = tab === "search" ? "search" : "members"
       setThread(root)
@@ -283,6 +286,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
                 act={act}
                 counts={{ quoted: quotedIndex(seen), threads: threadCounts }}
                 members={group?.members}
+                sending={peek.view ? undefined : sendingMsgs(sending, id, undefined)}
               />
             )}
             {peek.view?.newer && (

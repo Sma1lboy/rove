@@ -29,6 +29,7 @@ import { dissolveGroup } from "./bot-group-dialog.tsx"
 import { type GroupMsg, turnIn } from "./bot-group-messages.ts"
 import { SearchPane } from "./bot-group-search.tsx"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
+import { groupSending, sendingMsgs } from "./group-sending.ts"
 import { Members } from "./members/bot-group-members.tsx"
 import { ProcessPane } from "./members/bot-group-process.tsx"
 
@@ -112,6 +113,7 @@ function ThreadPane(props: SideProps & { root: string }) {
   )
   const thread: GroupThread = { group, turn: props.turn, queue: props.queue }
   const [reply, setReply] = useState<GroupMsg | null>(null)
+  const sending = useStore(groupSending)
   const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean; gap?: boolean }>({
     turns: [],
     more: true,
@@ -212,6 +214,7 @@ function ThreadPane(props: SideProps & { root: string }) {
               act={{ ...props.act, thread: undefined, reply: setReply }}
               counts={{ quoted: new Map(), threads: new Map() }}
               members={props.group.members}
+              sending={sendingMsgs(sending, group.id, root)}
             />
             {earlier.gap && (
               <Button variant="link" className="mx-auto block" data-thread-later="" onClick={() => void later()}>

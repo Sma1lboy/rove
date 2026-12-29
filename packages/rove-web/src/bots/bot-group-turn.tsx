@@ -19,6 +19,7 @@ import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { skipOf } from "../transcript/headless-live.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { Sending } from "../transcript/outbox.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
 import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
@@ -202,7 +203,7 @@ export function Row(props: {
   counts: StreamCounts
 }) {
   const { m, head, act } = props
-  const said = (m.state === "said" || m.state === "done") && !!m.text
+  const said = (m.state === "said" || m.state === "done") && !!m.text && !m.sending
   const quoted = props.counts.quoted.get(m.ref) ?? []
   const threaded = props.counts.threads.get(m.ref) ?? 0
   const name = m.who ? memberLabel(m.who) : t("bots.you")
@@ -243,8 +244,9 @@ export function Row(props: {
     <div
       data-msg={m.ref}
       tabIndex={-1}
+      aria-busy={m.sending || undefined}
       onContextMenu={onMenu}
-      className={`group/msg relative flex gap-2 rounded-item px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
+      className={`group/msg relative flex gap-2 rounded-item px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 ${m.sending ? "opacity-60" : "motion-safe:animate-fade-in"} data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">{head && <Face m={m} task={props.task} me={act.me} />}</div>
       <div className="min-w-0 flex-1">
@@ -276,6 +278,7 @@ export function Row(props: {
           </Button>
         )}
         <Body m={m} model={act.model} task={props.task} />
+        {m.sending && <Sending />}
         {m.ask && act.answer && (
           <div data-group-ask={m.ask.id}>
             <ScreenBlocks
