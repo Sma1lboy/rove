@@ -206,7 +206,7 @@ try {
     await routines.waitFor()
     check((await current(page)) === "more", "the More page does not light More")
     check(!(await backs()), "the More page has a back button")
-    check((await routines.innerText()).includes("1"), "the More page's Routines row lost its count")
+    check((await routines.innerText()).includes("2"), "the More page's Routines row lost its count")
     await routines.click()
     await routines.waitFor({ state: "hidden" })
     check((await current(page)) === "more", "a page opened from More does not light More")
