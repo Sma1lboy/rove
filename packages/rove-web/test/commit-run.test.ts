@@ -3,7 +3,7 @@ import { COMMIT_ASK } from "@sma1lboy/rove-core/lib/pure/pr/commit-ask.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
-import { STILL_MS, UNSEEN_MS, commitNow, commitRuns, commitShown } from "../src/review/commit-run.ts"
+import { STILL_MS, UNSEEN_MS, commitNow, commitRuns, commitShown, joinCommit } from "../src/review/commit-run.ts"
 import { createStore } from "../src/store.ts"
 import { attached } from "../src/transcript/outbox.tsx"
 import { quoteOf } from "../src/transcript/uploads/refs.ts"
@@ -20,6 +20,21 @@ const row = ({ files = 2, head = "a", ahead = 1, tab = "idle", queue = "" }: Row
     rowStatus: { kind: tab, since: 0 },
     tabStatus: { "tab-1": { kind: tab, since: 0, queue } },
   }) as unknown as TaskRow
+
+type Message = Record<string, unknown>
+const asks = (text: string = COMMIT_ASK): Message => ({
+  role: "user",
+  timestamp: "2100-01-01T00:00:00Z",
+  blocks: [{ type: "text", text }],
+})
+const says = (text: string): Message => ({ role: "assistant", blocks: [{ type: "text", text }] })
+const works = (text = ""): Message => ({
+  role: "assistant",
+  blocks: [...(text ? [{ type: "text", text }] : []), { type: "tool_call" }],
+})
+const heard = (messages: readonly Message[], olderCursor: string | null = null) => ({
+  "output.read": { history: { messages }, olderCursor },
+})
 
 const flush = async () => {
   for (let i = 0; i < 12; i++) await Promise.resolve()
@@ -87,24 +102,10 @@ describe("Commit", () => {
     expect(s.shown()).toBeNull()
   })
 
-  test("says nothing was committed, in the agent's own first line, when it stops without a commit", async () => {
-    const said = (text: string, timestamp: string) => ({
-      role: "assistant",
-      timestamp,
-      blocks: [{ type: "text", text }],
-    })
+  test("says nothing was committed, in the agent's own first sentence, when it stops without a commit", async () => {
     const s = session(
       {},
-      {
-        "output.read": {
-          history: {
-            messages: [
-              said("An older answer.", "2020-01-01T00:00:00Z"),
-              said("The **lint check** stopped it.\n\nMore below.", "2100-01-01T00:00:00Z"),
-            ],
-          },
-        },
-      },
+      heard([says("An older answer."), asks(), says("The **lint check** stopped it. It said:\n\nMore below.")]),
     )
     await commitNow(s.model, T)
     s.see({ tab: "running" })
@@ -118,6 +119,73 @@ describe("Commit", () => {
     await commitNow(s.model, T)
     expect(s.sent()).toHaveLength(2)
     expect(s.shown()).toMatchObject({ kind: "doing" })
+  })
+
+  test.each([
+    ["the agent was stopped", [asks(), says("I will commit them separately."), asks("[Request interrupted by user]")]],
+    ["its last step is a command", [asks(), works("I will commit them separately.")]],
+    ["you asked something else since", [asks(), says("The lint check stopped it."), asks("Why?"), says("Because.")]],
+  ])("gives no reason when %s, rather than words about something else", async (_, messages) => {
+    const s = session({}, heard(messages))
+    await commitNow(s.model, T)
+    s.see({ tab: "running" })
+    s.see({ tab: "idle" })
+    jest.advanceTimersByTime(STILL_MS)
+    await flush()
+    expect(s.shown()).toEqual({ kind: "failed", why: undefined, tabId: "tab-1" })
+  })
+
+  test("a page opened while the agent commits joins that commit: no second message, and the same end", async () => {
+    const s = session({ tab: "running" }, heard([asks(), works()]))
+    await joinCommit(s.model, T, "tab-1")
+    expect(s.shown()).toMatchObject({ kind: "doing", queued: false })
+    await commitNow(s.model, T)
+    expect(s.sent()).toHaveLength(0)
+    s.see({ head: "b", ahead: 2, files: 0 })
+    expect(s.shown()).toEqual({ kind: "done" })
+  })
+
+  test("a press before the page has looked does not send a second message either", async () => {
+    const s = session({ tab: "running" }, heard([asks(), works()]))
+    await commitNow(s.model, T)
+    expect(s.sent()).toHaveLength(0)
+    expect(s.shown()).toMatchObject({ kind: "doing" })
+  })
+
+  test("a long commit is found on an older page of the chat", async () => {
+    const s = session({ tab: "running" })
+    const pages = [
+      { history: { messages: [works(), works()] }, olderCursor: "older" },
+      { history: { messages: [asks(), works()] }, olderCursor: null },
+    ]
+    const { request } = s.model.client
+    s.model.client.request = ((op: string, args: Record<string, unknown>) =>
+      op === "output.read" ? Promise.resolve(pages[args.cursor ? 1 : 0]) : request(op, args)) as typeof request
+    await joinCommit(s.model, T, "tab-1")
+    expect(s.shown()).toMatchObject({ kind: "doing" })
+  })
+
+  test("a commit waiting in the queue is joined too, and taking it out of the queue gives the button back", async () => {
+    const queue = { items: [{ id: "q", tabId: "tab-1", text: COMMIT_ASK }] }
+    const s = session({ tab: "running" }, { ...heard([asks("Fix the login"), works()]), "queue.list": queue })
+    const opened = joinCommit(s.model, T, "tab-1")
+    s.see({ tab: "running", queue: "1" })
+    await joinCommit(s.model, T, "tab-1")
+    expect(s.shown()).toMatchObject({ kind: "doing", queued: true })
+    s.see({ tab: "running" })
+    const left = joinCommit(s.model, T, "tab-1")
+    for (let i = 0; i < 3; i++) {
+      await flush()
+      jest.advanceTimersByTime(3_000)
+    }
+    await Promise.all([opened, left])
+    expect(s.shown()).toBeNull()
+  })
+
+  test("an agent busy with something else is not taken for a commit, and a press still waits its turn", async () => {
+    const s = session({ tab: "running" }, heard([asks("Fix the login"), works()]))
+    await commitNow(s.model, T)
+    expect(s.sent()).toHaveLength(1)
   })
 
   test("a commit the list shows late still turns a failure into done", async () => {

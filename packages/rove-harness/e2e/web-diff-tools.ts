@@ -4,7 +4,7 @@ import { isCommitAsk } from "@sma1lboy/rove-core/lib/pure/pr/commit-ask.ts"
 import type { BrowserContext, Locator, Page } from "@playwright/test"
 import { type World, bridgeCall, sh } from "./away/harness.ts"
 import { ENGINE } from "./cross/page.ts"
-import { PHONE, WIDE, address, check, home, pick, shoot, until, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, address, browser, check, home, pick, shoot, until, walk } from "./docs/stand.ts"
 import { api, worktree } from "./tour/seed.ts"
 
 process.env.ROVE_STAND_IN_BOX = "1"
@@ -142,6 +142,25 @@ const toolsOn = (phone: boolean) => async (context: BrowserContext, A: string) =
   check(`${at}: Escape puts the search away`, await until(async () => !(await field.isVisible()), 3000))
 }
 
+const report = (task: string, kind: string) => api(home, ["engine-report", "--task-id", task, "--tab", "tab-1", "--kind", kind])
+
+const takenBack = async (context: BrowserContext, A: string) => {
+  const at = `${ENGINE}-1440`
+  await write([11])
+  api(home, ["send", "--task-id", A, "--tab", "tab-1", "--plain", "--prompt", "Look at the login page"])
+  report(A, "turn-start")
+  const page = await openDiff(context, A, false)
+  const button = commitButton(page, false)
+  const says = (words: string) => until(async () => (await button.innerText()) === words)
+  await says("Commit")
+  await button.click()
+  check(`${at}: pressed while the agent works, it waits for the turn`, await says("Commits after this turn"), await button.innerText())
+  const { items } = api(home, ["queue-list", "--task-id", A]) as { items: readonly { id: string }[] }
+  for (const { id } of items) api(home, ["queue-cancel", "--id", id])
+  check(`${at}: taken out of the queue, the button is back while the agent works on`, await until(async () => (await button.innerText()) === "Commit", 15_000), await button.innerText())
+  report(A, "turn-complete")
+}
+
 const commitOn = (phone: boolean) => async (context: BrowserContext, A: string) => {
   const at = `${ENGINE}-${phone ? 390 : 1440}`
   await write([phone ? 7 : 9])
@@ -154,10 +173,25 @@ const commitOn = (phone: boolean) => async (context: BrowserContext, A: string) 
   check(`${at}: one press and it says Committing`, await until(async () => (await button.innerText()).startsWith("Committing"), 3000))
   await shoot(page, `${at}-committing`)
   check(`${at}: the agent has the words without anyone pressing Enter`, await until(async () => (await asked()) > before))
+  report(A, "turn-start")
+  await page.reload()
+  if (!phone) await pick(page, A)
+  check(`${at}: reloaded while the agent commits, it still says Committing`, await until(async () => (await button.innerText()).startsWith("Committing")), await button.innerText())
+  await page.getByText("A stand-in for Claude Code").first().waitFor({ timeout: 5000 }).catch(() => {})
+  await still(page)
+  await shoot(page, `${at}-reloaded`)
+  await button.click({ timeout: 400, force: true }).catch(() => {})
+  const other = await openDiff(await browser.newContext(phone ? WIDE : PHONE), A, !phone)
+  const there = commitButton(other, !phone)
+  check(`${at}: so does a page opened somewhere else`, await until(async () => (await there.innerText()).startsWith("Committing")), await there.innerText())
+  await there.click({ timeout: 400, force: true }).catch(() => {})
+  const { items } = api(home, ["queue-list", "--task-id", A]) as { items: readonly { text: string }[] }
+  const sent = (await asked()) - before + items.filter((item) => isCommitAsk(item.text)).length
+  check(`${at}: four presses on two pages ask for one commit`, sent === 1, sent)
   commit("Raise two refund values")
-  api(home, ["engine-report", "--task-id", A, "--tab", "tab-1", "--kind", "turn-complete"])
+  report(A, "turn-complete")
+  check(`${at}: and it says Committed there too`, await until(() => other.getByText("Committed", { exact: true }).filter({ visible: true }).first().isVisible()))
   check(`${at}: then it says Committed`, await until(() => page.getByText("Committed", { exact: true }).filter({ visible: true }).first().isVisible()))
-  check(`${at}: pressing twice sent it once`, (await asked()) === before + 1, (await asked()) - before)
   check(`${at}: and the panel shows what was committed, not No changes`, await until(() => inView(page, "ledger")), await scroller(page).innerText())
   await still(page)
   await shoot(page, `${at}-committed`)
@@ -167,6 +201,7 @@ await walk(
   [
     ["wide", WIDE, toolsOn(false)],
     ["phone", PHONE, toolsOn(true)],
+    ["taken-back", WIDE, takenBack],
     ["wide-commit", WIDE, commitOn(false)],
     ["phone-commit", PHONE, commitOn(true)],
   ],

@@ -20,7 +20,7 @@ The buttons above the file list, which **Diff** also shows when Files is closed,
 | **Merge PR** | The PR is open, every check passed, and GitHub reports nothing that blocks merging | Asks first, then merges on GitHub |
 | **Archive** | The PR is merged | Hides the session |
 
-**Commit** says **Committing** until the branch has a new commit, then **Committed**. If the agent is in the middle of a turn, the request waits and the button says **Commits after this turn**. If the agent stops without a commit, a line by the button gives the first sentence of its reply, and **Commit** is there to press again.
+**Commit** says **Committing** until the branch has a new commit, then **Committed**. After a reload, or in another browser, the page picks up a commit the agent is still working on, so it is not asked twice. If the agent is in the middle of a turn, the request waits and the button says **Commits after this turn**. If the agent stops without a commit, a line by the button gives the first sentence of its reply, and **Commit** is there to press again.
 
 When an open PR has none of these problems and still cannot merge, **Diff** in the web client says why above the buttons: checks are running, a review is missing, it is a draft, no checks ran, or the repository's rules block it. If the next step is on GitHub, the line links there.
 
