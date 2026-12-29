@@ -105,7 +105,9 @@ const words = () => box().querySelector("textarea")?.value
 const tiles = () => [...box().querySelectorAll('[data-field="attachments"] li')].map((li) => li.getAttribute("title"))
 const press = async (label: string) => {
   const button = [...document.querySelectorAll("button")].find(
-    (b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label,
+    (b) =>
+      !b.closest('[aria-hidden="true"], [inert]') &&
+      (b.getAttribute("aria-label") === label || b.textContent?.trim() === label),
   )
   if (!button) throw new Error(`no ${label} button`)
   await act(async () => button.click())
@@ -228,9 +230,11 @@ test("a file can be removed or added before the message goes again, and the numb
 
 test("pressing the picture opens it, and a picture that is gone says so and still goes with the message", async () => {
   let gone = false
+  const openQueue = held("open", `look\n\nimages[0]: ${SHOT}`)
+  const goneQueue = held("gone", `look\n\nimages[0]: ${SHOT}`)
   const { model, sent } = start((op, args) => {
     if (op === "attachment.get" && gone) throw new BridgeRequestError("NOT_FOUND", "no such attachment")
-    return held(gone ? "gone" : "open", `look\n\nimages[0]: ${SHOT}`)(op, args)
+    return (gone ? goneQueue : openQueue)(op, args)
   })
   await mount(model, "open")
   await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).not.toBeNull())
