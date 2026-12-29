@@ -74,7 +74,7 @@ function Installed({ model, mods, stale, builtin, reload }: InstalledProps) {
                   description={about(p)}
                   icon={p.icon}
                   on={p.enabled}
-                  onFlip={() => setModEnabled(model, p, reload)}
+                  onFlip={(enabled) => setModEnabled(model, p, reload, enabled)}
                   action={
                     <MoreButton
                       label={t("mods.manage.more", { name })}

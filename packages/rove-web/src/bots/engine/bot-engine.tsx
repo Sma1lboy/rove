@@ -141,11 +141,12 @@ export function BotEngine(props: {
             <div className={`${rowClass({ cursor: false })} justify-between`}>
               <span id={maxId}>{t("chatbar.maxMode")}</span>
               <Switch
+                key={key}
                 on={!!runtime.compactWindow}
                 aria-labelledby={maxId}
-                onClick={() => {
-                  const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
-                  void act("bots.setCompactWindow", { window }).then(
+                onFlip={(on) => {
+                  const window = on ? MAX_MODE_WINDOW : null
+                  return act("bots.setCompactWindow", { window }).then(
                     (ok) => ok && setObservedCompactWindow(key, window),
                   )
                 }}

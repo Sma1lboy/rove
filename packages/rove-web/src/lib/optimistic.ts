@@ -94,6 +94,7 @@ const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
   "task.keep": (id, a) => patch(id, { kept: a.kept === true } as Partial<TaskRow>),
   "task.group": (id, a) => patch(id, { groupId: a.groupId, groupTitle: a.title } as Partial<TaskRow>),
   "task.rename": (id, a) => renameEdit(id, String(a.title)),
+  "task.autoFixCi": (id, a) => patch(id, { autoFixCi: a.enabled === true ? { attempts: 0 } : undefined }),
   "task.archive": (id, a) =>
     archiveEdit(
       id,

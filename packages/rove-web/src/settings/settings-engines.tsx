@@ -14,7 +14,7 @@ import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
-import { useRemembered } from "../lib/remembered.ts"
+import { requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
 import { installSkill } from "../mods/skill-status.ts"
@@ -78,9 +78,10 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const engines = listed && (order ? order.flatMap((id) => listed.find((e) => e.id === id) ?? []) : listed)
   const ids = engines?.map((e) => e.id) ?? []
   const run: Run = (op, args, onDone) =>
-    void client
+    client
       .request(op, args)
-      .then(() => {
+      .then(async () => {
+        await requestRemembered(client, "engines.settings")
         load()
         engineIconsChanged()
         onDone?.()
@@ -222,7 +223,7 @@ function EngineItem(props: {
               on={e.enabled}
               aria-label={t("settings.engines.enabled", { name: e.name })}
               title={t("settings.engines.enabled", { name: e.name })}
-              onClick={() => run("engine.setEnabled", { id: e.id, enabled: !e.enabled })}
+              onFlip={(enabled) => run("engine.setEnabled", { id: e.id, enabled })}
             />
           </span>
         )}

@@ -42,9 +42,9 @@ export function useRoutineActions(args: {
   const fail = (template: string, name: string, err: unknown) =>
     toast(fill(template, { name, error: errorMessage(err) }), "error")
 
-  const toggleEnabled = async () => {
-    if (!selected || busy) return
-    const nextEnabled = !selected.enabled
+  const toggleEnabled = async (next?: boolean) => {
+    if (!selected || (next === undefined && busy)) return
+    const nextEnabled = next ?? !selected.enabled
     setBusy(selected.id)
     if (reply)
       remember(c, "routine.list", undefined, {
@@ -56,7 +56,7 @@ export function useRoutineActions(args: {
       reload()
     } catch (err) {
       if (reply) remember(c, "routine.list", undefined, reply)
-      fail(selected.enabled ? auto.disableFailed : auto.enableFailed, selected.name, err)
+      fail(nextEnabled ? auto.enableFailed : auto.disableFailed, selected.name, err)
     } finally {
       setBusy(null)
     }
@@ -209,7 +209,7 @@ export function useRoutineKeys(args: {
   setNotice: (text: string | null) => void
   reload: () => void
   createRoutine: () => Promise<void>
-  toggleEnabled: () => Promise<void>
+  toggleEnabled: (next?: boolean) => Promise<void>
   runNow: () => Promise<void>
   requestDelete: () => void
   openRun: (taskId: string, tabId?: string) => void

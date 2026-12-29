@@ -99,7 +99,7 @@ export function SandboxConnector({
     }
   }
   const connect = () => key.trim() && void send(`${provider}.connect`, { apiKey: key })
-  const github = (allow: boolean) => void send(`${provider}.github`, { allow })
+  const github = (allow: boolean) => send(`${provider}.github`, { allow })
   const disconnect = () => void send(`${provider}.disconnect`, {})
   const pickSize = (next: SandboxSize) => void send("daytona.size", { size: next })
 
@@ -191,9 +191,8 @@ export function SandboxConnector({
               </span>
               <Switch
                 on={status.github === true}
-                disabled={busy}
                 aria-label={c(status.github ? `${provider}GithubStop` : `${provider}GithubAllow`)}
-                onClick={() => github(!status.github)}
+                onFlip={github}
               />
             </div>
           )}
