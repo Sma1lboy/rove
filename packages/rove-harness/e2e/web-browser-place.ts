@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, chromium, webkit } from "@playwright/test"
+import { type Browser, type Locator, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { addressBar } from "./browser-place/address-bar.ts"
 import { at, browserColumn, elsewhere, hopFrom, seedFiles, site } from "./browser-place/site.ts"
 import { done, matching, plan, step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
@@ -28,6 +29,7 @@ let bridge: Bridge | null = null
 let browser: Browser | null = null
 let hop: ReturnType<typeof hopFrom> | null = null
 
+const whole = async (bar: Locator) => (await bar.inputValue()).replace(/^(?!https?:)/, "http://")
 type Viewport = "desktop" | "phone"
 type Lacks = "nothing" | "service worker" | "Navigation API"
 async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: string, dir: string): Promise<void> {
@@ -159,6 +161,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     throw err
   })
   await shows("/long")
+  await step("address bar", () => addressBar(page, (what, ok, detail) => check(`${name}: ${what}`, ok, detail), viewport === "phone"))
   await step("long page", async () => {
     check(`${name}: a page opened for the first time starts at the top`, (await top()) === 0)
     const before = await scroll(3210)
@@ -270,8 +273,8 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     same(`${name}: an address the page pushed itself`, before, await rests(before))
     const bar = page.locator("input.browser-url").filter({ visible: true })
     const says = async (path: string) => {
-      for (let i = 0; i < 60 && (await bar.inputValue()).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
-      return bar.inputValue()
+      for (let i = 0; i < 60 && (await whole(bar)).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
+      return whole(bar)
     }
     await inFrame((win) => win.history.pushState(null, "", "/spa?step=3"))
     check(`${name}: the address bar follows a page the app pushed`, (await says("/spa?step=3")) === at("/spa?step=3"), await bar.inputValue())
@@ -317,8 +320,8 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       await page.waitForTimeout(1500)
       const bar = page.locator("input.browser-url").filter({ visible: true })
       const reads = async (path: string) => {
-        for (let i = 0; i < 60 && (await bar.inputValue()).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
-        return bar.inputValue()
+        for (let i = 0; i < 60 && (await whole(bar)).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
+        return whole(bar)
       }
       await inFrame((win) => win.history.pushState(null, "", "/spa?step=3"))
       await reads("/spa?step=3")

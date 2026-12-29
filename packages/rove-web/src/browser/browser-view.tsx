@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
 import { useMachineRetry } from "../machines/machine-away.ts"
@@ -128,6 +129,7 @@ export function BrowserView({
   }, [address])
 
   const [editing, setEditing] = useState(false)
+  const pressedIn = useRef(false)
   const [barWidth, setBarWidth] = useState(0)
   useEffect(() => {
     const el = bar.current
@@ -388,8 +390,25 @@ export function BrowserView({
           className={`browser-url mono ${BROWSER_URL}`}
           value={shownDraft}
           placeholder={t("browser.placeholder")}
-          onFocus={() => setEditing(true)}
-          onBlur={() => setEditing(false)}
+          onMouseDown={(e) => {
+            pressedIn.current = document.activeElement !== e.currentTarget
+          }}
+          onFocus={(e) => {
+            flushSync(() => setEditing(true))
+            if (!pressedIn.current) e.currentTarget.select()
+          }}
+          onMouseUp={(e) => {
+            const el = e.currentTarget
+            if (!pressedIn.current) return
+            pressedIn.current = false
+            if (el.selectionStart !== el.selectionEnd) return
+            e.preventDefault()
+            el.select()
+          }}
+          onBlur={() => {
+            pressedIn.current = false
+            setEditing(false)
+          }}
           aria-label={t("browser.address")}
           aria-invalid={problem !== null}
           spellCheck={false}
