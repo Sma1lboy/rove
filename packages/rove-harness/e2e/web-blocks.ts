@@ -385,6 +385,8 @@ try {
   await launch(native, "files").click()
   await tab(native, "files").waitFor()
   await lift(native, "[data-block-tab^='files']")
+  await native.waitForTimeout(400)
+  same("a native page gets out of the way while a tab is dragged", await native.evaluate(() => Object.keys(Reflect.get(window, "__views"))), [])
   const over = await middle(native, "[data-block-tab^='page:']")
   await drop(native, over.x + over.w / 4, over.y)
   await native.locator("[data-block-tab^='page:'] ~ [data-block-tab^='files']").waitFor()

@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
-import { onBlocksChange } from "../blocks/block-state.ts"
+import { blockBusy, onBlocksChange } from "../blocks/block-state.ts"
 import { railFolded, railWidth } from "../rail/rail-layout.ts"
+import { useStore } from "../store.ts"
 import { dialog, layoutMoving, menu } from "../ui.ts"
 import {
   type DesktopBrowserBounds,
@@ -329,7 +330,8 @@ export function useNativeBrowser(opts: {
   }, [bridge, opts.enabled, panelKey, commitState])
 
   const tabId = state?.id ?? null
-  const shouldShow = Boolean(bridge && opts.enabled && opts.shown && !opts.hidden && !occluded && tabId)
+  const dragging = useStore(blockBusy) === "drag"
+  const shouldShow = Boolean(bridge && opts.enabled && opts.shown && !opts.hidden && !occluded && !dragging && tabId)
   useEffect(() => {
     if (!bridge || !tabId) return
     const el = opts.stage.current

@@ -153,11 +153,11 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
 async function wide(where: string, url: string, task: string): Promise<void> {
   const { context, page, left } = await enter(WIDE, url, task)
   await print(page)
-  for (const link of [APP, OTHER]) {
-    left.length = 0
-    await press(page, link, false)
-    check(`${where}, desktop: ${new URL(link).hostname} opens in a new tab as before`, (await until(async () => left.includes(link))) && !page.frames().some((frame) => frame.url().includes("__port")), left)
-  }
+  await press(page, OTHER, false)
+  check(`${where}, desktop: another site opens in a new tab as before`, (await until(async () => left.includes(OTHER))) && !(await inRove(page).isVisible()), left)
+  await press(page, APP, false)
+  const shown = await until(() => anywhere(page, /the dev server \/app/))
+  check(`${where}, desktop: localhost opens the computer's page in a block beside the terminal`, shown && !left.some((to) => to.startsWith(APP)), left)
   await shoot(page, `${where}-1440`)
   await context.close()
 }

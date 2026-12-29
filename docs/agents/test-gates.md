@@ -38,6 +38,7 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
 | publishing in Desktop's browser (`e2e:desktop-publish`) | no | no | no | no | no |
 | marking up a page (`e2e:markup`; `e2e:desktop-markup` in Desktop, no visible window) | no | no | no | no | no |
+| a page's own view on its block in Desktop (`e2e:desktop-blocks`, no visible window; `desktop.yml` runs it) | no | no | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
 | typecheck | tsgo | tsgo | tsc and tsgo | tsc and tsgo | tsc and tsgo |
 | lint | yes | yes | yes | yes | yes |
