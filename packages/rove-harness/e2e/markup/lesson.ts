@@ -10,7 +10,7 @@ ${WORDS.map((words, i) => `<p id="p${n}-${i}">${words} ${WORDS[(n + i) % 5]}</p>
 
 const STYLE = `<style>
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:16px/1.7 system-ui,sans-serif;color:#1d2733;background:#fff}
-header{position:sticky;top:0;height:56px;padding:14px 32px;background:#fff;border-bottom:1px solid #dde3ea;z-index:5;font-weight:600;color:#2456a6}
+header{position:sticky;top:0;height:56px;padding:14px 32px;background:#fff;border-bottom:1px solid #dde3ea;z-index:5;font-weight:600;color:#2456a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{max-width:760px;margin:0 auto;padding:16px 32px 400px}h2{font-size:22px;margin:36px 0 8px}
 #log{height:240px;overflow:auto;border:1px solid #b9c7da;border-radius:6px;background:#f4f7fb;margin:24px 0}#log p{margin:0;padding:6px 14px;height:40px}
 iframe{width:100%;height:120px;border:1px solid #dde3ea}
