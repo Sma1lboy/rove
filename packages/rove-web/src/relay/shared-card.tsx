@@ -5,7 +5,15 @@ import { type ReactNode, useEffect } from "react"
 import { cssVars, showScheme } from "../settings/prefs-theme.ts"
 import { RoveWordmark } from "../ui/brand/rove-mark.tsx"
 import { KICKER } from "../ui/controls/text.ts"
-import { SHARED_CARD, SHARED_COLUMN, SHARED_HEAD, SHARED_META, SHARED_PAGE, SHARED_TAB } from "../ui/pages/guest.ts"
+import {
+  SHARED_CARD,
+  SHARED_COLUMN,
+  SHARED_HEAD,
+  SHARED_META,
+  SHARED_NOTICE,
+  SHARED_PAGE,
+  SHARED_TAB,
+} from "../ui/pages/guest.ts"
 import { BLOCK_TAB_LABEL } from "../ui/shell/blocks.ts"
 
 export function useSharedLook(): void {
@@ -54,7 +62,7 @@ export function SharedCard(props: {
 export function SharedNotice({ title, heading, body }: { title?: string; heading: ReactNode; body?: string }) {
   return (
     <SharedCard title={title ?? "Rove"}>
-      <output className="m-auto flex max-w-[min(460px,100%)] flex-col items-center gap-3 p-6 text-center [&_p]:m-0">
+      <output className={SHARED_NOTICE}>
         <RoveWordmark size={32} />
         <h2 className={`${KICKER} m-0 text-muted-foreground`}>{heading}</h2>
         {body && <p className="text-balance text-muted-foreground">{body}</p>}

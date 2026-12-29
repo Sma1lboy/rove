@@ -2,7 +2,6 @@ import { COMPOSER_FRAME } from "../controls/text.ts"
 import { BLOCK_CARD, blockTabClass } from "../shell/blocks.ts"
 import { CHAT_MAIN } from "../shell/shell.ts"
 
-/* A guest's or participant's page: one block of the app, handed over on its own. A phone gives it the whole screen. */
 export const SHARED_PAGE =
   "flex h-full min-h-0 justify-center bg-sidebar px-4 pt-3.5 pb-4 font-sans w-narrow:bg-background w-narrow:p-0"
 export const SHARED_COLUMN = "flex min-h-0 w-full max-w-[calc(var(--container-3xl)+--spacing(8))] flex-col"
@@ -12,6 +11,8 @@ export const SHARED_TAB = `${blockTabClass({ active: true, focused: true, lifted
 export const SHARED_META =
   "ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground w-narrow:ml-0 w-narrow:pl-1"
 export const SHARED_CARD = `${BLOCK_CARD} flex min-h-0 flex-1 flex-col overflow-hidden w-narrow:rounded-none w-narrow:border-0`
+export const SHARED_NOTICE =
+  "m-auto flex max-w-[min(460px,100%)] flex-col items-center gap-3 p-6 text-center [&_p]:m-0"
 export const GUEST_DOT = "size-1.5 flex-none rounded-full"
 export const GUEST_THREAD = `${CHAT_MAIN} [--chat-top:--spacing(4)] [&>div>p]:px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] [&>div>pre]:mb-36 [&>div>pre]:px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] [&_[data-tp-part=transcript]>div:last-child]:px-1.5 [&_[data-tp-part=transcript]>div:last-child]:pb-1.5`
 export const GUEST_ASK_CARD = `flex flex-col gap-1 ${COMPOSER_FRAME} px-4 pt-3 pb-2`
