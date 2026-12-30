@@ -48,6 +48,9 @@ const PIECE = /^~(\d+) (\d+) (\d+) /
 const BIG_ANSWER_CHARS = 1024 * 1024
 const NOISY_RPC_OPS = new Set(["term.ack", "term.input"])
 
+const ONE_SHOT = /^(?:panel|prompt|notice|engine\.event|voice\..+)$/
+const ONE_SHOTS_KEPT = 50
+
 export class BridgeClient {
   readonly replaced: Store<boolean> = createStore(false)
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
@@ -58,6 +61,7 @@ export class BridgeClient {
   private readonly listeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly openHooks = new Set<() => void>()
   private readonly inflight = new Map<string, Promise<unknown>>()
+  private oneShots: readonly string[] = []
   private queued: Array<{ readonly send: () => void; readonly reject: (err: Error) => void; readonly keep: boolean }> =
     []
   private retryTimer: number | null = null
@@ -368,7 +372,8 @@ export class BridgeClient {
     this.ws = line.ws
     this.hear(line.ws)
     old.close()
-    for (const raw of line.early) this.receive(raw)
+    const heard = new Set(this.oneShots)
+    for (const raw of line.early) if (!heard.has(raw)) this.receive(raw)
     this.opened({ state: "open", hello: line.hello, failures: 0, ...(line.direct ? { direct: true } : {}) })
     return true
   }
@@ -448,6 +453,7 @@ export class BridgeClient {
         if (typeof p?.id === "number" && typeof p.line === "string") this.pending.get(p.id)?.progress?.(p.line)
         return
       }
+      if (ONE_SHOT.test(frame.event)) this.oneShots = [...this.oneShots, raw].slice(-ONE_SHOTS_KEPT)
       for (const handler of this.listeners.get(frame.event) ?? []) handler(data)
       return
     }
