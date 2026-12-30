@@ -62,7 +62,7 @@ gh workflow run browser-walks.yml -f ref=<full commit> -f only='^docs' -f browse
 ```
 
 - A PR gets at most one run: only the walks it touches, in Chromium, once. Do not run the old code to show it red.
-- WebKit and the whole list run once, on the commit frozen for a release.
+- WebKit and the whole list run once, on the commit frozen for a release, with `-f machines=8`.
 - `repeat` is only for studying a failure that comes and goes.
 - A red walk: find out first whether the product or the script is broken. Fix a broken script at once. If you cannot, take its row out of `walks.tsv` and note it in `TODO.md`. Do not rerun it until it is green. The one exception is a known WebKit crash, below, and the script handles it by itself.
 
@@ -94,6 +94,8 @@ GitHub's machines have no GPU. There WebKit draws with llvmpipe, which compiles 
 `bun test` runs every file of a shard in one process, so a render test must not depend on what ran before it or on what the machine has installed.
 
 - `test/render/harness.tsx` is a preload in `packages/rove/bunfig.toml`, and that is what makes its per-test teardown run in every file. Bun 1.3.14, which CI pins, binds a hook registered in an imported module to the first file that imports it; newer Bun applies it everywhere, so a laptop does not show the difference. Without the preload every later file left its React trees mounted for the rest of the process, still subscribed to the shared stores and re-rendered by every `act`. The whole track in one process got slower as it went and a different test timed out each night; a `spyOn` of a module export counted calls from another file's tree.
+- A mock input that returns a promise (`mockInput.typeText`, `mockMouse.click`) goes inside `await act(async () => …)`, or later files can get empty frames.
+- `waitForFrameText` waits 5000 ms by default, which is also bun's test timeout: pass a smaller `timeoutMs` to see the failing frame.
 - Render through the harness. Its teardown unmounts the React tree itself, because `renderer.destroy()` puts that off while a renderable is still cleaning up.
 - Do not reach a row by counting key presses across a list that loads later. Settings → Engines drops engines that are not installed once its probe returns; the cursor follows its row, and `settings-engine-integration.test.tsx` parks it before the probe lands to pin that.
 - A render test that presses a real install or remove action writes where the engine adapters point. `settings-engine-integration.test.tsx` redirects the five engines that read an environment variable; the rest resolve `homedir()`, which Bun fixes at process start, so on a machine with those engines installed that test writes Rove's hooks into their real config.

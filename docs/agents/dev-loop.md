@@ -19,7 +19,7 @@ The retired npm package `@sma1lboy/kobe` is frozen at 0.9.64; `rove-docs/` is th
 Mechanics: [`docs/design/daemon.md`](../design/daemon.md).
 
 - Long-lived, refcounted on attached GUIs. Background consumers subscribe with `role: "pane"`; attached TUI clients hold GUI lifetime.
-- Hosted engine PTYs belong to the separate PTY host and survive daemon restarts, EXCEPT sessions whose task left the index (a booting daemon sweeps those). The PTY host keeps its boot-time build until `rove reset`.
+- Hosted engine PTYs belong to the separate PTY host and survive daemon restarts, EXCEPT sessions whose task left the index (a booting daemon sweeps those). The PTY host keeps its boot-time build until `rove pty-host handoff` (sessions keep running) or `rove reset` (ends them all).
 - Read `<ROVE_HOME>/.rove/daemon.log` first when debugging. After editing daemon/orchestrator/engine code, `rove daemon restart` — Bun doesn't hot-reload.
 
 ## Per-repo init
@@ -43,14 +43,13 @@ The native app workflows (`ios.yml`, `android.yml`) skip the owner's PRs the sam
 
 ## Live web preview
 
-The owner's machine only. The owner's live web is the test build: rove-web.sma1lboy.me → `127.0.0.1:7890`, a bridge that `~/srv/rove-web/run.sh` runs in a loop from `/Users/jacksonc/i/rove-local-test` (branch `web/preview`), serving its bundled `packages/rove-web/dist` (not vite dev, not the npm release). Any rove-web change goes there as soon as it works; merging can happen before, after or alongside. Installing there needs no approval. Elsewhere, check rove-web against a `dev:sandbox -- --web` bridge.
+The owner's machine only. The owner's live web is the test build: rove-web.sma1lboy.me → `127.0.0.1:7890`. That bridge and the daemon are boot services that run a packed release, not a checkout. Any rove-web change goes there as soon as it works; merging can happen before, after or alongside. Installing there needs no approval, even when it restarts the daemon; say so in your report. Elsewhere, check rove-web against a `dev:sandbox -- --web` bridge.
 
-1. In `rove-local-test`: `before=$(git rev-parse HEAD)`, then `git fetch origin && git merge --no-edit origin/main` once the PR merged, or merge/cherry-pick the feature branch while it is still open. Never reset `web/preview`; it may carry unmerged work. Run the merge on its own and read its exit code before step 2: piped into `tail` or chained after a `;`, a failed merge still builds and restarts the old tree. A modified `bun.lock` that blocks the merge is install drift: `git checkout bun.lock`, then merge.
-2. Changed `packages/rove-mod-sdk/src`? `bun run build` there first (other packages read its `dist/`). Then `bun run build` in `packages/rove-web`.
-3. Restart the bridge only if the update changed code it runs: `git diff --quiet $before HEAD -- . ':!packages/rove-web' ':!docs' ':!.changeset' || kill $(lsof -tiTCP:7890 -sTCP:LISTEN)`. It reads `packages/rove-web/dist` from disk on every request, so a web-only change needs a page refresh, not a restart; every restart drops each open browser and phone into "reconnecting". Kill only that bun child, never the `run.sh` loop: it relaunches the bridge on the new code within 3s.
-4. Changed daemon/orchestrator/engine code? `bun src/cli/rove.ts daemon restart --force` from that checkout's `packages/rove` (without `--force` a daemon from a newer install starts again on its own version), then check `ps -o command= -p $(cat ~/.rove/daemon.pid)` shows the checkout path (a release client can win the respawn).
-5. Verify: the `assets/index-*.js` name in `curl -s https://rove-web.sma1lboy.me/` equals the one in the local `dist/assets/`. Then tell the owner to refresh.
-6. `rove-local-test` is install-only. The commands that run there are the ones in steps 1 to 5: fetch, merge or cherry-pick, build, the bridge kill, the daemon restart. No edits, no commits of your own, no `git stash` (the stash list is shared by every worktree of this repo, so a `pop` there can apply another session's entry), no `reset`, no `checkout` of another branch, no dev server. Work in your own worktree and bring the branch over with step 1. Nothing lives only on `web/preview`. A commit picked there has an open PR, opened in the same turn, and that PR is merged or closed before the work is called done. `git diff --stat origin/main web/preview -- packages docs` must list only files of PRs still open: anything else is a change users never got.
+1. Merged: nothing to do. A sync job builds `main` and installs it about every ten minutes; a web-only change needs no restart.
+2. Not merged: in the shared `rove-local-test` checkout (branch `web/preview`), check `git status -uno` is clean, cherry-pick your commits, then run the machine's preview check with `--now`. Exit 75 means another session holds the lock: try again later.
+3. `rove-local-test` is install-only: no edits, no commits of your own, no `reset`, no `git stash` (the stash list is shared by every worktree). Do not run `rove daemon restart` from it; it competes with the boot service. A commit picked there has an open PR, opened in the same turn, and that PR is merged or closed before the work is called done.
+4. Verify: `ps -o command= -p $(cat ~/.rove/daemon.pid)` names the new `releases/<sha>`. Then tell the owner to refresh.
+5. PTY host code (`packages/rove-daemon/src/daemon/pty/`) does not change with the daemon: tell the owner, who can run `rove pty-host handoff`. A bot process changes once the bot is idle.
 
 ## Web screenshot regression
 

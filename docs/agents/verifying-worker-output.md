@@ -64,6 +64,8 @@ gh run list --workflow=ci.yml --branch <branch>   # what actually ran, when
 gh run view <run-id> --log-failed                 # what actually failed
 ```
 
+Both show only a run's latest attempt. Before saying something never happened, read the earlier ones: `gh run view <run-id> --attempt 1 --log-failed`.
+
 ## A delivery is checked in the chat it reached
 
 A worker that says it messaged someone or "the result is in the chat" is making the same kind of claim. `delivered: true`, a `report` summary or a transcript entry with `role: "user"` does not show who the owner will see as the sender. Open the real chat and check the four points in the rove skill (`references/coordination.md` § Accepting a delivery): sender, direction, body visible once, no delivery instructions shown as speech. `send --plain` between sessions drops the `[ROVE PEER]` header, so the message can appear as the owner's own. `packages/rove/test/engine/chat-transcript-shape.test.ts` pins how a peer message, a `--plain` send and a routine result read in the Web chat.

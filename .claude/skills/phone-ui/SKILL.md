@@ -1,6 +1,6 @@
 ---
 name: phone-ui
-description: How to design, build and check a phone UI here, and how the owner wants that work done. Part 1 is general (any phone screen, web or native): actions where the thumb reaches, bottom sheets, gestures, sizes, where glass goes. Part 2 is how to verify on an iPhone (simulator on the SSD, screenshot board before merge). Part 3 is Rove's phone surfaces (rove-web's narrow layout and the iPhone app, a WKWebView shell). Use for any change to rove-web under 560px or on touch, the iOS app (packages/rove-ios), mobile screenshots or feedback, or "手机/iPhone/iOS/移动端" UI work.
+description: How to design, build and check a phone UI here, and how the owner wants that work done. Part 1 is general (any phone screen, web or native): actions where the thumb reaches, bottom sheets, gestures, sizes, where glass goes. Part 2 is how to verify on an iPhone (headless WebKit, screenshot board before merge). Part 3 is Rove's phone surfaces (rove-web's narrow layout and the iPhone app, a WKWebView shell). Use for any change to rove-web under 560px or on touch, the iOS app (packages/rove-ios), mobile screenshots or feedback, or "手机/iPhone/iOS/移动端" UI work.
 ---
 
 # Phone UI
@@ -56,15 +56,12 @@ animation unless the product already has them.
   readings fit, crop both and ask in one line.
 - **Verify with screenshots, then merge and install to live preview.** Capture before/after on one page
   (`brand-studio-share <dir>/index.html`, images inlined), dark and light, 390 wide (375 and 430 for layout changes).
-  For `rove-web` phone changes, merge once `pre-pr` is green and install to `rove-local-test` so he reviews live.
+  For `rove-web` phone changes, merge once `pre-pr` is green; the live preview picks it up (`docs/agents/dev-loop.md`, "Live web preview").
   Native iOS work is reviewed with him before merge or TestFlight.
 - **Open every screenshot you report.** Numbers alone are not "checked"; say which ones you only measured.
-- **Verify on the iOS Simulator, on the SSD only.** Device set `xcrun simctl --set /Users/jacksonc/i/.simulators …`
-  on every call; xcodebuild `-derivedDataPath /Users/jacksonc/i/.xcode-derived/<project>`; archives in
-  `/Users/jacksonc/i/.xcode-archives`. Never the default device set on the internal disk. Give subagents these paths.
-  If creation sticks with `CoreSimulatorService deny file-read-data /Users/jacksonc/i/...` in the log, macOS privacy
-  blocks the external disk: ask him to grant Full Disk Access; meanwhile use Chromium's iPhone emulation, labelled as
-  such (its 2× canvas enlarges terminal text; compare 1× shots).
+- **Verify in headless WebKit; never boot a local iOS Simulator** (it has pushed this Mac's load past 160). rove-web:
+  Playwright's WebKit at 390×844. The iPhone app: only compile here, with `-derivedDataPath` and archives on the SSD;
+  run and screenshot it on GitHub Actions from a `probe/…` branch (`docs/mobile-parity-ios.md`).
 - **Touch-only controls** (hold-to-talk, swipes, the soft keyboard) can't be checked in desktop emulation: say so and
   put the build on his live preview for his phone.
 - **Desktop must not move.** Phone-only changes are diffed against main at 1440 (pixel-identical or explained).
