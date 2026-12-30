@@ -89,6 +89,29 @@ function tabsOf(row: ScreenRow): ScreenMenuTab[] {
   }))
 }
 
+function askBar(rows: readonly ScreenRow[]): { rows: number; tabs: Omit<ScreenMenuTab, "keys">[] } | null {
+  const lead = inked(rows[0] ?? [])[0]
+  if (!lead?.bold || lead.text.trim() !== "Ask") return null
+  const blank = rows.findIndex((row) => inked(row).length === 0)
+  const bar = blank === -1 ? rows.slice(0, 1) : rows.slice(0, blank)
+  const tabs = bar.flatMap((row) => {
+    const text = textOf(row)
+    const bold = row.map((run) => (run.bold ? "b" : " ").repeat(run.text.length)).join("")
+    return [...text.matchAll(/\S+(?: \S+)*/g)].flatMap(({ 0: said, index }) =>
+      /^Ask(?: ·|$)/.test(said)
+        ? []
+        : [
+            {
+              label: said.replace(/ ✔$/, ""),
+              ...(bold[index] === "b" && { current: true as const }),
+              ...(said.endsWith(" ✔") && { done: true as const }),
+            },
+          ],
+    )
+  })
+  return { rows: bar.length, tabs }
+}
+
 export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu } | null {
   const line = (i: number): string => textOf(rows[i] as ScreenRow).trimEnd()
   const isCursor = (row: ScreenRow): boolean => {
@@ -166,6 +189,8 @@ export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: Scree
       break
     }
   }
+  const first = rows.findIndex((row, i) => i > start && inked(row).length > 0)
+  const ask = start < top && first < top ? askBar(rows.slice(first, top)) : null
   const above = (start === top ? [top - 1, top - 2] : Array.from({ length: top - start - 1 }, (_, k) => start + 1 + k))
     .filter((i) => i >= 0)
     .sort((a, b) => a - b)
@@ -173,11 +198,31 @@ export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: Scree
       const text = line(i).trim()
       return (
         text !== "" &&
+        !(ask && i < first + ask.rows) &&
         !DASHES.test(text) &&
         !OWN_MENU_ROW.test(text) &&
         !(rows[i] as ScreenRow).some((run) => hued(run.bg))
       )
     })
+  const at = ask?.tabs.findIndex((tab) => tab.current) ?? -1
+  if (ask) {
+    const said = above.map((i) => line(i).trim().replace(/^│ ?/, ""))
+    const review = at !== -1 && at === ask.tabs.length - 1
+    const tabs = ask.tabs.map((tab, i) => ({
+      ...tab,
+      keys:
+        i === at || at === -1 ? "" : "\x1b[A".repeat(current) + (i > at ? "\x1b[C" : "\x1b[D").repeat(Math.abs(i - at)),
+    }))
+    return {
+      start,
+      menu: {
+        title: review ? (ask.tabs[at]?.label ?? "") : said.join(" "),
+        ...(tabs.length > 1 && { tabs }),
+        body: review ? said : [],
+        options,
+      },
+    }
+  }
   const titleRow = above.find((i) => inked(rows[i] as ScreenRow).every((run) => run.bold)) ?? above.at(-1)
   if (start === top && titleRow !== undefined) start = Math.min(...above)
   const bar = rows.slice(start, top).find((row) => textOf(row).trimStart().startsWith("←"))

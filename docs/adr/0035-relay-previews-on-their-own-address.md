@@ -42,6 +42,14 @@ Over the relay a browser reaches the computer through one tunnel that Rove's pag
 - Still the browser's own way: a form that sends data to another address, `window.open`, and a script's move in the sandbox or in a browser without the Navigation API.
 - There is no question before a page opens. The owner decided this on 2026-12-30: whoever is signed in has a terminal there already.
 
+## Files behind Cloudflare, and a change of line (2026-12-30)
+
+- A preview's pass lives as long as a line of its viewer, plus a minute. When the page changes to its direct connection the old line ends, so the page asks for its open previews again on the new one. The pass stays the same and nothing reloads.
+- Every answer is `private`, and headers that speak only to a CDN are dropped. Cloudflare had kept a file by its ending and gave it to a caller without a pass.
+- Cloudflare takes the range off the first request for a file it might keep, and cuts the part out itself only when it knows the length. Bun sends a streamed body without one. So a whole sound or video that comes through Cloudflare goes out from memory (up to 8 MB) or from a file held on disk, with its length.
+- The cost: such a first request waits until the bridge has the whole file. Cloudflare gives up after about 100 seconds. Later requests carry their range and are streamed.
+- Bun 1.3.14 does not end a request to the dev server when the viewer stops a download early, and reads a fast server without a pause. Bun 1.4.2 does both right. Measured with a bare `fetch` and `Bun.serve`; no way around it was found.
+
 ## Sharing a site with rove.run
 
 Browsers count `*.preview.rove.run`, `rove.run`, `docs.rove.run` and `ui.rove.run` as one site. Rove's page is on `relay.sma1lboy.me`, another site, and is not affected.

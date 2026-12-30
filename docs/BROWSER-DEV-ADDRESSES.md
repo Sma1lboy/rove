@@ -27,6 +27,7 @@ Point `*.example.com` in DNS and in your tunnel at the same place as Rove. The `
 - The preview name must sit next to or under Rove's own name, or browsers drop its cookie.
 - Use a real domain. Safari drops the cookie on endings such as `.test`.
 - With Cloudflare Access, cover the wildcard name with the same application.
+- Do not add a Cloudflare Cache Rule for these names. Rove marks preview files as private; a rule that overrides this gives them to anyone who has the address.
 
 `previewHost` in `~/.rove/bridge/config.json` does the same as the flag.
 
