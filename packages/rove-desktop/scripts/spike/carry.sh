@@ -9,7 +9,7 @@ mkdir -p "$work/payload/pkg"
 (cd "$work/payload/pkg" && echo '{"name":"core","private":true}' > package.json && bun add "$work"/sma1lboy-rove-*.tgz >/dev/null)
 bun_path="$(command -v bun)"; [ -f "$bun_path.exe" ] && bun_path="$bun_path.exe"
 case "$bun_path" in *.exe) cp "$bun_path" "$work/payload/bun.exe" ;; *) cp "$bun_path" "$work/payload/bun" ;; esac
-node -p "require('$root/packages/rove/package.json').version" > "$work/payload/version"
+(cd "$root/packages/rove" && node -p "require('./package.json').version") > "$work/payload/version"
 payload="$work/payload"; out="$work/out"
 command -v cygpath >/dev/null && { payload="$(cygpath -m "$payload")"; out="$(cygpath -m "$out")"; }
 cd "$root/packages/rove-desktop"
