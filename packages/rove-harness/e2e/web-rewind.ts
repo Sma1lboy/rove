@@ -129,6 +129,7 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       const size = page.viewportSize()
       for (const height of [size?.height ?? 0, 420]) {
         await page.setViewportSize({ width: size?.width ?? 0, height })
+        await dialog.evaluate((el) => Promise.all(el.getAnimations().map((one) => one.finished)))
         const list = dialog.locator("form")
         for (const end of [0, 1e6]) {
           await list.evaluate((el, top) => el.scrollTo(0, top), end)
