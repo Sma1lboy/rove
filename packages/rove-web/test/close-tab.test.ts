@@ -77,7 +77,7 @@ const WAYS: Readonly<Record<string, (f: Fixture) => void>> = {
 
 for (const [way, close] of Object.entries(WAYS)) {
   test(`${way} asks before it closes a tab whose agent works or waits for an answer`, async () => {
-    for (const kind of ["running", "needs-input"] as const) {
+    for (const kind of ["running", "needs-input", "busy"] as const) {
       const one = fixture(`${way} ${kind}`, kind)
       close(one)
       expect(one.sent).toEqual([])
@@ -89,7 +89,7 @@ for (const [way, close] of Object.entries(WAYS)) {
   })
 
   test(`${way} closes any other tab at once`, () => {
-    for (const kind of ["idle", "unseen", undefined] as const) {
+    for (const kind of ["idle", "unseen", "attention", undefined] as const) {
       const one = fixture(`${way} ${kind}`, kind)
       close(one)
       expect(asked()).toBeUndefined()

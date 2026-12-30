@@ -7,5 +7,5 @@ export function tabAtMenu(task: TaskRow | null | undefined, tabId: string | null
 
 export function tabAtWork(task: TaskRow | null | undefined, tab: Pick<TabRow, "id" | "status">): boolean {
   const kind = (task?.tabStatus?.[tab.id] ?? tab.status)?.kind
-  return kind !== undefined && kind !== "idle" && kind !== "unseen"
+  return kind === "running" || kind === "needs-input" || kind === "busy"
 }
