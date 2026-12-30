@@ -154,17 +154,34 @@ async function start(video: HTMLVideoElement, stream: MediaStream): Promise<void
   throw new Error(t("browser.captureStuck"))
 }
 
-export async function openCapture(): Promise<Capture> {
+const HELD_MS = 5 * 60_000
+
+let held: { readonly stream: MediaStream; readonly video: HTMLVideoElement } | null = null
+let letGo: ReturnType<typeof setTimeout> | undefined
+
+export function endCapture(): void {
+  clearTimeout(letGo)
+  for (const track of held?.stream.getTracks() ?? []) track.stop()
+  held?.video.remove()
+  held = null
+}
+
+const isLive = () => held?.stream.getVideoTracks()[0]?.readyState === "live"
+
+async function sharedScreen() {
+  clearTimeout(letGo)
+  if (held && isLive()) {
+    for (const track of held.stream.getTracks()) track.enabled = true
+    return held
+  }
+  endCapture()
   const stream = await navigator.mediaDevices.getDisplayMedia({
     video: { displaySurface: "browser" },
     preferCurrentTab: true,
     selfBrowserSurface: "include",
   } as DisplayMediaStreamOptions)
   const video = document.createElement("video")
-  const stop = () => {
-    for (const track of stream.getTracks()) track.stop()
-    video.remove()
-  }
+  held = { stream, video }
   try {
     video.muted = true
     video.playsInline = true
@@ -172,8 +189,19 @@ export async function openCapture(): Promise<Capture> {
     document.body.append(video)
     await start(video, stream)
   } catch (err) {
-    stop()
+    endCapture()
     throw err
+  }
+  return held
+}
+
+export async function openCapture(): Promise<Capture> {
+  const { stream, video } = await sharedScreen()
+  const stop = () => {
+    if (!isLive()) return endCapture()
+    for (const track of stream.getTracks()) track.enabled = false
+    clearTimeout(letGo)
+    letGo = setTimeout(endCapture, HELD_MS)
   }
   const cropOf = (box: Box) => {
     const frame = { width: video.videoWidth, height: video.videoHeight }
