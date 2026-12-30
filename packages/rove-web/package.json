@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite dev --port 5180 --strictPort",
     "build": "vite build --outDir .scratch/dist-next --emptyOutDir && bun scripts/build-relay-shell.ts .scratch/dist-next",
-    "test": "bun test test",
+    "test": "bun test --isolate test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
