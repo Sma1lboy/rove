@@ -3,10 +3,11 @@ import { type EngineSets, setPins } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { askForPush } from "../relay/web-push.ts"
+import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { retryCommandFrom } from "../sessions/retry-seed.ts"
-import { offerArchiveOriginal } from "../sessions/retry.tsx"
 import { rememberPreferredEngine } from "../sessions/task-dialogs.tsx"
 import { openCompare } from "../shell/layout.ts"
+import { tc } from "../shell/tui-copy.ts"
 import { type Attachment, withRefs } from "../transcript/attachments.tsx"
 import { type NewSessionStart, finishAction, newSession, toast } from "../ui.ts"
 import { showLaunch } from "./launches.tsx"
@@ -137,7 +138,12 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     newSession.set(null)
     if (compared) openCompare(compared)
     else if (created) model.selectWhenListed(created)
-    if (seed.retryOf && created) offerArchiveOriginal(model, seed.retryOf)
+    const original = seed.retryOf
+    if (original && created)
+      toast(t("newSession.retryKept", { title: original.label }), "info", {
+        label: tc("tasks", "menu.archive"),
+        run: () => void archiveFlow(model, original),
+      })
   }
 
   const startRemote = async () => {
