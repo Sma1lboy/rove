@@ -4,10 +4,11 @@ import { deliveryLockPath, withDeliveryLock } from "@sma1lboy/rove-core/engine/s
 import { defaultDeliveryLockDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE } from "./cross/page.ts"
-import { PHONE, WIDE, address, check, home, pick, shoot, until, walk } from "./docs/stand.ts"
+import { PHONE, READER, WIDE, address, check, home, pick, shoot, until, walk } from "./docs/stand.ts"
 import { api } from "./tour/seed.ts"
 
 process.env.ROVE_STAND_IN_BOX = "1"
+process.env.ROVE_STAND_IN_TITLE = READER
 
 const SLOW_MS = 5_000
 const AT_ONCE_MS = 1_500
@@ -123,7 +124,7 @@ async function answerStopped(context: BrowserContext, A: string, phone: boolean,
     check(`${at}: the Inbox does not ask for a decision already made`, label.includes("Session closed"), label)
     check(`${at}: the line is above the message box too`, (await owed(page).count()) === 2, await owed(page).count())
   }
-  check(`${at}: the session stays closed and the next step is shown`, (await line.innerText()).includes("Reopen it"))
+  check(`${at}: the session stays closed and the next step is shown`, await until(async () => (await line.innerText()).includes("Reopen it"), 2000), await line.innerText())
   await page.locator('[data-tp-part="gate-ask"]').filter({ visible: true }).first().waitFor({ state: "hidden" })
   await line.evaluate(async (el) => {
     const moving = el.closest("dialog") ?? el.parentElement?.parentElement
