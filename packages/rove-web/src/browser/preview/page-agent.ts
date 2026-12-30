@@ -1,6 +1,7 @@
 import { type Place, holdScroll, isPlace, trackScroll } from "../../lib/kept/scroll-hold.ts"
 import { type PickedElement, pickInPage, reactOf, selectorOf } from "../browser-pick-page.ts"
 import type { FrameMove } from "../browser-tabs.ts"
+import type { DrawAsk } from "../draw/page.ts"
 import { type MarkAsk, type MarkSaid, markInPage } from "../markup/mark-page.ts"
 import { placesIn } from "../markup/mark-places.ts"
 import { shotsOf } from "../markup/mark-shots.ts"
@@ -12,7 +13,12 @@ export type FromPage =
   | { readonly picked: PickedElement | null }
   | { readonly marked: MarkSaid }
 
-export type ToPage = { readonly hold: Place } | { readonly pick: boolean } | { readonly mark: MarkAsk }
+export interface ToDraw {
+  readonly draw: DrawAsk
+  readonly n: number
+}
+
+export type ToPage = ToDraw | { readonly hold: Place } | { readonly pick: boolean } | { readonly mark: MarkAsk }
 
 type Navigated = Event & { readonly navigationType?: string | null }
 

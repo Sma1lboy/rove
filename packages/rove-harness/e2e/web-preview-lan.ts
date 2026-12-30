@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { hostname, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type Frame, chromium, webkit } from "@playwright/test"
@@ -7,7 +7,9 @@ import { localRelay, localWorker } from "./away/relay.ts"
 import { watchBusy } from "./crash/busy-with.ts"
 import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
-import { button, openShadows, tools } from "./markup/tools.ts"
+import { markColor, marksIn } from "./markup/picture.ts"
+import { askedIn, freshFrom, refuseCapture, sentTo } from "./markup/sent.ts"
+import { button, keepShadows, tools } from "./markup/tools.ts"
 import { lanSite } from "./preview-origin/lan-site.ts"
 import { lanAddress, plainSite, viteSite } from "./preview-origin/sites.ts"
 import { step } from "./steps.ts"
@@ -63,7 +65,8 @@ async function walk({ name, url, rovePort, task, shares = false }: Setup, sites:
     viewport: { width: 1440, height: 900 },
     ...(SHOTS ? { recordVideo: { dir: join(SHOTS, "video"), size: { width: 1440, height: 900 } } } : {}),
   })
-  await context.addInitScript(openShadows)
+  await context.addInitScript(keepShadows)
+  await context.addInitScript(refuseCapture)
   await context.addInitScript(
     ([id, tabs]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return
@@ -158,19 +161,31 @@ async function walk({ name, url, rovePort, task, shares = false }: Setup, sites:
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.wheel(0, 600)
     check(`${name}: the page scrolls`, await until(() => added.evaluate(() => scrollY > 300)))
-    if (shares) console.log(`  ${name}: Mark up is left out; in the sandbox it does not scroll`)
-    else if (await page.evaluate(() => isSecureContext)) {
+    {
+      await page.getByRole("tab", { name: "Chat", exact: true }).first().click()
       const mark = tools({ page, bar: page, frame: async () => added, box: async () => box })
       const ready = await mark.begin()
       const from = await mark.rest()
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await page.mouse.wheel(0, 200)
       const scrolled = await mark.until("a scroll while marking", async () => (await mark.top()) > from)
       await mark.rest()
       await mark.drag([[box.x + 60, box.y + 160], [box.x + 160, box.y + 170], [box.x + 260, box.y + 300]])
       check(`${name}: Mark up draws on it, and it still scrolls`, ready && scrolled && (await mark.until("a mark", async () => (await mark.spots()).length === 1)))
       await shoot("3-marked")
-      await button(page, "Stop marking").click()
-    } else check(`${name}: without https the browser cannot take pictures, so Mark up is not offered`, (await button(page, "Mark up this page").count()) === 0)
+      const color = await markColor(page)
+      const before = await sentTo((home as Home).home)
+      await button(page, "Add to chat").click()
+      const pictures: Buffer[] = []
+      await until(async () => pictures.push(...(await freshFrom((home as Home).home, before))) > 0)
+      const [sent] = await Promise.all(pictures.map((png) => marksIn(page, png, color)))
+      const [logo] = await Promise.all(pictures.map((png) => marksIn(page, png, "rgb(10, 125, 79)")))
+      check(`${name}: the picture holds the page's own image`, (logo?.marked ?? 0) >= 1500, logo)
+      const boxed = page.locator("[data-composer] img").filter({ visible: true })
+      check(`${name}: Add to chat puts the picture in the message box and never asks to share the screen`, pictures.length === 1 && (sent?.marked ?? 0) > 80 && (await until(async () => (await boxed.count()) > 0)) && (await askedIn(page)) === 0, [sent, await boxed.count(), await askedIn(page), await says()])
+      if (SHOTS && pictures[0]) await writeFile(join(SHOTS, `${name.replaceAll(" ", "-")}-3-sent.png`), pictures[0])
+      await shoot("3-in-the-box")
+    }
 
     const short = `${hostname().split(".")[0]?.toLowerCase()}.local`
     await go(`${short}:${shop.port}`)
@@ -311,7 +326,7 @@ async function serve() {
 try {
   const roveDir = join(REPO, "packages/rove")
   const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-  home = await seedHome("full", root, roveDir, version)
+  home = await seedHome("full", root, roveDir, version, undefined, `node ${join(import.meta.dirname, "away/claude.mjs")}`)
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const task = tasks.find((t) => t.title === "Fix login redirect loop")?.id as string
   const port = await freePort()

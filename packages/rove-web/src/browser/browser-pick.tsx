@@ -4,11 +4,12 @@ import { type RefObject, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
-import { canCapture, captureBox } from "./browser-capture.ts"
+import { canCapture, captureBox, pngOf } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { CANCEL_PICK_SOURCE, PICK_SOURCE, type PickedElement, formatPick, paddedRect } from "./browser-pick-page.ts"
 import { browserHost } from "./browser-tabs.ts"
 import { captureNative, desktopBrowser } from "./desktop-browser.ts"
+import { drawnCapture, isPoor, lostWords } from "./draw/raster.ts"
 import { type FrameLink, linkOf } from "./preview/frame-link.ts"
 
 type Picked = { readonly picked: PickedElement | null; readonly file?: File }
@@ -34,15 +35,32 @@ async function pickFrame(
   const picked = await link.pick()
   if (!picked) return { picked }
   const result = { ...picked, url }
-  if (!canCapture()) return { picked: result }
   const box = frame.getBoundingClientRect()
   const r = paddedRect(picked.rect, picked.viewport)
+  const cut = {
+    top: r.y / box.height,
+    bottom: (r.y + r.height) / box.height,
+    from: r.x / box.width,
+    to: (r.x + r.width) / box.width,
+  }
+  const capture = drawnCapture(link, frame)
+  const drawn = await Promise.resolve(capture.grab(box, cut)).catch(() => null)
+  const file = drawn && (await pngOf(drawn, name))
+  if (file && !(canCapture() && isPoor(capture.gaps()))) {
+    if (capture.gaps().length > 0) toast(lostWords(capture.gaps()), "error")
+    return { picked: result, file }
+  }
+  if (!canCapture()) return { picked: result }
   try {
     return {
       picked: result,
       file: await captureBox({ left: box.left + r.x, top: box.top + r.y, width: r.width, height: r.height }, name),
     }
   } catch (err) {
+    if (file) {
+      toast(lostWords(capture.gaps()), "error")
+      return { picked: result, file }
+    }
     if (err instanceof DOMException && err.name === "NotAllowedError") return { picked: result }
     throw err
   }

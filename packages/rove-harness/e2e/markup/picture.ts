@@ -6,6 +6,15 @@ export interface Seen {
   readonly marked: number
 }
 
+export const markColor = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"))
+    probe.className = "text-primary"
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  })
+
 export async function marksIn(page: Page, png: Buffer, color: string): Promise<Seen> {
   return page.evaluate(
     async ([data, want]) => {
@@ -93,7 +102,10 @@ export async function drawnCapture(page: Page): Promise<void> {
     addEventListener("message", ({ data }) => data === "__roveMoved" && moves++)
     const devices = navigator.mediaDevices ?? {}
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: devices })
+    Reflect.set(window, "__roveAsked", 0)
     devices.getDisplayMedia = async () => {
+      Reflect.set(window, "__roveAsked", Number(Reflect.get(window, "__roveAsked")) + 1)
+      if (Reflect.get(window, "__roveRefuse")) throw new DOMException("refused", "NotAllowedError")
       const canvas = document.createElement("canvas")
       canvas.width = innerWidth
       canvas.height = innerHeight
@@ -110,6 +122,7 @@ export async function drawnCapture(page: Page): Promise<void> {
       }
       await draw()
       const stream = canvas.captureStream(10)
+      Reflect.set(window, "__roveStream", stream)
       const again = async () => {
         if (stream.getTracks().every((track) => track.readyState === "ended")) return
         if (Reflect.get(window, "__roveStill")) ctx.drawImage(canvas, 0, 0)

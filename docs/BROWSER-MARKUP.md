@@ -9,7 +9,21 @@ Annotate a screenshot of the side-panel browser and attach it to your session pr
 3. Draw with **Pen**, **Box**, or **Text**.
 4. Click **Add to chat**.
 
-The screenshot lands in the session's prompt, unsent, so you can type a note beside it. In the Chat view it is an attachment above the message box, like a picture you paste. A regular browser asks for screen-share permission first, and asks again each time: browsers do not let a site keep that permission, and Rove ends the capture once the pictures are taken. Rove Desktop does not ask.
+The picture lands in the session's prompt, unsent, so you can type a note beside it. In the Chat view it is an attachment above the message box, like a picture you paste.
+
+## When the browser asks to share the tab
+
+On a page that opens through Rove's proxy (`localhost` or your network, seen from another device or address), Rove draws the picture from the page itself. The browser asks nothing, and it works on a phone and over plain `http://` too. Rove Desktop never asks either.
+
+The browser asks to share this tab only when Rove cannot draw what you marked:
+
+- The page is on a public site.
+- You opened Rove at `localhost`, on the computer it runs on. Local pages then load directly, and Rove has no script in them.
+- Your mark is on something Rove cannot read, or more than a quarter of the picture is: an image, video or embedded page from another site, a 3D scene that has stopped moving, or a closed component.
+
+Your answer is good for five minutes after the last picture. Until then the browser shows its sharing bar; **Stop sharing** there ends it at once. If you refuse, Rove sends the picture it drew, with stripes where something is missing, and says what is not in it. A smaller part that could not be drawn is named the same way, without a question.
+
+Small differences from the screen are normal: a 3D effect is drawn flat and named, controls such as scroll bars look plainer, and an animation is caught a moment later.
 
 ## Scroll while you mark
 
@@ -29,7 +43,7 @@ A mark stays on what you drew it over. It scrolls with the page, with a box that
 
 Two pieces are joined only when the rows they share are the same in both. When they are not, because something there keeps moving, a tall panel follows the scroll, or a header that stays put spills text over the rows under it, Rove sends them as separate pictures instead.
 
-Rove scrolls to each mark you have scrolled away from and returns the page to where it was. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing. If no part with a mark can be taken, Rove sends the whole view instead. If the shared screen sends no picture at all, Rove stops after about 8 seconds and says so.
+Rove scrolls to each mark you have scrolled away from and returns the page to where it was. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing. If no part with a mark can be taken, Rove sends the whole view instead. If the page or the shared screen sends no picture at all, Rove stops after about 8 seconds and says so.
 
 Limits:
 

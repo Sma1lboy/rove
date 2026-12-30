@@ -8,7 +8,7 @@ import { PREFIX, claim, release, sweepStale, within } from "./away/cleanup.ts"
 import { browserColumn } from "./browser-place/site.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
 import { marksIn, seamOf } from "./markup/picture.ts"
-import { button, openShadows, tools } from "./markup/tools.ts"
+import { button, keepShadows, tools } from "./markup/tools.ts"
 import { expect } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -80,7 +80,7 @@ try {
   await rove.goto(bridge.url)
   await rove.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
   const page: Page = await found("the page's own view", () => pages().find((one) => one.url() === lessonAt("/")))
-  await page.evaluate(openShadows)
+  await page.evaluate(keepShadows)
   const size = () => page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }))
   const m = tools({ page, bar: rove, frame: async () => page.mainFrame(), box: size })
   await found("the page on screen", async () => (await size()).width > 200 && (await size()).width < 1200)
@@ -108,7 +108,7 @@ try {
   await m.drag([[x - 60, y - 16], [x + 60, y + 16]])
   expect((await m.spots()).length).toBe(2)
   await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.reload())])
-  await page.evaluate(openShadows).catch(() => {})
+  await page.evaluate(keepShadows).catch(() => {})
   await found("the marks after a reload", async () => (await page.evaluate(() => document.querySelectorAll("[data-rove-marks]").length)) === 2)
   const held = await m.rest()
   await page.mouse.wheel(0, -100)

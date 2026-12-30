@@ -91,7 +91,9 @@ export function markInPage(
     host.setAttribute("popover", "manual")
     host.setAttribute("data-rove-marks", position)
     host.style.cssText = `all:initial;position:${position};display:block;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:2147483647`
-    return { host, inside: host.attachShadow({ mode: "closed" }) }
+    const inside = host.attachShadow({ mode: "closed" })
+    host.addEventListener("rove-marks", (e) => (e as CustomEvent<(root: ShadowRoot) => void>).detail(inside))
+    return { host, inside }
   }
   const page = layer("absolute")
   const view = layer("fixed")

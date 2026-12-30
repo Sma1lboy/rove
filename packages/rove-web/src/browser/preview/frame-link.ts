@@ -2,6 +2,9 @@ import { reopenScript } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.
 import type { Place } from "../../lib/kept/scroll-hold.ts"
 import type { PickedElement } from "../browser-pick-page.ts"
 import type { FrameMove } from "../browser-tabs.ts"
+import type { Drawing } from "../draw/desk.ts"
+import type { DrawAsk } from "../draw/page.ts"
+import { drawingOf } from "../draw/raster.ts"
 import type { PreviewGrant } from "../local-proxy-client.ts"
 import { type HearMarks, type MarkLine, markSaidOf } from "../markup/mark-line.ts"
 import { type ToPage, runPageAgent } from "./page-agent.ts"
@@ -10,6 +13,7 @@ import type { ServedPreview } from "./relay-serve.ts"
 
 const LOOK_MS = 50
 const SILENT_MS = 8000
+const DRAW_MS = 8000
 
 export type PreviewTrouble = "port" | "cookies" | "away"
 
@@ -29,6 +33,7 @@ export interface FrameLink {
   readonly pick: () => Promise<PickedElement | null>
   readonly cancelPick: () => void
   readonly mark: (hear: HearMarks) => MarkLine
+  readonly draw: (asked: DrawAsk) => Promise<Drawing | null>
   readonly renewed: (ticket: string) => void
   readonly stop: () => void
 }
@@ -69,8 +74,14 @@ function watchOwn(frame: HTMLIFrameElement, page: Page): () => void {
     if (!next || !win || next === doc || next === old) return
     clearInterval(looking)
     doc = next
-    const send: Send = (asked) =>
-      queueMicrotask(() => "ticket" in asked || "run" in asked || "follows" in asked || agent.hear(asked))
+    const send: Send = (asked) => {
+      if ("draw" in asked)
+        void import("../draw/page.ts")
+          .then(({ drawPage }) => drawPage(win, asked.draw))
+          .catch(() => null)
+          .then((drawn) => page.said({ drawn, n: asked.n }, send))
+      else queueMicrotask(() => "ticket" in asked || "run" in asked || "follows" in asked || agent.hear(asked))
+    }
     page.connected(send)
     const agent = runPageAgent(win, (said) => page.said(said, send))
     const onLeave = () => {
@@ -131,7 +142,20 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
   const connect = (to: MessagePort) => {
     drop()
     port = to
-    const send: Send = (said) => to.postMessage(said)
+    let drawer: Promise<void> | null = null
+    const send: Send = (said) => {
+      if (!("draw" in said)) return to.postMessage(said)
+      drawer ??= import("./page-agent-source.ts")
+        .then(({ pageDrawSource }) => pageDrawSource())
+        .then((run) => to.postMessage({ run }))
+      drawer.then(
+        () => to.postMessage(said),
+        () => {
+          drawer = null
+          page.said({ drawn: null, n: said.n }, send)
+        },
+      )
+    }
     to.onmessage = (e) => page.said(e.data, send)
     send({ follows: true })
     page.connected(send)
@@ -206,6 +230,8 @@ export function linkFrame(
   let ready = false
   let marking: HearMarks | null = null
   let picking: ((picked: PickedElement | null) => void) | null = null
+  let drawing: { readonly n: number; readonly done: (drawn: Drawing | null) => void } | null = null
+  let asks = 0
   const settle = (picked: PickedElement | null) => {
     picking?.(picked)
     picking = null
@@ -217,6 +243,7 @@ export function linkFrame(
     },
     left: () => {
       settle(null)
+      drawing?.done(null)
       send = null
       ready = false
       marking?.("gone")
@@ -225,6 +252,10 @@ export function linkFrame(
       if (raw && typeof raw === "object" && "left" in raw) return page.left()
       if (raw && typeof raw === "object" && "picked" in raw)
         return settle(pickedOf(raw.picked, { width: frame.clientWidth, height: frame.clientHeight }))
+      if (raw && typeof raw === "object" && "drawn" in raw) {
+        if (drawing && "n" in raw && raw.n === drawing.n) drawing.done(drawingOf(raw.drawn))
+        return
+      }
       if (raw && typeof raw === "object" && "marked" in raw) {
         const said = markSaidOf(raw.marked)
         if (said) marking?.(said)
@@ -265,6 +296,22 @@ export function linkFrame(
           send?.({ mark: { stop: true } })
         },
       }
+    },
+    draw: (asked) => {
+      drawing?.done(null)
+      const to = send
+      if (!to) return Promise.resolve(null)
+      return new Promise((resolve) => {
+        const n = ++asks
+        const done = (drawn: Drawing | null) => {
+          clearTimeout(late)
+          if (drawing?.n === n) drawing = null
+          resolve(drawn)
+        }
+        const late = setTimeout(done, DRAW_MS, null)
+        drawing = { n, done }
+        to({ draw: asked, n })
+      })
     },
     renewed: (ticket) => send?.({ ticket }),
     stop: () => {

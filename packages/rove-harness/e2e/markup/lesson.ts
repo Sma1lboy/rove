@@ -28,7 +28,7 @@ ${Array.from({ length: 11 }, (_, i) => section(i + 2)).join("")}</main>
 
 const MOVING = LESSON.replace(
   '<section id="s6">',
-  '<style>@keyframes run{to{background-position:-200% 0}}#run{height:12px;margin:12px 0;background:linear-gradient(90deg,#7a3fb0 30%,#dde3ea 30%);background-size:200% 100%;animation:run 1s linear infinite}</style><div id="run"></div><section id="s6">',
+  '<style>@keyframes run{to{background-position:97px 0}}#run{height:12px;margin:12px 0;background:linear-gradient(90deg,#7a3fb0 50%,#dde3ea 50%) 0 0/97px 100%;animation:run 1s linear infinite}</style><div id="run"></div><section id="s6">',
 )
 
 const WIDE = LESSON.replace(
@@ -41,6 +41,11 @@ const LATE = LESSON.replace(
   '</main><div id="up" hidden style="position:fixed;right:24px;bottom:24px;width:48px;height:48px;border-radius:24px;background:#0a7d4f"></div><script>addEventListener("scroll",()=>{up.hidden=scrollY<(window.late??1e9)})</script>',
 )
 
+const SCENE = LESSON.replace(
+  '<section id="s3">',
+  '<canvas id="gl" width="300" height="160" style="display:block"></canvas><script>{const g=gl.getContext("webgl");g.clearColor(.04,.49,.31,1);g.clear(g.COLOR_BUFFER_BIT)}</script><section id="s3">',
+)
+
 const APP = `${HEAD}<style>html,body{height:100%;overflow:hidden}#pane{height:calc(100% - 56px);overflow:auto}#pane::-webkit-scrollbar{width:15px;background:#eee}#pane::-webkit-scrollbar-thumb{background:#888}</style>
 <header id="top">A page that scrolls inside itself</header><div id="pane"><main>${Array.from({ length: 9 }, (_, i) => section(i + 1)).join("")}</main></div>`
 
@@ -51,7 +56,7 @@ export const lesson = Bun.serve({
   hostname: "127.0.0.1",
   fetch(req) {
     const { pathname } = new URL(req.url)
-    const body = { "/app": APP, "/dialog": DIALOG, "/moving": MOVING, "/wide": WIDE, "/late": LATE }[pathname] ?? LESSON
+    const body = { "/app": APP, "/dialog": DIALOG, "/moving": MOVING, "/wide": WIDE, "/late": LATE, "/scene": SCENE }[pathname] ?? LESSON
     return new Response(body, {
       headers: { "Content-Type": "text/html", "Content-Security-Policy": "style-src 'unsafe-inline'; script-src 'unsafe-inline'" },
     })

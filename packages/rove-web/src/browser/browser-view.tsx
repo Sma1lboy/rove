@@ -326,7 +326,7 @@ export function BrowserView({
     <>
       {native?.state && framed && <BrowserOwnerSwitch owner={native.state.owner} onPick={native.setOwner} />}
       <div className={BROWSER_TOOLS_MID} data-browser-tool="">
-        {(canCapture() || isNative) && (
+        {(canCapture() || isNative || (verdict === "proxy" && !inIosApp())) && (
           <Button
             variant={annotating && framed ? "iconOn" : "icon"}
             disabled={!framed}

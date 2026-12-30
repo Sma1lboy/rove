@@ -13,10 +13,12 @@ import {
   ANNOTATE_NOTE,
   ANNOTATE_PLACE,
 } from "../ui/shell/panel.ts"
-import { type Cut, openCapture, pngOf, snapCapture } from "./browser-capture.ts"
+import { type Capture, type Cut, canCapture, openCapture, pngOf, snapCapture } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { browserHost } from "./browser-tabs.ts"
 import { captureNative } from "./desktop-browser.ts"
+import type { Gap } from "./draw/desk.ts"
+import { drawnCapture, isPoor, lostWords } from "./draw/raster.ts"
 import { canvasOf, filmOf, trimmed } from "./markup/mark-film.ts"
 import { type HearMarks, type MarkLine, nativeMarks } from "./markup/mark-line.ts"
 import type { MarkLook, Mark as MarkOnPage, MarkShot, MarkTool } from "./markup/mark-page.ts"
@@ -27,6 +29,11 @@ const AROUND = 96
 const EDGE = 32
 type Part = Cut & { readonly head: boolean; readonly foot: boolean }
 const WHOLE: Part = { top: 0, bottom: 1, from: 0, to: 1, head: false, foot: false }
+
+interface Film {
+  readonly files: readonly File[]
+  readonly missed: number
+}
 
 type Mark =
   | { readonly kind: "pen"; readonly d: string }
@@ -193,10 +200,38 @@ export function BrowserAnnotate({
     return { ...WHOLE, top: Math.max(0, top / box.height), bottom: Math.min(1, bottom / box.height), head, foot }
   }
 
-  const pictures = async (el: HTMLElement): Promise<File[]> => {
-    const capture = nativeId
-      ? snapCapture(async (part) => canvasOf(await captureNative(nativeId, "", part)))
-      : await openCapture()
+  const pictures = async (el: HTMLElement): Promise<readonly File[]> => {
+    if (nativeId)
+      return told(
+        await film(
+          el,
+          snapCapture(async (cut) => canvasOf(await captureNative(nativeId, "", cut))),
+        ),
+      )
+    const link = live ? linkOf(frame.current) : undefined
+    if (!link || !frame.current) return told(await film(el, await openCapture()))
+    const capture = drawnCapture(link, frame.current)
+    const drawn = await film(el, capture).catch((err: unknown) => {
+      console.warn("The page could not be drawn", err)
+      if (!canCapture()) throw err
+      return null
+    })
+    if (canCapture() && (!drawn || isPoor(capture.gaps())))
+      try {
+        return told(await film(el, await openCapture()))
+      } catch (err) {
+        if (!drawn) throw err
+      }
+    return told(drawn as Film, capture.gaps())
+  }
+
+  const told = ({ files, missed }: Film, gaps: readonly Gap[] = []): readonly File[] => {
+    if (missed > 0) toast(t("browser.marksMissed", { count: missed }), "error")
+    if (gaps.length > 0) toast(lostWords(gaps), "error")
+    return files
+  }
+
+  const film = async (el: HTMLElement, capture: Capture): Promise<Film> => {
     el.dataset.shooting = ""
     let sized = el.getBoundingClientRect()
     const ask = (which: "now" | "next" | "apart") => {
@@ -234,11 +269,10 @@ export function BrowserAnnotate({
       for (let tries = 0; ; tries++) {
         const got = await round(tries < 2)
         if (!got) continue
-        if (got.missed > 0) toast(t("browser.marksMissed", { count: got.missed }), "error")
         const name = (n: number) => `browser-${browserHost(url)}${n > 0 ? `-${n + 1}` : ""}.png`
         const parts = got.film.pictures()
         const all = parts.length > 0 ? parts : [await capture.grab(el.getBoundingClientRect())]
-        return await Promise.all(all.map((picture, n) => pngOf(picture, name(n))))
+        return { files: await Promise.all(all.map((picture, n) => pngOf(picture, name(n)))), missed: got.missed }
       }
     } finally {
       line.current?.ask({ shoot: "back" })
