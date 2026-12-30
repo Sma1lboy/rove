@@ -335,6 +335,7 @@ export interface DaemonError {
 }
 
 export const PTY_STOP_REFUSED = "PtyStopRefused"
+export const OLDER_ROVE_STOP_REFUSED = PTY_STOP_REFUSED
 
 export const FOREIGN_HOME_STOP_REFUSED = "ForeignHomeStopRefused"
 

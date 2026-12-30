@@ -23,8 +23,8 @@ Words: a **core** is the built package plus the Bun that runs it. The **store** 
    - A newer front end takes the daemon over once nothing is in flight. It decides again under the spawn lock, and puts the old core back when the new one does not answer.
    - An older front end runs on the daemon's core instead of its own.
    - One-shot commands do neither. Nor does a core in a package runner's cache, or a front end started inside a session.
-4. Nothing takes a running daemon down a version by accident. `rove daemon restart` from an older Rove starts the daemon's own core again. CLIs published before this rule cannot know it, so the daemon refuses their restart with an error name they already obey. A daemon blocked for more than two seconds cannot refuse. `rove daemon stop` is always obeyed.
-5. Going back is `rove update <version>`. It will write `<home>/.rove/hold`, and while that file exists nobody takes the daemon over and Desktop does not update itself. `rove update` without a version ends it.
+4. Nothing takes a running daemon down a version by accident. `rove daemon restart` from an older Rove starts the daemon's own core again; the client does it under the spawn lock, so the daemon needs no request for replacing itself. CLIs published before this rule cannot know it, so the daemon refuses their restart with an error name they already obey. A daemon blocked for more than two seconds cannot refuse. `rove daemon stop` is always obeyed.
+5. Going back is `rove update <version>`, or `rove daemon restart --force` from an older Rove that is already installed. The update will also write `<home>/.rove/hold`, and while that file exists nobody takes the daemon over and Desktop does not update itself. `rove update` without a version ends it.
 6. A daemon started from a source checkout reports `dev: true`. Nobody takes it over and nobody follows it, unless its files are gone.
 7. Desktop starts the daemon and the PTY host so that they survive the app being moved or deleted. Today on macOS they do not: about a second after such an app quits, both are terminated and the sessions with them. The cause has no name yet.
 

@@ -9,7 +9,11 @@ import {
 import type { Orchestrator, Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CURRENT_VERSION, type UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import {
+  type DaemonRestart,
+  ensureDaemonReachable,
+  restartDaemon,
+} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type CellPixelSize,
@@ -292,9 +296,7 @@ export class RemoteOrchestrator {
     onChannel: (channel, handler) => this.client.onChannel(channel, handler),
   }
 
-  async restartDaemon(): Promise<void> {
-    await restartDaemon().catch(() => {})
-  }
+  readonly restartDaemon = (): Promise<DaemonRestart> => restartDaemon()
 
   readonly pressMod = (mod: string, pane: string, key: string): Promise<unknown> =>
     this.client.request("mod.press", { plugin: mod, pane, key })

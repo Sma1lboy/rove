@@ -28,7 +28,7 @@ import { readPidFile } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
+import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { MIN_BUN_VERSION, isBunAtLeast } from "../bun-runtime.ts"
 import { tailNonEmptyLines, taskCount } from "../runtime/state-file-peek.ts"
 import {
@@ -148,7 +148,10 @@ async function appendDaemonDoctor(
     const clients = typeof daemon.attachedClients === "number" ? daemon.attachedClients : "?"
     out.push(`daemon:  ✓ running (pid ${pid}, up ${uptime}, ${tasks} task(s), ${clients} client(s))`)
     const version = typeof daemon.roveVersion === "string" ? daemon.roveVersion : undefined
-    if (version && version !== CURRENT_VERSION) {
+    if (version && isNewerSemver(version, CURRENT_VERSION)) {
+      out.push(`         ⚠ older CLI: daemon is v${version}, you launched v${CURRENT_VERSION}`)
+      out.push(`         → run \`${CLI_NAME} update\``)
+    } else if (version && version !== CURRENT_VERSION) {
       out.push(`         ⚠ stale build: daemon is v${version}, you launched v${CURRENT_VERSION}`)
       out.push(`         → run \`${CLI_NAME} daemon restart\`, then relaunch Rove`)
       fixes.push(daemonRestartFix(CLI_NAME, "daemonStale"))

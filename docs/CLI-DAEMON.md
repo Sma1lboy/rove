@@ -10,13 +10,21 @@ Control the background daemon, diagnose environment issues with `rove doctor`, o
 rove daemon status                         # status JSON; exit 1 if stopped
 rove daemon start [--resident]             # run in foreground
 rove daemon stop                           # returns once the process is gone
-rove daemon restart                        # stop and respawn in background
+rove daemon restart [--force]              # stop and respawn in background
 rove daemon relay [--pty] [--preamble]     # bridge stdio to daemon/PTY socket
 ```
 
 Bare `rove daemon` runs `status`. In its JSON, `invocation` is the command line of the Rove the daemon runs from, and `dev` is `true` for a source checkout. Logs write to `~/.rove/daemon.log`.
 
 `stop` prints `stopped` only when the old process has exited, normally within a few seconds. A daemon that does not finish is killed (`stopped (pid N did not stop in time and was killed)`). It exits `1` if the daemon refused or its process is still running. Hosted sessions keep running. A precheck or script that was running is cut off and [recorded that way](./ROUTINES-REPORTS.md#run-outcomes-and-reports). `daemon.log` names any part of the daemon that did not finish in time (`[daemon-shutdown]`).
+
+### Two versions on one computer
+
+`rove daemon restart` never takes the daemon down a version by accident. When the daemon runs from another, newer install, it starts again from that install, and the command says so. A `rove` from before this rule cannot know it: the daemon refuses its restart and keeps running. Such a CLI says `refused to stop; not starting another`, or, before 0.9.351, `restarted` although nothing changed.
+
+To go down on purpose, run [`rove update <version>`](CLI.md#install-and-update): it installs that version and moves the daemon to it, also when the daemon runs from another install. When the older Rove is already installed, `rove daemon restart --force` from it does the same. `rove daemon stop` is always obeyed; the next Rove that needs a daemon starts its own, and that can be an open window of the newer install.
+
+An install counts by what is in its folder now. After npm puts an older version in the folder the daemon runs from, a plain `rove daemon restart` starts that version.
 
 ### Headless hosts: `--resident`
 

@@ -193,6 +193,16 @@ subscriber, then broadcasts only the channels it asked for.
 > `ensureDaemonReachable`'s stop+spawn sequence is serialized by a
 > `daemon.pid.spawn-lock` file so concurrent clients can't twin-spawn daemons.
 >
+> **Never down a version by accident (2026-12-30, ADR 0039):** two installs of
+> Rove share one daemon, so `restartDaemon` picks what to start under the spawn
+> lock: its own install, or the one at the daemon's `invocation` when the
+> `package.json` there names a newer version (`daemon-core.ts`,
+> `versionOnDisk`). It then says in `daemon.stop` which `roveVersion` comes
+> next. The daemon refuses a stop with reason `restart` when that version is
+> older than its own or missing, as long as its own files are not older. The
+> refusal carries the name `PtyStopRefused`, the only one CLIs from 0.9.280 on
+> obey. Reason `stop` and `force: true` are never refused.
+>
 > **Home ownership (2026-08-13):** succession answers "who owns the path", not
 > "whose data is behind it". An explicit `*_DAEMON_SOCKET_PATH` outranks
 > `*_HOME_DIR` in `paths.ts`, and the TUI stamps the production socket onto its

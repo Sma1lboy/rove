@@ -69,7 +69,12 @@ export function foreignHomeMessage(daemonHome: string, socketPath: string): stri
 export async function stopDaemonProcess(
   socketPath: string,
   pidPath: string,
-  opts: { readonly reason?: DaemonStopReason; readonly force?: boolean; readonly homeDir?: string } = {},
+  opts: {
+    readonly reason?: DaemonStopReason
+    readonly force?: boolean
+    readonly homeDir?: string
+    readonly roveVersion?: string
+  } = {},
 ): Promise<StopDaemonResult> {
   const homeDir = opts.homeDir ?? resolveDaemonHomeDir()
   const filed = await readPidFile(pidPath)
@@ -88,6 +93,7 @@ export async function stopDaemonProcess(
       reason: opts.reason ?? "stop",
       homeDir,
       ...(opts.force ? { force: true } : {}),
+      ...(opts.roveVersion ? { roveVersion: opts.roveVersion } : {}),
     })
     .then(
       () => false,

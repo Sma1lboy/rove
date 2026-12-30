@@ -17,7 +17,7 @@ Set `ROVE_BUN` to pick a Bun binary, `ROVE_NO_BUN_BOOTSTRAP=1` to skip the Bun i
 
 ```bash
 rove update            # newest build on your current channel
-rove update 0.7.90     # pin a specific version
+rove update 0.7.90     # install exactly this version, also an older one
 rove update --next     # switch to main merges (aliases: next, --channel next)
 rove update --nightly  # switch to daily previews (aliases: nightly, --channel nightly)
 rove update --stable   # switch back to stable (aliases: latest, stable)
@@ -27,7 +27,7 @@ rove update dry-run    # print update command without running (alias: --dry-run)
 
 Channels: `latest` (stable releases), `nightly` (daily full-suite builds), and `next` (every `main` merge). The chosen channel saves to `update.channel` in `state.json`. On Windows, `rove update` requires Git for Windows' bash.
 
-**Updating files does not restart running processes.** Run `rove daemon restart` to reload the daemon (live sessions survive). Run `rove pty-host handoff` to move live sessions to a new PTY host; if it refuses, nothing changes, and only `rove reset` replaces the host, which ends all live sessions. Run `rove doctor` to see which process is stale.
+**Updating to a channel does not restart running processes.** An exact version does move a running daemon to it, also down a version; live sessions survive. After a channel update, run `rove daemon restart` to reload the daemon (live sessions survive). Run `rove pty-host handoff` to move live sessions to a new PTY host; if it refuses, nothing changes, and only `rove reset` replaces the host, which ends all live sessions. Run `rove doctor` to see which process is stale.
 
 If the socket still accepts connections but Rove cannot verify its owner, restart waits for the old listener to close rather than launching a competing daemon. On Windows this can happen when a daemon started over SSH or from an elevated terminal. Run `rove daemon restart` in the original account and privilege level. `rove daemon status --json` reports `unresponsive: true` instead of a stale PID in this case.
 

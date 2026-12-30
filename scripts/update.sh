@@ -305,4 +305,45 @@ fi
 
 printf '%b✓ %s -> %s%b\n' "$GREEN" "${BEFORE:-rove (not installed)}" "${AFTER:-unknown}" "$RESET"
 
+daemon_version() {
+  rove daemon status 2>/dev/null </dev/null | sed -n 's/.*"roveVersion": *"\([^"]*\)".*/\1/p' | head -n 1
+}
+
+# An exact version is a choice, so a running daemon goes to it as well, also when that is a step down.
+# `--force` says so to a Rove that knows it. An older Rove has no such flag, and a newer daemon that runs
+# from another install refuses its restart, so that daemon is stopped first. The spawn lock is what every
+# Rove takes before it starts a daemon: held here, an open window of the newer install cannot start its
+# own again in between. The restart below waits for it. Sessions live in the PTY host and keep running.
+move_daemon() {
+  rove daemon restart --force </dev/null >/dev/null 2>&1 || rove daemon restart </dev/null >/dev/null 2>&1 || true
+  [ "$(daemon_version)" = "$TARGET" ] && return 0
+  pidfile="${ROVE_DAEMON_PID_PATH:-${ROVE_HOME_DIR:-$HOME}/.rove/daemon.pid}"
+  resident="$(dirname "$pidfile")/daemon.resident"
+  lock="$pidfile.spawn-lock"
+  if [ -f "$resident" ]; then was_resident=1; else was_resident=""; fi
+  if (set -C; : >"$lock") 2>/dev/null; then locked=1; else locked=""; fi
+  rove daemon stop </dev/null >/dev/null 2>&1 || true
+  if [ -n "$was_resident" ]; then : >"$resident"; fi
+  rove daemon restart </dev/null >/dev/null 2>&1 &
+  restart=$!
+  sleep 1
+  if [ -n "$locked" ]; then rm -f "$lock"; fi
+  wait "$restart" || true
+  [ "$(daemon_version)" = "$TARGET" ]
+}
+
+case "$VERSION" in
+  [0-9]*)
+    RUNNING="$(daemon_version)"
+    if [ -n "$RUNNING" ] && [ "$RUNNING" != "$TARGET" ]; then
+      if move_daemon; then
+        printf '%b✓ daemon %s -> %s%b\n' "$GREEN" "$RUNNING" "$TARGET" "$RESET"
+      else
+        printf '%bThe daemon still runs %s. Close other Rove windows, then run `rove daemon stop` and `rove`.%b\n' \
+          "$BOLD" "$(daemon_version)" "$RESET" >&2
+      fi
+    fi
+    ;;
+esac
+
 printf '%bThanks for using Rove. Happy building.%b\n' "$DIM" "$RESET"

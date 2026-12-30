@@ -98,10 +98,10 @@ export function keepSharedRoveCliShim(
     try {
       ensureRoveCliShim(dir, invocation)
     } catch {}
+    adoptOlderShims(dir, invocation)
   }
-  claim()
   roveCliShimExport(invocation)
-  adoptOlderShims(dir, invocation)
+  claim()
   return startFileWatchTrigger({ filePath: join(dir, "rove"), debounceMs: 50, onTrigger: claim, onError: () => {} })
 }
 

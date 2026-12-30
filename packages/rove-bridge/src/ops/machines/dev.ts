@@ -5,6 +5,7 @@ import { replaceStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import type { OpTable } from "../types.ts"
+import { restartFailed } from "./update.ts"
 
 interface DevDeps {
   readonly installHooks: () => Promise<void>
@@ -70,7 +71,7 @@ export function createDevOps(deps: DevDeps): OpTable {
         "Settings → Dev reset: replaceStateFile({}), remove tasks.json, then restartDaemon so its in-memory tasks go too (worktrees and engine history stay)",
       async run() {
         deps.resetState()
-        void deps.restartDaemon().catch(() => undefined)
+        await deps.restartDaemon().catch(restartFailed)
         return {}
       },
     },
@@ -80,7 +81,7 @@ export function createDevOps(deps: DevDeps): OpTable {
       wraps:
         "Settings → Dev restart: restartDaemon, which stops the daemon and starts this build's under the spawn lock (PTY host and engine sessions keep running)",
       async run() {
-        void deps.restartDaemon().catch(() => undefined)
+        await deps.restartDaemon().catch(restartFailed)
         return {}
       },
     },

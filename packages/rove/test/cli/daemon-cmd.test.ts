@@ -188,10 +188,19 @@ describe("rove daemon stop", () => {
 
 describe("rove daemon restart", () => {
   it("restarts in one step that owns the respawn, and says so", async () => {
-    mocks.restartDaemon.mockResolvedValue(undefined)
+    mocks.restartDaemon.mockResolvedValue({ version: "0.9.400" })
     await runDaemonSubcommand(["restart"])
     expect(mocks.restartDaemon).toHaveBeenCalledTimes(1)
     expect(output()).toContain("restarted, listening on")
+    expect(output()).not.toContain("--force")
+  })
+
+  it("names the one command that goes down when the daemon stayed newer", async () => {
+    mocks.restartDaemon.mockResolvedValue({ version: "0.9.400", keptOver: "0.9.340" })
+    await runDaemonSubcommand(["restart"])
+    expect(output()).toContain("To go down to 0.9.340: rove daemon restart --force")
+    await runDaemonSubcommand(["restart", "--force"])
+    expect(mocks.restartDaemon).toHaveBeenLastCalledWith({ force: true })
   })
 })
 
