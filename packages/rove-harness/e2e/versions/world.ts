@@ -123,10 +123,10 @@ export class World {
     }
   }
 
-  daemon(core: Core): { version: string; pid: number; invocation?: string[] } | null {
+  daemon(core: Core): { version: string; pid: number; socketPath: string; invocation?: string[] } | null {
     try {
-      const { roveVersion, daemonPid, invocation } = JSON.parse(this.cli(core, ["daemon", "status", "--json"]))
-      return roveVersion ? { version: roveVersion, pid: daemonPid, invocation } : null
+      const { roveVersion, daemonPid, socketPath, invocation } = JSON.parse(this.cli(core, ["daemon", "status", "--json"]))
+      return roveVersion ? { version: roveVersion, pid: daemonPid, socketPath, invocation } : null
     } catch {
       return null
     }

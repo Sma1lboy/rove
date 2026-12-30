@@ -35,7 +35,7 @@ try {
   console.log(w.cli(old, ["daemon", "autostart", "on"]))
   boot("daemon")
   await until("the login service's daemon", () => version() === "0.9.357")
-  const client = new RoveDaemonClient(join(w.state, "daemon.sock"))
+  const client = new RoveDaemonClient(w.daemon(now)?.socketPath ?? "")
   const file = join(w.root, "one.pid")
   await Bun.write(join(w.root, "one.sh"), `echo $$ > ${file}\nwhile :; do sleep 1; done\n`)
   await client.request("api.invoke", { verb: "add", params: { repo: w.project, command: `sh ${join(w.root, "one.sh")}`, start: true } })
