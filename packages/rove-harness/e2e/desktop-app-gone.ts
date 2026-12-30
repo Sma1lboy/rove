@@ -6,7 +6,7 @@ import { claim, release, sweepStale } from "./away/cleanup.ts"
 import { expect } from "./steps.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
-const WAYS = ["moved", "deleted", "replaced", "killed", "moved-killed"] as const
+const WAYS = ["moved", "deleted", "replaced", "killed", "moved-killed", "restarted"] as const
 type Way = (typeof WAYS)[number]
 const WATCH_MS = 5_000
 
@@ -16,6 +16,7 @@ const { values } = parseArgs({
     rove: { type: "string" },
     way: { type: "string", multiple: true, default: [...WAYS] },
     repeat: { type: "string", default: "1" },
+    restart: { type: "string", default: "rove daemon restart" },
     "expect-ended": { type: "boolean", default: false },
   },
 })
@@ -78,7 +79,10 @@ async function run(way: Way): Promise<{ way: Way; survived: Record<string, boole
   }
   const enginePid = join(root, "engine.pid")
   const engine = join(root, "engine.sh")
-  writeFileSync(engine, `#!/bin/sh\necho $$ > "${enginePid}"\nwhile :; do sleep 1; done\n`)
+  const restart = join(root, "restart")
+  const restarted = join(root, "restarted.log")
+  const step = `if [ -e "${restart}" ]; then rm "${restart}"; { ${values.restart}; } > "${restarted}.part" 2>&1; echo "exit $?" >> "${restarted}.part"; mv "${restarted}.part" "${restarted}"; fi`
+  writeFileSync(engine, `#!/bin/sh\necho $$ > "${enginePid}"\nwhile :; do ${step}; sleep 1; done\n`)
   const env = { HOME: home, PATH: "/usr/bin:/bin:/usr/sbin:/sbin", TMPDIR: `${root}/`, LANG: "en_US.UTF-8" }
   const desktop = { ...env, ROVE_DESKTOP_BIN: rove, ROVE_DESKTOP_USER_DATA: join(root, "ud") }
   const state = join(home, ".rove")
@@ -94,11 +98,20 @@ async function run(way: Way): Promise<{ way: Way; survived: Record<string, boole
     execFileSync(rove, ["api", "add", "--repo", project, "--command", `sh ${engine}`, "--start"], { env, stdio: "ignore" })
     const session = await until("the session's process", () => pidIn(enginePid))
     const host = await until("the PTY host", () => pidIn(join(state, "pty.pid")))
-    const before = { session, host, daemon }
     expect(pidIn(join(state, "daemon.pid")), "the app's own daemon still runs").toBe(daemon)
+    let current = daemon
+    if (way === "restarted") {
+      writeFileSync(restart, "")
+      const said = await until("the restart from inside the session", () => existsSync(restarted) && readFileSync(restarted, "utf8"))
+      console.log(said.trim())
+      expect(said).toContain("exit 0")
+      current = await until("a daemon after the restart", () => pidIn(join(state, "daemon.pid")))
+      expect(current, "the restart replaced the daemon").not.toBe(daemon)
+    }
+    const before = { session, host, daemon: current }
 
     const away = join(root, "Elsewhere.app")
-    if (way === "moved" || way === "moved-killed") renameSync(app, away)
+    if (way === "moved" || way === "moved-killed" || way === "restarted") renameSync(app, away)
     if (way === "deleted") rmSync(app, { recursive: true })
     if (way === "replaced") {
       renameSync(app, away)
