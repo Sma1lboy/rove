@@ -2,6 +2,7 @@ import { type BotGroup, GROUP_LIMIT } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
@@ -186,11 +187,11 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
   const tasks = useStore(model.tasks)?.tasks ?? []
   const byId = new Map(tasks.map((row) => [row.id, row]))
   const { joined, open } = groupChoices(read.value?.groups ?? [], task.id)
-  const [pick, setPick] = useState<string | null>(null)
-  const chosen = open.find((group) => group.id === pick)
+  const [going, setGoing] = useState<string | null>(null)
   const { busy, error, submit } = useSubmit()
-  const join = (group: BotGroup) =>
-    submit(async () => {
+  const join = (group: BotGroup) => {
+    setGoing(group.id)
+    return submit(async () => {
       try {
         const next = await model.client.request<BotGroup>("bots.groupSave", {
           id: group.id,
@@ -205,44 +206,45 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
         throw err
       }
     })
+  }
   if (read.value && !open.length) return <NewGroupDialog model={model} preset={[task.id]} />
   return (
     <DialogShell title={t("bots.inviteTitle", { name: task.label })}>
-      <form
-        className={BOT_DIALOG_BODY}
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (chosen && !busy) void join(chosen)
-        }}
-      >
+      <div className={BOT_DIALOG_BODY}>
         {!read.value ? (
           <SectionPending {...read} onRetry={read.reload} rows={2} />
         ) : (
           <div className="min-h-0 overflow-y-auto" data-invite-groups="">
             {open.map((group) => (
-              <CheckRow
+              <Button
                 key={group.id}
-                name={group.name}
-                checked={group === chosen}
-                icon={<GroupFace group={group} task={(id) => byId.get(id)} />}
-                disabled={busy}
-                onToggle={() => setPick(group === chosen ? null : group.id)}
-                right={<span className={BOT_ROW_SUB}>{`${group.members.length}/${GROUP_LIMIT}`}</span>}
-              />
+                variant="row"
+                className="flex w-full items-center gap-2 rounded-item px-2 py-2 text-left transition-colors duration-120 ease-out hover:bg-accent focus-visible:-outline-offset-1! motion-reduce:transition-none"
+                onClick={() => !busy && void join(group)}
+              >
+                <GroupFace group={group} task={(id) => byId.get(id)} />
+                <span className="min-w-0 flex-1 truncate font-sans text-body font-medium text-foreground">
+                  {group.name}
+                </span>
+                {busy && going === group.id ? (
+                  <Dots />
+                ) : (
+                  <span className={BOT_ROW_SUB}>{`${group.members.length}/${GROUP_LIMIT}`}</span>
+                )}
+              </Button>
             ))}
           </div>
         )}
         {joined.length > 0 && (
           <p className={BOT_ROW_SUB}>{t("bots.alreadyIn", { names: joined.map((g) => g.name).join(" · ") })}</p>
         )}
-        {open.length > 0 && <p className="text-muted-foreground">{t("bots.joinNote", { name: task.label })}</p>}
+        {open.length > 0 && <p className="text-muted-foreground">{t("bots.newMembersSee")}</p>}
         <Button className="gap-1 self-start" onClick={() => newGroup(model, [task.id])}>
           <Icon name="add" />
           {t("bots.newGroupWith", { name: task.label })}
         </Button>
         <ErrorLine>{error && t("bots.groupSaveError")}</ErrorLine>
-        {open.length > 0 && <DialogActions busy={busy} disabled={!chosen} submitLabel={t("bots.join")} />}
-      </form>
+      </div>
     </DialogShell>
   )
 }
