@@ -24,7 +24,6 @@ import { type PageId, closeDialog, settingsAt } from "../ui.ts"
 import {
   SETTINGS_BODY,
   SETTINGS_CLOSE,
-  SETTINGS_DESC,
   SETTINGS_DIALOG,
   SETTINGS_DIALOG_COLUMN,
   SETTINGS_HEAD,
@@ -426,7 +425,6 @@ export function SettingsDialog({
                 back={{ label: t("settings.title"), onClick: back }}
                 scrollRef={scrollRef}
               >
-                <p className={SETTINGS_DESC}>{t(`settings.pages.${view.section}`)}</p>
                 <div className={`${SETTINGS_BODY} ${staleClass(false)}`}>{BODY[view.section](model)}</div>
               </PhoneScreen>
             ) : (
@@ -434,7 +432,6 @@ export function SettingsDialog({
                 <div className={SETTINGS_DIALOG_COLUMN}>
                   <header className={SETTINGS_HEAD}>
                     <h1 className={SETTINGS_TITLE}>{sectionLabel(view.section)}</h1>
-                    <p className={SETTINGS_DESC}>{t(`settings.pages.${view.section}`)}</p>
                   </header>
                   <div className={`${SETTINGS_BODY} ${staleClass(false)}`}>{BODY[view.section](model)}</div>
                 </div>

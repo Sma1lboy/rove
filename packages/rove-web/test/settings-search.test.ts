@@ -81,4 +81,39 @@ describe("web settings catalog", () => {
     expect(entries.length).toBeGreaterThan(20)
     expect(entries.every((e) => valid.has(e.section))).toBe(true)
   })
+
+  test("search shows no hint that the settings page no longer shows", () => {
+    const entries = buildWebSettingsCatalog()
+    const hint = (id: string) => entries.find((entry) => entry.id === id)?.hint
+    for (const id of [
+      "general.worktree",
+      "general.termEngine",
+      "appearance.monoFont",
+      "appearance.uiFont",
+      "appearance.focusAccent",
+      "appearance.taskColors",
+      "appearance.railFold",
+      "appearance.railFoldShowsActive",
+      "about.updateNotify",
+      "about.updateCheck",
+    ]) {
+      expect(hint(id)).toBeUndefined()
+    }
+  })
+
+  test("the custom worktree folder lands on the worktree choice that is always shown", () => {
+    expect(searchWebSettings("custom worktree").map((hit) => hit.id)).toEqual(["general.worktree"])
+    locale.set("zh")
+    expect(searchWebSettings("自定义 worktree").map((hit) => hit.id)).toEqual(["general.worktree"])
+  })
+
+  test("every search item id is unique within its section", () => {
+    const entries = buildWebSettingsCatalog([{ id: "sample", name: "Sample" }], true)
+    const seen = new Set<string>()
+    for (const entry of entries) {
+      const key = `${entry.section}:${entry.id}`
+      expect(seen.has(key)).toBe(false)
+      seen.add(key)
+    }
+  })
 })

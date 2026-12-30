@@ -65,8 +65,7 @@ export const en = {
     connGiveBack: "Turn off and nobody answers there until you pick a bot",
     connElsewhere: "Goes to {who}",
     connNone: "No bot",
-    connNote:
-      "Lark and WeChat each go to one bot at a time. GitHub is this computer’s sign-in, shared by all bots: off here only tells this bot not to use it.",
+    connNote: "GitHub is this computer’s sign-in, shared by all bots: off here only tells this bot not to use it.",
     connSwitch: "This bot may use {name}",
     connAnswers: "This bot answers on {name}",
     files: "Soul and memory",
@@ -291,8 +290,7 @@ export const zh: typeof en = {
     connGiveBack: "关掉后，选别的 bot 之前那边没人回复",
     connElsewhere: "发给 {who}",
     connNone: "没人接",
-    connNote:
-      "飞书和微信同一时间只交给一个 bot。GitHub 是这台电脑上的登录，所有 bot 共用：在这里关掉只是告诉这个 bot 别用。",
+    connNote: "GitHub 是这台电脑上的登录，所有 bot 共用：在这里关掉只是告诉这个 bot 别用。",
     connSwitch: "这个 bot 可以用{name}",
     connAnswers: "{name}由这个 bot 回复",
     files: "人设与记忆",

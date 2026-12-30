@@ -108,10 +108,7 @@ export function GroupDialog({
         {bots.length + arriving.length < 2 && !group ? (
           <NeedAnotherBot addBot={addBot} />
         ) : (
-          <>
-            <p className="text-muted-foreground">{t("bots.ownerNote")}</p>
-            <p className="text-muted-foreground">{t("bots.pickMembers")}</p>
-          </>
+          <p className="text-muted-foreground">{t("bots.pickMembers")}</p>
         )}
         <div className="min-h-0 overflow-y-auto">
           {bots.map((bot) => {

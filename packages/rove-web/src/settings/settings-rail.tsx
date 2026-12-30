@@ -10,7 +10,6 @@ import {
   SETTINGS_BODY,
   SETTINGS_CARD,
   SETTINGS_COLUMN,
-  SETTINGS_DESC,
   SETTINGS_HEAD,
   SETTINGS_NAV_GROUP,
   SETTINGS_NAV_LABEL,
@@ -167,7 +166,6 @@ export function SettingsWorkspacePane({
           <div className={SETTINGS_COLUMN}>
             <header className={SETTINGS_HEAD}>
               <h1 className={SETTINGS_TITLE}>{sectionLabel(section)}</h1>
-              <p className={SETTINGS_DESC}>{t(`settings.pages.${section}`)}</p>
             </header>
             <div className={SETTINGS_BODY}>
               <Suspense fallback={null}>
