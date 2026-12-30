@@ -189,7 +189,9 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
       const seen: string[] = []
       Reflect.set(window, "__quoteDrawn", seen)
       new MutationObserver((all) => {
-        for (const m of all) seen.push(`${m.type} ${m.attributeName ?? ""} ${(m.target as Element).outerHTML?.slice(0, 80) ?? ""}`)
+        for (const m of all)
+          if (m.attributeName !== "data-scrolling")
+            seen.push(`${m.type} ${m.attributeName ?? ""} ${(m.target as Element).outerHTML?.slice(0, 80) ?? ""}`)
       }).observe(el, { subtree: true, childList: true, characterData: true, attributes: true })
     })
     await sweep(page, mine, mine)
