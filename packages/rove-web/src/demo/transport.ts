@@ -458,7 +458,11 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
-    for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
+    const rows = isObj(subscribed) && Array.isArray(subscribed.tasks) ? subscribed.tasks : []
+    const bot = rows.find((row) => isObj(row) && row.id === args.botTaskId)
+    for (const row of chat.connectors)
+      if (isObj(row) && row.id === args.id)
+        Object.assign(row, { botTaskId: args.botTaskId ?? null, botName: isObj(bot) ? (bot.label ?? null) : null })
     return {}
   }
   const github = ops["github.status"]
