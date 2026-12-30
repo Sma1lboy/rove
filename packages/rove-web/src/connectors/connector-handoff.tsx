@@ -26,9 +26,8 @@ export function handoffKind(from: string | null | undefined, to: string | null):
 const c = (key: string, params?: Record<string, string>): string => t(`settings.connectors.${key}`, params)
 const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
-export function handoffCopy(kind: "take" | "release", names: { name: string; from: string; to: string }) {
-  const part = kind === "take" ? "handTake" : "handRelease"
-  return { title: c(`${part}Title`, names), body: c(`${part}Body`, names), confirm: c(`${part}Ok`, names) }
+export function releaseCopy(names: { name: string; from: string }) {
+  return { title: c("handReleaseTitle", names), body: c("handReleaseBody", names), confirm: c("handReleaseOk", names) }
 }
 
 const holder = (rows: ChatRows, id: string) => rows.connectors.find((row) => row.id === id)
@@ -71,7 +70,7 @@ export async function moveConnector(ask: Ask, o: Handoff): Promise<ChatRows> {
   if (!landed(before, o.id, o.from?.id ?? null))
     throw new HandoffChanged(`${c("handChanged", names)} ${goes(before)}`, before)
   try {
-    /* act-ok: 3 handoff dialog has busy */
+    /* act-ok: 1 the picker or switch holds the pick */
     await ask("connectors.chatUpdate", { id: o.id, botTaskId: o.to?.id ?? null })
   } catch (err) {
     if (err instanceof BridgeRequestError && err.code !== "NOT_CONNECTED")
@@ -104,14 +103,18 @@ export function handConnector(
       if (err instanceof HandoffChanged) keep(err.rows)
       throw err
     }
-    toast(c(o.to ? "handNow" : "handNowNone", names))
+    if (kind === "take")
+      toast(c("handMoved", names), "info", {
+        label: c("handUndo"),
+        run: () => void handConnector(model, { ...o, from: o.to, to: o.from })?.catch(() => {}),
+      })
   }
-  if (kind === "give")
+  if (kind !== "release")
     return move().catch((err) => {
       toast(said(err), "error")
       throw err
     })
-  const copy = handoffCopy(kind, names)
+  const copy = releaseCopy(names)
   dialog.set(
     <ConfirmDialog tone="primary" title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />,
   )
