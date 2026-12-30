@@ -16,7 +16,6 @@ import { SectionPending } from "../ui/controls/stale.tsx"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "../ui/pages/first-run.ts"
 import { MACHINE_LIST } from "../ui/pages/settings.ts"
 import { CK_GLYPH } from "../ui/review/checks.ts"
-import { markInstallDay } from "./boot/boot-cache.ts"
 import { openConnectors } from "./layout.ts"
 import { openSettings } from "./open-actions.ts"
 import { tc } from "./tui-copy.ts"
@@ -103,7 +102,6 @@ export function WelcomePane({ model }: { model: AppModel }) {
   const dialogOpen = useStore(dialog) !== null
   const onPage = useStore(page) !== null
   const connectors = useConnectors(model, `${dialogOpen} ${onPage}`)
-  useEffect(markInstallDay, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is a retry trigger the body does not read
   useEffect(() => {
     if (dialogOpen) return

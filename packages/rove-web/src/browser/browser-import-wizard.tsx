@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
@@ -167,6 +167,13 @@ export function BrowserImportWizard({
 }: BrowserImportWizardProps) {
   useLocale()
   const dismiss = onClose ?? closeDialog
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
   const [sources, setSources] = useState(initialSources)
   const initial = resolveInitialSelection(initialSources, initialSelection)
   const [selectedIds, setSelectedIds] = useState<readonly DesktopBrowserImportSourceId[]>(() => initial.selectedIds)
@@ -246,6 +253,7 @@ export function BrowserImportWizard({
     }
 
     const succeeded = outcomes.filter((o) => o.ok && o.imported > 0)
+    const clean = outcomes.every((o) => o.ok) && totalImported > 0 && totalSkipped === 0
     if (succeeded.length > 0) {
       const items: LastCookieImportItem[] = succeeded.map((o) => ({
         sourceId: o.sourceId,
@@ -255,15 +263,18 @@ export function BrowserImportWizard({
         imported: o.imported,
       }))
       saveLastCookieImport({ items, imported: totalImported, at: Date.now() })
-      toast(
-        t("browserImport.importedToast", {
-          count: totalImported,
-          sources: formatSourcesList(succeeded.map((o) => o.sourceName)),
-        }),
-        "info",
-      )
       onImported?.()
+      if (clean || !open.current)
+        toast(
+          t("browserImport.importedToast", {
+            count: totalImported,
+            sources: formatSourcesList(succeeded.map((o) => o.sourceName)),
+          }),
+          "info",
+        )
     }
+    if (!open.current) return
+    if (clean) return dismiss()
 
     const domainList = [...allDomains].sort()
     setStep({

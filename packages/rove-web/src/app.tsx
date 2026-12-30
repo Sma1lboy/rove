@@ -138,11 +138,8 @@ function Shell({ model }: { model: AppModel }) {
     preloadTerminal()
     preloadViews()
     return scheduleIdle(() => {
-      void Promise.all([
-        requireChunk(import("./sessions/legacy-adopt-prompt.tsx")),
-        requireChunk(import("./relay/connect-nudge.tsx")),
-      ]).then(([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
-        maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
+      void requireChunk(import("./sessions/legacy-adopt-prompt.tsx")).then(({ maybeAskLegacyAdopt }) =>
+        maybeAskLegacyAdopt(model),
       )
     }, 2000)
   }, [hello, model])

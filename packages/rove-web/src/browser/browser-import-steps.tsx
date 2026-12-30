@@ -165,7 +165,6 @@ export function BrowserImportDoneStep({
           </p>
         )}
         {skipped > 0 && <p className={HINT}>{t("browserImport.doneSkipped", { count: skipped })}</p>}
-        <p className={HINT}>{t("browserImport.oneTimeNote")}</p>
         <div className={ACTIONS}>
           {failed.length > 0 && (
             <Button

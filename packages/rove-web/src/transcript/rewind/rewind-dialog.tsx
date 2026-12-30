@@ -186,7 +186,7 @@ export function RewindDialog(props: {
       })
       backInComposer(model, taskId, tabId, reply.queued, part === "files" ? undefined : entry)
       if (dialog.get() === here) closeDialog()
-      toast(withAside(t("rewind.done"), reply), "info", undefined, asideMs(reply))
+      if (reply.aside?.length) toast(withAside(t("rewind.done"), reply), "info", undefined, asideMs(reply))
       props.onDone()
       requestAnimationFrame(() => composerFor(draftKey(taskId, tabId))?.querySelector("textarea")?.focus())
     } catch (err) {
@@ -222,7 +222,6 @@ export function RewindDialog(props: {
                 onPick={setPicked}
               />
             )}
-            {part !== undefined && part !== "files" && <p data-tp-part="rewind-to-box">{t("rewind.toBox")}</p>}
             {!preview.conversation.available && <p>{whyNot(preview.conversation.reason)}</p>}
             {!preview.files.available && <p>{whyNot(preview.files.reason)}</p>}
             {preview.files.available && !choices.includes("files") && <p>{t("rewind.noFiles")}</p>}

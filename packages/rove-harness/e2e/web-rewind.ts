@@ -110,7 +110,6 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       const dialog = page.getByRole("dialog")
       await dialog.locator('[data-tp-part="rewind-files"]').waitFor()
       const words = await dialog.innerText()
-      if (!words.includes("goes back into the message box")) fail("it does not say the message comes back to the box")
       if (words.includes("images[0]")) fail("the dialog shows the line that names the picture's file")
       for (const path of ["plan-card.tsx", "font-gate.ts", "pricing.css", "pricing-notes.md"])
         if (!words.includes(path)) fail(`the list leaves out ${path}`)
@@ -143,6 +142,7 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       await back.locator("img").waitFor({ timeout: 5_000 }).catch(() => fail("the picture is back without its preview"))
       const waiting = page.getByText("Not sent", { exact: true }).filter({ visible: true }).first()
       await waiting.waitFor({ state: "hidden", timeout: 2_000 }).catch(() => fail("a message put in the box still shows as waiting"))
+      if ((await page.locator("[data-pill-toast]").count()) > 0) fail("a notice repeats what the row in the chat says")
       await shot("rewind-done")
 
       await push(page, "transcript.update", {

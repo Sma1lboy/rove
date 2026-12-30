@@ -87,11 +87,6 @@ export const en = {
     e2b: "Connect E2B",
     daytona: "Connect Daytona",
   },
-  connectNudge: {
-    title: "A few things you haven't connected",
-    later: "Later",
-    never: "Don't show again",
-  },
   status: {
     connecting: "Connecting",
     direct: "direct",
@@ -302,11 +297,6 @@ export const zh: typeof en = {
     chat: "连接微信或飞书",
     e2b: "连接 E2B",
     daytona: "连接 Daytona",
-  },
-  connectNudge: {
-    title: "还有几样没连上",
-    later: "以后再说",
-    never: "不再提示",
   },
   status: {
     connecting: "连接中",
