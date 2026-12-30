@@ -14,6 +14,7 @@ import { type ExecControl, RelayLink } from "@sma1lboy/rove-core/machines/relay/
 import { readLink } from "@sma1lboy/rove-core/machines/relay/store.ts"
 import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
+import { ownConnectionArgv } from "@sma1lboy/rove-core/machines/windows/own-connection.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
@@ -154,12 +155,17 @@ function onSignals(stop: (code: number) => void): void {
 }
 
 function overSsh(entry: MachineEntry, args: ExecArgs): Promise<number> {
-  const [bin = "ssh", ...rest] = machineSshArgs(entry.alias, entry)
+  const windows = isWindowsMachine(entry)
+  const ssh = machineSshArgs(entry.alias, entry, { mux: !windows })
+  const [bin = "ssh", ...rest] = ssh
   const remote = args.cwd ? `cd ${quoteShellArg(args.cwd)} && ${args.cmd}` : args.cmd
   if (args.tty) return sshEnds(entry, spawn(bin, ["-t", ...rest, remote], { stdio: "inherit" }))
   const mark = randomUUID()
-  const asked = isWindowsMachine(entry) ? remote : announcedCommand(remote, mark)
-  const child = spawn(bin, [...rest, asked], { stdio: ["inherit", "inherit", "pipe"] })
+  const [run = bin, ...argv] =
+    windows && process.platform !== "win32"
+      ? ownConnectionArgv(ssh, remote)
+      : [...ssh, windows ? remote : announcedCommand(remote, mark)]
+  const child = spawn(run, argv, { stdio: ["inherit", "inherit", "pipe"] })
   let there: RemoteProcess | undefined
   const read = announcedProcess(
     mark,

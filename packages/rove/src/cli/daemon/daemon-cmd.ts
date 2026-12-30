@@ -9,6 +9,7 @@ import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocati
 import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { RELAY_PREAMBLE } from "@sma1lboy/rove-core/machines/relay-preamble.ts"
+import { renewWindowsLinks } from "@sma1lboy/rove-core/machines/windows/renew.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { migrateRoveDaemonStateLayout } from "@sma1lboy/rove-core/state/layout-migration.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
@@ -217,6 +218,11 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
     }
   } catch (err) {
     logDaemonError("skill-refresh", err)
+  }
+  try {
+    renewWindowsLinks()
+  } catch (err) {
+    logDaemonError("windows-links", err)
   }
   const bots = new RoveDaemonClient(server.socketPath)
   await refreshBots(bots)

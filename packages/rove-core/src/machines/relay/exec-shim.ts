@@ -5,9 +5,10 @@ import { roveCliInvocation } from "../../lib/node/process/invocation.ts"
 import { quoteShellArgv } from "../../lib/pure/shell-command.ts"
 import { type MachineConfig, isRelayMachine } from "../registry.ts"
 import { machineSshArgs, sandboxExecShim } from "../ssh-args.ts"
+import { isWindowsMachine } from "../windows-remote.ts"
 
 export function machineExecArgv(alias: string, config: MachineConfig, home = homeDir()): string[] {
-  if (!isRelayMachine(config)) return machineSshArgs(alias, config, { home })
+  if (!isRelayMachine(config)) return machineSshArgs(alias, config, { home, mux: !isWindowsMachine(config) })
   const shim = sandboxExecShim(alias, home)
   mkdirSync(dirname(shim), { recursive: true, mode: 0o700 })
   writeFileSync(
