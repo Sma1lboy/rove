@@ -272,6 +272,7 @@ async function inWorld(run: (w: World) => Promise<void>): Promise<void> {
   try {
     await run(w)
   } catch (err) {
+    console.log(err)
     for (const log of ["daemon.log", "client.log"]) console.log(`--- ${log}\n${w.log(log).slice(-3000)}`)
     throw err
   } finally {

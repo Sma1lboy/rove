@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process"
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
@@ -161,7 +161,17 @@ export class World {
   async end(): Promise<void> {
     for (const window of [...this.windows]) await window.close().catch(() => {})
     const pty = this.pid("pty")
-    const kids = pty && !WINDOWS ? execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).split("\n").flatMap((row) => {
+    if (WINDOWS) {
+      for (const pid of [pty, this.pid("daemon")]) if (pid) spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"])
+      await Bun.sleep(1_000)
+      try {
+        rmSync(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+      } catch (err) {
+        console.log(`left on this machine: ${err}`)
+      }
+      return
+    }
+    const kids = pty ? execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).split("\n").flatMap((row) => {
       const [pid, parent] = row.trim().split(/\s+/).map(Number)
       return parent === pty && pid ? [pid] : []
     }) : []
