@@ -307,7 +307,7 @@ try {
       return !!hit && disc.contains(hit) && !name.contains(hit)
     })
     check(discOnTop, "the name pill is drawn over the face where they overlap instead of tucked under it")
-    check(!!box && Math.abs(box.x + box.width / 2 - 195) <= 2, "the top bar's face is not centred")
+    check(!!box && Math.abs(box.x + box.width / 2 - 195) <= 2, `the top bar's face is not centred (${JSON.stringify(box)})`)
     const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true }).first()
     const threadBox = await thread.boundingBox()
     check(!!threadBox && threadBox.y <= 0.5, "the chat stops below the top bar instead of running to the top of the phone")

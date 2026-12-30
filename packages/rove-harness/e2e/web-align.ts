@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import type { Page } from "@playwright/test"
-import { engine } from "./browser.ts"
+import { engine, whereStopped } from "./browser.ts"
 import { matching, step } from "./steps.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measurePaper, measureRowInk } from "./web-align-page.ts"
@@ -262,8 +262,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.locator('[data-nav="bot-reply"]').waitFor({ timeout: STEP_MS })
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
       if (scene.name === "session-opening") await page.getByText("Opening the session…").waitFor({ timeout: STEP_MS })
-    } catch {
-      unreached.push(id)
+    } catch (err) {
+      unreached.push(`${id} (${whereStopped(err)})`)
       return
     }
     await page.mouse.move(0, 0)

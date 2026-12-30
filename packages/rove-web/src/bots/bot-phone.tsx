@@ -80,7 +80,7 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   const next = nextBotReply(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
   useStore(spacesOf(model.client))
   const start = { label: t("bots.newConversation"), run: () => startConversation(model, task) }
-  const tucked = !!next && pinItems(model, task).length > 0
+  const tucked = pinItems(model, task).length > 0
   return (
     <>
       {next && <NextBotReply model={model} next={next} />}

@@ -165,6 +165,8 @@ export async function restoreStaysClear(page: Page, origin: string) {
     await file.getByRole("textbox").fill("Send the weekly report")
     await file.getByRole("button", { name: "Cancel", exact: true }).click()
   }
+  await frontNotice(page).locator("[data-pill-toast]").hover()
+  await expect(notices(page).last()).toHaveAttribute("data-expanded", "true")
   await page.getByRole("button", { name: "Restore", exact: true }).last().click()
   await expect(file.getByRole("textbox")).toHaveValue("Send the weekly report")
   await file.getByRole("button", { name: "Cancel", exact: true }).click()
