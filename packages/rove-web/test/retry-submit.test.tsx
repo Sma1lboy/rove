@@ -50,6 +50,7 @@ test("a retry submit leaves the original open in a toast whose action archives i
   const { t } = await import("../src/i18n/index.ts")
   const { tc } = await import("../src/shell/tui-copy.ts")
   const { useSessionSubmit } = await import("../src/new-session/new-session-submit.ts")
+  ui.toasts.set([])
 
   const sent: { op: string; args: Record<string, unknown> }[] = []
   const request = async (op: string, args: Record<string, unknown> = {}) => {

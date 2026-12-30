@@ -45,8 +45,6 @@ export const en = {
     clearConfirmBody:
       "This removes all cookies stored in Rove Desktop's embedded browser and signs you out of those sites. Your system browsers are not affected.",
     clearConfirmAction: "Clear cookies",
-    clearedToast: "Cleared {count} cookies from Rove's embedded browser.",
-    clearedToastOne: "Cleared 1 cookie from Rove's embedded browser.",
     clearedToastEmpty: "Embedded browser cookies were already empty.",
     clearFailed: "Couldn't clear browser cookies: {error}",
     wizardTitle: "Import browser logins",
@@ -145,8 +143,6 @@ export const zh: typeof en = {
     clearConfirmBody:
       "这会删除 Rove Desktop 内置浏览器中保存的全部 Cookie，并退出对应站点的登录态。不会影响你的系统浏览器。",
     clearConfirmAction: "确认清除",
-    clearedToast: "已清除内置浏览器中的 {count} 条 Cookie。",
-    clearedToastOne: "已清除内置浏览器中的 1 条 Cookie。",
     clearedToastEmpty: "内置浏览器中暂无可清除的 Cookie。",
     clearFailed: "清除 Cookie 失败：{error}",
     wizardTitle: "导入浏览器登录态",

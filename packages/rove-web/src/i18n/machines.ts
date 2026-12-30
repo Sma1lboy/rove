@@ -43,7 +43,6 @@ export const en = {
     removeFilesOne:
       "1 session here keeps its files there: you can't open those files, diffs or pull requests until you add it back at the same address.",
     removeYes: "Remove",
-    removed: "Removed {machine}",
     removedUntold: "Removed {machine}, but it couldn't be told. Remove this computer there too.",
     removeFailed: "Couldn't remove it: {message}",
     hubOlder: "The Rove on this computer is older than the one on {machine}. Update Rove on this computer.",
@@ -177,7 +176,6 @@ export const zh: typeof en = {
     removeFiles: "本机有 {count} 个会话的文件在那边：用同一个地址加回来之前，打不开它们的文件、diff 和 PR。",
     removeFilesOne: "本机有 1 个会话的文件在那边：用同一个地址加回来之前，打不开它的文件、diff 和 PR。",
     removeYes: "移除",
-    removed: "已移除 {machine}",
     removedUntold: "已移除 {machine}，但没能通知到它。请在那边也移除这台电脑。",
     removeFailed: "移除失败：{message}",
     hubOlder: "本机的 Rove 比 {machine} 上的旧。请更新本机的 Rove。",

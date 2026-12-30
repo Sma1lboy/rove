@@ -19,7 +19,6 @@ export const en = {
       label: "Microphone",
       default: "System default",
       unnamed: "Microphone {n}",
-      hint: "Saved in this browser only.",
       unnamedHint: "Names show after you dictate once and allow the microphone.",
     },
     browser: {
@@ -149,7 +148,6 @@ export const zh: typeof en = {
       label: "麦克风",
       default: "系统默认",
       unnamed: "麦克风 {n}",
-      hint: "只存在这个浏览器里。",
       unnamedHint: "口述一次并允许麦克风后才显示名字。",
     },
     browser: {
