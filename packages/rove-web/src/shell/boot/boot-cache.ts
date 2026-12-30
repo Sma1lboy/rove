@@ -158,21 +158,6 @@ export function clearBootSnapshot(): void {
   } catch {}
 }
 
-const INSTALL_KEY = "rove.web.installDay"
-
-export function todayStamp(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-}
-
-export function markInstallDay(): void {
-  try {
-    if (typeof localStorage !== "undefined" && localStorage.getItem(INSTALL_KEY) === null) {
-      localStorage.setItem(INSTALL_KEY, todayStamp())
-    }
-  } catch {}
-}
-
 export function scheduleIdle(fn: () => void, delayMs: number, idleTimeoutMs = 1500): () => void {
   let active = true
   let idleId: number | null = null
