@@ -4,7 +4,12 @@ import type { AppModel } from "../src/model.ts"
 
 const savedSession = globalThis.sessionStorage
 const savedLocal = globalThis.localStorage
-const page = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement }
+const page = {
+  window: globalThis.window,
+  document: globalThis.document,
+  HTMLElement: globalThis.HTMLElement,
+  Notification: globalThis.Notification,
+}
 const session = new Map<string, string>()
 const local = new Map<string, string>()
 const storage = (map: Map<string, string>) => ({
@@ -22,6 +27,7 @@ beforeEach(() => {
     window: { setTimeout: () => 0 },
     document: { activeElement: null, body: null },
     HTMLElement: class {},
+    Notification: { permission: "denied" },
   })
 })
 afterEach(async () => {
@@ -35,6 +41,7 @@ afterEach(async () => {
     window: page.window,
     document: page.document,
     HTMLElement: page.HTMLElement,
+    Notification: page.Notification,
   })
 })
 
