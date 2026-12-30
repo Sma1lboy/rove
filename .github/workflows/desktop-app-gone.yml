@@ -1,6 +1,7 @@
 # macOS ends what an app started when the app quits after its bundle was moved or deleted. This packages
 # Rove Desktop, starts a session from it, takes the app away and compares process ids. The first walk runs
 # a published core from before the fix and must lose its session, or a green second walk proves nothing.
+# On macOS 26 (run 52750118960) that core kept its session, so the first walk runs on macOS 27 only.
 
 name: Desktop app gone
 
@@ -30,7 +31,12 @@ concurrency:
 
 jobs:
   walk:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        # `xcode-27` is GitHub's macOS 27 image.
+        os: [xcode-27, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -50,6 +56,7 @@ jobs:
         working-directory: packages/rove-desktop
         run: bun run pack
       - name: A core from before the fix loses its session
+        if: matrix.os == 'xcode-27'
         run: |
           mkdir "$RUNNER_TEMP/before"
           cd "$RUNNER_TEMP/before"
