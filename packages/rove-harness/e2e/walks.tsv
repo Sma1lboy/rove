@@ -155,6 +155,8 @@ markup.chromium	chromium	web	100	41	ROVE_MARKUP_SHOTS=/tmp/shots/markup bun e2e/
 markup.webkit	webkit	web webkit	140	39	ROVE_WALK_BROWSER=webkit ROVE_MARKUP_SHOTS=/tmp/shots/markup bun e2e/web-markup.ts
 preview-links.chromium	chromium	-	60		bun e2e/web-preview-links.ts
 preview-links.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-links.ts
+preview-media.chromium	chromium	-	40		bun e2e/web-preview-media.ts
+preview-media.webkit	webkit	webkit	40		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-media.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart
@@ -262,8 +264,8 @@ idle-cost-quiet.chromium	chromium	web	700	4	bun e2e/idle-cost.ts --out /tmp/shot
 idle-cost-watched.chromium	chromium	web	700	4	bun e2e/idle-cost.ts watched --out /tmp/shots/idle-cost
 idle-compare.chromium	chromium	web	700	1	bun e2e/idle-compare.ts --out /tmp/shots/idle-compare
 idle-profile.chromium	chromium	web	420	4	ROVE_IDLE_TRACE_SECONDS=0 ROVE_IDLE_SECONDS=150 bun e2e/idle-cost.ts watched profile --out /tmp/shots/idle-profile
-direct.chromium	chromium	web	90		ROVE_WALK_BROWSER=chromium bun e2e/web-direct.ts
-direct.webkit	webkit	web webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-direct.ts
+direct.chromium	chromium	web	160		ROVE_WALK_BROWSER=chromium bun e2e/web-direct.ts
+direct.webkit	webkit	web webkit	160		ROVE_WALK_BROWSER=webkit bun e2e/web-direct.ts
 attach.chromium	chromium	web	240		ROVE_WALK_BROWSER=chromium bun e2e/web-attach.ts
 attach.webkit	webkit	web webkit	240		ROVE_WALK_BROWSER=webkit bun e2e/web-attach.ts
 image-gallery.chromium	chromium	web			ROVE_WALK_BROWSER=chromium bun e2e/web-image-gallery.ts

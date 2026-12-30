@@ -32,6 +32,7 @@ const SW_READY_TIMEOUT_MS = 4000
 const WS_PROTO_PARAM = "_rove_wsp"
 
 const grantsBySite = new Map<string, LocalProxyGrant>()
+const askedBySite = new Map<string, { readonly site: Site; readonly home?: PortHome }>()
 const activeGrants = new Set<string>()
 const watchedClients = new WeakSet<BridgeClient>()
 
@@ -53,6 +54,7 @@ export function readyProxyGrant(site: Site, home?: PortHome): LocalProxyGrant | 
 
 export function resetProxyGrants(): void {
   grantsBySite.clear()
+  askedBySite.clear()
   activeGrants.clear()
 }
 
@@ -68,6 +70,9 @@ export function watchProxyReconnect(client: BridgeClient): void {
       resetProxyGrants()
       proxyGrantEpoch.set(proxyGrantEpoch.get() + 1)
     }
+  })
+  client.onOpen(() => {
+    for (const { site, home } of askedBySite.values()) void askProxyGrant(client, site, home).catch(() => {})
   })
 }
 
@@ -385,7 +390,10 @@ export async function requestProxyGrant(
   const granted = known ?? (await askProxyGrant(client, site, opts?.home))
   if (isRelayed && !inIosApp() && !("outer" in granted && granted.outer)) throw new Error("no preview address")
   grantsBySite.set(siteKey(site, opts?.home), granted)
-  if ("origin" in granted) return granted
+  if ("origin" in granted) {
+    askedBySite.set(siteKey(site, opts?.home), { site, home: opts?.home })
+    return granted
+  }
   activeGrants.add(granted.grant)
   if (granted.outer) return granted
   if (await ensureProxyWorker(isRelayed)) {

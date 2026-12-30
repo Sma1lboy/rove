@@ -10,6 +10,7 @@ import { sseStream } from "./local-proxy-sse.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
 import { type FarPorts, PortDown } from "./preview/far-ports.ts"
+import { STRIPPED_RES_HEADERS, forThisBrowserOnly, passOn } from "./preview/hand-on.ts"
 import { leadsAway, leavePage } from "./preview/leave.ts"
 import { hostAt, originAt, portAt, spotAt } from "./preview/place.ts"
 import { type PreviewSite, revisionCookie } from "./preview/preview-gate.ts"
@@ -42,18 +43,6 @@ const HOP_BY_HOP_REQ = new Set([
   "cookie",
   "origin",
   "referer",
-])
-
-const STRIPPED_RES_HEADERS = new Set([
-  "connection",
-  "keep-alive",
-  "transfer-encoding",
-  "set-cookie",
-  "x-frame-options",
-  "content-security-policy",
-  "content-security-policy-report-only",
-  "referrer-policy",
-  "clear-site-data",
 ])
 
 const ROVE_OWN_PREFIXES = [
@@ -362,6 +351,7 @@ export class LocalPortProxy {
       if (clientCookie) resHeaders.append("set-cookie", clientCookie)
     }
     resHeaders.set("referrer-policy", "same-origin")
+    resHeaders.set("cache-control", forThisBrowserOnly(resHeaders.get("cache-control")))
 
     const contentType = (upstream.headers.get("content-type") ?? "").toLowerCase()
     if (ownRelayed) {
@@ -390,7 +380,7 @@ export class LocalPortProxy {
       return new Response(rewritten, { status: upstream.status, headers: resHeaders })
     }
     if (contentType.includes("text/event-stream") && upstream.body) {
-      resHeaders.set("cache-control", "no-cache, no-transform")
+      resHeaders.set("cache-control", "private, no-cache, no-transform")
       resHeaders.set("x-accel-buffering", "no")
       resHeaders.delete("content-length")
       return new Response(sseStream(upstream.body, req.signal, this.keepaliveMs), {
@@ -398,7 +388,7 @@ export class LocalPortProxy {
         headers: resHeaders,
       })
     }
-    return new Response(upstream.body, { status: upstream.status, headers: resHeaders })
+    return passOn(req, upstream, resHeaders)
   }
 
   prepareWebSocket(
