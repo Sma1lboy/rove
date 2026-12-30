@@ -10,7 +10,6 @@ import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { menu } from "../ui.ts"
 import { BOT_AVATAR_INLINE } from "../ui/chat/bot.ts"
-import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { KICKER } from "../ui/controls/text.ts"
 import {
@@ -33,6 +32,7 @@ import {
 import { GLYPH, rowClass } from "../ui/rail/row.ts"
 import { PageEmpty } from "../ui/shell/page-frame.tsx"
 import { TONE_CLASS } from "../ui/status/tone.ts"
+import { useHandleAll } from "./handle-all.ts"
 import { type Card, PEEK_LABEL, cursorAt, useInbox } from "./inbox-data.ts"
 import { InboxInterrupted } from "./inbox-interrupted.tsx"
 import { InboxBotFilter } from "./inbox-page.tsx"
@@ -58,17 +58,15 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
   const {
     filterBot,
     attention,
-    groups,
+    groups: allGroups,
     canHandle,
     later,
     laterLabel,
-    active: pending,
     recent,
-    cards,
+    cards: allCards,
     now,
     open,
     ack,
-    ackAll,
     replied,
     answerFirst,
     peekOf,
@@ -84,7 +82,13 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
   })
   const list = useRef<HTMLDivElement>(null)
   const [cursor, setCursor] = useState<{ readonly key: string; readonly at: number } | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const { isGone, handleAll: handleCards } = useHandleAll(model)
+  const cards = allCards.filter((card) => !isGone(card))
+  const groups = allGroups
+    .map((group) => ({ ...group, rows: group.rows.filter((card) => !isGone(card)) }))
+    .filter((group) => group.rows.length > 0)
+  const clearable = groups.flatMap((group) => group.rows).filter((card) => canHandle(card) && !card.attention?.later)
+  const pending = clearable.length
   const clamped = cursorAt(cards, cursor)
   const current = cards[clamped]
   const setIndex = (at: number) => setCursor(cards[at] ? { key: cards[at].key, at } : null)
@@ -111,11 +115,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     if (document.activeElement === document.body) focusRow(list.current, clamped)
   }, [shownKeys, clamped])
 
-  const askAll = () => pending > 0 && setConfirming(true)
-  const handleAll = () => {
-    setConfirming(false)
-    ackAll()
-  }
+  const handleAll = () => pending > 0 && handleCards(clearable)
   const handle = (card: Card, act: (card: Card) => void) => (canHandle(card) ? act(card) : answerFirst(card))
   const state = {
     move,
@@ -124,10 +124,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     later,
     ack,
     handle,
-    askAll,
     handleAll,
-    confirming,
-    setConfirming,
     peeked,
     closePeek,
   }
@@ -139,14 +136,6 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
       if (askingToDiscard()) return
       const state = latest.current
       const onButton = e.target instanceof HTMLButtonElement
-      const onRow = onButton && e.target.dataset.inboxMain !== undefined
-      if (state.confirming && (e.key === "Escape" || (e.key === "Enter" && (onRow || !onButton)))) {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        if (e.key === "Enter") state.handleAll()
-        else state.setConfirming(false)
-        return
-      }
       if (e.key === "Escape" && state.peeked !== null && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -160,7 +149,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
       else if (e.key === "Enter" && state.current) state.open(state.current)
       else if (e.key === "s" && state.current) state.handle(state.current, state.later)
       else if (e.key === "d" && state.current) state.handle(state.current, state.ack)
-      else if (e.key === "D") state.askAll()
+      else if (e.key === "D") state.handleAll()
       else return
       e.preventDefault()
     }
@@ -282,22 +271,17 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
           </p>
           {filterBot && <InboxBotFilter bot={filterBot} onClear={onClearBot} />}
           {pending > 0 && (
-            <Button variant="pill" onClick={askAll}>
+            <Button variant="pill" onClick={handleAll}>
               {t("inbox.phone.ackAll")}
             </Button>
           )}
         </div>
-        {confirming && (
-          <ConfirmInline
-            title={t("inbox.phone.ackAllTitle", { count: pending })}
-            body={t("inbox.phone.ackAllBody")}
-            action={t("inbox.phone.ackAll")}
-            onConfirm={handleAll}
-            onCancel={() => setConfirming(false)}
-          />
-        )}
-        <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
-        {attention.length === 0 && recent.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
+        <InboxInterrupted
+          model={model}
+          cards={attention.filter((card) => !isGone(card))}
+          filtered={botId !== undefined}
+        />
+        {cards.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
         {groups.map((group) => (
           <section key={group.section}>
             <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>

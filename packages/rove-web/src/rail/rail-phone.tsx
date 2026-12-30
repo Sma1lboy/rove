@@ -18,6 +18,7 @@ import { ConversationFace } from "../bots/conversations/conversation-head.tsx"
 import type { Hello } from "../bridge.ts"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useStillWaiting } from "../inbox/handle-all.ts"
 import { pendingCount } from "../inbox/inbox.ts"
 import { pressing } from "../lib/press/once.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
@@ -293,6 +294,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const view = useStore(narrowView)
   const group = useStore(botGroupFocus)
   const payload = useStore(model.tasks)
+  const waiting = useStillWaiting(payload)
   const allTabs = useStore(model.tabs)
   const selection = useStore(model.selection)
   const routines = useRoutinesNeedingYou(model)
@@ -326,7 +328,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     more: () => openPage("more"),
   }
   const counts: Partial<Record<Tab, number>> = {
-    inbox: pendingCount(payload, allTabs),
+    inbox: pendingCount(waiting, allTabs),
     more: routines,
   }
   const tabs: PhoneTab[] = ORDER.map((id) => ({

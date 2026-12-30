@@ -6,6 +6,7 @@ import { followIosShell } from "./desktop/ios-widget.ts"
 import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
 import { ModelsFrom } from "./engine-pick/ask-models.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { useStillWaiting } from "./inbox/handle-all.ts"
 import { pendingCount } from "./inbox/inbox.ts"
 import { useEscapeInterrupt } from "./keys/esc-interrupt.ts"
 import { useModChords } from "./keys/mod-keys.ts"
@@ -265,7 +266,8 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
   const hiddenPages = useHiddenPages(model)
-  const unread = useSelector(model.tabs, (tabs) => pendingCount(payload, tabs))
+  const waiting = useStillWaiting(payload)
+  const unread = useSelector(model.tabs, (tabs) => pendingCount(waiting, tabs))
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
   const railVars = {
     "--rail-w": folded ? "0px" : settingsOn ? `max(${openPx}px, calc(50% - ${380 - openPx / 2}px))` : `${openPx}px`,

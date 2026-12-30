@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { useMemo } from "react"
+import type { AttentionRow, TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
@@ -11,7 +12,20 @@ const UNDO_MS = 5000
 const ABOUT = "inbox.handleAll"
 
 const handled = createStore<ReadonlySet<string>>(new Set())
-const episodeOf = (card: Card): string => `${card.key}@${card.at}`
+const episodeOfRow = (row: AttentionRow): string =>
+  `${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? `${row.taskId}:${row.tabId}`}@${row.at}`
+const episodeOf = (card: Card): string => (card.attention ? episodeOfRow(card.attention) : card.key)
+
+export function useStillWaiting(payload: TasksPayload | null): TasksPayload | null {
+  const gone = useStore(handled)
+  return useMemo(
+    () =>
+      payload && gone.size > 0
+        ? { ...payload, attention: payload.attention.filter((row) => !gone.has(episodeOfRow(row))) }
+        : payload,
+    [payload, gone],
+  )
+}
 
 function hide(cards: readonly Card[]): void {
   handled.set(new Set([...handled.get(), ...cards.map(episodeOf)]))
@@ -35,21 +49,16 @@ async function commit(model: AppModel, cards: readonly Card[]): Promise<void> {
   toast(t("inbox.phone.ackFailed", { count: failed.length }), "error")
 }
 
+let current: AppModel | null = null
+const held = heldCommit<Card>(UNDO_MS, (cards) => current && void commit(current, cards))
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => document.hidden && held.settle())
+  window.addEventListener("pagehide", held.settle)
+}
+
 export function useHandleAll(model: AppModel) {
   const gone = useStore(handled)
-  const latest = useRef(model)
-  latest.current = model
-  const [held] = useState(() => heldCommit<Card>(UNDO_MS, (cards) => void commit(latest.current, cards)))
-  useEffect(() => {
-    const onHide = () => document.hidden && held.settle()
-    document.addEventListener("visibilitychange", onHide)
-    window.addEventListener("pagehide", held.settle)
-    return () => {
-      document.removeEventListener("visibilitychange", onHide)
-      window.removeEventListener("pagehide", held.settle)
-      held.settle()
-    }
-  }, [held])
+  current = model
   const handleAll = (cards: readonly Card[]) => {
     held.hold(cards)
     hide(cards)
