@@ -34,7 +34,6 @@ const menuOver = (page: Page, label: string) =>
     [label, "/src/ui.ts"],
   )
 
-// Chromium drops every `::-webkit-scrollbar` rule where `scrollbar-width` is set, and draws its own bar at rest.
 async function nativeBars(page: Page) {
   if (!isChromium(page)) return
   const found = await page.evaluate(() =>
