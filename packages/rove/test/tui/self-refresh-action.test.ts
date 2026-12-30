@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { selfRefreshAction } from "../../src/tui-react/workspace/actions/self-refresh-action.ts"
 
 const skewed: SelfRefreshInputs = {
-  daemonVersion: "0.9.160",
+  daemonVersion: "0.9.158",
   clientVersion: "0.9.159",
   staleInstall: null,
   daemonRestarting: false,

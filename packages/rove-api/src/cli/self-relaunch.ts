@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process"
 import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 
+import { isNewerSemver } from "@sma1lboy/rove-core/version.ts"
+
 export type SelfRefreshPlan =
   | { readonly kind: "unavailable"; readonly reason: "install-gone" }
   | { readonly kind: "current" }
@@ -16,7 +18,8 @@ export interface SelfRefreshInputs {
 export function planSelfRefresh(inputs: SelfRefreshInputs): SelfRefreshPlan {
   if (inputs.staleInstall) return { kind: "unavailable", reason: "install-gone" }
   const stale = !!inputs.daemonVersion && inputs.daemonVersion !== inputs.clientVersion
-  if (inputs.daemonRestarting) return { kind: "refresh", restartDaemon: false }
+  const behind = !!inputs.daemonVersion && isNewerSemver(inputs.daemonVersion, inputs.clientVersion)
+  if (inputs.daemonRestarting || behind) return { kind: "refresh", restartDaemon: false }
   if (stale) return { kind: "refresh", restartDaemon: true }
   return { kind: "current" }
 }
@@ -36,6 +39,7 @@ export async function relaunchSelf(opts: {
   readonly notice?: string
   readonly proc?: RelaunchProcess
   readonly env?: NodeJS.ProcessEnv
+  readonly stdin?: "ignore"
 }): Promise<never> {
   await restoreTerminal(opts.renderer)
   const argv = selfRelaunchArgv(opts.proc ?? process)
@@ -48,7 +52,10 @@ export async function relaunchSelf(opts: {
       execve(command, argv, opts.env ?? process.env)
     } catch {}
   }
-  const result = spawnSync(command, args, { stdio: "inherit", env: opts.env ?? process.env })
+  const result = spawnSync(command, args, {
+    stdio: [opts.stdin ?? "inherit", "inherit", "inherit"],
+    env: opts.env ?? process.env,
+  })
   if (result.error) {
     process.stderr.write(
       `\nrove: could not relaunch (${result.error.message}). Start rove again from your shell; run rove doctor if it still fails.\n`,

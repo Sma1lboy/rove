@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
-import { readRoveHomeDirEnv } from "../compat-env.ts"
+import { join, sep } from "node:path"
+import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../compat-env.ts"
 import { writeTextAtomicSync } from "../daemon/infra/json-file.ts"
 import { type DaemonCore, versionOnDisk } from "../daemon/runtime/daemon-core.ts"
 import { isNewerSemver } from "../version.ts"
@@ -88,6 +88,17 @@ export function readServiceText(text: string): ServiceText | null {
   return null
 }
 
+export function serviceInvocation(
+  invocation: readonly string[],
+  home: string = homedir(),
+  platform: NodeJS.Platform = process.platform,
+): readonly string[] {
+  const store = join(home, ROVE_STATE_DIR_BASENAME, "core")
+  const launcher = join(store, "rove")
+  const stored = invocation.at(-1)?.startsWith(`${store}${sep}`) ?? false
+  return stored && platform !== "win32" && existsSync(launcher) ? [launcher] : invocation
+}
+
 const run = (command: string, args: readonly string[]) =>
   spawnSync(command, args, { encoding: "utf8", windowsHide: true, timeout: 30_000 })
 
@@ -97,7 +108,7 @@ export function pointDaemonUnitAt(unit: readonly string[], invocation: readonly 
   if (unit[0] !== "--user" || unit.at(-1) !== names.unit || !path || !existsSync(path)) return false
   const text = readServiceText(readFileSync(path, "utf8"))
   if (!text) return false
-  const next = text.with(invocation)
+  const next = text.with(serviceInvocation(invocation))
   if (next === readFileSync(path, "utf8")) return true
   writeTextAtomicSync(path, next)
   return run("systemctl", ["--user", "daemon-reload"]).status === 0
@@ -118,7 +129,17 @@ export function adoptLoginServices(core: DaemonCore, platform: NodeJS.Platform =
     const listed = run("reg.exe", ["query", RUN_KEY, "/v", runValue]).stdout ?? ""
     const text = readServiceText(/REG_SZ\s+(.*?)\s*$/m.exec(listed)?.[1] ?? "")
     if (text && outdated(text.invocation, core)) {
-      run("reg.exe", ["add", RUN_KEY, "/v", runValue, "/t", "REG_SZ", "/d", text.with(core.invocation), "/f"])
+      run("reg.exe", [
+        "add",
+        RUN_KEY,
+        "/v",
+        runValue,
+        "/t",
+        "REG_SZ",
+        "/d",
+        text.with(serviceInvocation(core.invocation)),
+        "/f",
+      ])
       adopted.push(runValue)
     }
     return adopted
@@ -129,7 +150,7 @@ export function adoptLoginServices(core: DaemonCore, platform: NodeJS.Platform =
     const text = readServiceText(readFileSync(path, "utf8"))
     const why = text && outdated(text.invocation, core)
     if (!text || !why) continue
-    writeTextAtomicSync(path, text.with(core.invocation))
+    writeTextAtomicSync(path, text.with(serviceInvocation(core.invocation)))
     adopted.push(path)
     const web = names.unit === webServiceNames(home).unit
     if (platform === "linux") {

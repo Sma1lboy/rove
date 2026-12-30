@@ -9,6 +9,7 @@ import { EVERY_INTERFACE } from "../feeds/spaces/space-presence.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { directOffer } from "./direct/hub.ts"
+import { whileInUse } from "./follow.ts"
 import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { OWNER_WAITING_MAX, sendAnswer } from "./outgoing.ts"
@@ -50,7 +51,7 @@ async function onMessage(
   }
   ws.data.lastOp = req.op
   try {
-    const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
+    const frame = responseOk(req.id, await whileInUse(req.op, () => handleRequest(deps, localProxy, ws, req)))
     sendAnswer(ws, req.id, frame, ws.data.takesPieces, !ws.data.peer.local)
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"

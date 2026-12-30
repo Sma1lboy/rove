@@ -54,7 +54,7 @@ test("the relay's address goes along once it runs, also when it starts later, an
   const code = "k".repeat(43)
   let relay: RelayRef["current"] = null
   await presence.answerAt("http://127.0.0.1:7890", () => relayPlace(relay))
-  relay = { server: "https://relay.example", code }
+  relay = { server: "https://relay.example", code, stop: () => {} }
   await presence.tell()
   relay = null
   await presence.tell()

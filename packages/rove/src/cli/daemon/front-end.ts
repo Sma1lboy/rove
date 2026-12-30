@@ -1,13 +1,24 @@
+import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import { CATALOGS, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { interpolate, lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import { readPersistedUiPrefs } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { breakingVersionsCrossed } from "@sma1lboy/rove-core/version.ts"
-import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { flushClientLog, logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { alreadyFollowed, coreToFollow, followedBy } from "@sma1lboy/rove-daemon/client/follow.ts"
 import { type TakeOver, createTakeOver } from "@sma1lboy/rove-daemon/client/take-over.ts"
 import { isNewerSemver } from "@sma1lboy/rove-daemon/version.ts"
 
 const LOOK_AGAIN_MS = 5_000
+
+export async function followDaemon(): Promise<void> {
+  if (alreadyFollowed()) return
+  const core = await coreToFollow().catch(() => null)
+  if (!core) return
+  logClient("follow", `running on Rove ${core.version}, which the daemon runs on`)
+  await flushClientLog()
+  await relaunchSelf({ renderer: null, ...followedBy(core, process.argv.slice(2)) })
+}
 
 export type Say = (sentence: string) => void
 

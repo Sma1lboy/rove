@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -9,7 +9,7 @@ import { type Core, breakDaemon, published, putBuild, stamped } from "./versions
 import { World, alive, until } from "./versions/world.ts"
 
 const { values } = parseArgs({ options: { only: { type: "string" }, cores: { type: "string" }, app: { type: "string" } } })
-const CORES = values.cores ?? mkdtempSync(join(tmpdir(), "rove-cores-"))
+const CORES = values.cores ?? realpathSync.native(mkdtempSync(join(tmpdir(), "rove-cores-")))
 mkdirSync(CORES, { recursive: true })
 const PUBLISHED = ["0.9.300", "0.9.340", "0.9.356", "0.9.357"]
 const FULL = "0.9.900"
@@ -195,6 +195,63 @@ cases["a hold that names no core: no window takes over, and the home's own servi
     expect(readFileSync(join(w.state, "hold"), "utf8")).toBe(hold)
   })
 
+function windowsTree(pid: number | undefined): string {
+  const list = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"
+  const all = JSON.parse(spawnSync("powershell", ["-NoProfile", "-Command", list], { encoding: "utf8", maxBuffer: 1 << 26 }).stdout) as {
+    ProcessId: number
+    ParentProcessId: number
+    CommandLine: string | null
+  }[]
+  const under = (one: number | undefined): string[] =>
+    all.flatMap((p) => (p.ParentProcessId === one && p.ProcessId !== one ? [p.CommandLine ?? "", ...under(p.ProcessId)] : []))
+  return under(pid).join("\n")
+}
+
+const runs = (pid: number | undefined) =>
+  process.platform === "win32"
+    ? windowsTree(pid)
+    : spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" }).stdout
+const hello = async (url: string) => (await fetch(url, { signal: AbortSignal.timeout(3_000) })).ok
+
+cases["an older window runs on the daemon's Rove, from the start and while it is open"] = () =>
+  inWorld(async (w) => {
+    const [older, now, next] = [stamped(CORES, OLDER), stamped(CORES, FULL), stamped(CORES, NEXT)]
+    const first = await w.open(older)
+    expect(version(w, older)).toBe(OLDER)
+    await kept(w, older, async () => {
+      await w.open(now)
+      await until("the open window to follow", () => runs(first.child.pid).includes(now.dir), 60_000)
+      await until("its page to answer again", () => first.said().split("open: ").length > 2)
+      expect(await hello(first.url), "at the same address").toBe(true)
+      const later = await w.open(older)
+      expect(runs(later.child.pid)).toContain(now.dir)
+      const alone = await w.open(older, { ROVE_NO_FOLLOW: "1" })
+      expect(runs(alone.child.pid)).not.toContain(now.dir)
+      await w.open(next)
+      await until("both to follow again", () => [first, later].every((one) => runs(one.child.pid).includes(next.dir)), 60_000)
+      expect(w.starts()).toEqual([OLDER, FULL, NEXT])
+    })
+  })
+
+if (process.platform !== "win32")
+  cases["an older terminal window runs on the daemon's Rove"] = () =>
+    inWorld(async (w) => {
+      const [older, now] = [stamped(CORES, OLDER), stamped(CORES, FULL)]
+      await w.open(now)
+      let screen = ""
+      const tui = Bun.spawn([...older.argv], {
+        cwd: w.project,
+        env: { ...w.env, TERM: "xterm-256color" },
+        terminal: { cols: 110, rows: 30, data: (_terminal, data) => (screen += Buffer.from(data).toString()) },
+      })
+      await until("the terminal window to run on the newer Rove", () => runs(tui.pid).includes(now.dir))
+      await until("its first frame", () => screen.includes("rove"))
+      expect(screen).not.toContain("OLDER WINDOW")
+      expect(version(w, now)).toBe(FULL)
+      tui.kill()
+      await tui.exited
+    })
+
 cases["a source checkout neither takes nor is taken"] = () =>
   inWorld(async (w) => {
     const now = stamped(CORES, NEXT)
@@ -245,9 +302,10 @@ if (app)
       await kept(w, before, async () => {
         const windows = process.platform === "win32"
         const bin = join(w.root, windows ? "rove.cmd" : "rove")
-        const argv = now.argv.map((arg) => `"${arg}"`).join(" ")
+        for (const core of [now, stamped(CORES, OLDER)]) {
+        const argv = core.argv.map((arg) => `"${arg}"`).join(" ")
         writeFileSync(bin, windows ? `@${argv} %*\r\n` : `#!/bin/sh\nexec ${argv} "$@"\n`, { mode: 0o755 })
-        const shot = join(w.root, "desktop.png")
+        const shot = join(w.root, `desktop-${core.version}.png`)
         const said = spawnSync(resolve(app), process.platform === "linux" ? ["--no-sandbox"] : ["--use-mock-keychain"], {
           env: {
             ...w.env,
@@ -264,6 +322,8 @@ if (app)
         expect(existsSync(shot), "the page opened").toBe(true)
         expect(version(w, now)).toBe(FULL)
         expect(w.starts()).toEqual(["0.9.357", FULL])
+        }
+        expect(w.log("client.log"), "Desktop on an older Rove runs the daemon's").toContain(`running on Rove ${FULL}`)
       })
     })
 

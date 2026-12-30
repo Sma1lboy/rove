@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
@@ -21,7 +21,7 @@ import { BridgeError, pushEvent, roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 
 export interface RelayRef {
-  current: { code: string; server: string } | null
+  current: { code: string; server: string; stop(): void } | null
 }
 
 export const relayPlace = (relay: RelayRef["current"]): SpaceRelay | undefined =>
@@ -32,14 +32,14 @@ export function startRelay(
   server: string,
   bridgeDir: string,
   rotate: boolean,
-): { code: string; server: string } {
+): NonNullable<RelayRef["current"]> {
   const code = loadOrCreateToken(join(bridgeDir, "relay-code"), rotate)
   const mediaBudget = new MediaBudget(join(bridgeDir, "relay-media.json"))
   const ingress = startBridgeServer({ ...relayIngressDeps(deps), mediaBudget }, { hostname: "127.0.0.1", port: 0 })
   const agent = new RelayAgent({ serverUrl: server, code, localPort: ingress.port ?? 0, deviceName: osHostname() })
   agent.start()
   writeFileSync(join(bridgeDir, INGRESS_FILE), `${process.pid}\n${ingress.port}`, { mode: 0o600 })
-  return { code, server }
+  return { code, server, stop: () => agent.stop() }
 }
 
 const INGRESS_FILE = "relay-ingress"
@@ -145,6 +145,10 @@ export function claimRelay(bridgeDir: string, pid = process.pid, born: (pid: num
   }
   writeFileSync(lock, `${pid}\n${born(pid)}`, { mode: 0o600 })
   return true
+}
+
+export function freeRelay(bridgeDir: string): void {
+  rmSync(join(bridgeDir, "relay-agent.pid"), { force: true })
 }
 
 export function relayHeld(bridgeDir: string): BridgeError {

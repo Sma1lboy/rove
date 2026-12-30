@@ -307,6 +307,8 @@ async function main(): Promise<void> {
       printTopLevelUsage(process.stderr)
       process.exit(2)
     }
+    const { followDaemon } = await import("./daemon/front-end.ts")
+    await followDaemon()
     const { runOpenDirectory } = await import("./commands/open-dir-cmd.ts")
     await runOpenDirectory(subcommand)
     return
@@ -317,6 +319,8 @@ async function main(): Promise<void> {
     process.exit(2)
   }
 
+  const { followDaemon } = await import("./daemon/front-end.ts")
+  await followDaemon()
   const { publishRoveTerminalTitle } = await import("../tui/lib/outer-terminal-title.ts")
   publishRoveTerminalTitle()
 

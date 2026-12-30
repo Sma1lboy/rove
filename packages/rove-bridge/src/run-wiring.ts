@@ -98,6 +98,7 @@ export interface BridgeRuntime {
   readonly rowStatus: RowStatusFeed
   readonly farPorts: FarPorts
   readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
+  readonly daemonVersion: ReturnType<RemoteOrchestrator["daemonVersionSignal"]>
   readonly onParticipants: (listener: () => void) => () => void
   readonly onEngineState: (listener: (taskId: string) => void) => () => void
   readonly dispatches: DispatchFeed
@@ -293,6 +294,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     rowStatus,
     farPorts,
     connectorHealth: orchestrator.rawChannelSignal("connectors"),
+    daemonVersion: orchestrator.daemonVersionSignal(),
     onParticipants,
     onEngineState,
     dispatches,

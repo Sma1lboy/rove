@@ -23,7 +23,7 @@ After upgrading, the first launch shows a **What's New** modal with release note
 
 When a newer version is out, press `u` in the sidebar to open the **Update** page (`u` run self-update and exit, `r` open release page, `q`/`esc` close).
 
-An amber **OLDER WINDOW** banner means this window is older than the Rove that runs in the background. Restart the window to catch up. The other way round nothing shows: a newer window moves the daemon to its own version ([details](CLI-DAEMON.md#two-versions-on-one-computer)).
+An amber **OLDER WINDOW** banner means this window is older than the Rove that runs in the background. Restart the window or press `ctrl+a` `r` to catch up. The other way round nothing shows: a newer window moves the daemon to its own version ([details](CLI-DAEMON.md#two-versions-on-one-computer)).
 
 ## Quota in the sidebar footer
 

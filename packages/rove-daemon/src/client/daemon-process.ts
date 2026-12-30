@@ -45,6 +45,7 @@ export function autospawnDaemonEnv(
     ROVE_TUI: _roveTui,
     ROVE_TERMINAL_PTY: _rovePty,
     ROVE_NO_LEAD: _noLead,
+    ROVE_FOLLOWED: _followed,
     ...rest
   } = env
   return {

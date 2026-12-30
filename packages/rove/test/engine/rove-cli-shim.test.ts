@@ -54,6 +54,15 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     )
   })
 
+  test("when its Rove is gone, the one Rove Desktop keeps comes before PATH", () => {
+    const { entry, launcherDir } = fixture()
+    const line = roveCliShimExport([join(launcherDir, "gone-bun"), entry])
+    const store = join(launcherDir, ".rove/core")
+    mkdirSync(store, { recursive: true })
+    writeFileSync(join(store, "rove"), '#!/bin/sh\necho "store $*"\n', { mode: 0o755 })
+    expect(inSession(line, launcherDir, `HOME='${launcherDir}' rove api bots`)).toBe("store api bots\n")
+  })
+
   test("a source checkout runs its own entry with its flags, so the session's `rove` has the verbs its daemon has", () => {
     const { entry, launcherDir } = fixture()
     const line = roveCliShimExport([process.execPath, "--conditions=browser", entry])
