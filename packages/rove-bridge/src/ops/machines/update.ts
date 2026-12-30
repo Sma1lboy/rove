@@ -4,7 +4,7 @@ import { CATALOGS, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { interpolate, lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-restart.ts"
 
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import { normalizeReleaseChannel, preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"

@@ -290,6 +290,10 @@ export class AutomationsStore {
     this.openRuns.delete(runId)
   }
 
+  openRunCount(): number {
+    return this.openRuns.size
+  }
+
   async cutOffOpenRuns(): Promise<void> {
     for (const [id, { runNumber, ...run }] of [...this.openRuns]) {
       await this.recordRun(

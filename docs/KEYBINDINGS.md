@@ -56,7 +56,7 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 **PROPOSED** In the web Continue draft, press `enter` to send or open the engine picker if no destination is selected. Use `shift+enter` for a line break. While composing text, `enter` confirms the input method candidate.
 
-When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
+When the daemon runs another version, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
 
 **PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Send, hold and attach](WEB-CHAT-SENDING.md).
 

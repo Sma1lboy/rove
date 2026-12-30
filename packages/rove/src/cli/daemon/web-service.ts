@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { servicePath, webServiceNames } from "@sma1lboy/rove-daemon/client/login-service.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { runServiceCommand as run } from "../../machines/reverse-tunnel.ts"
@@ -11,7 +10,7 @@ import { type AutostartContext, type LoginService, launchdPlist, systemdUnit } f
 
 export const WEB_SERVICE: LoginService = {
   description: "Rove web (rove --web)",
-  launchdLabel: "run.rove.web",
+  launchdLabel: webServiceNames(undefined).label,
   args: ["--web"],
   keepAlive: true,
 }
@@ -20,19 +19,7 @@ const withFlags = (flags: readonly string[]): LoginService => ({
   ...WEB_SERVICE,
   args: [...WEB_SERVICE.args, ...flags],
 })
-export function serviceNames(roveHome: string | undefined): { label: string; unit: string } {
-  if (!roveHome) return { label: WEB_SERVICE.launchdLabel, unit: "rove-web.service" }
-  const tag = createHash("sha256").update(roveHome).digest("hex").slice(0, 8)
-  return { label: `${WEB_SERVICE.launchdLabel}.${tag}`, unit: `rove-web-${tag}.service` }
-}
-
-const names = () => serviceNames(readRoveHomeDirEnv())
-
-function servicePath(platform: NodeJS.Platform): string | null {
-  if (platform === "linux") return join(homedir(), ".config", "systemd", "user", names().unit)
-  if (platform === "darwin") return join(homedir(), "Library", "LaunchAgents", `${names().label}.plist`)
-  return null
-}
+const names = () => webServiceNames(readRoveHomeDirEnv())
 
 function context(): AutostartContext {
   const home = readRoveHomeDirEnv()
@@ -46,7 +33,7 @@ function context(): AutostartContext {
 const gui = () => `gui/${process.getuid?.() ?? 0}`
 
 async function install(platform: NodeJS.Platform, flags: readonly string[]): Promise<string> {
-  const path = servicePath(platform)
+  const path = servicePath(names(), platform)
   if (!path) throw new Error(`no login service can be written on ${platform}; run \`rove --web\` in a terminal`)
   const existing = existsSync(path) ? readFileSync(path, "utf8") : null
   if (
@@ -85,7 +72,7 @@ async function install(platform: NodeJS.Platform, flags: readonly string[]): Pro
 }
 
 function uninstall(platform: NodeJS.Platform): string {
-  const path = servicePath(platform)
+  const path = servicePath(names(), platform)
   if (!path || !existsSync(path)) return "rove --web is not installed as a login service."
   if (platform === "darwin") run("launchctl", ["bootout", `${gui()}/${names().label}`])
   else run("systemctl", ["--user", "disable", "--now", names().unit])
@@ -95,7 +82,7 @@ function uninstall(platform: NodeJS.Platform): string {
 }
 
 function stop(platform: NodeJS.Platform): string {
-  const path = servicePath(platform)
+  const path = servicePath(names(), platform)
   if (!path || !existsSync(path))
     return "rove --web is not installed as a login service; stop a terminal run with Ctrl-C."
   const res =
@@ -108,7 +95,7 @@ function stop(platform: NodeJS.Platform): string {
 }
 
 function start(platform: NodeJS.Platform): string {
-  const path = servicePath(platform)
+  const path = servicePath(names(), platform)
   if (!path || !existsSync(path)) return "rove --web is not installed as a login service: run `rove --web --install`."
   const res =
     platform === "darwin"

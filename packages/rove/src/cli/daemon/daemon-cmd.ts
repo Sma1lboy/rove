@@ -1,9 +1,11 @@
+import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { alignBots } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { RELAY_PREAMBLE } from "@sma1lboy/rove-core/machines/relay-preamble.ts"
@@ -12,10 +14,12 @@ import { migrateRoveDaemonStateLayout } from "@sma1lboy/rove-core/state/layout-m
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import {
   daemonSpawnReason,
-  restartDaemon,
+  newestStart,
   unavailableDaemonMessage,
 } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-restart.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { adoptLoginServices } from "@sma1lboy/rove-daemon/client/login-service.ts"
 import {
   installDaemonCrashHandlers,
   logDaemonError,
@@ -28,6 +32,7 @@ import {
   defaultDaemonSocketPath,
 } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
+import { mayLead } from "@sma1lboy/rove-daemon/daemon/runtime/daemon-core.ts"
 import { foreignHomeMessage, foreignHomeOf, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { readPidFile, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { startChatConnectors } from "../../connectors/registry.ts"
@@ -130,6 +135,30 @@ async function runDaemonStop(socketPath: string, pidPath: string): Promise<void>
   }
 }
 
+async function handToNewerCore(flags: readonly string[]): Promise<void> {
+  if (daemonSpawnReason() !== "manual") return
+  const own = roveCliInvocation({ sameInstall: true })
+  const start = newestStart((args) => [...own, ...args])
+  if (start.slice(0, own.length).join("\0") === own.join("\0")) return
+  const [execPath = "", ...args] = start
+  await relaunchSelf({
+    renderer: null,
+    proc: { execPath, execArgv: [], argv: [execPath, ...args, ...flags] },
+    env: { ...process.env, ROVE_DAEMON_SPAWN_REASON: "handed-over" },
+  })
+}
+
+function adoptOwnServices(): void {
+  const invocation = roveCliInvocation({ sameInstall: true })
+  if (!mayLead(invocation)) return
+  try {
+    for (const service of adoptLoginServices({ version: CURRENT_VERSION, invocation }))
+      logDaemonInfo("login-service", `${service} starts v${CURRENT_VERSION} from now on`)
+  } catch (err) {
+    logDaemonError("login-service", err)
+  }
+}
+
 async function runDaemonStart(socketPath: string, pidPath: string, resident: boolean): Promise<void> {
   rotateLogIfNeeded(defaultDaemonLogPath())
 
@@ -179,6 +208,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   process.once("SIGTERM", () => void server.close())
   server.publish("connectors", { health: {} })
   console.log(`${CLI_NAME} daemon: listening on ${server.socketPath}`)
+  adoptOwnServices()
   relayHost = await startRelayHost(server.socketPath, () => server.reevaluateIdle())
   try {
     for (const { target, error } of refreshOutdatedSkills()) {
@@ -281,5 +311,6 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     return
   }
 
+  await handToNewerCore(flags)
   await runDaemonStart(socketPath, pidPath, resident)
 }

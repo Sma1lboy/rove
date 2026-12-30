@@ -26,7 +26,7 @@ import { SectionPending } from "../ui/controls/stale.tsx"
 import { type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 
-type DaemonInfo = { daemonVersion?: string; stale?: boolean }
+type DaemonInfo = { daemonVersion?: string; bridgeVersion?: string; stale?: boolean }
 
 const fill = (template: string, version: string) => template.replace("{version}", version)
 
@@ -250,6 +250,11 @@ function BuildRow() {
   )
 }
 
+const daemonHint = ({ stale, daemonVersion, bridgeVersion }: DaemonInfo) => {
+  if (stale) return "settings.about.daemonStale"
+  return daemonVersion === bridgeVersion ? "settings.about.daemonCurrent" : "settings.about.daemonOther"
+}
+
 export function AboutSection({ client }: { client: BridgeClient }) {
   const { hello, direct } = useStore(client.conn)
   const host = hello?.host
@@ -275,7 +280,8 @@ export function AboutSection({ client }: { client: BridgeClient }) {
             <Row
               settingId="about.daemon"
               label={t("settings.about.daemon")}
-              hint={t(daemon.stale ? "settings.about.daemonStale" : "settings.about.daemonCurrent", {
+              hint={t(daemonHint(daemon), {
+                page: daemon.bridgeVersion ?? "",
                 version:
                   daemon.daemonVersion === check?.current
                     ? versionLabel(check.current, check.info, u).slice(1)

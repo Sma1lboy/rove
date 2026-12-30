@@ -1,12 +1,13 @@
+import { daemonServiceNames, readServiceText, webServiceNames } from "@sma1lboy/rove-daemon/client/login-service.ts"
 import { describe, expect, test } from "vitest"
 import {
-  daemonServiceNames,
   launchdDaemonPlist,
   launchdPlist,
   systemdDaemonUnit,
+  systemdUnit,
   windowsRunCommand,
 } from "../../src/cli/daemon/daemon-autostart.ts"
-import { WEB_SERVICE, serviceNames, webServiceCommand } from "../../src/cli/daemon/web-service.ts"
+import { WEB_SERVICE, webServiceCommand } from "../../src/cli/daemon/web-service.ts"
 
 const ctx = {
   cli: ["/home/me/.bun/bin/bun", "/opt/my rove/rove-run.js"],
@@ -38,12 +39,32 @@ describe("daemon autostart", () => {
     expect(plist).toContain("<key>KeepAlive</key>")
   })
 
+  test("a service file written for one Rove is read back and pointed at another, keeping the rest", () => {
+    const next = ["/store/bun", "/store/it's here/rove-run.js"]
+    const web = { ...WEB_SERVICE, args: ["--web", "--port", "7890"] }
+    const texts = [systemdDaemonUnit(ctx), systemdUnit(ctx, web), launchdDaemonPlist(ctx), launchdPlist(ctx, web)]
+    for (const text of [...texts, windowsRunCommand(ctx)]) {
+      const read = readServiceText(text)
+      expect(read?.invocation).toEqual(ctx.cli)
+      const moved = read?.with(["/a/bun", "/a/rove-run.js"]) as string
+      expect(readServiceText(moved)?.with(ctx.cli)).toBe(text)
+    }
+    for (const text of texts)
+      expect(readServiceText(readServiceText(text)?.with(next) as string)?.invocation).toEqual(next)
+    expect(readServiceText("[Service]\nExecStart=/usr/bin/tailscaled\n")).toBeNull()
+  })
+
+  test("a unit from before KillMode=process gets it when it is pointed elsewhere, so a restart ends no session", () => {
+    const before = systemdDaemonUnit(ctx).replace("KillMode=process\n", "")
+    expect(readServiceText(before)?.with(ctx.cli)).toBe(systemdDaemonUnit(ctx))
+  })
+
   test("a second Rove home gets its own web service, so installing there leaves the default one alone", () => {
-    expect(serviceNames(undefined)).toEqual({ label: "run.rove.web", unit: "rove-web.service" })
-    const other = serviceNames("/tmp/other-home")
+    expect(webServiceNames(undefined)).toEqual({ label: "run.rove.web", unit: "rove-web.service" })
+    const other = webServiceNames("/tmp/other-home")
     expect(other.label).not.toBe("run.rove.web")
     expect(other.unit).not.toBe("rove-web.service")
-    expect(serviceNames("/tmp/other-home")).toEqual(other)
+    expect(webServiceNames("/tmp/other-home")).toEqual(other)
   })
 
   test("a second Rove home gets its own daemon autostart service names too", () => {

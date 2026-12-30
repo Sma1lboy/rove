@@ -3,9 +3,6 @@
 import type { ColorInput } from "@opentui/core"
 import { type SelfRefreshInputs, planSelfRefresh } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
-import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
-import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { UPDATE_NOTIFY_KEY, updateNotifyEnabled } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ReactNode, useState } from "react"
@@ -51,22 +48,11 @@ export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
     <UnresponsiveDaemonBanner message={unresponsive} />
   ) : (
     <>
-      <VersionSkewBanner
-        stale={daemonStale}
-        daemonVersion={daemonVersion}
-        clientVersion={CURRENT_VERSION}
-        refreshChord={available ? refreshChord() : null}
-      />
+      <VersionSkewBanner stale={daemonStale} daemonVersion={daemonVersion} clientVersion={CURRENT_VERSION} />
       <SkillBanner engines={missingSkill} error={skillError} onInstall={() => setSkillError(installSkillNow())} />
     </>
   )
   return { element, update: notify ? update : null, refresh: { available, inputs } }
-}
-
-function refreshChord(): string | null {
-  const prefixKey = currentPrefixConfiguration().key
-  const stroke = findBinding("app.refresh")?.prefixKeys?.[0]
-  return prefixKey && stroke ? `${formatChord(prefixKey)} ${stroke}` : null
 }
 
 export function FullWindowPage(props: {

@@ -1,5 +1,4 @@
-import { execFile } from "node:child_process"
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, openSync, statSync, unlinkSync, utimesSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ROVE_PRODUCT_NAME } from "../compat-env.ts"
@@ -10,24 +9,27 @@ import {
   defaultDaemonSocketPath,
   resolveDaemonHomeDir,
 } from "../daemon/infra/paths.ts"
-import { type DaemonCore, readDaemonCore, versionOnDisk } from "../daemon/runtime/daemon-core.ts"
+import {
+  clearFailedVersion,
+  failedVersion,
+  insideEngineSession,
+  markFailedVersion,
+  mayLead,
+  newestCore,
+  versionOnDisk,
+} from "../daemon/runtime/daemon-core.ts"
 import { isProcessAlive, runningDaemonPid, stopDaemonProcess } from "../daemon/runtime/lifecycle.ts"
 import { probeUnixSocket } from "../daemon/runtime/socket-guard.ts"
-import { CURRENT_VERSION, isNewerSemver } from "../version.ts"
 import { spawnDetachedDaemon } from "./detached-spawn.ts"
 import { RoveDaemonClient } from "./index.ts"
 
-const DAEMON_START_ARGS = ["daemon", "start"] as const
+export const DAEMON_START_ARGS = ["daemon", "start"] as const
 
-const DAEMON_HELLO_TIMEOUT_MS = 3000
+export const DAEMON_HELLO_TIMEOUT_MS = 3000
 
 const BUSY_DAEMON_GRACE_MS = 15_000
 
-const SPAWNED_BOOT_WAIT_MS = 20_000
-
-function insideEngineSession(env: NodeJS.ProcessEnv = process.env): boolean {
-  return typeof env.ROVE_TASK_ID === "string" && env.ROVE_TASK_ID !== ""
-}
+export const SPAWNED_BOOT_WAIT_MS = 20_000
 
 export function autospawnDaemonEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -42,6 +44,7 @@ export function autospawnDaemonEnv(
     ROVE_TAB_ID: _roveTab,
     ROVE_TUI: _roveTui,
     ROVE_TERMINAL_PTY: _rovePty,
+    ROVE_NO_LEAD: _noLead,
     ...rest
   } = env
   return {
@@ -51,16 +54,16 @@ export function autospawnDaemonEnv(
   }
 }
 
-export type DaemonSpawnReason = "autospawn" | "explicit-restart" | "manual"
+export type DaemonSpawnReason = "autospawn" | "explicit-restart" | "handed-over" | "manual"
 
 export function daemonSpawnReason(env: NodeJS.ProcessEnv = process.env): DaemonSpawnReason {
   const raw = env.ROVE_DAEMON_SPAWN_REASON
-  if (raw === "explicit-restart" || raw === "autospawn") return raw
+  if (raw === "explicit-restart" || raw === "autospawn" || raw === "handed-over") return raw
   return env.ROVE_DAEMON_AUTOSPAWNED === "1" ? "autospawn" : "manual"
 }
 
 const SPAWN_LOCK_STALE_MS = 40_000
-const SPAWN_LOCK_WAIT_MS = 30_000
+export const SPAWN_LOCK_WAIT_MS = 30_000
 
 export function tryAcquireSpawnLock(lockPath: string, staleMs: number = SPAWN_LOCK_STALE_MS): boolean {
   const create = (): boolean => {
@@ -85,6 +88,7 @@ export interface DaemonReachWaits {
   readonly helloMs: number
   readonly busyGraceMs: number
   readonly lockWaitMs: number
+  readonly bootMs: number
 }
 
 export async function ensureDaemonReachable(
@@ -96,6 +100,7 @@ export async function ensureDaemonReachable(
     helloMs = DAEMON_HELLO_TIMEOUT_MS,
     busyGraceMs = BUSY_DAEMON_GRACE_MS,
     lockWaitMs = SPAWN_LOCK_WAIT_MS,
+    bootMs = SPAWNED_BOOT_WAIT_MS,
   } = waits
   const socketPath = defaultDaemonSocketPath()
   let state = await probeDaemonSocket(socketPath, helloMs)
@@ -143,17 +148,24 @@ export async function ensureDaemonReachable(
       if (state === "alive") return socketPath
     }
 
-    const [command, ...args] = resolveSpawn(DAEMON_START_ARGS)
+    let start = newestStart(resolveSpawn)
 
     if (stillRunning()) throw unresponsiveDaemonError(livePid, socketPath)
     if (state === "wedged") throw unresponsiveDaemonError(null, socketPath)
     await stopBeforeSpawn(socketPath, defaultDaemonPidPath(), { reason: "stop" })
-    spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, spawnReason), defaultDaemonLogPath())
-
-    const deadline = Date.now() + SPAWNED_BOOT_WAIT_MS
-    while (Date.now() < deadline) {
-      if (await testDaemonResponds(socketPath, helloMs)) return socketPath
-      await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
+    for (;;) {
+      const [command = "", ...args] = start
+      spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, spawnReason), defaultDaemonLogPath())
+      const deadline = Date.now() + bootMs
+      while (Date.now() < deadline) {
+        if (await testDaemonResponds(socketPath, helloMs)) return socketPath
+        await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
+      }
+      if ((await runningDaemonPid(socketPath, defaultDaemonPidPath())) !== null) break
+      const next = startAfterFailed(start, resolveSpawn)
+      if (!next) break
+      start = next
+      utimesSync(lockPath, new Date(), new Date())
     }
     throw new Error(
       `rove: daemon did not start (or stayed wedged) at ${socketPath}; check ${defaultDaemonLogPath()} or run \`rove doctor\``,
@@ -165,62 +177,7 @@ export async function ensureDaemonReachable(
   }
 }
 
-export function systemdUnitOf(cgroup: string): readonly string[] | null {
-  const unit = /\/([^/\n]+\.service)\s*$/m.exec(cgroup)?.[1]
-  if (!unit || /^user@\d+\.service$/.test(unit)) return null
-  return /\/user@\d+\.service\//.test(cgroup) ? ["--user", unit] : [unit]
-}
-
-function readSupervisor(pid: number | null): readonly string[] | null {
-  if (!pid) return null
-  try {
-    return systemdUnitOf(readFileSync(`/proc/${pid}/cgroup`, "utf8"))
-  } catch {
-    return null
-  }
-}
-
-function restartUnit(unit: readonly string[]): Promise<boolean> {
-  return new Promise((done) => {
-    execFile("systemctl", [...unit.slice(0, -1), "restart", unit.at(-1) as string], { timeout: 30_000 }, (err) =>
-      done(!err),
-    )
-  })
-}
-
-export interface RestartDeps {
-  readonly resolveSpawn: (subcommand: readonly string[]) => string[]
-  readonly running: () => Promise<Partial<DaemonCore> | null>
-  readonly stop: (nextVersion: string) => Promise<unknown>
-  readonly spawn: (command: string, args: string[]) => void
-  readonly responds: () => Promise<boolean>
-  readonly supervisor: () => Promise<readonly string[] | null>
-  readonly restartUnit: (unit: readonly string[]) => Promise<boolean>
-  readonly lockPath: string
-  readonly waitMs: number
-  readonly force: boolean
-}
-
-export interface DaemonRestart {
-  readonly version: string
-  readonly keptOver?: string
-}
-
-async function runningCore(socketPath: string, pidPath: string): Promise<Partial<DaemonCore> | null> {
-  const client = new RoveDaemonClient(socketPath)
-  const { promise: silent, resolve: giveUp } = Promise.withResolvers<null>()
-  const timer = setTimeout(() => giveUp(null), DAEMON_HELLO_TIMEOUT_MS)
-  const hello = await Promise.race([
-    client.request<{ roveVersion?: string; invocation?: string[] }>("hello", { tasks: false }).catch(() => null),
-    silent,
-  ])
-  clearTimeout(timer)
-  client.close()
-  if (hello) return { version: hello.roveVersion, invocation: hello.invocation }
-  return (await runningDaemonPid(socketPath, pidPath)) === null ? null : readDaemonCore(resolveDaemonHomeDir())
-}
-
-async function stopBeforeSpawn(
+export async function stopBeforeSpawn(
   socketPath: string,
   pidPath: string,
   opts: Pick<NonNullable<Parameters<typeof stopDaemonProcess>[2]>, "reason" | "force" | "roveVersion">,
@@ -240,79 +197,39 @@ async function stopBeforeSpawn(
   }
 }
 
-export async function restartDaemon(overrides: Partial<RestartDeps> = {}): Promise<DaemonRestart> {
-  const socketPath = defaultDaemonSocketPath()
-  const pidPath = defaultDaemonPidPath()
-  const force = overrides.force ?? false
-  const deps: RestartDeps = {
-    resolveSpawn: resolveRoveSpawn,
-    running: () => runningCore(socketPath, pidPath),
-    stop: (roveVersion) => stopBeforeSpawn(socketPath, pidPath, { reason: "restart", roveVersion, force }),
-    spawn: (command, args) =>
-      spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, "explicit-restart"), defaultDaemonLogPath()),
-    responds: () => testDaemonResponds(socketPath),
-    supervisor: async () => readSupervisor(await runningDaemonPid(socketPath, pidPath)),
-    restartUnit,
-    lockPath: `${pidPath}.spawn-lock`,
-    waitMs: SPAWN_LOCK_WAIT_MS,
-    force,
-    ...overrides,
-  }
-  const pause = (ms: number) => new Promise((resolveTimer) => setTimeout(resolveTimer, ms))
-  const lockBy = Date.now() + deps.waitMs
-  while (!tryAcquireSpawnLock(deps.lockPath)) {
-    if (Date.now() >= lockBy) throw new Error("rove: another process is starting the daemon; try again in a moment")
-    await pause(100)
-  }
-  const answersWithin = async (ms: number): Promise<boolean> => {
-    const by = Date.now() + ms
-    while (Date.now() < by) {
-      if (await deps.responds()) return true
-      await pause(50)
-    }
-    return false
-  }
-  const replace = async () => {
-    const next = nextDaemon(deps.resolveSpawn, deps.force ? null : await deps.running())
-    const unit = await deps.supervisor().catch(() => null)
-    await deps.stop(next.version)
-    if (!unit || !(await deps.restartUnit(unit)) || !(await answersWithin(10_000))) {
-      const [command, ...args] = next.command
-      deps.spawn(command as string, args)
-      if (!(await answersWithin(10_000)))
-        throw new Error(`rove: the daemon did not come back at ${socketPath}; check ${defaultDaemonLogPath()}`)
-    }
-    const version = (await deps.running())?.version ?? next.version
-    const wrong = deps.force ? version !== next.version : isNewerSemver(next.version, version)
-    return { version, wrong, unit, next }
-  }
+export function newestStart(
+  resolveSpawn: (subcommand: readonly string[]) => string[],
+  start: readonly string[] = DAEMON_START_ARGS,
+): readonly string[] {
+  let mine: string[] = []
+  let gone: unknown
   try {
-    let done = await replace()
-    if (done.wrong && !done.unit) done = await replace()
-    const { version, wrong, unit, next } = done
-    if (wrong) {
-      const why = unit
-        ? "its login service starts that one; run `rove daemon autostart on` from the Rove you want"
-        : `check ${defaultDaemonLogPath()}`
-      throw new Error(`rove: the daemon came back as ${version}, not ${next.version}; ${why}`)
-    }
-    return { version, ...(next.keptOver ? { keptOver: next.keptOver } : {}) }
-  } finally {
-    try {
-      unlinkSync(deps.lockPath)
-    } catch {}
+    mine = resolveSpawn(start)
+  } catch (err) {
+    gone = err
   }
+  const at = mine.lastIndexOf(start[0] ?? "")
+  const invocation = mine.slice(0, Math.max(at, 0))
+  const version = versionOnDisk(invocation)
+  if (gone === undefined && version === null) return mine
+  const own = version === null ? null : { version, invocation }
+  const best = newestCore(own, resolveDaemonHomeDir(), { ownLast: !mayLead(invocation) })
+  if (!best) throw gone
+  return best === own ? mine : [...best.invocation, ...(at > 0 ? mine.slice(at) : start)]
 }
 
-function nextDaemon(
-  resolveSpawn: RestartDeps["resolveSpawn"],
-  running: Partial<DaemonCore> | null,
-): { readonly command: readonly string[]; readonly version: string; readonly keptOver?: string } {
-  const command = resolveSpawn(DAEMON_START_ARGS)
-  const version = versionOnDisk(command.slice(0, -DAEMON_START_ARGS.length)) ?? CURRENT_VERSION
-  const theirs = running?.invocation ? versionOnDisk(running.invocation) : null
-  if (!running?.invocation || theirs === null || !isNewerSemver(theirs, version)) return { command, version }
-  return { command: [...running.invocation, ...DAEMON_START_ARGS], version: theirs, keptOver: version }
+function startAfterFailed(
+  failed: readonly string[],
+  resolveSpawn: (subcommand: readonly string[]) => string[],
+): readonly string[] | null {
+  const homeDir = resolveDaemonHomeDir()
+  const version = versionOnDisk(failed.slice(0, failed.lastIndexOf(DAEMON_START_ARGS[0])))
+  if (version === null || failedVersion(homeDir) !== null) return null
+  markFailedVersion(homeDir, version)
+  const next = newestStart(resolveSpawn)
+  if (next.join("\0") !== failed.join("\0")) return next
+  clearFailedVersion(homeDir, version)
+  return null
 }
 
 export async function connectOrStartDaemon(spawnReason: DaemonSpawnReason = "autospawn"): Promise<RoveDaemonClient> {

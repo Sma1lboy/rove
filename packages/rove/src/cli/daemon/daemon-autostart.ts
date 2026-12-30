@@ -1,27 +1,23 @@
 import { spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { ensureDaemonReachable, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import {
+  KEEPS_SESSIONS,
+  RUN_KEY,
+  daemonServiceNames,
+  readServiceText,
+  servicePath,
+  shellQuote,
+  winQuote,
+  xml,
+} from "@sma1lboy/rove-daemon/client/login-service.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
-import { shellQuote, xml } from "../../machines/reverse-tunnel.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
-const LAUNCHD_LABEL = "run.rove.daemon"
-const SYSTEMD_UNIT = "rove.service"
-const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-const RUN_VALUE = "Rove"
-
-export function daemonServiceNames(roveHome: string | undefined): { label: string; unit: string; runValue: string } {
-  if (!roveHome) return { label: LAUNCHD_LABEL, unit: SYSTEMD_UNIT, runValue: RUN_VALUE }
-  const tag = createHash("sha256").update(roveHome).digest("hex").slice(0, 8)
-  return { label: `${LAUNCHD_LABEL}.${tag}`, unit: `rove-${tag}.service`, runValue: `${RUN_VALUE}-${tag}` }
-}
-
 const daemonNames = () => daemonServiceNames(readRoveHomeDirEnv())
 
 export interface AutostartContext {
@@ -39,7 +35,7 @@ export interface LoginService {
 
 const DAEMON_SERVICE: LoginService = {
   description: "Rove daemon",
-  launchdLabel: LAUNCHD_LABEL,
+  launchdLabel: daemonServiceNames(undefined).label,
   args: ["daemon", "start", "--resident"],
   keepAlive: false,
 }
@@ -51,6 +47,7 @@ export function systemdUnit(ctx: AutostartContext, service: LoginService): strin
     "",
     "[Service]",
     `ExecStart=${[...ctx.cli, ...service.args].map(shellQuote).join(" ")}`,
+    KEEPS_SESSIONS,
     ...Object.entries(ctx.env).map(([name, value]) => `Environment=${shellQuote(`${name}=${value}`)}`),
     `StandardOutput=append:${ctx.logPath}`,
     `StandardError=append:${ctx.logPath}`,
@@ -108,15 +105,7 @@ export const systemdDaemonUnit = (ctx: AutostartContext): string => systemdUnit(
 export const launchdDaemonPlist = (ctx: AutostartContext): string => launchdPlist(ctx, DAEMON_SERVICE)
 
 export function windowsRunCommand(ctx: AutostartContext): string {
-  const quote = (arg: string) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)
-  return ["conhost.exe", "--headless", ...[...ctx.cli, "daemon", "autostart", "run"].map(quote)].join(" ")
-}
-
-function servicePath(platform: NodeJS.Platform): string | null {
-  const names = daemonNames()
-  if (platform === "linux") return join(homedir(), ".config", "systemd", "user", names.unit)
-  if (platform === "darwin") return join(homedir(), "Library", "LaunchAgents", `${names.label}.plist`)
-  return null
+  return ["conhost.exe", "--headless", ...[...ctx.cli, "daemon", "autostart", "run"].map(winQuote)].join(" ")
 }
 
 function run(cmd: string, args: readonly string[]): { ok: boolean; out: string } {
@@ -139,7 +128,7 @@ export function autostartEntry(platform: NodeJS.Platform = process.platform): st
     const query = run("reg.exe", ["query", RUN_KEY, "/v", names.runValue])
     return query.ok ? (/REG_SZ\s+(.*)$/m.exec(query.out)?.[1]?.trim() ?? names.runValue) : null
   }
-  const path = servicePath(platform)
+  const path = servicePath(daemonNames(), platform)
   return path && existsSync(path) ? path : null
 }
 
@@ -161,14 +150,15 @@ export function enableAutostart(platform: NodeJS.Platform = process.platform): s
     if (!add.ok) throw new Error(`could not write the Run entry: ${add.out}`)
     return `the daemon starts when you sign in to Windows (${RUN_KEY}\\${names.runValue})`
   }
-  const path = servicePath(platform)
+  const path = servicePath(daemonNames(), platform)
   if (!path) throw new Error(`no login service ${CLI_NAME} can write on ${platform}`)
   const service = { ...DAEMON_SERVICE, launchdLabel: names.label }
   const body = platform === "linux" ? systemdUnit(ctx, service) : launchdPlist(ctx, service)
-  if (existsSync(path) && !readFileSync(path, "utf8").includes("daemon start")) {
+  if (existsSync(path) && !readServiceText(readFileSync(path, "utf8"))) {
     throw new Error(`${path} exists and does not start the ${CLI_NAME} daemon; move it away first`)
   }
   mkdirSync(dirname(path), { recursive: true })
+  mkdirSync(dirname(ctx.logPath), { recursive: true })
   writeFileSync(path, body)
   if (platform === "darwin") return `the daemon starts when you log in (${path})`
   const reload = run("systemctl", ["--user", "daemon-reload"])
@@ -181,7 +171,7 @@ export function disableAutostart(platform: NodeJS.Platform = process.platform): 
   const names = daemonNames()
   if (autostartEntry(platform) === null) return false
   if (platform === "win32") return run("reg.exe", ["delete", RUN_KEY, "/v", names.runValue, "/f"]).ok
-  const path = servicePath(platform) as string
+  const path = servicePath(daemonNames(), platform) as string
   if (platform === "linux") run("systemctl", ["--user", "disable", names.unit])
   rmSync(path)
   if (platform === "linux") run("systemctl", ["--user", "daemon-reload"])

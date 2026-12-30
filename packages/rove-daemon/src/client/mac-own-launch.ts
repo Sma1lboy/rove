@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { xml } from "./login-service.ts"
 
 const LAUNCHCTL = "/bin/launchctl"
 const LAUNCHCTL_TIMEOUT_MS = 5_000
@@ -30,8 +31,6 @@ try {
 export function startedByMacApp(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): boolean {
   return platform === "darwin" && env.XPC_SERVICE_NAME?.startsWith("application.") === true
 }
-
-const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
 function plist(label: string, argv: readonly string[], launch: string, logPath: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>

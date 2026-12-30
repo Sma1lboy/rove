@@ -7,7 +7,7 @@ import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactiv
 import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/node/feedback.ts"
 import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { isDaemonVersionStale } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { isClientBehind } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   BUILTIN_MODS,
   type BuiltinModId,
@@ -17,6 +17,7 @@ import {
 } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import { modCheckoutDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import { loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { daemonNote } from "../../feeds/status/daemon-note.ts"
 import { type UsageStore, usageStore } from "../../feeds/usage-store.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { bool, flag, optText, tabId, taskId, text } from "../args.ts"
@@ -105,7 +106,8 @@ async function runDaemonInfo(deps: SettingsDeps, api: BridgeApi) {
   return {
     daemonVersion: status.roveVersion ?? null,
     bridgeVersion: deps.bridgeVersion,
-    stale: isDaemonVersionStale(status.roveVersion, deps.bridgeVersion),
+    stale: isClientBehind(status.roveVersion, deps.bridgeVersion),
+    ...(daemonNote.get() ? { note: daemonNote.get() } : {}),
     ...(status.uptimeMs !== undefined ? { uptimeMs: status.uptimeMs } : {}),
     ...(status.startedAt !== undefined ? { startedAt: status.startedAt } : {}),
     ...(status.taskCount !== undefined ? { taskCount: status.taskCount } : {}),
@@ -213,7 +215,8 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
     "daemon.info": {
       kind: "read",
       destructive: false,
-      wraps: "daemon RPC daemon.status, compared with the bridge's own Rove build (isDaemonVersionStale)",
+      wraps:
+        "daemon RPC daemon.status, compared with the bridge's own Rove build (isClientBehind); `note` says what a take-over at start came to",
       run: (_args, { api }) => runDaemonInfo(deps, api),
     },
     "plugins.list": {

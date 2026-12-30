@@ -85,21 +85,20 @@ async function mountHost(orchestrator: RemoteOrchestrator) {
 test("the host mounts the skew banner and drives it from the daemon signal", async () => {
   const { orchestrator, stale, daemonVersion } = fakeOrchestrator()
   const { frame } = await mountHost(orchestrator)
-  expect(await frame()).not.toContain("DAEMON OUT OF DATE")
+  expect(await frame()).not.toContain("OLDER WINDOW")
 
   await act(async () => {
     daemonVersion.set("0.9.1")
     stale.set(true)
   })
-  const text = await waitForFrameText(frame, "DAEMON OUT OF DATE")
-  expect(text).toContain("v0.9.1")
-  expect(text).toContain("refresh Rove")
+  const text = await waitForFrameText(frame, "OLDER WINDOW")
+  expect(text).toContain("Rove on this computer is 0.9.1")
   expect(text).not.toContain("rove daemon restart")
 
   await act(async () => {
     stale.set(false)
   })
-  expect(await frame()).not.toContain("DAEMON OUT OF DATE")
+  expect(await frame()).not.toContain("OLDER WINDOW")
 })
 
 test("a socket disconnect paints no banner of its own", async () => {
@@ -110,7 +109,7 @@ test("a socket disconnect paints no banner of its own", async () => {
     stale.set(true)
     connection.set("disconnected")
   })
-  const text = await waitForFrameText(frame, "DAEMON OUT OF DATE")
+  const text = await waitForFrameText(frame, "OLDER WINDOW")
   expect(text).not.toContain("DAEMON DISCONNECTED")
 })
 
@@ -135,5 +134,5 @@ test("a gone install outranks a stale daemon build — only one banner shows", a
     staleInstall.set("rove: this process is running from an install that no longer exists on disk")
   })
   const text = await waitForFrameText(frame, "ROVE INSTALL IS GONE")
-  expect(text).not.toContain("DAEMON OUT OF DATE")
+  expect(text).not.toContain("OLDER WINDOW")
 })

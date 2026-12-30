@@ -29,9 +29,10 @@ vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", async (importOriginal)
     ...actual,
     connectOrStartDaemon: mocks.connectOrStartDaemon,
     probeDaemonSocket: mocks.probeDaemonSocket,
-    restartDaemon: mocks.restartDaemon,
   }
 })
+
+vi.mock("@sma1lboy/rove-daemon/client/daemon-restart.ts", () => ({ restartDaemon: mocks.restartDaemon }))
 
 vi.mock("@sma1lboy/rove-daemon/daemon/infra/crash-log.ts", () => ({
   installDaemonCrashHandlers: mocks.installDaemonCrashHandlers,

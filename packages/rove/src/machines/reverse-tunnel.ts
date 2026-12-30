@@ -4,6 +4,7 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { type MachineConfig, sshTargetOf } from "@sma1lboy/rove-core/machines/registry.ts"
 import { machineIdentityFile } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { shellQuote, xml } from "@sma1lboy/rove-daemon/client/login-service.ts"
 
 export interface ReverseTunnelPorts {
   readonly remotePort: number
@@ -45,9 +46,6 @@ function absoluteSsh(argv: readonly string[]): string[] {
   const ssh = which.status === 0 ? which.stdout.trim() : "/usr/bin/ssh"
   return [ssh, ...argv.slice(1)]
 }
-
-export const shellQuote = (arg: string) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`)
-export const xml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
 export function systemdUnit(alias: string, argv: readonly string[]): string {
   return [
