@@ -54,6 +54,7 @@ export interface RestartDeps {
   readonly stop: (nextVersion: string) => Promise<unknown>
   readonly spawn: (command: string, args: string[]) => void
   readonly responds: () => Promise<boolean>
+  readonly starting: () => Promise<boolean>
   readonly supervisor: () => Promise<readonly string[] | null>
   readonly pointUnit: (unit: readonly string[], invocation: readonly string[]) => boolean
   readonly restartUnit: (unit: readonly string[]) => Promise<boolean>
@@ -93,6 +94,7 @@ export function restartDeps(overrides: Partial<RestartDeps> = {}): RestartDeps {
     spawn: (command, args) =>
       spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, "explicit-restart"), defaultDaemonLogPath()),
     responds: () => testDaemonResponds(socketPath),
+    starting: async () => (await runningDaemonPid(socketPath, pidPath)) !== null,
     supervisor: async () => readSupervisor(await runningDaemonPid(socketPath, pidPath)),
     pointUnit: pointDaemonUnitAt,
     restartUnit: async (unit) => (await systemctl([...unit.slice(0, -1), "restart", unit.at(-1) ?? ""])) !== null,
@@ -107,6 +109,7 @@ export function restartDeps(overrides: Partial<RestartDeps> = {}): RestartDeps {
 const pause = (ms: number) => new Promise((resolveTimer) => setTimeout(resolveTimer, ms))
 
 const LOCK_BEAT_MS = 5_000
+const SLOW_START = 3
 
 export async function underSpawnLock<T>(
   deps: Pick<RestartDeps, "lockPath" | "waitMs">,
@@ -134,12 +137,15 @@ export async function underSpawnLock<T>(
 }
 
 async function answers(deps: RestartDeps): Promise<boolean> {
-  const by = Date.now() + deps.bootMs
-  while (Date.now() < by) {
-    if (await deps.responds()) return true
-    await pause(50)
+  const from = Date.now()
+  const within = async (ms: number): Promise<boolean> => {
+    while (Date.now() - from < ms) {
+      if (await deps.responds()) return true
+      await pause(50)
+    }
+    return false
   }
-  return false
+  return (await within(deps.bootMs)) || ((await deps.starting()) && (await within(deps.bootMs * SLOW_START)))
 }
 
 export async function startCore(

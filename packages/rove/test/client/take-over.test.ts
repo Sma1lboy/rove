@@ -136,6 +136,7 @@ describe("createTakeOver", () => {
       supervisor: async () => null,
       running: async () => daemon && { version: daemon.version },
       responds: async () => daemon !== null,
+      starting: async () => false,
       stop: async () => {
         daemon = null
       },
@@ -202,6 +203,14 @@ describe("createTakeOver", () => {
     expect(await createTakeOver(w.deps)()).toEqual({ kind: "leave" })
     expect(failedVersion(home)).toBe("0.9.361")
   }, 20_000)
+
+  it("waits longer for a new one that is slow but running", async () => {
+    const w = world(core("0.9.361"), core("0.9.360"))
+    const from = Date.now()
+    const responds = async () => Date.now() - from > 200
+    const done = await createTakeOver({ ...w.deps, responds, starting: async () => true })()
+    expect(done).toMatchObject({ kind: "led", version: "0.9.361" })
+  })
 
   it("stops nothing when the new one cannot even print its version", async () => {
     const w = world(core("0.9.361"), core("0.9.360"))

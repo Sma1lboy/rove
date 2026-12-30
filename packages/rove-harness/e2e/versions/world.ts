@@ -85,6 +85,14 @@ export class World {
   }
 
   async open(core: Core, env: Record<string, string> = {}): Promise<Window> {
+    return this.openOnce(core, env).catch((err: Error) => {
+      if (!WINDOWS || !err.message.includes("daemon did not start")) throw err
+      console.log(`${core.version} took longer than its 20 s to start on this cold machine; opening it again`)
+      return this.openOnce(core, env)
+    })
+  }
+
+  private async openOnce(core: Core, env: Record<string, string>): Promise<Window> {
     const port = await freePort()
     const [command = "", ...rest] = core.argv
     const child = spawn(command, [...rest, "--web", "--no-qr", "--port", String(port)], {

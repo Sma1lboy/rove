@@ -211,7 +211,8 @@ subscriber, then broadcasts only the channels it asked for.
 > every 5 s for as long as the window is open. There is no time limit: a restart
 > cuts off what is in flight. `daemon.status.busy` counts that; for a daemon
 > from before the field, `invoking` and routines that fired without a run count.
-> The new core must print its version first and answer `hello` within 20 s.
+> The new core must print its version first and answer `hello` within 20 s,
+> or 60 s when its process holds the home by then.
 > A core that fails is named in `<home>/.rove/daemon.failed` until it starts
 > once; nobody leads with it. `<home>/.rove/hold`, in the shape of
 > `daemon.core`, stops every take-over; nothing writes it yet. When it names a

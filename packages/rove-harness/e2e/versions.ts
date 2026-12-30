@@ -129,7 +129,7 @@ cases["the daemon's Rove is uninstalled: after a minute what is left takes over 
     const older = stamped(CORES, OLDER)
     await w.open(mine)
     await kept(w, older, async () => {
-      rmSync(join(w.root, "npm"), { recursive: true })
+      renameSync(mine.dir, `${mine.dir}.uninstalled`)
       await w.open(older)
       await Bun.sleep(50_000)
       expect(version(w, older), "not before the minute is over").toBe(FULL)
