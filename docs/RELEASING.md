@@ -92,6 +92,8 @@ The push triggers `.github/workflows/release.yml`, which gates on **lint + typec
 
 The same job translates that section into Simplified Chinese (`scripts/translate-release-notes.mjs`, `claude -p` on the repo's `CLAUDE_CODE_OAUTH_TOKEN`) and attaches it to the release as `release-notes.zh.md`. The update page, What's New and the versions page read that asset when Rove's language is Chinese and fall back to the English body without it. The script rejects a translation that drops a PR reference, a client tag or a backtick span, and the step is `continue-on-error`, so a failed translation never blocks a release. When the asset is missing, the run's summary says so, and the translation step's log has what `claude` printed. To add or redo one by hand: `node scripts/translate-release-notes.mjs en.md release-notes.zh.md && gh release upload vX.Y.Z release-notes.zh.md --clobber`.
 
+After either path, check the registry: `npm view @sma1lboy/rove@X.Y.Z version` (it can lag a few minutes). A tag and a changelog entry do not mean it was published.
+
 ## Rove UI — its own button
 
 Rove UI (`packages/rove-ui`) is not on npm. It ships source through a shadcn registry at https://ui.rove.run , so its release is a deploy of `packages/rove-ui-docs`: the site plus the `/r/*.json` files the shadcn CLI reads. Nothing deploys on a push to `main`; what people install changes only when someone runs **Actions → Release Rove UI → Run workflow** (`.github/workflows/release-rove-ui.yml`), or `gh workflow run release-rove-ui.yml`.

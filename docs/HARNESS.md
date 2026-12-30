@@ -232,7 +232,8 @@ Iterate with the warm loop (`visual:serve` once, then `visual:dev` /
 `visual:shot` per change — `visual:shot` takes key tokens plus `text:…` and
 `wait:<ms>`, and prints the PNG path); accept with hermetic `visual`, which
 refuses to reuse a running server — stop `visual:serve` first.
-`ROVE_VISUAL_FRESH=1` forces a fixture rebuild.
+`ROVE_VISUAL_FRESH=1` forces a fixture rebuild. A BEFORE shot of an engine or
+daemon change needs it: hosted PTYs outlive a TUI restart.
 
 `--scale=N` sets the device pixel ratio while the viewport stays 1280×800, so
 the TUI should keep its cell grid and only the raster should get denser. At 2
@@ -319,7 +320,8 @@ The edit is a HyperFrames project, `packages/branding/films/multirepo`. Its
 `{ "cue": "diff", "offset": 5.9 }`), and `render` writes those stretches as
 clips plus `clips.json`; scene timing is generated from the clip durations,
 so a re-take changes nothing by hand. Point `HERO_ROOT` at a neutral
-directory — fixture paths are on camera. Out of Claude quota? Set
+directory under `/private/tmp` — fixture paths are on camera, and the default
+one is inside your checkout. Out of Claude quota? Set
 `HERO_ANTHROPIC_BASE_URL` + `HERO_ANTHROPIC_AUTH_TOKEN` at `setup` to route
 the Claude tasks through an Anthropic-compatible proxy.
 
@@ -425,15 +427,11 @@ the same take to encoder noise.
   buffer during `record` takes and aborts on an e-mail address, and a film's
   take refuses to save a cast that contains one, so this is enforced rather
   than remembered.
-- **The hero home's socket is PINNED, not derived.** `.rove/` is the pre-rename
-  runtime dir and every daemon bind drops a compatibility symlink there
-  (`compat-link.ts`), which `runtimePath()` then PREFERS over the canonical
-  `.rove/` path. One stray command exporting `*_HOME_DIR=<hero>` without the
-  socket therefore leaves `<hero>/.rove/daemon.sock` pointing at the operator's
-  real socket, and every later hero process silently attaches to their live
-  daemon. `heroEnv()` stamps `*_DAEMON_SOCKET_PATH` explicitly, and
-  `assertHeroIsolation()` throws when that link escapes the hero root — run
-  every hero command through `heroEnv()`, never a hand-written env prefix.
+- **The hero home's socket is PINNED, not derived.** `heroEnv()` stamps
+  `*_DAEMON_SOCKET_PATH`, so an inherited socket cannot attach a hero process to
+  the operator's daemon, and `assertHeroIsolation()` throws when
+  `<hero>/.rove/daemon.sock` is a link out of the hero root. Run every hero
+  command through `heroEnv()`, never a hand-written env prefix.
 - **The fixture seeds the skill hint by VERSION.** `HOME` stays the operator's,
   so an already-installed skill that is merely behind this build takes the
   *stale* path, gated on `skillHintSeen:v<N>` — unseeded, the TUI opens on an
