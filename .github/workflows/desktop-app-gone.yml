@@ -1,0 +1,103 @@
+# macOS ends what an app started when the app quits after its bundle was moved or deleted. This packages
+# Rove Desktop, starts a session from it, takes the app away and compares process ids. The first walk runs
+# a published core from before the fix and must lose its session, or a green second walk proves nothing.
+# On macOS 26 (run 52750118960) that core kept its session, so the first walk runs on macOS 27 only.
+
+name: Desktop app gone
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - ".github/workflows/desktop-app-gone.yml"
+      - "packages/rove-harness/e2e/desktop-app-gone.ts"
+      - "packages/rove-daemon/src/client/detached-spawn.ts"
+      - "packages/rove-daemon/src/client/mac-own-launch.ts"
+      - "packages/rove-daemon/src/client/daemon-process.ts"
+      - "packages/rove-daemon/src/client/pty-process.ts"
+      - "packages/rove-desktop/src/shell/bridge.ts"
+      - "packages/rove-desktop/electron-builder.yml"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-app-gone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        # `xcode-27` is GitHub's macOS 27 image.
+        os: [xcode-27, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+        env:
+          ROVE_DESKTOP_ELECTRON: "1"
+      - run: bun --filter rove-web build
+      - name: Package
+        working-directory: packages/rove-desktop
+        run: bun run pack
+      - name: A core from before the fix loses its session
+        if: matrix.os == 'xcode-27'
+        run: |
+          mkdir "$RUNNER_TEMP/before"
+          cd "$RUNNER_TEMP/before"
+          echo '{"private":true}' > package.json
+          bun add @sma1lboy/rove@0.9.356
+          printf '#!/bin/sh\nexec "%s" "%s/node_modules/@sma1lboy/rove/dist/cli/rove.js" "$@"\n' "$(command -v bun)" "$PWD" > rove
+          chmod +x rove
+          bun "$GITHUB_WORKSPACE/packages/rove-harness/e2e/desktop-app-gone.ts" --rove "$PWD/rove" --way moved --expect-ended
+      - name: List the login items macOS knows
+        run: |
+          sw_vers -productVersion
+          sudo sfltool dumpbtm > "$RUNNER_TEMP/items-before"
+          echo "WATCH_FROM=$(date '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
+      - name: This core keeps it
+        run: bun packages/rove-harness/e2e/desktop-app-gone.ts --repeat 2
+      - name: A launch that fails after launchd took it
+        run: bun packages/rove-harness/e2e/mac-own-launch.ts
+      - name: A user without a login window
+        run: |
+          sudo sysadminctl -addUser norove -password "$(uuidgen)" -home /private/tmp/norove-home
+          chmod -R a+rX "$HOME/.bun" "$GITHUB_WORKSPACE" 2>/dev/null || true
+          for dir in "$GITHUB_WORKSPACE" "$HOME/.bun/bin" "$(dirname "$(command -v bun)")"; do
+            while [ "$dir" != / ]; do sudo chmod a+x "$dir"; dir=$(dirname "$dir"); done
+          done
+          sudo -u norove env -i HOME=/private/tmp PATH=/usr/bin:/bin "$(command -v bun)" \
+            "$GITHUB_WORKSPACE/packages/rove-harness/e2e/mac-own-launch.ts" --no-gui
+      # Adding a real LaunchAgent last shows that the listing would have caught one.
+      - name: No login item and no notice for the user
+        run: |
+          sudo sfltool dumpbtm > "$RUNNER_TEMP/items-after"
+          if grep -i 'rove\.launch' "$RUNNER_TEMP/items-after"; then exit 1; fi
+          items() { grep -E '^ *(Identifier|URL|Executable Path):' "$1" | sort -u; }
+          diff <(items "$RUNNER_TEMP/items-before") <(items "$RUNNER_TEMP/items-after")
+          sudo log show --start "$WATCH_FROM" --info --style compact \
+            --predicate 'process == "backgroundtaskmanagementd" OR process == "BackgroundTaskManagementAgent"' > "$RUNNER_TEMP/btm.log"
+          wc -l "$RUNNER_TEMP/btm.log"
+          if grep -i 'rove\.launch' "$RUNNER_TEMP/btm.log"; then exit 1; fi
+          mkdir -p ~/Library/LaunchAgents
+          plist=~/Library/LaunchAgents/run.rove.launch.control.plist
+          printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>run.rove.launch.control</string><key>ProgramArguments</key><array><string>/usr/bin/true</string></array></dict></plist>' > "$plist"
+          launchctl bootstrap "gui/$(id -u)" "$plist"
+          for _ in $(seq 20); do sudo sfltool dumpbtm | grep -i 'rove\.launch\.control' && exit 0; sleep 1; done
+          echo "the listing does not show a real LaunchAgent, so its silence proves nothing" >&2
+          exit 1

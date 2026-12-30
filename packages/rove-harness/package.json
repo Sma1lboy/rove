@@ -87,6 +87,8 @@
     "e2e:markup": "bun e2e/web-markup.ts",
     "e2e:desktop-markup": "bun e2e/desktop-markup.ts",
     "e2e:desktop-blocks": "bun e2e/desktop-blocks.ts",
+    "e2e:desktop-app-gone": "bun e2e/desktop-app-gone.ts",
+    "e2e:mac-own-launch": "bun e2e/mac-own-launch.ts",
     "e2e:desktop-publish": "bun e2e/desktop-publish.ts",
     "e2e:away": "bun e2e/web-away.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",

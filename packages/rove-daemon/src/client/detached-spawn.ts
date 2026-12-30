@@ -1,9 +1,10 @@
-import { type StdioOptions, spawn } from "node:child_process"
+import { type ChildProcess, type StdioOptions, spawn } from "node:child_process"
 import { appendFileSync, closeSync, mkdirSync, openSync } from "node:fs"
 import { dirname } from "node:path"
 import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "../daemon/infra/paths.ts"
 import { ptyJobLaunch, withoutPtyJob } from "../daemon/pty/win-pty-job.ts"
 import { RoveDaemonClient } from "./index.ts"
+import { launchOutsideMacApp, startedByMacApp } from "./mac-own-launch.ts"
 import { spawnWindowsDetached } from "./win-detached-launch.ts"
 
 const ESCAPE_REQUEST_TIMEOUT_MS = 5_000
@@ -64,6 +65,18 @@ export function spawnDetachedDaemon(
     launchWindowsDetached(command, args, env, logPath, platform)
     return
   }
+  if (startedByMacApp(env, platform)) {
+    launchOutsideMacApp(command, args, env, logPath, (reason) => {
+      appendLaunchLog(logPath, `launchd did not start it (${reason}) — starting directly; it ends with a moved app`)
+      const lost = (err: Error) => appendLaunchLog(logPath, `could not start it directly either: ${err.message}`)
+      try {
+        spawnDirect(command, args, env, logPath, platform).on("error", lost)
+      } catch (err) {
+        lost(err as Error)
+      }
+    })
+    return
+  }
   spawnDirect(command, args, env, logPath, platform)
 }
 
@@ -94,7 +107,7 @@ function spawnDirect(
   env: NodeJS.ProcessEnv,
   logPath: string,
   platform: NodeJS.Platform,
-): void {
+): ChildProcess {
   let stdio: StdioOptions = "ignore"
   let logFd: number | undefined
   try {
@@ -111,4 +124,5 @@ function spawnDirect(
       closeSync(logFd)
     } catch {}
   }
+  return child
 }
