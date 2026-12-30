@@ -1,10 +1,9 @@
 import { activateTab } from "../browser/browser-tabs.ts"
-import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { PANEL_KINDS, type PanelKind } from "../panels/panel-model.ts"
 import { closeBrowserTab, closePanelColumn, editBrowserColumn } from "../panels/panel-state.ts"
 import { isNarrow } from "../shell/layout.ts"
-import { toast } from "../ui.ts"
+import { closeTabAsking } from "../split/split-actions.tsx"
 import { activate, leafWith, remove } from "./block-model.ts"
 import { blocksOf, editBlocks, focusedTabs } from "./block-state.ts"
 
@@ -23,7 +22,7 @@ export function closeTab(model: AppModel, taskId: string, id: string): void {
   if (id.startsWith("page:")) closeBrowserTab(taskId, id.slice(5))
   else if (id.startsWith("term:") && leafWith(blocksOf(taskId), `chat:${tab}`))
     editBlocks(taskId, (now) => remove(now, id))
-  else if (tab) void model.closeTab(taskId, tab).catch((e) => toast(requestErrorText(e), "error"))
+  else if (tab) closeTabAsking(model, taskId, tab)
   else if ((PANEL_KINDS as readonly string[]).includes(id)) closePanelColumn(taskId, id as PanelKind)
 }
 
