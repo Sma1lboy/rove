@@ -60,15 +60,20 @@ pid_before="$(tail -1 "$work/engine.log" 2>/dev/null | sed -n "s/.*pid=\([0-9]*\
 note "files in use"; ps_before
 v="$(tr -d '\r\n' < "$store/current")"
 rt="$store/$v/bun"; [ -f "$rt.exe" ] && rt="$rt.exe"
-if rm -f "$rt" 2>/dev/null && [ ! -e "$rt" ]; then echo "RESULT the running runtime could be deleted"; else echo "RESULT the running runtime could NOT be deleted"; fi
-if [ -e "$rt" ]; then
-  if mv "$store/$v" "$store/$v.moved" 2>/dev/null; then echo "RESULT the running version folder could be renamed"; mv "$store/$v.moved" "$store/$v"; else echo "RESULT the running version folder could NOT be renamed"; fi
-  if cp -R "$store/$v" "$store/9.9.9" 2>/dev/null; then echo "RESULT a second version folder could be written beside it"; else echo "RESULT a second version folder could NOT be written"; fi
-  note "daemon restart with the session running"
-  run daemon restart 2>&1 | tail -2
-  sleep 8; tail -2 "$work/engine.log"
-  pid_after="$(tail -1 "$work/engine.log" | sed -n "s/.*pid=\([0-9]*\).*/\1/p")"
-  check "the session survived the daemon restart" '[ -n "$pid_before" ] && [ "$pid_before" = "$pid_after" ]'
+if mv "$store/$v" "$store/$v.moved" 2>/dev/null; then echo "RESULT the running version folder could be renamed"; mv "$store/$v.moved" "$store/$v"; else echo "RESULT the running version folder could NOT be renamed"; fi
+if cp -R "$store/$v" "$store/9.9.9" 2>/dev/null; then echo "RESULT a second version folder could be written beside it"; else echo "RESULT a second version folder could NOT be written"; fi
+note "daemon restart with the session running"
+run daemon restart 2>&1 | tail -2
+sleep 8; tail -2 "$work/engine.log"
+pid_after="$(tail -1 "$work/engine.log" | sed -n "s/.*pid=\([0-9]*\).*/\1/p")"
+check "the session survived the daemon restart" '[ -n "$pid_before" ] && [ "$pid_before" = "$pid_after" ]'
+note "delete the running runtime (last: nothing after this needs it)"
+if [ "${RUNNER_OS:-}" = Windows ]; then
+  cmd.exe //c del //f //q "$(cygpath -w "$rt")" 2>&1 | head -2
+  if [ -e "$rt" ]; then echo "RESULT native del could NOT delete the running runtime"; else echo "RESULT native del deleted the running runtime"; fi
+  if [ -e "$rt" ] && mv "$rt" "$rt.old" 2>/dev/null; then echo "RESULT the running runtime could be renamed aside"; mv "$rt.old" "$rt"; fi
+else
+  if rm -f "$rt" 2>/dev/null && [ ! -e "$rt" ]; then echo "RESULT the running runtime could be deleted"; else echo "RESULT the running runtime could NOT be deleted"; fi
 fi
-run daemon stop 2>&1 | tail -1 || true
+[ -e "$rt" ] && run daemon stop 2>&1 | tail -1 || true
 exit "$fail"
