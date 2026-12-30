@@ -95,7 +95,7 @@ export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: Scree
     const first = inked(row)[0]
     return first?.text.trim() === "❯" && hued(first.fg) && row[0]?.bg === undefined
   }
-  const anchor = rows.findLastIndex(isCursor)
+  const anchor = rows.map(isCursor).lastIndexOf(true)
   if (anchor === -1) return null
   const numbered = rows.findIndex(
     (_, i) => i !== anchor && /^\s*\d+\. /.test(line(i)) && Math.abs(i - anchor) < MENU_LOOK_UP,
