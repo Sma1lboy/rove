@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
-import { engine, touching } from "./browser.ts"
+import { engine, isChromium, touching } from "./browser.ts"
 import { expect } from "./steps.ts"
 import { noticeClearsUntouchedComposer, noticePassesTheHeader, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
@@ -33,6 +33,17 @@ const menuOver = (page: Page, label: string) =>
     },
     [label, "/src/ui.ts"],
   )
+
+// Chromium drops every `::-webkit-scrollbar` rule where `scrollbar-width` is set, and draws its own bar at rest.
+async function nativeBars(page: Page) {
+  if (!isChromium(page)) return
+  const found = await page.evaluate(() =>
+    [...document.querySelectorAll("*")]
+      .filter((el) => !["auto", "none"].includes(getComputedStyle(el).scrollbarWidth))
+      .map((el) => el.getAttribute("class") ?? el.tagName),
+  )
+  expect(found, "these draw the native scrollbar").toEqual([])
+}
 
 async function desktop(page: Page) {
   await page.goto(`${origin}/gallery.html`)
@@ -101,6 +112,9 @@ async function desktop(page: Page) {
   const dialog = page.locator("dialog[open]")
   await text.press("Enter")
   await expect(dialog.locator("input")).toBeFocused()
+  await menuOver(page, "Over dialog")
+  await nativeBars(page)
+  await page.keyboard.press("Escape")
   await page.evaluate(() =>
     document.activeElement?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }),

@@ -88,7 +88,7 @@ export function Artifact({
       </header>
       <div
         key={view}
-        className="min-h-0 min-w-0 flex-1 overflow-auto scrollbar-thin px-2 pb-2 motion-safe:animate-fade-in"
+        className="min-h-0 min-w-0 flex-1 overflow-auto scrollbar-quiet px-2 pb-2 motion-safe:animate-fade-in"
       >
         {children}
       </div>

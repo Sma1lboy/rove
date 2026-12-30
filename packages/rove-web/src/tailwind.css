@@ -353,10 +353,16 @@ button:focus-visible {
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
+  }
+
+  /* `:root`: a plain `*` loses to `scrollbar-quiet`, which sets a colour for pages outside Rove. */
+  :root,
+  :root * {
     scrollbar-color: transparent transparent;
   }
 
-  *[data-scrolling] {
+  :root[data-scrolling],
+  :root *[data-scrolling] {
     scrollbar-color: var(--scroll-thumb) transparent;
   }
 }

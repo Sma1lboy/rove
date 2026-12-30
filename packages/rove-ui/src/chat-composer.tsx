@@ -129,7 +129,7 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
 }
 
 const PICKER_BOX =
-  "absolute z-20 flex flex-col overflow-y-auto scrollbar-thin overscroll-contain rounded-overlay border-hairline border-border bg-popover p-edge-1 font-sans text-body shadow-popover motion-safe:animate-rise-in"
+  "absolute z-20 flex flex-col overflow-y-auto scrollbar-quiet overscroll-contain rounded-overlay border-hairline border-border bg-popover p-edge-1 font-sans text-body shadow-popover motion-safe:animate-rise-in"
 const PICKER = `${PICKER_BOX} inset-x-0 bottom-[calc(100%+8px)] max-h-72`
 const PICKER_AT = `${PICKER_BOX} max-w-full`
 const PICKER_TALL = 320

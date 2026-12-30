@@ -145,7 +145,7 @@ export function CodeBlock({
           CODE_TEXT,
           "m-0 min-w-0 overflow-y-hidden px-4 transition-[max-height] duration-180 ease-snap motion-reduce:transition-none focus-visible:outline-none",
           header ? "pb-3" : "py-3 touch:mr-12",
-          wrapped ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto scrollbar-thin",
+          wrapped ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto scrollbar-quiet",
           long && !open ? "mask-[linear-gradient(to_bottom,black_calc(100%-3.2em),transparent)]" : more && FADE_RIGHT,
         )}
         style={long && !wrapped ? { maxHeight: `calc(${shown * LINE_EM}em + ${header ? 12 : 24}px)` } : undefined}

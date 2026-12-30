@@ -341,7 +341,7 @@ export function DiffView({
           className={cn(
             CODE_TEXT,
             "min-w-0 overflow-hidden rounded-b-[inherit] pb-2 focus-visible:outline-none",
-            !split && "overflow-x-auto scrollbar-thin",
+            !split && "overflow-x-auto scrollbar-quiet",
             !header && "rounded-t-[inherit]",
             more && FADE_RIGHT,
           )}

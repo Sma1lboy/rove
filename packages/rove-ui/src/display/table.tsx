@@ -6,7 +6,7 @@ const STACK =
 const DENSE = "[&_td]:h-8 [&_td]:py-1 [&_th]:h-8"
 const STICKY = "[&_th]:sticky [&_th]:top-0 [&_th]:z-1 [&_th]:bg-(--table-surface,var(--panel))"
 
-export const TABLE_SCROLL = "w-full min-w-0 overflow-auto scrollbar-thin"
+export const TABLE_SCROLL = "w-full min-w-0 overflow-auto scrollbar-quiet"
 export const TABLE =
   "w-full border-separate border-spacing-0 font-sans text-body text-foreground [&_caption]:caption-bottom [&_caption]:pt-2 [&_caption]:text-meta [&_caption]:text-subtle-foreground [&_tfoot_td]:border-t-hairline [&_tfoot_td]:border-t-border/60 [&_tfoot_td]:font-medium"
 export const TABLE_HEAD_CELL =

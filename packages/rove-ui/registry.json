@@ -182,7 +182,7 @@
         "@utility scrollbar-none": {
           "scrollbar-width": "none"
         },
-        "@utility scrollbar-thin": {
+        "@utility scrollbar-quiet": {
           "@supports not selector(::-webkit-scrollbar)": {
             "scrollbar-width": "thin",
             "scrollbar-color": "color-mix(in oklab, var(--border-strong) 45%, transparent) transparent"
