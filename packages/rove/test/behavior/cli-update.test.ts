@@ -69,6 +69,63 @@ async function runUpdateScript(
   return { code: r.status ?? -1, out: `${r.stdout}${r.stderr}`, log }
 }
 
+describe("scripts/update.sh and the daemon", () => {
+  let env: BehaviorEnv
+  beforeAll(async () => {
+    env = await makeBehaviorEnv()
+  })
+  afterAll(async () => {
+    await env.dispose()
+  })
+
+  async function update(name: string, arg: string | undefined, daemon: string) {
+    const base = join(env.home, name)
+    const bin = join(base, "bin")
+    const state = join(base, "running")
+    await mkdir(join(base, ".rove"), { recursive: true })
+    await mkdir(bin, { recursive: true })
+    await writeFile(state, daemon)
+    await writeFile(join(base, ".rove", "daemon.resident"), "")
+    await writeFile(join(bin, "npm"), "#!/bin/sh\necho 9.9.9\n")
+    await writeFile(
+      join(bin, "rove"),
+      `#!/bin/sh
+lock='${base}/.rove/daemon.pid.spawn-lock'
+case "$*" in
+  -v) echo "rove 9.9.9" ;;
+  "daemon status") [ -s '${state}' ] && echo "  \\"roveVersion\\": \\"$(cat '${state}')\\"," ;;
+  "daemon restart --force") exit 2 ;;
+  "daemon stop") [ -e "$lock" ] && : >'${state}'; rm -f '${base}/.rove/daemon.resident' ;;
+  "daemon restart") while [ -e "$lock" ]; do sleep 0.1; done; [ -s '${state}' ] || printf 9.9.9 >'${state}' ;;
+esac
+`,
+    )
+    await Promise.all(["npm", "rove"].map((file) => chmod(join(bin, file), 0o755)))
+    const run = spawnSync("sh", arg ? [UPDATE_SH, arg] : [UPDATE_SH], {
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: base },
+      encoding: "utf8",
+      timeout: 30_000,
+    })
+    return {
+      code: run.status,
+      out: `${run.stdout}${run.stderr}`,
+      running: await readFile(state, "utf8"),
+      resident: existsSync(join(base, ".rove", "daemon.resident")),
+    }
+  }
+
+  it("moves a daemon that refuses the older Rove when an exact version was asked for, and keeps it resident", async () => {
+    const r = await update("daemon-down", "9.9.9", "9.9.10")
+    expect(r).toMatchObject({ code: 0, running: "9.9.9", resident: true })
+    expect(r.out).toContain("daemon 9.9.10 -> 9.9.9")
+  })
+
+  it("leaves the daemon alone without an exact version, and when none runs", async () => {
+    expect(await update("daemon-channel", undefined, "9.9.10")).toMatchObject({ code: 0, running: "9.9.10" })
+    expect(await update("daemon-none", "9.9.9", "")).toMatchObject({ code: 0, running: "" })
+  })
+})
+
 describe("scripts/update.sh manager detection", () => {
   let env: BehaviorEnv
   beforeAll(async () => {

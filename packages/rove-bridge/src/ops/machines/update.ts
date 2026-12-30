@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process"
 import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
+import { CATALOGS, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
+import { interpolate, lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
@@ -17,10 +20,15 @@ import {
 } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError, optBool } from "../../transport/protocol.ts"
 import { optOneOf, text } from "../args.ts"
+import { PREF_DEFS } from "../settings/prefs-defs.ts"
 import type { OpTable } from "../types.ts"
 
 const VERSION = /^\d+\.\d+\.\d+(-next\.\d+)?$/
 const LOCALES = ["en", "zh"] as const
+
+export function restartFailed(err: unknown): never {
+  throw new BridgeError("RESTART_FAILED", errorMessage(err))
+}
 
 interface UpdateDeps {
   readonly current: string
@@ -32,7 +40,7 @@ interface UpdateDeps {
   ) => Promise<readonly ReleaseNotesRangeItem[]>
   readonly notes: (version: string, locale: NotesLocale) => Promise<ReleaseNotesRangeItem | null>
   readonly install: (onOutput: (chunk: string) => void, onExit: (code: number) => void) => { readonly display: string }
-  readonly restart: () => void
+  readonly restart: () => Promise<void>
 }
 
 const OUTPUT_CAP = 16_000
@@ -52,10 +60,19 @@ function installLatest(onOutput: (chunk: string) => void, onExit: (code: number)
 
 const ONE_SHOT = new Set(["--rotate-token", "--rotate-relay"])
 
+const RELAUNCH_AFTER_REPLY_MS = 100
+
 async function restartOntoInstalled(): Promise<void> {
-  await restartDaemon().catch(() => undefined)
+  const { version, keptOver } = await restartDaemon()
+  if (keptOver) {
+    const template = lookup(CATALOGS[PREF_DEFS.locale.read(loadStateFile()) as LocaleId], "update.refresh.daemonNewer")
+    throw new Error(interpolate(template ?? "", { daemon: version, version: keptOver }))
+  }
   const argv = process.argv.filter((arg) => !ONE_SHOT.has(arg))
-  relaunchSelf({ renderer: null, proc: { execPath: process.execPath, execArgv: process.execArgv, argv } })
+  setTimeout(
+    () => relaunchSelf({ renderer: null, proc: { execPath: process.execPath, execArgv: process.execArgv, argv } }),
+    RELAUNCH_AFTER_REPLY_MS,
+  )
 }
 
 const realDeps: UpdateDeps = {
@@ -65,7 +82,7 @@ const realDeps: UpdateDeps = {
   notesRange: (current, latest, locale) => fetchReleaseNotesRange({ current, latest, locale }),
   notes: fetchReleaseNotes,
   install: installLatest,
-  restart: () => void restartOntoInstalled(),
+  restart: restartOntoInstalled,
 }
 
 interface UpdateRun {
@@ -127,7 +144,7 @@ export function createUpdateOps(deps: UpdateDeps = realDeps): OpTable {
         "rove daemon restart, then this bridge re-run with its own arguments (open pages reconnect and reload; engine sessions live in the PTY host and keep running)",
       async run() {
         if (run?.code === null) throw new BridgeError("BUSY", "an update is still running")
-        deps.restart()
+        await deps.restart().catch(restartFailed)
         return {}
       },
     },

@@ -101,6 +101,19 @@ describe("React settings actions", () => {
     expect(exitSpy).not.toHaveBeenCalled()
   })
 
+  it("shows why the daemon was not restarted, and stays open", async () => {
+    mocks.confirm.mockResolvedValue(true)
+    const orchestrator = { restartDaemon: vi.fn().mockRejectedValue(new Error("refused to stop")) }
+    await confirmRestartDaemon({} as never, orchestrator as never, { destroy: vi.fn() })
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "Backend not restarted",
+      "refused to stop",
+      "cancel",
+    )
+    expect(mocks.relaunch).not.toHaveBeenCalled()
+  })
+
   it("does nothing at all without a restartable daemon", async () => {
     mocks.hasRestartable.mockReturnValue(false)
     mocks.confirm.mockResolvedValue(true)

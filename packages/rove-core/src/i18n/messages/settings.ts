@@ -188,6 +188,7 @@ export const en = {
   },
   restart: {
     title: "Restart backend?",
+    failedTitle: "Backend not restarted",
     body: "Stops the daemon and relaunches this Rove on the installed build, so daemon / orchestrator / engine edits take effect. Running engine sessions live in the PTY host and keep going; open tabs come back. Any other attached windows reconnect on their own.",
     done: "Rove: restarting the backend...",
   },
@@ -416,6 +417,7 @@ export const zh: typeof en = {
   },
   restart: {
     title: "重启后端？",
+    failedTitle: "后端没有重启",
     body: "会停掉 daemon，并以已安装的版本重新启动当前 Rove 窗口，从而让 daemon / orchestrator / 引擎的改动生效。正在运行的引擎会话由 PTY host 托管，不会中断；已打开的标签页会恢复。其他已连接的窗口会自行重连。",
     done: "Rove：正在重启后端……",
   },

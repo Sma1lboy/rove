@@ -1,6 +1,7 @@
 import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { hasRestartableDaemon, removeTasksFileForReset } from "../../../tui/component/settings-dialog/actions-core"
 import type { KVContext } from "../../context/kv"
 import { t } from "../../i18n"
@@ -41,7 +42,12 @@ export async function confirmRestartDaemon(
   if (!hasRestartableDaemon(orchestrator)) return
   const ok = await DialogConfirm.show(dialog, t("settings.restart.title"), t("settings.restart.body"), "cancel")
   if (ok !== true) return
-  await orchestrator.restartDaemon()
+  try {
+    await orchestrator.restartDaemon()
+  } catch (err) {
+    await DialogConfirm.show(dialog, t("settings.restart.failedTitle"), errorMessage(err), "cancel")
+    return
+  }
   await relaunchSelf({ renderer, notice: t("settings.restart.done") })
 }
 

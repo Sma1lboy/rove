@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -34,7 +34,7 @@ describe("a listener with no verifiable process", () => {
     await new Promise<void>((resolve, reject) => server.once("error", reject).listen(path, resolve))
     try {
       await expect(restartDaemon({ lockPath, spawn, responds: async () => true })).rejects.toThrow("cannot verify")
-      expect(seen).toEqual(["hello", "daemon.stop"])
+      expect(seen).toEqual(["hello", "hello", "daemon.stop"])
       expect(spawn).not.toHaveBeenCalled()
       expect(existsSync(lockPath)).toBe(false)
     } finally {
@@ -93,6 +93,72 @@ describe("restartDaemon", () => {
       "poll: rival waits",
     ])
     expect(tryAcquireSpawnLock(lockPath)).toBe(true)
+  })
+
+  function install(version: string): string[] {
+    const root = mkdtempSync(join(tmpdir(), "rove-core-"))
+    mkdirSync(join(root, "dist/cli"), { recursive: true })
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version }))
+    writeFileSync(join(root, "dist/cli/rove-run.js"), "")
+    return [process.execPath, join(root, "dist/cli/rove-run.js")]
+  }
+
+  function world(own: string[], running: { version: string; invocation: string[] }) {
+    const spawned: string[][] = []
+    const stops: string[] = []
+    let daemon: { version: string; invocation?: string[] } = running
+    return {
+      spawned,
+      stops,
+      deps: {
+        lockPath: join(mkdtempSync(join(tmpdir(), "rove-restart-")), "daemon.pid.spawn-lock"),
+        resolveSpawn: (sub: readonly string[]) => [...own, ...sub],
+        running: async () => daemon,
+        supervisor: async () => null,
+        stop: async (version: string) => {
+          stops.push(version)
+          daemon = { ...daemon, version }
+        },
+        spawn: (command: string, args: string[]) => void spawned.push([command, ...args]),
+        responds: async () => true,
+      },
+      answerWith: (version: string) => {
+        daemon = { version }
+      },
+    }
+  }
+
+  it("starts the running daemon's newer Rove again when this one is older", async () => {
+    const theirs = install("0.9.400")
+    const w = world(install("0.9.340"), { version: "0.9.400", invocation: theirs })
+    expect(await restartDaemon(w.deps)).toEqual({ version: "0.9.400", keptOver: "0.9.340" })
+    expect(w.spawned).toEqual([[...theirs, "daemon", "start"]])
+    expect(w.stops).toEqual(["0.9.400"])
+  })
+
+  it.each([
+    ["it is newer", "0.9.401", "0.9.400", "0.9.400", false],
+    ["npm put an older version in the daemon's folder", "0.9.350", "0.9.400", "0.9.340", false],
+    ["it is older and --force says so", "0.9.340", "0.9.400", "0.9.400", true],
+    ["it is the release of the next build that runs", "0.9.400", "0.9.400-next.3", "0.9.400-next.3", false],
+  ])("starts its own Rove when %s", async (_why, ownVersion, version, onDisk, force) => {
+    const own = install(ownVersion)
+    const w = world(own, { version, invocation: install(onDisk) })
+    expect(await restartDaemon({ ...w.deps, force })).toEqual({ version: ownVersion })
+    expect(w.spawned).toEqual([[...own, "daemon", "start"]])
+  })
+
+  it("goes again when an older Rove's own start took the free socket, and says so when that repeats", async () => {
+    const w = world(install("0.9.400"), { version: "0.9.390", invocation: install("0.9.390") })
+    let strays = 1
+    const spawn = (command: string, args: string[]) => {
+      w.deps.spawn(command, args)
+      if (strays-- > 0) w.answerWith("0.9.340")
+    }
+    expect(await restartDaemon({ ...w.deps, spawn })).toEqual({ version: "0.9.400" })
+    expect(w.spawned).toHaveLength(2)
+    strays = 2
+    await expect(restartDaemon({ ...w.deps, spawn })).rejects.toThrow("came back as 0.9.340, not 0.9.400")
   })
 
   it("stops nothing when its own install is gone", async () => {

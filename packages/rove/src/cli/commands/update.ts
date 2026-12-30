@@ -200,12 +200,13 @@ async function warnBreakingCrossings(target: string | undefined, channel: Releas
   )
 }
 
-function followUpNote(): string {
+function followUpNote(pinned: boolean): string {
   const vars = { cli: CLI_NAME }
   return [
     "",
-    t("update.followUp.title", vars),
-    `  daemon    → ${t("update.followUp.daemon", vars)}`,
+    ...(pinned
+      ? [t("update.followUp.titleHost", vars)]
+      : [t("update.followUp.title", vars), `  daemon    → ${t("update.followUp.daemon", vars)}`]),
     `  pty host  → ${t("update.followUp.host", vars)}`,
     `              ${t("update.followUp.hostRefused", vars)}`,
     t("update.followUp.doctor", vars),
@@ -255,7 +256,7 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
   }
   if (result.status === 0) {
     if (parsed.channel !== undefined && parsed.version === undefined) io.channel.remember(parsed.channel)
-    io.stdout.write(followUpNote())
+    io.stdout.write(followUpNote(parsed.version !== undefined))
   }
   io.exit(result.status ?? 1)
 }

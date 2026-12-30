@@ -91,7 +91,7 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     }
   })
 
-  test("a session started before an update runs the new install's commands once its daemon is up", () => {
+  test("a session started before an update runs the new install's commands once its daemon is up, also after an older `daemon start` was turned away", async () => {
     const { entry, launcherDir } = fixture()
     const old = join(launcherDir, "old-run.js")
     writeFileSync(old, "console.log('old')\n")
@@ -100,6 +100,12 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     const stop = keepSharedRoveCliShim([process.execPath, entry])
     try {
       expect(inSession(session, launcherDir, "rove api memory-add")).toBe('["run","api","memory-add"]\n')
+      keepSharedRoveCliShim([process.execPath, old])()
+      expect(inSession(session, launcherDir, "rove api memory-add")).toBe("old\n")
+      await vi.waitFor(
+        () => expect(inSession(session, launcherDir, "rove api memory-add")).toBe('["run","api","memory-add"]\n'),
+        { timeout: 5_000 },
+      )
     } finally {
       stop()
     }

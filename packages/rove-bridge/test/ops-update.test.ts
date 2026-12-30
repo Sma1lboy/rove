@@ -3,7 +3,10 @@ import { createUpdateOps } from "../src/ops/machines/update.ts"
 
 const notes = { version: "1.1.0", url: "u", body: "b" }
 
-function ops(info: { current: string; latest: string; hasUpdate: boolean; channel: "latest" } | null) {
+function ops(
+  info: { current: string; latest: string; hasUpdate: boolean; channel: "latest" } | null,
+  restart = async () => {},
+) {
   const ranges: [string, string][] = []
   const asked: (string | null)[] = []
   const table = createUpdateOps({
@@ -18,7 +21,7 @@ function ops(info: { current: string; latest: string; hasUpdate: boolean; channe
     },
     notes: async (version) => ({ ...notes, version }),
     install: () => ({ display: "sh update.sh" }),
-    restart: () => {},
+    restart,
   })
   return { table, ranges, asked }
 }
@@ -35,7 +38,7 @@ function installer() {
       runs.push({ output, exit })
       return { display: "sh update.sh" }
     },
-    restart: () => {
+    restart: async () => {
       restarts++
     },
   })
@@ -92,6 +95,16 @@ describe("update ops", () => {
     runs[0]?.exit(0)
     await table["update.restart"]?.run({}, {} as never)
     expect(restarts()).toBe(1)
+  })
+
+  test("a restart that failed is answered with its reason", async () => {
+    const table = ops(null, async () => {
+      throw new Error("the daemon did not come back")
+    }).table
+    await expect(table["update.restart"]?.run({}, {} as never)).rejects.toMatchObject({
+      code: "RESTART_FAILED",
+      message: "the daemon did not come back",
+    })
   })
 
   test("release.notes takes a stable or a next version, and nothing else", async () => {

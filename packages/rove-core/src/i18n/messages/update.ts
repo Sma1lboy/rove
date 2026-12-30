@@ -29,6 +29,7 @@ export const en = {
   },
   followUp: {
     title: "{cli}: installed. Two background processes are still running the old build:",
+    titleHost: "{cli}: installed. The terminal host still runs the old build:",
     daemon: "`{cli} daemon restart` (safe; never touches live sessions)",
     host: "`{cli} pty-host handoff` (moves every running session to the new build; if they cannot all be moved, it says so)",
     hostRefused:
@@ -76,6 +77,7 @@ export const en = {
       "Rove restarts the daemon and relaunches itself on the installed build. Running engine sessions live in the PTY host and keep going; open tabs come back.",
     confirmLabel: "Refresh",
     relaunching: "rove: restarting on the installed build...",
+    daemonNewer: "Rove on this computer runs {daemon}; this window is {version}. Update it with `rove update`.",
     alreadyCurrent: "Rove and the daemon already run the same build — nothing to refresh.",
     installGone:
       "This Rove was installed from a directory that no longer exists, so it cannot relaunch itself. Reinstall with `npm install -g @sma1lboy/rove`.",
@@ -133,6 +135,7 @@ export const zh: typeof en = {
   },
   followUp: {
     title: "{cli}：已安装。还有两个后台进程在运行旧版本：",
+    titleHost: "{cli}：已安装。终端进程还在运行旧版本：",
     daemon: "`{cli} daemon restart`（安全，不影响正在运行的会话）",
     host: "`{cli} pty-host handoff`（把正在运行的会话全部移到新版本；不能全部移过去时会说明）",
     hostRefused:
@@ -180,6 +183,7 @@ export const zh: typeof en = {
       "Rove 会重启 daemon，并以已安装的版本重新启动自身。正在运行的引擎会话由 PTY host 托管，不会中断；已打开的标签页会恢复。",
     confirmLabel: "刷新",
     relaunching: "rove：正在以已安装的版本重新启动……",
+    daemonNewer: "这台电脑上的 Rove 是 {daemon}，这个窗口是 {version}。用 `rove update` 更新它。",
     alreadyCurrent: "Rove 与 daemon 已经是同一个版本 —— 无需刷新。",
     installGone: "当前 Rove 的安装目录已不存在，无法重新启动自身。请运行 `npm install -g @sma1lboy/rove` 重新安装。",
   },

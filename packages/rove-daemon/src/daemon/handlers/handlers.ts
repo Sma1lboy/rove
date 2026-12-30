@@ -17,13 +17,14 @@ import {
   type DaemonRequestName,
   FOREIGN_HOME_STOP_REFUSED,
   MIN_COMPATIBLE_PROTOCOL_VERSION,
+  OLDER_ROVE_STOP_REFUSED,
   ROVE_API_VERSION,
   isProtocolCompatible,
 } from "../contracts/protocol.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { defaultPtyHostSocketPath } from "../infra/paths.ts"
 import type { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
-import { isSourceCore } from "../runtime/daemon-core.ts"
+import { isSourceCore, restartGoesDown } from "../runtime/daemon-core.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
@@ -306,7 +307,18 @@ const DAEMON_STOP_HANDLER: DaemonRequestHandler = {
         { name: FOREIGN_HOME_STOP_REFUSED },
       )
     }
-    const caller = typeof payload.roveVersion === "string" ? ` (v${payload.roveVersion})` : ""
+    const next = typeof payload.roveVersion === "string" ? payload.roveVersion : null
+    const caller = next ? ` (v${next})` : ""
+    const core = { version: ctx.runtime.currentVersion, invocation: ctx.runtime.invocation }
+    if (reason === "restart" && payload.force !== true && restartGoesDown(core, next)) {
+      logDaemonInfo("lifecycle", `daemon.stop (restart) refused: client #${ctx.clientId}${caller} is an older Rove`)
+      throw Object.assign(
+        new Error(
+          `this daemon is Rove ${core.version}, newer than the ${next ?? "older Rove"} asking to replace it. To go down anyway, run \`rove daemon stop\``,
+        ),
+        { name: OLDER_ROVE_STOP_REFUSED },
+      )
+    }
     logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}${caller}`)
     await ctx.daemon.stopSoon(reason)
     return {}

@@ -1,6 +1,7 @@
 import { type SelfRefreshInputs, planSelfRefresh, relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { RestorableRenderer } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 
 export type { SelfRefreshInputs } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 
@@ -24,6 +25,17 @@ export async function selfRefreshAction(deps: SelfRefreshDeps, inputs: SelfRefre
     return false
   }
   if (!(await deps.confirm())) return false
-  if (plan.restartDaemon) await deps.orchestrator.restartDaemon()
+  if (plan.restartDaemon) {
+    try {
+      const { version, keptOver } = await deps.orchestrator.restartDaemon()
+      if (keptOver) {
+        deps.notifyError(deps.t("update.refresh.daemonNewer", { daemon: version, version: keptOver }))
+        return false
+      }
+    } catch (err) {
+      deps.notifyError(errorMessage(err))
+      return false
+    }
+  }
   return (deps.relaunch ?? relaunchSelf)({ renderer: deps.renderer, notice: deps.t("update.refresh.relaunching") })
 }

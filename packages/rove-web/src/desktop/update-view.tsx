@@ -181,7 +181,11 @@ export function UpdateView({ client }: { client: BridgeClient }) {
       return void client
         /* act-ok: 3 restart sets busy at once */
         .request("update.restart", {})
-        .catch((err) => err instanceof BridgeRequestError && setRestarting(false))
+        .catch((err) => {
+          if (!(err instanceof BridgeRequestError)) return
+          setRestarting(false)
+          setStatus(err.message)
+        })
     }
     if (id === "update") {
       if (!canUpdate || starting) return

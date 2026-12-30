@@ -48,7 +48,9 @@ export function daemonUsage(): string {
     "  start      Run the daemon in the foreground (this process becomes it)",
     "             --resident: never idle-stop when the last TUI leaves (headless host)",
     "  stop       Stop the running daemon and wait until it has exited",
-    "  restart    Stop the daemon (graceful → SIGTERM → SIGKILL) and respawn it",
+    "  restart    Stop the daemon (graceful → SIGTERM → SIGKILL) and respawn it.",
+    "             A daemon newer than this Rove comes back as its own version;",
+    "             --force: restart on this Rove even when it is older",
     "  autostart  Start the daemon, resident, when you log in: autostart [on|off]",
     "",
   ].join("\n")
@@ -254,10 +256,13 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
 
   const badFlag = flags.find(
     (flag) =>
-      !(command === "start" && argvHasFlag([flag], "--resident")) && !(command === "status" && flag === "--json"),
+      !(command === "start" && argvHasFlag([flag], "--resident")) &&
+      !(command === "status" && flag === "--json") &&
+      !(command === "restart" && argvHasFlag([flag], "--force")),
   )
   const resident = switchFlag(flags, "--resident")
-  if (badFlag !== undefined || resident === undefined) {
+  const force = switchFlag(flags, "--force")
+  if (badFlag !== undefined || resident === undefined || force === undefined) {
     process.stderr.write(`${CLI_NAME} daemon ${command}: bad option "${badFlag ?? flags.join(" ")}"\n\n`)
     printDaemonUsage(process.stderr)
     process.exit(2)
@@ -266,8 +271,13 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   if (command === "status") return runDaemonStatus(flags, socketPath, pidPath)
   if (command === "stop") return runDaemonStop(socketPath, pidPath)
   if (command === "restart") {
-    await restartDaemon()
+    const { version, keptOver } = await restartDaemon({ force })
     console.log(`${CLI_NAME} daemon: restarted, listening on ${socketPath}`)
+    if (keptOver) {
+      console.log(
+        `${CLI_NAME} daemon: it runs ${version}, which is newer than this ${CLI_NAME} (${keptOver}). To go down to ${keptOver}: ${CLI_NAME} daemon restart --force`,
+      )
+    }
     return
   }
 
