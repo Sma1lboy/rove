@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.357
+
+### Patch Changes
+
+- [#4478](https://github.com/Sma1lboy/rove/pull/4478) [`6dc8203`](https://github.com/Sma1lboy/rove/commit/6dc8203ab0bd25a6348b4fe8a6f83d5971d14da7) **web** A bot's emoji on your message no longer sits in a circle, and bots now react more like a person: a short message with a decision, thanks, a joke, or good or bad news usually gets one, also when the bot has work to do first; a plain question, a bug report or a long brief usually gets none. Bots you already have start doing this once they are idle. In a group, an emoji a Codex bot gives before it starts working stays when its answer arrives. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4480](https://github.com/Sma1lboy/rove/pull/4480) [`060308f`](https://github.com/Sma1lboy/rove/commit/060308f73b60c4c9c4c2b3345ad891ec95330fbc) **web** The Browser panel opens pages of your local network, wherever you are: type `192.168.1.20:8080` or `nas.local`, and the page comes through the computer that runs the session. `https://` pages with a self-signed certificate open too. A `localhost` page from a link, an agent or an earlier visit now opens at once, without a question first. On a slow connection, an address typed while another page was still opening no longer leaves the panel on the first page. People you share a session with cannot open any of these pages. In the iPhone app only `localhost` pages open this way. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4466](https://github.com/Sma1lboy/rove/pull/4466) [`d3c0df3`](https://github.com/Sma1lboy/rove/commit/d3c0df3e95336dee80dd695e25c8c6218c6e42d3) **web · tui** Picking a model or effort for a running session or bot now simply switches it, with no button to press. While it is answering, the new choice starts with the next answer. If the session left commands running, such as a dev server, the old choice keeps answering until they end. If the new choice does not work, the old one comes back and a message says so. In the terminal app, `enter` on your choice does the same. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4470](https://github.com/Sma1lboy/rove/pull/4470) [`9b0b991`](https://github.com/Sma1lboy/rove/commit/9b0b9917ada19c620551d57eff4b6d8d0b81da1d) **web** Many actions now take one press, with no second question. **Handle all** in the Inbox, **Keep this one** when you compare attempts, and moving Lark or WeChat to another bot happen at once and offer **Undo**. Retrying a session with an edited prompt leaves the original open and offers **Archive**. To add a bot to a group, click the group. **Refresh Rove** and **Restart backend** restart right away. In Settings, an engine's name, launch command or new profile saves on Enter or when you leave the field, and About checks for updates as it opens. Rove still asks when something would be lost, such as an agent that would stop. Closing a tab asks only while the agent in it is working or waiting for your answer; a shell tab closes without asking, even while a dev server runs in it. The close key (`ctrl+a` `w`) now asks about a working agent too; before, it stopped the agent without a word. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4473](https://github.com/Sma1lboy/rove/pull/4473) [`d1b2207`](https://github.com/Sma1lboy/rove/commit/d1b220701611c505ca46eef1cb25f9602dfe682a) **web** In Rove Desktop, importing logins from other browsers closes by itself when everything came in. It stays open only when a browser failed, some cookies were skipped or nothing was found. The keyboard then returns to the button you pressed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4469](https://github.com/Sma1lboy/rove/pull/4469) [`5833510`](https://github.com/Sma1lboy/rove/commit/5833510c186e3ce5e35c52a2cfcc357a16f8f6be) **web** The web app says less. Toasts that only repeated what the screen shows are gone, for example after you handle an inbox item, queue a message or go back to a message. Settings pages lost the subtitle under each title and the hints that repeated a label, and other notes are down to one sentence. The daily dialog that listed what you have not connected is gone; all of it is still under Connectors. A toast still appears when something needs saying, such as a removal that could not reach the other computer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4476](https://github.com/Sma1lboy/rove/pull/4476) [`58abbc8`](https://github.com/Sma1lboy/rove/commit/58abbc839056604f2e683cd0afffbedaf3330821) **web** Going back to a message with many changed files keeps the message readable at the top while the list scrolls under it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4467](https://github.com/Sma1lboy/rove/pull/4467) [`da3a0c5`](https://github.com/Sma1lboy/rove/commit/da3a0c5f56c433b7747d66627a5520a0dddefb09) **web** In Settings, picking **Custom** for the worktree folder opens the folder field first; nothing is saved until you enter a folder. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.356
 
 ### Patch Changes
