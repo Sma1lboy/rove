@@ -306,3 +306,21 @@ jobs:
           files: ${{ runner.temp }}/release-notes.zh.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Say so when the Chinese notes are missing
+        # The translation step may fail without turning the run red, so this is what shows it.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx release-notes.zh.md; then
+            echo "::warning title=No Chinese release notes::$TAG has no release-notes.zh.md; see the summary"
+            {
+              echo "## $TAG has no Chinese release notes"
+              echo
+              echo "\`release-notes.zh.md\` is not on the release, so Rove in Chinese shows the English notes. The reason is in the log of the step \"Translate release notes into Chinese\"."
+              echo
+              echo "To add it by hand: \`gh release upload $TAG release-notes.zh.md --clobber\` (docs/RELEASING.md)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

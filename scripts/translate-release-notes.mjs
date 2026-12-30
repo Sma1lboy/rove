@@ -38,7 +38,9 @@ const run = spawnSync(
   { input: notes, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 10 * 60 * 1000 },
 )
 if (run.status !== 0) {
-  console.error(`translate-release-notes: claude exited ${run.status ?? run.signal}: ${(run.stderr || "").trim()}`)
+  const said = (text) => (text || "").trim().replace(/sk-ant-[\w-]+/g, "***").slice(-2000) || "(empty)"
+  const how = run.error ? `did not finish (${run.error.message})` : `exited ${run.status ?? run.signal}`
+  console.error(`translate-release-notes: claude ${how}\nstdout: ${said(run.stdout)}\nstderr: ${said(run.stderr)}`)
   process.exit(1)
 }
 const zh = run.stdout.trim()
