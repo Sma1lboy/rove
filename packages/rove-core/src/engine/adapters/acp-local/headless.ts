@@ -1,9 +1,17 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { compareSemver } from "../../../version.ts"
-import type { HeadlessAsk, HeadlessHost, HeadlessMode, HeadlessRunner, HeadlessSession } from "../../headless/live.ts"
+import {
+  type HeadlessAsk,
+  type HeadlessHost,
+  type HeadlessMode,
+  type HeadlessRunner,
+  type HeadlessSession,
+  toolLabel,
+} from "../../headless/live.ts"
 import { openConversation } from "../../headless/reopen.ts"
 import { planOf } from "../../headless/turn-progress.ts"
 import { ANSWER_AFTER_STOP, antigravityHistoryReader } from "../antigravity-local/history.ts"
+import { antigravityCall } from "../antigravity-local/tool-call.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
 import { type AcpNewSessionResult, type AcpPromptResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
@@ -101,6 +109,12 @@ function ranTool(id: string, state: AcpHeadlessState, host: HeadlessHost): void 
   state.openTools.add(id)
 }
 
+function acpToolLine(update: AcpSessionUpdate): string {
+  const call = antigravityCall(String(update.name ?? ""), update.rawInput ?? update.args)
+  const line = toolLabel(call.name, call.input)
+  return line === call.name ? String(update.title ?? update.name ?? "tool") : line
+}
+
 function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, host: HeadlessHost): AcpClient {
   const client: AcpClient = new AcpClient(child.stdout!, child.stdin!, {
     onUpdate: (_sid, update) => {
@@ -125,7 +139,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
         } else if (kind === "tool_call" && !state.tools.has(id)) {
           state.tools.add(id)
           ranTool(id, state, host)
-          host.tool(String(update.title ?? update.name ?? "tool"))
+          host.tool(acpToolLine(update))
         } else if (update.status === "completed" || update.status === "failed") {
           state.openTools.delete(id)
           host.tool(null)
