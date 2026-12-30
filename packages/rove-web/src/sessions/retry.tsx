@@ -24,4 +24,3 @@ export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
     toast(errorText(err), "error")
   }
 }
-
