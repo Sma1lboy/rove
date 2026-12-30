@@ -160,3 +160,16 @@ test("only a daemon that does not announce its queue is asked again and again, a
   expect(await reads(status("idle"))).toBe(1)
   expect(await reads(status("running"))).toBeGreaterThan(2)
 })
+
+test("an engine change is quiet while it waits its turn, says what holds it up, and a failed one leaves the line", async () => {
+  const restart = { model: "opus" }
+  const { queue, state, calls } = fake([item(1, "turn", { restart }), item(2, "line")])
+  const line = await mount(queue, status("running"))
+  expect(await waitForFrameText(line.frame, "1 queued")).not.toContain("2 queued")
+  state.items = [item(1, "commands", { restart, lastError: "commands" })]
+  await until(async () => (await line.frame()).includes("switch waits for running commands"))
+  state.items = [item(1, "unsure", { restart, lastError: "CANNOT_RESUME" }), item(2, "turn")]
+  await until(() => calls.length > 0)
+  expect(calls).toEqual(["cancel q-1"])
+  expect(await waitForFrameText(line.frame, "1 queued")).not.toContain("to check")
+})

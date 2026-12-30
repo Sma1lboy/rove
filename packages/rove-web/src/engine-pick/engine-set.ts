@@ -64,7 +64,7 @@ export function fitSet(engine: PickerEngine | undefined, want: Partial<EngineSet
   }
 }
 
-function rememberSet(set: EngineSet): void {
+export function rememberSet(set: EngineSet): void {
   if (!set.engine) return
   try {
     const { [set.engine]: _old, ...rest } = savedSets()

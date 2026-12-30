@@ -21,12 +21,9 @@ const ROW_MAX = 48
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text)
 
-const restartState = ({ waits }: HeldItem): string =>
-  waits === "unsure" ? "failed" : waits === "draft" || waits === "commands" ? waits : "waits"
-
 const stateOf = (t: T, item: HeldItem): string =>
   item.restart
-    ? t(`terminal.queue.switch.${restartState(item)}`)
+    ? t(`terminal.queue.switch.${item.waits}`)
     : t(`terminal.queue.state.${item.waits === undefined || item.waits === "line" ? "rest" : item.waits}`)
 
 function QueuedPicker(props: {
@@ -92,14 +89,7 @@ export async function changeQueued(
       ? items[0]
       : await showDialog<HeldItem>(dialog, (resolve) => <QueuedPicker items={items} onPick={resolve} />)
   if (!item) return
-  const hint =
-    item.waits === "unsure"
-      ? item.restart
-        ? "switch.failedHint"
-        : "unsureHint"
-      : item.waits === "aside"
-        ? "asideHint"
-        : undefined
+  const hint = item.waits === "unsure" ? "unsureHint" : item.waits === "aside" ? "asideHint" : undefined
   const mine = hint !== undefined || (!item.notice && item.waits !== "sending")
   const quiet = item.waits === "quiet"
   const note = quiet ? "quietHint" : hint

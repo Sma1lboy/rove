@@ -5,7 +5,14 @@ import { rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useState } from "react"
 import { EngineMenu, MenuRow } from "../../engine-pick/engine-menu.tsx"
-import { type PanelEngine, setLabel, setPins, useEngineSets } from "../../engine-pick/engine-set.ts"
+import {
+  type EnginePins,
+  type PanelEngine,
+  rememberSet,
+  setLabel,
+  setPins,
+  useEngineSets,
+} from "../../engine-pick/engine-set.ts"
 import { t } from "../../i18n/index.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
@@ -65,6 +72,7 @@ export function BotEngine(props: {
   runtime: ReturnType<typeof useBotRuntime>
   offer: ReturnType<typeof useBotEngines>
   effort: string
+  onEffort: (effort: string) => void
   onSessions: () => void
   onDone: () => void
 }) {
@@ -84,33 +92,17 @@ export function BotEngine(props: {
   const other = at !== current
   const working = !!live && !live.stopped && (live.working || !!live.checkin || !!live.ask || !!live.compacting)
   const key = liveKey(target.taskId, target.tabId)
-  const newModel = set.model !== selectedModelId
-  const newEffort = set.effort !== effort
-  const blocked = busy || !!row?.why || (row?.needsModel && !set.model) || (other ? working : !newModel && !newEffort)
+  const blocked = busy || !!row?.why || (row?.needsModel && !set.model) || working
 
-  const send = async (): Promise<string> => {
-    const pick = setLabel(row, set, name)
-    if (other) {
-      /* act-ok: 3 engine dialog has busy */
-      await model.client.request("bots.setEngine", { ...target, engine: at, ...setPins(set) })
-      setOptimisticBotModel(key, null)
-      return t("enginePick.doneNow", { pick })
-    }
-    if (newModel) await pickBotModel(model, target, runtime, set.model)
-    if (!newEffort) return t("enginePick.doneNow", { pick })
-    /* act-ok: 3 engine dialog has busy */
-    const { applied } = await model.client.request<{ applied: "now" | "next-start" }>("bots.setEffort" as never, {
-      ...target,
-      ...(set.effort ? { effort: set.effort } : {}),
-    })
-    return t(applied === "now" ? "enginePick.doneNow" : "enginePick.doneNext", { pick })
-  }
   const apply = async () => {
     if (blocked) return
     setBusy(true)
     setError("")
     try {
-      toast(await send())
+      /* act-ok: 3 engine dialog has busy */
+      await model.client.request("bots.setEngine", { ...target, engine: at, ...setPins(set) })
+      setOptimisticBotModel(key, null)
+      toast(t("enginePick.doneNow", { pick: setLabel(row, set, name) }))
       sets.keep()
       props.onDone()
     } catch (err) {
@@ -119,6 +111,18 @@ export function BotEngine(props: {
       setBusy(false)
       void loadSessionModel(model, target.taskId, target.tabId)
     }
+  }
+  const pick = ({ model: id, effort: level }: EnginePins) => {
+    rememberSet({
+      ...set,
+      ...(id === undefined ? {} : { model: id }),
+      ...(level === undefined ? {} : { effort: level }),
+    })
+    if (level !== undefined) props.onEffort(level)
+    if (id === undefined) return
+    void pickBotModel(model, target, runtime, id)
+      .catch((err) => toast(requestErrorText(err), "error"))
+      .finally(() => loadSessionModel(model, target.taskId, target.tabId))
   }
   const act = (op: string, args: Record<string, unknown> = {}) =>
     model.client.request(op as never, { ...target, ...args }).then(
@@ -129,16 +133,11 @@ export function BotEngine(props: {
       },
     )
 
-  const note = other
-    ? t(working ? "bots.engineBusy" : "bots.engineSwitchNote", { engine: name, from: runtime.engineName })
-    : at === MAGPIE_ENGINE && newModel
-      ? t("bots.magpieContinues")
-      : ""
-  const changed = other || newModel || newEffort
   return (
     <EngineMenu
       engines={engines}
       sets={sets}
+      running={{ engine: current, pick }}
       onEngine={setPicked}
       onDone={props.onDone}
       more={
@@ -163,9 +162,11 @@ export function BotEngine(props: {
         </>
       }
       foot={
-        changed && (
+        other && (
           <>
-            {note && <p className={`${HINT} m-0`}>{note}</p>}
+            <p className={`${HINT} m-0`}>
+              {t(working ? "bots.engineBusy" : "bots.engineSwitchNote", { engine: name, from: runtime.engineName })}
+            </p>
             <ErrorLine>{error}</ErrorLine>
             <div className={ACTIONS}>
               {working && (
@@ -185,9 +186,7 @@ export function BotEngine(props: {
                 </Button>
               )}
               <Button tone="primary" disabled={!!blocked} onClick={() => void apply()}>
-                {t(busy ? "enginePick.applying" : other ? "bots.engineSwitch" : "enginePick.applyBot", {
-                  engine: name,
-                })}
+                {t(busy ? "enginePick.applying" : "bots.engineSwitch", { engine: name })}
               </Button>
             </div>
           </>

@@ -1,5 +1,6 @@
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { chatsAsBot } from "../../bots/bots.ts"
+import { switching } from "../../engine-pick/session-pick.ts"
 import { t } from "../../i18n/index.ts"
 import { rowOf } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
@@ -74,7 +75,7 @@ export function deliverNow(
   if ((!live?.working && turn === undefined) || live?.ask || stops.get()[key] !== undefined)
     return deliver(model, taskId, tabId, prompt, false, { ask })
   const id = nextUnsentId()
-  const direct = midTurn(rowOf(model, taskId), model.tabs.get()[taskId], tabId) === "queues"
+  const direct = midTurn(rowOf(model, taskId), model.tabs.get()[taskId], tabId) === "queues" && !switching(key)
   const sent = deliver(model, taskId, tabId, prompt, true, { again: id, ask, hold: !direct, now: direct })
   const now = direct
     ? sendNow(model, taskId, tabId, id, true)

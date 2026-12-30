@@ -1,25 +1,27 @@
 # Change a running session
 
-Switch the model or effort of a conversation without losing it. The conversation carries on.
+Switch the model or effort of a conversation without losing it.
 
-![The engine menu above the message box: Claude selected, effort set to high, and a Switch button with the note that the conversation carries on](assets/sessions/engine-change.png)
+![The engine menu above the message box: Claude selected, with a Model row set to default and an Effort row set to high](assets/sessions/engine-change.png)
 
 1. Click the engine button in the message box, or right-click the session and choose **Change engine**.
-2. Pick a model and an effort.
-3. Click **Switch**.
+2. Open **Model** or **Effort** and pick one. That is all: there is nothing to confirm.
 
-In the TUI, right-click the session and choose **Change engine**.
+In the TUI, right-click the session, choose **Change engine**, and press `enter` on your choice.
 
-## While the engine is answering
+## When it takes effect
 
-| Button | What happens |
+| The engine is | The new choice is used |
 |---|---|
-| **Switch after this answer** | Waits first in the queue. Remove it there to cancel |
-| **Switch now** | Asks, then stops the answer where it is |
+| Idle | Within a few seconds |
+| Answering | From the next answer. To use it sooner, press **Stop** |
+| Not running | When it next starts |
 
-Queued messages go out after the switch. The switch also waits for commands the session is still running.
+Messages you send after picking go to the new choice. If you pick several times, the last one counts.
 
-Text you typed in the terminal and did not send is kept where Rove can read the engine's input box. Where it cannot, the menu says the text is lost.
+The switch waits while text you typed in the terminal is not sent yet, or while commands the session started are still running. The queue above the message box then says which; remove that row to keep the old choice. Rove can read unsent terminal text in Claude Code, Codex and Antigravity; in other engines it is lost.
+
+If the new choice does not work, the old one comes back and a message says so.
 
 ## Pick another engine
 

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { flushSync } from "react-dom"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
+import { switchSent, switching } from "../../engine-pick/session-pick.ts"
 import { t } from "../../i18n/index.ts"
 import { AskStack } from "../../inbox/gate-asks.tsx"
 import { overlayOpen, plainEscape, registerChatInterrupt } from "../../keys/esc-interrupt.ts"
@@ -230,6 +231,8 @@ export function TermComposer({
         wipe()
         return true
       }
+      const behind = !chat && switching(liveKey(taskId, tabId))
+      if (behind) await switchSent(liveKey(taskId, tabId))
       const going = chat
         ? how === "now"
           ? deliverNow(model, taskId, tabId, prompt, question)
@@ -239,6 +242,7 @@ export function TermComposer({
             tabId,
             prompt,
             terminalEngine,
+            ...(behind ? { queue: true } : {}),
             ...(!bot ? {} : question === undefined ? { aside: true } : { ask: question }),
           })
       uploaded()
@@ -249,7 +253,7 @@ export function TermComposer({
         setBusy(false)
       }
       const res = await going
-      if (res.queued && how !== "now") toast(t("chatbar.queuedToast"))
+      if (res.queued && (how === "hold" || (running && how !== "now"))) toast(t("chatbar.queuedToast"))
       else if (!res.queued && !res.delivered) {
         if (!chat) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
         return chat

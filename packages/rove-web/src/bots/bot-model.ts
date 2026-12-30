@@ -1,7 +1,7 @@
 import type { HeadlessLive, HeadlessModel } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { useCallback, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import type { PickerEngine } from "../engine-pick/engine-set.ts"
+import type { EnginePins, PickerEngine } from "../engine-pick/engine-set.ts"
 import {
   type ClaudeModelInfo,
   canonicalModelKey,
@@ -22,6 +22,7 @@ export interface SessionModelReply {
   readonly compactWindow?: number
   readonly pinned?: string
   readonly effort?: string
+  readonly next?: EnginePins
 }
 
 export interface OptimisticModelPick {
@@ -222,17 +223,20 @@ export function useKnownEngines(model: AppModel): readonly PickerEngine[] {
 }
 
 const modelInFlight = new Map<string, Promise<void>>()
+const modelAsked = new Map<string, number>()
 
 export function loadSessionModel(model: AppModel, taskId: string, tabId: string, stamp = ""): Promise<void> {
   const key = liveKey(taskId, tabId)
   const reqKey = `${key}|${stamp}`
   const going = modelInFlight.get(reqKey)
   if (going || !model.client) return going ?? Promise.resolve()
+  const asked = (modelAsked.get(key) ?? 0) + 1
+  modelAsked.set(key, asked)
   const req = model.client
     .request<SessionModelReply>("session.model" as never, { taskId, tabId })
     .then(
       (reply) => {
-        if (!reply || typeof reply !== "object") return
+        if (!reply || typeof reply !== "object" || modelAsked.get(key) !== asked) return
         const prev = sessionModels.get()[key]
         if (JSON.stringify(prev) !== JSON.stringify(reply)) sessionModels.set({ ...sessionModels.get(), [key]: reply })
       },

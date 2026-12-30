@@ -165,46 +165,57 @@ async function newSession({ page, phone, shoot, last, whole }: View): Promise<vo
   }
 }
 
+const nothingSaid = async (page: Page) => {
+  await expect(page.locator("[data-pill-toast]")).toHaveCount(0)
+  await expect(panel(page).getByRole("button", { name: /restart|switch|apply/i })).toHaveCount(0)
+}
+
 async function running({ page, phone, shoot, last, whole }: View): Promise<void> {
   if (phone) await page.locator("[data-tab=sessions]").click()
   await session(page, "Add pagination to invoices")
   await chip(page, "chat-engine").click()
   await whole()
   await shoot("running-menu")
-  const after = panel(page).getByRole("button", { name: "Switch after this answer" })
-  await expect(after).toHaveCount(0)
   await set(page, "effort", "high")
+  await expect.poll(() => last("tab.setEngine")).toEqual({ taskId: "T-WORK", tabId: "tab-1", effort: "high" })
+  await nothingSaid(page)
   await whole()
   await shoot("running")
-  await panel(page).getByRole("button", { name: "Switch now" }).click()
-  await expect(panel(page).getByRole("button", { name: "Stop and switch" })).toBeEnabled()
-  await shoot("running-now")
-  await panel(page).getByRole("button", { name: "Cancel" }).click()
-  await after.click()
+  await row(page, "model").click()
+  await option(page, "gpt-6-astra").click()
   await expect(panel(page)).toHaveCount(0)
-  await expect.poll(() => last("tab.setEngine")).toEqual({
-    taskId: "T-WORK",
-    tabId: "tab-1",
-    effort: "high",
-    when: "after-turn",
-  })
+  await expect.poll(() => last("tab.setEngine")).toEqual({ taskId: "T-WORK", tabId: "tab-1", model: "gpt-6-astra" })
+  await expect(chip(page, "chat-engine")).toHaveAccessibleName("Codex · gpt-6-astra · high")
+  await nothingSaid(page)
+  await shoot("running-picked")
   await page.reload()
   await page.waitForFunction(() => Reflect.get(globalThis, "__roveDemo"))
-  await page.evaluate(() =>
-    Reflect.get(globalThis, "__roveDemo").put("queue.list", {
-      items: [
-        { id: "q-1", taskId: "T-WORK", tabId: "tab-1", text: "", at: 0, waits: "turn", restart: { effort: "high" } },
-        { id: "q-2", taskId: "T-WORK", tabId: "tab-1", text: "Then update the client docs", at: 0, waits: "line" },
-      ],
-    }),
-  )
+  const queued = async (waits: string) => {
+    await page.evaluate(
+      (waits) =>
+        Reflect.get(globalThis, "__roveDemo").put("queue.list", {
+          items: [
+            { id: "q-1", taskId: "T-WORK", tabId: "tab-1", text: "", at: 0, waits, restart: { effort: "high" } },
+            { id: "q-2", taskId: "T-WORK", tabId: "tab-1", text: "Then update the client docs", at: 0, waits: "line" },
+          ],
+        }),
+      waits,
+    )
+  }
+  await queued("turn")
   if (phone) await chip(page, "chat-engine").waitFor()
   else await session(page, "Add pagination to invoices")
   const rows = page.locator('[data-tp-part="composer-queue"]').filter({ visible: true }).locator("li")
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText("Then update the client docs")
+  await shoot("queued-turn")
+  await queued("commands")
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText("Waits for running commands")
   await expect(rows.first()).toContainText("Switch to high effort")
   await expect(rows.first().getByRole("button")).toHaveCount(1)
   await expect(rows.nth(1).getByRole("button")).toHaveCount(2)
-  await shoot("queued-switch")
+  await shoot("queued-held-up")
 }
 
 async function idle({ page, phone, shoot, last }: View): Promise<void> {
@@ -217,12 +228,29 @@ async function idle({ page, phone, shoot, last }: View): Promise<void> {
   await expect(panel(page).getByRole("button", { name: "Continue in Claude" })).toBeEnabled()
   await shoot("idle-other-engine")
   await option(page, "Codex").click()
-  await set(page, "model", "default")
-  await shoot("idle")
-  await panel(page).getByRole("button", { name: "Switch", exact: true }).click()
-  await expect.poll(() => last("tab.setEngine")).toMatchObject({ taskId: "T-LAND", model: "" })
+  await expect(panel(page).getByRole("button", { name: "Continue in Claude" })).toHaveCount(0)
+  await row(page, "model").click()
+  await shoot("idle-models")
+  await option(page, "default").click()
+  await expect.poll(() => last("tab.setEngine")).toEqual({ taskId: "T-LAND", tabId: "tab-1", model: "" })
   await expect(panel(page)).toHaveCount(0)
+  await nothingSaid(page)
+  await shoot("idle-picked")
   if (phone) return
+  await chip(page, "chat-engine").click()
+  await row(page, "effort").click()
+  await expect(option(page, "high")).toBeVisible()
+  for (const key of ["ArrowUp", "ArrowUp"]) await page.keyboard.press(key)
+  expect(await last("tab.setEngine")).toEqual({ taskId: "T-LAND", tabId: "tab-1", model: "" })
+  await page.keyboard.press("Enter")
+  await expect.poll(() => last("tab.setEngine")).toMatchObject({ effort: "low" })
+  await expect(row(page, "effort")).toContainText("low")
+  await row(page, "effort").click()
+  await expect(option(page, "low")).toBeVisible()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Space")
+  await expect.poll(() => last("tab.setEngine")).toMatchObject({ effort: "medium" })
+  await page.keyboard.press("Escape")
   await chip(page, "chat-engine").click()
   await page.keyboard.press("Tab")
   await expect(panel(page).locator(":focus")).toHaveCount(1)
@@ -247,10 +275,8 @@ async function bot({ page, phone, shoot, last, whole, settled }: View): Promise<
   await whole()
   await shoot("bot")
   await set(page, "effort", "high")
-  await panel(page).getByRole("button", { name: "Apply", exact: true }).click()
+  await nothingSaid(page)
   await expect.poll(() => last("bots.setEffort")).toMatchObject({ taskId: "B-ALFRED", effort: "high" })
-  await expect(panel(page)).toHaveCount(0)
-  await chip(page, "chat-engine").click()
   await option(page, "Codex").click()
   await set(page, "model", "gpt-6-astra")
   await shoot("bot-other-engine")

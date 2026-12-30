@@ -13,7 +13,8 @@ an effort. A new place that needs the choice opens this menu; it does not lay th
 | Model, then Effort | Two rows under a line: name left, current value and `›` right. Each opens its own list, one value per row, with a way back |
 | Missing settings | An engine without effort levels has no Effort row. One that takes no model has no Model row |
 | Long model lists | A search field appears above 8 models. Below that, "Type a model ID…" is the last row |
-| Restart and hand-off | Only after something changed, at the foot of the first level |
+| A running session or bot | A press on a model or an effort of its own engine applies it: no button, note or toast. A model closes the menu, an effort goes back to the first level. Only a failure says something |
+| Hand-off to another engine | Its note and button are at the foot of the first level, once another engine is picked |
 | Dialogs and forms | One button that shows the current choice and opens the menu |
 | Bot chat | Max mode and Earlier conversations follow the settings rows |
 | Phone | The same lists in a bottom sheet |

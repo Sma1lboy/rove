@@ -105,8 +105,8 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
 | `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
 | `TASK_BUSY` | `fork-from --through`: the turn that message started is still running; fork once it ends. `tab-engine --when idle`: a turn is running |
-| `ENGINE_DRAFT` | `tab-engine`: the engine's own message box holds text that was not sent, so it was not restarted |
-| `COMMANDS_RUNNING` | `tab-engine`: commands the session started are still running, so it was not restarted; `--when now` ends them |
+| `ENGINE_DRAFT` | `tab-engine`: the engine's own message box holds text that was not sent, so it was not restarted (`--when idle` or `now`; `after-turn` waits instead) |
+| `COMMANDS_RUNNING` | `tab-engine`: commands the session started are still running, so it was not restarted (`--when idle`; `after-turn` waits instead); `--when now` ends them |
 | `CANNOT_RESUME` | `tab-engine`: Rove cannot reopen this conversation in the engine, so it was not restarted |
 | `RESTART_FAILED` | `tab-engine`: the engine did not come back with the new model or effort; the old ones were put back, and the message says whether the session runs again |
 | `MESSAGE_NOT_FOUND` | `rewind --message`, `fork-from --message`: no such message in the tab's current conversation, or it was sent into a running turn |

@@ -1,6 +1,7 @@
 import type { HeadlessSentFollowUp } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
+import { switchSent, switching } from "../engine-pick/session-pick.ts"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
@@ -375,12 +376,13 @@ export async function deliver(
   waits: boolean,
   {
     again,
-    hold = false,
+    hold: asked = false,
     now = false,
     ask: shownAsk,
   }: { again?: number; hold?: boolean; now?: boolean; ask?: string } = {},
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
+  const hold = asked || switching(key)
   const id = again ?? ++ids
   const old = outbox.get()[key]?.find((item) => item.id === again)
   const before = old?.once ? old : undefined
@@ -440,7 +442,9 @@ export async function deliver(
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, wakes: false } : item)))
       return ask(true)
     }
-    const first = wake ? wake.then(awake) : stops.get()[key]?.then(() => ask(true))
+    const waitsFor = [stops.get()[key], switchSent(key)].filter((one) => one !== undefined)
+    const ready = waitsFor.length > 0 ? Promise.all(waitsFor) : undefined
+    const first = wake ? wake.then(awake) : ready?.then(() => ask(true))
     const request = (first ?? ask(true)).catch((err) => (cold(err) ? askCold() : Promise.reject(err)))
     pending.set(id, request)
     const res = await request

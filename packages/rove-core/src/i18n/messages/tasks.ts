@@ -74,16 +74,6 @@ export const en = {
     effortLabel: "EFFORT",
     noEffort: "engine default",
     effortNone: "This engine has no effort setting.",
-    busyTitle: "The engine is still answering",
-    busyNote: "Switching now stops this answer. This conversation carries on.",
-    afterTurn: "switch after this answer",
-    now: "switch now",
-    applied: {
-      applying: "Applying…",
-      now: "Running now. The conversation stays.",
-      "after-turn": "Switches after this answer.",
-      "next-start": "Applies at the next start.",
-    },
     footer: {
       engine: "↑↓ engine",
       effort: "←→ effort",
@@ -259,16 +249,6 @@ export const zh: typeof en = {
     effortLabel: "推理强度",
     noEffort: "引擎默认",
     effortNone: "这个引擎不支持调强度。",
-    busyTitle: "引擎还在回答",
-    busyNote: "现在就换会打断这次回答。对话接着用，不会断。",
-    afterTurn: "答完这轮就换",
-    now: "现在就换",
-    applied: {
-      applying: "正在应用…",
-      now: "已换好，对话保留。",
-      "after-turn": "答完这轮就换。",
-      "next-start": "下次启动时生效。",
-    },
     footer: {
       engine: "↑↓ 引擎",
       effort: "←→ 强度",

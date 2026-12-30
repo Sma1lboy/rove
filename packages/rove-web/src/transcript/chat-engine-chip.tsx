@@ -12,7 +12,7 @@ import { ChatChip, EngineChipLabel } from "../bots/conversations/chat-chip.tsx"
 import { BotSessionsMenu } from "../bots/engine/bot-engine-switch.tsx"
 import { BotEngine, botRows } from "../bots/engine/bot-engine.tsx"
 import { EffortWord, useEffortPick } from "../engine-pick/effort.tsx"
-import { SessionEngine, useSessionPick, whyFailed } from "../engine-pick/session-engine.tsx"
+import { SessionEngine, useSessionPick } from "../engine-pick/session-engine.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
@@ -41,26 +41,7 @@ type ChipProps = { model: AppModel; task: TaskRow; tabId: string; label: string 
 
 function SessionEngineChip({ model, task, tabId, label }: ChipProps) {
   const now = useSessionPick(model, task.id, tabId)
-  const { effort, pick } = useEffortPick(
-    liveKey(task.id, tabId),
-    now.start.effort,
-    async (next) => {
-      const { applied } = await model.client.request<{ applied: "now" | "after-turn" | "next-start" }>(
-        /* act-ok: 1 engine chip holds the pick */
-        "tab.setEngine",
-        {
-          taskId: task.id,
-          tabId,
-          effort: next,
-          when: "after-turn",
-        },
-      )
-      if (applied !== "now")
-        toast(t(applied === "after-turn" ? "enginePick.doneQueued" : "enginePick.doneNext", { pick: next }))
-      await loadSessionModel(model, task.id, tabId)
-    },
-    whyFailed,
-  )
+  const { effort } = now.start
   const text = now.label || label
   const levels = now.row?.effortLevels
   return (
@@ -73,7 +54,13 @@ function SessionEngineChip({ model, task, tabId, label }: ChipProps) {
           level={effort}
           effort={
             !!levels?.length && (
-              <EffortWord key={now.engine} wordClass="pl-1" levels={levels} value={effort} onStep={pick} />
+              <EffortWord
+                key={now.engine}
+                wordClass="pl-1"
+                levels={levels}
+                value={effort}
+                onStep={(next) => now.pick({ effort: next })}
+              />
             )
           }
         />
@@ -98,11 +85,7 @@ function BotEngineChip({ model, task, tabId, label }: ChipProps) {
     stored,
     async (next) => {
       /* act-ok: 1 engine chip holds the pick */
-      const { applied } = await model.client.request<{ applied: "now" | "next-start" }>("bots.setEffort" as never, {
-        ...target,
-        effort: next,
-      })
-      if (applied !== "now") toast(t("enginePick.doneNext", { pick: next }))
+      await model.client.request("bots.setEffort" as never, { ...target, ...(next ? { effort: next } : {}) })
       await loadSessionModel(model, task.id, tabId)
     },
     requestErrorText,
@@ -155,6 +138,7 @@ function BotEngineChip({ model, task, tabId, label }: ChipProps) {
             runtime={runtime}
             offer={offer}
             effort={effort}
+            onEffort={pick}
             onSessions={() => setSessions(true)}
             onDone={close}
           />

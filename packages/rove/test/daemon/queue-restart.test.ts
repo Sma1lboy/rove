@@ -10,7 +10,7 @@ import { expect, it, vi } from "vitest"
 
 const at = { taskId: "t", tabId: "tab-1" }
 
-function boot(path: string, answer: () => string | null = () => null) {
+function boot(path: string, answer: () => string | null = () => null, opened: () => Promise<void> = async () => {}) {
   const bus = new DaemonEventBus()
   let state: TaskActivityState = "running"
   const went: unknown[] = []
@@ -24,6 +24,7 @@ function boot(path: string, answer: () => string | null = () => null) {
         const code = answer()
         if (code) return { ok: false, error: { code, message: code } }
         went.push(params)
+        await opened()
         return { ok: true, result: {} }
       },
       deliverPromptToLiveEngineTabDetailed: async (_target: unknown, text: string) => {
@@ -93,7 +94,68 @@ it("a restart that failed leaves the line and stays in sight, and the messages b
   queue.add({ ...at, text: "next message" })
   to("turn_complete")
   await vi.waitFor(() => expect(went).toEqual(["next message"]))
-  expect(rows(queue)).toEqual([["restart", "unsure"]])
+  expect(queue.rows("t")).toMatchObject([{ text: "restart", waits: "unsure", lastError: "RESTART_FAILED" }])
+})
+
+it("picks made close together change the engine once, to the last one, and a message sent after them follows", async () => {
+  const { queue, went, to } = boot(file())
+  to("idle")
+  queue.add({ ...at, text: "switch", restart: { model: "opus" }, held: true })
+  queue.add({ ...at, text: "switch", restart: { effort: "high" }, held: true })
+  queue.add({ ...at, text: "switch", restart: { model: "haiku" }, held: true })
+  queue.add({ ...at, text: "next message" })
+  await vi.waitFor(() =>
+    expect(went).toEqual([
+      { "task-id": "t", tab: "tab-1", when: "idle", model: "haiku", effort: "high" },
+      "next message",
+    ]),
+  )
+})
+
+it("picks made while the engine is changing make one more change, before the messages", async () => {
+  const { promise: opened, resolve: open } = Promise.withResolvers<void>()
+  const { queue, went, to } = boot(
+    file(),
+    () => null,
+    () => opened,
+  )
+  to("idle")
+  queue.add({ ...at, text: "switch", restart: { model: "opus" }, held: true })
+  await vi.waitFor(() => expect(rows(queue)).toEqual([["switch", "sending"]]))
+  queue.add({ ...at, text: "next message" })
+  queue.add({ ...at, text: "switch", restart: { model: "sonnet" }, held: true })
+  queue.add({ ...at, text: "switch", restart: { model: "haiku" }, held: true })
+  open()
+  await vi.waitFor(() => expect(went).toHaveLength(3))
+  expect(went).toMatchObject([{ model: "opus" }, { model: "haiku" }, "next message"])
+})
+
+it.each(["error", "rate_limited"] as const)(
+  "a pick made while answering goes in when the turn ends in %s",
+  async (end) => {
+    const { queue, went, to } = boot(file())
+    to("running")
+    queue.add({ ...at, text: "switch", restart: { model: "opus" }, held: true })
+    expect(rows(queue)).toEqual([["switch", "turn"]])
+    to(end)
+    await vi.waitFor(() => expect(went).toMatchObject([{ model: "opus" }]))
+  },
+)
+
+it("a change held up on an idle engine is tried again by itself", async () => {
+  let code: string | null = "COMMANDS_RUNNING"
+  const { queue, went, to } = boot(file(), () => code)
+  to("idle")
+  queue.add({ ...at, text: "switch", restart: { model: "opus" }, held: "commands" })
+  expect(rows(queue)).toEqual([["switch", "commands"]])
+  const look = () => queue.look([{ ...at, engine: "claude", status: "idle" } as never])
+  look()
+  await vi.waitFor(() => expect(rows(queue)).toEqual([["switch", "commands"]]))
+  code = null
+  await vi.waitFor(() => {
+    look()
+    expect(went).toMatchObject([{ model: "opus" }])
+  })
 })
 
 it("a version from before restarts reads only the messages, so it never types a restart into the engine", async () => {

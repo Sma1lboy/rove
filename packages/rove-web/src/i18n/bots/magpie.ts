@@ -1,6 +1,5 @@
 export const en = {
   magpieUnavailable: "Unavailable",
-  magpieContinues: "This conversation continues on the model you pick.",
   magpieEmpty: "Magpie has no chat models turned on.",
   magpieOff: "Turn on the Magpie mod in Mods.",
   magpieDown: "Magpie isn't running on this computer.",
@@ -9,7 +8,6 @@ export const en = {
 
 export const zh: typeof en = {
   magpieUnavailable: "不可用",
-  magpieContinues: "这段对话会接着用你选的模型。",
   magpieEmpty: "Magpie 里没有开启的对话模型。",
   magpieOff: "先在 Mods 里打开 Magpie。",
   magpieDown: "本机的 Magpie 没在运行。",

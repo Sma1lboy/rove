@@ -12,6 +12,7 @@ import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { COMMANDS, DRAFT, switchText } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { type RewindTab, rewindTab } from "../../rewind/rewind-point.ts"
 import { askingAgain, isBusy, patchTab, tabState, whileClosed } from "../../rewind/rewind-session.ts"
 import { ptyScopeOf } from "../../tabs/pty-scope.ts"
@@ -195,22 +196,24 @@ async function tabEngine(ctx: VerbContext): Promise<unknown> {
       return { ...place, applied: "next-start", restarted: false }
     }
     const busy = isBusy(await tabState(daemon, tab))
-    if (when === "after-turn") {
-      const changes = [
-        ...(model === undefined ? [] : [model || "the default model"]),
-        ...(effort === undefined ? [] : [`${effort || "default"} effort`]),
-      ]
+    const line = async (held?: string) => {
       const added = await daemon.request<{ queued: boolean; item?: { id: string } }>("queue.add", {
         ...place,
-        text: `Switch to ${changes.join(" and ")}`,
+        text: switchText(picked),
         restart: picked,
+        ...(held ? { held } : {}),
       })
-      if (added.queued) return { ...place, applied: "after-turn", restarted: false, queueId: added.item?.id }
+      return added.queued ? { ...place, applied: "after-turn", restarted: false, queueId: added.item?.id } : null
     }
+    const waiting = when === "after-turn" ? await line() : null
+    if (waiting) return waiting
     if (busy && when !== "now") throw refused(tab, "TASK_BUSY", "a turn is running; nothing was switched")
     if (when !== "now") {
       const engine = { id: tabId, vendor: tab.row.vendor, sessionId: tab.history?.sessionId }
-      if ((await commandsRunning(tab.task as CommandOwner, [engine]).catch(() => "unknown")) === true)
+      const running = (await commandsRunning(tab.task as CommandOwner, [engine]).catch(() => "unknown")) === true
+      const held = running && when === "after-turn" ? await line(COMMANDS) : null
+      if (held) return held
+      if (running)
         throw refused(
           tab,
           "COMMANDS_RUNNING",
@@ -228,6 +231,9 @@ async function tabEngine(ctx: VerbContext): Promise<unknown> {
       await restart(ctx, daemon, tab, next)
     } catch (err) {
       if (busy) await patchTab(daemon, tab, {}, ["reopening"]).catch(() => {})
+      const drafted = when === "after-turn" && err instanceof ApiError && err.code === "ENGINE_DRAFT"
+      const held = drafted ? await line(DRAFT) : null
+      if (held) return held
       throw err
     }
     return { ...place, applied: "now", restarted: true }
@@ -240,7 +246,7 @@ export const TAB_ENGINE_VERB: VerbSpec = {
   brief: "Change the model or reasoning effort of a running session, keeping its conversation.",
   group: "drive",
   summary:
-    "Change the model, the reasoning effort or both of one tab's engine. The engine is restarted and reopens the same conversation; an engine that is not running gets them at its next start (`applied: \"next-start\"`). Only this tab changes: the engine's own saved default is left alone. With --when after-turn (the default) a running turn ends first: the restart is held at the head of the tab's queue (`applied: \"after-turn\"`, `queueId`; `queue-cancel` takes it back, and it survives a daemon restart), and prompts held behind it go in once the engine is back. --when idle refuses while a turn runs (TASK_BUSY); --when now interrupts the turn. Text typed into the engine's own message box and not sent is never dropped: ENGINE_DRAFT, or the held restart waits. Commands the session left running in the background hold it back as well (COMMANDS_RUNNING), except with --when now. Returns { taskId, tabId, applied, restarted, queueId? }.",
+    "Change the model, the reasoning effort or both of one tab's engine. The engine is restarted and reopens the same conversation; an engine that is not running gets them at its next start (`applied: \"next-start\"`). Only this tab changes: the engine's own saved default is left alone. With --when after-turn (the default) a running turn ends first: the restart is held at the head of the tab's queue (`applied: \"after-turn\"`, `queueId`; `queue-cancel` takes it back, and it survives a daemon restart), and prompts held behind it go in once the engine is back. --when idle refuses while a turn runs (TASK_BUSY); --when now interrupts the turn. Text typed into the engine's own message box and not sent is never dropped, and commands the session left running in the background are not cut off: with after-turn the restart is held until that clears, on an idle tab too; --when idle refuses (ENGINE_DRAFT, COMMANDS_RUNNING); --when now refuses for typed text and ends the commands. Returns { taskId, tabId, applied, restarted, queueId? }.",
   flags: [
     F.taskId(true),
     {
