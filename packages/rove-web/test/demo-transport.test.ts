@@ -26,6 +26,12 @@ describe("the iPhone demo's bridge", () => {
       (answer("tasks.subscribe", {}, now) as { attention: { at: number }[] }).attention.map((ask) => ask.at)
     expect(at(Date.now() + 60_000)).toEqual(at(Date.now()))
   })
+  test("the first list names the installed mods, as the bridge's does, so the sidebar's pages come at once", () => {
+    const { mods } = answer("builtinMods.list") as { mods: { id: string }[] }
+    expect(mods.map((mod) => mod.id)).toContain("kanban")
+    expect(answer("tasks.subscribe", { builtinMods: true })).toMatchObject({ builtinMods: mods })
+    expect(answer("tasks.subscribe")).not.toHaveProperty("builtinMods")
+  })
   test("a setting reads back changed; an unknown op answers empty", () => {
     answer("prefs.set", { key: "theme", value: "nord" })
     expect((answer("prefs.get") as { prefs: { theme: string } }).prefs.theme).toBe("nord")

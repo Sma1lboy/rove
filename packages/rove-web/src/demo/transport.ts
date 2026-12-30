@@ -495,6 +495,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "tasks.subscribe" && isObj(entry) && entry.attention)
     entry = { ...entry, attention: resolve(entry.attention, openedAt) }
   if (op === "tasks.subscribe" && isObj(entry)) entry = demoNoWorkspace(entry) as unknown as Json
+  if (op === "tasks.subscribe" && isObj(entry) && args.builtinMods === true)
+    entry = { ...entry, builtinMods: (answer("builtinMods.list") as Obj).mods ?? [] }
   return resolve(entry, now)
 }
 
