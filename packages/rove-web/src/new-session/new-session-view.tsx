@@ -285,7 +285,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   }
   if (slow) return <PreparingWorktree title={prompt} />
   return (
-    <NewSessionFrame seed={seed} scroller={scroller} placed={remote ? remotePick !== null : pickedCount > 0}>
+    <NewSessionFrame seed={seed} scroller={scroller}>
       <form
         ref={formRef}
         className={C.SESSION_COMPOSER}

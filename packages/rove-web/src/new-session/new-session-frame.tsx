@@ -19,14 +19,7 @@ import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../transcript/attachments.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import { splitRefs } from "../transcript/uploads/refs.ts"
-import {
-  type HandoffSource,
-  type NewSessionStart,
-  actionDraftKey,
-  finishAction,
-  newSession,
-  temporarySession,
-} from "../ui.ts"
+import { type HandoffSource, type NewSessionStart, actionDraftKey, finishAction, newSession } from "../ui.ts"
 import * as C from "../ui/chat/composer.ts"
 import { ClipGlyph } from "../ui/chat/term-composer.tsx"
 import { useKeyboardScroll } from "../ui/controls/grow.ts"
@@ -39,11 +32,9 @@ export function useFallbackRepo(model: AppModel) {
 export function NewSessionFrame({
   seed,
   scroller,
-  placed = false,
   children,
 }: {
   seed: NewSessionStart
-  placed?: boolean
   scroller: Ref<HTMLDivElement>
   children: ReactNode
 }) {
@@ -53,11 +44,6 @@ export function NewSessionFrame({
       <div className={C.HERO}>
         <CelestialPlate scene={seed.sky ?? "orbit"} />
         <h1 className="m-0 font-sans text-title font-semibold text-primary">{actionTitle(seed)}</h1>
-        {!temporarySession(seed) && (
-          <p className="m-0 text-muted-foreground narrow:hidden">
-            {t(placed ? "newSession.taglinePlaced" : "newSession.tagline")}
-          </p>
-        )}
       </div>
       {children}
     </div>
