@@ -12,6 +12,17 @@ export const refuseCapture = () => {
   }
 }
 
+export const countAsks = () => {
+  const devices = navigator.mediaDevices
+  if (window !== window.top || !devices) return
+  const real = devices.getDisplayMedia.bind(devices)
+  Reflect.set(window, "__roveAsked", 0)
+  devices.getDisplayMedia = (asked) => {
+    Reflect.set(window, "__roveAsked", Number(Reflect.get(window, "__roveAsked")) + 1)
+    return real(asked)
+  }
+}
+
 export const askedIn = (page: Page): Promise<number> => page.evaluate(() => Number(Reflect.get(window, "__roveAsked") ?? 0))
 
 export async function sentTo(home: string): Promise<Map<string, string>> {

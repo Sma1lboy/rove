@@ -62,6 +62,7 @@ export const BROWSER_ERROR_CARD =
   "m-auto flex max-w-[44ch] flex-col items-center gap-3 rounded-panel outline-hairline outline-border bg-panel p-5 text-center font-sans text-meta leading-[1.5] text-muted-foreground normal-nums"
 export const BROWSER_ERROR_ACTIONS = "flex flex-wrap items-center justify-center gap-2"
 export const CAPTURE_VIDEO = "pointer-events-none fixed top-0 left-0 size-px opacity-0"
+export const CAPTURE_BEACON = "pointer-events-none fixed top-0 left-0 z-50 size-4"
 export const ANNOTATE_LAYER =
   "absolute inset-0 size-full cursor-crosshair touch-none fill-none stroke-primary [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.5]"
 export const ANNOTATE_INPUT =

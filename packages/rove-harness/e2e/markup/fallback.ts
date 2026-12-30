@@ -48,13 +48,18 @@ export const fallbackParts = ({ visit, send, shot, check, outside }: Walk) => {
       const seat = await marked(url, task)
       const { page } = seat
       const m = tools(seat)
+      const ink = await markColor(page)
       const green = async (pictures: Buffer[]) => (await Promise.all(pictures.map((png) => marksIn(page, png, "rgb(10, 125, 79)")))).map((one) => one.marked)
-      const first = await green(await send(seat))
+      const drawnIn = async (pictures: Buffer[]) => (await Promise.all(pictures.map((png) => marksIn(page, png, ink)))).reduce((sum, one) => sum + one.marked, 0)
+      const one = await send(seat)
+      const [first, big] = [await green(one), await drawnIn(one)]
       check("a mark on a 3D scene that cannot be read is taken from the screen instead", first.length === 1 && first[0]! > 20_000 && (await askedIn(page)) === 1, [first, await askedIn(page)])
       await m.begin()
       await m.circle("#gl", [60, 30])
-      const second = await green(await send(seat))
+      const two = await send(seat)
+      const [second, small] = [await green(two), await drawnIn(two)]
       check("the next one does not ask again", second.length === 1 && second[0]! > 20_000 && (await askedIn(page)) === 1, [second, await askedIn(page)])
+      check("and shows the page as it is now, with the new mark and not the old one", small > 80 && small < big * 0.85, [big, small])
       await page.evaluate(() => {
         for (const track of (Reflect.get(window, "__roveStream") as MediaStream).getTracks()) track.stop()
         Reflect.set(window, "__roveRefuse", true)

@@ -79,7 +79,7 @@ try {
   if (SHOTS) await mkdir(SHOTS, { recursive: true })
   const script = await bundled(root, "page", `import { drawPage } from ${JSON.stringify(join(DRAW, "page.ts"))}\nReflect.set(window, "__roveDraw", drawPage)`)
   const easelScript = await bundled(root, "easel", `import { pixelsOf, shadeAt } from ${JSON.stringify(join(DRAW, "pixels.ts"))}\nObject.assign(window, { __rovePixels: pixelsOf, __roveShade: shadeAt })`)
-  browser = await kind.launch()
+  browser = await kind.launch({ args: kind === chromium ? ["--disable-lcd-text"] : [] })
   const photo = await browser.newPage({ viewport: { width: 640, height: 420 } })
   const blank = kindSite(new Uint8Array())
   await photo.goto(blank.at("/photo.svg"))

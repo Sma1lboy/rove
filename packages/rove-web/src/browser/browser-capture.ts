@@ -1,5 +1,5 @@
 import { t } from "../i18n/index.ts"
-import { CAPTURE_VIDEO } from "../ui/shell/panel.ts"
+import { CAPTURE_BEACON, CAPTURE_VIDEO } from "../ui/shell/panel.ts"
 
 interface Size {
   readonly width: number
@@ -155,6 +155,7 @@ async function start(video: HTMLVideoElement, stream: MediaStream): Promise<void
 }
 
 const HELD_MS = 5 * 60_000
+const BEACON_MS = 2500
 
 let held: { readonly stream: MediaStream; readonly video: HTMLVideoElement } | null = null
 let letGo: ReturnType<typeof setTimeout> | undefined
@@ -168,12 +169,50 @@ export function endCapture(): void {
 
 const isLive = () => held?.stream.getVideoTracks()[0]?.readyState === "live"
 
+const cropIn = (stream: MediaStream, video: HTMLVideoElement, box: Box): Crop => {
+  const frame = { width: video.videoWidth, height: video.videoHeight }
+  const page = pageIn(stream.getVideoTracks()[0]?.getSettings().displaySurface, frame, window)
+  return cropRect(
+    { left: box.left + page.left, top: box.top + page.top, width: box.width, height: box.height },
+    page,
+    frame,
+  )
+}
+
+const BEACONS = [
+  [255, 0, 255],
+  [0, 255, 0],
+] as const
+let beacons = 0
+
+async function showsNow({ stream, video }: NonNullable<typeof held>): Promise<boolean> {
+  const color = BEACONS[beacons++ % 2] ?? BEACONS[0]
+  const beacon = document.createElement("div")
+  beacon.className = CAPTURE_BEACON
+  beacon.style.backgroundColor = `rgb(${color.join()})`
+  const thumb = thumber()
+  const end = performance.now() + BEACON_MS
+  const until = async (lit: boolean) => {
+    while (performance.now() < end && isLive()) {
+      const seen = thumb(video, cropIn(stream, video, { left: 4, top: 4, width: 8, height: 8 }))
+      const middle = (THUMB * THUMB + THUMB) * 2
+      if (color.every((n, i) => Math.abs((seen?.[middle + i] ?? 128) - n) < 90) === lit) return true
+      await new Promise((next) => setTimeout(next, LOOK_MS))
+    }
+    return false
+  }
+  document.body.append(beacon)
+  try {
+    if (!(await until(true))) return false
+  } finally {
+    beacon.remove()
+  }
+  return until(false)
+}
+
 async function sharedScreen() {
   clearTimeout(letGo)
-  if (held && isLive()) {
-    for (const track of held.stream.getTracks()) track.enabled = true
-    return held
-  }
+  if (held && isLive() && (await showsNow(held))) return held
   endCapture()
   const stream = await navigator.mediaDevices.getDisplayMedia({
     video: { displaySurface: "browser" },
@@ -199,19 +238,10 @@ export async function openCapture(): Promise<Capture> {
   const { stream, video } = await sharedScreen()
   const stop = () => {
     if (!isLive()) return endCapture()
-    for (const track of stream.getTracks()) track.enabled = false
     clearTimeout(letGo)
     letGo = setTimeout(endCapture, HELD_MS)
   }
-  const cropOf = (box: Box) => {
-    const frame = { width: video.videoWidth, height: video.videoHeight }
-    const page = pageIn(stream.getVideoTracks()[0]?.getSettings().displaySurface, frame, window)
-    return cropRect(
-      { left: box.left + page.left, top: box.top + page.top, width: box.width, height: box.height },
-      page,
-      frame,
-    )
-  }
+  const cropOf = (box: Box) => cropIn(stream, video, box)
   const thumb = thumber()
   const eye = watch(
     (box) => thumb(video, cropOf(box)),

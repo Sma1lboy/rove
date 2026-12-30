@@ -7,7 +7,7 @@ import { browserColumn, hopFrom } from "./browser-place/site.ts"
 import { fallbackParts } from "./markup/fallback.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
 import { drawnCapture, markColor, marksIn } from "./markup/picture.ts"
-import { askedIn, freshFrom, sentTo } from "./markup/sent.ts"
+import { askedIn, countAsks, freshFrom, sentTo } from "./markup/sent.ts"
 import { button, keepShadows, tools } from "./markup/tools.ts"
 import { matching, step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
@@ -56,7 +56,7 @@ async function visit(url: string, task: string, path: string, phone: boolean) {
   )
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
-  if (!process.env.ROVE_MARKUP_REAL_CAPTURE) await drawnCapture(page)
+  await (process.env.ROVE_MARKUP_REAL_CAPTURE ? page.addInitScript(countAsks) : drawnCapture(page))
   await page.goto(url)
   await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
   const at = page.locator("section[data-kind='browser'] iframe").filter({ visible: true }).first()
