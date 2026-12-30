@@ -78,7 +78,7 @@ const seed = (row: object = {}) => {
       "debug.inspect": () => ({ activity: { tabs: { t1: { "tab-1": { state: activity, at: 0 } } } } }),
       "engine.reportEvent": () => ({}),
       "queue.add": (item) => {
-        if (activity !== "running") return { queued: false }
+        if (activity !== "running" && !item.held) return { queued: false }
         queued.push(item)
         return { queued: true, item: { id: "q-1" }, position: 1 }
       },
@@ -154,7 +154,9 @@ it("a tab on an engine of its own keeps the change to itself", async () => {
 
 it("text typed into the engine's box and not sent is never thrown away", async () => {
   host.screen = INPUT_SCREEN.replace("❯ ", "❯ half a thought")
-  expect((await failure(run("--model", "opus"))).code).toBe("ENGINE_DRAFT")
+  expect((await failure(run("--model", "opus", "--when", "idle"))).code).toBe("ENGINE_DRAFT")
+  expect(await run("--model", "opus")).toMatchObject({ applied: "after-turn", queueId: "q-1" })
+  expect(queued).toMatchObject([{ restart: { model: "opus" }, held: "draft" }])
   expect(host).toMatchObject({ alive: true, launches: [] })
   expect(task.model).toBeUndefined()
 })
@@ -172,14 +174,16 @@ it("the waiting restart names only what was changed", async () => {
   await run("--effort", "medium")
   await run("--model", "", "--effort", "high")
   expect(queued.map((item) => item.text)).toEqual([
-    "Restart with medium effort",
-    "Restart with the default model and high effort",
+    "Switch to medium effort",
+    "Switch to the default model and high effort",
   ])
 })
 
 it("commands the session left running hold the restart back", async () => {
   host.commands = true
-  expect((await failure(run("--effort", "high"))).code).toBe("COMMANDS_RUNNING")
+  expect((await failure(run("--effort", "high", "--when", "idle"))).code).toBe("COMMANDS_RUNNING")
+  expect(await run("--effort", "high")).toMatchObject({ applied: "after-turn", queueId: "q-1" })
+  expect(queued).toMatchObject([{ restart: { effort: "high" }, held: "commands" }])
   expect(host.alive).toBe(true)
 })
 

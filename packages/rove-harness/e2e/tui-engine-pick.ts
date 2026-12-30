@@ -28,7 +28,7 @@ const SCENES: Readonly<Record<string, readonly string[]>> = {
     .concat([shot("continue-2-engine"), "tab", "tab", "wait:800", shot("continue-3-model"), "tab", "right"]),
   "change-engine": ["enter", "wait:4000", "ctrl+q", "menu:Audit token", "wait:500", "click:More", "click:Change engine"]
     .concat(["see:←→ effort", shot("change-1"), "down", shot("change-2-engine"), "up", "right", "right"])
-    .concat([shot("change-3-effort"), "enter", "see:The conversation stays."]),
+    .concat([shot("change-3-effort"), "enter", "wait:4000", shot("change-4-after")]),
   kanban: ["ctrl+a", "1", "wait:1500", shot("kanban-1"), "n", "wait:800", shot("kanban-2-new"), "ctrl+u", "ctrl+k", "text:Cache reads"]
     .concat(["tab", "tab", "tab", "wait:800", shot("kanban-3-model"), "tab", "right"]),
 }

@@ -411,6 +411,15 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     }
     return { delivered: true }
   }
+  const chosen = ops["session.model"]
+  if (op === "tab.setEngine" && isObj(chosen)) {
+    const id = String(args.taskId)
+    const model: Obj =
+      typeof args.model === "string" ? { model: args.model, pinned: args.model, source: "configured" } : {}
+    const effort: Obj = typeof args.effort === "string" ? { effort: args.effort } : {}
+    chosen[id] = { ...(isObj(chosen[id]) ? chosen[id] : {}), ...model, ...effort }
+    return { applied: "now" }
+  }
   if (op === "gate.skip" || op === "gate.unskip") return { delivered: true }
   if (op === "attention.update" && isObj(subscribed) && Array.isArray(subscribed.attention)) {
     const same = (row: Json): boolean => {

@@ -10,8 +10,10 @@ import { pinnedTabSpec } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
+import type { EngineRestart } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue-switch.ts"
+import type { QueueRow } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { tabId, taskId, taskOrigin } from "../args.ts"
-import type { OpTable } from "../types.ts"
+import type { BridgeApi, OpTable } from "../types.ts"
 
 interface ModelDeps {
   historyModel(
@@ -23,12 +25,20 @@ interface ModelDeps {
   ): Promise<string | null>
 }
 
+async function nextPick(api: BridgeApi, id: string, tab: string) {
+  const queue = await api.rpc<{ items?: readonly QueueRow[] }>("queue.list", { taskId: id }).catch(() => null)
+  const held = (queue?.items ?? []).filter((item) => item.tabId === tab && item.restart && !item.unsure)
+  if (held.length === 0) return {}
+  const next: EngineRestart = Object.assign({}, ...held.map((item) => item.restart))
+  return { next, ...(held.every((item) => item.waits === "commands") ? { nextLetsPass: true } : {}) }
+}
+
 export const sessionModelOps = (deps: ModelDeps): OpTable => ({
   "session.model": {
     kind: "read",
     destructive: false,
     wraps:
-      "readHeadlessLive + task.get + engine history readSessionModel: resolve the session's running engine and model (live > configured > session history > engine default). `pinned` and `effort` are what this tab was told to run on; absent = the engine's default",
+      "readHeadlessLive + task.get + engine history readSessionModel: resolve the session's running engine and model (live > configured > session history > engine default). `pinned` and `effort` are what this tab was told to run on; absent = the engine's default. `next` is a change picked but not in use yet (queue.list); with `nextLetsPass` it waits for running commands and messages do not wait behind it",
     async run(args, { api }) {
       const id = taskId(args)
       const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
@@ -55,7 +65,9 @@ export const sessionModelOps = (deps: ModelDeps): OpTable => ({
       const effort = bot ? bot.effort : own.effort
       const unset = engine ? engineSpec(engine as VendorId).defaultModel : undefined
       const pinned = own.model && own.model !== unset ? own.model : undefined
+      const picked = bot ? {} : await nextPick(api, id, tab)
       const pins = {
+        ...picked,
         ...(window ? { compactWindow: window } : {}),
         ...(effort ? { effort } : {}),
         ...(pinned ? { pinned } : {}),

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { QueueAuthor, TabStatus } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../../bridge.ts"
 import type { EnginePins } from "../../engine-pick/engine-set.ts"
+import { tellFailedSwitches } from "../../engine-pick/session-pick.ts"
 import { t } from "../../i18n/index.ts"
 import { everyVisible } from "../../lib/every-visible.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
@@ -39,15 +40,16 @@ export interface QueueItem {
   readonly text: string
   readonly waits?: string
   readonly restart?: EnginePins
+  readonly at?: number
+  readonly lastError?: string
   readonly by?: QueueAuthor
 }
 
 const NAMED_WAITS = ["answer", "limit", "engine", "unsure", "aside", "quiet", "sending"]
 
-const RESTART_WAITS: Record<string, string> = {
+const HELD_UP: Record<string, string> = {
   draft: "enginePick.queuedDraft",
   commands: "enginePick.queuedCommands",
-  unsure: "enginePick.queuedFailed",
 }
 
 const restartText = ({ model, effort }: EnginePins): string =>
@@ -66,7 +68,7 @@ const restartText = ({ model, effort }: EnginePins): string =>
 
 const waitText = ({ waits = "", restart }: QueueItem): string =>
   restart
-    ? t(RESTART_WAITS[waits] ?? "enginePick.queued")
+    ? t(HELD_UP[waits] ?? "chatbar.queued")
     : t(
         NAMED_WAITS.includes(waits)
           ? `chatbar.queued${waits.charAt(0).toUpperCase()}${waits.slice(1)}`
@@ -95,7 +97,9 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
       (reply) => {
         if (request !== revision.current) return
         setMissed(null)
-        const own = (reply.items ?? []).filter((item) => item.tabId === tabId)
+        const all = (reply.items ?? []).filter((item) => item.tabId === tabId)
+        tellFailedSwitches(model, taskId, all)
+        const own = all.filter((item) => !item.restart || (item.waits ?? "") in HELD_UP)
         for (const item of own) if (isPlaced(taskId, item)) clearAside(model, taskId, item.id)
         setQueue({
           items: own,

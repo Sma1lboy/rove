@@ -92,7 +92,7 @@ test("a message behind a quiet turn says so and can be sent now, also when anoth
   expect(rows("quiet", peer)).not.toContain("Remove")
 })
 
-test("a waiting engine restart names what it changes and can only be taken back", () => {
+test("a held-up engine change names what it changes and can only be taken back", () => {
   const row = (waits: string) =>
     renderToStaticMarkup(
       <QueueList
@@ -105,11 +105,11 @@ test("a waiting engine restart names what it changes and can only be taken back"
         onNow={() => {}}
       />,
     )
-  expect(row("turn")).toContain("Restart on the default model · high effort")
-  expect(row("turn")).toContain('aria-label="Remove"')
-  expect(row("turn")).not.toContain('aria-label="Edit"')
+  expect(row("draft")).toContain("Switch to the default model · high effort")
+  expect(row("draft")).toContain('aria-label="Remove"')
+  expect(row("draft")).not.toContain('aria-label="Edit"')
   expect(row("draft")).toContain("Waits for the text in the terminal")
-  expect(row("unsure")).toContain("Restart failed")
+  expect(row("commands")).toContain("Waits for running commands")
 })
 
 test("a rejected queue request keeps the prompt for retry in the thread", async () => {

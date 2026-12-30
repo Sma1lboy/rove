@@ -10,7 +10,7 @@ import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { ENGINE_MENU, ENGINE_MENU_IN_DIALOG, MENU_NOTE, SUBMENU_DIM } from "../ui/chat/composer.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { useListedModels } from "./ask-models.ts"
-import { type EngineSet, type EngineSets, type PanelEngine, modelLabel } from "./engine-set.ts"
+import { type EnginePins, type EngineSet, type EngineSets, type PanelEngine, modelLabel } from "./engine-set.ts"
 
 const LISTED = 8
 
@@ -145,6 +145,7 @@ const hasSettings = (engine: PanelEngine): boolean =>
 export function EngineMenu(props: {
   engines: readonly PanelEngine[]
   sets: EngineSets
+  running?: { readonly engine: string; readonly pick: (pins: EnginePins) => void }
   onEngine: (id: string) => void
   onDone: () => void
   compare?: EngineChipCompare
@@ -162,6 +163,7 @@ export function EngineMenu(props: {
     (e) => (several ? compare.ids.includes(e.id) : e.id === sets.set.engine) && hasSettings(e),
   )
   const at = view && engines.find((e) => e.id === view.engine)
+  const running = at?.id === props.running?.engine ? props.running : undefined
   const up = () => setView(several && view && view.part !== "engine" ? { ...view, part: "engine" } : null)
 
   const menu = () => {
@@ -174,8 +176,10 @@ export function EngineMenu(props: {
           defaultNote={several ? undefined : props.defaultNote}
           onBack={up}
           onPick={(model) => {
-            sets.change({ ...sets.of(at.id), model })
-            up()
+            if (!running) sets.change({ ...sets.of(at.id), model })
+            else if (model !== sets.of(at.id).model) running.pick({ model })
+            if (running) props.onDone()
+            else up()
           }}
         />
       )
@@ -188,7 +192,8 @@ export function EngineMenu(props: {
           value={sets.of(at.id).effort}
           onBack={up}
           onPick={(effort) => {
-            sets.change({ ...sets.of(at.id), effort })
+            if (!running) sets.change({ ...sets.of(at.id), effort })
+            else if (effort !== sets.of(at.id).effort) running.pick({ effort })
             up()
           }}
         />

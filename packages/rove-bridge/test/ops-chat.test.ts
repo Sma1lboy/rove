@@ -10,6 +10,7 @@ import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
+import { tabEngineOps } from "../src/ops/session/tab-engine.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const { confirm } = switchDeps
@@ -465,6 +466,37 @@ test("session.model reads what the tab itself was told to run on, before its ses
   const op = (tabId: string) => chatOps["session.model"]?.run({ taskId: "T-1", tabId }, { api })
   expect(await op("tab-1")).toMatchObject({ model: "opus", effort: "low", pinned: "opus" })
   expect(await op("tab-2")).toMatchObject({ model: "sonnet", effort: "high", pinned: "sonnet" })
+})
+
+test("a session's change answers once it is held, and session.model names it until it is in use", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  const held = (id: string, restart: object, extra: object = {}) => ({ id, tabId: "tab-1", restart, ...extra })
+  let holds = true
+  const { api, calls } = fakeApi({
+    "task.get": () => ({ task: { id: "T-1", vendor: "claude", model: "opus" } }),
+    "queue.add": () => (holds ? { queued: true, item: { id: "q-4" } } : { queued: false }),
+    "queue.list": () => ({
+      items: [
+        held("q-1", { model: "nope" }, { unsure: true }),
+        held("q-2", { model: "sonnet", effort: "low" }),
+        held("q-3", { model: "haiku" }),
+        { ...held("q-4", { model: "fable" }), tabId: "tab-2" },
+      ],
+    }),
+  })
+  const at = { taskId: "T-1", tabId: "tab-1" }
+  const change = (args: object) => tabEngineOps["tab.setEngine"]?.run({ ...at, ...args }, { api })
+  expect(await change({ model: "haiku" })).toMatchObject({ applied: "after-turn", queueId: "q-4" })
+  const payload = { ...at, text: "Switch to haiku", restart: { model: "haiku" }, held: true }
+  expect(calls).toEqual([{ rpc: "queue.add", payload }])
+  expect(await chatOps["session.model"]?.run(at, { api })).toMatchObject({
+    pinned: "opus",
+    next: { model: "haiku", effort: "low" },
+  })
+  holds = false
+  await change({ effort: "high" })
+  expect(calls.at(-1)).toMatchObject({ verb: "tab-engine", argv: ["--task-id=T-1", "--tab=tab-1", "--effort=high"] })
 })
 
 test("bots.setCompactWindow persists the window, pushes it live, reads back through session.model, and clears", async () => {

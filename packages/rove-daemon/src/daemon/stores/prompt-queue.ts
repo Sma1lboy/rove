@@ -6,12 +6,19 @@ import type { QueueAuthor } from "../contracts/participant-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import { loadQueue, saveQueue } from "./prompt-queue-file.ts"
+import {
+  COMMANDS,
+  DRAFT,
+  type EngineRestart,
+  IN_FLIGHT_MS,
+  letsPass,
+  markHeld,
+  takesSwitch,
+} from "./prompt-queue-switch.ts"
 import type { TabsChangedPayload } from "./tabs-store.ts"
 
 export const UNSURE = "unsure"
 export const ASIDE = "aside"
-export const DRAFT = "draft"
-export const COMMANDS = "commands"
 export const DROPPED = "dropped"
 export type QueueWait =
   | "turn"
@@ -26,11 +33,6 @@ export type QueueWait =
   | typeof COMMANDS
   | typeof UNSURE
   | typeof ASIDE
-
-export interface EngineRestart {
-  readonly model?: string
-  readonly effort?: string
-}
 
 export interface QueuedPrompt {
   readonly id: string
@@ -93,6 +95,7 @@ export class PromptQueue {
   private readonly pasting = new Set<string>()
   private readonly endedMeanwhile = new Set<string>()
   private readonly byHand = new Map<string, string>()
+  private readonly sentAt = new Map<string, number>()
   private seq = 1
   private changed: () => void = () => {}
   private readonly off: () => void
@@ -130,14 +133,17 @@ export class PromptQueue {
     notice?: boolean
     atMenu?: boolean
     restart?: EngineRestart
+    held?: true | typeof DRAFT | typeof COMMANDS
     by?: QueueAuthor
   }): QueueAddResult {
     const waiting = this.forTab(input.taskId, input.tabId)
-    const ahead = waiting.filter((item) => input.by || !item.by || !item.lastError).length
+    const ahead = waiting.filter((item) => !letsPass(item) && (input.by || !item.by || !item.lastError)).length
     const state = this.stateOf(input.taskId, input.tabId)
     const open = this.unfinished(input.taskId, input.tabId)
-    const free = ahead === 0 && !input.atMenu && !open && (state === undefined || !BUSY.has(state))
-    if (free && !input.by) return { queued: false }
+    const blocked = state !== undefined && BUSY.has(state) && !(input.restart && takesSwitch(state))
+    const rests = !input.atMenu && !open && !blocked
+    const free = ahead === 0 && rests
+    if (free && !input.by && !input.held && !waiting.some(letsPass)) return { queued: false }
     const tail = waiting.at(-1)
     if (input.notice && tail?.notice && !this.pasting.has(tail.id)) {
       const item: QueuedPrompt = { ...tail, text: `${tail.text}\n${input.text}` }
@@ -154,18 +160,19 @@ export class PromptQueue {
       ...(input.notice ? { notice: true as const } : {}),
       ...(input.restart ? { restart: { ...old?.restart, ...input.restart } } : {}),
       ...(input.by ? { by: input.by } : {}),
+      ...(typeof input.held === "string" ? { lastError: input.held } : {}),
       at: this.now(),
     }
     const rest = this.items.filter((i) => i !== old)
     const first = item.restart ? rest.findIndex((i) => waiting.includes(i) && !this.pasting.has(i.id)) : -1
     this.keep(rest.toSpliced(first < 0 ? rest.length : first, 0, item))
     const unreported = input.atMenu && !this.menuReported(input.taskId, input.tabId)
-    if (open || unreported) this.owed.add(keyOf(input.taskId, input.tabId))
+    if (open || unreported || typeof input.held === "string") this.owed.add(keyOf(input.taskId, input.tabId))
     if (state !== undefined) {
       const key = keyOf(input.taskId, input.tabId)
       if (this.last.get(key)?.state !== state) this.last.set(key, { state, at: this.now(), unconfirmed: false })
     }
-    if (free) this.start(input.taskId, input.tabId, true)
+    if (input.held ? input.held === true && rests : free) this.start(input.taskId, input.tabId, true)
     return { queued: true, item, position: this.forTab(input.taskId, input.tabId).indexOf(item) + 1 }
   }
 
@@ -293,6 +300,11 @@ export class PromptQueue {
       if (!tab || tab.engine === null) this.gone.add(key)
       if (!tab?.engine || !this.owed.has(key)) continue
       const state = this.stateOf(taskId, tabId)
+      if (state && takesSwitch(state) && this.forTab(taskId, tabId)[0]?.restart) {
+        this.owed.delete(key)
+        this.start(taskId, tabId)
+        continue
+      }
       const rests = state === undefined ? tab.status === "idle" || tab.status === "done" : DONE.has(state)
       if (rests && !this.turnOpen(taskId, tabId) && this.owed.delete(key)) this.start(taskId, tabId, true)
     }
@@ -359,12 +371,13 @@ export class PromptQueue {
   private waitOf(item: QueuedPrompt): QueueWait {
     if (item.unsure) return UNSURE
     if (item.aside) return ASIDE
-    if (this.pasting.has(item.id)) return "sending"
-    if (this.forTab(item.taskId, item.tabId)[0]?.id !== item.id) return "line"
+    if (letsPass(item)) return COMMANDS
+    if (this.pasting.has(item.id)) return item.restart && item.lastError === DRAFT ? DRAFT : "sending"
+    if (this.forTab(item.taskId, item.tabId).find((i) => !letsPass(i))?.id !== item.id) return "line"
     const key = keyOf(item.taskId, item.tabId)
     const state = this.stateOf(item.taskId, item.tabId)
     if ((state ?? this.last.get(key)?.state) === "permission_needed") return "answer"
-    if (state === "rate_limited") return "limit"
+    if (state === "rate_limited" && !item.restart) return "limit"
     if (state === "running") return "turn"
     if (this.byHand.get(key) === item.id) return "sending"
     if (this.gone.has(key)) return "engine"
@@ -387,6 +400,7 @@ export class PromptQueue {
 
   private observe(taskId: string, tabId: string, state: TaskActivityState): void {
     const key = keyOf(taskId, tabId)
+    if (state !== "idle") this.sentAt.delete(key)
     const prev = this.last.get(key)
     const answered =
       prev?.state === "permission_needed" && (this.answeredAt(taskId, tabId) ?? Number.NEGATIVE_INFINITY) >= prev.at
@@ -398,6 +412,7 @@ export class PromptQueue {
     this.last.set(key, { state, at: this.now(), unconfirmed })
     if (this.asking().includes(key) !== asked) this.settled(this.items)
     if (prev && STOPPED.has(prev.state)) this.owed.add(key)
+    if (takesSwitch(state) && this.forTab(taskId, tabId)[0]?.restart) this.start(taskId, tabId)
     if (!DONE.has(state)) return
     const owed = this.owed.delete(key)
     const ended = prev?.state === "running" || answered
@@ -416,39 +431,70 @@ export class PromptQueue {
     if (!this.forTab(taskId, tabId)[0] || this.handing.has(key)) return
     this.handing.add(key)
     try {
-      await this.settle()
-      const head = this.forTab(taskId, tabId)[0]
+      let resting: string | undefined
+      do {
+        resting = this.forTab(taskId, tabId)[0]?.id
+        await this.settle()
+      } while (this.forTab(taskId, tabId)[0]?.restart && this.forTab(taskId, tabId)[0]?.id !== resting)
+      const line = this.forTab(taskId, tabId)
+      const front = line.find((item) => !letsPass(item))
+      const asked = front !== undefined && this.byHand.get(key) === front.id
+      const head = asked ? front : line[0]
       if (!head || this.closed) return
-      const asked = this.byHand.get(key) === head.id
       this.byHand.delete(key)
-      if (!asked && (unseen ? this.turnOpen(taskId, tabId) : this.unfinished(taskId, tabId))) {
+      const flying = line.some((item) => item.restart) && this.inFlight(key)
+      if (!asked && (flying || (unseen ? this.turnOpen(taskId, tabId) : this.unfinished(taskId, tabId)))) {
         this.owed.add(key)
         this.changed()
         return
       }
-      this.pasting.add(head.id)
-      try {
-        this.write(this.items)
-      } catch (err) {
-        this.pasting.delete(head.id)
-        this.owed.add(key)
-        throw err
-      }
-      const error = await this.deliver(head)
-        .catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
-        .finally(() => this.pasting.delete(head.id))
-      if (error === null || error === DROPPED) {
-        if (head.restart || error === DROPPED) this.endedMeanwhile.add(key)
-        return this.settled(this.items.filter((i) => i.id !== head.id))
-      }
-      if (error === UNSURE) this.endedMeanwhile.add(key)
-      else if (error !== "awaiting-permission" || !this.menuReported(taskId, tabId)) this.owed.add(key)
-      const mark = error === UNSURE ? { unsure: true as const } : { lastError: error }
-      this.settled(this.items.map((i) => (i.id === head.id ? { ...i, ...mark } : i)))
+      const error = await this.hand(head, key)
+      if (!head.restart || error !== COMMANDS || this.closed || !this.resting(taskId, tabId)) return
+      const next = this.forTab(taskId, tabId).find((item) => !letsPass(item))
+      if (next) await this.hand(next, key)
     } finally {
       this.byHand.delete(key)
       this.handing.delete(key)
       if (this.endedMeanwhile.delete(key)) this.start(taskId, tabId)
     }
+  }
+
+  private inFlight(key: string): boolean {
+    return this.now() - (this.sentAt.get(key) ?? Number.NEGATIVE_INFINITY) < IN_FLIGHT_MS
+  }
+
+  private resting(taskId: string, tabId: string): boolean {
+    const state = this.stateOf(taskId, tabId)
+    return (state === undefined || DONE.has(state)) && !this.turnOpen(taskId, tabId)
+  }
+
+  private async hand(head: QueuedPrompt, key: string): Promise<string | null> {
+    this.pasting.add(head.id)
+    try {
+      this.write(this.items)
+    } catch (err) {
+      this.pasting.delete(head.id)
+      this.owed.add(key)
+      throw err
+    }
+    const error = await this.deliver(head)
+      .catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
+      .finally(() => this.pasting.delete(head.id))
+    if (!head.restart && (error === null || error === UNSURE)) this.sentAt.set(key, this.now())
+    if (error === null || error === DROPPED) {
+      if (head.restart || error === DROPPED) this.endedMeanwhile.add(key)
+      this.settled(this.items.filter((i) => i.id !== head.id))
+      return error
+    }
+    const failed = head.restart && error.startsWith(`${UNSURE}:`) ? error.slice(UNSURE.length + 1) : undefined
+    const unsure = error === UNSURE || failed !== undefined
+    if (unsure) this.endedMeanwhile.add(key)
+    else if (error !== "awaiting-permission" || !this.menuReported(head.taskId, head.tabId)) this.owed.add(key)
+    if (head.restart && !unsure) this.settled(markHeld(this.items, head, error))
+    else {
+      const mark = unsure ? { unsure: true as const, ...(failed && { lastError: failed }) } : { lastError: error }
+      this.settled(this.items.map((i) => (i.id === head.id ? { ...i, ...mark } : i)))
+    }
+    return error
   }
 }
