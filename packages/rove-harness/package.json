@@ -87,6 +87,7 @@
     "e2e:doc-view": "bun e2e/web-doc-view.ts",
     "e2e:source-view": "bun e2e/web-source-view.ts",
     "e2e:markup": "bun e2e/web-markup.ts",
+    "e2e:drawn": "bun e2e/web-drawn.ts",
     "e2e:desktop-markup": "bun e2e/desktop-markup.ts",
     "e2e:desktop-blocks": "bun e2e/desktop-blocks.ts",
     "e2e:desktop-app-gone": "bun e2e/desktop-app-gone.ts",

@@ -119,6 +119,18 @@ export async function facesIn(doc: Document, files: Files): Promise<Face[]> {
   return faces
 }
 
+export const hasUnread = (doc: Document, faces: readonly Face[], used: Iterable<Used>): boolean => {
+  const known = new Set(faces.map((face) => face.family))
+  const all = [...used]
+  return [...doc.fonts].some((font) => {
+    const family = bare(font.family)
+    if (font.status !== "loaded" || known.has(family)) return false
+    return all.some(
+      (one) => one.families.split(",").map(bare).includes(family) && covers(font.unicodeRange, one.points),
+    )
+  })
+}
+
 export async function fontCss(faces: readonly Face[], files: Files): Promise<{ css: string; lost: boolean }> {
   let lost = false
   const all = await Promise.all(

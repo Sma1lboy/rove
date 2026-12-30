@@ -1,8 +1,18 @@
 import type { Pair, Place, Scene } from "./desk.ts"
 import { placed, px } from "./geometry.ts"
-import { bordersOf } from "./looks.ts"
+import { bordersOf, looseShadow } from "./looks.ts"
 import { type Part, part } from "./sheet.ts"
 import { schemeOf } from "./tree.ts"
+
+const AROUND =
+  "-999px -999px,calc(100% + 999px) -999px,calc(100% + 999px) calc(100% + 999px),-999px calc(100% + 999px),-999px -999px"
+
+export function shadowUnder(cs: CSSStyleDeclaration, spot: Pair, size: Pair): Part | null {
+  const css = looseShadow(cs)
+  if (css === "") return null
+  const hole = `clip-path:polygon(evenodd,${AROUND},0 0,100% 0,100% 100%,0 100%,0 0);`
+  return part("div", `${css}border-radius:${cs.borderRadius};${hole}`, placed(...spot, ...size), true)
+}
 
 export const guttersOf = (el: Element, cs: CSSStyleDeclaration): Pair => {
   const box = el as HTMLElement
@@ -55,16 +65,49 @@ export function collapsedBorders(cs: CSSStyleDeclaration, size: Pair): Part | nu
   return part("div", css, placed(-x, -y, size[0] + x + Math.ceil(right / 2), size[1] + y + Math.ceil(bottom / 2)), true)
 }
 
-export function legendGap(
-  el: Element,
-  cs: CSSStyleDeclaration,
-): { readonly top: number; readonly hole: string } | null {
-  if (el.localName !== "fieldset" || px(cs.borderTopWidth) === 0) return null
-  const legend = [...el.children].find((one) => one.localName === "legend")
-  const [r, l] = [el.getBoundingClientRect(), legend?.getBoundingClientRect()]
-  if (!l || l.width === 0) return null
-  const top = Math.max(0, (l.height - px(cs.borderTopWidth)) / 2)
-  const [from, to, deep] = [l.left - r.left, l.right - r.left, px(cs.borderTopWidth)]
-  const hole = `clip-path:polygon(evenodd,-9px -9px,calc(100% + 9px) -9px,calc(100% + 9px) calc(100% + 9px),-9px calc(100% + 9px),-9px -9px,${from}px -9px,${from}px ${deep}px,${to}px ${deep}px,${to}px -9px,${from}px -9px);`
-  return { top, hole }
+export interface Framing {
+  readonly top: number
+  readonly bottom: number
+  readonly hole: string
+}
+
+export function framingOf(el: Element, cs: CSSStyleDeclaration): Framing | null {
+  const name = { fieldset: "legend", table: "caption" }[el.localName]
+  const label = [...el.children].find((one) => one.localName === name)
+  if (!label) return null
+  const [r, l] = [el.getBoundingClientRect(), label.getBoundingClientRect()]
+  if (l.width + l.height === 0) return null
+  if (name === "caption")
+    return l.top - r.top < r.bottom - l.bottom
+      ? { top: l.bottom - r.top, bottom: 0, hole: "" }
+      : { top: 0, bottom: r.bottom - l.top, hole: "" }
+  const deep = px(cs.borderTopWidth)
+  const [from, to] = [l.left - r.left, l.right - r.left]
+  const cut = `${from}px -999px,${from}px ${deep}px,${to}px ${deep}px,${to}px -999px,${from}px -999px`
+  return {
+    top: Math.max(0, (l.height - deep) / 2),
+    bottom: 0,
+    hole: deep > 0 ? `clip-path:polygon(evenodd,${AROUND},${cut});` : "",
+  }
+}
+
+export function isSealed(el: Element, cs: CSSStyleDeclaration, scene: Scene): boolean {
+  if (el.shadowRoot || el.firstChild || !(/^(div|span|section)$/.test(el.localName) || el.localName.includes("-")))
+    return false
+  const { width, height } = el.getBoundingClientRect()
+  const around = el.parentElement && scene.styleOf(el.parentElement)
+  if (!around || width < 20 || height < 20 || /flex|grid/.test(around.display) || cs.position === "absolute")
+    return false
+  const twin = el.cloneNode(false) as HTMLElement
+  twin.removeAttribute("id")
+  for (const [name, value] of [
+    ["position", "absolute"],
+    ["visibility", "hidden"],
+    ["width", `${width}px`],
+  ] as const)
+    twin.style.setProperty(name, value, "important")
+  el.after(twin)
+  const tall = twin.getBoundingClientRect().height
+  twin.remove()
+  return tall < height / 2
 }

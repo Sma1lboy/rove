@@ -2,7 +2,7 @@ import { t } from "../../i18n/index.ts"
 import type { Capture, Cut } from "../browser-capture.ts"
 import type { FrameLink } from "../preview/frame-link.ts"
 import { type Drawing, type Gap, LOST, type Lost } from "./desk.ts"
-import { pixelsOf } from "./pixels.ts"
+import { pixelsOf, shadeAt } from "./pixels.ts"
 
 const MOST_CHARS = 120_000_000
 const MOST_PX = 10_000
@@ -58,7 +58,8 @@ export function drawnCapture(link: FrameLink, frame: HTMLElement): DrawnCapture 
     stop: () => {},
     grab: async (_, cut: Cut = { top: 0, bottom: 1, from: 0, to: 1 }) => {
       const { top, bottom, from, to } = cut
-      const drawing = await link.draw({ top, bottom, from, to, dark: colorScheme === "dark" })
+      const shade = await shadeAt(window.devicePixelRatio)
+      const drawing = await link.draw({ top, bottom, from, to, dark: colorScheme === "dark", shade })
       if (!drawing) throw new Error(t("browser.drawStuck"))
       all.push(...drawing.gaps)
       return pixelsOf(drawing, backgroundColor, window.devicePixelRatio)

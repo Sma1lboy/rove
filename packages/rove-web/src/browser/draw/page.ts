@@ -1,6 +1,5 @@
 import { type Cut, type Drawing, FIRST, type Pair, type Place, type Scene, deskOf } from "./desk.ts"
-import type { Files } from "./files.ts"
-import { collapsedBorders, drawBars, guttersOf, legendGap } from "./frame.ts"
+import { collapsedBorders, drawBars, framingOf, guttersOf, isSealed, shadowUnder } from "./frame.ts"
 import {
   type Edges,
   type Matrix,
@@ -19,7 +18,7 @@ import {
   times,
   touches,
 } from "./geometry.ts"
-import { backgroundOf, boxLook, effectsOf, lineOf } from "./looks.ts"
+import { backgroundOf, boxLook, effectsOf, lineOf, shadeBy } from "./looks.ts"
 import { drawInlinePseudos, drawMarker, drawPseudos } from "./pseudo.ts"
 import { type Part, part } from "./sheet.ts"
 import { drawText, isVector, spotOf } from "./text.ts"
@@ -33,6 +32,7 @@ export interface DrawAsk {
   readonly from: number
   readonly to: number
   readonly dark: boolean
+  readonly shade?: number
 }
 
 const MOST = 2147483647
@@ -208,7 +208,7 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
     const collapsed = cs.display === "table-cell" && cs.borderCollapse === "collapse"
     const canvas = el === doc.documentElement || (el === doc.body && bareCanvas(styleOf(doc.documentElement)))
     const native = isNative(el, cs, scene)
-    const gap = legendGap(el, cs)
+    const gap = framingOf(el, cs)
     const look =
       shown && !native ? (canvas ? boxLook(cs).replace(/background-[\w-]+:[^;]*;/g, "") : boxLook(cs, !collapsed)) : ""
     const bordered = look !== "" && !collapsed && !gap
@@ -230,10 +230,17 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
       padded ? `padding:${cs.padding};` : "",
     ].join("")
     const made = part("div", desk.linked(css, scene, r), placed(...spot, ...size), look !== "" && !gap)
+    const under = shown && !own && look !== "" ? shadowUnder(cs, spot, size) : null
+    if (under) place.part.kids.push(under)
     place.part.kids.push(made)
     if (gap && look)
       made.kids.push(
-        part("div", desk.linked(look + gap.hole, scene, r), placed(0, gap.top, size[0], size[1] - gap.top), true),
+        part(
+          "div",
+          desk.linked(look + gap.hole, scene, r),
+          placed(0, gap.top, size[0], size[1] - gap.top - gap.bottom),
+          true,
+        ),
       )
     const [left, top] = [px(cs.borderLeftWidth), px(cs.borderTopWidth)]
     const inset: Pair = [
@@ -278,8 +285,7 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
     }
     const tail = shown ? drawPseudos(el, cs, r, size, inside, scene, inset) : () => {}
     if (shown) drawMarker(el, cs, r, room[0], inside, scene)
-    const sealed = el.localName.includes("-") && !el.shadowRoot && !el.firstChild && look === "" && areaOf(r) > 400
-    if (sealed && desk.win.customElements.get(el.localName)) desk.miss("part", r, scene)
+    if (shown && look === "" && touches(r, view) && isSealed(el, cs, scene)) desk.miss("part", r, scene)
     inner(el, cs, inside)
     tail()
     if (inside !== outer) drawBars(el, cs, outer, scene)
@@ -353,8 +359,9 @@ function drawDocument(
   drawTree(html, { ...FIRST, m: SAME, part: home }, scene)
 }
 
-export async function drawPage(page: Window, ask: DrawAsk, files?: Files): Promise<Drawing> {
+export async function drawPage(page: Window, ask: DrawAsk): Promise<Drawing> {
   const win = page as Window & typeof globalThis
+  shadeBy(ask.shade ?? 0)
   const room: Pair = [win.innerWidth, win.innerHeight]
   const sharp = (n: number) => Math.round(n * win.devicePixelRatio) / win.devicePixelRatio
   const view: Edges = {
@@ -363,7 +370,7 @@ export async function drawPage(page: Window, ask: DrawAsk, files?: Files): Promi
     right: sharp(Math.min(room[0] * ask.to, win.document.documentElement.clientWidth || room[0])),
     bottom: sharp(room[1] * ask.bottom),
   }
-  const desk = deskOf(win, view.right - view.left, view.bottom - view.top, files)
+  const desk = deskOf(win, view.right - view.left, view.bottom - view.top)
   const home = part("div", "position:relative;isolation:isolate;", placed(-view.left, -view.top, ...room), true)
   drawDocument(win.document, view, moved(-view.left, -view.top), home, room, ask.dark ? "dark" : "light", { desk })
   return desk.finish(home)

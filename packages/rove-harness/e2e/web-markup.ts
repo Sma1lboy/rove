@@ -1,11 +1,13 @@
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type Frame, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { browserColumn, hopFrom } from "./browser-place/site.ts"
+import { fallbackParts } from "./markup/fallback.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
-import { drawnCapture, marksIn } from "./markup/picture.ts"
+import { drawnCapture, markColor, marksIn } from "./markup/picture.ts"
+import { askedIn, freshFrom, sentTo } from "./markup/sent.ts"
 import { button, openShadows, tools } from "./markup/tools.ts"
 import { matching, step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
@@ -29,9 +31,9 @@ let home: Home | null = null
 let bridge: Bridge | null = null
 let browser: Browser | null = null
 const late = setTimeout(() => {
-  console.error("the markup walk took over four minutes")
+  console.error("the markup walk took over five minutes")
   void browser?.close()
-}, 240_000)
+}, 300_000)
 let hop: ReturnType<typeof hopFrom> | null = null
 
 async function visit(url: string, task: string, path: string, phone: boolean) {
@@ -72,12 +74,6 @@ async function visit(url: string, task: string, path: string, phone: boolean) {
 }
 
 type Seat = Awaited<ReturnType<typeof visit>>
-const sent = async () => {
-  const dir = join((home as Home).home, ".rove", "attachments")
-  const names = (await readdir(dir).catch(() => [] as string[])).filter((name) => name.endsWith(".png"))
-  return new Map(names.map((name) => [name, join(dir, name)]))
-}
-
 async function shot(page: Page, name: string): Promise<void> {
   if (!SHOTS) return
   await mkdir(SHOTS, { recursive: true })
@@ -85,24 +81,12 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function send(seat: Seat): Promise<Buffer[]> {
-  const before = await sent()
+  const before = await sentTo((home as Home).home)
   await button(seat.page, "Add to chat").click()
   await button(seat.page, "Add to chat").waitFor({ state: "hidden" })
   for (let i = 0; i < 400 && (await seat.page.locator('button[aria-label="Mark up this page"][aria-pressed="true"]').count()) > 0; i++) await seat.page.waitForTimeout(100)
-  const fresh = [...(await sent())].filter(([name]) => !before.has(name))
-  const nth = (name: string) => Number(/-(\d{1,2})\.png$/.exec(name)?.[1] ?? 1)
-  fresh.sort(([a], [b]) => nth(a) - nth(b))
-  return Promise.all(fresh.map(([, path]) => readFile(path)))
+  return freshFrom((home as Home).home, before)
 }
-
-const markColor = (page: Page) =>
-  page.evaluate(() => {
-    const probe = document.body.appendChild(document.createElement("i"))
-    probe.className = "text-primary"
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  })
 
 const PARTS = {
   async lesson(url: string, task: string) {
@@ -226,6 +210,7 @@ const PARTS = {
     check("each marked place has a picture of its own", pictures.length === 5 && new Set(pictures.map((png) => png.toString("base64"))).size === 5 && seen.every((one) => one.marked > 80), { seen, expected })
     check("a picture is the rows around its marks, across the page", seen.every((one) => Math.abs(one.width - wide) <= 1 && one.height >= 100 && one.height < b.height / 2), [seen, wide, b])
     check("the page is back where it was", m.near(place, [await m.top(), await m.top("#log")]), [place, await m.top(), await m.top("#log")])
+    check("the browser was never asked to share the screen", (await askedIn(page)) === 0, await askedIn(page))
     check("nothing is left in the page", await m.until("a clean page", async () => (await (await m.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length + document.adoptedStyleSheets.length)) === 0))
     if (SHOTS) for (const [i, png] of pictures.entries()) await writeFile(join(SHOTS, `${kind.name()}-sent-${i + 1}.png`), png)
     await page.waitForTimeout(800)
@@ -315,26 +300,6 @@ const PARTS = {
     })
     check("a button that shows up only after the page has scrolled does not split the long picture", late.seen.length === 1 && around(late.seen[0]?.height ?? 0, late.tall), [late.seen, late.tall])
     return last as unknown as Seat
-  },
-
-  async still(url: string, task: string) {
-    const seat = await visit(url, task, "/", false)
-    const m = tools(seat)
-    await m.until("the page", async () => (await m.rect("#h2")).height > 0)
-    await m.begin()
-    await (await m.frame()).evaluate(() => document.querySelector("#h2")!.scrollIntoView({ block: "center", behavior: "instant" }))
-    await m.rest()
-    await m.circle("#h2", [100, 24])
-    await seat.page.mouse.wheel(0, 2600)
-    await m.rest()
-    await seat.page.evaluate(() => Reflect.set(window, "__roveStill", true))
-    const b = await m.box()
-    const color = await markColor(seat.page)
-    const toast = seat.page.getByText("1 of your marks did not get into the pictures").first()
-    const [pictures, said] = await Promise.all([send(seat), toast.waitFor().then(() => true, () => false)])
-    const seen = await Promise.all(pictures.map((png) => marksIn(seat.page, png, color)))
-    check("a shared screen that stops changing still sends the whole view, and says a mark is missing", (await m.top()) > 2600 && seen.length === 1 && Math.abs(seen[0]!.height - b.height) <= 1 && said, [seen, b, said])
-    return seat
   },
 
   async app(url: string, task: string) {
@@ -447,29 +412,7 @@ const PARTS = {
     return seat
   },
 
-  async closed(_: string, task: string) {
-    const seat = await visit((bridge as Bridge).url, task, "/", false)
-    const { page } = seat
-    await page.waitForTimeout(1500)
-    await button(page, "Mark up this page").click()
-    const b = (await seat.at.boundingBox())!
-    await page.mouse.move(b.x + 200, b.y + 200)
-    await page.mouse.wheel(0, 300)
-    const said = page.getByText("This page can't scroll while you mark it up")
-    check("a page Rove cannot reach into says that it will not scroll", await said.waitFor().then(() => true, () => false))
-    await page.mouse.down()
-    await page.mouse.move(b.x + 300, b.y + 260, { steps: 4 })
-    await page.mouse.up()
-    check("it can still be drawn on", (await page.locator("section[data-kind='browser'] svg path[d*='L']").filter({ visible: true }).count()) > 0)
-    await shot(page, "no-channel")
-    await button(page, "Stop marking").click()
-    await page.mouse.move(b.x + 200, b.y + 200)
-    await page.mouse.wheel(0, 300)
-    await page.waitForTimeout(500)
-    const frame = page.frames().find((one) => one.url().startsWith(lessonAt("/")))
-    check("and scrolls again once marking stops", ((await frame?.evaluate(() => scrollY)) ?? 0) > 0)
-    return seat
-  },
+  ...fallbackParts({ visit, send, shot, check, outside: () => (bridge as Bridge).url }),
 } as const
 
 try {

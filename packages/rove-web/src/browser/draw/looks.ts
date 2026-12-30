@@ -2,11 +2,31 @@ import { px } from "./geometry.ts"
 
 type Listed = readonly (readonly [name: string, initial: string])[]
 
+const shaded = (value: string, by: number): string =>
+  value.replace(
+    /(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/g,
+    (_, x, y, soft) => `${Number(x) * by}px ${Number(y) * -by}px ${Number(soft) * by}px`,
+  )
+
+let shade = 0
+export const shadeBy = (by: number): void => {
+  shade = by
+}
+
+const OUTLINES = /,(?![^(]*\))/
+
+export const looseShadow = (cs: CSSStyleDeclaration): string => {
+  if (shade === 0 || cs.boxShadow === "none" || !/^rgba|\/|^transparent/.test(cs.backgroundColor)) return ""
+  const outer = cs.boxShadow.split(OUTLINES).filter((one) => !one.includes("inset"))
+  return outer.length > 0 ? `background:#000;box-shadow:${shaded(outer.join(), shade)};` : ""
+}
+
 const listed = (cs: CSSStyleDeclaration, all: Listed): string => {
   let css = ""
   for (const [name, initial] of all) {
     const value = cs.getPropertyValue(name)
-    if (value !== "" && value !== initial) css += `${name}:${value};`
+    if (value !== "" && value !== initial)
+      css += `${name}:${shade > 0 && /shadow/.test(name) ? shaded(value, shade) : value};`
   }
   return css
 }
@@ -32,6 +52,8 @@ const BACKGROUND = ["image", "position", "size", "repeat", "origin", "clip", "bl
 const MASK = ["image", "position", "size", "repeat", "origin", "clip", "mode", "composite"]
 const BORDER_IMAGE = ["source", "slice", "width", "outset", "repeat"]
 const TEXT: Listed = [
+  ["text-autospace", "no-autospace"],
+  ["text-spacing-trim", "normal"],
   ["font-family", ""],
   ["font-size", ""],
   ["font-weight", "400"],

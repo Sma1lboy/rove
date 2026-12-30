@@ -1,4 +1,5 @@
 const LATE_MS = 4000
+const FRESH_MS = 10_000
 const MOST_CSS = 4_000_000
 
 export const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
@@ -9,9 +10,17 @@ export interface Files {
   readonly text: (url: string) => Promise<string | null>
 }
 
+const byPage = new WeakMap<Window, Files>()
+
 export function filesOf(win: Window): Files {
+  const files = byPage.get(win) ?? reader(win)
+  byPage.set(win, files)
+  return files
+}
+
+function reader(win: Window): Files {
   const Reader = (win as Window & typeof globalThis).FileReader
-  const kept = new Map<string, Promise<string | null>>()
+  const kept = new Map<string, { readonly got: Promise<string | null>; readonly since: number }>()
   const get = async (url: string): Promise<Response | null> => {
     const elsewhere = !url.startsWith("blob:") && new URL(url, win.document.baseURI).origin !== win.location.origin
     const tries: RequestInit[] = elsewhere
@@ -53,10 +62,10 @@ export function filesOf(win: Window): Files {
   }
   const once = (key: string, load: () => Promise<string | null>) => {
     const had = kept.get(key)
-    if (had) return had
+    if (had && Date.now() - had.since < FRESH_MS) return had.got
     const got = load().catch(() => null)
-    kept.set(key, got)
-    void got.then((value) => value === null && kept.delete(key))
+    kept.set(key, { got, since: Date.now() })
+    setTimeout(() => kept.get(key)?.got === got && kept.delete(key), FRESH_MS)
     return got
   }
   return {

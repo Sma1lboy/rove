@@ -1,5 +1,5 @@
-import { BLANK, type Files, HATCH, filesOf } from "./files.ts"
-import { type Face, type Used, facesIn, fitting, fontCss } from "./fonts.ts"
+import { BLANK, HATCH, filesOf } from "./files.ts"
+import { type Face, type Used, facesIn, fitting, fontCss, hasUnread } from "./fonts.ts"
 import { type Edges, type Matrix, areaOf, hull, meet, touches } from "./geometry.ts"
 import { type Part, escaped, sheetOf } from "./sheet.ts"
 
@@ -75,7 +75,8 @@ const RESET =
 
 export type Desk = ReturnType<typeof deskOf>
 
-export function deskOf(win: Window & typeof globalThis, width: number, height: number, files: Files = filesOf(win)) {
+export function deskOf(win: Window & typeof globalThis, width: number, height: number) {
+  const files = filesOf(win)
   const sheet = sheetOf()
   const gaps: { what: Lost; box: Edges }[] = []
   const marks: Edges[] = []
@@ -197,7 +198,8 @@ export function deskOf(win: Window & typeof globalThis, width: number, height: n
       ])
       const wanted = new Set([...used.values()].flatMap((one) => fitting(faces, one)))
       const fonts = await fontCss([...wanted], files)
-      if (fonts.lost) gaps.push({ what: "font", box: { left: 0, top: 0, right: 0, bottom: 0 } })
+      if (fonts.lost || [...docs].some((doc) => hasUnread(doc, faces, used.values())))
+        gaps.push({ what: "font", box: { left: 0, top: 0, right: 0, bottom: 0 } })
       const fill = (text: string) =>
         text.replace(/@@rove\d+@@/g, (token) => {
           const got = answers.get(token) ?? ""

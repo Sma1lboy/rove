@@ -29,18 +29,27 @@ export function schemeOf(cs: CSSStyleDeclaration, doc: Document): "light" | "dar
     : "light"
 }
 
+const above = (el: Element): Element | null =>
+  el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null
+
 export function holdersOf({ doc, view, styleOf }: Pick<Scene, "doc" | "view" | "styleOf">): Set<Element> {
   const places = new Map<Element, string>()
-  const holders = new Set<Element>()
-  for (const el of doc.getElementsByTagName("*")) {
-    const { position } = styleOf(el)
-    places.set(el, position)
-    const strays = position !== "static" && position !== "relative"
-    if (el.shadowRoot || (strays && touches(el.getBoundingClientRect(), view, 64)))
-      for (let up = el.parentElement; up && !holders.has(up); up = up.parentElement) {
-        if (position === "absolute" && places.get(up) !== "static") break
-        holders.add(up)
-      }
+  const strays: (readonly [el: Element, position: string])[] = []
+  const look = (root: ParentNode) => {
+    for (const el of root.querySelectorAll("*")) {
+      const { position } = styleOf(el)
+      places.set(el, position)
+      if (/^(fixed|sticky|absolute)/.test(position) && touches(el.getBoundingClientRect(), view, 64))
+        strays.push([el, position])
+      if (el.shadowRoot) look(el.shadowRoot)
+    }
   }
+  look(doc)
+  const holders = new Set<Element>()
+  for (const [el, position] of strays)
+    for (let up = above(el); up; up = above(up)) {
+      if (position === "absolute" && places.get(up) !== "static") break
+      holders.add(up)
+    }
   return holders
 }

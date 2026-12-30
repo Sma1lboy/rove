@@ -142,6 +142,7 @@ const effects = html(
     ["radial", "background:radial-gradient(circle at 30% 30%,#fff,#8a4df0 60%)"],
     ["repeat", "background:repeating-linear-gradient(45deg,#333 0 10px,#666 10px 20px)"],
     ["inset", "box-shadow:inset 0 0 24px #000a,0 0 0 4px #12b5a6"],
+    ["ring", "background:none;color:#888;box-shadow:0 0 0 3px #12b5a6,0 12px 14px #0009"],
     ["tilt 3D", "transform:perspective(400px) rotateY(35deg)"],
   ]
     .map(([name, css]) => `<div class="t" style="${css}">${name}</div>`)
@@ -200,7 +201,7 @@ export const KINDS: readonly Kind[] = [
   { name: "media", path: "/media", scroll: 0, gaps: ["image"] },
   { name: "router", path: "/router", scroll: 0 },
   { name: "rtl", path: "/rtl", scroll: 120 },
-  { name: "effects", path: "/effects", scroll: 0, gaps: ["part"] },
+  { name: "effects", path: "/effects", scroll: 0, gaps: ["tilt"] },
   { name: "forms", path: "/forms", scroll: 40 },
   { name: "text", path: "/text", scroll: 0 },
   { name: "layers", path: "/layers", scroll: 130 },

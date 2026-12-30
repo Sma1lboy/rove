@@ -15,7 +15,7 @@ const countsIn = (scene: Scene) => {
   return all
 }
 
-function pseudoOf(el: Element, side: Side, r: Edges, scene: Scene) {
+function pseudoOf(el: Element, side: Side, r: Edges, scene: Scene, lines: readonly string[], inline = false) {
   const { desk } = scene
   const cs = scene.styleOf(el, `::${side}`)
   if (/^(none|normal|)$/.test(cs.content) || cs.display === "none") return null
@@ -30,9 +30,11 @@ function pseudoOf(el: Element, side: Side, r: Edges, scene: Scene) {
   desk.fontUse(cs, text)
   const kids = said.map((one) =>
     "text" in one
-      ? escaped(one.text)
+      ? escaped(inline ? one.text.replace(/^ | $/g, "\u00a0") : one.text)
       : part("img", "display:inline;", "", true, [], { src: desk.picture(one.url, r, scene) }),
   )
+  const lined = cs.display === "inline" && !outside ? lines : []
+  const words = lined.reduce<(Part | string)[]>((inside, line) => [part("span", line, "", true, inside)], kids)
   const own = ownMatrix(desk.win.DOMMatrix, cs, () => [px(cs.width), px(cs.height)])
   const show = cs.display === "list-item" ? "block" : cs.display
   const layout = `display:${show};${layoutOf(cs)}${/flex|grid/.test(show) ? innerOf(cs) : ""}`
@@ -40,7 +42,7 @@ function pseudoOf(el: Element, side: Side, r: Edges, scene: Scene) {
     ? "position:absolute;grid-area:auto;"
     : `position:${cs.position === "static" ? "static" : "relative"};`
   const css = `${layout}${position}${look}${effectsOf(cs)}${textLook(cs)}${lineOf(cs) ?? ""}${own ? matrixCss(own.matrix) : ""}${hidden ? "visibility:hidden;" : ""}`
-  return { outside, empty, one: part("span", desk.linked(css, scene, r), "", true, kids) }
+  return { outside, empty, one: part("span", desk.linked(css, scene, r), "", true, words) }
 }
 
 function ghosts(el: Element, scene: Scene): (Part | string)[] {
@@ -72,7 +74,7 @@ export function drawPseudos(
   scene: Scene,
   edge: Pair,
 ): () => void {
-  const [before, after] = [pseudoOf(el, "before", r, scene), pseudoOf(el, "after", r, scene)]
+  const [before, after] = [pseudoOf(el, "before", r, scene, place.lines), pseudoOf(el, "after", r, scene, place.lines)]
   if (before?.outside) place.part.kids.push(before.one)
   const [lead, tail] = [before, after].map((one) => (one && !one.outside ? one : null))
   if ((lead && !lead.empty) || (tail && !tail.empty)) {
@@ -107,7 +109,7 @@ export function drawInlinePseudos(
 ): void {
   for (const side of ["before", "after"] as const) {
     const r = side === "before" ? rects[0] : rects.at(-1)
-    const got = r && pseudoOf(el, side, r, scene)
+    const got = r && pseudoOf(el, side, r, scene, place.lines, true)
     if (!r || !got || got.empty) continue
     if (got.outside) {
       place.part.kids.push(got.one)
