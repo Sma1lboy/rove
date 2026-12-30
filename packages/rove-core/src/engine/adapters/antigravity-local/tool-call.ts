@@ -7,7 +7,6 @@ export interface AntigravityCall {
 
 type Args = Record<string, unknown>
 
-/** `transcript.jsonl` writes every value as JSON text; a value cut short stays as written. */
 export function decodeAntigravityArgs(args: Args): Args {
   return Object.fromEntries(
     Object.entries(args).map(([key, value]) => {
@@ -70,7 +69,6 @@ const TOOLS: Record<string, (args: Args) => readonly [name: string, input: Args]
   finish: (a) => ["finish", { description: a.result }],
 }
 
-/** agy's call in the names Rove's clients read: `command`, `file_path`, `old_string`, `description`. */
 export function antigravityCall(tool: string, args: unknown): AntigravityCall {
   const given = isObject(args) ? (args as Args) : {}
   const mapped = TOOLS[tool]?.(given)
@@ -79,7 +77,6 @@ export function antigravityCall(tool: string, args: unknown): AntigravityCall {
   return { name, input: known({ description: given.toolSummary, ...input }) }
 }
 
-/** Rove reads an answered question as `"question"="answer"`; agy writes `A1: answer`. */
 export function antigravityAnswers(questions: unknown, output: string): string {
   if (!Array.isArray(questions)) return output
   return output.replace(/^A(\d+): (.*)$/gm, (line, n: string, answer: string) => {

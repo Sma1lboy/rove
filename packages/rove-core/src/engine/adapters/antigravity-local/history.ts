@@ -124,7 +124,6 @@ interface TranscriptFile {
   readonly encoded: boolean
 }
 
-/** agy also writes `transcript_full.jsonl`: the same steps, nothing cut short and values not JSON-encoded. */
 async function transcriptFile(id: string, read: (file: string) => Promise<string>): Promise<TranscriptFile> {
   const short = antigravityTranscriptPath(id)
   const full = short.replace(/\.jsonl$/, "_full.jsonl")
