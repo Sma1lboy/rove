@@ -1,3 +1,4 @@
+import { type Site, originOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 
 export interface PortHome {
@@ -13,5 +14,11 @@ export function portHome(
   return task && machine ? { taskId: task.id, machine, label: task.machine?.label ?? machine } : undefined
 }
 
-export const askedOf = (home: PortHome | undefined) =>
-  home ? { taskId: home.taskId, machine: home.machine } : undefined
+export const askedOf = ({ host, port, tls }: Site, home: PortHome | undefined) => ({
+  port,
+  ...(host === "localhost" ? {} : { host }),
+  ...(tls ? { tls } : {}),
+  ...(home ? { taskId: home.taskId, machine: home.machine } : {}),
+})
+
+export const siteKey = (site: Site, home: PortHome | undefined): string => `${home?.machine ?? ""}\n${originOf(site)}`

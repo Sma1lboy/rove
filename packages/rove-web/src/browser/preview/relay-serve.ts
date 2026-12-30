@@ -1,3 +1,4 @@
+import type { Site } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient } from "../../bridge.ts"
 import type { RelayTransport } from "../../relay/relay-transport.ts"
 import { type PathGrant, handleProxyWsOpen, handleSwProxyFetch, requestProxyGrant } from "../local-proxy-client.ts"
@@ -27,7 +28,7 @@ export interface ServedPreview {
 
 export function servePreview(
   client: BridgeClient,
-  port: number,
+  site: Site,
   transport: RelayTransport,
   home?: PortHome,
 ): ServedPreview {
@@ -38,7 +39,7 @@ export function servePreview(
   const grantNow = async (): Promise<string> => {
     const refresh = Date.now() - askedAt > RENEW_MS
     if (refresh) askedAt = Date.now()
-    return ((await requestProxyGrant(client, port, true, { refresh, home })) as PathGrant).grant
+    return ((await requestProxyGrant(client, site, true, { refresh, home })) as PathGrant).grant
   }
   port1.onmessage = async ({ data, ports: [reply] }) => {
     if (!data || typeof data !== "object" || !reply) return

@@ -102,7 +102,7 @@ export function strangerSite() {
   return { port: server.port as number, heard, stop: () => server.stop(true) }
 }
 
-export async function viteSite(root: string) {
+export async function viteSite(root: string, host = "127.0.0.1") {
   const dir = join(root, "vite-app")
   await mkdir(join(dir, "src"), { recursive: true })
   const write = (path: string, text: string) => writeFile(join(dir, path), text)
@@ -142,13 +142,13 @@ window.whoami()
 `,
   )
   const port = await freePort()
-  const proc = Bun.spawn([VITE, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], {
+  const proc = Bun.spawn([VITE, "--port", String(port), "--strictPort", "--host", host], {
     cwd: dir,
     stdout: "ignore",
     stderr: "inherit",
   })
   for (let i = 0; i < 300; i++) {
-    const up = await fetch(`http://127.0.0.1:${port}/`).then(
+    const up = await fetch(`http://${host}:${port}/`).then(
       (r) => r.ok,
       () => false,
     )

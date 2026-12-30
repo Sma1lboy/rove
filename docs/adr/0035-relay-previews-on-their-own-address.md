@@ -9,7 +9,7 @@ Over the relay a browser reaches the computer through one tunnel that Rove's pag
 ## Decision
 
 - A static site, `packages/rove-preview`, answers for every name under one preview domain with the same files: an outer page and its service worker. No storage, no tunnel, no logs of its own.
-- The name is a hash of the computer's public key and the dev server's port, so it stays the same across visits and nobody can pick it for someone else's computer.
+- The name is a hash of the computer's public key and the number of the place (a dev server's port, see below for others), so it stays the same across visits and nobody can pick it for someone else's computer.
 - Rove's page frames the outer page and gives it a `MessagePort`. The outer page takes it only with a signature over its random number, the port and the parent page's address. The computer signs the relay address it is set to use, never one a page reports.
 - The outer page holds the previewed page in an inner frame at real paths. The service worker hands its requests to the outer page, which sends them over the port. Rove's page adds the grant, so the preview never sees it.
 - The service worker serves a navigation only when it starts inside the same preview.
@@ -23,6 +23,20 @@ Over the relay a browser reaches the computer through one tunnel that Rove's pag
 - The preview domain must be separate from the relay's, where Rove's page lives; `--relay-preview-host` refuses one that shares the relay's.
 - Changing the outer page or its message format needs a deploy, and the bridge has to keep working with the deployed one.
 - A window opened by a preview has no outer page and does not load.
+
+## Other computers and the local network (2026-12-30)
+
+- A place is one number. Plain `http://localhost` on this computer is its port. Anything else is a 37-bit hash of the computer, the scheme and the host, times 65536, plus the port. Cookies, the preview name and the relay name all follow from that number, so two hosts on one port share none of them.
+- The deployed outer page signs and hashes that number without asking what it is, so local network pages needed no deploy. It knows only `http://localhost:<port>` as a page's own whole address; for other places the script Rove puts into the page rewrites whole addresses to the page's own.
+- The bridge decides what may be reached (`preview/asked.ts` for the address, `preview/reach.ts` for what it leads to). The page's own check only picks the message.
+- A name is looked up and the bridge dials the address found, never the name, which could answer differently a moment later. Names of another computer's network are looked up on that computer.
+- Rove's own ports are checked twice: by the address as written, and by what a name leads to.
+- No certificate is checked on `https://` pages here. A server on someone's own network rarely has one that could be checked, and the same page over `http://` opens too.
+- This computer's own name counts only with `http://`. It can be a public name, whose `https://` pages open by themselves.
+- The iPhone app is left out: it draws every page of one port at `rove-port://localhost:<port>`, so two hosts would share their storage. It needs an app update first. For the same reason Rove's own service worker is told a page's port only for plain `http://localhost`.
+- A paired computer with an older Rove refuses a local network address as "not a port on this computer". The panel then says that Rove there is too old.
+- Going from one preview to another address in the same tab takes a new frame. A preview's entry page navigates once more by itself, which cancelled the way to the new address on a slow link and left the old page under it.
+- There is no question before a page opens. The owner decided this on 2026-12-30: whoever is signed in has a terminal there already.
 
 ## Sharing a site with rove.run
 

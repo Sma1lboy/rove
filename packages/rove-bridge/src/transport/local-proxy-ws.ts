@@ -2,11 +2,10 @@ import type { ServerWebSocket } from "bun"
 import type { LocalCookieJar } from "./local-proxy-cookies.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES } from "./local-proxy-shim.ts"
 import { PROXY_WAITING_MAX, sendOrEnd } from "./outgoing.ts"
-import type { FarPorts } from "./preview/far-ports.ts"
-import { isFar, portAt } from "./preview/place.ts"
+import { hostAt, originAt, tlsOf } from "./preview/place.ts"
+import type { Reach } from "./preview/reach.ts"
 
 const WS_PROTO_PARAM = "_rove_wsp"
-const LOOPBACK = ["127.0.0.1", "[::1]"]
 
 export interface ProxyWsConn {
   readonly kind: "proxy"
@@ -61,8 +60,8 @@ export class LocalProxySockets {
   constructor(
     private readonly cookies: LocalCookieJar,
     private readonly now: () => number,
+    private readonly reach: Pick<Reach, "socketUrls" | "lost">,
     private readonly log?: (line: string) => void,
-    private readonly far?: Pick<FarPorts, "socketUrls" | "look">,
   ) {}
 
   prepare(
@@ -94,16 +93,9 @@ export class LocalProxySockets {
   open(ws: ServerWebSocket<ProxyWsConn>): void {
     this.sockets.add(ws)
     const { place, targetPath } = ws.data
-    if (!this.far || !isFar(place)) {
-      this.dialUpstream(
-        ws,
-        LOOPBACK.map((host) => `ws://${host}:${place}${targetPath}`),
-      )
-      return
-    }
-    this.far.socketUrls(place, targetPath).then(
+    this.reach.socketUrls(place, targetPath).then(
       (urls) => this.dialUpstream(ws, urls),
-      () => this.close(ws, 1011, "that computer is not connected"),
+      () => this.close(ws, 1011, "that address cannot be reached"),
     )
   }
 
@@ -154,23 +146,23 @@ export class LocalProxySockets {
 
   private dialUpstream(ws: ServerWebSocket<ProxyWsConn>, [url = "", ...others]: readonly string[]): void {
     const conn = ws.data
-    const port = portAt(conn.place)
     if (conn.closed) return
     const pathname = new URL(conn.targetPath, "http://localhost").pathname
     const cookie = this.cookies.headerFor(conn.credential, conn.place, pathname, null, this.now())
     const headers: Record<string, string> = {
-      host: `localhost:${port}`,
-      origin: `http://localhost:${port}`,
+      host: hostAt(conn.place),
+      origin: originAt(conn.place),
       ...(cookie ? { cookie } : {}),
     }
     let upstream: WebSocket
     try {
       const BunWs = WebSocket as unknown as new (
         url: string,
-        opts: { protocols?: string[]; headers?: Record<string, string> },
+        opts: { protocols?: string[]; headers?: Record<string, string>; tls?: object },
       ) => WebSocket
       upstream = new BunWs(url, {
         ...(conn.protocols.length > 0 ? { protocols: [...conn.protocols] } : {}),
+        ...tlsOf(conn.place),
         headers,
       })
     } catch {
@@ -202,7 +194,7 @@ export class LocalProxySockets {
       const data = ev.data
       if (typeof data === "string") {
         if (conn.relayed && Buffer.byteLength(data, "utf8") > PROXY_MAX_RELAY_FRAME_BYTES) {
-          this.log?.(`[rove-bridge] local-proxy dropped >512KB ws text frame on :${port}`)
+          this.log?.(`[rove-bridge] local-proxy dropped >512KB ws text frame from ${hostAt(conn.place)}`)
           return
         }
         pass(ws, data)
@@ -216,7 +208,7 @@ export class LocalProxySockets {
             : null
       if (!bytes) return
       if (conn.relayed && bytes.byteLength > PROXY_MAX_RELAY_FRAME_BYTES) {
-        this.log?.(`[rove-bridge] local-proxy dropped >512KB ws binary frame on :${port}`)
+        this.log?.(`[rove-bridge] local-proxy dropped >512KB ws binary frame from ${hostAt(conn.place)}`)
         return
       }
       pass(ws, bytes)
@@ -226,12 +218,12 @@ export class LocalProxySockets {
         this.dialUpstream(ws, others)
         return
       }
-      if (isFar(conn.place) && !conn.closed) void this.far?.look(conn.place)
+      if (!conn.closed) this.reach.lost(conn.place)
       this.close(ws, ev.code, ev.reason)
     })
     upstream.addEventListener("error", () => {
       if (!opened && others.length > 0) return
-      if (!opened) this.close(ws, 1011, `localhost:${port} websocket unreachable`)
+      if (!opened) this.close(ws, 1011, `${hostAt(conn.place)} websocket unreachable`)
     })
   }
 }

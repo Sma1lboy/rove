@@ -21,8 +21,6 @@ import {
 import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import type { ProxyFrameState } from "./browser-proxy-frame.ts"
 import { type DesktopBrowserOwner, hasDesktopBrowser } from "./desktop-browser.ts"
-import { approveProxyPort } from "./preview/approved-ports.ts"
-import type { PortHome } from "./preview/port-home.ts"
 
 export function BrowserOwnerSwitch({
   owner,
@@ -163,8 +161,6 @@ export function BlankTab(props: {
   model: AppModel
   taskId: string
   active: boolean
-  hostKey?: string
-  home?: PortHome
   onOpen: (url: string) => void
 }) {
   const ports = usePagePorts(props.model, props.taskId, props.active)
@@ -178,10 +174,7 @@ export function BlankTab(props: {
               key={p.port}
               className={rowClass({ size: "file" })}
               title={p.url}
-              onClick={() => {
-                approveProxyPort(p.port, props.hostKey, props.home?.machine)
-                props.onOpen(p.url)
-              }}
+              onClick={() => props.onOpen(p.url)}
             >
               <span className={ROW_TITLE}>{p.command}</span>
               <span className="flex-none text-subtle">{`:${p.port}`}</span>

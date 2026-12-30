@@ -1,5 +1,5 @@
 export {}
-const [name = "SITE", port = "0"] = process.argv.slice(2)
+const [name = "SITE", port = "0", hostname = "127.0.0.1"] = process.argv.slice(2)
 let said = 0
 const page = (title: string, body: string) =>
   new Response(`<!doctype html><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="/look.css"><h1>${title}</h1>${body}`, {
@@ -13,7 +13,7 @@ dial()</script>`
 
 const server = Bun.serve({
   port: Number(port),
-  hostname: "127.0.0.1",
+  hostname,
   idleTimeout: 0,
   fetch(req, srv) {
     const { pathname } = new URL(req.url)

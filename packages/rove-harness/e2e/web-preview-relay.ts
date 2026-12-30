@@ -52,21 +52,20 @@ async function proofFor(token: string, bridgePort: number, port: number, nonce: 
   return reply.finally(() => socket.close())
 }
 
-async function open(on: Browser, url: string, task: string, active: number, phone = false, blocked = false, approved = true) {
+async function open(on: Browser, url: string, task: string, active: number, phone = false, blocked = false) {
   const ports = [b.port, a.port, (vite as NonNullable<typeof vite>).port]
   const context = await on.newContext({ ignoreHTTPSErrors: true, viewport: phone ? { width: 390, height: 844 } : { width: 1600, height: 900 } })
   if (blocked) await context.route(/previews\.example\.net/, (route) => route.abort())
   await context.addInitScript(
-    ([id, tabs, approved, shown, rove]) => {
+    ([id, tabs, shown, rove]) => {
       if (window !== window.top || location.origin !== rove) return
       if (localStorage.getItem("rove.web.panels")) return
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "browser", active: shown, recent: [shown], next: 4, tabs }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "browser" }))
-      localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: approved }))
       localStorage.setItem("canary", "ROVE-CANARY")
     },
-    [task, ports.map((p, i) => ({ id: `t${i + 1}`, urls: [`http://localhost:${p}/`], at: 0 })), approved ? ports : [], `t${active}`, new URL(url).origin] as const,
+    [task, ports.map((p, i) => ({ id: `t${i + 1}`, urls: [`http://localhost:${p}/`], at: 0 })), `t${active}`, new URL(url).origin] as const,
   )
   const page = await context.newPage()
   page.setDefaultTimeout(20_000)
@@ -293,7 +292,7 @@ async function walk(name: string, on: Browser, url: string, token: string, task:
 async function says(name: string, on: Browser, url: string, task: string, what: string, words: RegExp, blocked: boolean): Promise<void> {
   for (const phone of [false, true]) {
     const width = phone ? "phone" : "desktop"
-    const { context, page, shoot } = await open(on, url, task, 2, phone, blocked, blocked)
+    const { context, page, shoot } = await open(on, url, task, 2, phone, blocked)
     const said = page.getByText(words).filter({ visible: true }).first()
     const told = await until(what, () => said.isVisible())
     const inside = await until("the whole message on screen", () => said.locator("xpath=..").evaluate((el) => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth))

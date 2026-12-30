@@ -22,7 +22,7 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
   const syncContext = () => {
     const { taskId } = model.selection.get()
     const row = [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()].find((task) => task.id === taskId)
-    setActiveBrowserContext(taskId, client.conn.get().hello?.host, portHome(row)?.machine)
+    setActiveBrowserContext(taskId, portHome(row)?.machine)
   }
   syncContext()
   model.selection.subscribe(syncContext)

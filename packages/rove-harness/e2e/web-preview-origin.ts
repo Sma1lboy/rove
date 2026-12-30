@@ -40,14 +40,13 @@ async function walk(name: string, open: Browser, url: string, task: string, port
   const context = await open.newContext({ viewport: { width: 1600, height: 900 } })
   const urls = [at(b.port), at(a.port), at(app.port)]
   await context.addInitScript(
-    ([id, tabs, ports]) => {
+    ([id, tabs]) => {
       if (window !== window.top || !document.querySelector || localStorage.getItem("rove.web.panels")) return
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "browser", active: "t1", recent: ["t1"], next: 4, tabs }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
-      localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: ports }))
       localStorage.setItem("canary", "ROVE-CANARY")
     },
-    [task, urls.map((u, i) => ({ id: `t${i + 1}`, urls: [u], at: 0 })), [a.port, b.port, app.port]] as const,
+    [task, urls.map((u, i) => ({ id: `t${i + 1}`, urls: [u], at: 0 }))] as const,
   )
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
@@ -240,14 +239,13 @@ async function blockedPort(name: string, open: Browser, url: string, task: strin
   const context = await open.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1600, height: 900 } })
   await context.route(/:27[89]\d\d\/|:28[0-7]\d\d\//, (route) => route.abort())
   await context.addInitScript(
-    ([id, target, port]) => {
+    ([id, target]) => {
       if (window !== window.top) return
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "browser", active: "t1", recent: ["t1"], next: 2, tabs: [{ id: "t1", urls: [target], at: 0 }] }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "browser" }))
-      localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: [port] }))
     },
-    [task, at(a.port), a.port] as const,
+    [task, at(a.port)] as const,
   )
   const page = await context.newPage()
   await page.goto(url)

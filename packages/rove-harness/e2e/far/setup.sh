@@ -5,12 +5,13 @@ code=$(cd "$(dirname "$0")/../../../.." && pwd)
 sudo mkdir -p /srv/hub/tmp /srv/ctl /srv/farbin /srv/hubbin
 sudo chown -R "$(id -u)" /srv/hub /srv/ctl /srv/farbin /srv/hubbin
 sudo chmod 1777 /srv/hub/tmp
-echo "127.0.0.1 deck hubmac" | sudo tee -a /etc/hosts >/dev/null
+printf "127.0.0.1 deck hubmac\n10.77.0.5 nas.local\n" | sudo tee -a /etc/hosts >/dev/null
 sudo hostname deck
 sudo cp "$(command -v nsenter)" /srv/nsx
 sudo setcap cap_sys_admin,cap_sys_chroot,cap_sys_ptrace+ep /srv/nsx
 sudo ip netns add farnet
 sudo ip netns exec farnet ip link set lo up
+sudo ip netns exec farnet ip addr add 10.77.0.5/24 dev lo
 sudo unshare -m -u bash -c 'mount --bind /srv/hub/tmp /tmp; hostname hubmac; echo $$ > /srv/ctl/hubpid; exec sleep infinity' </dev/null >/dev/null 2>&1 &
 cat > /srv/farbin/carry.mjs <<'JS'
 import { connect } from "node:net"

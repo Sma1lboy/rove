@@ -39,7 +39,6 @@ export async function previews(context: BrowserContext, A: string, B: string): P
       "rove.web.panels": JSON.stringify({ [A]: { columns: [column], weights: {} }, [B]: { columns: [column], weights: {} } }),
       "rove.web.panelOpen": "1",
       "rove.web.phoneView": JSON.stringify({ [`${A}::tab-1`]: "browser", [`${B}::tab-1`]: "browser" }),
-      "rove.proxyPorts.v1": JSON.stringify({ default: [site.port] }),
     },
   )
   const page = await context.newPage()

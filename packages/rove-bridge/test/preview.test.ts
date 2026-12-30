@@ -235,7 +235,7 @@ describe("a preview on its own port", () => {
     const proxy = new LocalPortProxy()
     proxy.previews.serveOn("127.0.0.1")
     const page = { origin: "http://[fe80::1]:7878", own: true, relayed: false, closed: new AbortController().signal }
-    expect(() => proxy.openFor("shared", dev.port, page)).toThrow("IPv6")
+    await expect(proxy.openFor("shared", dev.port, page)).rejects.toThrow("IPv6")
   })
 })
 

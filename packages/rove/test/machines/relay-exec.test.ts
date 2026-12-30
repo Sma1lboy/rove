@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "nod
 import { connect, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { relayPortFailure } from "@sma1lboy/rove-core/machines/port-forward.ts"
+import { lanIps } from "@sma1lboy/rove-core/machines/ports/lan-lookup.ts"
+import { relayPortFailure } from "@sma1lboy/rove-core/machines/ports/port-forward.ts"
 import { startMachineRelayHost } from "@sma1lboy/rove-core/machines/relay/host.ts"
 import { RelayLink } from "@sma1lboy/rove-core/machines/relay/link.ts"
 import { newPairingId, removeHostPairing, saveHostPairing } from "@sma1lboy/rove-core/machines/relay/store.ts"
@@ -136,9 +137,14 @@ describe("commands through a relay pairing", () => {
     expect((await ask()).length).toBe(0)
     denied = []
     expect(relayPortFailure(ends.at(-1) ?? null)).toBe("barred")
-    to = { port, address: "10.0.0.1" as "::1" }
-    expect((await ask()).length).toBe(0)
-    expect(ends.at(-1)).toBe(PORT_REFUSED)
+    for (const address of ["169.254.169.254", "8.8.8.8", "0.0.0.0", "example.com", "::ffff:10.0.0.1"]) {
+      to = { port, address }
+      expect((await ask()).length, address).toBe(0)
+      expect(ends.at(-1), address).toBe(PORT_REFUSED)
+    }
+    to = { port, address: `rove-test-${process.pid}.local` }
+    await lanIps(to.address, async () => ["127.0.0.1"])
+    expect((await ask()).equals(bytes)).toBe(true)
     site.close()
     to = { port, address: "127.0.0.1" }
     expect((await ask()).length).toBe(0)

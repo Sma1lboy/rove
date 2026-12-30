@@ -1,3 +1,4 @@
+import type { Site } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../../bridge.ts"
 import { type PortHome, askedOf } from "./port-home.ts"
@@ -23,21 +24,21 @@ export function troubleOf(view: PortView | null, missedWhenOpen: number | null):
 export function usePortState(
   client: BridgeClient,
   home: PortHome | undefined,
-  port: number | null,
+  site: Site | null,
   enabled: boolean,
 ): PortTrouble | null {
   const [view, setView] = useState<PortView | null>(null)
   const missedWhenOpen = useRef<number | null>(null)
-  const { taskId, machine } = home ?? {}
+  const asked = home && site && enabled ? JSON.stringify(askedOf(site, home)) : null
   useEffect(() => {
     setView(null)
     missedWhenOpen.current = null
-    if (!enabled || port === null || !taskId || !machine) return
+    if (asked === null) return
+    const at = JSON.parse(asked) as object
     let live = true
     let timer = 0
     const ask = (seen?: string) => {
-      const asked = askedOf({ taskId, machine, label: machine })
-      client.request<PortView>("browser.portState", { port, ...asked, ...(seen ? { seen } : {}) }).then(
+      client.request<PortView>("browser.portState", { ...at, ...(seen ? { seen } : {}) }).then(
         (next) => {
           if (!live) return
           if (next.state === "open") missedWhenOpen.current = next.missed
@@ -54,6 +55,6 @@ export function usePortState(
       live = false
       window.clearTimeout(timer)
     }
-  }, [client, taskId, machine, port, enabled])
+  }, [client, asked])
   return troubleOf(view, missedWhenOpen.current)
 }

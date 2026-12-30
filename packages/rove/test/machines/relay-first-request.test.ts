@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { connect, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { forwardLoopback } from "@sma1lboy/rove-core/machines/port-forward.ts"
+import { forwardPort } from "@sma1lboy/rove-core/machines/ports/port-forward.ts"
 import { startMachineRelayHost } from "@sma1lboy/rove-core/machines/relay/host.ts"
 import { ensureRelayForwards } from "@sma1lboy/rove-core/machines/relay/link.ts"
 import { newPairingId, saveHostPairing, saveLink } from "@sma1lboy/rove-core/machines/relay/store.ts"
@@ -42,7 +42,7 @@ const deck = { host: "deck", auth: { kind: "key" }, relay: { id, server: relay.u
 writeFileSync(join(hub, ".config", "rove", "state.json"), JSON.stringify({ machines: { deck } }))
 if (process.argv[1] === "daemon") console.log(await ensureRelayForwards("deck", deck, hub))
 else {
-  const { path } = await forwardLoopback("deck", site.address().port, "127.0.0.1", () => {}, hub)
+  const { path } = await forwardPort("deck", site.address().port, "127.0.0.1", () => {}, hub)
   const conn = connect(path, () => conn.write("hi"))
   conn.on("data", (chunk) => {
     console.log(String(chunk))

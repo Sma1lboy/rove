@@ -1,3 +1,5 @@
+import { siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+
 export type Frameable = "yes" | "self" | "unreachable" | "remote" | "proxy"
 
 const FILE = "file:"
@@ -65,19 +67,18 @@ export function localAddress(url: string): string | null {
   const parsed = new URL(url)
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
   if (EVERY_ADDRESS.has(parsed.hostname)) parsed.hostname = "localhost"
-  return isLoopbackHost(parsed.hostname) ? parsed.href : null
+  return siteOf(parsed.href) ? parsed.href : null
 }
 
-const BARE_LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?([/?#]|$)/i
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+([/?#]|$))/i
 
-export function normalizeUrl(input: string): string | null {
+export function normalizeUrl(input: string, own?: string): string | null {
   const text = input.trim()
   if (!text || /\s/.test(text)) return null
   if (SCHEME.test(text) && !/^https?:\/\//i.test(text)) return null
   const withScheme = /^https?:\/\//i.test(text)
     ? text
-    : BARE_LOOPBACK.test(text)
+    : siteOf(`http://${text}`, own)
       ? `http://${text}`
       : `https://${text.replace(/^\/\//, "")}`
   try {
@@ -89,15 +90,10 @@ export function normalizeUrl(input: string): string | null {
   }
 }
 
-export function loopbackPort(url: string): number | null {
-  try {
-    const parsed = new URL(url)
-    if (!isLoopbackHost(parsed.hostname)) return null
-    const port = Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80))
-    return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null
-  } catch {
-    return null
-  }
+export interface Proxies {
+  readonly ports?: boolean
+  readonly lan?: boolean
+  readonly own?: string
 }
 
 export function canFrame(
@@ -105,15 +101,16 @@ export function canFrame(
   page: Pick<Location, "origin" | "hostname">,
   local: boolean = isLoopbackHost(page.hostname),
   native = false,
-  canProxy = false,
+  proxies: Proxies = {},
 ): Frameable {
   const target = new URL(url)
   if (target.origin === page.origin) return "self"
   if (native) return "yes"
-  if (isLoopbackHost(target.hostname)) {
-    if (local) return "yes"
-    return canProxy && target.protocol === "http:" ? "proxy" : "remote"
-  }
+  const site = siteOf(url, proxies.own)
+  const plain = site?.host === "localhost" && !site.tls
+  if (plain && local) return "yes"
+  if (site && (plain ? proxies.ports : proxies.lan)) return "proxy"
+  if (site?.host === "localhost") return local ? "yes" : "remote"
   return target.protocol === "https:" ? "yes" : "unreachable"
 }
 

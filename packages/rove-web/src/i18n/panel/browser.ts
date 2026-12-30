@@ -17,8 +17,6 @@ export const en = {
   loopbackRefused: "{host} isn't responding. Start your dev server and try again.",
   remote: "{host} runs on the Rove machine, not on this one.",
   relayOff: "{host} does not open over the relay for now. Open it on {machine}, or in Rove Desktop there.",
-  proxyConfirm: "Open {host} on {machine} through Rove's encrypted proxy?",
-  proxyOpen: "Open {host}",
   proxyConnecting: "Connecting to {host}…",
   proxyBlocked: "{host} belongs to Rove and can't be proxied.",
   proxyNeedsSw:
@@ -35,7 +33,6 @@ export const en = {
   farTooOld: "Rove on {machine} is too old to open {host} from here. Update it there.",
   farSandbox: "{machine} is a sandbox, and {host} on it can't open here.",
   farBehind: "This session's files are on another computer behind {machine}, so {host} can't open here.",
-  farHttp: "Only http pages on {machine} open here; {host} uses https.",
   farOld: "{host} is on {machine}. Update Rove on {hub} to open it here.",
   previewPort:
     "This browser can't reach port {port} on {host}, where the preview is served. Check that computer's firewall.",
@@ -138,8 +135,6 @@ export const zh: typeof en = {
   loopbackRefused: "无法连接到 {host}。请确认本地服务已启动后重试。",
   remote: "{host} 运行在 Rove 所在的机器上，不在这台设备上。",
   relayOff: "经中继时暂不打开 {host}。请在 {machine} 上打开，或用那台电脑上的 Rove Desktop。",
-  proxyConfirm: "通过 Rove 加密通道打开 {machine} 上的 {host}？",
-  proxyOpen: "打开 {host}",
   proxyConnecting: "正在连接 {host}…",
   proxyBlocked: "{host} 是 Rove 自身端口，不能代理。",
   proxyNeedsSw:
@@ -154,7 +149,6 @@ export const zh: typeof en = {
   farTooOld: "{machine} 上的 Rove 太旧，在这里打不开 {host}。请先在那台更新。",
   farSandbox: "{machine} 是沙箱，在这里打不开它的 {host}。",
   farBehind: "这个会话的文件在 {machine} 后面的另一台电脑上，{host} 在这里打不开。",
-  farHttp: "{machine} 上只有 http 网页能在这里打开；{host} 用的是 https。",
   farOld: "{host} 在 {machine} 上。请先更新 {hub} 上的 Rove，才能在这里打开。",
   previewPort: "这个浏览器连不上 {host} 的 {port} 端口，预览从那里打开。请检查那台电脑的防火墙。",
   previewSealed: "这个预览里用不了浏览器存储，页面里嵌的本地页面不显示，其他内容也可能不全。",

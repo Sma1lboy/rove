@@ -1,14 +1,13 @@
 import { carryPanels, oldLayout } from "../blocks/block-legacy.ts"
 import { blocksAreNew, revealTab, startBlocks, tabShown } from "../blocks/block-state.ts"
 import { type BrowserColumn, type BrowserTab, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
-import { localAddress, loopbackPort } from "../browser/browser-url.ts"
+import { localAddress } from "../browser/browser-url.ts"
 import {
   browserPanelKey,
   clearNativeTabTitle,
   closeNativePanelTab,
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
-import { approveProxyPort } from "../browser/preview/approved-ports.ts"
 import { openedAgain } from "../files/open-again.ts"
 import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow, returnedPlace } from "../shell/layout.ts"
@@ -88,12 +87,10 @@ const asleep = new WeakSet<BrowserTab | DiffColumn>([
 ])
 
 let activeTaskId: string | null = null
-let activeHostKey: string | undefined
 let activeMachine: string | undefined
 
-export function setActiveBrowserContext(taskId: string | null, hostKey?: string, machine?: string): void {
+export function setActiveBrowserContext(taskId: string | null, machine?: string): void {
   activeTaskId = taskId
-  activeHostKey = hostKey
   activeMachine = machine
 }
 
@@ -273,10 +270,7 @@ export function openActiveBrowser(url: string): boolean {
   } catch {
     return false
   }
-  const address = localAddress(url) ?? url
-  const port = loopbackPort(address)
-  if (port !== null) approveProxyPort(port, activeHostKey, activeMachine)
-  openBrowser(activeTaskId, address)
+  openBrowser(activeTaskId, localAddress(url) ?? url)
   return true
 }
 

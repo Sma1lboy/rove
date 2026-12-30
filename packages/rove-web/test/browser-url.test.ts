@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import {
+  type Proxies,
   canFrame,
   elidePath,
   frameNote,
   isLoopbackHost,
-  loopbackPort,
   normalizePath,
   normalizeUrl,
 } from "../src/browser/browser-url.ts"
@@ -17,6 +17,11 @@ describe("normalizeUrl", () => {
     expect(normalizeUrl("localhost:3000")).toBe("http://localhost:3000/")
     expect(normalizeUrl("127.0.0.1:5173/app?x=1")).toBe("http://127.0.0.1:5173/app?x=1")
     expect(normalizeUrl("[::1]:8080")).toBe("http://localhost:8080/")
+    expect(normalizeUrl("192.168.1.20:8080")).toBe("http://192.168.1.20:8080/")
+    expect(normalizeUrl("nas.local/photos")).toBe("http://nas.local/photos")
+    expect(normalizeUrl("treefrog:8080", "Treefrog.lan")).toBe("http://treefrog:8080/")
+    expect(normalizeUrl("treefrog:8080")).toBe("https://treefrog:8080/")
+    expect(normalizeUrl("8.8.8.8:8080")).toBe("https://8.8.8.8:8080/")
     expect(normalizeUrl("example.com/docs")).toBe("https://example.com/docs")
     expect(normalizeUrl("  https://example.com  ")).toBe("https://example.com/")
   })
@@ -79,21 +84,40 @@ describe("canFrame", () => {
     expect(canFrame("https://rove.example.com/", remote)).toBe("self")
   })
 
-  test("remote http loopback addresses route through proxy when enabled, while https loopback stays remote", () => {
-    expect(canFrame("http://localhost:3430/", remote, false, false, true)).toBe("proxy")
-    expect(canFrame("http://127.0.0.1:5173/app", remote, false, false, true)).toBe("proxy")
-    expect(canFrame("https://localhost:8443/", remote, false, false, true)).toBe("remote")
-    expect(canFrame("http://localhost:3430/", local, true, false, true)).toBe("yes")
-    expect(canFrame("http://example.com/", remote, false, false, true)).toBe("unreachable")
-  })
-})
-
-describe("loopbackPort", () => {
-  test("extracts port for loopback addresses and returns null elsewhere", () => {
-    expect(loopbackPort("http://localhost:3430/dashboard")).toBe(3430)
-    expect(loopbackPort("http://127.0.0.1/")).toBe(80)
-    expect(loopbackPort("https://example.com:3430/")).toBeNull()
-    expect(loopbackPort("not a url")).toBeNull()
+  test("what the bridge can open for a page elsewhere goes through it, and nothing else does", () => {
+    const seen = (url: string, proxies: Proxies, here = false) =>
+      canFrame(url, here ? local : remote, here, false, { own: "Treefrog.lan", ...proxies })
+    const [older, now] = [{ ports: true }, { ports: true, lan: true }]
+    expect(seen("http://localhost:3430/", older)).toBe("proxy")
+    expect(seen("http://127.0.0.1:5173/app", older)).toBe("proxy")
+    expect(seen("http://localhost:3430/", now, true)).toBe("yes")
+    expect(seen("https://localhost:8443/", older)).toBe("remote")
+    expect(seen("http://192.168.1.20:8080/", older)).toBe("unreachable")
+    for (const here of [false, true])
+      for (const url of [
+        "https://localhost:8443/",
+        "http://192.168.1.20:8080/",
+        "https://10.0.0.5/",
+        "http://172.31.0.9/",
+        "http://nas.local/",
+        "http://treefrog:8080/",
+        "http://treefrog.lan/",
+        "http://3232235796:8080/",
+      ])
+        expect(seen(url, now, here), url).toBe("proxy")
+    for (const url of [
+      "http://example.com/",
+      "http://8.8.8.8/",
+      "http://169.254.169.254/latest",
+      "http://172.32.0.1/",
+      "http://100.64.0.1/",
+      "http://[fe80::1]/",
+      "http://[::ffff:192.168.1.20]/",
+      "http://nas.local.example.com/",
+      "http://otherhost:8080/",
+    ])
+      expect(seen(url, now), url).toBe("unreachable")
+    expect(seen("https://treefrog.lan/", now)).toBe("yes")
   })
 })
 

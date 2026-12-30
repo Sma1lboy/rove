@@ -40,16 +40,15 @@ async function open(on: Browser, token: string, task: string, phone: boolean) {
   const ports = [b.port, a.port, (vite as NonNullable<typeof vite>).port]
   const context = await on.newContext({ ignoreHTTPSErrors: true, viewport: phone ? { width: 390, height: 844 } : { width: 1600, height: 900 } })
   await context.addInitScript(
-    ([id, tabs, approved, active]) => {
+    ([id, tabs, active]) => {
       if (window !== window.top || location.pathname !== "/" || window.opener) return
       if (localStorage.getItem("rove.web.panels")) return
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "browser", active, recent: [active], next: 4, tabs }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "browser" }))
-      localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: approved }))
       localStorage.setItem("canary", "ROVE-CANARY")
     },
-    [task, ports.map((p, i) => ({ id: `t${i + 1}`, urls: [`http://localhost:${p}/`], at: 0 })), ports, phone ? "t2" : "t1"] as const,
+    [task, ports.map((p, i) => ({ id: `t${i + 1}`, urls: [`http://localhost:${p}/`], at: 0 })), phone ? "t2" : "t1"] as const,
   )
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
