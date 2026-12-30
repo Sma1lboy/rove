@@ -64,6 +64,7 @@ function stream() {
 function tty() {
   const rule = "─".repeat(40)
   const prompt = process.env.ROVE_STAND_IN_BOX ? `${rule}\r\n❯ \r\n${rule}\x1b[1A\r\x1b[2C` : "> "
+  if (process.env.ROVE_STAND_IN_TITLE) process.stdout.write(`\x1b]0;✳ ${process.env.ROVE_STAND_IN_TITLE}\x07`)
   process.stdout.write(`A stand-in for Claude Code.\r\n\x1b[?2004h${prompt}`)
   if (process.stdin.isTTY) process.stdin.setRawMode(true)
   let line = ""
