@@ -47,6 +47,22 @@ describe("changing roads", () => {
     expect(next.ws.sent.map((s) => s.op)).toEqual(["task.tabs"])
   })
 
+  test("what both lines brought happens once: an agent's page does not open again over where the person went", async () => {
+    const client = await connected()
+    const seen: unknown[] = []
+    client.on("panel", (data) => seen.push(data))
+    const [both, late] = [1, 2].map((at) => JSON.stringify({ event: "panel", data: { taskId: "T1", at } })) as [
+      string,
+      string,
+    ]
+    FakeSocket.all[0].onmessage?.({ data: both })
+    expect(client.moveTo(line([both, late]))).toBe(true)
+    expect(seen).toEqual([
+      { taskId: "T1", at: 1 },
+      { taskId: "T1", at: 2 },
+    ])
+  })
+
   test("a message sent as the direct line dies goes out again on the address, marked as the same one", async () => {
     const client = await connected()
     const direct = line()
