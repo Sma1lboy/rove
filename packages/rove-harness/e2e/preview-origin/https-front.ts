@@ -12,7 +12,13 @@ const listening = async (server: Server): Promise<number> => {
 }
 
 const late = (ms: number) => () =>
-  new Transform({ transform: (chunk, _encoding, done) => void setTimeout(() => done(null, chunk), ms) })
+  new Transform({
+    transform(chunk, _encoding, done) {
+      setTimeout(() => this.push(chunk), ms)
+      done()
+    },
+    flush: (done) => void setTimeout(done, ms),
+  })
 
 export async function httpsFront(root: string, bridgePort: number, farMs = 0) {
   const [key, cert] = [join(root, "key.pem"), join(root, "cert.pem")]

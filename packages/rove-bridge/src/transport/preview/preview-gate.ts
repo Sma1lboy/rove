@@ -32,10 +32,11 @@ export function holdsPass(req: Request, own: string, secret: string): boolean {
   })
 }
 
-export function opensPage(req: Request): boolean {
+export const opensPage = (req: Request): boolean => req.method === "GET" && asksForPage(req)
+
+export function asksForPage(req: Request): boolean {
   const into = req.headers.get("sec-fetch-dest")
   return (
-    req.method === "GET" &&
     (req.headers.get("accept") ?? "").includes("text/html") &&
     (into === null ||
       into === "document" ||

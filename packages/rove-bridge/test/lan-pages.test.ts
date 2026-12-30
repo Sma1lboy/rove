@@ -183,6 +183,14 @@ describe.if(LAN !== undefined)("a page on the network", () => {
     expect((await two.get("/me", { headers: { Cookie: one.headers.Cookie } })).status).toBe(401)
   })
 
+  test("a name for this computer finds a page on any of its addresses, whichever the name was answered with", async () => {
+    const { enter } = await rove()
+    const page = await enter({ host: await named("127.0.0.1"), port: dev.port })
+    expect((await page.get("/me")).status).toBe(200)
+    const here = await enter({ host: await named(lan), port: site("127.0.0.1").port })
+    expect((await here.get("/me")).status).toBe(200)
+  })
+
   test("Rove's own port stays closed however this computer is written, also when it opened later", async () => {
     const { refusal, enter, localProxy, port } = await rove()
     const [a = 0, b = 0, c = 0, d = 0] = lan.split(".").map(Number)
@@ -205,6 +213,20 @@ describe.if(LAN !== undefined)("a page on the network", () => {
     expect(away.status).toBe(302)
     expect(away.headers.get("location")).toBe("http://169.254.169.254/latest")
     expect(dev.asked).toEqual(["GET /away"])
+  })
+
+  test("a page that leads elsewhere says so to the panel; its own requests and its own redirects are left alone", async () => {
+    const { enter } = await rove()
+    const page = await enter({ host: lan, port: dev.port })
+    const headers = { Accept: "text/html" }
+    const away = await page.get("/away", { headers })
+    expect(away.status).toBe(200)
+    expect(away.headers.get("location")).toBeNull()
+    expect(away.headers.get("content-security-policy")).toContain(`frame-ancestors 'self' ${ROVE}`)
+    expect(await away.text()).toContain('leave("http://169.254.169.254/latest"')
+    expect((await page.get("/home", { headers })).headers.get("location")).toBe("/in")
+    expect((await page.get("/away", { headers: { ...headers, "Sec-Fetch-Dest": "empty" } })).status).toBe(302)
+    expect(dev.asked).toEqual(["GET /away", "GET /home", "GET /away"])
   })
 
   test("https with a certificate of its own opens, and is another place than http", async () => {

@@ -6,6 +6,9 @@ import { OPEN_PATH, PREVIEW_PASS_SCRIPT } from "@sma1lboy/rove-core/lib/pure/pre
 import { buildLocalProxyShim, injectHtmlShim } from "../local-proxy-shim.ts"
 import { COOKIE_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
 
+const UNHEARD_MS = 1_500
+const LOCAL_HOST = String.raw`/^(localhost|(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.[\d.]+|.+\.local)$/`
+
 const ENTRY_SCRIPT = `(async function(){
   ${PREVIEW_PASS_SCRIPT}
   var go=function(){location.replace(location.origin+"${TO_PATH}#"+location.pathname+location.search+location.hash)};
@@ -45,12 +48,34 @@ export function entryPage(req: Request, roves: readonly string[]): Response {
   )
 }
 
-const linkTo = (rove: string): string => `var ch=new MessageChannel();
+export const linkTo = (rove: string): string => `var ch=new MessageChannel(),follows=false,raw=false;
+var leave=function(to,how,stays,tab){
+  ch.port1.postMessage({leaves:to,how:how,stays:stays,tab:tab,at:location.pathname+location.search+location.hash});
+  if(!follows)setTimeout(function(){if(!follows){raw=true;location.href=to}},${UNHEARD_MS});
+};
 ch.port1.onmessage=function(e){
   var d=e.data||{};
+  if(d.follows)follows=true;
   if(typeof d.ticket==="string")fetch("${OPEN_PATH}",{method:"POST",body:d.ticket}).catch(function(){});
   if(typeof d.run==="string")new Function("rovePort",d.run)(ch.port1);
 };
+var elsewhere=function(to){return /^https?:$/.test(to.protocol)&&to.origin!==location.origin};
+addEventListener("click",function(e){
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  var a=e.composedPath().find(function(el){return el.tagName==="A"&&typeof el.href==="string"});
+  if(!a||a.hasAttribute("download")||!elsewhere(a))return;
+  var tab=a.target!==""&&!/^_(self|parent|top)$/i.test(a.target);
+  if(tab&&!(follows&&e.isTrusted&&${LOCAL_HOST}.test(a.hostname)&&!document.getElementsByName(a.target).length))return;
+  e.preventDefault();
+  leave(a.href,"push",true,tab);
+});
+if(window.navigation)navigation.addEventListener("navigate",function(e){
+  if(raw||!e.cancelable||e.formData||typeof e.downloadRequest==="string")return;
+  var to=new URL(e.destination.url);
+  if(!elsewhere(to))return;
+  e.preventDefault();
+  leave(to.href,e.navigationType,true);
+});
 parent.postMessage({type:"rove.preview.page"},${rove},[ch.port2]);`
 
 const linkScript = (rove: string): string => `if(parent===window)return;
@@ -64,7 +89,7 @@ var at=function(){var m=kept.get.call(document).match(/(?:^|; )${revisionName(ow
 var ask=function(method,body){try{var x=new XMLHttpRequest();open.call(x,method,"${COOKIE_PATH}?path="+encodeURIComponent(location.pathname),false);send.call(x,body);if(x.status===200){text=x.responseText;seen=at()}}catch(_){}};
 Object.defineProperty(document,"cookie",{configurable:true,get:function(){if(at()!==seen)ask("GET");return text},set:function(v){ask("POST",String(v))}});`
 
-const OUTER = `var outer=null;
+export const FIND_OUTER = `var outer=null;
 try{for(var w=window;w!==w.parent&&!outer;w=w.parent)outer=w.parent.roveJar?w.parent:null}catch(_){}`
 
 const COOKIES_IN_OUTER = `Object.defineProperty(document,"cookie",{configurable:true,get:function(){return outer?outer.roveJar.read():""},set:function(v){if(outer)outer.roveJar.write(String(v),location.pathname)}});`
@@ -82,7 +107,7 @@ var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=new RegExp(${JS
   var proto=window[p[0]]&&window[p[0]].prototype,was=proto&&Object.getOwnPropertyDescriptor(proto,p[1]);
   if(was&&was.set)Object.defineProperty(proto,p[1],{configurable:true,enumerable:was.enumerable,get:was.get,set:function(v){was.set.call(this,typeof v==="string"?v.replace(LOOP,OWN):v)}});
 });
-${relayed ? `${OUTER}\n${COOKIES_IN_OUTER}` : cookiesByRequest(own)}
+${relayed ? `${FIND_OUTER}\n${COOKIES_IN_OUTER}` : cookiesByRequest(own)}
 if("cookieStore" in window)Object.defineProperty(window,"cookieStore",{configurable:true,value:undefined});
 ${relayed ? `if(parent!==outer)return;\n${linkTo("OWN")}` : linkScript("ROVE")}
 })();`

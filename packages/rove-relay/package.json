@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "mkdir -p public && cp -R ../rove-web/dist/relay/. public/",
-    "deploy": "bun run build && bunx wrangler@4 deploy",
+    "deploy": "bun run build && bunx --package wrangler@4 wrangler deploy",
     "test": "bun test test"
   }
 }

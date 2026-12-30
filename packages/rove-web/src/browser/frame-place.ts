@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from "react"
 import { type BrowserTab, type FrameMove, browserUrl } from "./browser-tabs.ts"
 import { OUTER_PAGE, buildProxyFrameUrl } from "./local-proxy-client.ts"
 import { type FrameLink, type PreviewWatch, linkFrame } from "./preview/frame-link.ts"
+import type { OnLeave } from "./preview/page-keeper.ts"
 import { places, tabPrefix } from "./tab-places.ts"
 
 const LOADED_BASE = /^(?:https?:\/\/[^/]+|\/__port\/[^/]+)/
@@ -21,6 +22,7 @@ export function useFramePlace(opts: {
   readonly preview: PreviewWatch | null
   readonly reloads: number
   readonly onMove: (from: string, url: string, how: FrameMove) => void
+  readonly onLeave: OnLeave
 }): { readonly src: string; readonly n: number } {
   const { taskId, tab, frame, src, proxied, reloads } = opts
   const url = browserUrl(tab)
@@ -48,9 +50,10 @@ export function useFramePlace(opts: {
   useLayoutEffect(() => {
     const el = frame.current
     if (!el || !proxied || !loaded) return
-    const made = linkFrame(el, browserUrl(latest.current.tab), prefix, latest.current.preview, (from, next, how) => {
+    const shows = (from: string) => pin.current.src === loaded && pin.current.n === n && last.current.url === from
+    const onMove = (from: string, next: string, how: FrameMove) => {
       const basePath = baseOf(loaded)
-      if (!basePath || pin.current.src !== loaded || pin.current.n !== n || last.current.url !== from) return
+      if (!basePath || !shows(from)) return
       pin.current = {
         ...pin.current,
         want: buildProxyFrameUrl(
@@ -61,6 +64,10 @@ export function useFramePlace(opts: {
       }
       last.current = { url: next, urls: tab.urls }
       latest.current.onMove(from, next, how)
+    }
+    const { preview } = latest.current
+    const made = linkFrame(el, browserUrl(latest.current.tab), prefix, preview, onMove, (from, leaving) => {
+      if (shows(from)) latest.current.onLeave(from, leaving)
     })
     link.current = made
     return () => {

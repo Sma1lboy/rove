@@ -28,6 +28,18 @@ export function elidePath(path: string, fits: (text: string) => boolean): string
   return parts.length > 1 ? `…/${parts.at(-1)}` : path
 }
 
+let pen: CanvasRenderingContext2D | null | undefined
+
+export function elideToBar(el: HTMLInputElement, text: string, width: number): string {
+  pen ??= document.createElement("canvas").getContext("2d")
+  const measure = pen
+  const style = getComputedStyle(el)
+  const room = width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+  if (!measure || !(room > 0)) return text
+  measure.font = style.font
+  return elidePath(text, (s) => measure.measureText(s).width <= room)
+}
+
 function tidyPath(path: string): string {
   const parts: string[] = []
   for (const part of path.split("/")) {

@@ -364,8 +364,13 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     await go("/long?x")
     await shows("/long?x")
     await inFrame((win) => (win.document.querySelector("#out") as HTMLElement).click())
-    await page.waitForTimeout(1500)
-    check(`${name}: a page of another origin loads and is left alone`, (await inFrame(() => 1)) === null)
+    const bar = page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
+    let there = false
+    for (const end = Date.now() + 10_000; !there && Date.now() < end; await page.waitForTimeout(100)) {
+      const texts = await Promise.all(page.frames().slice(1).map((f) => f.evaluate(() => document.body?.innerText.slice(0, 9) ?? "").catch(() => "")))
+      there = texts.includes("elsewhere") && (await bar.inputValue()).endsWith(`:${elsewhere.port}`)
+    }
+    check(`${name}: a link to another port takes the tab and the address bar along`, there, await bar.inputValue())
   })
 
   const file = async (what: string, path: string, scroller: string, to: number, source = false) =>

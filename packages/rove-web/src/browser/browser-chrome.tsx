@@ -90,13 +90,26 @@ export function BrowserProgressBar({ loading }: { loading: boolean }) {
 
 export function ProxyErrorCard({
   proxy: { code, host, error, kind },
+  url,
   machine,
   onRetry,
 }: {
+  url: string
   machine: string
   proxy: Extract<ProxyFrameState, { status: "error" }>
   onRetry: () => void
 }) {
+  if (code === "PORT_BLOCKED") {
+    const href = host.startsWith("localhost") ? null : url
+    return (
+      <BrowserErrorCard
+        message={t("browser.proxyBlocked", { host })}
+        retryable={false}
+        externalHref={href}
+        onRetry={onRetry}
+      />
+    )
+  }
   return (
     <div className={BROWSER_ERROR_CARD}>
       <p>
@@ -107,15 +120,13 @@ export function ProxyErrorCard({
             })
           : code === "MACHINE_UNREACHABLE"
             ? t("browser.farAway", { host, machine })
-            : code === "PORT_BLOCKED"
-              ? t("browser.proxyBlocked", { host })
-              : code === "SW_UNAVAILABLE"
-                ? t("browser.proxyNeedsSw", { host })
-                : code === "PREVIEW_ADDRESS"
-                  ? t("browser.previewAddress", { host })
-                  : t("browser.proxyFailed", { host, error })}
+            : code === "SW_UNAVAILABLE"
+              ? t("browser.proxyNeedsSw", { host })
+              : code === "PREVIEW_ADDRESS"
+                ? t("browser.previewAddress", { host })
+                : t("browser.proxyFailed", { host, error })}
       </p>
-      {code !== "PORT_UNSUPPORTED" && code !== "PORT_BLOCKED" && code !== "SW_UNAVAILABLE" && (
+      {code !== "PORT_UNSUPPORTED" && code !== "SW_UNAVAILABLE" && (
         <Button tone="primary" onClick={onRetry}>
           {t("browser.proxyRetry")}
         </Button>

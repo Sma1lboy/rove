@@ -31,6 +31,12 @@ export function lanIps(host: string, ask: Lookup = byDns, own = hostname(), at =
   return ips
 }
 
+export const ownIps = (): string[] =>
+  Object.values(networkInterfaces())
+    .flat()
+    .map((a) => a?.address ?? "")
+    .filter((ip) => isPrivateV4(ip) || isLoopbackV4(ip))
+
 export const isOwnIp = (ip: string): boolean =>
   isLoopbackV4(ip) ||
   Object.values(networkInterfaces())
