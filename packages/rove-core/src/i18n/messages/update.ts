@@ -73,7 +73,7 @@ export const en = {
     failed: "Still on Rove {daemon}: {version} did not start.",
     service: "Still on Rove {daemon}: the login service starts it, not {version}.",
     down: "Rove {version} did not start. `rove doctor` shows why.",
-    older: "Now on Rove {version}: {from} is no longer installed.",
+    older: "Rove {from} was uninstalled, so this is now {version}.",
   },
   refresh: {
     confirmTitle: "Refresh Rove?",
@@ -182,7 +182,7 @@ export const zh: typeof en = {
     failed: "仍在用 Rove {daemon}：{version} 没能启动。",
     service: "仍在用 Rove {daemon}：开机服务启动的是它，不是 {version}。",
     down: "Rove {version} 没能启动。运行 `rove doctor` 查看原因。",
-    older: "现在用的是 Rove {version}：{from} 已经不在这台电脑上。",
+    older: "Rove {from} 已被卸载，现在用的是 {version}。",
   },
   refresh: {
     confirmTitle: "刷新 Rove？",

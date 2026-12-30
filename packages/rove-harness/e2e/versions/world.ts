@@ -114,6 +114,11 @@ export class World {
     return window
   }
 
+  serve(core: Core, env: Record<string, string> = {}): void {
+    const [command = "", ...rest] = core.argv
+    spawn(command, [...rest, "daemon", "start", "--resident"], { env: { ...this.env, ...env }, cwd: this.project, stdio: "ignore", detached: true }).unref()
+  }
+
   pid(name: "daemon" | "pty"): number | null {
     try {
       const pid = Number.parseInt(readFileSync(join(this.state, `${name}.pid`), "utf8"), 10)

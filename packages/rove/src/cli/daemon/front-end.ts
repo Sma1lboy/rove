@@ -40,7 +40,7 @@ const crosses = (from: string, to: string) => breakingVersionsCrossed(from, to).
 export async function tellWindows(sentence: string): Promise<void> {
   const client = await connectIfRunning()
   if (!client) return
-  const at = sentence.search(/(?<=[:：。])(?=.)|(?<=\.)(?=\s)/)
+  const at = sentence.search(/(?<=[:：，。])(?=.)|(?<=[.,])(?=\s)/)
   const [title, body] = at > 0 ? [sentence.slice(0, at), sentence.slice(at).trim()] : [sentence, undefined]
   await client.request("notice.send", { title, body, kind: "error", source: "Rove" }).finally(() => client.close())
 }

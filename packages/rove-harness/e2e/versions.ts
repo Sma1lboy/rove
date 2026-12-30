@@ -173,6 +173,28 @@ cases["npx, a session and a held home take nothing over"] = () =>
     expect(version(w, now)).toBe(NEXT)
   })
 
+cases["a hold that names no core: no window takes over, and the home's own service still moves on"] = () =>
+  inWorld(async (w) => {
+    const [first, next] = [stamped(CORES, OLDER), stamped(CORES, FULL)]
+    mkdirSync(w.state, { recursive: true })
+    const hold = JSON.stringify({ version: "preview", invocation: [] })
+    writeFileSync(join(w.state, "hold"), hold)
+    w.serve(first)
+    await until("the service's daemon", () => version(w, first) === OLDER)
+    await kept(w, first, async () => {
+      const window = await w.open(stamped(CORES, NEXT))
+      expect(version(w, first)).toBe(OLDER)
+      await window.close()
+      for (const [core, env] of [[next, {}], [first, { ROVE_DAEMON_SPAWN_REASON: "explicit-restart" }]] as const) {
+        w.cli(core, ["daemon", "stop"])
+        await until("the daemon to stop", () => w.pid("daemon") === null)
+        w.serve(core, env)
+        await until(`the service on ${core.version}`, () => version(w, core) === core.version)
+      }
+    })
+    expect(readFileSync(join(w.state, "hold"), "utf8")).toBe(hold)
+  })
+
 cases["a source checkout neither takes nor is taken"] = () =>
   inWorld(async (w) => {
     const now = stamped(CORES, NEXT)

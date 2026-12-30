@@ -214,7 +214,12 @@ subscriber, then broadcasts only the channels it asked for.
 > The new core must print its version first and answer `hello` within 20 s.
 > A core that fails is named in `<home>/.rove/daemon.failed` until it starts
 > once; nobody leads with it. `<home>/.rove/hold`, in the shape of
-> `daemon.core`, stops every take-over; nothing writes it yet.
+> `daemon.core`, stops every take-over; nothing writes it yet. When it names a
+> core that is on disk, that core is also what starts. When it names none
+> (`{"version":"preview","invocation":[]}`), a service of your own keeps
+> starting what it names, unless a newer core ran the daemon last. To start
+> exactly its own version always, a service sets
+> `ROVE_DAEMON_SPAWN_REASON=explicit-restart`.
 >
 > With no daemon, `newestStart` picks the newest of its own core, the remembered
 > one and the store's. `rove daemon start`, which login services run, hands over
