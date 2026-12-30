@@ -15,11 +15,13 @@ In the TUI, right-click the session, choose **Change engine**, and press `enter`
 |---|---|
 | Idle | Within a few seconds |
 | Answering | From the next answer. To use it sooner, press **Stop** |
+| Running commands in the background, such as a dev server | Once those commands end. Until then the old choice answers your messages |
+| Holding text you typed in the terminal and did not send | Once you send or clear that text. Messages wait too |
 | Not running | When it next starts |
 
-Messages you send after picking go to the new choice. If you pick several times, the last one counts.
+Otherwise, messages you send after picking go to the new choice. If you pick several times, the last one counts.
 
-The switch waits while text you typed in the terminal is not sent yet, or while commands the session started are still running. The queue above the message box then says which; remove that row to keep the old choice. Rove can read unsent terminal text in Claude Code, Codex and Antigravity; in other engines it is lost.
+While the switch waits for commands or typed text, the queue above the message box says so. Remove that row to keep the old choice. Rove can read unsent terminal text in Claude Code, Codex and Antigravity; in other engines it is lost.
 
 If the new choice does not work, the old one comes back and a message says so.
 

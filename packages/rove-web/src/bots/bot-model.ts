@@ -23,6 +23,7 @@ export interface SessionModelReply {
   readonly pinned?: string
   readonly effort?: string
   readonly next?: EnginePins
+  readonly nextLetsPass?: boolean
 }
 
 export interface OptimisticModelPick {

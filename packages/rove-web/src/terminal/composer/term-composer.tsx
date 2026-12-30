@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { flushSync } from "react-dom"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
-import { switchSent, switching } from "../../engine-pick/session-pick.ts"
+import { goesBehindSwitch, switchSent } from "../../engine-pick/session-pick.ts"
 import { t } from "../../i18n/index.ts"
 import { AskStack } from "../../inbox/gate-asks.tsx"
 import { overlayOpen, plainEscape, registerChatInterrupt } from "../../keys/esc-interrupt.ts"
@@ -231,7 +231,7 @@ export function TermComposer({
         wipe()
         return true
       }
-      const behind = !chat && switching(liveKey(taskId, tabId))
+      const behind = !chat && goesBehindSwitch(liveKey(taskId, tabId), running)
       if (behind) await switchSent(liveKey(taskId, tabId))
       const going = chat
         ? how === "now"

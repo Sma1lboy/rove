@@ -1,7 +1,13 @@
 import { afterEach, expect, test } from "bun:test"
 import { sessionModels } from "../src/bots/bot-model.ts"
 import { BridgeRequestError } from "../src/bridge.ts"
-import { pickSession, sessionPicks, switchSent, tellFailedSwitches } from "../src/engine-pick/session-pick.ts"
+import {
+  goesBehindSwitch,
+  pickSession,
+  sessionPicks,
+  switchSent,
+  tellFailedSwitches,
+} from "../src/engine-pick/session-pick.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { liveKey } from "../src/transcript/headless-live.ts"
@@ -70,6 +76,14 @@ test("a message sent right after a pick waits for it and goes in behind it", asy
   reply.resolve({ applied: "after-turn" })
   await message
   expect(ui.sent.at(-1)).toMatchObject(["tab.send", { prompt: "which model are you?", queue: true }])
+})
+
+test("a switch that waits for running commands holds a message back only while the engine rests", () => {
+  const next = { engine: "claude", model: "opus", source: "configured", next: { model: "haiku" } } as const
+  sessionModels.set({ [key]: next })
+  expect([goesBehindSwitch(key, true), goesBehindSwitch(key, false)]).toEqual([true, true])
+  sessionModels.set({ [key]: { ...next, nextLetsPass: true } })
+  expect([goesBehindSwitch(key, true), goesBehindSwitch(key, false)]).toEqual([false, true])
 })
 
 test("a refused pick goes back to the old choice and says so once", async () => {

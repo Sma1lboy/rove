@@ -5,15 +5,8 @@ import { participantPrompt } from "../../contracts/participant-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { noteSend } from "../../infra/sent-once.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
-import {
-  COMMANDS,
-  DRAFT,
-  DROPPED,
-  type EngineRestart,
-  type PromptQueue,
-  type QueuedPrompt,
-  UNSURE,
-} from "../../stores/prompt-queue.ts"
+import { COMMANDS, DRAFT, type EngineRestart } from "../../stores/prompt-queue-switch.ts"
+import { DROPPED, type PromptQueue, type QueuedPrompt, UNSURE } from "../../stores/prompt-queue.ts"
 import { rowReopening } from "../../stores/tabs-ops.ts"
 import { optionalBoolean, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"

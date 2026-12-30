@@ -1,7 +1,7 @@
 import type { HeadlessSentFollowUp } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
-import { switchSent, switching } from "../engine-pick/session-pick.ts"
+import { goesBehindSwitch, switchSent } from "../engine-pick/session-pick.ts"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
@@ -382,7 +382,7 @@ export async function deliver(
   }: { again?: number; hold?: boolean; now?: boolean; ask?: string } = {},
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
-  const hold = asked || switching(key)
+  const hold = asked || goesBehindSwitch(key, waits)
   const id = again ?? ++ids
   const old = outbox.get()[key]?.find((item) => item.id === again)
   const before = old?.once ? old : undefined

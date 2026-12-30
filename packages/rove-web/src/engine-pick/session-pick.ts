@@ -26,8 +26,11 @@ let loads = 0
 
 export const switchSent = (key: string): Promise<void> | undefined => sending.get(key)
 
-export const switching = (key: string): boolean =>
-  key in sessionPicks.get() || sessionModels.get()[key]?.next !== undefined
+export function goesBehindSwitch(key: string, answering: boolean): boolean {
+  if (key in sessionPicks.get()) return true
+  const { next, nextLetsPass } = sessionModels.get()[key] ?? {}
+  return next !== undefined && !(nextLetsPass && answering)
+}
 
 const failure = (code: string | undefined): string =>
   t(code === "CANNOT_RESUME" ? "enginePick.failResume" : "enginePick.failApply")

@@ -12,7 +12,7 @@ import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { COMMANDS, DRAFT, switchText } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
+import { COMMANDS, DRAFT, switchText } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue-switch.ts"
 import { type RewindTab, rewindTab } from "../../rewind/rewind-point.ts"
 import { askingAgain, isBusy, patchTab, tabState, whileClosed } from "../../rewind/rewind-session.ts"
 import { ptyScopeOf } from "../../tabs/pty-scope.ts"
@@ -246,7 +246,7 @@ export const TAB_ENGINE_VERB: VerbSpec = {
   brief: "Change the model or reasoning effort of a running session, keeping its conversation.",
   group: "drive",
   summary:
-    "Change the model, the reasoning effort or both of one tab's engine. The engine is restarted and reopens the same conversation; an engine that is not running gets them at its next start (`applied: \"next-start\"`). Only this tab changes: the engine's own saved default is left alone. With --when after-turn (the default) a running turn ends first: the restart is held at the head of the tab's queue (`applied: \"after-turn\"`, `queueId`; `queue-cancel` takes it back, and it survives a daemon restart), and prompts held behind it go in once the engine is back. --when idle refuses while a turn runs (TASK_BUSY); --when now interrupts the turn. Text typed into the engine's own message box and not sent is never dropped, and commands the session left running in the background are not cut off: with after-turn the restart is held until that clears, on an idle tab too; --when idle refuses (ENGINE_DRAFT, COMMANDS_RUNNING); --when now refuses for typed text and ends the commands. Returns { taskId, tabId, applied, restarted, queueId? }.",
+    "Change the model, the reasoning effort or both of one tab's engine. The engine is restarted and reopens the same conversation; an engine that is not running gets them at its next start (`applied: \"next-start\"`). Only this tab changes: the engine's own saved default is left alone. With --when after-turn (the default) a running turn ends first: the restart is held at the head of the tab's queue (`applied: \"after-turn\"`, `queueId`; `queue-cancel` takes it back, and it survives a daemon restart), and prompts held behind it go in once the engine is back. --when idle refuses while a turn runs (TASK_BUSY); --when now interrupts the turn. Text typed into the engine's own message box and not sent is never dropped, and commands the session left running in the background are not cut off: with after-turn the restart is held until that clears, on an idle tab too (while only commands hold it, queued prompts still go in, on the old model); --when idle refuses (ENGINE_DRAFT, COMMANDS_RUNNING); --when now refuses for typed text and ends the commands. Returns { taskId, tabId, applied, restarted, queueId? }.",
   flags: [
     F.taskId(true),
     {

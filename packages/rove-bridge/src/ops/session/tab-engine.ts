@@ -1,4 +1,4 @@
-import { switchText } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
+import { switchText } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue-switch.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, optOneOf, tabId, taskId } from "../args.ts"
 import { optEffort, optModel } from "../tasks/tasks-shared.ts"

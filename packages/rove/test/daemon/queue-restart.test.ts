@@ -158,6 +158,71 @@ it("a change held up on an idle engine is tried again by itself", async () => {
   })
 })
 
+const switchTo = (model: string) => ({ ...at, text: `switch to ${model}`, restart: { model }, held: true as const })
+const looking = (queue: PromptQueue) => queue.look([{ ...at, engine: "claude", status: "idle" } as never])
+const quiet = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+it("a switch held by running commands lets messages past it, one per turn, and goes in once they end mid-turn", async () => {
+  let code: string | null = "COMMANDS_RUNNING"
+  const { queue, went, to } = boot(file(), () => code)
+  to("idle")
+  queue.add(switchTo("opus"))
+  await vi.waitFor(() => expect(rows(queue)).toEqual([["switch to opus", "commands"]]))
+  expect(queue.add({ ...at, text: "one" })).toMatchObject({ queued: true })
+  queue.add({ ...at, text: "two" })
+  await vi.waitFor(() => expect(went).toEqual(["one"]))
+  to("running")
+  expect(rows(queue)).toEqual([
+    ["switch to opus", "commands"],
+    ["two", "turn"],
+  ])
+  to("turn_complete")
+  await vi.waitFor(() => expect(went).toEqual(["one", "two"]))
+  to("running")
+  queue.add({ ...at, text: "three" })
+  code = null
+  looking(queue)
+  await quiet()
+  expect(went).toEqual(["one", "two"])
+  to("turn_complete")
+  await vi.waitFor(() => expect(went).toHaveLength(4))
+  expect(went).toMatchObject(["one", "two", { model: "opus" }, "three"])
+})
+
+it("commands that end while a message is on its way do not relaunch the engine over it", async () => {
+  let code: string | null = "COMMANDS_RUNNING"
+  const { queue, went, to } = boot(file(), () => code)
+  to("idle")
+  queue.add(switchTo("opus"))
+  queue.add({ ...at, text: "one" })
+  queue.add({ ...at, text: "two" })
+  await vi.waitFor(() => expect(went).toEqual(["one"]))
+  code = null
+  looking(queue)
+  to("idle")
+  queue.add(switchTo("haiku"))
+  await quiet()
+  expect(went).toEqual(["one"])
+  to("running")
+  to("turn_complete")
+  await vi.waitFor(() => expect(went).toHaveLength(3))
+  expect(went).toMatchObject(["one", { model: "haiku" }, "two"])
+})
+
+it("removing a switch held by commands keeps the old choice, and the messages go on", async () => {
+  const { queue, went, to } = boot(file(), () => "COMMANDS_RUNNING")
+  to("idle")
+  queue.add(switchTo("opus"))
+  queue.add({ ...at, text: "one" })
+  queue.add({ ...at, text: "two" })
+  await vi.waitFor(() => expect(went).toEqual(["one"]))
+  expect(queue.cancel(queue.list()[0]?.id ?? "")).toEqual({ cancelled: true })
+  to("running")
+  to("turn_complete")
+  await vi.waitFor(() => expect(went).toEqual(["one", "two"]))
+  expect(queue.list()).toEqual([])
+})
+
 it("a version from before restarts reads only the messages, so it never types a restart into the engine", async () => {
   const path = file()
   const { queue } = boot(path)
