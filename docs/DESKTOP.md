@@ -34,7 +34,7 @@ Rove and the desktop shell update separately:
 - **Rove CLI and daemon:** use the **Update** page in the app to install the new package and restart the daemon and bridge.
 - **Desktop app:** checks the `desktop` GitHub release on launch and every six hours, or on demand via **Check for Updates…** (**Rove** menu on macOS, **Help** elsewhere). Download and install over the old app; running sessions stay alive in the daemon.
 
-On macOS, sessions also keep running when you move or delete the app and then quit it. This needs a Rove newer than 0.9.357. Sessions that were already open when you updated Rove still end in that case, so quit the app before you move it.
+On macOS, sessions also keep running when you move or delete the app and then quit it. This needs a Rove newer than 0.9.357. On macOS 27, sessions that were already open when you updated Rove still end in that case.
 
 ## If the window crashes
 
