@@ -7,11 +7,12 @@ import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { headlessLive, liveKey, turnProgress } from "../src/transcript/headless-live.ts"
-import { labelTool, stepBrief } from "../src/transcript/live/step-brief.ts"
+import { labelTool, stepBrief, withoutName } from "../src/transcript/live/step-brief.ts"
 import { listedPlan, runningTurn } from "../src/transcript/live/turn.ts"
 import { EMPTY, type RawMessage, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 import { EntryView } from "../src/transcript/transcript-entry-view.tsx"
 import { useLiveChat } from "../src/transcript/transcript-live.tsx"
+import { ToolRow } from "../src/transcript/transcript-parts.tsx"
 import { CLAUDE_TURN, CODEX_TURN, at, until } from "./fixtures/live-steps.ts"
 
 const was = locale.get()
@@ -195,4 +196,19 @@ test("an engine whose screen the chat cannot read shows its running turn from th
   expect(shown("antigravity", "tab-1", "done")).toBe("")
   expect(shown("antigravity", "tab-2", "running")).toBe("")
   expect(shown("claude", "tab-1", "running")).toBe("")
+})
+
+test("a tool's name is said once when its description already starts with it, and a command is left as written", () => {
+  expect(withoutName("Read", "Read rest of the markup walk")).toBe("rest of the markup walk")
+  expect(withoutName("Read", "Reads the walk")).toBe("Reads the walk")
+  const row = (tool: { name: string; summary: string; input: unknown }, plain: boolean) =>
+    renderToStaticMarkup(<ToolRow tool={{ callId: "c", ...tool }} failed={false} show={{}} plain={plain} />).replace(
+      /<[^>]+>/g,
+      "",
+    )
+  const described = { command: "sed -n '40,90p' walk.ts", description: "Read rest of the markup walk" }
+  expect(row({ name: "Bash", summary: "sed", input: described }, true)).toStartWith("Readrest of the markup walk")
+  expect(row({ name: "Bash", summary: "bash run.sh", input: { command: "bash run.sh" } }, false)).toBe(
+    "Bashbash run.sh",
+  )
 })

@@ -8,10 +8,10 @@ import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
-import { labelTool } from "./live/step-brief.ts"
+import { labelTool, withoutName } from "./live/step-brief.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
-import { namesFile } from "./transcript-data.ts"
+import { isVerbatim, namesFile } from "./transcript-data.ts"
 
 function words(piece: LiveInline, offset: number): ReactNode {
   if (!piece.fresh) return piece.text
@@ -105,12 +105,13 @@ function Part({ part }: { part: ScreenPart }) {
 }
 
 function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
+  const { input } = labelTool(`${block.name} ${block.arg}`)
   const line = (
     <>
       {block.name && <span className={s.CHAT_TOOL_NAME}>{block.name}</span>}
       <RowText
-        text={block.arg}
-        file={namesFile(labelTool(`${block.name} ${block.arg}`).input)}
+        text={isVerbatim(input) ? block.arg : withoutName(block.name, block.arg)}
+        file={namesFile(input)}
         className={block.state === "running" ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
       />
     </>

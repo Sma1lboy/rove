@@ -260,6 +260,9 @@ function toolActs(name: string, input: unknown, titleOf: TitleOf): Act[] {
   return []
 }
 
+export const withoutName = (name: string, said: string): string =>
+  name && said.toLowerCase().startsWith(`${name.toLowerCase()} `) ? said.slice(name.length).trimStart() : said
+
 export function stepBrief(
   tool: { readonly name: string; readonly callId: string; readonly input?: unknown },
   titleOf: TitleOf,
