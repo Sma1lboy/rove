@@ -5,7 +5,7 @@
   "description": "Static files that give each local preview opened over the relay an address of its own.",
   "type": "module",
   "scripts": {
-    "deploy": "bunx wrangler@4 deploy",
+    "deploy": "bunx --package wrangler@4 wrangler deploy",
     "deploy:aws": "bun deploy-aws.ts"
   }
 }

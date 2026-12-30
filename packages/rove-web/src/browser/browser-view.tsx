@@ -42,7 +42,7 @@ import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
 import { type BrowserTab, type FrameMove, browserUrl } from "./browser-tabs.ts"
 import {
   canFrame,
-  elidePath,
+  elideToBar,
   filePath,
   fileShown,
   frameNote,
@@ -56,6 +56,7 @@ import { useFramePlace } from "./frame-place.ts"
 import { canUseLocalProxy, inIosApp } from "./local-proxy-client.ts"
 import { OpenTabLink } from "./preview/open-tab-link.tsx"
 import type { PortHome } from "./preview/port-home.ts"
+import { useLeaving } from "./preview/use-leaving.tsx"
 import { usePortState } from "./preview/use-port-state.ts"
 import { usePreview } from "./preview/use-preview.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
@@ -161,6 +162,13 @@ export function BrowserView({
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
   const loopbackBlocked = loopbackUnreachable || loopbackRefused
+  const opens = (to: string) => {
+    if (to.startsWith("https:")) return true
+    const next = siteOf(to, own)
+    return next !== null && (lan || (next.host === "localhost" && !next.tls))
+  }
+  const machineLabel = far && home ? home.label : hello?.name || hello?.host || "Rove"
+  const leaving = useLeaving({ taskId, url, reloads, machine: machineLabel, opens, onFollow, reload: readAgain })
   const readyFramed =
     (verdict === "yes" && !note && !pending && !loopbackBlocked && !iframeFailed) ||
     (verdict === "proxy" && proxy.status === "ready" && !trouble && !farDown?.covers)
@@ -183,6 +191,7 @@ export function BrowserView({
     preview,
     reloads,
     onMove: onFollow,
+    onLeave: leaving.onLeave,
   })
   const externalHref =
     verdict === "proxy"
@@ -250,7 +259,6 @@ export function BrowserView({
   const backDisabled = native && path === null ? !native.state?.canGoBack : tab.at <= 0
   const forwardDisabled = native && path === null ? !native.state?.canGoForward : tab.at >= tab.urls.length - 1
   const hubLabel = hello?.name || hello?.host || "Rove"
-  const machineLabel = far && home ? home.label : hubLabel
   const farSaid = farDown ? t(FAR_SAID[farDown.state], { host: hostWithPort, machine: machineLabel }) : null
   const message = loopbackUnreachable
     ? t("browser.loopbackRefused", { host: hostWithPort || host })
@@ -417,7 +425,7 @@ export function BrowserView({
         />
         {!narrow && acts}
       </form>
-      {sealed && framed && path === null && (
+      {sealed && framed && !leaving.card && path === null && (
         <output className={PANEL_BANNER} data-browser-sealed="">
           <span className="min-w-0 flex-1">
             {t("browser.previewSealed")}
@@ -426,6 +434,7 @@ export function BrowserView({
           </span>
         </output>
       )}
+      {framed && leaving.banner}
       {farSaid && framed && (
         <output className={PANEL_BANNER} data-browser-far={farDown?.state}>
           <span className="min-w-0 flex-1">{farSaid}</span>
@@ -450,6 +459,8 @@ export function BrowserView({
             onClose={onClose}
           />
         )
+      ) : framed && leaving.card ? (
+        leaving.card
       ) : framed ? (
         <div ref={stage} className={BROWSER_STAGE} data-native-browser={native?.state?.id ?? undefined}>
           <BrowserProgressBar loading={isLoading} />
@@ -484,7 +495,7 @@ export function BrowserView({
       ) : trouble ? (
         <BrowserErrorCard message={trouble} retryable externalHref={externalHref} onRetry={retry} />
       ) : verdict === "proxy" && proxy.status === "error" ? (
-        <ProxyErrorCard proxy={proxy} machine={machineLabel} onRetry={readAgain} />
+        <ProxyErrorCard proxy={proxy} url={url} machine={machineLabel} onRetry={readAgain} />
       ) : verdict === null && problem === null ? (
         <BlankTab model={model} taskId={taskId} active={shown && !hidden} onOpen={onNavigate} />
       ) : message ? (
@@ -508,13 +519,3 @@ const FAR_SAID = {
   barred: "browser.farBarred",
   old: "browser.farTooOld",
 } as const
-
-const measure = document.createElement("canvas").getContext("2d")
-
-function elideToBar(el: HTMLInputElement, text: string, width: number): string {
-  const style = getComputedStyle(el)
-  const room = width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
-  if (!measure || !(room > 0)) return text
-  measure.font = style.font
-  return elidePath(text, (s) => measure.measureText(s).width <= room)
-}

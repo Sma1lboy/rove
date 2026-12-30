@@ -36,6 +36,10 @@ Over the relay a browser reaches the computer through one tunnel that Rove's pag
 - The iPhone app is left out: it draws every page of one port at `rove-port://localhost:<port>`, so two hosts would share their storage. It needs an app update first. For the same reason Rove's own service worker is told a page's port only for plain `http://localhost`.
 - A paired computer with an older Rove refuses a local network address as "not a port on this computer". The panel then says that Rove there is too old.
 - Going from one preview to another address in the same tab takes a new frame. A preview's entry page navigates once more by itself, which cancelled the way to the new address on a slow link and left the old page under it.
+- A page that leads to another address tells the panel, which opens it as if it were typed. The bridge answers such a redirect with a small page that says where it leads, and the script it puts into every page reports links and scripts. Both use the line the page already has to the panel, so the deployed outer page needed no change.
+- What a page says there is not trusted: only `http` and `https` addresses count, and more than ten moves in 20 seconds stop the tab.
+- An older panel does not confirm that it follows. After 1.5 seconds the page then goes there by itself, as before.
+- Still the browser's own way: a form that sends data to another address, `window.open`, and a script's move in the sandbox or in a browser without the Navigation API.
 - There is no question before a page opens. The owner decided this on 2026-12-30: whoever is signed in has a terminal there already.
 
 ## Sharing a site with rove.run

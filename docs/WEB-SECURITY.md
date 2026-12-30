@@ -75,7 +75,7 @@ A signed-in browser can open web pages of this computer, and of its local networ
 | Public addresses, `169.254.*` (cloud metadata), IPv6 | Refused |
 
 - People with a [guest](SHARING-WATCH.md) or [participant](SHARING-TOGETHER.md) link cannot open any of these.
-- A name is looked up, checked, and then reached at the address found, so it cannot switch to another one after the check. Redirects are handed to your browser, never followed by Rove.
+- A name is looked up, checked, and then reached at the address found, so it cannot switch to another one after the check. Rove never follows a redirect itself: the panel opens the new address under the same rules as one you type, or names it.
 - Rove does not check the certificate of an `https://` page on your network.
 - For a session on another computer the same limits hold there, except that Rove's own port on that computer is not blocked.
 

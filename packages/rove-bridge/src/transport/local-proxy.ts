@@ -10,6 +10,7 @@ import { sseStream } from "./local-proxy-sse.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
 import { type FarPorts, PortDown } from "./preview/far-ports.ts"
+import { leadsAway, leavePage } from "./preview/leave.ts"
 import { hostAt, originAt, portAt, spotAt } from "./preview/place.ts"
 import { type PreviewSite, revisionCookie } from "./preview/preview-gate.ts"
 import { framedBy, previewHtml, sealedHtml } from "./preview/preview-page.ts"
@@ -367,6 +368,8 @@ export class LocalPortProxy {
       const from = contentType.includes("text/html") ? null : URL.parse(req.headers.get("referer") ?? "")
       tellPageCookies(resHeaders, this.cookies, target, from?.pathname ?? pathname)
     }
+    const away = site || sealed ? leadsAway(req, upstream.status, resHeaders.get("location"), at) : null
+    if (away) return leavePage(away, resHeaders, site, opts.relayed)
     if (method === "HEAD" || upstream.status === 204 || upstream.status === 304) {
       void upstream.body?.cancel()
       return new Response(null, { status: upstream.status, headers: resHeaders })

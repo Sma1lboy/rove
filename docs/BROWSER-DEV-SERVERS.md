@@ -20,7 +20,7 @@ Type `192.168.1.20:8080` or `nas.local` in the address bar. The page comes throu
 
 - Private IPv4 addresses, names that end in `.local`, and the computer's own name work. Public `http://` pages and `169.254.*` do not.
 - `https://` pages with a self-signed certificate open too. Rove does not check their certificate.
-- When a page redirects to another address or port, type that address yourself. Many routers and NAS boxes do this.
+- A link or redirect to another address or port here or to a public `https://` page takes the tab along, address bar included. An address Rove would refuse if you typed it is named, with a link to open it outside.
 - Only you can open these pages, not people you [share a session](SHARING.md) with.
 - In the iPhone app only `http://localhost` pages open this way.
 

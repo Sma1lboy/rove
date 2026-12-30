@@ -5,7 +5,7 @@ import type { FrameMove } from "../browser-tabs.ts"
 import type { PreviewGrant } from "../local-proxy-client.ts"
 import { type HearMarks, type MarkLine, markSaidOf } from "../markup/mark-line.ts"
 import { type ToPage, runPageAgent } from "./page-agent.ts"
-import { keepPage, pickedOf } from "./page-keeper.ts"
+import { type OnLeave, keepPage, pickedOf } from "./page-keeper.ts"
 import type { ServedPreview } from "./relay-serve.ts"
 
 const LOOK_MS = 50
@@ -33,7 +33,9 @@ export interface FrameLink {
   readonly stop: () => void
 }
 
-type Send = (asked: ToPage | { readonly ticket: string } | { readonly run: string }) => void
+type Send = (
+  asked: ToPage | { readonly ticket: string } | { readonly run: string } | { readonly follows: true },
+) => void
 
 const links = new WeakMap<HTMLIFrameElement, FrameLink>()
 
@@ -67,7 +69,8 @@ function watchOwn(frame: HTMLIFrameElement, page: Page): () => void {
     if (!next || !win || next === doc || next === old) return
     clearInterval(looking)
     doc = next
-    const send: Send = (asked) => queueMicrotask(() => "ticket" in asked || "run" in asked || agent.hear(asked))
+    const send: Send = (asked) =>
+      queueMicrotask(() => "ticket" in asked || "run" in asked || "follows" in asked || agent.hear(asked))
     page.connected(send)
     const agent = runPageAgent(win, (said) => page.said(said, send))
     const onLeave = () => {
@@ -130,6 +133,7 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     port = to
     const send: Send = (said) => to.postMessage(said)
     to.onmessage = (e) => page.said(e.data, send)
+    send({ follows: true })
     page.connected(send)
     if (own && !entered) {
       const again = checked
@@ -195,8 +199,9 @@ export function linkFrame(
   prefix: string,
   preview: PreviewWatch | null,
   onMove: (from: string, url: string, how: FrameMove) => void,
+  onLeave: OnLeave,
 ): FrameLink {
-  const keeper = keepPage(tabUrl, prefix, onMove)
+  const keeper = keepPage(tabUrl, prefix, onMove, onLeave)
   let send: Send | null = null
   let ready = false
   let marking: HearMarks | null = null

@@ -5,17 +5,20 @@ const ROWS = Array.from({ length: 80 }, (_, i) => `<p>Shelf ${i + 1}</p>`).join(
 
 export function lanSite(address: string, name: string, certIn?: string) {
   const hits: string[] = []
+  const round = { to: "" }
   const server = Bun.serve({
     port: 0,
     hostname: address,
     ...(certIn ? { tls: { key: readFileSync(join(certIn, "key.pem")), cert: readFileSync(join(certIn, "cert.pem")) } } : {}),
     async fetch(req, srv) {
-      const { pathname, search } = new URL(req.url)
+      const { pathname, search, searchParams } = new URL(req.url)
       hits.push(`${req.method} ${pathname}${search}`)
       if (pathname === "/ws" && srv.upgrade(req)) return undefined
       if (pathname === "/login") return new Response("in", { headers: { "Set-Cookie": "session=ok; HttpOnly; Path=/" } })
       if (pathname === "/me") return new Response(req.headers.get("cookie")?.includes("session=ok") ? "owner" : "nobody")
       if (pathname === "/away") return new Response(null, { status: 302, headers: { Location: `http://169.254.169.254/latest?from=${name}` } })
+      if (pathname === "/to") return new Response(null, { status: 302, headers: { Location: String(searchParams.get("to")) } })
+      if (pathname === "/round") return new Response(null, { status: 302, headers: { Location: round.to } })
       const added = req.method === "POST" ? String((await req.formData()).get("item")) : ""
       const here = `${certIn ? "https" : "http"}://${req.headers.get("host")}`
       const body = `<h1 id="name">${name}</h1><p id="host">${req.headers.get("host")}</p><p id="added">${added}</p><p id="at">${pathname}</p>
@@ -27,5 +30,5 @@ export function lanSite(address: string, name: string, certIn?: string) {
     },
     websocket: { message: (ws, said) => void ws.send(`${name}:${said}`) },
   })
-  return { port: server.port as number, hits, stop: () => server.stop(true) }
+  return { port: server.port as number, hits, round, stop: () => server.stop(true) }
 }

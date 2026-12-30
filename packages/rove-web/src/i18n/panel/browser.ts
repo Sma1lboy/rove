@@ -17,6 +17,9 @@ export const en = {
   loopbackRefused: "{host} isn't responding. Start your dev server and try again.",
   remote: "{host} runs on the Rove machine, not on this one.",
   relayOff: "{host} does not open over the relay for now. Open it on {machine}, or in Rove Desktop there.",
+  leadsOut: "This page leads to {address}, which is not on {machine} or its network.",
+  leadsRound: "{address} keeps sending this tab on to another address.",
+  leadsOutClose: "Close",
   proxyConnecting: "Connecting to {host}…",
   proxyBlocked: "{host} belongs to Rove and can't be proxied.",
   proxyNeedsSw:
@@ -135,6 +138,9 @@ export const zh: typeof en = {
   loopbackRefused: "无法连接到 {host}。请确认本地服务已启动后重试。",
   remote: "{host} 运行在 Rove 所在的机器上，不在这台设备上。",
   relayOff: "经中继时暂不打开 {host}。请在 {machine} 上打开，或用那台电脑上的 Rove Desktop。",
+  leadsOut: "这个页面要打开 {address}，它不在 {machine} 或它的局域网上。",
+  leadsRound: "{address} 一直把这个标签页转到别的地址。",
+  leadsOutClose: "关闭",
   proxyConnecting: "正在连接 {host}…",
   proxyBlocked: "{host} 是 Rove 自身端口，不能代理。",
   proxyNeedsSw:

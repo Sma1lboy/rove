@@ -1,6 +1,6 @@
 import { hostname } from "node:os"
-import { isOwnName } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
-import { NotOnLan, isOwnIp, lanIps } from "@sma1lboy/rove-core/machines/ports/lan-lookup.ts"
+import { isOwnName, isPrivateV4 } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+import { NotOnLan, isOwnIp, lanIps, ownIps } from "@sma1lboy/rove-core/machines/ports/lan-lookup.ts"
 import { isConnectionRefused } from "../local-proxy-paths.ts"
 import { BridgeError } from "../protocol.ts"
 import type { FarPorts } from "./far-ports.ts"
@@ -58,6 +58,8 @@ export class Reach {
             throw err instanceof NotOnLan ? new BridgeError("ADDRESS_UNKNOWN", err.message) : err
           })
     if (this.blocks(place) || (this.isRoves(port) && ips.some(isOwnIp))) throw this.refusal(place)
-    return ips.map((ip) => `${tls ? "https" : "http"}://${ip}:${port}`)
+    const leadsHere = host !== "localhost" && !isPrivateV4(host) && ips.some(isOwnIp)
+    const dialed = leadsHere ? [...new Set([...ips, ...ownIps()])] : ips
+    return dialed.map((ip) => `${tls ? "https" : "http"}://${ip}:${port}`)
   }
 }

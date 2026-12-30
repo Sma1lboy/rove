@@ -36,15 +36,26 @@ export function pickedOf(raw: unknown, viewport: { width: number; height: number
   }
 }
 
+export interface Leaving {
+  readonly url: string
+  readonly how: FrameMove
+  readonly stays: boolean
+  readonly tab: boolean
+}
+
+export type OnLeave = (from: string, leaving: Leaving) => void
+
 export function keepPage(
   tabUrl: string,
   prefix: string,
   onMove: (from: string, url: string, how: FrameMove) => void,
+  onLeave: OnLeave,
 ): {
   readonly hear: (said: unknown, visible: boolean, hold: (place: Place) => void) => void
   readonly flush: () => void
 } {
   let first = true
+  let gone = false
   let here = whole(tabUrl)
   let told = tabUrl
   let replaced: ReturnType<typeof setTimeout> | undefined
@@ -81,11 +92,20 @@ export function keepPage(
     const place = isPlace(said.place) ? said.place : kept
     if (place) places.set(prefix + here, place)
   }
+  const leaves = (url: string, said: Readonly<Record<string, unknown>>) => {
+    const to = url.length > MAX_ADDRESS ? null : URL.parse(url)
+    if (!to || !/^https?:$/.test(to.protocol)) return
+    flush()
+    gone = said.stays !== true
+    const how = said.how === "replace" && tabUrlOf(said.at, tabUrl) === here ? "replace" : "push"
+    onLeave(told, { url: to.href, how, stays: !gone, tab: said.tab === true })
+  }
   return {
     flush,
     hear(raw, visible, hold) {
-      if (!raw || typeof raw !== "object") return
+      if (!raw || typeof raw !== "object" || gone) return
       const said = raw as Readonly<Record<string, unknown>>
+      if (typeof said.leaves === "string") return leaves(said.leaves, said)
       const at = tabUrlOf(said.at, tabUrl)
       const next = tabUrlOf(said.moved, tabUrl)
       if (at !== null) arrived(at, said.how, hold)
