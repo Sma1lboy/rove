@@ -8,6 +8,7 @@ import {
   KEEPS_SESSIONS,
   RUN_KEY,
   daemonServiceNames,
+  readServiceText,
   servicePath,
   shellQuote,
   winQuote,
@@ -153,10 +154,11 @@ export function enableAutostart(platform: NodeJS.Platform = process.platform): s
   if (!path) throw new Error(`no login service ${CLI_NAME} can write on ${platform}`)
   const service = { ...DAEMON_SERVICE, launchdLabel: names.label }
   const body = platform === "linux" ? systemdUnit(ctx, service) : launchdPlist(ctx, service)
-  if (existsSync(path) && !readFileSync(path, "utf8").includes("daemon start")) {
+  if (existsSync(path) && !readServiceText(readFileSync(path, "utf8"))) {
     throw new Error(`${path} exists and does not start the ${CLI_NAME} daemon; move it away first`)
   }
   mkdirSync(dirname(path), { recursive: true })
+  mkdirSync(dirname(ctx.logPath), { recursive: true })
   writeFileSync(path, body)
   if (platform === "darwin") return `the daemon starts when you log in (${path})`
   const reload = run("systemctl", ["--user", "daemon-reload"])

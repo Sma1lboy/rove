@@ -134,7 +134,7 @@ cases["the daemon's Rove is uninstalled: after a minute what is left takes over 
       expect(version(w, older), "not before the minute is over").toBe(FULL)
       await until("the older one to take over", () => version(w, older) === OLDER, 60_000)
     })
-    expect(taken(w).at(-1)).toContain(`"kind":"led","version":"${OLDER}","from":"${FULL}"`)
+    await until("a line about it", () => taken(w).at(-1)?.includes(`"kind":"led","version":"${OLDER}","from":"${FULL}"`))
   })
 
 cases["a Rove that does not start gives the previous one back, once"] = () =>

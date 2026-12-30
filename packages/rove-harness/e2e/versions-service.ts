@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, renameSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -31,6 +31,7 @@ const now = stamped(CORES, "0.9.901")
 const version = () => w.daemon(now)?.version
 
 try {
+  mkdirSync(w.state, { recursive: true })
   console.log(w.cli(old, ["daemon", "autostart", "on"]))
   boot("daemon")
   await until("the login service's daemon", () => version() === "0.9.357")
@@ -57,6 +58,7 @@ try {
   expect(alive(session)).toBe(true)
 
   console.log(w.cli(older, ["daemon", "autostart", "on"]))
+  expect(readFileSync(place("daemon"), "utf8")).toContain(older.dir)
   w.cli(now, ["daemon", "stop"])
   boot("daemon")
   await until("an older Rove's service to start the newest", () => version() === "0.9.901")
@@ -81,7 +83,7 @@ try {
   expect(w.pid("pty")).toBe(pty)
 } catch (err) {
   for (const log of ["daemon.log", "client.log", "bridge/web.log"]) console.log(`--- ${log}\n${w.log(log).slice(-3000)}`)
-  if (LINUX) console.log(run("journalctl", "--user", "-n", "60", "--no-pager"))
+  if (LINUX) console.log(run("journalctl", "--user", "-t", "systemd", "-t", "bun", "-n", "40", "--no-pager"))
   throw err
 }
 process.exit(process.exitCode ?? 0)

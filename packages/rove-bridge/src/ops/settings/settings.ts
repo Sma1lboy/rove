@@ -17,7 +17,7 @@ import {
 } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import { modCheckoutDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import { loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
-import { daemonNote } from "../../feeds/daemon-note.ts"
+import { daemonNote } from "../../feeds/status/daemon-note.ts"
 import { type UsageStore, usageStore } from "../../feeds/usage-store.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { bool, flag, optText, tabId, taskId, text } from "../args.ts"
