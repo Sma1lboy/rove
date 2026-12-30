@@ -1287,5 +1287,344 @@
       [" "],
       ["reject", "p248"]
     ]
+  ],
+  "question tabs": [
+    [],
+    [[" ▐", "p174"], ["▛███▛█", "p174", "p16"], ["   "], ["Claude Code", "", "", "b"], [" "], ["v2.1.358", "p248"]],
+    [["▝▜", "p174"], ["█████", "p174", "p16"], ["█▀", "p174"], ["  "], ["Haiku 5.5 · API Usage Billing", "p248"]],
+    [[" ▝▝   ▝▝ ", "p174"], ["  "], ["/private/tmp/rove-cap/proj", "p248"]],
+    [],
+    [
+      ["⚠", "p220"],
+      [" "],
+      ["Auto-memory’s ", "p220"],
+      ["MEMORY.md", "p220", "", "b"],
+      [" is over 200 lines", "p220"],
+      [" · the end won’t load · ask Claude to move detail to ", "p248"]
+    ],
+    [["  "], ["topic files", "p248"]],
+    [],
+    [
+      ["❯ ", "p248", "p236"],
+      ["Use the AskUserQuestion tool once with four questions: header 'Docs site' 'Where do the docs ", "p231", "p236"],
+      ["     ", "", "p236"]
+    ],
+    [
+      ["  ", "", "p236"],
+      ["live?' options In the repo, Own site (single choice); header 'Languages' 'Which languages?' ", "p231", "p236"],
+      ["      ", "", "p236"]
+    ],
+    [
+      ["  ", "", "p236"],
+      ["multiSelect true options TypeScript, Go; header 'Test runner' 'Which runner?' options Bun, ", "p231", "p236"],
+      ["       ", "", "p236"]
+    ],
+    [
+      ["  ", "", "p236"],
+      ["Vitest; header 'Name' 'Which name?' options Alpha, Beta. Short descriptions.", "p231", "p236"],
+      ["                      ", "", "p236"]
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [["────────────────────────────────────────────────────────────────────────────────────────────────────"]],
+    [
+      ["  "],
+      ["Ask", "", "", "b"],
+      ["  Docs site ✔  "],
+      [" Languages ✔ ", "", "", "b"],
+      ["  Test runner   Name   Submit                                      "]
+    ],
+    [],
+    [["  Which languages?                                                                                  "]],
+    [["  "], ["❯", "p153"], [" "], ["1.", "p248"], [" "], ["[✔]", "p75"], [" "], ["TypeScript", "p153"]],
+    [["           "], ["TypeScript language", "p248"]],
+    [
+      ["    "],
+      ["2.", "p248"],
+      [" [ ] Go                                                                                       "]
+    ],
+    [["           "], ["Go language", "p248"]],
+    [["    "], ["3. ", "p248"], ["[ ] "], ["Type something else", "p248"]],
+    [["       "], ["Next", "", "", "b"]],
+    [],
+    [["  "], ["↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel", "p248"]]
+  ],
+  "question tabs narrow": [
+    [],
+    [
+      [" ▐", "#d77757"],
+      ["▛███▛█", "#d77757", "#000000"],
+      ["   "],
+      ["Claude Code", "", "", "b"],
+      [" "],
+      ["v2.1.358", "#a8a8a8"]
+    ],
+    [
+      ["▝▜", "#d77757"],
+      ["█████", "#d77757", "#000000"],
+      ["█▀", "#d77757"],
+      ["  "],
+      ["Haiku 5.5 · API Usage Billing", "#a8a8a8"]
+    ],
+    [[" ▝▝   ▝▝ ", "#d77757"], ["  "], ["/private/tmp/rove-cap/proj", "#a8a8a8"]],
+    [],
+    [
+      ["⚠", "#ffcc00"],
+      [" "],
+      ["Auto-memory’s ", "#ffcc00"],
+      ["MEMORY.md", "#ffcc00", "", "b"],
+      [" is over 200 lines", "#ffcc00"],
+      [" · the ", "#a8a8a8"]
+    ],
+    [["  "], ["end won’t load · ask Claude to move detail to ", "#a8a8a8"]],
+    [["  "], ["topic files", "#a8a8a8"]],
+    [],
+    [
+      ["❯ ", "#a8a8a8", "#323232"],
+      ["Use the AskUserQuestion tool once with four ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["questions: header 'Docs site' 'Where do the ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["docs live?' options In the repo, Own site ", "#ffffff", "#323232"],
+      ["      ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["(single choice); header 'Languages' 'Which ", "#ffffff", "#323232"],
+      ["     ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["languages?' multiSelect true options ", "#ffffff", "#323232"],
+      ["           ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["TypeScript, Go; header 'Test runner' 'Which ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["runner?' options Bun, Vitest; header 'Name' ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["'Which name?' options Alpha, Beta. Short ", "#ffffff", "#323232"],
+      ["       ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["descriptions.", "#ffffff", "#323232"],
+      ["                                   ", "", "#323232"]
+    ],
+    [],
+    [["  "], ["Thought for ", "#a8a8a8"], ["7s", "#a8a8a8", "", "b"]],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [["──────────────────────────────────────────────────"]],
+    [["  "], ["Ask", "", "", "b"], ["  Docs site ✔  "], [" Languages ✔ ", "", "", "b"], ["  Test runner    "]],
+    [["   Name   Submit                                  "]],
+    [],
+    [["  Which languages?                                "]],
+    [["    "], ["1.", "#a8a8a8"], [" "], ["[✔]", "#339dff"], [" TypeScript                             "]],
+    [["           "], ["Use TypeScript.", "#a8a8a8"]],
+    [["    "], ["2.", "#a8a8a8"], [" [ ] Go                                     "]],
+    [["           "], ["Use Go.", "#a8a8a8"]],
+    [["  "], ["❯", "#99ccff"], [" "], ["3. ", "#a8a8a8"], ["[ ] T"], ["ype something else", "", "", "d"]],
+    [["       "], ["Next", "", "", "b"]],
+    [],
+    [["  "], ["enter to confirm · ctrl+g to edit in VS Code ·", "#a8a8a8"]],
+    [["  "], ["esc to cancel", "#a8a8a8"]]
+  ],
+  "question review": [
+    [],
+    [
+      [" ▐", "#d77757"],
+      ["▛███▛█", "#d77757", "#000000"],
+      ["   "],
+      ["Claude Code", "", "", "b"],
+      [" "],
+      ["v2.1.358", "#a8a8a8"]
+    ],
+    [
+      ["▝▜", "#d77757"],
+      ["█████", "#d77757", "#000000"],
+      ["█▀", "#d77757"],
+      ["  "],
+      ["Haiku 5.5 · API Usage Billing", "#a8a8a8"]
+    ],
+    [[" ▝▝   ▝▝ ", "#d77757"], ["  "], ["/private/tmp/rove-cap/proj", "#a8a8a8"]],
+    [],
+    [
+      ["⚠", "#ffcc00"],
+      [" "],
+      ["Auto-memory’s ", "#ffcc00"],
+      ["MEMORY.md", "#ffcc00", "", "b"],
+      [" is over 200 lines", "#ffcc00"],
+      [" · the ", "#a8a8a8"]
+    ],
+    [["  "], ["end won’t load · ask Claude to move detail to ", "#a8a8a8"]],
+    [["  "], ["topic files", "#a8a8a8"]],
+    [],
+    [
+      ["❯ ", "#a8a8a8", "#323232"],
+      ["Use the AskUserQuestion tool once with four ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["questions: header 'Docs site' 'Where do the ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["docs live?' options In the repo, Own site ", "#ffffff", "#323232"],
+      ["      ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["(single choice); header 'Languages' 'Which ", "#ffffff", "#323232"],
+      ["     ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["languages?' multiSelect true options ", "#ffffff", "#323232"],
+      ["           ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["TypeScript, Go; header 'Test runner' 'Which ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["runner?' options Bun, Vitest; header 'Name' ", "#ffffff", "#323232"],
+      ["    ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["'Which name?' options Alpha, Beta. Short ", "#ffffff", "#323232"],
+      ["       ", "", "#323232"]
+    ],
+    [
+      ["  ", "", "#323232"],
+      ["descriptions.", "#ffffff", "#323232"],
+      ["                                   ", "", "#323232"]
+    ],
+    [],
+    [["  "], ["Thought for ", "#a8a8a8"], ["7s", "#a8a8a8", "", "b"]],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [["──────────────────────────────────────────────────"]],
+    [["  "], ["Ask", "", "", "b"], ["  Docs site ✔   Languages ✔   Test runner    "]],
+    [["   Name  "], [" Submit ", "", "", "b"]],
+    [],
+    [["  "], ["Docs site:", "", "", "b"], ["    In the repo                       "]],
+    [["  "], ["Languages:", "", "", "b"], ["    TypeScript                        "]],
+    [["  "], ["Test runner:", "", "", "b"], ["  "], ["Not answered", "#a8a8a8"]],
+    [["  "], ["Name:", "", "", "b"], ["         "], ["Not answered", "#a8a8a8"]],
+    [],
+    [["  "], ["❯", "#99ccff"], [" "], ["1. ", "#a8a8a8"], ["Submit answers", "#99ccff"]],
+    [["    "], ["2. ", "#a8a8a8"], ["Cancel                                     "]],
+    [],
+    [["  "], ["enter to select · esc to cancel", "#a8a8a8"]]
+  ],
+  "question long": [
+    [],
+    [[" ▐", "p174"], ["▛███▛█", "p174", "p16"], ["   "], ["Claude Code", "", "", "b"], [" "], ["v2.1.358", "p248"]],
+    [["▝▜", "p174"], ["█████", "p174", "p16"], ["█▀", "p174"], ["  "], ["Haiku 5.5 · API Usage Billing", "p248"]],
+    [[" ▝▝   ▝▝ ", "p174"], ["  "], ["/private/tmp/rove-cap/proj", "p248"]],
+    [],
+    [
+      ["⚠", "p220"],
+      [" "],
+      ["Auto-memory’s ", "p220"],
+      ["MEMORY.md", "p220", "", "b"],
+      [" is over 200 lines", "p220"],
+      [" · the ", "p248"]
+    ],
+    [["  "], ["end won’t load · ask Claude to move detail to ", "p248"]],
+    [["  "], ["topic files", "p248"]],
+    [],
+    [["❯ ", "p248", "p236"], ["Use the AskUserQuestion tool once with two ", "p231", "p236"], ["     ", "", "p236"]],
+    [["  ", "", "p236"], ["questions: header 'Export' 'Should the monthly ", "p231", "p236"], [" ", "", "p236"]],
+    [["  ", "", "p236"], ["invoice export include archived invoices as ", "p231", "p236"], ["    ", "", "p236"]],
+    [["  ", "", "p236"], ["well as the ones that are still open, or only ", "p231", "p236"], ["  ", "", "p236"]],
+    [["  ", "", "p236"], ["the open ones?' options Both, Only open; header", "p231", "p236"], [" ", "", "p236"]],
+    [["  ", "", "p236"], ["'Name' 'Which name?' options Alpha, Beta. Use ", "p231", "p236"], ["  ", "", "p236"]],
+    [["  ", "", "p236"], ["the question texts word for word.", "p231", "p236"], ["               ", "", "p236"]],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [["──────────────────────────────────────────────────"]],
+    [["  "], ["Ask", "", "", "b"], [" "], [" Export ", "", "", "b"], ["  Name   Submit                     "]],
+    [],
+    [["  "], ["│", "", "", "d"], [" Should the monthly invoice export include     "]],
+    [["  "], ["│", "", "", "d"], [" archived invoices as well as the ones that    "]],
+    [["  "], ["│", "", "", "d"], [" are still open, or only the open ones?        "]],
+    [["  "], ["❯", "p153"], [" "], ["1.", "p248"], [" "], ["Both", "p153"]],
+    [["       "], ["Include archived invoices together with ", "p248"]],
+    [["       "], ["the open ones", "p248"]],
+    [["    "], ["2.", "p248"], [" Only open                                  "]],
+    [["       "], ["Export only the invoices that are still ", "p248"]],
+    [["       "], ["open", "p248"]],
+    [["    "], ["3. Type something else", "p248"]],
+    [],
+    [["  "], ["enter to select · esc to cancel", "p248"]]
   ]
 }
