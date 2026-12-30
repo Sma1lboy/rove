@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { keepFocus } from "@ui-sdk/core"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
@@ -168,12 +169,14 @@ export function BrowserImportWizard({
   useLocale()
   const dismiss = onClose ?? closeDialog
   const open = useRef(true)
+  const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   useEffect(() => {
     open.current = true
     return () => {
       open.current = false
+      if (opener instanceof HTMLElement) keepFocus(() => opener)
     }
-  }, [])
+  }, [opener])
   const [sources, setSources] = useState(initialSources)
   const initial = resolveInitialSelection(initialSources, initialSelection)
   const [selectedIds, setSelectedIds] = useState<readonly DesktopBrowserImportSourceId[]>(() => initial.selectedIds)

@@ -200,6 +200,12 @@ export function RewindDialog(props: {
 
   return (
     <DialogShell title={t("rewind.title")} keeps wide>
+      <p
+        className="m-0 line-clamp-2 flex-none border-border-strong border-l-2 pl-2 text-muted-foreground wrap-anywhere"
+        data-tp-part="rewind-quote"
+      >
+        {quoteOf(entry)}
+      </p>
       <form
         className={DIALOG_BODY}
         onSubmit={(e) => {
@@ -207,9 +213,6 @@ export function RewindDialog(props: {
           if (!nothingPicked && !busy) void go()
         }}
       >
-        <p className="line-clamp-2 border-border-strong border-l-2 pl-2 text-muted-foreground wrap-anywhere">
-          {quoteOf(entry)}
-        </p>
         {!preview ? (
           <SectionPending failed={failed !== null} error={failed ?? ""} rows={4} onRetry={() => void load()} />
         ) : (

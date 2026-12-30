@@ -125,6 +125,27 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       if (wide > 1) fail(`the dialog is ${wide}px wider than it shows`)
 
       const act = dialog.getByRole("button", { name: "Go back to here" })
+      const quote = dialog.locator('[data-tp-part="rewind-quote"]')
+      const size = page.viewportSize()
+      for (const height of [size?.height ?? 0, 420]) {
+        await page.setViewportSize({ width: size?.width ?? 0, height })
+        await dialog.evaluate((el) => Promise.all(el.getAnimations().map((one) => one.finished)))
+        const list = dialog.locator("form")
+        for (const end of [0, 1e6]) {
+          await list.evaluate((el, top) => el.scrollTo(0, top), end)
+          const cut = await quote.evaluate((el) => {
+            const box = el.getBoundingClientRect()
+            const line = Number.parseFloat(getComputedStyle(el).lineHeight)
+            const seen = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+            return box.height < line - 1 || !(seen && el.contains(seen))
+          })
+          if (cut) fail(`the message is cut off above the list in a window ${height}px high`)
+          const box = await act.boundingBox()
+          if (!box || box.y + box.height > height) fail(`the buttons are out of a window ${height}px high`)
+        }
+        await shot(height === 420 ? "rewind-short" : "rewind-list-end")
+      }
+      if (size) await page.setViewportSize(size)
       await (o.phone ? act.tap() : act.click())
       await dialog.waitFor({ state: "detached" })
       const row = { id: "r1", at: Date.now(), text: MINE }

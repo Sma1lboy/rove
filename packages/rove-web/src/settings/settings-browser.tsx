@@ -212,11 +212,7 @@ export function BrowserSettingsSection() {
               <Button variant="link" onClick={() => void refresh()} disabled={loading}>
                 {t("browserImport.refresh")}
               </Button>
-              <Button
-                tone="primary"
-                disabled={loading || !sources || sources.length === 0}
-                onClick={() => openWizard()}
-              >
+              <Button tone="primary" disabled={!sources || sources.length === 0} onClick={() => openWizard()}>
                 {t("browserImport.importAction")}
               </Button>
             </div>
@@ -232,7 +228,7 @@ export function BrowserSettingsSection() {
             })}
           >
             <Button
-              disabled={loading || !sources || sources.length === 0}
+              disabled={!sources || sources.length === 0}
               onClick={() => openWizard(lastImport.items.map(({ sourceId, profileId }) => ({ sourceId, profileId })))}
             >
               {t("browserImport.reimportAction")}
