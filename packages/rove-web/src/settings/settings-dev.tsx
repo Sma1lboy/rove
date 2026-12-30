@@ -20,28 +20,36 @@ const withoutTerminalRowLabel = (hint: string): string => {
   return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
-type Pending = "reset" | "restart" | null
+type Pending = "reset" | null
 
 export function DevSection({ client }: { client: BridgeClient }) {
   const { prefs } = usePrefs()
   const [pending, setPending] = useState<Pending>(null)
   const [busy, setBusy] = useState(false)
+  const [restarting, setRestarting] = useState(false)
+
+  const restart = async () => {
+    if (restarting) return
+    setRestarting(true)
+    try {
+      /* act-ok: 3 button has busy */
+      await client.request("daemon.restart")
+      toast(ts("restart.done"))
+    } catch (err) {
+      toast(errorText(err), "error")
+    } finally {
+      setRestarting(false)
+    }
+  }
 
   const confirm = async () => {
     if (!pending) return
     setBusy(true)
     try {
-      if (pending === "reset") {
-        /* act-ok: 3 confirm has busy */
-        await client.request("dev.reset")
-        localStorage.removeItem("rove.prefs")
-        window.location.reload()
-        return
-      }
       /* act-ok: 3 confirm has busy */
-      await client.request("daemon.restart")
-      toast(ts("restart.done"))
-      setPending(null)
+      await client.request("dev.reset")
+      localStorage.removeItem("rove.prefs")
+      window.location.reload()
     } catch (err) {
       toast(errorText(err), "error")
     } finally {
@@ -49,7 +57,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
     }
   }
 
-  const ask = (kind: "reset" | "restart", title: string, hint: string, button: string, danger: boolean) => (
+  const ask = (kind: "reset", title: string, hint: string, button: string, danger: boolean) => (
     <div>
       <Row settingId={`dev.${kind}`} label={title} hint={hint}>
         <Button onClick={() => setPending(kind)}>{button}</Button>
@@ -58,7 +66,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
         <div className="pb-3">
           <ConfirmInline
             title={ts(`${kind}.title`)}
-            body={t(kind === "reset" ? "prefs.resetBody" : "prefs.restartBody")}
+            body={t("prefs.resetBody")}
             action={button}
             tone={danger ? "danger" : "primary"}
             busy={busy}
@@ -85,7 +93,11 @@ export function DevSection({ client }: { client: BridgeClient }) {
         ))}
       </Group>
       <Group hint={ts("dev.doctorHint")}>
-        {ask("restart", ts("dev.restart"), t("prefs.restartHint"), t("prefs.restartButton"), false)}
+        <Row settingId="dev.restart" label={ts("dev.restart")} hint={t("prefs.restartHint")}>
+          <Button busy={restarting} onClick={() => void restart()}>
+            {t("prefs.restartButton")}
+          </Button>
+        </Row>
         {/* act-ok: 1 button text key, not a request */}
         {ask("reset", ts("dev.reset"), t("prefs.resetHint"), t("prefs.resetButton"), true)}
       </Group>
