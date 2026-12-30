@@ -40,6 +40,7 @@ const botTurns = [
   { taskId: "B-IRIS", tabId: "tab-1", state: "turn_complete", at: Date.now(), unread: true },
 ]
 const unreadDemo = query.has("unread") && query.has("bots")
+const staleDemo = { on: query.has("stale") }
 const longDemo = query.has("long") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
 also("tasks.subscribe", "tasks", moreSessions)
@@ -245,6 +246,13 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       bot.files[args.file] = args.text
       return {}
     }
+  }
+  if (op === "tab.close" && typeof args.taskId === "string") {
+    const box = ops["task.tabs"]
+    const one = isObj(box) ? (box[args.taskId] ?? box["*"]) : null
+    if (isObj(box) && isObj(one) && Array.isArray(one.tabs))
+      box[args.taskId] = { ...one, tabs: one.tabs.filter((tab) => !isObj(tab) || tab.id !== args.tabId) }
+    return {}
   }
   if (op === "tab.new" && typeof args.taskId === "string") {
     const box = ops["task.tabs"]
@@ -578,6 +586,9 @@ class DemoSocket {
       reads,
       load: demoLoad,
       pose: demoPose,
+      stale: (on: boolean) => {
+        staleDemo.on = on
+      },
       put: (op: string, value: Json) => {
         ops[op] = value
         placed.add(op)
@@ -629,7 +640,10 @@ class DemoSocket {
       () => {
         let result: Json
         try {
-          result = answer(op, args)
+          if (op === "update.restart") staleDemo.on = false
+          result = op === "update.restart" ? {} : answer(op, args)
+          if (op === "daemon.info" && staleDemo.on && isObj(result))
+            result = { ...result, stale: true, daemonVersion: "0.9.300" }
         } catch (err) {
           const code = (err as { code?: string }).code ?? "DEMO_FAILED"
           const refused = { code, message: err instanceof Error ? err.message : String(err) }

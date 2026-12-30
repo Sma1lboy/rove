@@ -2,9 +2,9 @@ import { useEffect } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
+import { once } from "../lib/press/once.ts"
 import { createStore } from "../store.ts"
-import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
+import { toast } from "../ui.ts"
 import { scheduleIdle } from "./boot/boot-cache.ts"
 import { tc } from "./tui-copy.ts"
 
@@ -54,26 +54,24 @@ export function useDaemonHealth(client: BridgeClient): void {
   }, [client])
 }
 
+export const REFRESH_PRESS = "refresh-rove"
+
 export function refreshRove(client: BridgeClient): void {
   if (!daemonHealth.get().stale) {
     toast(tc("update", "refresh.alreadyCurrent"), "error")
     return
   }
-  dialog.set(
-    <ConfirmDialog
-      tone="primary"
-      title={tc("update", "refresh.confirmTitle")}
-      body={t("layout.refreshConfirm")}
-      confirmLabel={tc("update", "refresh.confirmLabel")}
-      onConfirm={async () => {
-        await client.request("update.restart")
-        toast(tc("update", "refresh.relaunching"))
-        for (let i = 0; i < 20; i++) {
-          await new Promise((resolve) => window.setTimeout(resolve, 1000))
-          if (!(await check(client))) return
-        }
-        throw new Error(t("layout.refreshTimeout"))
-      }}
-    />,
-  )
+  void once(
+    REFRESH_PRESS,
+    t("layout.refreshing"),
+    async () => {
+      await client.request("update.restart")
+      for (let i = 0; i < 20; i++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000))
+        if (!(await check(client))) return
+      }
+      throw new Error(t("layout.refreshTimeout"))
+    },
+    { taskId: REFRESH_PRESS },
+  ).catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
 }
