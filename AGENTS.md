@@ -32,7 +32,7 @@ Local-first TUI for parallel AI coding sessions in git worktrees. A Session is o
 ## Judgment
 
 - Docs vs code mismatch? Surface before widening scope. Changed config, CLI/`rove api`, engines, or persistence → update matching `docs/` in the same PR.
-- Fixing one case? Check every similar one.
+- Fixing one case? Check all like it.
 - Reuse UI primitives first (`packages/rove-web/src/AGENTS.md` lists web/chat ones); extract on second use and name them in the PR body.
 - **Code filing & boundaries:** we gate file size (~500 lines), directory density (`test/architecture/dir-density.test.ts`), and zero static cycles (`test/architecture/no-static-cycles.test.ts`). Put new or split files in their domain subdir or a subfolder, never flat in a layered root.
 - **Refactoring & PR review:** refactor when it pays off (speed, one source of truth, clearer context). PR reviewers and pre-merge self-review also check whether new functions overlap existing logic and consolidate them ([verifying-worker-output](docs/agents/verifying-worker-output.md)).
