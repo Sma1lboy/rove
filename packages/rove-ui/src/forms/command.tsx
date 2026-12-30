@@ -96,7 +96,7 @@ export function CommandMenu(props: {
       <CommandEmpty className={cn(POPUP_EMPTY, props.loading ? "hidden!" : null)}>
         {props.empty ?? "No command matches."}
       </CommandEmpty>
-      <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
+      <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-quiet p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
         {props.sections.map((section, i) => (
           <Fragment key={section.heading}>
             {i > 0 && <CommandSeparator className={POPUP_RULE} />}

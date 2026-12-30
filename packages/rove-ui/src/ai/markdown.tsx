@@ -166,7 +166,7 @@ function BlockView({ block, live }: { block: Block; live: boolean }) {
     }
     case "table":
       return (
-        <div className="max-w-full overflow-x-auto scrollbar-thin rounded-item outline-hairline outline-border">
+        <div className="max-w-full overflow-x-auto scrollbar-quiet rounded-item outline-hairline outline-border">
           <table className="w-full border-collapse text-left text-body tabular-nums">
             <thead>
               <tr>
