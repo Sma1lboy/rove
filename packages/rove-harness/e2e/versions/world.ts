@@ -41,7 +41,7 @@ export interface Window {
 }
 
 export class World {
-  readonly root = mkdtempSync(join(realpathSync(WINDOWS ? tmpdir() : "/tmp"), "rv-"))
+  readonly root = mkdtempSync(join(realpathSync.native(WINDOWS ? tmpdir() : "/tmp"), "rv-"))
   readonly home: string
   readonly state: string
   readonly project = join(this.root, "project")
@@ -140,9 +140,9 @@ export class World {
   session(core: Core, name = "one"): Promise<number> {
     const file = join(this.root, `${name}.pid`)
     const engine = join(this.root, `${name}.sh`)
-    writeFileSync(engine, `#!/bin/sh\necho $$ > "${file.replaceAll("\\", "/")}"\nwhile :; do date > "${file.replaceAll("\\", "/")}.beat"; sleep 1; done\n`)
-    this.cli(core, ["api", "add", "--repo", this.project, "--command", `sh ${engine.replaceAll("\\", "/")}`, "--start"])
-    return until("the session's process", () => existsSync(file) && Number.parseInt(readFileSync(file, "utf8"), 10))
+    writeFileSync(engine, `#!/bin/sh\n${WINDOWS ? "cat /proc/$$/winpid" : "echo $$"} > "${file.replaceAll("\\", "/")}"\nwhile :; do date > "${file.replaceAll("\\", "/")}.beat"; sleep 1; done\n`)
+    const added = this.cli(core, ["api", "add", "--repo", this.project, "--command", `sh ${engine.replaceAll("\\", "/")}`, "--start"])
+    return until(`the session's process: ${added.slice(0, 600)}\n${this.log("pty.log").slice(-600)}`, () => existsSync(file) && Number.parseInt(readFileSync(file, "utf8"), 10))
   }
 
   beat(name = "one"): string {
