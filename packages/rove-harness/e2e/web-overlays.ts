@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 import { engine, isChromium, touching } from "./browser.ts"
+import { BROWSER_CRASHED, dumpingNow, shut, tellCrashes, whyStuck } from "./crash/why-stuck.ts"
 import { expect } from "./steps.ts"
 import { noticeClearsUntouchedComposer, noticePassesTheHeader, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
@@ -660,7 +661,7 @@ async function confirmLast(page: Page) {
   step("phone: with reduced motion, a confirm sheet closes before its action runs, so closing cannot undo the action")
 }
 
-const browser = await engine.launch()
+let browser = tellCrashes(await engine.launch())
 const errors: string[] = []
 try {
   for (const [run, options] of [
@@ -698,11 +699,24 @@ try {
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
-    const context = await browser.newContext(options)
-    const page = await context.newPage()
-    page.on("pageerror", (e) => errors.push(String(e)))
-    await run(page)
-    await context.close()
+    for (let again = true; ; again = false) {
+      const dumping = dumpingNow()
+      const context = await browser.newContext(options)
+      const page = await context.newPage()
+      page.on("pageerror", (e) => errors.push(String(e)))
+      try {
+        await run(page)
+      } catch (err) {
+        const why = await whyStuck([page], dumping)
+        if (!again || !why?.startsWith(BROWSER_CRASHED)) throw err
+        console.log(`${why}; this part runs once more in a new browser`)
+        await shut(browser)
+        browser = tellCrashes(await engine.launch())
+        continue
+      }
+      await context.close()
+      break
+    }
   }
   expect(errors).toEqual([])
 } finally {

@@ -257,9 +257,11 @@ export async function noticePassesTheHeader(page: Page, origin: string) {
       const seen = { slid: 0, blocked: [] as string[], done: false }
       Reflect.set(window, "__header", seen)
       const buttons = ["back", "view"].map((kind) => [...document.querySelectorAll(`[data-nav="${kind}"]`)].find((el) => el.getClientRects().length > 0) as HTMLElement)
-      const until = performance.now() + 900
+      const giveUp = performance.now() + 5_000
+      let until = giveUp
       const look = () => {
         const pill = document.querySelector("[data-pill-toast]")?.getBoundingClientRect()
+        if (pill && until === giveUp) until = performance.now() + 900
         for (const button of buttons) {
           const { left, top, width, height } = button.getBoundingClientRect()
           const [x, y] = [left + width / 2, top + height / 2]
