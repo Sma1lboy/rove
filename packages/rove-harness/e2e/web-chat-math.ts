@@ -13,7 +13,7 @@ const server = Bun.serve({
   fetch: async (req) => (await serveWebFile({ root }, req)) ?? new Response("", { status: 404 }),
 })
 const origin = server.url.origin
-const isMath = (url: string) => /\/assets\/tex-[\w-]+\.(?:js|css)$|KaTeX_/.test(url)
+const isMath = (url: string) => /\/assets\/tex-(?!syntax-)[\w-]+\.(?:js|css)$|KaTeX_/.test(url)
 
 async function open(browser: Browser, phone: boolean, scheme: "light" | "dark", path: string) {
   const context = await browser.newContext({
