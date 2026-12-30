@@ -60,12 +60,19 @@ function generalSettings(narrow: boolean): WebSettingHit[] {
       : []),
     item("general", "general.worktree", ts("general.worktree"), {
       groupLabel: gGeneralFiles,
-      keywords: ["worktree", "git", "directory", "folder", "location", "path", "工作树"],
-    }),
-    item("general", "general.worktree", t("settings.general.worktreeCustom"), {
-      groupLabel: gGeneralFiles,
-      hint: t("settings.general.worktreeCustomNote"),
-      keywords: ["worktree", "path", "folder", "directory", "custom", "location", "路径", "文件夹", "工作树"],
+      keywords: [
+        t("settings.general.worktreeCustom"),
+        "worktree",
+        "git",
+        "directory",
+        "folder",
+        "custom",
+        "location",
+        "path",
+        "工作树",
+        "路径",
+        "文件夹",
+      ],
     }),
     item("general", "general.shell", t("settings.general.shell"), {
       groupLabel: gGeneralTerm,
