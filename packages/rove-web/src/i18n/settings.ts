@@ -135,7 +135,7 @@ export const en = {
     themeUser: "Yours",
     themePackage: "pkg",
     themeInstalled: "Installed",
-    themeMoreHint: "Not installed yet: point to preview, click to install and switch.",
+    themeMoreHint: "Not installed yet",
     themeBrowse: "Browse {count} more from rove.run",
     themeHide: "Hide themes from rove.run",
     themeGet: "Get",
@@ -158,15 +158,13 @@ export const en = {
     resetBody:
       "Wipes ~/.config/rove/state.json and ~/.rove/tasks.json and restarts the daemon, then reloads this page with an empty session list. Worktrees on disk and engine history are NOT touched.",
     restartButton: "Restart",
-    restartHint:
-      "Stops the Rove daemon and starts a fresh one; this page reconnects on its own. Running engine sessions live in the PTY host and survive it.",
+    restartHint: "Starts a fresh Rove daemon; running sessions are not affected.",
     restartBody:
       "Stops the Rove daemon and starts a fresh one, picking up daemon edits. This page reconnects in a few seconds. Running engine sessions survive.",
     keysYaml: "The file is read on the Mac; changes apply when you come back to this page.",
   },
   keys: {
-    editHint:
-      "Click a key, then press the new one, or click it again to cancel. Press the prefix first to put it behind the prefix.",
+    editHint: "Click a key, then press the new one; press the prefix first to put it behind the prefix.",
     prefixHint: "Press {prefix}, then a second key within {seconds} seconds.",
     refused: "{keys} can't be a shortcut. Try another key.",
     reset: "Reset",
@@ -397,7 +395,7 @@ export const zh: typeof en = {
     themeUser: "自装",
     themePackage: "包",
     themeInstalled: "已安装",
-    themeMoreHint: "尚未安装：指向即预览，点一下安装并切换。",
+    themeMoreHint: "尚未安装",
     themeBrowse: "浏览 rove.run 上的另外 {count} 个主题",
     themeHide: "收起 rove.run 的主题",
     themeGet: "安装",
@@ -420,12 +418,12 @@ export const zh: typeof en = {
     resetBody:
       "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json 并重启守护进程，然后刷新本页，会话列表为空。磁盘上的 worktree 和引擎历史记录不会被动。",
     restartButton: "重启",
-    restartHint: "停止 Rove 守护进程并启动新的进程，本页会自动重连。运行中的引擎会话在 PTY 宿主里，不受影响。",
+    restartHint: "重启 Rove 守护进程，运行中的会话不受影响。",
     restartBody: "停止 Rove 守护进程并启动新的进程，载入守护进程的改动。本页几秒后自动重连，运行中的引擎会话不受影响。",
     keysYaml: "该文件在 Mac 上读取，改动会在你回到本页时生效。",
   },
   keys: {
-    editHint: "点一个键，再按新的键；再点一次就取消。要放到前缀键后面，就先按前缀键。",
+    editHint: "点一个键，再按新的键；要放到前缀键后面，就先按前缀键。",
     prefixHint: "先按 {prefix}，再在 {seconds} 秒内按第二个键。",
     refused: "{keys} 不能用作快捷键，换一个键。",
     reset: "恢复默认",

@@ -122,8 +122,7 @@ export const en = {
   searchOpen: "Search messages",
   searchTitle: "Search this group",
   searchField: "Search this group's messages",
-  searchScope:
-    "Looks only at what you and the bots said in {name}, threads included. Other groups and private chats are not searched.",
+  searchScope: "Searches {name} only, threads included.",
   searchNone: "No message in {name} contains “{q}”. Every message was checked.",
   searchAll: "{count} messages found. Every message in this group was checked.",
   searchAllOne: "1 message found. Every message in this group was checked.",
@@ -285,7 +284,7 @@ export const zh: typeof en = {
   searchOpen: "搜索消息",
   searchTitle: "搜索本群",
   searchField: "搜索本群的消息",
-  searchScope: "只查你和 Bot 在「{name}」里说过的话，包括线程。不查别的群，也不查私聊。",
+  searchScope: "只查「{name}」，包括线程。",
   searchNone: "「{name}」里没有消息包含「{q}」。全部消息都查过了。",
   searchAll: "找到 {count} 条。本群全部消息都查过了。",
   searchAllOne: "找到 1 条。本群全部消息都查过了。",

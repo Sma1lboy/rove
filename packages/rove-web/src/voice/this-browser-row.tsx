@@ -52,7 +52,7 @@ function MicRow() {
     <Choice
       settingId="voice.mic"
       label={t("voice.mic.label")}
-      hint={unnamed ? `${t("voice.mic.hint")} ${t("voice.mic.unnamedHint")}` : t("voice.mic.hint")}
+      hint={unnamed ? t("voice.mic.unnamedHint") : undefined}
       value={chosen}
       picks={picks}
       onPick={setBrowserMic}

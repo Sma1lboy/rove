@@ -140,7 +140,6 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
       const reply = await client.request<McpTokenReply>("mcp.rotateToken", {})
       setToken(reply.token)
       setConfirmRotate(false)
-      toast(c("mcpRotated"))
     } catch (err) {
       toast(errorText(err), "error")
     } finally {
