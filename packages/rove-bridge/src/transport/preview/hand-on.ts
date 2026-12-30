@@ -33,8 +33,17 @@ function lengthMatters(req: Request, upstream: Response): number | null {
   return throughCloudflare && played && whole && Number.isSafeInteger(size) && size > 0 ? size : null
 }
 
-async function* piecesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
-  yield* body as unknown as AsyncIterable<Uint8Array>
+async function* piecesOf(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader()
+  const stop = () => void reader.cancel().catch(() => {})
+  signal.addEventListener("abort", stop, { once: true })
+  try {
+    for (let part = await reader.read(); !part.done; part = await reader.read()) yield part.value
+    signal.throwIfAborted()
+  } finally {
+    signal.removeEventListener("abort", stop)
+    stop()
+  }
 }
 
 export async function passOn(req: Request, upstream: Response, headers: Headers): Promise<Response> {
@@ -43,7 +52,9 @@ export async function passOn(req: Request, upstream: Response, headers: Headers)
   if (size === null || !body) return new Response(body, { status, headers })
   try {
     const sized =
-      size <= IN_MEMORY_BYTES ? await upstream.arrayBuffer() : await heldFile(piecesOf(body), size, req.signal)
+      size <= IN_MEMORY_BYTES
+        ? await upstream.arrayBuffer()
+        : await heldFile(piecesOf(body, req.signal), size, req.signal)
     return new Response(sized, { status, headers })
   } catch {
     if (!upstream.bodyUsed) return new Response(body, { status, headers })
