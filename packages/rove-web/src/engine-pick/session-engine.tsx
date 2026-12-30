@@ -32,7 +32,7 @@ const FAILED: Record<string, string> = {
   ENGINE_DRAFT: "enginePick.failDraft",
   COMMANDS_RUNNING: "enginePick.failCommands",
   CANNOT_RESUME: "enginePick.failResume",
-  RESTART_FAILED: "enginePick.failRestart",
+  RESTART_FAILED: "enginePick.failApply",
   TASK_BUSY: "enginePick.failBusy",
 }
 
@@ -143,14 +143,14 @@ export function SessionEngine(props: {
         ? t("enginePick.nowAsk")
         : [
             working ? t("enginePick.working") : "",
-            t("enginePick.restartNote"),
+            t("enginePick.switchNote"),
             target?.readsDraft === false ? t("enginePick.draftNote") : "",
           ]
             .filter(Boolean)
             .join(" ")
   const main = (copy: string, go: () => void) => (
     <Button tone="primary" busy={busy} onClick={go}>
-      {t(busy ? "enginePick.restarting" : copy, { engine: name })}
+      {t(busy ? "enginePick.switching" : copy, { engine: name })}
     </Button>
   )
   const actions = other ? (
@@ -168,7 +168,7 @@ export function SessionEngine(props: {
         {t("dialog.cancel")}
       </Button>
       <Button tone="danger" busy={busy} onClick={() => void apply("now")}>
-        {t(busy ? "enginePick.restarting" : "enginePick.nowConfirm")}
+        {t(busy ? "enginePick.switching" : "enginePick.nowConfirm")}
       </Button>
     </>
   ) : working && alive ? (

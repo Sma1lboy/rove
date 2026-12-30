@@ -172,8 +172,8 @@ it("the waiting restart names only what was changed", async () => {
   await run("--effort", "medium")
   await run("--model", "", "--effort", "high")
   expect(queued.map((item) => item.text)).toEqual([
-    "Restart with medium effort",
-    "Restart with the default model and high effort",
+    "Switch to medium effort",
+    "Switch to the default model and high effort",
   ])
 })
 

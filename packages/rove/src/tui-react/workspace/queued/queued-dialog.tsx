@@ -26,7 +26,7 @@ const restartState = ({ waits }: HeldItem): string =>
 
 const stateOf = (t: T, item: HeldItem): string =>
   item.restart
-    ? t(`terminal.queue.restart.${restartState(item)}`)
+    ? t(`terminal.queue.switch.${restartState(item)}`)
     : t(`terminal.queue.state.${item.waits === undefined || item.waits === "line" ? "rest" : item.waits}`)
 
 function QueuedPicker(props: {
@@ -95,7 +95,7 @@ export async function changeQueued(
   const hint =
     item.waits === "unsure"
       ? item.restart
-        ? "restart.failedHint"
+        ? "switch.failedHint"
         : "unsureHint"
       : item.waits === "aside"
         ? "asideHint"

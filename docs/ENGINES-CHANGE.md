@@ -1,12 +1,12 @@
 # Change a running session
 
-Switch the model or effort of a conversation without losing it. The engine restarts and opens the same conversation again.
+Switch the model or effort of a conversation without losing it. The conversation carries on.
 
-![The engine menu above the message box: Claude selected, effort set to high, and an Apply and restart button with the note that the conversation stays](assets/sessions/engine-change.png)
+![The engine menu above the message box: Claude selected, effort set to high, and a Switch button with the note that the conversation carries on](assets/sessions/engine-change.png)
 
 1. Click the engine button in the message box, or right-click the session and choose **Change engine**.
 2. Pick a model and an effort.
-3. Click **Apply and restart**.
+3. Click **Switch**.
 
 In the TUI, right-click the session and choose **Change engine**.
 
@@ -14,10 +14,10 @@ In the TUI, right-click the session and choose **Change engine**.
 
 | Button | What happens |
 |---|---|
-| **Restart after this answer** | Waits first in the queue. Remove it there to cancel |
-| **Restart now** | Asks, then stops the answer where it is |
+| **Switch after this answer** | Waits first in the queue. Remove it there to cancel |
+| **Switch now** | Asks, then stops the answer where it is |
 
-Queued messages go out after the restart. The restart also waits for commands the session is still running.
+Queued messages go out after the switch. The switch also waits for commands the session is still running.
 
 Text you typed in the terminal and did not send is kept where Rove can read the engine's input box. Where it cannot, the menu says the text is lost.
 

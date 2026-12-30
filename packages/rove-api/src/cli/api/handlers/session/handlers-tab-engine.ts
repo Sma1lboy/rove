@@ -102,7 +102,7 @@ async function refuseDraft(tab: RewindTab, vendor: VendorId): Promise<void> {
   throw refused(
     tab,
     "ENGINE_DRAFT",
-    "the engine's own message box holds text that was not sent, and a restart would lose it, so it was not restarted",
+    "the engine's own message box holds text that was not sent, and switching would lose it, so nothing was switched",
     "send or clear that text in the terminal, then ask again",
   )
 }
@@ -120,7 +120,7 @@ async function conversationOf(daemon: DaemonRpc, tab: RewindTab, next: Change): 
   throw refused(
     tab,
     "CANNOT_RESUME",
-    "Rove cannot reopen this conversation in the engine, so it was not restarted and nothing was changed",
+    "Rove cannot reopen this conversation in the engine, so nothing was changed",
     "continue it in a new session with the model and effort you want",
   )
 }
@@ -186,7 +186,7 @@ async function tabEngine(ctx: VerbContext): Promise<unknown> {
   const go = async () => {
     const tab = await rewindTab(daemon, taskId, tabId)
     if (runsBot(tab.task.connector))
-      throw refused(tab, "UNSUPPORTED", "a bot takes its model and effort without a restart", "use `rove bot set`")
+      throw refused(tab, "UNSUPPORTED", "a bot's model and effort are set on the bot", "use `rove bot set`")
     const next = change(daemon, tab, picked)
     const { tabs } = await ctx.runtime.taskTabs(taskId, taskEngineArgv(tab.task), await ptyScopeOf(daemon, tab.task))
     const seen = tabs.find((row) => row.id === tabId)
@@ -202,19 +202,19 @@ async function tabEngine(ctx: VerbContext): Promise<unknown> {
       ]
       const added = await daemon.request<{ queued: boolean; item?: { id: string } }>("queue.add", {
         ...place,
-        text: `Restart with ${changes.join(" and ")}`,
+        text: `Switch to ${changes.join(" and ")}`,
         restart: picked,
       })
       if (added.queued) return { ...place, applied: "after-turn", restarted: false, queueId: added.item?.id }
     }
-    if (busy && when !== "now") throw refused(tab, "TASK_BUSY", "a turn is running; the engine was not restarted")
+    if (busy && when !== "now") throw refused(tab, "TASK_BUSY", "a turn is running; nothing was switched")
     if (when !== "now") {
       const engine = { id: tabId, vendor: tab.row.vendor, sessionId: tab.history?.sessionId }
       if ((await commandsRunning(tab.task as CommandOwner, [engine]).catch(() => "unknown")) === true)
         throw refused(
           tab,
           "COMMANDS_RUNNING",
-          "commands this session started are still running, and a restart would end them; nothing was changed",
+          "commands this session started are still running, and switching would end them; nothing was changed",
           "wait for them, or pass --when now to end them",
         )
     }

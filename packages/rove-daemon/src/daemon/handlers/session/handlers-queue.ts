@@ -72,7 +72,7 @@ async function restartQueued(
   item: QueuedPrompt,
   pins: EngineRestart,
 ): Promise<string | null> {
-  if (!ctx.runtime.invokeApi) return "this daemon cannot restart an engine"
+  if (!ctx.runtime.invokeApi) return "this daemon cannot switch a running engine"
   const reply = await ctx.runtime.invokeApi(
     "tab-engine",
     { "task-id": item.taskId, tab: item.tabId, when: "idle", ...pins },
