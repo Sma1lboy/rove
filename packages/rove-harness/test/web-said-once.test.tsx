@@ -22,7 +22,7 @@ vi.hoisted(() => {
     unobserve() {}
     disconnect() {}
   }
-  Object.assign(globalThis, { IntersectionObserver: NoopObserver, ResizeObserver: NoopObserver })
+  Object.assign(globalThis, { IntersectionObserver: NoopObserver, ResizeObserver: NoopObserver, CSS: { escape: String } })
 })
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -119,6 +119,7 @@ describe("going back to a message", () => {
       ),
     )
     await press("Go back to here")
+    await act(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())))
     expect(done).toHaveBeenCalledTimes(1)
   }
 
