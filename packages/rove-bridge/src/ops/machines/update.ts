@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process"
-import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import { CATALOGS, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { interpolate, lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
@@ -19,9 +18,8 @@ import {
   fetchReleaseNotes,
   fetchReleaseNotesRange,
 } from "@sma1lboy/rove-core/version.ts"
-import { bridgeArgs } from "../../transport/follow.ts"
+import { bridgeArgs, relaunchBridge } from "../../transport/follow.ts"
 import { BridgeError, optBool } from "../../transport/protocol.ts"
-import { stdinLeaseEnv } from "../../transport/stdin-lease.ts"
 import { optOneOf, text } from "../args.ts"
 import { PREF_DEFS } from "../settings/prefs-defs.ts"
 import type { OpTable } from "../types.ts"
@@ -75,10 +73,7 @@ async function restartOntoInstalled(): Promise<void> {
   }
   const own = { execPath: process.execPath, execArgv: process.execArgv, argv: bridgeArgs() }
   const next = newer ? followedBy(newer, bridgeArgs().slice(2)) : { proc: own, env: process.env }
-  setTimeout(
-    () => relaunchSelf({ renderer: null, proc: next.proc, env: { ...next.env, ...stdinLeaseEnv() } }),
-    RELAUNCH_AFTER_REPLY_MS,
-  )
+  setTimeout(() => void relaunchBridge(next), RELAUNCH_AFTER_REPLY_MS)
 }
 
 const realDeps: UpdateDeps = {

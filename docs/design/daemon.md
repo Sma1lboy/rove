@@ -228,6 +228,10 @@ subscriber, then broadcasts only the channels it asked for.
 > written. `ROVE_FOLLOWED` keeps that to one hand-over. A running bridge asks
 > the same whenever its daemon reports another version
 > (`rove-bridge/src/transport/follow.ts`).
+> Windows has no `execve`: the old process stays as the parent of the new one, so
+> the bridge first closes its ports and gives up the relay. An inherited stdin
+> pipe that the parent reads would block the child, so a window follows before
+> it reads stdin.
 >
 > With no daemon, `newestStart` picks the newest of its own core, the remembered
 > one and the store's. `rove daemon start`, which login services run, hands over

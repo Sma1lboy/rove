@@ -26,7 +26,7 @@ export async function runWebSubcommand(args: readonly string[]): Promise<void> {
     process.exit(1)
   }
   if (insideEngineSession()) setRoveEnv("NO_LEAD", "1")
-  const [{ runBridge, stdinLeaseEnv }, { followDaemon, joinDaemon }] = await Promise.all([
+  const [{ runBridge }, { followDaemon, joinDaemon }] = await Promise.all([
     import("rove-bridge"),
     import("./daemon/front-end.ts"),
   ])
@@ -34,9 +34,7 @@ export async function runWebSubcommand(args: readonly string[]): Promise<void> {
     name: `${ROVE_PRODUCT_NAME} --web`,
     web: { root },
     modBinPath: resolveModBinPath(),
-    joinDaemon: async (say) => {
-      await followDaemon(stdinLeaseEnv())
-      await joinDaemon(say)
-    },
+    followDaemon,
+    joinDaemon,
   })
 }

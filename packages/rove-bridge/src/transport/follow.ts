@@ -1,9 +1,9 @@
-import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
+import { type RelaunchProcess, relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { flushClientLog, logClient } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { coreToFollow, followedBy } from "@sma1lboy/rove-daemon/client/follow.ts"
-import { stdinLeaseEnv } from "./stdin-lease.ts"
+import { holdsStdin, stdinLeaseEnv } from "./stdin-lease.ts"
 
 const LOOK_MS = 5_000
 const HANDS_OFF_MS = 10_000
@@ -29,10 +29,28 @@ const ONE_SHOT = new Set(["--rotate-token", "--rotate-relay"])
 
 export const bridgeArgs = (argv: readonly string[] = process.argv): string[] => argv.filter((arg) => !ONE_SHOT.has(arg))
 
+let giveUpPorts = (): void => {}
+
+export function beforeRelaunch(release: () => void): void {
+  giveUpPorts = release
+}
+
+export async function relaunchBridge(next: {
+  readonly proc: RelaunchProcess
+  readonly env: NodeJS.ProcessEnv
+}): Promise<void> {
+  if (process.platform !== "win32") {
+    await relaunchSelf({ renderer: null, proc: next.proc, env: { ...next.env, ...stdinLeaseEnv() } })
+    return
+  }
+  giveUpPorts()
+  await relaunchSelf({ renderer: null, ...next, ...(holdsStdin() ? { stdin: "ignore" } : {}) })
+}
+
 export function followDaemon(
   version: ReadableState<string | null>,
   busy: () => boolean,
-  deps = { toFollow: coreToFollow, inUse: () => inUse(), relaunch: relaunchSelf, lookMs: LOOK_MS },
+  deps = { toFollow: coreToFollow, inUse: () => inUse(), relaunch: relaunchBridge, lookMs: LOOK_MS },
 ): void {
   let watching = false
   const look = async (): Promise<void> => {
@@ -47,8 +65,7 @@ export function followDaemon(
     }
     logClient("follow", `moving to Rove ${core.version}, which the daemon runs on`)
     await flushClientLog()
-    const { proc, env } = followedBy(core, bridgeArgs().slice(2))
-    await deps.relaunch({ renderer: null, proc, env: { ...env, ...stdinLeaseEnv() } })
+    await deps.relaunch(followedBy(core, bridgeArgs().slice(2)))
   }
   const check = (): void => {
     const now = version.get()

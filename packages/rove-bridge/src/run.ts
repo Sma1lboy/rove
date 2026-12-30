@@ -15,8 +15,8 @@ import { startInboxAgent } from "./inbox-agent.ts"
 import { updating } from "./ops/machines/update.ts"
 import { buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
 import { printSetup } from "./setup.ts"
-import { followDaemon } from "./transport/follow.ts"
-import { type RelayRef, claimRelay, relayPlace, startRelay } from "./transport/relay.ts"
+import { beforeRelaunch, followDaemon } from "./transport/follow.ts"
+import { type RelayRef, claimRelay, freeRelay, relayPlace, startRelay } from "./transport/relay.ts"
 import { type BridgeDeps, startBridgeServer } from "./transport/server.ts"
 import { exitWithStdinHolder } from "./transport/stdin-lease.ts"
 import { type WebRoot, prewarmWebFiles } from "./transport/web-static.ts"
@@ -65,6 +65,7 @@ export interface RunBridgeOptions {
   readonly name: string
   readonly web?: WebRoot
   readonly modBinPath?: string
+  readonly followDaemon?: () => Promise<void>
   readonly joinDaemon?: (say: (sentence: string) => void) => Promise<void>
 }
 
@@ -145,6 +146,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     process.exit(2)
   }
 
+  if (args.action === "serve") await opts.followDaemon?.()
   exitWithStdinHolder(args.port)
   Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
   Reflect.deleteProperty(process.env, "ROVE_TAB_ID")
@@ -178,7 +180,12 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   })
   const servers = bindBridgeServers(deps, args, opts)
   void runtime.feed.refresh().catch(() => {})
-  if (opts.joinDaemon) followDaemon(runtime.daemonVersion, updating)
+  beforeRelaunch(() => {
+    for (const server of servers) void server.stop(true)
+    relayRef.current?.stop()
+    if (claimRelay(bridgeDir)) freeRelay(bridgeDir)
+  })
+  if (opts.followDaemon) followDaemon(runtime.daemonVersion, updating)
   const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)

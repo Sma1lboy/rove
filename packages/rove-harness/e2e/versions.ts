@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -9,7 +9,7 @@ import { type Core, breakDaemon, published, putBuild, stamped } from "./versions
 import { World, alive, until } from "./versions/world.ts"
 
 const { values } = parseArgs({ options: { only: { type: "string" }, cores: { type: "string" }, app: { type: "string" } } })
-const CORES = values.cores ?? mkdtempSync(join(tmpdir(), "rove-cores-"))
+const CORES = values.cores ?? realpathSync.native(mkdtempSync(join(tmpdir(), "rove-cores-")))
 mkdirSync(CORES, { recursive: true })
 const PUBLISHED = ["0.9.300", "0.9.340", "0.9.356", "0.9.357"]
 const FULL = "0.9.900"

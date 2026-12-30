@@ -11,14 +11,13 @@ import { isNewerSemver } from "@sma1lboy/rove-daemon/version.ts"
 
 const LOOK_AGAIN_MS = 5_000
 
-export async function followDaemon(env: Readonly<Record<string, string>> = {}): Promise<void> {
+export async function followDaemon(): Promise<void> {
   if (alreadyFollowed()) return
   const core = await coreToFollow().catch(() => null)
   if (!core) return
   logClient("follow", `running on Rove ${core.version}, which the daemon runs on`)
   await flushClientLog()
-  const next = followedBy(core, process.argv.slice(2))
-  await relaunchSelf({ renderer: null, proc: next.proc, env: { ...next.env, ...env } })
+  await relaunchSelf({ renderer: null, ...followedBy(core, process.argv.slice(2)) })
 }
 
 export type Say = (sentence: string) => void

@@ -4,6 +4,8 @@ let held: string | undefined
 
 export const stdinLeaseEnv = (): Record<string, string> => (held ? { [STDIN_LEASE_ENV]: held } : {})
 
+export const holdsStdin = (): boolean => held !== undefined
+
 export function exitWithStdinHolder(port: number): void {
   const lease = process.env[STDIN_LEASE_ENV]
   Reflect.deleteProperty(process.env, STDIN_LEASE_ENV)
