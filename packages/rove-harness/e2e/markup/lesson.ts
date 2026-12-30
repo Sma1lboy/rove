@@ -28,7 +28,7 @@ ${Array.from({ length: 11 }, (_, i) => section(i + 2)).join("")}</main>
 
 const MOVING = LESSON.replace(
   '<section id="s6">',
-  '<style>@keyframes run{to{background-position:-200% 0}}#run{height:12px;margin:12px 0;background:linear-gradient(90deg,#7a3fb0 30%,#dde3ea 30%);background-size:200% 100%;animation:run 1s linear infinite}</style><div id="run"></div><section id="s6">',
+  '<style>@keyframes run{to{background-position:97px 0}}#run{height:12px;margin:12px 0;background:linear-gradient(90deg,#7a3fb0 50%,#dde3ea 50%) 0 0/97px 100%;animation:run 1s linear infinite}</style><div id="run"></div><section id="s6">',
 )
 
 const WIDE = LESSON.replace(
