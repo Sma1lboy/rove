@@ -22,6 +22,8 @@ Bare `rove daemon` runs `status`. In its JSON, `invocation` is the command line 
 
 The newest Rove runs the daemon. When you open a window (`rove`, `rove --web`, Rove Desktop) that is newer than the running daemon, the daemon restarts on that version. Sessions keep running. It waits as long as a request or a routine start is in flight, or a session is working through Rove's provider gateway or [MCP server](MCP.md). `rove api …`, hooks, `npx @sma1lboy/rove`, a source checkout and a `rove` started inside a session never do this.
 
+A window older than the daemon runs on the daemon's version instead of its own, so both are the same Rove. An open `rove --web`, also as a login service, does this when a newer version takes the daemon over: it starts again at the same address with its own options, once nobody has typed, talked or sent anything for ten seconds. An open terminal window keeps its version and shows **OLDER WINDOW**; `ctrl+a` `r` moves it over. `rove update`, `rove daemon …`, `rove api …` and `rove --version` always run the Rove you typed. `ROVE_NO_FOLLOW=1` turns this off.
+
 When the new version does not start, the previous one is started again, the window says so, and that version is not tried again. When npm has already overwritten the previous version's folder, there is nothing to go back to.
 
 When the Rove the daemon runs from has been uninstalled for a minute, the next window you open moves the daemon to the newest Rove that is left, and says so if that is an older one.

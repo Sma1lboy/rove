@@ -195,6 +195,51 @@ cases["a hold that names no core: no window takes over, and the home's own servi
     expect(readFileSync(join(w.state, "hold"), "utf8")).toBe(hold)
   })
 
+const runs = (pid: number | undefined) =>
+  process.platform === "win32"
+    ? spawnSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq ${pid} -or $_.ParentProcessId -eq ${pid} } | ForEach-Object CommandLine`], { encoding: "utf8" }).stdout
+    : spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" }).stdout
+const hello = async (url: string) => (await fetch(url, { signal: AbortSignal.timeout(3_000) })).ok
+
+cases["an older window runs on the daemon's Rove, from the start and while it is open"] = () =>
+  inWorld(async (w) => {
+    const [older, now, next] = [stamped(CORES, OLDER), stamped(CORES, FULL), stamped(CORES, NEXT)]
+    const first = await w.open(older)
+    expect(version(w, older)).toBe(OLDER)
+    await kept(w, older, async () => {
+      await w.open(now)
+      await until("the open window to follow", () => runs(first.child.pid).includes(now.dir), 60_000)
+      await until("its page to answer again", () => first.said().split("open: ").length > 2)
+      expect(await hello(first.url), "at the same address").toBe(true)
+      const later = await w.open(older)
+      expect(runs(later.child.pid)).toContain(now.dir)
+      const alone = await w.open(older, { ROVE_NO_FOLLOW: "1" })
+      expect(runs(alone.child.pid)).toContain(older.dir)
+      await w.open(next)
+      await until("both to follow again", () => [first, later].every((one) => runs(one.child.pid).includes(next.dir)), 60_000)
+      expect(w.starts()).toEqual([OLDER, FULL, NEXT])
+    })
+  })
+
+if (process.platform !== "win32")
+  cases["an older terminal window runs on the daemon's Rove"] = () =>
+    inWorld(async (w) => {
+      const [older, now] = [stamped(CORES, OLDER), stamped(CORES, FULL)]
+      await w.open(now)
+      let screen = ""
+      const tui = Bun.spawn([...older.argv], {
+        cwd: w.project,
+        env: { ...w.env, TERM: "xterm-256color" },
+        terminal: { cols: 110, rows: 30, data: (_terminal, data) => (screen += Buffer.from(data).toString()) },
+      })
+      await until("the terminal window to run on the newer Rove", () => runs(tui.pid).includes(now.dir))
+      await until("its first frame", () => screen.includes("rove"))
+      expect(screen).not.toContain("OLDER WINDOW")
+      expect(version(w, now)).toBe(FULL)
+      tui.kill()
+      await tui.exited
+    })
+
 cases["a source checkout neither takes nor is taken"] = () =>
   inWorld(async (w) => {
     const now = stamped(CORES, NEXT)

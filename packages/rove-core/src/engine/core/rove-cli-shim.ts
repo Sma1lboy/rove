@@ -54,6 +54,7 @@ export function roveCliShimScript(
   return [
     ...(zsh ? [`#!${zsh} -f`, ...hookSpoolScript()] : ["#!/bin/sh"]),
     `if [ -x ${b} ] && [ -f ${e} ]; then exec ${argv.map((v) => quoteShellArg(v)).join(" ")} "$@"; fi`,
+    'if [ -x "$HOME/.rove/core/rove" ]; then exec "$HOME/.rove/core/rove" "$@"; fi',
     `PATH=$(printf '%s' ":$PATH:" | awk -v d=${d} 'BEGIN{RS=":";ORS=":"} $0!="" && $0!=d')`,
     'PATH="${PATH%:}"',
     "export PATH",

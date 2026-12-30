@@ -5,6 +5,7 @@ import { interpolate, lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-restart.ts"
+import { coreToFollow, followedBy } from "@sma1lboy/rove-daemon/client/follow.ts"
 
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import { normalizeReleaseChannel, preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
@@ -18,7 +19,9 @@ import {
   fetchReleaseNotes,
   fetchReleaseNotesRange,
 } from "@sma1lboy/rove-core/version.ts"
+import { bridgeArgs } from "../../transport/follow.ts"
 import { BridgeError, optBool } from "../../transport/protocol.ts"
+import { stdinLeaseEnv } from "../../transport/stdin-lease.ts"
 import { optOneOf, text } from "../args.ts"
 import { PREF_DEFS } from "../settings/prefs-defs.ts"
 import type { OpTable } from "../types.ts"
@@ -58,19 +61,22 @@ function installLatest(onOutput: (chunk: string) => void, onExit: (code: number)
   return { display: plan.display }
 }
 
-const ONE_SHOT = new Set(["--rotate-token", "--rotate-relay"])
-
 const RELAUNCH_AFTER_REPLY_MS = 100
 
 async function restartOntoInstalled(): Promise<void> {
-  const { version, keptOver } = await restartDaemon()
-  if (keptOver) {
-    const template = lookup(CATALOGS[PREF_DEFS.locale.read(loadStateFile()) as LocaleId], "update.refresh.daemonNewer")
-    throw new Error(interpolate(template ?? "", { daemon: version, version: keptOver }))
+  const newer = await coreToFollow()
+  if (!newer) {
+    const { version, keptOver } = await restartDaemon()
+    if (keptOver) {
+      const locale = PREF_DEFS.locale.read(loadStateFile()) as LocaleId
+      const template = lookup(CATALOGS[locale], "update.refresh.daemonNewer")
+      throw new Error(interpolate(template ?? "", { daemon: version, version: keptOver }))
+    }
   }
-  const argv = process.argv.filter((arg) => !ONE_SHOT.has(arg))
+  const own = { execPath: process.execPath, execArgv: process.execArgv, argv: bridgeArgs() }
+  const next = newer ? followedBy(newer, bridgeArgs().slice(2)) : { proc: own, env: process.env }
   setTimeout(
-    () => relaunchSelf({ renderer: null, proc: { execPath: process.execPath, execArgv: process.execArgv, argv } }),
+    () => relaunchSelf({ renderer: null, proc: next.proc, env: { ...next.env, ...stdinLeaseEnv() } }),
     RELAUNCH_AFTER_REPLY_MS,
   )
 }
@@ -90,6 +96,9 @@ interface UpdateRun {
   output: string
   code: number | null
 }
+
+let installing = 0
+export const updating = (): boolean => installing > 0
 
 export function createUpdateOps(deps: UpdateDeps = realDeps): OpTable {
   let run: UpdateRun | null = null
@@ -126,12 +135,15 @@ export function createUpdateOps(deps: UpdateDeps = realDeps): OpTable {
         if (run?.code === null) throw new BridgeError("BUSY", "an update is already running")
         const started: UpdateRun = { command: "", output: "", code: null }
         run = started
+        installing++
         started.command = deps.install(
           (chunk) => {
             started.output = (started.output + chunk).slice(-OUTPUT_CAP)
           },
           (code) => {
-            if (started.code === null) started.code = code
+            if (started.code !== null) return
+            started.code = code
+            installing--
           },
         ).display
         return { status: status() }

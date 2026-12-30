@@ -1,4 +1,12 @@
-import { daemonServiceNames, readServiceText, webServiceNames } from "@sma1lboy/rove-daemon/client/login-service.ts"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import {
+  daemonServiceNames,
+  readServiceText,
+  serviceInvocation,
+  webServiceNames,
+} from "@sma1lboy/rove-daemon/client/login-service.ts"
 import { describe, expect, test } from "vitest"
 import {
   launchdDaemonPlist,
@@ -52,6 +60,18 @@ describe("daemon autostart", () => {
     for (const text of texts)
       expect(readServiceText(readServiceText(text)?.with(next) as string)?.invocation).toEqual(next)
     expect(readServiceText("[Service]\nExecStart=/usr/bin/tailscaled\n")).toBeNull()
+  })
+
+  test("a service of a Rove that Desktop brought starts the launcher, not one version's folder", () => {
+    const home = mkdtempSync(join(tmpdir(), "rove-store-"))
+    const core = [join(home, ".rove/core/0.9.400/bun"), join(home, ".rove/core/0.9.400/pkg/rove-run.js")]
+    expect(serviceInvocation(core, home, "linux")).toEqual(core)
+    mkdirSync(join(home, ".rove/core"), { recursive: true })
+    writeFileSync(join(home, ".rove/core/rove"), "")
+    expect(serviceInvocation(core, home, "linux")).toEqual([join(home, ".rove/core/rove")])
+    expect(serviceInvocation(ctx.cli, home, "linux")).toEqual(ctx.cli)
+    const unit = systemdDaemonUnit({ ...ctx, cli: serviceInvocation(core, home, "linux") })
+    expect(readServiceText(unit)?.invocation).toEqual([join(home, ".rove/core/rove")])
   })
 
   test("a unit from before KillMode=process gets it when it is pointed elsewhere, so a restart ends no session", () => {

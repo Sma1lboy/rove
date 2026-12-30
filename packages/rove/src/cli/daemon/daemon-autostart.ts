@@ -9,6 +9,7 @@ import {
   RUN_KEY,
   daemonServiceNames,
   readServiceText,
+  serviceInvocation,
   servicePath,
   shellQuote,
   winQuote,
@@ -116,7 +117,7 @@ function run(cmd: string, args: readonly string[]): { ok: boolean; out: string }
 function context(): AutostartContext {
   const home = readRoveHomeDirEnv()
   return {
-    cli: roveCliInvocation({ sameInstall: true }),
+    cli: serviceInvocation(roveCliInvocation({ sameInstall: true })),
     env: { PATH: process.env.PATH ?? "", ...(home ? { ROVE_HOME_DIR: home } : {}) },
     logPath: defaultDaemonLogPath(),
   }

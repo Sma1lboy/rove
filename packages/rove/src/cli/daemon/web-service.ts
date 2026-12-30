@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path"
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
-import { servicePath, webServiceNames } from "@sma1lboy/rove-daemon/client/login-service.ts"
+import { serviceInvocation, servicePath, webServiceNames } from "@sma1lboy/rove-daemon/client/login-service.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { runServiceCommand as run } from "../../machines/reverse-tunnel.ts"
@@ -24,7 +24,7 @@ const names = () => webServiceNames(readRoveHomeDirEnv())
 function context(): AutostartContext {
   const home = readRoveHomeDirEnv()
   return {
-    cli: roveCliInvocation({ sameInstall: true }),
+    cli: serviceInvocation(roveCliInvocation({ sameInstall: true })),
     env: { PATH: process.env.PATH ?? "", ...(home ? { ROVE_HOME_DIR: home } : {}) },
     logPath: join(dirname(defaultDaemonLogPath()), "bridge", "web.log"),
   }

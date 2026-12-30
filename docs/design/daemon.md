@@ -222,6 +222,13 @@ subscriber, then broadcasts only the channels it asked for.
 > exactly its own version always, a service sets
 > `ROVE_DAEMON_SPAWN_REASON=explicit-restart`.
 >
+> An older window follows instead: `coreToFollow` (`client/follow.ts`) is the
+> running daemon's core, or the newest one when no daemon runs, and
+> `followDaemon` replaces the process with it before anything is read or
+> written. `ROVE_FOLLOWED` keeps that to one hand-over. A running bridge asks
+> the same whenever its daemon reports another version
+> (`rove-bridge/src/transport/follow.ts`).
+>
 > With no daemon, `newestStart` picks the newest of its own core, the remembered
 > one and the store's. `rove daemon start`, which login services run, hands over
 > to that core the same way. The daemon points this home's login services at

@@ -17,8 +17,8 @@ describe("planSelfRefresh", () => {
     expect(planSelfRefresh({ ...base, daemonVersion: null })).toEqual({ kind: "current" })
   })
 
-  it("restarts both halves on a version difference, in either direction", () => {
-    expect(planSelfRefresh({ ...base, daemonVersion: "0.9.160" })).toEqual({ kind: "refresh", restartDaemon: true })
+  it("restarts an older daemon too; beside a newer one it only relaunches, and follows as it starts", () => {
+    expect(planSelfRefresh({ ...base, daemonVersion: "0.9.160" })).toEqual({ kind: "refresh", restartDaemon: false })
     expect(planSelfRefresh({ ...base, daemonVersion: "0.9.100" })).toEqual({ kind: "refresh", restartDaemon: true })
   })
 
