@@ -1,0 +1,62 @@
+# macOS ends what an app started when the app quits after its bundle was moved or deleted. This packages
+# Rove Desktop, starts a session from it, takes the app away and compares process ids. The first walk runs
+# a published core from before the fix and must lose its session, or a green second walk proves nothing.
+
+name: Desktop app gone
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - ".github/workflows/desktop-app-gone.yml"
+      - "packages/rove-harness/e2e/desktop-app-gone.ts"
+      - "packages/rove-daemon/src/client/detached-spawn.ts"
+      - "packages/rove-daemon/src/client/mac-own-launch.ts"
+      - "packages/rove-daemon/src/client/daemon-process.ts"
+      - "packages/rove-daemon/src/client/pty-process.ts"
+      - "packages/rove-desktop/src/shell/bridge.ts"
+      - "packages/rove-desktop/electron-builder.yml"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-app-gone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+        env:
+          ROVE_DESKTOP_ELECTRON: "1"
+      - run: bun --filter rove-web build
+      - name: Package
+        working-directory: packages/rove-desktop
+        run: bun run pack
+      - name: A core from before the fix loses its session
+        run: |
+          mkdir "$RUNNER_TEMP/before"
+          cd "$RUNNER_TEMP/before"
+          echo '{"private":true}' > package.json
+          bun add @sma1lboy/rove@0.9.356
+          printf '#!/bin/sh\nexec "%s" "%s/node_modules/@sma1lboy/rove/dist/cli/rove.js" "$@"\n' "$(command -v bun)" "$PWD" > rove
+          chmod +x rove
+          bun "$GITHUB_WORKSPACE/packages/rove-harness/e2e/desktop-app-gone.ts" --rove "$PWD/rove" --way moved --expect-ended
+      - name: This core keeps it
+        run: bun packages/rove-harness/e2e/desktop-app-gone.ts --repeat 2

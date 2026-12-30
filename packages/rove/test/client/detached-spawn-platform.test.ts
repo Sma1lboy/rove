@@ -1,9 +1,13 @@
 import type { ChildProcess } from "node:child_process"
 import { EventEmitter } from "node:events"
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const spawned: { command: string; args: readonly string[]; options: Record<string, unknown> }[] = []
 const clients: string[] = []
+const launchctl: { args: readonly string[]; launch: Record<string, unknown>; mode: number; dir: string }[] = []
+let launchctlStatus = 0
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>()
@@ -14,6 +18,13 @@ vi.mock("node:child_process", async (importOriginal) => {
       const child = new EventEmitter() as ChildProcess
       child.unref = () => child
       return child
+    },
+    spawnSync: (command: string, args: readonly string[], options: object) => {
+      if (command !== "/bin/launchctl") return actual.spawnSync(command, args, options)
+      const dir = dirname(args[2] as string)
+      const file = join(dir, "launch.json")
+      launchctl.push({ args, launch: JSON.parse(readFileSync(file, "utf8")), mode: statSync(file).mode & 0o777, dir })
+      return { status: launchctlStatus, stderr: "Bootstrap failed: 125" }
     },
   }
 })
@@ -42,6 +53,8 @@ const { defaultDaemonSocketPath } = await import("@sma1lboy/rove-daemon/daemon/i
 afterEach(() => {
   spawned.length = 0
   clients.length = 0
+  for (const { dir } of launchctl.splice(0)) rmSync(dir, { recursive: true, force: true })
+  launchctlStatus = 0
 })
 
 describe.each(["darwin", "linux"] as const)("on %s", (platform) => {
@@ -79,6 +92,41 @@ describe.each(["darwin", "linux"] as const)("on %s", (platform) => {
     } finally {
       Object.defineProperty(process, "platform", { value: real })
     }
+  })
+})
+
+describe("started from a Mac app", () => {
+  const env = { PATH: "/usr/bin", KEY: "secret", XPC_SERVICE_NAME: "application.run.rove.desktop.1.2" }
+  const launch = (platform: NodeJS.Platform, from: NodeJS.ProcessEnv = env) =>
+    spawnDetachedDaemon("/usr/bin/bun", ["daemon"], from, "/nonexistent-dir/daemon.log", platform)
+
+  it("hands the launch to launchd, which gives it a coalition of its own", () => {
+    launch("darwin")
+    expect(spawned).toEqual([])
+    expect(launchctl).toHaveLength(1)
+    expect(launchctl[0]?.args.slice(0, 2)).toEqual(["bootstrap", `gui/${process.getuid?.() ?? 0}`])
+    expect(launchctl[0]?.launch).toMatchObject({
+      command: "/usr/bin/bun",
+      args: ["daemon"],
+      env: { PATH: "/usr/bin", KEY: "secret" },
+    })
+    expect(launchctl[0]?.launch.env).not.toHaveProperty("XPC_SERVICE_NAME")
+    if (process.platform !== "win32") expect(launchctl[0]?.mode).toBe(0o600)
+  })
+
+  it("still launches, and leaves no environment on disk, when launchd refuses", () => {
+    launchctlStatus = 125
+    launch("darwin")
+    expect(spawned).toHaveLength(1)
+    expect(spawned[0]?.options).toMatchObject({ detached: true })
+    expect(existsSync(launchctl[0]?.dir as string)).toBe(false)
+  })
+
+  it("leaves a terminal's launch and other systems alone", () => {
+    launch("darwin", { PATH: "/usr/bin", XPC_SERVICE_NAME: "0" })
+    launch("linux")
+    expect(launchctl).toEqual([])
+    expect(spawned).toHaveLength(2)
   })
 })
 

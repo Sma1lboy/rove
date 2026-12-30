@@ -4,6 +4,7 @@ import { dirname } from "node:path"
 import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "../daemon/infra/paths.ts"
 import { ptyJobLaunch, withoutPtyJob } from "../daemon/pty/win-pty-job.ts"
 import { RoveDaemonClient } from "./index.ts"
+import { launchOutsideMacApp, startedByMacApp } from "./mac-own-launch.ts"
 import { spawnWindowsDetached } from "./win-detached-launch.ts"
 
 const ESCAPE_REQUEST_TIMEOUT_MS = 5_000
@@ -63,6 +64,11 @@ export function spawnDetachedDaemon(
     }
     launchWindowsDetached(command, args, env, logPath, platform)
     return
+  }
+  if (startedByMacApp(env, platform)) {
+    const refused = launchOutsideMacApp(command, args, env, logPath)
+    if (refused === null) return
+    appendLaunchLog(logPath, `launchd refused the launch (${refused}) — it ends if the app is moved, then quits`)
   }
   spawnDirect(command, args, env, logPath, platform)
 }
