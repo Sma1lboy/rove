@@ -1,13 +1,14 @@
+import { spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { expect, matching } from "./steps.ts"
 import { type Core, breakDaemon, published, putBuild, stamped } from "./versions/cores.ts"
 import { World, alive, until } from "./versions/world.ts"
 
-const { values } = parseArgs({ options: { only: { type: "string" }, cores: { type: "string" } } })
+const { values } = parseArgs({ options: { only: { type: "string" }, cores: { type: "string" }, app: { type: "string" } } })
 const CORES = values.cores ?? mkdtempSync(join(tmpdir(), "rove-cores-"))
 mkdirSync(CORES, { recursive: true })
 const PUBLISHED = ["0.9.300", "0.9.340", "0.9.356", "0.9.357"]
@@ -211,6 +212,38 @@ cases["work in flight is not cut off"] = () =>
     console.log(`the request ended with: ${ended}`)
     await until("the take-over once nothing is in flight", () => version(w, now) === NEXT, 20_000)
   })
+
+const app = values.app
+if (app)
+  cases["Rove Desktop in front"] = () =>
+    inWorld(async (w) => {
+      const before = published(CORES, "0.9.357")
+      const now = stamped(CORES, FULL)
+      await w.open(before)
+      await kept(w, before, async () => {
+        const windows = process.platform === "win32"
+        const bin = join(w.root, windows ? "rove.cmd" : "rove")
+        const argv = now.argv.map((arg) => `"${arg}"`).join(" ")
+        writeFileSync(bin, windows ? `@${argv} %*\r\n` : `#!/bin/sh\nexec ${argv} "$@"\n`, { mode: 0o755 })
+        const shot = join(w.root, "desktop.png")
+        const said = spawnSync(resolve(app), process.platform === "linux" ? ["--no-sandbox"] : ["--use-mock-keychain"], {
+          env: {
+            ...w.env,
+            ...(process.env.DISPLAY && { DISPLAY: process.env.DISPLAY }),
+            ...(process.env.XAUTHORITY && { XAUTHORITY: process.env.XAUTHORITY }),
+            ROVE_DESKTOP_BIN: bin,
+            ROVE_DESKTOP_USER_DATA: join(w.root, "ud"),
+            ROVE_DESKTOP_SMOKE: shot,
+          },
+          encoding: "utf8",
+          timeout: 180_000,
+        })
+        expect(`${said.stdout}${said.stderr}`).toContain("bridge up on http://127.0.0.1:")
+        expect(existsSync(shot), "the page opened").toBe(true)
+        expect(version(w, now)).toBe(FULL)
+        expect(w.starts()).toEqual(["0.9.357", FULL])
+      })
+    })
 
 async function inWorld(run: (w: World) => Promise<void>): Promise<void> {
   const w = new World()

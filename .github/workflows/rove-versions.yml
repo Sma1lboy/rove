@@ -33,7 +33,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26, windows-latest]
+        include:
+          - { os: ubuntu-latest, pack: "--linux", app: release/linux-unpacked/rove-desktop }
+          - { os: macos-26, pack: "--mac", app: release/mac-arm64/Rove.app/Contents/MacOS/Rove }
+          - { os: windows-latest, pack: "--win", app: release/win-unpacked/Rove.exe }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -47,11 +50,19 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+        env:
+          ROVE_DESKTOP_ELECTRON: "1"
       - run: bun run build
+      - name: Package Rove Desktop
+        working-directory: packages/rove-desktop
+        run: bun run build && bunx electron-builder ${{ matrix.pack }} --dir
       - name: Versions
-        run: bun packages/rove-harness/e2e/versions.ts
+        shell: bash
+        run: |
+          walk=(bun packages/rove-harness/e2e/versions.ts --app "packages/rove-desktop/${{ matrix.app }}")
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${walk[@]}"; else "${walk[@]}"; fi
       - name: Login services
-        if: always() && runner.os != 'Windows'
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then sudo loginctl enable-linger "$USER"; sleep 2; fi
           bun packages/rove-harness/e2e/versions-service.ts
