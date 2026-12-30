@@ -29,7 +29,7 @@ A mark stays on what you drew it over. It scrolls with the page, with a box that
 
 Two pieces are joined only when the rows they share are the same in both. When they are not, because something there keeps moving, a tall panel follows the scroll, or a header that stays put spills text over the rows under it, Rove sends them as separate pictures instead.
 
-Rove scrolls to each mark you have scrolled away from and returns the page to where it was. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing.
+Rove scrolls to each mark you have scrolled away from and returns the page to where it was. If a mark can't be shown, because what you marked is hidden now, Rove tells you how many are missing. If no part with a mark can be taken, Rove sends the whole view instead. If the shared screen sends no picture at all, Rove stops after about 8 seconds and says so.
 
 Limits:
 

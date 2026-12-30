@@ -1,3 +1,6 @@
+import { t } from "../i18n/index.ts"
+import { CAPTURE_VIDEO } from "../ui/shell/panel.ts"
+
 interface Size {
   readonly width: number
   readonly height: number
@@ -48,6 +51,8 @@ export function canCapture(): boolean {
 
 type Box = Size & { readonly left: number; readonly top: number }
 
+const START_MS = 2000
+const START_TRIES = 4
 const NEW_PICTURE_MS = 300
 const SAME_PICTURE_MS = 150
 const MOVING_PICTURE_MS = 1500
@@ -139,20 +144,33 @@ export function watch(see: (box: Box) => Seen | Promise<Seen>, hold: (first: boo
   }
 }
 
+async function start(video: HTMLVideoElement, stream: MediaStream): Promise<void> {
+  for (let tries = 0; tries < START_TRIES; tries++) {
+    video.srcObject = stream
+    const late = new Promise<false>((done) => setTimeout(done, START_MS, false))
+    if (await Promise.race([video.play().then(() => true), late])) return
+    video.srcObject = null
+  }
+  throw new Error(t("browser.captureStuck"))
+}
+
 export async function openCapture(): Promise<Capture> {
   const stream = await navigator.mediaDevices.getDisplayMedia({
     video: { displaySurface: "browser" },
     preferCurrentTab: true,
     selfBrowserSurface: "include",
   } as DisplayMediaStreamOptions)
+  const video = document.createElement("video")
   const stop = () => {
     for (const track of stream.getTracks()) track.stop()
+    video.remove()
   }
-  const video = document.createElement("video")
   try {
     video.muted = true
-    video.srcObject = stream
-    await video.play()
+    video.playsInline = true
+    video.className = CAPTURE_VIDEO
+    document.body.append(video)
+    await start(video, stream)
   } catch (err) {
     stop()
     throw err

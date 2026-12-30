@@ -318,6 +318,26 @@ const PARTS = {
     return last as unknown as Seat
   },
 
+  async still(url: string, task: string) {
+    const seat = await visit(url, task, "/", false)
+    const m = tools(seat)
+    await m.until("the page", async () => (await m.rect("#h2")).height > 0)
+    await m.begin()
+    await (await m.frame()).evaluate(() => document.querySelector("#h2")!.scrollIntoView({ block: "center", behavior: "instant" }))
+    await m.rest()
+    await m.circle("#h2", [100, 24])
+    await seat.page.mouse.wheel(0, 2600)
+    await m.rest()
+    await seat.page.evaluate(() => Reflect.set(window, "__roveStill", true))
+    const b = await m.box()
+    const color = await markColor(seat.page)
+    const toast = seat.page.getByText("1 of your marks did not get into the pictures").first()
+    const [pictures, said] = await Promise.all([send(seat), toast.waitFor().then(() => true, () => false)])
+    const seen = await Promise.all(pictures.map((png) => marksIn(seat.page, png, color)))
+    check("a shared screen that stops changing still sends the whole view, and says a mark is missing", (await m.top()) > 2600 && seen.length === 1 && Math.abs(seen[0]!.height - b.height) <= 1 && said, [seen, b, said])
+    return seat
+  },
+
   async app(url: string, task: string) {
     const seat = await visit(url, task, "/app", false)
     const m = tools(seat)
@@ -376,13 +396,17 @@ const PARTS = {
     await m.begin()
     const b = await m.box()
     const cdp = kind === chromium ? await page.context().newCDPSession(page) : null
-    const touch = async (type: "touchStart" | "touchMove" | "touchEnd", points: readonly (readonly [number, number])[]) => {
+    type Touch = readonly [type: "touchStart" | "touchMove" | "touchEnd", points: readonly (readonly [number, number])[]]
+    const touches = async (steps: readonly Touch[]) => {
       if (cdp) {
-        await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x: b.x + x, y: b.y + y, id })) })
+        for (const [type, points] of steps) {
+          await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x: b.x + x, y: b.y + y, id })) })
+          if (type === "touchMove" && steps.length > 1) await page.waitForTimeout(16)
+        }
         return
       }
-      await (await m.frame()).evaluate(
-        ([type, points]) => {
+      await (await m.frame()).evaluate(async (steps) => {
+        for (const [type, points] of steps) {
           const held = (Reflect.get(window, "__held") ?? []) as [number, number][]
           const fire = (kind: string, [x, y]: readonly [number, number], id: number) =>
             document.elementFromPoint(x, y)?.dispatchEvent(new PointerEvent(kind, { bubbles: true, cancelable: true, composed: true, pointerType: "touch", pointerId: id + 5, isPrimary: id === 0, clientX: x, clientY: y }))
@@ -390,10 +414,11 @@ const PARTS = {
           if (type === "touchMove") points.forEach((p, i) => fire("pointermove", p, i))
           if (type === "touchEnd") held.forEach((p, i) => i >= points.length && fire("pointerup", p, i))
           Reflect.set(window, "__held", points)
-        },
-        [type, points] as const,
-      )
+          if (type === "touchMove" && steps.length > 1) await new Promise((next) => setTimeout(next, 16))
+        }
+      }, steps)
     }
+    const touch = (...one: Touch) => touches([one])
     const at = 420
     await touch("touchStart", [[120, at]])
     await touch("touchStart", [[120, at], [240, at]])
@@ -413,12 +438,8 @@ const PARTS = {
     const mark = (await m.spots())[0]!
     await touch("touchStart", [[120, at]])
     await touch("touchStart", [[120, at], [240, at]])
-    for (let i = 1; i <= 6; i++) {
-      await touch("touchMove", [[120, at - i * 25], [240, at - i * 25]])
-      await page.waitForTimeout(16)
-    }
-    await touch("touchEnd", [[240, at - 150]])
-    await touch("touchEnd", [])
+    const flick = Array.from({ length: 6 }, (_, i): Touch => ["touchMove", [[120, at - (i + 1) * 25], [240, at - (i + 1) * 25]]])
+    await touches([...flick, ["touchEnd", [[240, at - 150]]], ["touchEnd", []]])
     await m.until("the flick", async () => (await m.top()) > gone + 160)
     const now = await m.rest()
     const later = (await m.spots())[0]!

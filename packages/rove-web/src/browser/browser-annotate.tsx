@@ -236,7 +236,9 @@ export function BrowserAnnotate({
         if (!got) continue
         if (got.missed > 0) toast(t("browser.marksMissed", { count: got.missed }), "error")
         const name = (n: number) => `browser-${browserHost(url)}${n > 0 ? `-${n + 1}` : ""}.png`
-        return await Promise.all(got.film.pictures().map((picture, n) => pngOf(picture, name(n))))
+        const parts = got.film.pictures()
+        const all = parts.length > 0 ? parts : [await capture.grab(el.getBoundingClientRect())]
+        return await Promise.all(all.map((picture, n) => pngOf(picture, name(n))))
       }
     } finally {
       line.current?.ask({ shoot: "back" })

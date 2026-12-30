@@ -143,8 +143,8 @@ browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROV
 browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
 browser-place-no-worker.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nosw bun e2e/web-browser-place.ts
 browser-place-no-navigation.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nonav bun e2e/web-browser-place.ts
-markup.chromium	chromium	web	60	32	ROVE_MARKUP_SHOTS=/tmp/shots/markup bun e2e/web-markup.ts
-markup.webkit	webkit	web webkit	60	30	ROVE_WALK_BROWSER=webkit ROVE_MARKUP_SHOTS=/tmp/shots/markup bun e2e/web-markup.ts
+markup.chromium	chromium	web	100	41	ROVE_MARKUP_SHOTS=/tmp/shots/markup bun e2e/web-markup.ts
+markup.webkit	webkit	web webkit	140	39	ROVE_WALK_BROWSER=webkit ROVE_MARKUP_SHOTS=/tmp/shots/markup bun e2e/web-markup.ts
 preview-links.chromium	chromium	-	60		bun e2e/web-preview-links.ts
 preview-links.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-links.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
