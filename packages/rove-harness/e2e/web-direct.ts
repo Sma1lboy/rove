@@ -9,6 +9,7 @@ import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { A, go } from "./away/steps.ts"
 import { narrowNet } from "./direct/narrow-net.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
+import { mediaSite } from "./preview-origin/media-site.ts"
 import { matching, step } from "./steps.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -17,6 +18,7 @@ const ROVE = "https://rove.example.com"
 const SHOTS = process.env.ROVE_DIRECT_SHOTS
 const FAR_MS = 20
 const VPN_MTU = 1280
+const PASS_KEPT_MS = 60_000
 const KINDS: readonly (readonly [string, BrowserType])[] = [
   ["chromium", chromium],
   ["webkit", webkit],
@@ -232,6 +234,45 @@ async function overVpn(name: string, on: Browser, w: AwayHome, token: string): P
   net.close()
 }
 
+async function pageStaysOpen(name: string, on: Browser, w: AwayHome, token: string): Promise<void> {
+  const chat = w.chats.get(A)
+  if (!chat) throw new Error("no seeded chat")
+  const site = await mediaSite("1.1")
+  const one = await open(on, token)
+  await one.context.addInitScript(
+    ([id, url]) => {
+      if (window !== window.top) return
+      const tabs = [{ id: "t1", urls: [url], at: 0 }]
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "browser", active: "t1", recent: ["t1"], next: 2, tabs }], weights: {} } }))
+    },
+    [chat.taskId, `http://localhost:${site.port}/`] as const,
+  )
+  try {
+    await one.load()
+    await one.page.locator(`[data-row='${chat.taskId}']`).filter({ visible: true }).first().click()
+    const shown = () => one.page.frames().find((f) => f.url().startsWith("https://preview-"))
+    await until(async () => (await shown()?.locator("video").isVisible()) === true, 15_000)
+    const frame = shown()
+    if (!frame) throw new Error("the page did not open in the Browser")
+    const went = await one.direct()
+    await frame.evaluate(() => void Reflect.set(window, "typed", "kept"))
+    await Bun.sleep(PASS_KEPT_MS + 5000)
+    const after = await frame.evaluate(async () => {
+      const video = document.querySelector("video") as HTMLVideoElement
+      const played = await video.play().then(
+        () => "plays",
+        (err: Error) => `${err.name}, error ${video.error?.code}`,
+      )
+      return { typed: Reflect.get(window, "typed"), status: (await fetch("sound.wav")).status, video: played }
+    })
+    const ok = after.typed === "kept" && after.status === 200 && after.video === "plays"
+    check(`${name}: a page in the Browser still loads a minute after the line went direct, without a reload`, went && ok, { went, ...after })
+  } finally {
+    await one.context.close()
+    site.stop()
+  }
+}
+
 async function firstScreen(name: string, on: Browser, token: string): Promise<void> {
   const times: Record<"on" | "off", number[]> = { on: [], off: [] }
   for (let i = 0; i < 6; i++)
@@ -256,11 +297,11 @@ try {
   a.home.env.XPC_SERVICE_NAME = "0"
   const port = await freePort()
   front = await httpsFront(root, port, FAR_MS)
-  bridge = await startBridge(a.home, port, undefined, undefined, ["--public-host", "rove.example.com"])
+  bridge = await startBridge(a.home, port, undefined, undefined, ["--public-host", "rove.example.com", "--preview-host", "preview-*.example.com"])
   const token = (await readFile(join(a.home.home, ".rove", "bridge", "token"), "utf8")).trim()
   for (const [name, kind] of matching(KINDS, process.env.ROVE_WALK_BROWSER, ([n], asked) => n === asked)) {
     browser = await kind.launch({ proxy: { server: front.proxy }, args: name === "chromium" ? ["--ignore-certificate-errors"] : [] })
-    for (const part of [walk, overVpn])
+    for (const part of matching([walk, overVpn, pageStaysOpen], process.env.ROVE_DIRECT_ONLY, (p, asked) => p.name === asked))
       await part(name, browser, a, token).catch((err: Error) => check(`${name}, ${part.name}: finished`, false, err.message.split("\n")[0]))
     await signedOut(name, browser, a).catch((err: Error) => check(`${name}, signed out: finished`, false, err.message.split("\n")[0]))
     await firstScreen(name, browser, token).catch((err: Error) => check(`${name}, first screen: finished`, false, err.message.split("\n")[0]))

@@ -100,6 +100,7 @@ describe("local-proxy-client helpers", () => {
     let grantSeq = 0
     const client = {
       conn,
+      onOpen: () => () => {},
       request: async () => ({
         grant: `grant_${++grantSeq}_1234567890`,
         port: 3430,

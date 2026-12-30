@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test"
+import { type Site, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient } from "../src/bridge.ts"
+import {
+  clearProxyTestState,
+  proxyGrantEpoch,
+  readyProxyGrant,
+  requestProxyGrant,
+  watchProxyReconnect,
+} from "../src/browser/local-proxy-client.ts"
 import { DirectSocket } from "../src/relay/direct/direct-socket.ts"
 import { alreadyNear } from "../src/relay/direct/find-direct.ts"
 import { DirectRoute, wentSlow, worthIt } from "../src/relay/direct/follow.ts"
@@ -61,6 +69,27 @@ describe("changing roads", () => {
       { taskId: "T1", at: 1 },
       { taskId: "T1", at: 2 },
     ])
+  })
+
+  test("changing to another line asks for the open pages again there, and leaves them on screen", async () => {
+    clearProxyTestState()
+    const client = await connected()
+    watchProxyReconnect(client)
+    const site = siteOf("http://localhost:3430/") as Site
+    const first = requestProxyGrant(client, site, false)
+    const granted = { port: 3430, origin: "https://preview-3430.example.com", ticket: "t", asked: 0 }
+    const asked = (ws: FakeSocket) => ws.sent.filter((s) => s.op === "browser.proxyGrant")
+    const [before] = asked(FakeSocket.all[0])
+    FakeSocket.all[0].onmessage?.({ data: JSON.stringify({ id: before?.id, ok: true, result: granted }) })
+    FakeSocket.all[0].answerHello()
+    const grant = await first
+    const epoch = proxyGrantEpoch.get()
+
+    const next = line()
+    expect(client.moveTo(next)).toBe(true)
+    expect(asked(next.ws).map((s) => s.args)).toEqual([before?.args])
+    expect(readyProxyGrant(site)).toBe(grant)
+    expect(proxyGrantEpoch.get()).toBe(epoch)
   })
 
   test("a message sent as the direct line dies goes out again on the address, marked as the same one", async () => {
