@@ -3,7 +3,7 @@ import { CATALOGS, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { interpolate, lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import { readPersistedUiPrefs } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { breakingVersionsCrossed } from "@sma1lboy/rove-core/version.ts"
-import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { flushClientLog, logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { alreadyFollowed, coreToFollow, followedBy } from "@sma1lboy/rove-daemon/client/follow.ts"
 import { type TakeOver, createTakeOver } from "@sma1lboy/rove-daemon/client/take-over.ts"
@@ -16,6 +16,7 @@ export async function followDaemon(env: Readonly<Record<string, string>> = {}): 
   const core = await coreToFollow().catch(() => null)
   if (!core) return
   logClient("follow", `running on Rove ${core.version}, which the daemon runs on`)
+  await flushClientLog()
   const next = followedBy(core, process.argv.slice(2))
   await relaunchSelf({ renderer: null, proc: next.proc, env: { ...next.env, ...env } })
 }

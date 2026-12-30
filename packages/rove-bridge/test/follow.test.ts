@@ -14,7 +14,7 @@ function world(busy: () => boolean) {
     resolve(opts.proc?.argv ?? [])
     return await new Promise<never>(() => {})
   }
-  followDaemon(version, busy, { toFollow: async () => newer, relaunch, lookMs: 5 })
+  followDaemon(version, busy, { toFollow: async () => newer, inUse: () => false, relaunch, lookMs: 5 })
   return { version, relaunched: promise, started: () => started }
 }
 
@@ -33,8 +33,9 @@ test("a running bridge moves to the daemon's Rove when a newer one takes over, b
 })
 
 test("typing, talking and sending count as in use for a few seconds; reading does not", async () => {
-  await whileInUse("tasks.list", async () => expect(inUse()).toBe(false))
-  await whileInUse("voice.stream", async () => expect(inUse()).toBe(true))
+  const later = () => Date.now() + 11_000
+  await whileInUse("tasks.list", async () => expect(inUse(later())).toBe(false))
+  await whileInUse("voice.stream", async () => expect(inUse(later())).toBe(true))
   expect(inUse()).toBe(true)
-  expect(inUse(Date.now() + 11_000)).toBe(false)
+  expect(inUse(later())).toBe(false)
 })

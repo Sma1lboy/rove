@@ -1,6 +1,7 @@
 import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
+import { flushClientLog, logClient } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { coreToFollow, followedBy } from "@sma1lboy/rove-daemon/client/follow.ts"
 import { stdinLeaseEnv } from "./stdin-lease.ts"
 
@@ -31,7 +32,7 @@ export const bridgeArgs = (argv: readonly string[] = process.argv): string[] => 
 export function followDaemon(
   version: ReadableState<string | null>,
   busy: () => boolean,
-  deps = { toFollow: coreToFollow, relaunch: relaunchSelf, lookMs: LOOK_MS },
+  deps = { toFollow: coreToFollow, inUse: () => inUse(), relaunch: relaunchSelf, lookMs: LOOK_MS },
 ): void {
   let watching = false
   const look = async (): Promise<void> => {
@@ -40,10 +41,12 @@ export function followDaemon(
       watching = false
       return
     }
-    if (inUse() || busy()) {
+    if (deps.inUse() || busy()) {
       setTimeout(() => void look(), deps.lookMs).unref()
       return
     }
+    logClient("follow", `moving to Rove ${core.version}, which the daemon runs on`)
+    await flushClientLog()
     const { proc, env } = followedBy(core, bridgeArgs().slice(2))
     await deps.relaunch({ renderer: null, proc, env: { ...env, ...stdinLeaseEnv() } })
   }
