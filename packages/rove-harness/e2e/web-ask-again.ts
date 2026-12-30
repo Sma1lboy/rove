@@ -10,6 +10,7 @@ import { worktree } from "./tour/seed.ts"
 const WAITS = "Too much is still loading"
 const CUT = "it was cut off 3 times"
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+const PICTURE = "attach-20261223-ab12-one.png"
 let chat: Chat
 
 interface Line {
@@ -152,7 +153,7 @@ const steps = (phone: boolean) => {
       localStorage.setItem("rove.web.panels", JSON.stringify({ [task]: { columns: [{ kind: "chat" }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
     }, chat.task)
-    const ask = "attachment.get one.png"
+    const ask = `attachment.get ${PICTURE}`
     line.cut = ask
     await page.goto(address())
     await pick(page, chat.task, phone)
@@ -202,7 +203,7 @@ await walk(
       wav.writeUInt32LE(8000, 40)
       await writeFile(join(work, "again.wav"), wav.fill(128, 44))
 
-      const image = join(home.home, ".rove/attachments/one.png")
+      const image = join(home.home, ".rove/attachments", PICTURE)
       await mkdir(join(home.home, ".rove/attachments"), { recursive: true })
       await writeFile(image, Buffer.from(PIXEL, "base64"))
       chat = await seedChat("Look at the picture", () => "It is here.")
@@ -210,7 +211,7 @@ await walk(
       const folder = (await readdir(projects)).find((name) => name.endsWith("dunlin")) as string
       const log = (await readdir(join(projects, folder))).find((name) => name.endsWith(".jsonl")) as string
       const sessionId = log.replace(".jsonl", "")
-      const message = { role: "user", content: `And this one\n\nimages[1]: ${image}` }
+      const message = { role: "user", content: `And this one\n\nimages[0]: ${image}` }
       const said = { type: "user", uuid: `${sessionId}-picture`, sessionId, cwd: chat.dir, timestamp: new Date().toISOString(), message }
       await appendFile(join(projects, folder, log), `${JSON.stringify(said)}\n`)
     },
