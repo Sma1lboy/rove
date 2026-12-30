@@ -16,13 +16,13 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
-import { stepBrief } from "./live/step-brief.ts"
+import { stepBrief, withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
 import { TaskTitles, useNoticeLabel } from "./notice-label.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
-import { type Entry, type ToolLine, askedQuestions, namesFile } from "./transcript-data.ts"
+import { type Entry, type ToolLine, askedQuestions, isVerbatim, namesFile } from "./transcript-data.ts"
 
 export interface TranscriptShow {
   readonly thinking?: boolean
@@ -324,6 +324,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
           : props.plain
             ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
             : props.tool
+  const file = tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true
+  const verbatim = file || (tool === props.tool && isVerbatim(tool.input))
   const cut = useNarrow() && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
   const full = tool.full ?? (cut ? tool.summary : undefined)
   const { show } = props
@@ -343,8 +345,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       </span>
       <RowText
         key="text"
-        text={tool.summary}
-        file={tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true}
+        text={verbatim ? tool.summary : withoutName(tool.name, tool.summary)}
+        file={file}
         className={props.running && !waiting ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
         data-tp-part="tool-arg"
       />

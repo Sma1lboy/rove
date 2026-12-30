@@ -22,7 +22,7 @@ import { useEngineStarting } from "./live/engine-start.ts"
 import { type Pace, nextPace } from "./live/typing-pace.ts"
 import { type WatchedScreen, watchScreen } from "./live/watched-screen.ts"
 import { outbox } from "./outbox-store.ts"
-import type { Entry, ToolLine } from "./transcript-data.ts"
+import { type Entry, type Notice, type ToolLine, parseNotice } from "./transcript-data.ts"
 
 export const CODEX_SHOW = { output: true, edits: true }
 const FRAME_MS = 16
@@ -35,8 +35,16 @@ const SHORT_BACK = 8
 
 const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
 
+export function blockNotice(block: ScreenBlock): Notice | null {
+  if (block.kind !== "user") return null
+  const notice = parseNotice(block.parts.map(partText).join("\n\n"))
+  return notice?.rove && notice.details ? notice : null
+}
+
 function blockKey(block: ScreenBlock): string {
   if (block.kind !== "user" && block.kind !== "text") return ""
+  const notice = blockNotice(block)
+  if (notice) return letters(notice.details).slice(0, KEY_CHARS)
   const first = block.parts.find((part) => part.kind === "para" || part.kind === "item")
   return first && "inline" in first ? letters(first.inline.map((piece) => piece.text).join("")).slice(0, KEY_CHARS) : ""
 }
@@ -44,12 +52,13 @@ function blockKey(block: ScreenBlock): string {
 function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
   const key = blockKey(block)
   if (key === "") return undefined
-  const role = block.kind === "user" ? "user" : "assistant"
+  const role = blockNotice(block) ? "system" : block.kind === "user" ? "user" : "assistant"
+  const text = (entry: Entry): string => letters(role === "system" ? (entry.notice?.details ?? "") : entry.text)
   const long = key.length >= KEY_MIN
   return entries
     .slice(long ? -LOOK_BACK : -SHORT_BACK)
     .reverse()
-    .find((entry) => entry.role === role && (long ? letters(entry.text).includes(key) : letters(entry.text) === key))
+    .find((entry) => entry.role === role && (long ? text(entry).includes(key) : text(entry) === key))
 }
 
 export interface NoteDetail {

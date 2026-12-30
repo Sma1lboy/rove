@@ -267,6 +267,8 @@ export function toolBrief(input: unknown): { summary: string; full?: string } {
 
 export const namesFile = (input: unknown): boolean => toolArgument(input).kind === "path"
 
+export const isVerbatim = (input: unknown): boolean => toolArgument(input).kind !== "other"
+
 export function toolSummary(input: unknown): string {
   return toolBrief(input).summary
 }

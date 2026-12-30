@@ -8,10 +8,11 @@ import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
-import { labelTool } from "./live/step-brief.ts"
+import { labelTool, withoutName } from "./live/step-brief.ts"
 import { MarkdownView } from "./markdown-view.tsx"
-import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
-import { namesFile } from "./transcript-data.ts"
+import { type LiveInline, blockNotice, splitWords, useTyped } from "./screen-chat.ts"
+import { isVerbatim, namesFile } from "./transcript-data.ts"
+import { NoticeRow } from "./transcript-parts.tsx"
 
 function words(piece: LiveInline, offset: number): ReactNode {
   if (!piece.fresh) return piece.text
@@ -105,12 +106,13 @@ function Part({ part }: { part: ScreenPart }) {
 }
 
 function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
+  const { input } = labelTool(`${block.name} ${block.arg}`)
   const line = (
     <>
       {block.name && <span className={s.CHAT_TOOL_NAME}>{block.name}</span>}
       <RowText
-        text={block.arg}
-        file={namesFile(labelTool(`${block.name} ${block.arg}`).input)}
+        text={isVerbatim(input) ? block.arg : withoutName(block.name, block.arg)}
+        file={namesFile(input)}
         className={block.state === "running" ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
       />
     </>
@@ -166,6 +168,15 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
       </ChatRow>
     )
   if (block.kind === "tool") return <Tool block={block} />
+  const notice = blockNotice(block)
+  if (notice)
+    return (
+      <NoticeRow
+        entry={{ index: -1, role: "system", at: "", text: notice.summary, tools: [], notice }}
+        flash={false}
+        when=""
+      />
+    )
   const role = block.kind === "user" ? "user" : "assistant"
   return (
     <article className={s.chatTurnClass({ flash: false, role })} data-tp-part="entry" data-role={role}>

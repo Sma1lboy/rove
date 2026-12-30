@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { liveTail, noteDetails } from "../src/transcript/screen-chat.ts"
+import { blockNotice, liveTail, noteDetails } from "../src/transcript/screen-chat.ts"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
 describe("what a folded line stands for", () => {
@@ -73,6 +73,22 @@ describe("where the screen takes over from history", () => {
       entry(7, "assistant", "三件一起做:桌面 Chat 列加输入框。"),
     ]
     expect(liveTail(after, blocks)).toEqual({ from: 6, blocks: blocks.slice(1) })
+  })
+
+  test("a message another session sent is matched with its folded row, so it is not drawn again as typed text", () => {
+    const text = (...parts: string[]): ScreenBlock => ({
+      kind: "user",
+      parts: parts.map((part) => ({ kind: "para", inline: [{ text: part }] })),
+    })
+    const sent = text(
+      "[ROVE PEER] from task 01AB (reply only if needed: rove api send)",
+      "Fix the greeting, then test.",
+    )
+    const notice = { kind: "peer", rove: "peer", summary: "", details: "Fix the **greeting**, then test." } as const
+    const peer: Entry = { ...entry(6, "system", ""), notice }
+    expect(liveTail([...history, peer], [sent, running])).toEqual({ from: 6, blocks: [sent, running] })
+    expect(blockNotice(sent)?.details).toBe("Fix the greeting, then test.")
+    expect(blockNotice(text("fix the greeting"))).toBeNull()
   })
 
   test("a reply history has not got yet is added after it", () => {
