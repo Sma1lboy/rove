@@ -5,6 +5,7 @@ import { textFrames } from "../../bots/group-stream.ts"
 import { GROUP_ASK_MARK } from "../../bots/group.ts"
 import { botEngineFlags } from "../../bots/session.ts"
 import { botHome, getBot } from "../../bots/store.ts"
+import { keepReactions } from "../../cards/react.ts"
 import { ASKS_FIRST } from "../adapters/codex-local/headless.ts"
 import { MAGPIE_ENGINE } from "../core/magpie.ts"
 import { engineEntry } from "../core/registry.ts"
@@ -113,9 +114,9 @@ export async function runGroupReply([engine = "", model, mode, botId = ""]: stri
       frames.show(shown)
     },
     settle: (text) => {
-      shown = ""
+      if (text.trim()) reply = keepReactions(reply, text.trim())
+      shown = keepReactions(reply, "")
       frames.restart()
-      if (text.trim()) reply = text.trim()
     },
     tool: ignore,
     output: ignore,

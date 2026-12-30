@@ -16,6 +16,7 @@ import {
 } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { keepReactions, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const before = process.env.ROVE_HOME_DIR
@@ -76,6 +77,13 @@ describe("a reaction in a group", () => {
     expect(groupGlance(readGroup(id))).toMatchObject({ last: "all green", lastBy: "Rivet" })
     expect(publicMessages(readTurn(id, posted.seq))).toEqual([])
     expect(searchGroup(id, "react").hits).toEqual([])
+  })
+
+  it("keeps an emoji given before the work when a later message carries the answer", () => {
+    const answer = keepReactions("[react 👌]\nI'll fix it.", "Fixed.")
+    expect(readReactions(answer)).toEqual({ reacts: [{ emoji: "👌" }], text: "Fixed." })
+    expect(readReactions(keepReactions("[react 👌]", "(done)"))).toEqual({ reacts: [{ emoji: "👌" }], text: "(done)" })
+    expect(keepReactions("Looking.", "Fixed.")).toBe("Fixed.")
   })
 
   it("keeps the emoji of a member that otherwise passed, and shows nothing while it types", async () => {

@@ -120,10 +120,9 @@ export const BOT_FILE_BODY = "m-0 wrap-anywhere whitespace-pre-wrap text-meta te
 
 export const GROUP_REACTED = "[anchor-scope:--msg-reacts]"
 export const GROUP_REACTIONS =
-  "msg-reacted pointer-events-none flex items-center gap-1 transition-opacity duration-120 motion-reduce:transition-none"
-export const GROUP_REACTION =
-  "flex h-5 items-center gap-1 rounded-full bg-background pr-1 pl-0.5 outline-hairline outline-border motion-safe:animate-bubble-in"
-export const GROUP_REACTION_EMOJI = "grid size-4 place-items-center font-emoji text-body leading-none select-none"
+  "msg-reacted pointer-events-none flex items-center gap-2 transition-opacity duration-120 motion-reduce:transition-none"
+export const GROUP_REACTION = "flex h-5 items-center gap-1 motion-safe:animate-bubble-in"
+export const GROUP_REACTION_EMOJI = "grid size-4 place-items-center font-emoji text-display leading-none select-none"
 export const botFace = (animated: boolean): string =>
   animated
     ? "relative inline-block motion-safe:animate-fade-in"
