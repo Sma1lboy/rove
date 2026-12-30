@@ -155,7 +155,6 @@ function appearanceSettings(): WebSettingHit[] {
   const gAppTasks = t("settings.appearance.groupTasks")
   return [
     item("appearance", "appearance.theme", ts("general.theme"), {
-      hint: t("prefs.themePreviewHint"),
       keywords: [
         "theme",
         "light",

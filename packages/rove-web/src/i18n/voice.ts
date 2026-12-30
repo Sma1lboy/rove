@@ -8,7 +8,7 @@ export const en = {
     keyHint: "Hold {key} to talk",
     key: {
       label: "Dictation key",
-      hint: "Hold to talk and let go to finish, or double-tap for hands-free. Saved in this browser only.",
+      hint: "Hold to talk, or double-tap for hands-free.",
       right: "Right {key}",
       left: "Left {key}",
       set: "Change",
@@ -138,7 +138,7 @@ export const zh: typeof en = {
     keyHint: "按住{key}说话",
     key: {
       label: "口述按键",
-      hint: "按住说话、松手结束，双击进入免手持。只存在这个浏览器里。",
+      hint: "按住说话，双击进入免手持。",
       right: "右 {key}",
       left: "左 {key}",
       set: "更换",
