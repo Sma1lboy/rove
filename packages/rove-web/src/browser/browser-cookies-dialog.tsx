@@ -193,7 +193,8 @@ export function CookieImportButton({ url, nativeId }: { url: string; nativeId: s
   return (
     <Button
       variant="icon"
-      disabled={loading}
+      busy={loading}
+      className={loading ? "opacity-50" : undefined}
       title={t("browserImport.toolbarLabel")}
       aria-label={t("browserImport.toolbarLabel")}
       onClick={() => void open()}

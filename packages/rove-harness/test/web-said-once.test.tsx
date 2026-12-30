@@ -7,6 +7,7 @@ import { BridgeClient } from "rove-web/src/bridge.ts"
 import { locale } from "rove-web/src/i18n/index.ts"
 import { AppModel } from "rove-web/src/model.ts"
 import { RewindDialog } from "rove-web/src/transcript/rewind/rewind-dialog.tsx"
+import { BrowserSettingsSection } from "rove-web/src/settings/settings-browser.tsx"
 import { dialog, toasts } from "rove-web/src/ui.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
@@ -100,6 +101,45 @@ describe("cookie import", () => {
     await act(async () => finish(locked))
     expect(closed).not.toHaveBeenCalled()
     expect(said()).toEqual(["Imported 3 cookies from Chrome"])
+  })
+})
+
+describe("focus after a cookie import in Settings", () => {
+  const profile = [{ id: "Default", name: "Default" }]
+  const chrome = { id: "chrome", name: "Chrome", engine: "chromium", profiles: profile, status: "ready", running: false }
+
+  async function imported(skipped: number) {
+    const listed = { ok: true, sources: [chrome] }
+    let lists = 0
+    const browser = {
+      listBrowserSources: () => (lists++ === 0 ? Promise.resolve(listed) : new Promise(() => {})),
+      importBrowserCookies: async () => ({ ok: true, imported: 3, skipped, domains: ["github.com"] }),
+    }
+    Reflect.set(window, "roveDesktop", { browser })
+    await act(async () => root.render(<BrowserSettingsSection />))
+    const opener = [...document.querySelectorAll("button")].find((one) => one.textContent === "Import")
+    opener?.focus()
+    await act(async () => opener?.click())
+    const submit = document.querySelector<HTMLElement>("dialog button[type=submit]")
+    submit?.focus()
+    await act(async () => submit?.click())
+    return opener
+  }
+  const settled = () => act(() => new Promise<void>((done) => setTimeout(done, 20)))
+
+  test("goes back to Import when the wizard closes by itself, while the page still reads again", async () => {
+    const opener = await imported(0)
+    await settled()
+    expect(document.querySelector("dialog")).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  test("goes back to Import after Done", async () => {
+    const opener = await imported(2)
+    await press("Done")
+    await settled()
+    expect(document.querySelector("dialog")).toBeNull()
+    expect(document.activeElement).toBe(opener)
   })
 })
 
