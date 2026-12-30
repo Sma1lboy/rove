@@ -10,7 +10,7 @@ note() { printf '\n=== %s\n' "$*"; }
 fail=0; check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
 
 if [ "${RUNNER_OS:-}" = Windows ]; then
-  export PATH="/c/Windows/System32:/c/Windows:/c/Windows/System32/WindowsPowerShell/v1.0:/usr/bin:/bin:/mingw64/bin:/cmd"
+  export PATH="/usr/bin:/bin:/mingw64/bin:/cmd:/c/Windows/System32:/c/Windows:/c/Windows/System32/WindowsPowerShell/v1.0"
   launcher="$store/rove.cmd"
   run() { local v; v="$(tr -d '\r\n' < "$store/current")"; "$store/$v/bun.exe" "$store/$v/pkg/node_modules/@sma1lboy/rove/dist/cli/rove-run.js" "$@"; }
 else
