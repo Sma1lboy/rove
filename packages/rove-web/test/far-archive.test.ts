@@ -242,3 +242,17 @@ test("keeping one attempt archives the others on that computer in the background
     [["c"], true],
   ])
 })
+
+test("keeping one of a round on another computer archives the idle others with no question, and Undo lists them again", async () => {
+  const { model, tasks, sent, listed } = fixture([
+    { id: "a", on: "far" },
+    { id: "b", on: "far" },
+    { id: "c", on: "far" },
+  ])
+  await keepAttempt(model, tasks[0] as TaskRow, tasks)
+  expect(dialog.get()).toBeNull()
+  expect(sent.filter((one) => one.op === "task.archiveFar").map((one) => one.args.taskIds)).toEqual([["b", "c"]])
+  expect(listed()).toEqual(["a"])
+  toasts.get()[0]?.action?.run()
+  expect(listed().sort()).toEqual(["a", "b", "c"])
+})

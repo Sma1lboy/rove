@@ -9,8 +9,9 @@ import { once } from "../lib/press/once.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { sandboxRows } from "../sessions/archive/archive-plan.ts"
-import { byMachine, farMachine, submitFar } from "../sessions/archive/far-archive.tsx"
+import { type FarJob, byMachine, farMachine, submitFar, undoFailed } from "../sessions/archive/far-archive.tsx"
 import { landFlow } from "../sessions/task-flows.tsx"
+import { tc } from "../shell/tui-copy.ts"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import type { DiffReply } from "./compare-data.ts"
@@ -57,33 +58,57 @@ async function archivePlan(model: AppModel, others: readonly TaskRow[]) {
   }
 }
 
+interface Gone {
+  readonly id: string
+  readonly only?: readonly string[]
+}
+
+async function bringBack(model: AppModel, gone: readonly Gone[], jobs: readonly FarJob[]) {
+  for (const job of jobs) void job.undo().catch(undoFailed)
+  const results = await Promise.allSettled(
+    gone.map(({ id, only }) => model.act("task.archive", { taskId: id, archived: false, ...(only ? { only } : {}) })),
+  )
+  const failed = results.flatMap((r) => (r.status === "rejected" ? [errorText(r.reason)] : []))
+  if (failed.length > 0) toast(tc("tasks", "archive.restoreFailed", { error: failed.join("\n") }), "error")
+}
+
 async function archiveAttempts(model: AppModel, rows: readonly TaskRow[], force: readonly TaskRow[]) {
   const left: Left[] = []
+  const jobs: FarJob[] = []
+  const gone: Gone[] = []
   let count = 0
   const { here, away } = byMachine(model, rows)
   for (const [machine, far] of away) {
     count += far.length
     for (const forced of [false, true]) {
       const ids = far.filter((row) => force.includes(row) === forced).map((row) => row.id)
-      if (ids.length > 0) submitFar(model, machine, ids, forced ? { force: true } : {})
+      if (ids.length > 0) jobs.push(submitFar(model, machine, ids, forced ? { force: true } : {}))
     }
   }
   for (const row of here) {
     if (model.tasks.get() && !everyRow(model).some((task) => task.id === row.id)) continue
     try {
       if ((await archivePlan(model, [row])).targets.length === 0) throw new Error(t("compare.leftSandbox"))
-      await model.act("task.archive", {
+      const res = await model.act<{ readonly changed?: readonly string[] } | undefined>("task.archive", {
         taskId: row.id,
         archived: true,
         ...(force.includes(row) ? { force: true } : {}),
       })
+      gone.push({ id: row.id, only: res?.changed })
       count++
     } catch (err) {
       const busy = err instanceof BridgeRequestError && err.code === "TASK_BUSY"
       left.push({ row, busy, reason: busy ? t("compare.leftBusy") : errorText(err) })
     }
   }
-  if (count > 0) toast(t("compare.archived", { count }))
+  if (count > 0)
+    toast(
+      t("compare.archived", { count }),
+      "info",
+      { label: tc("tasks", "archive.undo"), run: () => void bringBack(model, gone, jobs), outlivesTask: true },
+      undefined,
+      jobs[0]?.id,
+    )
   return left
 }
 
@@ -162,6 +187,7 @@ export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonl
         return
       }
       const step = archiveStep(model, plan, t("compare.leftHere"))
+      if (plan.notes.length === 0) return step.run(() => false)
       const box = (
         <ConfirmDialog
           title={t("compare.archiveTitle")}

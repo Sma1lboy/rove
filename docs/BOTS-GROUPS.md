@@ -12,7 +12,7 @@ A group chat puts two to six of your bots in one thread. Use it to get several a
 2. Pick two to six bots.
 3. Name the group or keep the suggested name, then click **Start chat**.
 
-To add one bot to a group, choose **Add to group** at the top of its chat or in its menu.
+To add one bot to a group, choose **Add to group** at the top of its chat or in its menu, then click the group.
 
 Groups show under **Bots** in the sidebar and in **Bots → Groups**. Each row shows the newest message and who said it. Three dots mean a bot there is writing a reply.
 

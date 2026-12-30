@@ -29,6 +29,7 @@ function setup(
   } = {},
 ) {
   const archived: string[] = []
+  const restored: { taskId: string; only?: readonly string[] }[] = []
   const live = [...rows]
   const model = {
     remote: { get: () => live.filter((row) => row.machine) },
@@ -41,14 +42,16 @@ function setup(
         return over.land?.() ?? { landedOn: "main", commit: "abcdef123" }
       },
     },
-    act: async (op: string, args: { taskId: string; force?: boolean }) => {
+    act: async (op: string, args: { taskId: string; archived: boolean; force?: boolean; only?: readonly string[] }) => {
       if (op !== "task.archive") return
+      if (!args.archived) return void restored.push({ taskId: args.taskId, only: args.only })
       const err = over.refuse?.(args.taskId, args.force === true)
       if (err) throw err
       archived.push(args.taskId + (args.force ? "!" : ""))
+      return { changed: [args.taskId, `${args.taskId}-child`] }
     },
   } as unknown as AppModel
-  return { model, archived, live }
+  return { model, archived, restored, live }
 }
 
 const open = () => (dialog.get() as ReactElement<Confirm>).props
@@ -144,14 +147,48 @@ test("the dialog names running attempts, stops only those, and never archives a 
   expect(archived).toEqual(["b!", "d"])
 })
 
-test("Keep names what it could not archive too, and says it in a toast when another dialog took its place", async () => {
+test("keeping one of three idle attempts archives the others at once, and Undo brings back only what that archived", async () => {
   const round = rows()
+  const { model, archived, restored } = setup(round)
+  await keepAttempt(model, round[0] as TaskRow, round)
+  expect(dialog.get()).toBeNull()
+  expect(archived).toEqual(["b", "c"])
+  expect(toasts.get().map((toast) => toast.text)).toEqual(["Archived 2 attempts"])
+  toasts.get()[0]?.action?.run()
+  expect(restored).toEqual([
+    { taskId: "b", only: ["b", "b-child"] },
+    { taskId: "c", only: ["c", "c-child"] },
+  ])
+})
+
+test("keeping one while another still works asks first and archives nothing before the answer", async () => {
+  const round = [attempt("a"), attempt("b", { activity: { state: "running", forMs: 1 } }), attempt("c")]
+  const { model, archived } = setup(round)
+  await keepAttempt(model, round[0] as TaskRow, round)
+  expect(open().body).toContain("(1): b (b-b)")
+  expect(archived).toEqual([])
+  await open().onConfirm()
+  expect(archived).toEqual(["b!", "c"])
+  expect(toasts.get()[0]?.action).toBeDefined()
+})
+
+test("Keep names an idle attempt it could not archive, with no dialog", async () => {
+  const round = rows()
+  const { model, archived } = setup(round, { refuse: (id) => (id === "b" ? new Error("disk") : null) })
+  await keepAttempt(model, round[0] as TaskRow, round)
+  expect(dialog.get()).toBeNull()
+  expect(archived).toEqual(["c"])
+  expect(toasts.get().some((toast) => String(toast.text).includes("b (b-b): disk"))).toBe(true)
+})
+
+test("Keep names what it could not archive too, and says it in a toast when another dialog took its place", async () => {
+  const round = [attempt("a"), attempt("b"), attempt("c", { activity: { state: "running", forMs: 1 } })]
   const { model, archived } = setup(round, { refuse: (id) => (id === "b" ? new Error("disk") : null) })
   await keepAttempt(model, round[0] as TaskRow, round)
   const { onConfirm } = open()
   dialog.set("another dialog")
   await onConfirm()
-  expect(archived).toEqual(["c"])
+  expect(archived).toEqual(["c!"])
   expect(toasts.get().some((toast) => String(toast.text).includes("b (b-b): disk"))).toBe(true)
 })
 
@@ -212,6 +249,5 @@ test("a round on another machine: landing publishes and archives nothing, Keep a
 
   const kept = setup(round)
   await keepAttempt(kept.model, round[0] as TaskRow, round)
-  await open().onConfirm()
   expect(kept.archived).toEqual(["b", "c"])
 })
