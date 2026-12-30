@@ -111,6 +111,8 @@ export const connectorsEn = {
   handReleaseBody:
     "{from} stops getting {name} messages and no bot answers there. Anyone who writes is told no bot is connected, and you get one notice in Rove. {name} stays connected, so you can pick a bot again later.",
   handReleaseOk: "Stop answering",
+  handMoved: "{name} now goes to {to}, not {from}.",
+  handUndo: "Undo",
   handNow: "{name} now goes to {to}.",
   handNowNone: "No bot answers on {name} now.",
   handStays: "Nothing changed: {name} still goes to {from}.",
@@ -381,6 +383,8 @@ export const connectorsZh: typeof connectorsEn = {
   handReleaseBody:
     "{from} 不再收到{name}的消息，那边也没有 bot 回复。有人发消息会被告知没人接，你会在 Rove 里收到一次提醒。{name}保持连接，之后可以再选 bot。",
   handReleaseOk: "停止回复",
+  handMoved: "{name} 改由 {to} 接，{from} 不再收到。",
+  handUndo: "撤销",
   handNow: "{name}现在发给 {to}。",
   handNowNone: "{name}现在没有 bot 在接。",
   handStays: "没有改动：{name}仍然发给 {from}。",

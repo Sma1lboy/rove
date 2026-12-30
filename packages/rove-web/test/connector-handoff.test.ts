@@ -1,15 +1,18 @@
-import { expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
 import {
   HandoffChanged,
-  handoffCopy,
+  handConnector,
   handoffKind,
   landed,
   moveConnector,
+  releaseCopy,
 } from "../src/connectors/connector-handoff.tsx"
-import { locale } from "../src/i18n/index.ts"
+import { locale, t } from "../src/i18n/index.ts"
+import type { AppModel } from "../src/model.ts"
+import { dialog, toasts } from "../src/ui.ts"
 
-test("only a hand-over that takes a chat app away from a bot asks first", () => {
+test("a hand-over is told apart by who had the chat app and who gets it", () => {
   expect(handoffKind(null, "ledger")).toBe("give")
   expect(handoffKind(undefined, "ledger")).toBe("give")
   expect(handoffKind("scout", "ledger")).toBe("take")
@@ -18,16 +21,10 @@ test("only a hand-over that takes a chat app away from a bot asks first", () => 
   expect(handoffKind(null, null)).toBe("none")
 })
 
-test("the question names who loses the chat app, who gets it and what happens with nobody", () => {
+test("the question names who loses the chat app", () => {
   for (const lang of ["en", "zh"] as const) {
     locale.set(lang)
-    const take = handoffCopy("take", { name: "Lark", from: "Scout", to: "Ledger" })
-    expect(take.title).toContain("Ledger")
-    expect(take.body).toContain("Scout")
-    expect(take.body).toContain("Ledger")
-    const release = handoffCopy("release", { name: "Lark", from: "Scout", to: "" })
-    expect(release.body).toContain("Scout")
-    expect(release.title).not.toBe(take.title)
+    expect(releaseCopy({ name: "Lark", from: "Scout" }).body).toContain("Scout")
   }
   locale.set("en")
 })
@@ -93,4 +90,65 @@ test("a hand-over the server did not keep says where the chat app really goes", 
   const err = await moveConnector(server([rowsWith("scout"), rowsWith("scout", "Scout")]).ask, HAND).catch((e) => e)
   expect(err.message).toContain("Lark goes to Scout now.")
   expect(await moveConnector(server([rowsWith("scout"), rowsWith("ledger")]).ask, HAND)).toEqual(rowsWith("ledger"))
+})
+
+const page = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement }
+const clear = () => {
+  dialog.set(null)
+  toasts.set([])
+}
+beforeEach(() => {
+  Object.assign(globalThis, {
+    window: { setTimeout: () => 0 },
+    HTMLElement: class {},
+    document: { activeElement: null, body: null },
+  })
+  clear()
+})
+afterEach(() => {
+  clear()
+  Object.assign(globalThis, page)
+})
+
+function live(refuse?: Error) {
+  let bot: string | null = "scout"
+  const moves: unknown[] = []
+  const request = async (op: string, params: { botTaskId: string | null }) => {
+    if (op !== "connectors.chatUpdate") return rowsWith(bot ?? undefined)
+    if (refuse) throw refuse
+    moves.push(params)
+    bot = params.botTaskId
+    return {}
+  }
+  return { model: { client: { request } } as unknown as AppModel, moves }
+}
+
+test("giving a chat app to another bot moves it at once, and Undo moves it back", async () => {
+  const { model, moves } = live()
+  await handConnector(model, { ...HAND, done() {} })
+  expect(dialog.get()).toBeNull()
+  expect(moves).toEqual([{ id: "lark", botTaskId: "ledger" }])
+  expect(toasts.get().map((one) => one.text)).toEqual([
+    t("settings.connectors.handMoved", { name: "Lark", from: "Scout", to: "Ledger" }),
+  ])
+  toasts.get()[0]?.action?.run()
+  await Bun.sleep(0)
+  expect(moves).toEqual([
+    { id: "lark", botTaskId: "ledger" },
+    { id: "lark", botTaskId: "scout" },
+  ])
+})
+
+test("leaving a chat app with no bot still asks before anything is sent", () => {
+  const { model, moves } = live()
+  handConnector(model, { ...HAND, to: null, done() {} })
+  expect(dialog.get()).not.toBeNull()
+  expect(moves).toEqual([])
+})
+
+test("a move that fails says so, offers no Undo and rejects so the control goes back", async () => {
+  const { model } = live(new BridgeRequestError("INTERNAL", "disk is read-only"))
+  const err = await Promise.resolve(handConnector(model, { ...HAND, done() {} })).catch((e) => e)
+  expect(err).toBeInstanceOf(Error)
+  expect(toasts.get().map((one) => [one.tone, one.action])).toEqual([["error", undefined]])
 })

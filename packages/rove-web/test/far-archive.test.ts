@@ -94,23 +94,37 @@ test("one it can already see working is asked about before anything is sent, and
   expect(sent.map((one) => one.args.force)).toEqual([true])
 })
 
-test("several sessions make one request per computer, and none waits for another", async () => {
-  const { model, tasks, sent } = fixture([
-    { id: "a", on: "far" },
-    { id: "b", on: "far" },
-    { id: "c", on: "deck" },
-    { id: "d" },
-  ])
+const SEVERAL = [{ id: "a", on: "far" }, { id: "b", on: "far" }, { id: "c", on: "deck" }, { id: "d" }]
+const archived = (sent: ReturnType<typeof fixture>["sent"]) =>
+  sent
+    .filter(({ op }) => op !== "task.archivePreflight")
+    .map(({ op, args }) => [op, args.machine, args.taskIds ?? args.taskId])
+
+test("several sessions with nothing to warn about go at once, one request per computer, with Undo", async () => {
+  const { model, tasks, sent } = fixture(SEVERAL)
   await archiveMany(model, tasks)
-  expect(sent.map((one) => one.args.taskIds)).toEqual([["d"]])
-  sent.length = 0
-  await asked()?.onConfirm()
-  expect(sent.map(({ op, args }) => [op, args.machine, args.taskIds ?? args.taskId])).toEqual([
+  expect(asked()).toBeUndefined()
+  expect(archived(sent)).toEqual([
     ["task.archiveFar", "far", ["a", "b"]],
     ["task.archiveFar", "deck", ["c"]],
     ["task.archive", undefined, "d"],
   ])
   expect(toasts.get()[0]?.text).toBe(t("menu.archivedMany", { count: 4 }))
+  expect(toasts.get()[0]?.action).toBeDefined()
+})
+
+test("several sessions with one working are asked about before anything is sent", async () => {
+  const { model, tasks, sent } = fixture([
+    ...SEVERAL.slice(0, 3),
+    { id: "d", activity: { state: "running", forMs: 1 } },
+  ])
+  await archiveMany(model, tasks)
+  expect(archived(sent)).toEqual([])
+  await asked()?.onConfirm()
+  expect(archived(sent)).toEqual([
+    ["task.archiveFar", "far", ["a", "b"]],
+    ["task.archiveFar", "deck", ["c"]],
+  ])
 })
 
 test("undo lists the row again before the first request was answered", async () => {

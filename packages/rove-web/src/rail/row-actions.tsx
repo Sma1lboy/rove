@@ -32,7 +32,7 @@ import { FieldNotesDialog } from "../sessions/taskops-dialogs.tsx"
 import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { pinMenu } from "../spaces/pinned/pin-menu.ts"
-import { splitMenu } from "../split/split-actions.tsx"
+import { closeTabAsking, splitMenu } from "../split/split-actions.tsx"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
 import {
   type MenuItem,
@@ -124,7 +124,6 @@ function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly str
       choices={choices}
       onPick={async (repo) => {
         await model.client.request("task.moveToProject", { taskId: task.id, repo: repo || null })
-        toast(tc("tasks", "toast.movedToProject", { project: choices.find((c) => c.value === repo)?.label ?? repo }))
       }}
     />
   )
@@ -234,17 +233,7 @@ function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
       label: t("menu.closeTab"),
       section: "tab",
       phoneTop: true,
-      run: () =>
-        dialog.set(
-          <ConfirmDialog
-            title={t("confirm.closeTabTitle", { tab: tab.title ?? tab.engineName ?? tab.id })}
-            body={t("confirm.closeTabBody")}
-            confirmLabel={t("menu.closeTab")}
-            onConfirm={async () => {
-              await model.closeTab(task.id, tab.id)
-            }}
-          />,
-        ),
+      run: () => closeTabAsking(model, task.id, tab.id),
     },
     ...splitMenu(model, task.id, tab),
   ]

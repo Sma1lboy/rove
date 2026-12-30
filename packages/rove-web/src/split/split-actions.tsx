@@ -5,6 +5,8 @@ import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { prefixHint } from "../keys/user-keys.ts"
+import { rowOf } from "../lib/every-row.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import { type AppModel, preferredTab } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { createStore } from "../store.ts"
@@ -13,6 +15,7 @@ import { termFor } from "../terminal/term-control.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
 import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { hasLivePane, hostsEngine, isSplit, leafNames, leafSignature, leavesOf } from "./split-model.ts"
+import { tabAtWork } from "./tab-at-menu.ts"
 
 export const activeLeaves = createStore<Readonly<Record<string, { readonly sig: string; readonly leaf: string }>>>({})
 
@@ -99,6 +102,23 @@ export function splitLeaf(
   })
 }
 
+export function closeTabAsking(model: AppModel, taskId: string, tabId: string): void {
+  const tab = model.tabs.get()[taskId]?.find((row) => row.id === tabId)
+  const close = () => model.closeTab(taskId, tabId)
+  if (!tabAtWork(rowOf(model, taskId), tab ?? { id: tabId })) {
+    void close().catch((e) => toast(requestErrorText(e), "error"))
+    return
+  }
+  dialog.set(
+    <ConfirmDialog
+      title={t("confirm.closeTabTitle", { tab: tab?.title ?? tab?.engineName ?? tabId })}
+      body={t("confirm.closeTabBody")}
+      confirmLabel={t("menu.closeTab")}
+      onConfirm={close}
+    />,
+  )
+}
+
 export function closeLeaf(model: AppModel, taskId: string, tab: TabRow, leaf: string): void {
   const split = tab.split
   const before = split ? activeLeafOf(taskId, tab, split) : leaf
@@ -109,7 +129,7 @@ export function closeLeaf(model: AppModel, taskId: string, tab: TabRow, leaf: st
       const keep = before !== leaf && leavesOf(next.root).some((l) => l.id === before)
       setActiveLeaf(taskId, tab.id, next, keep ? before : next.activeLeafId)
     })
-  if (!split || !hostsEngine(tab, split, leaf)) {
+  if (!split || !hostsEngine(tab, split, leaf) || !tabAtWork(rowOf(model, taskId), tab)) {
     void close()
     return
   }

@@ -3,10 +3,14 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { locale } from "rove-web/src/i18n/index.ts"
+import { useStillWaiting } from "rove-web/src/inbox/handle-all.ts"
 import { InboxPage } from "rove-web/src/inbox/inbox-page.tsx"
+import { InboxDialog } from "rove-web/src/inbox/inbox-view.tsx"
+import { pendingCount } from "rove-web/src/inbox/inbox.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { useStore } from "rove-web/src/store.ts"
 import { toasts } from "rove-web/src/ui.ts"
-import { afterEach, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 vi.hoisted(() => {
   Object.defineProperty(globalThis, "localStorage", {
@@ -30,21 +34,46 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const container = document.createElement("div")
 document.body.append(container)
 let root: ReturnType<typeof createRoot> | undefined
-const show = async (model: AppModel) => {
-  root = createRoot(container)
-  await act(async () => root?.render(<InboxPage model={model} />))
+function Count({ model }: { model: AppModel }) {
+  return <output data-count>{pendingCount(useStillWaiting(useStore(model.tasks)), {})}</output>
+}
+const pages = {
+  phone: {
+    page: InboxPage,
+    rows: "[data-inbox-row]",
+    press: () => document.querySelector<HTMLElement>("[data-inbox-handle-all]")?.click(),
+  },
+  desktop: {
+    page: InboxDialog,
+    rows: "li",
+    press: () => [...document.querySelectorAll("button")].find((one) => one.textContent === "Handle all")?.click(),
+  },
+}
+const show = async (model: AppModel, Page: typeof InboxPage | null) => {
+  root ??= createRoot(container)
+  await act(async () =>
+    root?.render(
+      <>
+        <Count model={model} />
+        {Page && <Page model={model} />}
+      </>,
+    ),
+  )
 }
 const leave = async () => {
   await act(async () => root?.unmount())
   root = undefined
 }
+beforeEach(() => void vi.useFakeTimers())
 afterEach(async () => {
+  await act(async () => vi.runOnlyPendingTimersAsync())
   await leave()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
-
-const rows = () => document.querySelectorAll("[data-inbox-row]").length
-const handleAll = () => act(async () => document.querySelector<HTMLElement>("[data-inbox-handle-all]")?.click())
+const later = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms))
+const count = () => document.querySelector("[data-count]")?.textContent
+const undo = () => act(async () => toasts.get()[0]?.action?.run?.())
 
 function inbox(name: string, refused: string[] = []) {
   locale.set("en")
@@ -67,37 +96,45 @@ function inbox(name: string, refused: string[] = []) {
   return { model, handled }
 }
 
-test("leaving right after Handle all handles the rows, and they are not there on coming back", async () => {
-  const { model, handled } = inbox("left")
-  await show(model)
-  expect(rows()).toBe(2)
-  await handleAll()
-  expect(handled).toEqual([])
-  await leave()
-  expect([...handled].sort()).toEqual(["left-one", "left-two"])
-  expect(toasts.get()).toEqual([])
-  await show(model)
-  expect(rows()).toBe(0)
-})
+describe.each(["phone", "desktop"] as const)("Handle all on the %s", (where) => {
+  const { page, rows: row, press } = pages[where]
+  const rows = () => document.querySelectorAll(row).length
+  const handleAll = () => act(async () => press())
 
-test("a row the server refuses comes back with a notice", async () => {
-  const { model, handled } = inbox("refused", ["refused-two"])
-  await show(model)
-  await handleAll()
-  await leave()
-  expect(handled).toEqual(["refused-one"])
-  expect(toasts.get().map((item) => item.text)).toEqual(["Couldn't handle 1. Back in the Inbox."])
-  await show(model)
-  expect(rows()).toBe(1)
-})
+  test("the rows and the count go at once, nothing asks, and the rows are sent after 5 seconds", async () => {
+    const { model, handled } = inbox(`${where}-sent`)
+    await show(model, page)
+    expect([rows(), count()]).toEqual([2, "2"])
+    await handleAll()
+    expect([rows(), count()]).toEqual([0, "0"])
+    expect(toasts.get()).toHaveLength(1)
+    await later(4900)
+    expect(handled).toEqual([])
+    await later(200)
+    expect([...handled].sort()).toEqual([`${where}-sent-one`, `${where}-sent-two`])
+  })
 
-test("Undo while still on the page puts the rows back and handles nothing", async () => {
-  const { model, handled } = inbox("undone")
-  await show(model)
-  await handleAll()
-  expect(rows()).toBe(0)
-  await act(async () => toasts.get()[0]?.action?.run?.())
-  expect(rows()).toBe(2)
-  await leave()
-  expect(handled).toEqual([])
+  test("closing the Inbox sends nothing, and Undo still brings the rows back", async () => {
+    const { model, handled } = inbox(`${where}-closed`)
+    await show(model, page)
+    await handleAll()
+    await show(model, null)
+    expect([handled, count()]).toEqual([[], "0"])
+    await undo()
+    expect(count()).toBe("2")
+    await show(model, page)
+    expect(rows()).toBe(2)
+    await later(6000)
+    expect(handled).toEqual([])
+  })
+
+  test("a row the server refuses comes back with a notice", async () => {
+    const { model, handled } = inbox(`${where}-refused`, [`${where}-refused-two`])
+    await show(model, page)
+    await handleAll()
+    await later(5000)
+    expect(handled).toEqual([`${where}-refused-one`])
+    expect(toasts.get().map((item) => item.text)).toEqual(["Couldn't handle 1. Back in the Inbox."])
+    expect(rows()).toBe(1)
+  })
 })

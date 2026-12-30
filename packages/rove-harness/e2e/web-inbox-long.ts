@@ -62,7 +62,7 @@ const comeBack = async (page: Page) => {
 }
 const served = (page: Page, count: number) =>
   page
-    .waitForFunction((count) => Reflect.get(window, "__roveDemo").answer("tasks.subscribe").attention.length === count, count, { timeout: 3000 })
+    .waitForFunction((count) => Reflect.get(window, "__roveDemo").answer("tasks.subscribe").attention.length === count, count, { timeout: 8000 })
     .then(() => true, () => false)
 
 const site = await openWebSite(process.env.ROVE_PHONE_TABS_URL)
@@ -112,11 +112,11 @@ try {
 
   await page.locator("[data-inbox-handle-all]").tap()
   await leave(page)
-  check(await served(page, 0), "leaving right after Handle all did not handle the rows on the server")
-  const undoGone = page.getByRole("button", { name: "Undo" }).waitFor({ state: "detached", timeout: 2000 })
-  check(await undoGone.then(() => true, () => false), "Undo is still offered after leaving the Inbox")
+  check(await page.getByRole("button", { name: "Undo" }).isVisible(), "leaving the Inbox took Undo away")
+  check(await served(page, ROWS + 1), "leaving the Inbox handled the rows while Undo was still offered")
   await comeBack(page)
   check((await rows(page).count()) === 0, `${await rows(page).count()} handled rows were still there on coming back`)
+  check(await served(page, 0), "the rows were not handled on the server once Undo ran out")
 
   await waiting(page, 2)
   await counted(page, 2)
@@ -148,4 +148,4 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("long Inbox: opens at its lowest row, stays put when a row arrives, and leaving after Handle all handles the rows at once")
+console.log("long Inbox: opens at its lowest row, stays put when a row arrives, and Undo outlives leaving after Handle all")

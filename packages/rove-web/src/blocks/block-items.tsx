@@ -19,7 +19,6 @@ import {
 import { docOf, filePath } from "../browser/browser-url.ts"
 import { nativeTabTitles } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening } from "../new-session/preparing-worktree.tsx"
@@ -38,6 +37,7 @@ import {
 import { tabLabel } from "../rail/rail.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { ExternalMessage, TranscriptView } from "../shell/lazy-views.tsx"
+import { closeTabAsking } from "../split/split-actions.tsx"
 import { SplitPane } from "../split/split-view.tsx"
 import { useSelector, useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
@@ -46,7 +46,6 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
-import { toast } from "../ui.ts"
 import { BLOCK_BAR, BLOCK_PAGE, BLOCK_TERM, BLOCK_VIEW } from "../ui/shell/blocks.ts"
 import { CHAT_MAIN, PANE_COVER } from "../ui/shell/shell.ts"
 import { EmptySession } from "../unsent/empty-session.tsx"
@@ -97,8 +96,7 @@ export function closeItem(model: AppModel, task: TaskRow, item: BlockItem): void
   if (item.page) closeBrowserTab(task.id, item.page.id)
   else if (item.column) closePanelColumn(task.id, item.column.kind)
   else if (item.optional) editBlocks(task.id, (blocks) => remove(blocks, item.id))
-  else if (item.kind === "term" && item.tab)
-    void model.closeTab(task.id, item.tab.id).catch((e) => toast(requestErrorText(e), "error"))
+  else if (item.kind === "term" && item.tab) closeTabAsking(model, task.id, item.tab.id)
 }
 
 function pages(task: TaskRow, column: BrowserColumn, titles: Readonly<Record<string, string>>): BlockItem[] {

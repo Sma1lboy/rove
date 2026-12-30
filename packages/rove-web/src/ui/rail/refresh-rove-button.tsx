@@ -2,13 +2,15 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import type { BridgeClient } from "../../bridge.ts"
 import { t, useLocale } from "../../i18n/index.ts"
 import { prefixHint, userKeys } from "../../keys/user-keys.ts"
-import { daemonHealth, refreshRove } from "../../shell/daemon-health.tsx"
-import { useStore } from "../../store.ts"
+import { pressing } from "../../lib/press/once.ts"
+import { REFRESH_PRESS, daemonHealth, refreshRove } from "../../shell/daemon-health.tsx"
+import { useSelector, useStore } from "../../store.ts"
 
 export function RefreshRoveButton({ client, railBar }: { client: BridgeClient; railBar?: boolean }) {
   useLocale()
   useStore(userKeys)
   const { stale, bridgeVersion, daemonVersion } = useStore(daemonHealth)
+  const busy = useSelector(pressing, (all) => REFRESH_PRESS in all)
   if (!stale) return null
   const label = t("layout.refreshRove")
   const versions = t("layout.refreshVersions", {
@@ -18,11 +20,15 @@ export function RefreshRoveButton({ client, railBar }: { client: BridgeClient; r
   const hint = [versions, prefixHint("app.refresh")].filter(Boolean).join(" · ")
   const button = (
     <Button
-      variant="pill"
-      className="ml-auto min-h-6 min-w-6 justify-center touch:min-h-8 rounded-icon focus-visible:outline-1 focus-visible:outline-ring"
+      tone="clear"
+      size="sm"
+      hit="roomy"
+      busy={busy}
+      className="-mr-1 ml-auto min-w-6 whitespace-nowrap rounded-icon font-normal touch:-mr-3 touch:min-h-8!"
       aria-label={label}
       title={hint}
       data-refresh-rove=""
+      data-pressing={REFRESH_PRESS}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") event.stopPropagation()
       }}

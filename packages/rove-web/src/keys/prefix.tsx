@@ -23,8 +23,9 @@ import { daemonHealth, refreshRove } from "../shell/daemon-health.tsx"
 import { enterWorkspace, openPage } from "../shell/layout.ts"
 import { openCommandPalette, openInbox, openQuickOpen, openSettings } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
+import { closeTabAsking } from "../split/split-actions.tsx"
 import { isSplit } from "../split/split-model.ts"
-import { dialog, openNewSessionFrom, startNewTask, toast } from "../ui.ts"
+import { dialog, openNewSessionFrom, startNewTask } from "../ui.ts"
 import { dictateCode } from "../voice/dictate-key.ts"
 import { chordCandidates, strokeText } from "./chord.ts"
 import { focusOwner } from "./esc-interrupt.ts"
@@ -130,7 +131,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     run: (model) => {
       const { taskId, tabId } = model.selection.get()
       if (!taskId || !tabId || closeBlockTab(model)) return
-      void model.closeTab(taskId, tabId).catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+      closeTabAsking(model, taskId, tabId)
     },
   },
   { id: "kanban.open", live: (m) => m.installedMods.get().has("kanban"), run: () => openPage("kanban") },
