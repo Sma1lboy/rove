@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
-import { locale } from "../src/i18n/index.ts"
+import { locale, t } from "../src/i18n/index.ts"
 import { buildWebSettingsCatalog, searchWebSettings } from "../src/settings/settings-search.ts"
 import { SECTION_GROUPS } from "../src/settings/settings-sections.ts"
 
@@ -80,5 +80,29 @@ describe("web settings catalog", () => {
     const entries = buildWebSettingsCatalog([{ id: "sample", name: "Sample" }])
     expect(entries.length).toBeGreaterThan(20)
     expect(entries.every((e) => valid.has(e.section))).toBe(true)
+  })
+
+  test("search shows no hint that the settings page no longer shows", () => {
+    const entries = buildWebSettingsCatalog()
+    const hint = (id: string) => entries.find((entry) => entry.id === id)?.hint
+    for (const id of [
+      "general.worktree",
+      "general.termEngine",
+      "appearance.monoFont",
+      "appearance.uiFont",
+      "appearance.focusAccent",
+      "appearance.taskColors",
+      "appearance.railFold",
+      "appearance.railFoldShowsActive",
+      "about.updateNotify",
+      "about.updateCheck",
+    ]) {
+      expect(hint(id)).toBeUndefined()
+    }
+  })
+
+  test("the custom worktree folder entry lands on the worktree choice that is always shown", () => {
+    const hit = buildWebSettingsCatalog().find((entry) => entry.label === t("settings.general.worktreeCustom"))
+    expect(hit?.id).toBe("general.worktree")
   })
 })

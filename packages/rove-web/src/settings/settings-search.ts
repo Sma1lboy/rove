@@ -60,10 +60,9 @@ function generalSettings(narrow: boolean): WebSettingHit[] {
       : []),
     item("general", "general.worktree", ts("general.worktree"), {
       groupLabel: gGeneralFiles,
-      hint: ts("general.worktreeHint"),
       keywords: ["worktree", "git", "directory", "folder", "location", "path", "工作树"],
     }),
-    item("general", "general.worktreeCustom", t("settings.general.worktreeCustom"), {
+    item("general", "general.worktree", t("settings.general.worktreeCustom"), {
       groupLabel: gGeneralFiles,
       hint: t("settings.general.worktreeCustomNote"),
       keywords: ["worktree", "path", "folder", "directory", "custom", "location", "路径", "文件夹", "工作树"],
@@ -80,7 +79,6 @@ function generalSettings(narrow: boolean): WebSettingHit[] {
     }),
     item("general", "general.termEngine", t("settings.general.termEngine"), {
       groupLabel: gGeneralTerm,
-      hint: t("settings.general.termEngineNote"),
       keywords: ["terminal", "renderer", "engine", "ghostty", "xterm", "wasm", "worker", "终端", "渲染器"],
     }),
     ...(narrow
@@ -100,12 +98,10 @@ function appearanceFontSettings(): WebSettingHit[] {
   return [
     item("appearance", "appearance.monoFont", t("settings.appearance.monoFont"), {
       groupLabel: gAppFonts,
-      hint: t("settings.appearance.monoFontNote"),
       keywords: ["font", "monospace", "terminal", "code", "nerd font", "cjk", "family", "字体", "等宽", "终端"],
     }),
     item("appearance", "appearance.uiFont", t("settings.appearance.uiFont"), {
       groupLabel: gAppFonts,
-      hint: t("settings.appearance.uiFontNote"),
       keywords: ["font", "ui", "sans", "interface", "text", "family", "字体", "界面", "无衬线"],
     }),
     item("appearance", "appearance.termFontSize", t("settings.appearance.termFontSize"), {
@@ -175,12 +171,10 @@ function appearanceSettings(): WebSettingHit[] {
     ...appearanceFontSettings(),
     item("appearance", "appearance.focusAccent", ts("general.focusAccent"), {
       groupLabel: gAppColours,
-      hint: ts("general.focusAccentHint"),
       keywords: ["focus", "accent", "color", "primary", "highlight", "强调色"],
     }),
     item("appearance", "appearance.taskColors", ts("general.taskColors"), {
       groupLabel: gAppColours,
-      hint: t("settings.appearance.taskColorsNote"),
       keywords: ["task colors", "hue", "border", "任务配色"],
     }),
     item("appearance", "appearance.colorblind", ts("general.colorblind"), {
@@ -203,12 +197,10 @@ function appearanceSettings(): WebSettingHit[] {
     }),
     item("appearance", "appearance.railFold", ts("general.railFold"), {
       groupLabel: gAppTasks,
-      hint: ts("general.railFoldHint"),
       keywords: ["rail", "sidebar", "fold", "collapse", "glyphs", "initials", "折叠"],
     }),
     item("appearance", "appearance.railFoldShowsActive", t("settings.appearance.railFoldShowsActive"), {
       groupLabel: gAppTasks,
-      hint: t("settings.appearance.railFoldShowsActiveNote"),
       keywords: ["sidebar", "collapse", "fold", "running", "active", "侧栏", "折叠", "正在跑"],
     }),
     item("appearance", "appearance.railGroup", t("settings.appearance.railGroup"), {
@@ -393,12 +385,10 @@ function aboutAndDevSettings(): WebSettingHit[] {
     }),
     item("about", "about.updateNotify", ts("general.updateNotify"), {
       groupLabel: gAboutRove,
-      hint: ts("general.updateNotifyHint"),
       keywords: ["update", "notify", "version", "更新通知"],
     }),
     item("about", "about.updateCheck", ts("general.updates"), {
       groupLabel: gAboutRove,
-      hint: ts("general.updateCheckHint"),
       keywords: ["check for updates", "update", "npm", "upgrade", "检查更新"],
     }),
     item("about", "about.signIn", t("settings.about.signIn"), {

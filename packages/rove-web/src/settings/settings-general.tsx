@@ -1,4 +1,5 @@
 import { Group, IntRow, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { SnapshotGroup } from "../desktop/desktop-snapshot.tsx"
 import { t } from "../i18n/index.ts"
@@ -27,25 +28,47 @@ const WORKTREE_LABEL = {
 
 const TERM_ENGINES: readonly Prefs["termEngine"][] = ["ghostty", "xterm"]
 
+export function pickWorktreeBase(
+  client: BridgeClient,
+  next: Prefs["worktreeBase"],
+  prefs: Pick<Prefs, "worktreeCustom">,
+  openCustom: (open: boolean) => void,
+) {
+  const unset = next === "custom" && !prefs.worktreeCustom
+  openCustom(unset)
+  if (!unset) void setPref(client, "worktreeBase", next)
+}
+
+function textPrefError(key: "worktreeCustom" | "shell", err: unknown): string {
+  const setting = t(key === "worktreeCustom" ? "settings.general.worktreeCustom" : "settings.general.shell")
+  const reason = t(
+    key === "worktreeCustom" ? "settings.general.worktreeCustomInvalid" : "settings.general.shellInvalid",
+    { setting },
+  )
+  return err instanceof BridgeRequestError && err.code !== "BAD_ARGS" ? err.message : reason
+}
+
+export function commitWorktreeCustom(client: BridgeClient, next: string, closeCustom: () => void) {
+  if (!next) closeCustom()
+  void setPref(client, "worktreeCustom", next, {
+    optimistic: false,
+    onError: (err) => toast(textPrefError("worktreeCustom", err), "error"),
+  })
+}
+
 export function GeneralSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
   const { prefs, info } = state
   const set = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
-  const commitText = (key: "worktreeCustom" | "shell", value: string) => {
-    const setting = t(key === "worktreeCustom" ? "settings.general.worktreeCustom" : "settings.general.shell")
-    const reason = t(
-      key === "worktreeCustom" ? "settings.general.worktreeCustomInvalid" : "settings.general.shellInvalid",
-      { setting },
-    )
-    void setPref(client, key, value, {
+  const commitShell = (value: string) =>
+    void setPref(client, "shell", value, {
       optimistic: false,
-      onError: (err) =>
-        toast(err instanceof BridgeRequestError && err.code !== "BAD_ARGS" ? err.message : reason, "error"),
+      onError: (err) => toast(textPrefError("shell", err), "error"),
     })
-  }
-  const kinds: Prefs["worktreeBase"][] = ["default", "nextToProject"]
-  if (info.worktreeCustomPath || prefs.worktreeCustom || prefs.worktreeBase === "custom") kinds.push("custom")
+  const [customOpen, setCustomOpen] = useState(false)
+  const custom = prefs.worktreeBase === "custom" || customOpen
+  const kinds: Prefs["worktreeBase"][] = ["default", "nextToProject", "custom"]
   const worktreeKinds = kinds.map((value) => ({ value, label: ts(WORKTREE_LABEL[value]) }))
   return (
     <>
@@ -73,20 +96,21 @@ export function GeneralSection({ model }: { model: AppModel }) {
         <Choice
           settingId="general.worktree"
           label={ts("general.worktree")}
-          hint={ts("general.worktreeHint")}
-          value={prefs.worktreeBase}
+          value={custom ? "custom" : prefs.worktreeBase}
           picks={worktreeKinds}
-          onPick={(next) => set("worktreeBase", next)}
+          onPick={(next) => pickWorktreeBase(client, next, prefs, setCustomOpen)}
         />
-        <TextRow
-          settingId="general.worktreeCustom"
-          label={t("settings.general.worktreeCustom")}
-          hint={t("settings.general.worktreeCustomNote")}
-          placeholder="~/worktrees"
-          clearLabel={t("settings.general.clearField")}
-          value={prefs.worktreeCustom}
-          onCommit={(next) => commitText("worktreeCustom", next)}
-        />
+        {custom && (
+          <TextRow
+            settingId="general.worktreeCustom"
+            label={t("settings.general.worktreeCustom")}
+            hint={t("settings.general.worktreeCustomNote")}
+            placeholder="~/worktrees"
+            clearLabel={t("settings.general.clearField")}
+            value={prefs.worktreeCustom}
+            onCommit={(next) => commitWorktreeCustom(client, next, () => setCustomOpen(false))}
+          />
+        )}
       </Group>
       <Group title={t("settings.general.groupTerminal")} hint={ts("general.terminalHint")}>
         <TextRow
@@ -99,13 +123,13 @@ export function GeneralSection({ model }: { model: AppModel }) {
           clearLabel={t("settings.general.clearField")}
           value={prefs.shell}
           suggest={info.shells}
-          onCommit={(next) => commitText("shell", next)}
+          onCommit={commitShell}
         />
         <ScrollbackRow client={client} />
         <Choice<Prefs["termEngine"]>
           settingId="general.termEngine"
           label={t("settings.general.termEngine")}
-          hint={t(relayed ? "settings.general.termEngineRelay" : "settings.general.termEngineNote")}
+          hint={relayed ? t("settings.general.termEngineRelay") : undefined}
           value={prefs.termEngine}
           picks={TERM_ENGINES.map((value) => ({
             value,

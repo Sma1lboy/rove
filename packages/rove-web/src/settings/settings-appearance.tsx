@@ -61,7 +61,7 @@ function FontRow(props: {
   kind: "mono" | "ui"
   settingId: string
   label: string
-  hint: string
+  hint?: string
   placeholder: string
   themeFont: string | null
 }) {
@@ -201,7 +201,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           kind="mono"
           settingId="appearance.monoFont"
           label={t("settings.appearance.monoFont")}
-          hint={t("settings.appearance.monoFontNote")}
           placeholder={
             themeFont
               ? t("settings.appearance.fontThemePlaceholder", { font: themeFont })
@@ -258,22 +257,21 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           kind="ui"
           settingId="appearance.uiFont"
           label={t("settings.appearance.uiFont")}
-          hint={t("settings.appearance.uiFontNote")}
           placeholder={t("settings.appearance.uiFontPlaceholder")}
           themeFont={null}
         />
         <SizeRow client={client} prefKey="uiFontSize" hint={t("settings.appearance.uiFontSizeNote")} />
       </Group>
       <Group title={t("settings.appearance.groupColours")}>
-        {choice("focusAccent", "general.focusAccent", ts("general.focusAccentHint"))}
-        {flag("taskColors", "general.taskColors", t("settings.appearance.taskColorsNote"))}
+        {choice("focusAccent", "general.focusAccent")}
+        {flag("taskColors", "general.taskColors")}
         {flag("colorblind", "general.colorblind", t("settings.appearance.colorblindNote"))}
       </Group>
       <Group title={t("settings.appearance.groupTasks")}>
         <SizeRow client={client} prefKey="railRowHeight" hint={t("settings.appearance.railRowHeightNote")} />
         {choice("runningTitle", "general.runningTitle", undefined, <RunningTitleSample />)}
         {choice("splitStyle", "general.splitStyle")}
-        {choice("railFold", "general.railFold", ts("general.railFoldHint"))}
+        {choice("railFold", "general.railFold")}
         {!narrow && (
           <Choice<Prefs["settingsStyle"]>
             settingId="appearance.settingsStyle"
@@ -304,7 +302,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
         <Toggle
           settingId="appearance.railFoldShowsActive"
           label={t("settings.appearance.railFoldShowsActive")}
-          hint={t("settings.appearance.railFoldShowsActiveNote")}
           checked={state.prefs.railFoldShowsActive}
           onChange={(next) => pick("railFoldShowsActive", next)}
         />

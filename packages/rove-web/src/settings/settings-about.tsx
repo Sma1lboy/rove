@@ -68,11 +68,10 @@ function UpdateRows({ client }: { client: BridgeClient }) {
       <Toggle
         settingId="about.updateNotify"
         label={ts("general.updateNotify")}
-        hint={ts("general.updateNotifyHint")}
         checked={prefs.updateNotify}
         onChange={(next) => void setPref(client, "updateNotify", next)}
       />
-      <Row settingId="about.updateCheck" label={ts("general.updates")} hint={ts("general.updateCheckHint")}>
+      <Row settingId="about.updateCheck" label={ts("general.updates")}>
         {phase === "done" && info?.hasUpdate && (
           <Button
             onClick={() => {
