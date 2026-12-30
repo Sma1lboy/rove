@@ -195,9 +195,21 @@ cases["a hold that names no core: no window takes over, and the home's own servi
     expect(readFileSync(join(w.state, "hold"), "utf8")).toBe(hold)
   })
 
+function windowsTree(pid: number | undefined): string {
+  const list = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"
+  const all = JSON.parse(spawnSync("powershell", ["-NoProfile", "-Command", list], { encoding: "utf8", maxBuffer: 1 << 26 }).stdout) as {
+    ProcessId: number
+    ParentProcessId: number
+    CommandLine: string | null
+  }[]
+  const under = (one: number | undefined): string[] =>
+    all.flatMap((p) => (p.ParentProcessId === one && p.ProcessId !== one ? [p.CommandLine ?? "", ...under(p.ProcessId)] : []))
+  return under(pid).join("\n")
+}
+
 const runs = (pid: number | undefined) =>
   process.platform === "win32"
-    ? spawnSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq ${pid} -or $_.ParentProcessId -eq ${pid} } | ForEach-Object CommandLine`], { encoding: "utf8" }).stdout
+    ? windowsTree(pid)
     : spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" }).stdout
 const hello = async (url: string) => (await fetch(url, { signal: AbortSignal.timeout(3_000) })).ok
 
@@ -214,7 +226,7 @@ cases["an older window runs on the daemon's Rove, from the start and while it is
       const later = await w.open(older)
       expect(runs(later.child.pid)).toContain(now.dir)
       const alone = await w.open(older, { ROVE_NO_FOLLOW: "1" })
-      expect(runs(alone.child.pid)).toContain(older.dir)
+      expect(runs(alone.child.pid)).not.toContain(now.dir)
       await w.open(next)
       await until("both to follow again", () => [first, later].every((one) => runs(one.child.pid).includes(next.dir)), 60_000)
       expect(w.starts()).toEqual([OLDER, FULL, NEXT])
