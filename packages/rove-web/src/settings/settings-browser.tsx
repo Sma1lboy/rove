@@ -149,11 +149,7 @@ export function BrowserSettingsSection() {
     }
     clearLastCookieImport()
     setLastImport(null)
-    if (res.cleared > 0) {
-      toast(t("browserImport.clearedToast", { count: res.cleared }), "info")
-    } else {
-      toast(t("browserImport.clearedToastEmpty"), "info")
-    }
+    if (res.cleared === 0) toast(t("browserImport.clearedToastEmpty"), "info")
     await refresh()
   }
 

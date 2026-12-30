@@ -253,8 +253,7 @@ export function TermComposer({
         setBusy(false)
       }
       const res = await going
-      if (res.queued && (how === "hold" || (running && how !== "now"))) toast(t("chatbar.queuedToast"))
-      else if (!res.queued && !res.delivered) {
+      if (!res.queued && !res.delivered) {
         if (!chat) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
         return chat
       }

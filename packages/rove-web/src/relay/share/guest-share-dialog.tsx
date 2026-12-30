@@ -133,7 +133,6 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
       await client.request("guest.stop", { taskId: task.id })
       setShare(null)
       setKept(null)
-      toast(t("guest.stopped"))
     }, shareFailed)
   const remove = (one: PublicParticipant) =>
     act(
@@ -152,7 +151,6 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
       setShare(null)
       setKept(null)
       setInvite(null)
-      toast(t("guest.stopped"))
       refresh()
     }, shareFailed)
 

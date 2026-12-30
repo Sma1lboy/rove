@@ -24,7 +24,6 @@ export function stopMember(model: AppModel, id: string, seq: number, member: Gro
   void model.client
     // act-ok: 3 停止时活动条写正在停下
     .request("bots.groupStop", { id, seq, member: member.taskId })
-    .then(() => toast(t("bots.memberStopped", { name: member.name })))
     .catch(() => toast(t("bots.stopError"), "error"))
     .finally(() => {
       dropStopping([key])
