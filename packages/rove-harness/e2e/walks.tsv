@@ -136,8 +136,14 @@ preview-origin.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-pr
 preview-origin.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-origin.ts
 preview-https.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-https.ts
 preview-https.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-https.ts
-preview-lan.chromium	chromium	web	150		bun e2e/web-preview-lan.ts
-preview-lan.webkit	webkit	web webkit	180		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-lan.ts
+preview-lan-plain.chromium	chromium	web	40		ROVE_LAN_ONLY='plain name' bun e2e/web-preview-lan.ts
+preview-lan-domain.chromium	chromium	web	40		ROVE_LAN_ONLY='own domain' bun e2e/web-preview-lan.ts
+preview-lan-shared.chromium	chromium	web	40		ROVE_LAN_ONLY='one name' bun e2e/web-preview-lan.ts
+preview-lan-relay.chromium	chromium	web	40		ROVE_LAN_ONLY='relay' bun e2e/web-preview-lan.ts
+preview-lan-plain.webkit	webkit	web webkit	40		ROVE_LAN_ONLY='plain name' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-lan.ts
+preview-lan-domain.webkit	webkit	web webkit	40		ROVE_LAN_ONLY='own domain' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-lan.ts
+preview-lan-shared.webkit	webkit	web webkit	40		ROVE_LAN_ONLY='one name' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-lan.ts
+preview-lan-relay.webkit	webkit	web webkit	40		ROVE_LAN_ONLY='relay' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-lan.ts
 preview-relay.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-relay.ts
 preview-relay.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-relay.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts

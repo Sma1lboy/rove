@@ -142,7 +142,7 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
       await comesBack(`the page from ${what}`)
     }
     await says("a server that is not running is named", GONE, /Could not reach localhost:\d+/, "gone")
-    await says("an https address says why it does not open", SAFE, /runs on the Rove machine/, "https")
+    await says("an https address of a server without https is named", SAFE, /Could not reach localhost:\d+/, "https")
   } else await says("without a preview address the panel says where to open the page", APP, /does not open over the relay for now/, "off")
   left.length = 0
   await press(page, OTHER, true)

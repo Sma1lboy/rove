@@ -133,12 +133,13 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
         const list = dialog.locator("form")
         for (const end of [0, 1e6]) {
           await list.evaluate((el, top) => el.scrollTo(0, top), end)
-          const cut = await quote.evaluate((el) => {
+          const whole = (el: Element) => {
             const box = el.getBoundingClientRect()
             const line = Number.parseFloat(getComputedStyle(el).lineHeight)
             const seen = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-            return box.height < line - 1 || !(seen && el.contains(seen))
-          })
+            return box.height >= line - 1 && Boolean(seen && el.contains(seen))
+          }
+          const cut = !(await page.waitForFunction(whole, await quote.elementHandle(), { timeout: 2_000 }).catch(() => null))
           if (cut) fail(`the message is cut off above the list in a window ${height}px high`)
           const box = await act.boundingBox()
           if (!box || box.y + box.height > height) fail(`the buttons are out of a window ${height}px high`)
