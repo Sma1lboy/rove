@@ -7,6 +7,7 @@ import { panelRows } from "../engine-pick/engine-rows.ts"
 import { useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { covered, focusIsLoose, onceUncovered } from "../lib/focus-trap.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { useReturnField } from "../lib/soft-return.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -180,7 +181,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const sandboxRepo = primary || (toClones[0] ?? "")
 
   useEffect(() => {
-    if (!talksFirst(model.client)) area.current?.focus()
+    if (talksFirst(model.client)) return
+    if (covered()) return onceUncovered(() => focusIsLoose() && area.current?.focus())
+    area.current?.focus()
   }, [model.client])
 
   const wasBusy = useRef(busy)
