@@ -27,7 +27,10 @@ function fixture(setEngine: (args: Record<string, unknown>) => Promise<unknown>)
     tabs: createStore({}),
     client: { request },
   } as unknown as AppModel
-  return { model, sent, hold: (items: unknown[]) => void (queue = items) }
+  const hold = (items: unknown[]) => {
+    queue = items
+  }
+  return { model, sent, hold }
 }
 const said = () => toasts.get().map((toast) => toast.text)
 

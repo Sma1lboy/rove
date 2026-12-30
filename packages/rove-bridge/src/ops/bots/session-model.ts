@@ -26,7 +26,9 @@ interface ModelDeps {
 
 async function nextPick(api: BridgeApi, id: string, tab: string): Promise<EngineRestart | undefined> {
   const queue = await api.rpc<{ items?: readonly QueueRow[] }>("queue.list", { taskId: id }).catch(() => null)
-  const held = (queue?.items ?? []).flatMap((item) => (item.tabId === tab && item.restart && !item.unsure ? [item.restart] : []))
+  const held = (queue?.items ?? []).flatMap((item) =>
+    item.tabId === tab && item.restart && !item.unsure ? [item.restart] : [],
+  )
   return held.length > 0 ? Object.assign({}, ...held) : undefined
 }
 
