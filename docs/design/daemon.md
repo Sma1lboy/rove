@@ -203,6 +203,27 @@ subscriber, then broadcasts only the channels it asked for.
 > refusal carries the name `PtyStopRefused`, the only one CLIs from 0.9.280 on
 > obey. Reason `stop` and `force: true` are never refused.
 >
+> **A newer window takes the daemon (2026-12-30, ADR 0039):** `joinDaemon`
+> (`packages/rove/src/cli/daemon/front-end.ts`) runs before the TUI and
+> `rove --web` connect. `createTakeOver` (`client/take-over.ts`) reads
+> `daemon.status`, asks `daemonVerdict`, and swaps the daemon under the spawn
+> lock, where it reads and asks again. A verdict that has to wait is asked again
+> every 5 s for as long as the window is open. There is no time limit: a restart
+> cuts off what is in flight. `daemon.status.busy` counts that; for a daemon
+> from before the field, `invoking` and routines that fired without a run count.
+> The new core must print its version first and answer `hello` within 20 s.
+> A core that fails is named in `<home>/.rove/daemon.failed` until it starts
+> once; nobody leads with it. `<home>/.rove/hold`, in the shape of
+> `daemon.core`, stops every take-over; nothing writes it yet.
+>
+> With no daemon, `newestStart` picks the newest of its own core, the remembered
+> one and the store's. `rove daemon start`, which login services run, hands over
+> to that core the same way. The daemon points this home's login services at
+> itself when the core they name is older or gone (`client/login-service.ts`).
+> A systemd unit is pointed at the new core before the restart, and gets
+> `KillMode=process`: the PTY host can live in the unit's control group, and
+> systemd's default would end it, and every session, with the daemon.
+>
 > **Home ownership (2026-08-13):** succession answers "who owns the path", not
 > "whose data is behind it". An explicit `*_DAEMON_SOCKET_PATH` outranks
 > `*_HOME_DIR` in `paths.ts`, and the TUI stamps the production socket onto its

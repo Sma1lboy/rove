@@ -45,7 +45,7 @@ export {
 export {
   DAEMON_PROTOCOL_VERSION,
   MIN_COMPATIBLE_PROTOCOL_VERSION,
-  isDaemonVersionStale,
+  isClientBehind,
   isForeignDaemonHome,
   isProtocolCompatible,
 } from "./protocol-compat.ts"

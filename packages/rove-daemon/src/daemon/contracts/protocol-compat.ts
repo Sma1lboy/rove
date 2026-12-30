@@ -1,4 +1,5 @@
 import { samePath } from "../../path-identity.ts"
+import { isNewerSemver } from "../../version.ts"
 
 export const DAEMON_PROTOCOL_VERSION = 5
 
@@ -13,9 +14,8 @@ export function isProtocolCompatible(args: {
   return args.remoteVersion >= args.localMin && args.localVersion >= args.remoteMin
 }
 
-export function isDaemonVersionStale(daemonVersion: string | undefined, clientVersion: string): boolean {
-  if (!daemonVersion) return false
-  return daemonVersion !== clientVersion
+export function isClientBehind(daemonVersion: string | undefined, clientVersion: string): boolean {
+  return daemonVersion !== undefined && isNewerSemver(daemonVersion, clientVersion)
 }
 
 export function isForeignDaemonHome(daemonHome: string | undefined, clientHome: string): boolean {

@@ -20,7 +20,8 @@ Words: a **core** is the built package plus the Bun that runs it. The **store** 
    - Each home remembers its core in `<home>/.rove/daemon.core`, written by the daemon when it starts.
    - A core is on disk only when the `package.json` beside its entry file still has its version. npm replaces a package in the same folder, so a path alone proves nothing.
    - With no daemon running, whoever starts one starts the newest core among its own, the store's and the remembered one.
-   - A newer front end takes the daemon over once nothing is in flight. It decides again under the spawn lock, and puts the old core back when the new one does not answer.
+   - A newer front end takes the daemon over once nothing is in flight, however long that takes. It decides again under the spawn lock, and puts the old core back when the new one does not answer. When npm has replaced the old core in its folder there is none to put back, so the new one has to print its version before the old daemon is stopped.
+   - A daemon whose core has been gone for a minute is taken over by the newest core that is left, also an older one: the user removed the newer one, and the daemon can no longer load its own files. The window says so.
    - An older front end runs on the daemon's core instead of its own.
    - One-shot commands do neither. Nor does a core in a package runner's cache, or a front end started inside a session.
 4. Nothing takes a running daemon down a version by accident. `rove daemon restart` from an older Rove starts the daemon's own core again; the client does it under the spawn lock, so the daemon needs no request for replacing itself. CLIs published before this rule cannot know it, so the daemon refuses their restart with an error name they already obey. A daemon blocked for more than two seconds cannot refuse. `rove daemon stop` is always obeyed.

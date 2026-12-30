@@ -183,6 +183,8 @@ export function shapeDaemonError(err: unknown): DaemonError {
 
 const SLOW_REQUEST_MS = 2_000
 
+let blockingRequests = 0
+
 function phaseSummary(phases: readonly RequestPhase[], startedAt: number): string {
   if (phases.length === 0) return ""
   const parts = phases.map(({ name, at }, i) => `${name} ${at - (phases[i - 1]?.at ?? startedAt)}ms`)
@@ -199,11 +201,14 @@ export async function dispatchDaemonRequest(
   if (!entry) throw new Error(`unknown daemon request: ${name}`)
   const startedAt = Date.now()
   const phases: RequestPhase[] = []
+  const blocking = BLOCKING_RPCS.has(entry.name)
+  if (blocking) blockingRequests++
   try {
     return await entry.handle(objectPayload(payload), { ...ctx, phases })
   } finally {
+    if (blocking) blockingRequests--
     const tookMs = Date.now() - startedAt
-    if (tookMs >= SLOW_REQUEST_MS && !BLOCKING_RPCS.has(entry.name)) {
+    if (tookMs >= SLOW_REQUEST_MS && !blocking) {
       logDaemonInfo("slow-request", `${name} took ${tookMs}ms${phaseSummary(phases, startedAt)}`)
     }
   }
@@ -268,6 +273,7 @@ const DAEMON_STATUS_HANDLER: DaemonRequestHandler = {
       load: readMachineLoad(),
       connectors: ctx.bus.latest("connectors")?.health ?? {},
       invoking: invokingVerbs(),
+      busy: blockingRequests + ctx.automations.openRunCount(),
       ...(ctx.gateway
         ? {
             providerGateway: (() => {

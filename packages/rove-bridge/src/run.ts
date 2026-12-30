@@ -9,6 +9,7 @@ import { runPasswordAction } from "./auth/password-cmd.ts"
 import { printBanner } from "./banner.ts"
 import { type BridgeArgs, type BridgeConfig, type TailscaleInfo, parseBridgeArgs, relayOriginOf } from "./cli-args.ts"
 import { warmComputerName } from "./computer-name.ts"
+import { daemonNote } from "./feeds/daemon-note.ts"
 import { webAddress } from "./feeds/spaces/space-presence.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
 import { buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
@@ -62,6 +63,7 @@ export interface RunBridgeOptions {
   readonly name: string
   readonly web?: WebRoot
   readonly modBinPath?: string
+  readonly joinDaemon?: (say: (sentence: string) => void) => Promise<void>
 }
 
 async function handleBridgeAction(
@@ -159,6 +161,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
 
   void warmComputerName()
   if (opts.web) void prewarmWebFiles(opts.web).catch(() => {})
+  await opts.joinDaemon?.(daemonNote.set)
   const runtime = await connectBridgeRuntime(bridgeDir)
   const relayRef: RelayRef = { current: null }
   const { deps, signIn } = buildBridgeDeps({

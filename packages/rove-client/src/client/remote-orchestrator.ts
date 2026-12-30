@@ -9,11 +9,8 @@ import {
 import type { Orchestrator, Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CURRENT_VERSION, type UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import {
-  type DaemonRestart,
-  ensureDaemonReachable,
-  restartDaemon,
-} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { ensureDaemonReachable } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { type DaemonRestart, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-restart.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type CellPixelSize,
@@ -27,7 +24,7 @@ import {
   type TabRenamePayload,
   type UiPrefsPayload,
   type UiPromptPayload,
-  isDaemonVersionStale,
+  isClientBehind,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import { performInit, singleFlightReconnect } from "./remote-orchestrator-connect.ts"
@@ -92,7 +89,7 @@ export class RemoteOrchestrator {
   private readonly daemonVersionAcc = createStateCell<string | null>(null)
   private readonly daemonRestartingAcc = createStateCell<boolean>(false)
   private readonly daemonStaleAcc = mapReadableState(this.daemonVersionAcc, (version) =>
-    isDaemonVersionStale(version ?? undefined, CURRENT_VERSION),
+    isClientBehind(version ?? undefined, CURRENT_VERSION),
   )
   private readonly engineStateAcc = createStateCell<ReadonlyMap<string, TaskEngineState>>(new Map())
   private readonly engineTabStateAcc = createStateCell<EngineTabStateMap>(new Map())

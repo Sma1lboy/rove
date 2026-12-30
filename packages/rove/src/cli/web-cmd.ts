@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { insideEngineSession } from "@sma1lboy/rove-daemon/daemon/runtime/daemon-core.ts"
 import { resolveModBinPath } from "./mod/mod-bin-path.ts"
 
 function webRoot(): string | null {
@@ -23,6 +25,12 @@ export async function runWebSubcommand(args: readonly string[]): Promise<void> {
     )
     process.exit(1)
   }
-  const { runBridge } = await import("rove-bridge")
-  await runBridge(args, { name: `${ROVE_PRODUCT_NAME} --web`, web: { root }, modBinPath: resolveModBinPath() })
+  if (insideEngineSession()) setRoveEnv("NO_LEAD", "1")
+  const [{ runBridge }, { joinDaemon }] = await Promise.all([import("rove-bridge"), import("./daemon/front-end.ts")])
+  await runBridge(args, {
+    name: `${ROVE_PRODUCT_NAME} --web`,
+    web: { root },
+    modBinPath: resolveModBinPath(),
+    joinDaemon,
+  })
 }

@@ -66,10 +66,14 @@ export const en = {
     sourceHint: "release notes: {url}",
   },
   skew: {
-    title: "⚠ DAEMON OUT OF DATE",
-    olderBuild: "an older build",
-    hint: "daemon is {daemon} — you launched v{clientVersion}. Press {keys} to refresh Rove onto the installed build",
-    hintNoKey: "daemon is {daemon} — you launched v{clientVersion}. Run `rove daemon restart`, then relaunch Rove",
+    title: "OLDER WINDOW",
+    hint: "This window is on {version}, Rove on this computer is {daemon}. Restart it to catch up.",
+  },
+  takeOver: {
+    failed: "Still on Rove {daemon}: {version} did not start.",
+    service: "Still on Rove {daemon}: the login service starts it, not {version}.",
+    down: "Rove {version} did not start. `rove doctor` shows why.",
+    older: "Now on Rove {version}: {from} is no longer installed.",
   },
   refresh: {
     confirmTitle: "Refresh Rove?",
@@ -171,11 +175,14 @@ export const zh: typeof en = {
     sourceHint: "发布说明：{url}",
   },
   skew: {
-    title: "⚠ DAEMON 版本不一致",
-    olderBuild: "旧版本构建",
-    hint: "daemon 运行的是 {daemon}，而你启动的是 v{clientVersion}。按 {keys} 可让 Rove 刷新到已安装的版本",
-    hintNoKey:
-      "daemon 运行的是 {daemon}，而你启动的是 v{clientVersion}。请运行 `rove daemon restart`，然后重新启动 Rove",
+    title: "窗口版本较旧",
+    hint: "这个窗口是 {version}，这台电脑上的 Rove 是 {daemon}。重启窗口就能跟上。",
+  },
+  takeOver: {
+    failed: "仍在用 Rove {daemon}：{version} 没能启动。",
+    service: "仍在用 Rove {daemon}：开机服务启动的是它，不是 {version}。",
+    down: "Rove {version} 没能启动。运行 `rove doctor` 查看原因。",
+    older: "现在用的是 Rove {version}：{from} 已经不在这台电脑上。",
   },
   refresh: {
     confirmTitle: "刷新 Rove？",

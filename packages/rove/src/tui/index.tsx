@@ -1,4 +1,5 @@
 import { profileMark } from "@sma1lboy/rove-core/lib/node/process/render-profile.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { takeWelcome } from "../cli/onboarding/welcome.ts"
 import { takeWhatsNew } from "../cli/onboarding/whats-new.ts"
@@ -16,7 +17,8 @@ export async function startTui(): Promise<void> {
   publishRoveTerminalTitle()
   primeCellPixelSize({ stdin: process.stdin, stdout: process.stdout })
 
-  const daemon = import("@sma1lboy/rove-daemon/client/daemon-process.ts").then((m) => m.connectOrStartDaemon())
+  const { promise: firstFrame, resolve: drawn } = Promise.withResolvers<void>()
+  const daemon = joinThenConnect(firstFrame)
   daemon.catch(() => {})
   const hostMod = await import("../tui-react/workspace/start-workspace.tsx")
   profileMark("hostImported")
@@ -26,7 +28,24 @@ export async function startTui(): Promise<void> {
     loadModEngines()
   }
 
-  await hostMod.startWorkspaceHost({ whatsNewFrom, welcome, daemon, afterFirstFrame: startBackgroundChecks })
+  await hostMod.startWorkspaceHost({
+    whatsNewFrom,
+    welcome,
+    daemon,
+    afterFirstFrame: () => {
+      drawn()
+      startBackgroundChecks()
+    },
+  })
+}
+
+async function joinThenConnect(firstFrame: Promise<void>): Promise<RoveDaemonClient> {
+  const [{ joinDaemon, tellWindows }, { connectOrStartDaemon }] = await Promise.all([
+    import("../cli/daemon/front-end.ts"),
+    import("@sma1lboy/rove-daemon/client/daemon-process.ts"),
+  ])
+  await joinDaemon((sentence) => void firstFrame.then(() => tellWindows(sentence)).catch(() => {}))
+  return connectOrStartDaemon()
 }
 
 function startBackgroundChecks(): void {

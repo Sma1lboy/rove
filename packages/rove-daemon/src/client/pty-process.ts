@@ -16,7 +16,13 @@ import { FREEZE_TTL_MS } from "../daemon/pty/pty-freeze-store.ts"
 import type { PtySessionInfo } from "../daemon/pty/pty-observability.ts"
 import { isProcessAlive, stopDaemonProcess } from "../daemon/runtime/lifecycle.ts"
 import { readPidFile } from "../daemon/runtime/socket-guard.ts"
-import { type DaemonSocketState, probeDaemonSocket, resolveRoveSpawn, testDaemonResponds } from "./daemon-process.ts"
+import {
+  type DaemonSocketState,
+  newestStart,
+  probeDaemonSocket,
+  resolveRoveSpawn,
+  testDaemonResponds,
+} from "./daemon-process.ts"
 import { spawnDetachedDaemon } from "./detached-spawn.ts"
 import { settledList } from "./emptied-host.ts"
 import { RoveDaemonClient } from "./index.ts"
@@ -240,7 +246,7 @@ export async function ensurePtyHostReachable(): Promise<string> {
     )
   }
 
-  const [command, ...args] = (await resolveNodePtyHostSpawn()) ?? resolveRoveSpawn(PTY_HOST_START_ARGS)
+  const [command, ...args] = (await resolveNodePtyHostSpawn()) ?? newestStart(resolveRoveSpawn, PTY_HOST_START_ARGS)
   spawnDetachedDaemon(command ?? "", args, process.env, defaultPtyHostLogPath())
 
   const deadline = Date.now() + SPAWNED_PTY_HOST_BOOT_WAIT_MS

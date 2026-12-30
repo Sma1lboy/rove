@@ -2,12 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import {
-  ensureDaemonReachable,
-  restartDaemon,
-  systemdUnitOf,
-  tryAcquireSpawnLock,
-} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { ensureDaemonReachable, tryAcquireSpawnLock } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { restartDaemon, systemdUnitOf } from "@sma1lboy/rove-daemon/client/daemon-restart.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 describe("a listener with no verifiable process", () => {

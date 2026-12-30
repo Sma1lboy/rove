@@ -26,18 +26,13 @@ export type VersionSkewBannerProps = {
   stale: boolean
   daemonVersion: string | null
   clientVersion: string
-  refreshChord?: string | null
 }
 
 export function VersionSkewBanner(props: VersionSkewBannerProps) {
   const { theme } = useTheme()
   const t = useT()
   if (!props.stale) return null
-  const daemon = props.daemonVersion ? `v${props.daemonVersion}` : t("update.skew.olderBuild")
-  const params = { daemon, clientVersion: props.clientVersion }
-  const hint = props.refreshChord
-    ? t("update.skew.hint", { ...params, keys: props.refreshChord })
-    : t("update.skew.hintNoKey", params)
+  const hint = t("update.skew.hint", { daemon: props.daemonVersion ?? "", version: props.clientVersion })
   return <BannerStrip tone={theme.warning} title={t("update.skew.title")} hint={hint} />
 }
 

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { statSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { windowsPowershellPath } from "../../client/win-detached-launch.ts"
 import { isProcessAlive } from "./process-alive.ts"
 
@@ -56,4 +56,22 @@ export function startedBy(pid: number, atMs: number): boolean {
   if (!pid || !isProcessAlive(pid)) return false
   const found = readProcess(pid)
   return !found || (found.startedAtMs <= atMs + START_TIME_SLACK_MS && RUNS_ROVE.test(found.command))
+}
+
+export function invocationIn(command: string, exists: (path: string) => boolean = existsSync): string[] | null {
+  const at = command.search(/["']?\s+["']?daemon["']?\s+["']?start\b/)
+  if (at < 0) return null
+  const line = command.slice(0, at)
+  const quoted = (line.match(/"[^"]*"?|[^\s"]+/g) ?? []).map((arg) => arg.replaceAll('"', ""))
+  if (quoted.length === 2 && quoted.every(exists)) return quoted
+  for (let i = line.indexOf(" "); i > 0; i = line.indexOf(" ", i + 1)) {
+    const pair = [line.slice(0, i), line.slice(i + 1)]
+    if (pair.every(exists)) return pair
+  }
+  return null
+}
+
+export function daemonCommand(pid: number): { readonly invocation: string[] | null; readonly dev: boolean } {
+  const command = readProcess(pid)?.command ?? ""
+  return { invocation: invocationIn(command), dev: /\.ts["']?\s+daemon\b/.test(command) }
 }

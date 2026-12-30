@@ -79,19 +79,21 @@ describe("usage.get", () => {
 })
 
 describe("daemon.info", () => {
-  test("a daemon on another build than the bridge is stale; the same build is not", async () => {
+  test("a bridge older than the daemon is stale; one that is newer or the same is not", async () => {
     const ops = createSettingsOps(settingsDeps().deps)
     const old = await run<{ stale: boolean; daemonVersion: string }>(
       ops,
       "daemon.info",
       {},
       {
-        "daemon.status": { roveVersion: "0.9.100", uptimeMs: 5, taskCount: 3 },
+        "daemon.status": { roveVersion: "0.9.300", uptimeMs: 5, taskCount: 3 },
       },
     )
-    expect(old.result).toMatchObject({ stale: true, daemonVersion: "0.9.100", bridgeVersion: "0.9.240", taskCount: 3 })
+    expect(old.result).toMatchObject({ stale: true, daemonVersion: "0.9.300", bridgeVersion: "0.9.240", taskCount: 3 })
     const same = await run<{ stale: boolean }>(ops, "daemon.info", {}, { "daemon.status": { roveVersion: "0.9.240" } })
     expect(same.result.stale).toBe(false)
+    const newer = await run<{ stale: boolean }>(ops, "daemon.info", {}, { "daemon.status": { roveVersion: "0.9.100" } })
+    expect(newer.result.stale).toBe(false)
     expect(same.calls).toEqual([{ kind: "rpc", name: "daemon.status", payload: {} }])
   })
 

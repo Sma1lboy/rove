@@ -19,11 +19,24 @@ export const daemonHealth = createStore<DaemonHealth>({ stale: false, daemonVers
 const POLL_MS = 20_000
 const INITIAL_DELAY_MS = 1500
 
+const SAID = "rove.daemonNote"
+const NOTE_MS = 12_000
+
+function sayOnce(note: string): void {
+  if (sessionStorage.getItem(SAID) === note) return
+  sessionStorage.setItem(SAID, note)
+  toast(note, "error", undefined, NOTE_MS)
+}
+
 async function check(client: BridgeClient): Promise<boolean> {
   try {
-    const info = await client.request<{ stale: boolean; daemonVersion: string | null; bridgeVersion: string }>(
-      "daemon.info",
-    )
+    const info = await client.request<{
+      stale: boolean
+      daemonVersion: string | null
+      bridgeVersion: string
+      note?: string
+    }>("daemon.info")
+    if (info.note) sayOnce(info.note)
     const stale = info.stale || client.replaced.get()
     daemonHealth.set({ stale, daemonVersion: info.daemonVersion, bridgeVersion: info.bridgeVersion })
     return stale

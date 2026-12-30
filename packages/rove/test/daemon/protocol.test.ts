@@ -1,5 +1,5 @@
 import {
-  isDaemonVersionStale,
+  isClientBehind,
   isForeignDaemonHome,
   isProtocolCompatible,
   normalizeChannelFilter,
@@ -40,13 +40,12 @@ describe("isForeignDaemonHome", () => {
   })
 })
 
-describe("isDaemonVersionStale", () => {
-  it("is stale when the daemon is OLDER than the client (the common upgrade case)", () => {
-    expect(isDaemonVersionStale("0.7.3", "0.7.4")).toBe(true)
-  })
-
-  it("is NOT stale when the daemon version is unknown (older daemon omits the field)", () => {
-    expect(isDaemonVersionStale(undefined, "0.7.4")).toBe(false)
+describe("isClientBehind", () => {
+  it("is true only for a daemon newer than the client; an older one is taken over instead", () => {
+    expect(isClientBehind("0.7.5", "0.7.4")).toBe(true)
+    expect(isClientBehind("0.7.4", "0.7.4-next.3")).toBe(true)
+    expect(isClientBehind("0.7.3", "0.7.4")).toBe(false)
+    expect(isClientBehind(undefined, "0.7.4")).toBe(false)
   })
 })
 
