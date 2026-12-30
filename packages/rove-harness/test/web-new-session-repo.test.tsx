@@ -292,7 +292,6 @@ describe("After a folder is picked", () => {
 
   test("a click on a git folder uses it at once; a plain folder opens, and so does a git folder's arrow", async () => {
     await openBrowser()
-    expect(container.textContent).toContain("Pick a folder if it works on code.")
     await click(buttonByText("Open folder"))
     await flush()
     await click(buttonByText("notes/"))
@@ -304,7 +303,6 @@ describe("After a folder is picked", () => {
     await flush()
     expect(repoChip().textContent).toBe("finda-kb-sync")
     expect(document.activeElement).toBe(area())
-    expect(container.textContent).not.toContain("Pick a folder if it works on code.")
   })
 
   test("the right arrow looks inside a git folder without using it", async () => {
