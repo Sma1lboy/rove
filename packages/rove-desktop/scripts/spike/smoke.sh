@@ -10,7 +10,9 @@ note() { printf '\n=== %s\n' "$*"; }
 fail=0; check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
 
 if [ "${RUNNER_OS:-}" = Windows ]; then
-  export PATH="/usr/bin:/bin:/mingw64/bin:/cmd:/c/Windows/System32:/c/Windows:/c/Windows/System32/WindowsPowerShell/v1.0"
+  # The Windows PTY host runs under node; a real build would carry node.exe. Here the runner's node stands in for it.
+  node_dir="$(dirname "$(command -v node)")"
+  export PATH="$node_dir:/usr/bin:/bin:/mingw64/bin:/cmd:/c/Windows/System32:/c/Windows:/c/Windows/System32/WindowsPowerShell/v1.0"
   launcher="$store/rove.cmd"
   run() { local v; v="$(tr -d '\r\n' < "$store/current")"; "$store/$v/bun.exe" "$store/$v/pkg/node_modules/@sma1lboy/rove/dist/cli/rove-run.js" "$@"; }
 else
@@ -18,6 +20,7 @@ else
   launcher="$store/rove"; run() { "$launcher" "$@"; }
 fi
 note "nothing installed"; command -v rove bun 2>&1; check "no rove or bun on PATH" '! command -v rove >/dev/null && ! command -v bun >/dev/null'
+ps_before() { if [ "${RUNNER_OS:-}" = Windows ]; then tasklist //FI "IMAGENAME eq bun.exe" //FO CSV //NH 2>/dev/null | head -5; fi; }
 
 export ROVE_DESKTOP_USER_DATA="$work/ud" ROVE_DESKTOP_SMOKE="$work/smoke.png"
 mkdir -p "$work/ud/logs"
@@ -54,7 +57,7 @@ check "the session's engine runs" 'test -s "$work/engine.log"'
 check "rove works inside the session" 'tail -1 "$work/engine.log" | grep -q "rove=\[rove "'
 pid_before="$(tail -1 "$work/engine.log" 2>/dev/null | sed -n "s/.*pid=\([0-9]*\).*/\1/p")"
 
-note "files in use"
+note "files in use"; ps_before
 v="$(tr -d '\r\n' < "$store/current")"
 rt="$store/$v/bun"; [ -f "$rt.exe" ] && rt="$rt.exe"
 if rm -f "$rt" 2>/dev/null && [ ! -e "$rt" ]; then echo "RESULT the running runtime could be deleted"; else echo "RESULT the running runtime could NOT be deleted"; fi
