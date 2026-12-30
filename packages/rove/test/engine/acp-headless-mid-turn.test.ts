@@ -11,8 +11,9 @@ const fs = require("node:fs")
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n")
 const update = (u) => send({ method: "session/update", params: { sessionId: "s1", update: u } })
 const words = (step, text) => update({ sessionUpdate: "agent_message_chunk", messageId: "step-" + step, content: { type: "text", text } })
-const tool = (status) => update({ sessionUpdate: status === "in_progress" ? "tool_call" : "tool_call_update", toolCallId: "t" + step, title: "sleep", status })
+const tool = (status) => update({ sessionUpdate: status === "in_progress" ? "tool_call" : "tool_call_update", toolCallId: "t" + step, title: "sleep", status, ...call })
 let step = 1
+let call = {}
 let current = null
 let permission = false
 let told = []
@@ -58,6 +59,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     return
   }
   current = m.id
+  if (text === "runs") call = { name: "run_command", rawInput: { BypassSandbox: true, CommandLine: "ls -la" } }
   if (text === "asks") {
     permission = true
     return send({ id: 900, method: "session/request_permission", params: { sessionId: "s1", toolCall: { toolCallId: "p", title: "Allow?" }, options: [{ optionId: "allow", name: "Allow" }] } })
@@ -85,13 +87,17 @@ async function start(agent: object = NEW, options: Parameters<typeof acpHeadless
   vi.stubEnv("FAKE_LOG", log)
   vi.stubEnv("FAKE_AGENT", JSON.stringify(agent))
   const events: string[] = []
+  const labels: (string | null)[] = []
   let answer = (_key: string): void => {}
   const host = {
     cwd: dir,
     note: () => {},
     stream: () => {},
     settle: (text: string) => events.push(`said ${text}`),
-    tool: (label: string | null) => events.push(label ? "tool" : "tool over"),
+    tool: (label: string | null) => {
+      labels.push(label)
+      events.push(label ? "tool" : "tool over")
+    },
     moved: () => {},
     update: () => {},
     turnStart: () => events.push("start"),
@@ -106,7 +112,7 @@ async function start(agent: object = NEW, options: Parameters<typeof acpHeadless
   } as unknown as HeadlessHost
   session = await acpHeadless([bin], options)([], host)
   const prompts = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [])
-  return { session, events, prompts, answer: (key: string) => answer(key) }
+  return { session, events, labels, prompts, answer: (key: string) => answer(key) }
 }
 
 it("messages sent while a command runs join that turn, and what was written before them stays above them", async () => {
@@ -203,4 +209,10 @@ it.each([
     "said Starting.",
     "said heard later",
   ])
+})
+
+it("a running command's line is the command, not the title agy gave it", async () => {
+  const bot = await start()
+  bot.session.send("runs")
+  await until(() => expect(bot.labels).toContain("Bash ls -la"))
 })

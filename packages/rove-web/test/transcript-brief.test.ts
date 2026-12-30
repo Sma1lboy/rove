@@ -83,3 +83,8 @@ test("Codex's exec call reads as the shell commands its script runs, not as the 
   ).toEqual({ summary: "cat SOUL.md", full: 'cat SOUL.md\nrg -n "a" x.md' })
   expect(toolBrief('await tools.apply_patch("*** Begin Patch")').summary).toBe("apply_patch")
 })
+
+test("never names a bare flag or number as what an unknown tool did", () => {
+  expect(toolBrief({ Bypass: "true", Wait: "5000", Note: "look here" })).toEqual({ summary: "look here" })
+  expect(toolBrief({ Bypass: "true", Wait: "5000" })).toEqual({ summary: "" })
+})

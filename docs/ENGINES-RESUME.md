@@ -40,5 +40,5 @@ Engines own their transcripts; Rove only reads them, so history survives crashes
 | `kimi` | `~/.kimi-code/session_index.jsonl` → `wire.jsonl` |
 | `bob` | `~/.bob/db/bob.db` (SQLite) |
 | `pi`, `omp` | `<agent-dir>/sessions/<encoded-cwd>/*.jsonl` |
-| `antigravity` | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` |
+| `antigravity` | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` (`transcript_full.jsonl` beside it when present) |
 | `acp` | `~/.rove/acp-sessions/<encoded-cwd>/<sessionId>.jsonl` |

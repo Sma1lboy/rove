@@ -150,6 +150,7 @@ function outputText(output: unknown, max = OUTPUT_CHARS): string {
 const SUMMARY_KEYS = ["command", "cmd", "file_path", "path", "pattern", "query", "url", "description", "prompt"]
 const COMMAND_KEYS = new Set(["command", "cmd"])
 const PATH_KEYS = new Set(["file_path", "path"])
+const BARE_FLAG = /^"?(?:true|false|null|-?\d+(?:\.\d+)?)"?$/i
 const SUMMARY_CHARS = 100
 const FULL_CHARS = 4000
 const PATH_CHARS = 48
@@ -244,7 +245,7 @@ function toolArgument(input: unknown): { text: string; kind: "command" | "path" 
   }
   for (const value of Object.values(fields)) {
     const text = as(value)
-    if (text.trim()) return { text, kind: "other" }
+    if (text.trim() && !BARE_FLAG.test(text.trim())) return { text, kind: "other" }
   }
   return { text: "", kind: "other" }
 }
@@ -265,6 +266,8 @@ export function toolBrief(input: unknown): { summary: string; full?: string } {
 }
 
 export const namesFile = (input: unknown): boolean => toolArgument(input).kind === "path"
+
+export const isVerbatim = (input: unknown): boolean => toolArgument(input).kind !== "other"
 
 export function toolSummary(input: unknown): string {
   return toolBrief(input).summary

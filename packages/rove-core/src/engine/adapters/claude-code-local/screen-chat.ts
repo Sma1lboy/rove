@@ -7,6 +7,7 @@ import type {
   ScreenPart,
   ScreenRow,
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { engineWaits } from "../../screen/screen-input.ts"
 import { RULE, allGrey, grey, hued, inked, menuOf, rgb, textOf } from "./screen-chat-menu.ts"
 
 const LOGO = /^\s*[▐▛▜▝▘▗▖█▀▄]/
@@ -30,6 +31,7 @@ function numbered(row: ScreenRow): { no: string; text: string } | null {
   if (!first?.dim || !/^\s*\d+\s*$/.test(first.text)) return null
   return { no: first.text.trim(), text: textOf(row.slice(lead + 1)).trimEnd() }
 }
+const NOTICE = /^[⚠∷] (?=\S)/
 const NOTE_INDENT = /^ {2}\S/
 const banded = (row: ScreenRow): boolean => row[0]?.bg !== undefined
 function tone(color: string | undefined): "green" | "red" | null {
@@ -310,6 +312,10 @@ function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
       if (said && !OWN_RESULT.test(said)) tool.result.push(said)
       continue
     }
+    if (NOTICE.test(text)) {
+      drafts.push({ kind: "note", text: text.replace(NOTICE, "") })
+      continue
+    }
     if (!text.startsWith(" ".repeat(LEAD))) continue
     if (cur?.kind === "tool") {
       appendToolContinuation(cur, row, text, wasBlank, drafts)
@@ -325,7 +331,7 @@ function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
   return drafts
 }
 
-function finalizeDrafts(drafts: readonly Draft[], truecolor: boolean): ScreenBlock[] {
+function finalizeDrafts(drafts: readonly Draft[], themed: boolean): ScreenBlock[] {
   return drafts.flatMap((draft): ScreenBlock[] => {
     if (draft.kind === "note") return [draft]
     if (draft.kind === "tool") {
@@ -338,7 +344,7 @@ function finalizeDrafts(drafts: readonly Draft[], truecolor: boolean): ScreenBlo
     }
     const parts = partsOf(
       draft.rows,
-      (row) => (truecolor && row.some((run) => /^p\d+$/.test(run.fg ?? ""))) || undefined,
+      (row) => (themed && row.some((run) => run.fg !== undefined && rgb(run.fg) === null)) || undefined,
     )
     if (parts.length === 0) return []
     if (draft.kind === "user") return [{ kind: "user", parts, ...(draft.queued ? { queued: true as const } : {}) }]
@@ -347,13 +353,14 @@ function finalizeDrafts(drafts: readonly Draft[], truecolor: boolean): ScreenBlo
 }
 
 export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
-  const found = menuOf(screen)
+  const waits = engineWaits("claude", screen)?.for
+  const found = waits === "input" || waits === "shell" ? null : menuOf(screen)
   const rows = found ? screen.slice(0, found.start) : screen
   const menu = found?.menu ?? null
   const { end, status } = frame(rows)
-  const truecolor = screen.some((row) => row.some((run) => run.fg?.startsWith("#")))
+  const themed = screen.some((row) => row.some((run) => rgb(run.fg) !== null))
   const width = Math.max(...screen.map((row) => textOf(row).length))
-  const blocks = finalizeDrafts(parseDrafts(rows.slice(0, end), width), truecolor)
+  const blocks = finalizeDrafts(parseDrafts(rows.slice(0, end), width), themed)
   const lines = screen.map(textOf)
   const lastRule = lines.map((line) => RULE.test(line)).lastIndexOf(true)
   const footer = lines.slice(lastRule + 1).join(" ")

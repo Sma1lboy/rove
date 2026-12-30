@@ -12,6 +12,8 @@ ROVE_FRAMES_FROM=http://127.0.0.1:8799 bun ../rove-harness/e2e/widget-sandbox.ts
 ROVE_FRAMES_FROM=http://127.0.0.1:8799 bun ../rove-harness/e2e/artifact-sandbox.ts
 ```
 
+A deploy reaches every released bridge at once: a new requirement must not apply to a bridge that never opted in, and the relay goes out before the bridge that needs it. A new 404 path sends `Cache-Control: no-store`, or Cloudflare can keep it cached for hours.
+
 Deploy after `bun --filter rove-web build`:
 
 ```bash

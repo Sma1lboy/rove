@@ -2,6 +2,8 @@ import type { ScreenMenu, ScreenMenuOption, ScreenMenuTab, ScreenRow } from "@sm
 
 export const RULE = /^─{10,}/
 const MENU_LOOK_UP = 40
+const MENU_EDGE = /^[─▔]{10,}/
+const NUMBERED = /^\s*❯?\s*(\d+\. (?:\[[ ✔✓x]\] )?)/
 const DASHES = /^╌{10,}/
 const CHECKBOX = /^\[([ ✔✓x])\] /
 const OWN_MENU_ROW = /^(?:Tip: |←)/
@@ -13,7 +15,18 @@ export const textOf = (row: ScreenRow): string =>
     .join("")
     .replaceAll("\u00a0", " ")
 
+const CUBE = [0, 95, 135, 175, 215, 255] as const
+
+function indexedRgb(index: number): readonly [number, number, number] | null {
+  if (index < 16) return null
+  if (index >= 232) return [8 + (index - 232) * 10, 8 + (index - 232) * 10, 8 + (index - 232) * 10]
+  const at = index - 16
+  const level = (step: number): number => CUBE[step % 6] as number
+  return [level(Math.floor(at / 36)), level(Math.floor(at / 6)), level(at)]
+}
+
 export function rgb(color: string | undefined): readonly [number, number, number] | null {
+  if (color?.startsWith("p")) return indexedRgb(Number(color.slice(1)))
   if (!color?.startsWith("#")) return null
   const n = Number.parseInt(color.slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
@@ -38,9 +51,14 @@ export const inked = (row: ScreenRow) => row.filter((run) => run.text.trim() !==
 export const allGrey = (row: ScreenRow): boolean => inked(row).length > 0 && inked(row).every(grey)
 
 function optionWords(row: ScreenRow, from: number): { label: string; aside: string } {
-  const last = inked(row).at(-1)
   const text = textOf(row)
-  const cut = last && grey(last) && /^\s*·\s/.test(last.text) ? text.lastIndexOf(last.text) : text.length
+  let cut = text.length
+  let end = text.length
+  for (const run of [...row].reverse()) {
+    if (run.text.trim() !== "" && !grey(run)) break
+    end -= run.text.length
+    if (/^\s*·(?:\s|$)/.test(run.text)) cut = end
+  }
   return {
     label: text
       .slice(from, cut)
@@ -75,32 +93,57 @@ export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: Scree
   const line = (i: number): string => textOf(rows[i] as ScreenRow).trimEnd()
   const isCursor = (row: ScreenRow): boolean => {
     const first = inked(row)[0]
-    return first?.text.trim() === "❯" && hued(first.fg)
+    return first?.text.trim() === "❯" && hued(first.fg) && row[0]?.bg === undefined
   }
-  const anchor = rows.findIndex(isCursor)
+  const anchor = rows.map(isCursor).lastIndexOf(true)
   if (anchor === -1) return null
   const numbered = rows.findIndex(
     (_, i) => i !== anchor && /^\s*\d+\. /.test(line(i)) && Math.abs(i - anchor) < MENU_LOOK_UP,
   )
   const sample = /^\s*❯?\s*\d+\. /.test(line(anchor)) || numbered === -1 ? anchor : numbered
-  const labelCol = line(sample).search(/[^\s❯]/)
-  const lead = (text: string): string => text.slice(0, labelCol).replace("❯", " ")
+  const labelCol = line(sample).search(/[^\s❯✔]/)
+  const lead = (text: string): string => text.slice(0, labelCol).replace(/[❯✔]/g, " ")
   const within = (text: string): boolean => text.trim() !== "" && (RULE.test(text.trim()) || lead(text).trim() === "")
   let top = anchor
   while (top > 0 && within(line(top - 1))) top--
-  while (top < anchor && (line(top).search(/[^\s❯]/) !== labelCol || RULE.test(line(top).trim()))) top++
+  while (top < anchor && (line(top).search(/[^\s❯✔]/) !== labelCol || RULE.test(line(top).trim()))) top++
   const options: { -readonly [K in keyof ScreenMenuOption]: ScreenMenuOption[K] }[] = []
   let current = 0
-  for (let i = top; i < rows.length && within(line(i)); i++) {
+  const described = (i: number): boolean =>
+    i >= 0 &&
+    i + 1 < rows.length &&
+    line(i).search(/[^\s❯]/) === labelCol &&
+    !allGrey(rows[i] as ScreenRow) &&
+    line(i + 1).search(/\S/) === labelCol &&
+    allGrey(rows[i + 1] as ScreenRow) &&
+    (i + 2 >= rows.length || line(i + 2).trim() === "")
+  const listed = NUMBERED.test(line(sample))
+  const spaced = sample === anchor && !listed && described(anchor)
+  if (spaced) {
+    while (described(top - 3)) top -= 3
+    for (let i = top; described(i); i += 3) {
+      if (i === anchor) current = options.length
+      options.push({ label: line(i).slice(labelCol).trim(), detail: line(i + 1).trim(), keys: "" })
+    }
+  }
+  let labelEnd = -1
+  for (let i = top; !spaced && i < rows.length && within(line(i)); i++) {
     const text = line(i)
     if (RULE.test(text.trim())) continue
     const row = rows[i] as ScreenRow
     const at = text.search(/[^\s❯]/)
     const last = options.at(-1)
-    if (at > labelCol && last && allGrey(row)) {
+    const number = text.match(NUMBERED)
+    const wrapped = listed && !number && !isCursor(row) && (at === labelEnd || last?.checked === undefined)
+    if (at > labelCol && last && (allGrey(row) || (wrapped && last.detail !== undefined))) {
       last.detail = `${last.detail ? `${last.detail} ` : ""}${text.trim()}`
       continue
     }
+    if (at > labelCol && last && wrapped) {
+      last.label = `${last.label} ${text.trim()}`
+      continue
+    }
+    labelEnd = number ? number[0].length : -1
     if (isCursor(row)) current = options.length
     const { label, aside } = optionWords(row, at)
     const box = label.match(CHECKBOX)
@@ -118,7 +161,7 @@ export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: Scree
   }
   let start = top
   for (let i = top - 1; i >= 0 && i >= top - MENU_LOOK_UP; i--) {
-    if (RULE.test(line(i).trim())) {
+    if (MENU_EDGE.test(line(i).trim())) {
       start = i
       break
     }
