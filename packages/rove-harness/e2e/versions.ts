@@ -290,9 +290,10 @@ if (app)
       await kept(w, before, async () => {
         const windows = process.platform === "win32"
         const bin = join(w.root, windows ? "rove.cmd" : "rove")
-        const argv = now.argv.map((arg) => `"${arg}"`).join(" ")
+        for (const core of [now, stamped(CORES, OLDER)]) {
+        const argv = core.argv.map((arg) => `"${arg}"`).join(" ")
         writeFileSync(bin, windows ? `@${argv} %*\r\n` : `#!/bin/sh\nexec ${argv} "$@"\n`, { mode: 0o755 })
-        const shot = join(w.root, "desktop.png")
+        const shot = join(w.root, `desktop-${core.version}.png`)
         const said = spawnSync(resolve(app), process.platform === "linux" ? ["--no-sandbox"] : ["--use-mock-keychain"], {
           env: {
             ...w.env,
@@ -309,6 +310,8 @@ if (app)
         expect(existsSync(shot), "the page opened").toBe(true)
         expect(version(w, now)).toBe(FULL)
         expect(w.starts()).toEqual(["0.9.357", FULL])
+        }
+        expect(w.log("client.log"), "Desktop on an older Rove runs the daemon's").toContain(`running on Rove ${FULL}`)
       })
     })
 

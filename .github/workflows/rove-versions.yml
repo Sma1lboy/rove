@@ -13,6 +13,8 @@ on:
       - "packages/rove-daemon/src/client/daemon-process.ts"
       - "packages/rove-daemon/src/client/daemon-restart.ts"
       - "packages/rove-daemon/src/client/take-over.ts"
+      - "packages/rove-daemon/src/client/follow.ts"
+      - "packages/rove-bridge/src/transport/follow.ts"
       - "packages/rove-daemon/src/client/login-service.ts"
       - "packages/rove-daemon/src/daemon/runtime/daemon-core.ts"
       - "packages/rove/src/cli/daemon/front-end.ts"
