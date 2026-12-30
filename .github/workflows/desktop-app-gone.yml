@@ -87,13 +87,13 @@ jobs:
       - name: No login item and no notice for the user
         run: |
           sudo sfltool dumpbtm > "$RUNNER_TEMP/items-after"
-          ! grep -i 'rove\.launch' "$RUNNER_TEMP/items-after"
+          if grep -i 'rove\.launch' "$RUNNER_TEMP/items-after"; then exit 1; fi
           items() { grep -E '^ *(Identifier|URL|Executable Path):' "$1" | sort -u; }
           diff <(items "$RUNNER_TEMP/items-before") <(items "$RUNNER_TEMP/items-after")
           sudo log show --start "$WATCH_FROM" --info --style compact \
             --predicate 'process == "backgroundtaskmanagementd" OR process == "BackgroundTaskManagementAgent"' > "$RUNNER_TEMP/btm.log"
           wc -l "$RUNNER_TEMP/btm.log"
-          ! grep -i 'rove\.launch' "$RUNNER_TEMP/btm.log"
+          if grep -i 'rove\.launch' "$RUNNER_TEMP/btm.log"; then exit 1; fi
           mkdir -p ~/Library/LaunchAgents
           plist=~/Library/LaunchAgents/run.rove.launch.control.plist
           printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>run.rove.launch.control</string><key>ProgramArguments</key><array><string>/usr/bin/true</string></array></dict></plist>' > "$plist"
