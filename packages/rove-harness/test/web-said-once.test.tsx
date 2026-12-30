@@ -53,7 +53,7 @@ describe("cookie import", () => {
     running: false,
   })
   const ok = (imported: number, skipped = 0) => ({ ok: true, imported, skipped, domains: ["github.com"] })
-  const locked = { ok: false, code: "browser_locked", message: "locked" }
+  const locked = { ok: false, code: "BROWSER_LOCKED", message: "locked" }
 
   async function wizard(...replies: (object | Promise<object>)[]) {
     const importBrowserCookies = vi.fn(async () => replies.shift())
