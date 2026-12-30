@@ -22,8 +22,9 @@ export function RefreshRoveButton({ client, railBar }: { client: BridgeClient; r
     <Button
       tone="clear"
       size="sm"
+      hit="roomy"
       busy={busy}
-      className="ml-auto min-w-6 whitespace-nowrap touch:min-h-8 rounded-icon font-normal"
+      className="-mr-1 ml-auto min-w-6 whitespace-nowrap rounded-icon font-normal touch:-mr-3 touch:min-h-8!"
       aria-label={label}
       title={hint}
       data-refresh-rove=""
