@@ -179,8 +179,8 @@ async function walk({ name, url, rovePort, task, shares = false }: Setup, sites:
 
   await go(`https://${lan}:${safe.port}`)
   await opens("https with a certificate of its own opens", "#name:text('SAFE')")
-  await go(`${lan}:${vite.port}`)
   await vite.write("src/word.js", 'export const word = "first"\n')
+  await go(`${lan}:${vite.port}`)
   const live = await opens("a Vite page on the network address opens", "#word:text('first')")
   if (live) {
     await live.waitForFunction(() => document.querySelector("#who")?.textContent !== "")
