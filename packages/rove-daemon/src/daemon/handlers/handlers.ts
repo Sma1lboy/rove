@@ -23,6 +23,7 @@ import {
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { defaultPtyHostSocketPath } from "../infra/paths.ts"
 import type { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
+import { isSourceCore } from "../runtime/daemon-core.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
@@ -207,6 +208,11 @@ export async function dispatchDaemonRequest(
   }
 }
 
+const coreFields = ({ runtime }: DaemonHandlerContext) => ({
+  invocation: runtime.invocation,
+  dev: isSourceCore(runtime.invocation),
+})
+
 const HELLO_HANDLER: DaemonRequestHandler = {
   name: "hello",
   handle(payload, ctx) {
@@ -229,6 +235,7 @@ const HELLO_HANDLER: DaemonRequestHandler = {
       protocolVersion: DAEMON_PROTOCOL_VERSION,
       minProtocolVersion: MIN_COMPATIBLE_PROTOCOL_VERSION,
       roveVersion: ctx.runtime.currentVersion,
+      ...coreFields(ctx),
       capabilities: [...CHANNEL_NAMES],
       apiVersion: ROVE_API_VERSION,
       daemonPid: ctx.daemon.pid,
@@ -246,6 +253,7 @@ const DAEMON_STATUS_HANDLER: DaemonRequestHandler = {
     return {
       daemonPid: ctx.daemon.pid,
       roveVersion: ctx.runtime.currentVersion,
+      ...coreFields(ctx),
       uptimeMs: Date.now() - ctx.daemon.startedAt.getTime(),
       startedAt: ctx.daemon.startedAt.toISOString(),
       attachedClients: ctx.daemon.guiCount(),
@@ -298,7 +306,8 @@ const DAEMON_STOP_HANDLER: DaemonRequestHandler = {
         { name: FOREIGN_HOME_STOP_REFUSED },
       )
     }
-    logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}`)
+    const caller = typeof payload.roveVersion === "string" ? ` (v${payload.roveVersion})` : ""
+    logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}${caller}`)
     await ctx.daemon.stopSoon(reason)
     return {}
   },

@@ -51,6 +51,7 @@ export interface SpacePressText {
 
 export interface DaemonRuntimeAdapter {
   readonly currentVersion: string
+  readonly invocation: readonly string[]
   readonly tabsPersistence?: import("../stores/tabs-store.ts").TabsPersistence
   startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish" | "latest">): () => void
   startSandboxIdleWatch?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "onPublish" | "latest">): () => void

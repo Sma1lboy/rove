@@ -36,6 +36,7 @@ import { knownFailure } from "@sma1lboy/rove-core/engine/session/start-failure.t
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import {
   GH_PR_VIEW_FIELDS,
@@ -116,6 +117,7 @@ function asInboundDenied(err: { readonly message: string; readonly data?: { read
 
 export const daemonRuntime: DaemonRuntimeAdapter = {
   currentVersion: CURRENT_VERSION,
+  invocation: roveCliInvocation({ sameInstall: true }),
   tabsPersistence: stateFileTabsPersistence,
   startAttachmentSweep,
   startWorktreePoolSweep,

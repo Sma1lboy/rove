@@ -32,6 +32,7 @@ import { createDirectLink } from "../tasks/direct-link.ts"
 import { daemonWorkflowHost } from "../workflow/daemon-host.ts"
 import { afterReopening } from "./after-reopening.ts"
 import { type ClientState, broadcast } from "./client-connection.ts"
+import { writeDaemonCore } from "./daemon-core.ts"
 import { DaemonEventBus } from "./event-bus.ts"
 import { DaemonLifetime, FIRST_GUI_GRACE_MS, resolveIdleGraceMs } from "./lifetime.ts"
 import { residentMarkerPath, resolveResident } from "./resident.ts"
@@ -335,6 +336,9 @@ async function startOwnedServer(
         stopSoon,
         resources,
       }),
+  )
+  await writeDaemonCore(homeDir, { version: runtime.currentVersion, invocation: runtime.invocation }).catch((err) =>
+    logDaemonError("daemon-core", err),
   )
   resources.defer("hook spool", () => hookSpool.stop())
   await hookSpool.start(async (record, at) => {

@@ -121,8 +121,8 @@ sequenceDiagram
   participant Daemon
 
   TUI->>Daemon: connect ~/.rove/daemon.sock
-  TUI->>Daemon: request hello { protocolVersion, minProtocolVersion }
-  Daemon-->>TUI: response hello { protocolVersion, roveVersion, daemonPid, homeDir, tasks, ... }
+  TUI->>Daemon: request hello { protocolVersion, minProtocolVersion, roveVersion }
+  Daemon-->>TUI: response hello { protocolVersion, roveVersion, invocation, dev, daemonPid, homeDir, tasks, ... }
 
   TUI->>Daemon: request subscribe { channels? }
   Daemon-->>TUI: event (last value of each populated channel)
@@ -135,6 +135,15 @@ Replaying the last values brings the task list, so there is no separate
 `tasks: false`, which Rove's own windows do; they also subscribe with
 `taskPrompts: false` and read a prompt with `task.get` when they need it
 ([ADR 0006](../adr/0006-client-copy-of-daemon-state.md), 11b).
+
+`hello` and `daemon.status` say which Rove the daemon runs from: `invocation`
+is the command line that starts that same install, and `dev` is true for a
+source checkout. The daemon writes its version and `invocation` to
+`<home>/.rove/daemon.core` when it starts and leaves the file there when it
+stops. Rove's own clients put their `roveVersion` on every `hello` and
+`daemon.stop`; a client that sends none is older than this field or not Rove
+([ADR 0039](../adr/0039-desktop-carries-the-core.md)).
+
 `subscribe` takes an optional channel filter (all channels when
 omitted); the daemon replays each populated channel's last value to the new
 subscriber, then broadcasts only the channels it asked for.

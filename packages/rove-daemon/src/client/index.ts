@@ -13,10 +13,15 @@ import {
   frameToLine,
 } from "../daemon/contracts/protocol.ts"
 import { preRenameRuntimePaths } from "../daemon/infra/pre-rename-runtime.ts"
+import { CURRENT_VERSION } from "../version.ts"
 import { logClientError } from "./client-log.ts"
 import type { DaemonRpcClient } from "./rpc.ts"
 
 export type DaemonEventHandler = (frame: Extract<DaemonFrame, { type: "event" }>) => void
+
+function withOwnVersion(name: DaemonRequestName, payload: unknown): unknown {
+  return name === "hello" || name === "daemon.stop" ? { roveVersion: CURRENT_VERSION, ...(payload ?? {}) } : payload
+}
 
 export class RpcTimeoutError extends Error {
   constructor(name: string, timeoutMs: number) {
@@ -206,7 +211,15 @@ export class RoveDaemonClient implements DaemonRpcClient {
       }
       this.pending.set(id, entry)
     })
-    socket.write(frameToLine({ type: "request", id, name, payload, ...(this.from ? { from: this.from } : {}) }))
+    socket.write(
+      frameToLine({
+        type: "request",
+        id,
+        name,
+        payload: withOwnVersion(name, payload),
+        ...(this.from ? { from: this.from } : {}),
+      }),
+    )
     return promise
   }
 

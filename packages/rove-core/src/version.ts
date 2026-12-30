@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url"
+import { CURRENT_VERSION } from "@sma1lboy/rove-daemon/version.ts"
 import pkg from "@sma1lboy/rove/package.json" with { type: "json" }
 import { isDev } from "./env.ts"
 import { DEFAULT_RELEASE_CHANNEL, type ReleaseChannel, channelFor } from "./release-channels.ts"
 import { type SourceBuild, sourceBuild } from "./source-build.ts"
 
-export const CURRENT_VERSION: string = pkg.version
+export { CURRENT_VERSION }
 
 export const PACKAGE_NAME: string = pkg.name
 
