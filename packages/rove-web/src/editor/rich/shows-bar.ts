@@ -8,4 +8,4 @@ export const hasWords = ({ state: { selection, doc } }: Editor): boolean =>
   selection instanceof TextSelection && doc.textBetween(selection.from, selection.to, " ").trim() !== ""
 
 export const showsBar = (editor: Editor): boolean =>
-  !isTouch() && editor.isEditable && editor.view.hasFocus() && hasWords(editor)
+  !isTouch() && !editor.isDestroyed && editor.isEditable && editor.view.hasFocus() && hasWords(editor)
