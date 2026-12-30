@@ -149,8 +149,8 @@ export class World {
     const file = join(this.root, `${name}.pid`)
     const engine = join(this.root, `${name}.sh`)
     writeFileSync(engine, `#!/bin/sh\n${WINDOWS ? "cat /proc/$$/winpid" : "echo $$"} > "${file.replaceAll("\\", "/")}"\nwhile :; do date > "${file.replaceAll("\\", "/")}.beat"; sleep 1; done\n`)
-    const added = this.cli(core, ["api", "add", "--repo", this.project, "--command", `sh ${engine.replaceAll("\\", "/")}`, "--start"])
-    return until(`the session's process: ${added.slice(0, 600)}\n${this.log("pty.log").slice(-600)}`, () => existsSync(file) && Number.parseInt(readFileSync(file, "utf8"), 10))
+    const added = this.cli(core, ["api", "add", "--repo", this.project, "--command", `sh ${engine.replaceAll("\\", "/")}`, "--start=true"])
+    return until(`the session's process: ${added.slice(0, 600)}\n${this.log("pty.log").slice(-600)}`, () => existsSync(`${file}.beat`) && Number.parseInt(readFileSync(file, "utf8"), 10))
   }
 
   beat(name = "one"): string {

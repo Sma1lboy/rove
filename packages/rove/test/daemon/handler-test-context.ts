@@ -149,6 +149,7 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       get: () => undefined,
       runsFor: () => [],
       hasEnabled: () => false,
+      openRunCount: () => 0,
       create: async (input: unknown) => input,
       update: async () => null,
       delete: async () => false,
