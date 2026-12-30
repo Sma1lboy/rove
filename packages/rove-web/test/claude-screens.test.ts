@@ -61,7 +61,12 @@ describe("real screens of Claude Code 2.1.358 that wait for a choice", () => {
     ["trust", "Trust this folder?", ["No, exit", "Yes, I trust this folder"]],
     ["question", "Which colour?", ["Red", "Green", "Blue", "Type something else"]],
     ["question multi", "Which pets?", ["Cat", "Dog", "Type something else", "Next"]],
-    ["question submit", "Pets:    Not answered", ["Submit answers", "Cancel"]],
+    ["question submit", "Submit", ["Submit answers", "Cancel"]],
+    [
+      "question long",
+      "Should the monthly invoice export include archived invoices as well as the ones that are still open, or only the open ones?",
+      ["Both", "Only open", "Type something else"],
+    ],
     [
       "plan",
       "Would you like to proceed?",
@@ -122,5 +127,39 @@ describe("real screens of Claude Code 2.1.358 that wait for a choice", () => {
       { label: "✔ Dark mode", keys: "\r", current: true },
     ])
     expect(menu?.options).toHaveLength(8)
+  })
+
+  const RIGHT = "\x1b[C"
+  const LEFT = "\x1b[D"
+  const names = ["Docs site", "Languages", "Test runner", "Name", "Submit"]
+
+  test("several questions are tabs: which is open, which are answered, and the keys to each", () => {
+    const menu = read("question tabs").menu
+    expect(menu?.body).toEqual([])
+    expect(menu?.tabs).toEqual([
+      { label: "Docs site", done: true, keys: LEFT },
+      { label: "Languages", current: true, done: true, keys: "" },
+      { label: "Test runner", keys: RIGHT },
+      { label: "Name", keys: RIGHT.repeat(2) },
+      { label: "Submit", keys: RIGHT.repeat(3) },
+    ])
+  })
+
+  test("a tab row over two lines is one row; from the free-text option, where arrows move in the text, the keys go up first", () => {
+    const tabs = read("question tabs narrow").menu?.tabs
+    expect(tabs?.map((tab) => tab.label)).toEqual(names)
+    expect(tabs?.map((tab) => tab.keys)).toEqual([
+      `\x1b[A\x1b[A${LEFT}`,
+      "",
+      ...[1, 2, 3].map((n) => `\x1b[A\x1b[A${RIGHT.repeat(n)}`),
+    ])
+  })
+
+  test("the last tab lists the answers above Submit", () => {
+    const menu = read("question review").menu
+    expect(menu?.tabs?.map((tab) => tab.label)).toEqual(names)
+    expect(menu?.tabs?.at(-1)?.current).toBe(true)
+    expect(menu?.body).toHaveLength(4)
+    expect(menu?.body[0]).toBe("Docs site:    In the repo")
   })
 })
