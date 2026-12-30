@@ -1,4 +1,4 @@
-import { type StdioOptions, spawn } from "node:child_process"
+import { type ChildProcess, type StdioOptions, spawn } from "node:child_process"
 import { appendFileSync, closeSync, mkdirSync, openSync } from "node:fs"
 import { dirname } from "node:path"
 import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "../daemon/infra/paths.ts"
@@ -66,9 +66,16 @@ export function spawnDetachedDaemon(
     return
   }
   if (startedByMacApp(env, platform)) {
-    const refused = launchOutsideMacApp(command, args, env, logPath)
-    if (refused === null) return
-    appendLaunchLog(logPath, `launchd refused the launch (${refused}) — it ends if the app is moved, then quits`)
+    launchOutsideMacApp(command, args, env, logPath, (reason) => {
+      appendLaunchLog(logPath, `launchd did not start it (${reason}) — starting directly; it ends with a moved app`)
+      const lost = (err: Error) => appendLaunchLog(logPath, `could not start it directly either: ${err.message}`)
+      try {
+        spawnDirect(command, args, env, logPath, platform).on("error", lost)
+      } catch (err) {
+        lost(err as Error)
+      }
+    })
+    return
   }
   spawnDirect(command, args, env, logPath, platform)
 }
@@ -100,7 +107,7 @@ function spawnDirect(
   env: NodeJS.ProcessEnv,
   logPath: string,
   platform: NodeJS.Platform,
-): void {
+): ChildProcess {
   let stdio: StdioOptions = "ignore"
   let logFd: number | undefined
   try {
@@ -117,4 +124,5 @@ function spawnDirect(
       closeSync(logFd)
     } catch {}
   }
+  return child
 }

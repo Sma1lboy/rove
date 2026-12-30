@@ -37,7 +37,7 @@ jobs:
         # `xcode-27` is GitHub's macOS 27 image.
         os: [xcode-27, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Init submodules
@@ -65,5 +65,39 @@ jobs:
           printf '#!/bin/sh\nexec "%s" "%s/node_modules/@sma1lboy/rove/dist/cli/rove.js" "$@"\n' "$(command -v bun)" "$PWD" > rove
           chmod +x rove
           bun "$GITHUB_WORKSPACE/packages/rove-harness/e2e/desktop-app-gone.ts" --rove "$PWD/rove" --way moved --expect-ended
+      - name: List the login items macOS knows
+        run: |
+          sw_vers -productVersion
+          sudo sfltool dumpbtm > "$RUNNER_TEMP/items-before"
+          echo "WATCH_FROM=$(date '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
       - name: This core keeps it
         run: bun packages/rove-harness/e2e/desktop-app-gone.ts --repeat 2
+      - name: A launch that fails after launchd took it
+        run: bun packages/rove-harness/e2e/mac-own-launch.ts
+      - name: A user without a login window
+        run: |
+          sudo sysadminctl -addUser norove -password "$(uuidgen)" -home /private/tmp/norove-home
+          chmod -R a+rX "$HOME/.bun" "$GITHUB_WORKSPACE" 2>/dev/null || true
+          for dir in "$GITHUB_WORKSPACE" "$HOME/.bun/bin" "$(dirname "$(command -v bun)")"; do
+            while [ "$dir" != / ]; do sudo chmod a+x "$dir"; dir=$(dirname "$dir"); done
+          done
+          sudo -u norove env -i HOME=/private/tmp PATH=/usr/bin:/bin "$(command -v bun)" \
+            "$GITHUB_WORKSPACE/packages/rove-harness/e2e/mac-own-launch.ts" --no-gui
+      # Adding a real LaunchAgent last shows that the listing would have caught one.
+      - name: No login item and no notice for the user
+        run: |
+          sudo sfltool dumpbtm > "$RUNNER_TEMP/items-after"
+          ! grep -i 'rove\.launch' "$RUNNER_TEMP/items-after"
+          items() { grep -E '^ *(Identifier|URL|Executable Path):' "$1" | sort -u; }
+          diff <(items "$RUNNER_TEMP/items-before") <(items "$RUNNER_TEMP/items-after")
+          sudo log show --start "$WATCH_FROM" --info --style compact \
+            --predicate 'process == "backgroundtaskmanagementd" OR process == "BackgroundTaskManagementAgent"' > "$RUNNER_TEMP/btm.log"
+          wc -l "$RUNNER_TEMP/btm.log"
+          ! grep -i 'rove\.launch' "$RUNNER_TEMP/btm.log"
+          mkdir -p ~/Library/LaunchAgents
+          plist=~/Library/LaunchAgents/run.rove.launch.control.plist
+          printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>run.rove.launch.control</string><key>ProgramArguments</key><array><string>/usr/bin/true</string></array></dict></plist>' > "$plist"
+          launchctl bootstrap "gui/$(id -u)" "$plist"
+          for _ in $(seq 20); do sudo sfltool dumpbtm | grep -i 'rove\.launch\.control' && exit 0; sleep 1; done
+          echo "the listing does not show a real LaunchAgent, so its silence proves nothing" >&2
+          exit 1

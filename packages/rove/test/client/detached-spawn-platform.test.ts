@@ -1,13 +1,15 @@
 import type { ChildProcess } from "node:child_process"
 import { EventEmitter } from "node:events"
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const spawned: { command: string; args: readonly string[]; options: Record<string, unknown> }[] = []
 const clients: string[] = []
 const launchctl: { args: readonly string[]; launch: Record<string, unknown>; mode: number; dir: string }[] = []
+const booted: unknown[] = []
 let launchctlStatus = 0
+let launcherSays: string | null = "started"
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>()
@@ -21,9 +23,15 @@ vi.mock("node:child_process", async (importOriginal) => {
     },
     spawnSync: (command: string, args: readonly string[], options: object) => {
       if (command !== "/bin/launchctl") return actual.spawnSync(command, args, options)
-      const dir = dirname(args[2] as string)
-      const file = join(dir, "launch.json")
-      launchctl.push({ args, launch: JSON.parse(readFileSync(file, "utf8")), mode: statSync(file).mode & 0o777, dir })
+      if (args[0] === "bootout") {
+        booted.push(args[1])
+        return { status: 0 }
+      }
+      const job = args[2] as string
+      const encoded = /<key>ROVE_MAC_LAUNCH<\/key><string>([^<]*)/.exec(readFileSync(job, "utf8"))?.[1] ?? ""
+      const launch = JSON.parse(Buffer.from(encoded, "base64").toString())
+      launchctl.push({ args, launch, mode: statSync(job).mode & 0o777, dir: dirname(job) })
+      if (launchctlStatus === 0 && launcherSays !== null) writeFileSync(join(dirname(job), "answer"), launcherSays)
       return { status: launchctlStatus, stderr: "Bootstrap failed: 125" }
     },
   }
@@ -53,8 +61,11 @@ const { defaultDaemonSocketPath } = await import("@sma1lboy/rove-daemon/daemon/i
 afterEach(() => {
   spawned.length = 0
   clients.length = 0
-  for (const { dir } of launchctl.splice(0)) rmSync(dir, { recursive: true, force: true })
+  launchctl.length = 0
+  booted.length = 0
   launchctlStatus = 0
+  launcherSays = "started"
+  vi.useRealTimers()
 })
 
 describe.each(["darwin", "linux"] as const)("on %s", (platform) => {
@@ -114,12 +125,37 @@ describe("started from a Mac app", () => {
     if (process.platform !== "win32") expect(launchctl[0]?.mode).toBe(0o600)
   })
 
-  it("still launches, and leaves no environment on disk, when launchd refuses", () => {
+  it("leaves nothing on disk once the launcher answers", () => {
+    launch("darwin")
+    expect(existsSync(launchctl[0]?.dir as string)).toBe(false)
+  })
+
+  it("starts directly, and leaves nothing on disk, when launchd refuses", () => {
     launchctlStatus = 125
     launch("darwin")
     expect(spawned).toHaveLength(1)
-    expect(spawned[0]?.options).toMatchObject({ detached: true })
+    expect(spawned[0]?.options).toMatchObject({ detached: true, env })
     expect(existsSync(launchctl[0]?.dir as string)).toBe(false)
+  })
+
+  it("starts directly when the launcher could not start the process", () => {
+    launcherSays = "spawn /usr/bin/bun ENOENT"
+    launch("darwin")
+    expect(spawned).toHaveLength(1)
+    expect(existsSync(launchctl[0]?.dir as string)).toBe(false)
+  })
+
+  it("keeps no environment on disk while it waits, and stops a silent launcher before starting directly", () => {
+    vi.useFakeTimers()
+    launcherSays = null
+    launch("darwin")
+    const dir = launchctl[0]?.dir as string
+    expect(readdirSync(dir)).toEqual([])
+    expect(spawned).toEqual([])
+    vi.advanceTimersByTime(5_100)
+    expect(booted).toEqual([expect.stringMatching(/^gui\/\d+\/run\.rove\.launch\./)])
+    expect(spawned).toHaveLength(1)
+    expect(existsSync(dir)).toBe(false)
   })
 
   it("leaves a terminal's launch and other systems alone", () => {
