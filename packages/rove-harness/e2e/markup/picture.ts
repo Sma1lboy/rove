@@ -83,7 +83,14 @@ export async function seamOf(page: Page, above: Buffer, below: Buffer) {
 export async function drawnCapture(page: Page): Promise<void> {
   await page.exposeFunction("__roveWindow", async () => (await page.screenshot()).toString("base64"))
   await page.addInitScript((lag) => {
-    if (window !== window.top) return
+    if (window !== window.top) {
+      const moved = () => window.top?.postMessage("__roveMoved", "*")
+      addEventListener("scroll", moved, true)
+      new MutationObserver(moved).observe(document, { subtree: true, attributeFilter: ["style"] })
+      return
+    }
+    let moves = 0
+    addEventListener("message", ({ data }) => data === "__roveMoved" && moves++)
     const devices = navigator.mediaDevices ?? {}
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: devices })
     devices.getDisplayMedia = async () => {
@@ -93,7 +100,10 @@ export async function drawnCapture(page: Page): Promise<void> {
       const ctx = canvas.getContext("2d") as CanvasRenderingContext2D
       const draw = async () => {
         const img = new Image()
-        img.src = `data:image/png;base64,${await (window as unknown as { __roveWindow(): Promise<string> }).__roveWindow()}`
+        for (let tries = 0, was = -1; tries < 5 && was !== moves; tries++) {
+          was = moves
+          img.src = `data:image/png;base64,${await (window as unknown as { __roveWindow(): Promise<string> }).__roveWindow()}`
+        }
         await img.decode()
         if (lag > 0) await new Promise((later) => setTimeout(later, lag))
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
