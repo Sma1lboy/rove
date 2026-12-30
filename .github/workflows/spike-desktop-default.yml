@@ -1,0 +1,56 @@
+# Spike only, on its own branch: a desktop app that carries its core, first launch on a clean Windows and Linux machine.
+name: Spike desktop default
+
+on:
+  push:
+    branches: [spike/desktop-default]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-desktop-default
+  cancel-in-progress: true
+
+jobs:
+  carried-core:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            flag: --linux
+            app: out/linux-unpacked/rove-desktop
+          - os: windows-latest
+            flag: --win
+            app: out/win-unpacked/RoveSpike.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+        env:
+          ROVE_DESKTOP_ELECTRON: "1"
+      - name: Package the app around the core
+        shell: bash
+        run: packages/rove-desktop/scripts/spike/carry.sh "$RUNNER_TEMP/spike" ${{ matrix.flag }}
+      - name: First launch with nothing installed
+        shell: bash
+        run: packages/rove-desktop/scripts/spike/smoke.sh "$RUNNER_TEMP/spike" "$RUNNER_TEMP/spike/${{ matrix.app }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-${{ runner.os }}
+          path: |
+            ${{ runner.temp }}/spike/smoke.log
+            ${{ runner.temp }}/spike/smoke.png
+            ${{ runner.temp }}/spike/engine.log
+          if-no-files-found: warn

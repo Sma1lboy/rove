@@ -10,6 +10,7 @@ import { GhosttyManager } from "./ghostty/ghostty-manager"
 import { registerGhosttyRendererIpc } from "./ghostty/ghostty-renderer-ipc"
 import { type Started, findRove, preferredPortFor, redact, rememberRove, start } from "./shell/bridge"
 import { fromRemote, watchComputers } from "./shell/computers"
+import { chooseCore, installCarriedCore } from "./shell/core"
 import { exportDiagnostics } from "./shell/diagnostics"
 import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./shell/disclaim"
 import { watchFolders } from "./shell/folders"
@@ -275,7 +276,8 @@ async function chooseBinary(): Promise<string | null> {
 }
 
 async function boot(): Promise<void> {
-  let bin = await findRove(binFile())
+  const carried = installCarriedCore(process.resourcesPath)
+  let bin = carried ? chooseCore(carried, join(app.getPath("userData"), "rove-follow"), log) : await findRove(binFile())
   log(bin ? `rove: ${bin}` : "rove: not found")
   if (!bin) {
     setup ??= openSetup({ find: () => findRove(binFile()), choose: chooseBinary, log })
@@ -411,7 +413,10 @@ const startOnce = (): void => {
   })
 }
 
-if (process.env.ROVE_DESKTOP_USER_DATA) app.setPath("userData", process.env.ROVE_DESKTOP_USER_DATA)
+if (process.env.ROVE_DESKTOP_USER_DATA) {
+  app.setPath("userData", process.env.ROVE_DESKTOP_USER_DATA)
+  app.setPath("logs", join(process.env.ROVE_DESKTOP_USER_DATA, "logs"))
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
