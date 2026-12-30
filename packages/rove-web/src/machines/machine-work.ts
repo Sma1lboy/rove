@@ -131,7 +131,7 @@ export function useRemoval(model: AppModel, row: MachineRow, tasks: readonly Tas
     try {
       /* act-ok: 3 machine action has busy */
       const out = await model.client.request<{ toldHost?: boolean }>("machines.remove", { machine: row.alias })
-      toast(t(out.toldHost === false ? "machines.removedUntold" : "machines.removed", { machine }))
+      if (out.toldHost === false) toast(t("machines.removedUntold", { machine }))
       await reload(model)
       onDone()
     } catch (err) {

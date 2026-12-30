@@ -155,7 +155,6 @@ export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonl
     "",
     async () => {
       if (!(await markKept(model, keep, round))) return
-      toast(t("compare.keptToast", { title: keep.label }))
       const plan = await planOthers(model, keep, round)
       if (!plan) return
       if (plan.targets.length === 0) {
@@ -223,7 +222,6 @@ export async function unkeepAttempt(model: AppModel, row: TaskRow): Promise<void
     async () => {
       try {
         await model.act("task.keep", { taskId: row.id, kept: false })
-        toast(t("compare.unkeptToast", { title: row.label }))
       } catch (err) {
         toast(t("compare.keepFailed", { error: errorText(err) }), "error")
       }

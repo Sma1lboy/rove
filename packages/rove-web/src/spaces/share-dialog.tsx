@@ -7,7 +7,6 @@ import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
 import { type ShareEntry, ShareGo, ShareLink, ShareWho } from "../relay/share/share-panel.tsx"
-import { toast } from "../ui.ts"
 import { useCopied } from "../ui/controls/copy-button.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { RolePick } from "../ui/controls/role-pick.tsx"
@@ -81,7 +80,6 @@ export function ShareSpaceDialog({ client, space }: { client: Client; space: str
         await client.request("space.unshare", { space, role: of })
         put(of, null)
       }
-      toast(t("guest.stopped"))
     })
   const live = links?.find((one) => one.role === role) ?? null
   const stale = live !== null && !urls[role]

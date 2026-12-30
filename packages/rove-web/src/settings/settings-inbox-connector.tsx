@@ -269,7 +269,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
         busy={busy}
         onNewToken={() => dialog.set(<NewTokenDialog model={model} />)}
         /* act-ok: 3 rotate confirm has busy */
-        onRotate={() => void act("inbox.rotate").then(() => toast(c("inboxRotated")))}
+        onRotate={() => void act("inbox.rotate")}
         onOpenTask={openTask}
         /* act-ok: 3 revoke confirm has busy */
         onRevokeToken={(id) => act("inbox.tokenRevoke", { id })}
@@ -320,10 +320,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
               onCancel={() => setConfirmRotate(false)}
               onConfirm={() =>
                 /* act-ok: 3 rotate confirm has busy */
-                void act("inbox.rotate").then(() => {
-                  setConfirmRotate(false)
-                  toast(c("inboxRotated"))
-                })
+                void act("inbox.rotate").then(() => setConfirmRotate(false))
               }
             />
           )}

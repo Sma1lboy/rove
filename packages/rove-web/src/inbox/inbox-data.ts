@@ -260,9 +260,9 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
   }
   const ackAll = () => active.forEach(ack)
   const replied = (card: Card) => {
+    if (canHandle(card) && !card.attention?.deliveryId) return ack(card)
     toast(t("inbox.replied", { name: card.label }), "success")
-    if (canHandle(card) && !card.attention?.deliveryId) ack(card)
-    else closePeekOf(card)
+    closePeekOf(card)
   }
   const answerFirst = (card: Card) => {
     if (!card.attention) return

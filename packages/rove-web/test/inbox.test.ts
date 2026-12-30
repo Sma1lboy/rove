@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { type Card, cursorAt, opensChanges, withOpenReply } from "../src/inbox/inbox-data.ts"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import type { AttentionRow } from "rove-bridge/protocol"
+import { t } from "../src/i18n/index.ts"
+import { type Card, cursorAt, opensChanges, useInbox, withOpenReply } from "../src/inbox/inbox-data.ts"
 import { leftToBot } from "../src/inbox/inbox-helpers.ts"
 import {
   PEEK_LINES,
@@ -11,6 +15,9 @@ import {
   sortAttention,
   tailOf,
 } from "../src/inbox/inbox.ts"
+import type { AppModel } from "../src/model.ts"
+import { createStore } from "../src/store.ts"
+import { toasts } from "../src/ui.ts"
 
 describe("Inbox peek", () => {
   test("the tail drops row padding and blank rows at both ends, keeping blanks between text", () => {
@@ -117,4 +124,40 @@ test("an open reply keeps its item in place while its session works again, unles
     withOpenReply([card("a"), card("c")], open, new Map([...tasks].map((id) => [id, {}]))).map((c) => c.key)
   expect(keys("abc")).toEqual(["a", "b", "c"])
   expect(keys("ac")).toEqual(["a", "c"])
+})
+
+test("a reply on a card it can handle stays quiet; a reply on a delivery says it was sent", () => {
+  const row = (patch: Partial<AttentionRow> = {}): AttentionRow =>
+    ({
+      episodeKey: "e1",
+      taskId: "a",
+      tabId: null,
+      state: "turn_complete",
+      unread: false,
+      at: 1,
+      label: "Fix login",
+      ...patch,
+    }) as AttentionRow
+  const reply = (attention: AttentionRow) => {
+    const model = {
+      tasks: createStore({ tasks: [{ id: "a", label: "Fix login", repo: "/a" }], attention: [attention], gates: [] }),
+      remote: createStore([]),
+      visits: createStore([]),
+      tabs: createStore({}),
+      act: () => Promise.resolve({}),
+    } as unknown as AppModel
+    let replied: ((card: Card) => void) | undefined
+    const Probe = () => {
+      replied = useInbox(model).replied
+      return null
+    }
+    renderToStaticMarkup(createElement(Probe))
+    toasts.set([])
+    replied?.({ key: `a:${attention.episodeKey}`, taskId: "a", tabId: null, label: "Fix login", attention } as Card)
+    return toasts.get()
+  }
+  expect(reply(row())).toEqual([])
+  expect(reply(row({ deliveryId: "d-1" }))).toEqual([
+    expect.objectContaining({ text: t("inbox.replied", { name: "Fix login" }), tone: "success" }),
+  ])
 })
