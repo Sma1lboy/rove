@@ -17,14 +17,8 @@ import { homeDir } from "../env.ts"
 import { HOLD_STDIN_OPEN, LOGIN_SHELL_COMMAND } from "../exec/remote-stop.ts"
 import { runAsync } from "../lib/node/process/run-async.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
-import {
-  RX_HELP,
-  SSH_SHELL_IS_CMD,
-  SSH_SHELL_PROBE,
-  isWindowsPath,
-  windowsRshScript,
-  windowsRxScript,
-} from "./windows-remote.ts"
+import { isWindowsPath } from "./windows-remote.ts"
+import { RX_HELP, SSH_SHELL_IS_CMD, SSH_SHELL_PROBE, windowsRshScript, windowsRxScript } from "./windows/rx.ts"
 
 export { REMOTE_WORKSPACE_FILE }
 
@@ -187,7 +181,7 @@ export interface LinkInput {
 
 const MARK = "@@rove-workspace@@"
 
-function writeAtomic(file: string, text: string, mode?: number): void {
+export function writeAtomic(file: string, text: string, mode?: number): void {
   const tmp = `${file}.${process.pid}.tmp`
   writeFileSync(tmp, text)
   if (mode !== undefined) chmodSync(tmp, mode)
