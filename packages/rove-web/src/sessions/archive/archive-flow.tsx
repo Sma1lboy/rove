@@ -144,47 +144,49 @@ export async function archiveMany(model: AppModel, tasks: readonly TaskRow[], do
   const along = plan.going.filter((task) => !picked.has(task.id))
   const flagged = new Set(checked.filter((row) => row.lost || row.backgroundUnknown).map((row) => row.taskId))
   const plain = plan.going.filter((task) => picked.has(task.id) && !flagged.has(task.id))
+  const go = async () => {
+    const open = openNow(model)
+    const { here, away } = byMachine(model, plan.roots)
+    const jobs = [...away].map(([machine, rows]) =>
+      submitFar(
+        model,
+        machine,
+        rows.map((task) => task.id),
+      ),
+    )
+    const results = await sendAll<ArchiveReply>(model, here, "task.archive", () => ({ archived: true }))
+    const gone: Gone[] = [
+      ...jobs.flatMap((job) => job.taskIds.map((id) => ({ id }))),
+      ...here.flatMap((task, i) => {
+        const r = results[i]
+        return r?.status === "fulfilled" ? [{ id: task.id, only: r.value?.changed }] : []
+      }),
+    ]
+    const failed = here.flatMap((task, i) => {
+      const r = results[i]
+      return r?.status === "rejected" ? [`${task.label}: ${errorText(r.reason)}`] : []
+    })
+    const count = new Set(gone.flatMap(({ id }) => [...subtree(plan.tasks, id)])).size
+    if (count > 0) {
+      const text = count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count })
+      archivedToast(model, text, gone, open, jobs)
+    }
+    done()
+    if (failed.length > 0) toast(failed.join("\n"), "error")
+  }
+  const notes = [
+    ...(along.length > 0 ? [`${t("menu.archiveAlong")}\n${named(along)}`] : []),
+    ...stopNotes(plan.going, checked),
+    ...left,
+  ]
+  if (notes.length === 0) return go()
   dialog.set(
     <ConfirmDialog
       title={t(plan.going.length === 1 ? "menu.archiveAskOne" : "menu.archiveAsk", { count: plan.going.length })}
-      body={[
-        ...(plain.length > 0 ? [named(plain)] : []),
-        ...(along.length > 0 ? [`${t("menu.archiveAlong")}\n${named(along)}`] : []),
-        ...stopNotes(plan.going, checked),
-        ...left,
-      ].join("\n\n")}
+      body={[...(plain.length > 0 ? [named(plain)] : []), ...notes].join("\n\n")}
       confirmLabel={tc("tasks", "menu.archive")}
       tone={losesTalk(plan.going, checked) ? "danger" : "primary"}
-      onConfirm={async () => {
-        const open = openNow(model)
-        const { here, away } = byMachine(model, plan.roots)
-        const jobs = [...away].map(([machine, rows]) =>
-          submitFar(
-            model,
-            machine,
-            rows.map((task) => task.id),
-          ),
-        )
-        const results = await sendAll<ArchiveReply>(model, here, "task.archive", () => ({ archived: true }))
-        const gone: Gone[] = [
-          ...jobs.flatMap((job) => job.taskIds.map((id) => ({ id }))),
-          ...here.flatMap((task, i) => {
-            const r = results[i]
-            return r?.status === "fulfilled" ? [{ id: task.id, only: r.value?.changed }] : []
-          }),
-        ]
-        const failed = here.flatMap((task, i) => {
-          const r = results[i]
-          return r?.status === "rejected" ? [`${task.label}: ${errorText(r.reason)}`] : []
-        })
-        const count = new Set(gone.flatMap(({ id }) => [...subtree(plan.tasks, id)])).size
-        if (count > 0) {
-          const text = count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count })
-          archivedToast(model, text, gone, open, jobs)
-        }
-        done()
-        if (failed.length > 0) toast(failed.join("\n"), "error")
-      }}
+      onConfirm={go}
     />,
   )
 }
@@ -206,8 +208,8 @@ export async function archiveFlow(
       return done()
     }
     const res = await model.act<ArchiveReply>("task.archive", { taskId: task.id, archived, ...opts })
-    if (!archived) toast(tc("tasks", "archive.restored", { title }))
-    else if (opts.promote && !res?.promoted) toast(tc("tasks", doneKey, { title }))
+    if (!archived) return done()
+    if (opts.promote && !res?.promoted) toast(tc("tasks", doneKey, { title }))
     else
       archivedToast(
         model,
