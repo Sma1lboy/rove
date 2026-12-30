@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { engine } from "./browser.ts"
+import { answerFromStart } from "./demo-answers.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -55,18 +56,6 @@ const HISTORY = {
   },
 }
 
-function ownChat({ task, history }: { task: string; history: unknown }): void {
-  let demo: { put: (op: string, value: unknown) => void } | undefined
-  Object.defineProperty(window, "__roveDemo", {
-    configurable: true,
-    get: () => demo,
-    set: (next) => {
-      demo = next
-      next.put("output.read", { $by: "taskId", [task]: history })
-    },
-  })
-}
-
 function record([terminal, chat]: readonly [string, string]): void {
   const frames: Frame[] = []
   Reflect.set(window, "__frames", frames)
@@ -117,7 +106,7 @@ async function opened(name: string, tab: Tab, phone = false) {
   const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const context = await browser.newContext({ viewport, hasTouch: phone })
   await context.addInitScript((id) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify([id])), TASK)
-  await context.addInitScript(ownChat, { task: TASK, history: HISTORY })
+  await context.addInitScript(answerFromStart, { "output.read": { $by: "taskId", [TASK]: HISTORY } })
   await context.addInitScript(record, [TERMINAL, CHAT] as const)
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)

@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test"
+import { answerFromStart } from "./demo-answers.ts"
 
 const STEP_MS = 10_000
 const TASK = "T-IDLE"
@@ -39,6 +40,7 @@ export async function earlierChat(browser: Browser, origin: string, shots?: stri
         ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
         : { viewport: { width: 1440, height: 900 } },
     )
+    await context.addInitScript(answerFromStart, answers())
     const page = await context.newPage()
     page.setDefaultTimeout(STEP_MS)
     page.on("pageerror", (err) => fail(`page error ${err}`))
@@ -80,7 +82,6 @@ export async function earlierChat(browser: Browser, origin: string, shots?: stri
     try {
       await page.goto(`${origin}/demo.html?bots`)
       await page.getByText(TITLE).first().waitFor()
-      await seed(page)
       await search()
       if (!(await row.first().innerText()).includes("Earlier conversation"))
         fail("the match does not say where it is from")
@@ -117,54 +118,45 @@ export async function earlierChat(browser: Browser, origin: string, shots?: stri
   return failures
 }
 
-const seed = (page: Page) =>
-  page.evaluate(
-    ([found, far, read]) => {
-      const demo = Reflect.get(window, "__roveDemo")
-      demo.put("sessions.search", found)
-      demo.put("sessions.searchElsewhere", far)
-      demo.put("output.read", read)
-    },
-    [
+const answers = () => ({
+  "sessions.search": {
+    matches: [
       {
-        matches: [
-          {
-            taskId: TASK,
-            title: TITLE,
-            sessionId: "before-clear",
-            role: "assistant",
-            at: ago(BEFORE - 15),
-            snippet: MATCH,
-          },
-        ],
-        skipped: [],
-        truncated: false,
+        taskId: TASK,
+        title: TITLE,
+        sessionId: "before-clear",
+        role: "assistant",
+        at: ago(BEFORE - 15),
+        snippet: MATCH,
       },
+    ],
+    skipped: [],
+    truncated: false,
+  },
+  "sessions.searchElsewhere": {
+    matches: [
       {
-        matches: [
-          {
-            taskId: "FAR",
-            title: "Localize the price table",
-            machine: "build-box",
-            role: "user",
-            at: ago(200),
-            snippet: "Give each currency its own table, same row height.",
-          },
-        ],
-        skipped: [],
-        truncated: false,
-        notSearched: [
-          { machine: "office", reason: "no-answer" },
-          { machine: "spare", reason: "too-old" },
-        ],
+        taskId: "FAR",
+        title: "Localize the price table",
+        machine: "build-box",
+        role: "user",
+        at: ago(200),
+        snippet: "Give each currency its own table, same row height.",
       },
-      {
-        $by: ["taskId", "session"],
-        [`${TASK}:before-clear`]: talk(BEFORE, past),
-        "*": talk(30, ["Where are we?", NOW]),
-      },
-    ] as const,
-  )
+    ],
+    skipped: [],
+    truncated: false,
+    notSearched: [
+      { machine: "office", reason: "no-answer" },
+      { machine: "spare", reason: "too-old" },
+    ],
+  },
+  "output.read": {
+    $by: ["taskId", "session"],
+    [`${TASK}:before-clear`]: talk(BEFORE, past),
+    "*": talk(30, ["Where are we?", NOW]),
+  },
+})
 
 interface Steps {
   readonly open: () => Promise<void>
@@ -198,7 +190,6 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
   if (!phone) {
     await page.reload()
     await page.getByText(TITLE).first().waitFor()
-    await seed(page)
   }
   await open()
   const box = page
