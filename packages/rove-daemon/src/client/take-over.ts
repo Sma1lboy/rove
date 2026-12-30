@@ -166,7 +166,7 @@ export function createTakeOver(given: Partial<TakeOverDeps> = {}): () => Promise
     return daemon.busy ? { kind: "wait" } : null
   }
 
-  const swap = async ({ daemon, core }: Plan): Promise<TakeOver> => {
+  const swap = async ({ daemon, core }: Plan, triesLeft = 1): Promise<TakeOver> => {
     const unit = await deps.supervisor().catch(() => null)
     const before = daemon.invocation && versionOnDisk(daemon.invocation) === daemon.version ? daemon.invocation : null
     const ours = unit !== null && deps.pointUnit(unit, core.invocation)
@@ -174,7 +174,8 @@ export function createTakeOver(given: Partial<TakeOverDeps> = {}): () => Promise
     if (await startCore(deps, core, unit, unit === null)) {
       const version = (await deps.running())?.version ?? core.version
       if (version === core.version) return { kind: "led", version, from: daemon.version }
-      if (unit === null) return { kind: "leave" }
+      if (isNewerSemver(version, core.version)) return { kind: "leave" }
+      if (unit === null && triesLeft > 0) return swap({ verdict: "lead", daemon, core }, triesLeft - 1)
       markFailedVersion(homeDir, core.version)
       return { kind: "failed", version: core.version, stays: version, service: true }
     }

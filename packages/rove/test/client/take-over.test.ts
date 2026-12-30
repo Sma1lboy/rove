@@ -175,6 +175,15 @@ describe("createTakeOver", () => {
     expect(w.starts).toEqual([])
   })
 
+  it("gives up on a service of the user's own that keeps starting its version, and does not try again", async () => {
+    const w = world(core("0.9.361"), core("0.9.360"))
+    const spawn = () => w.deps.spawn?.("", [core("0.9.360").invocation.at(-1) as string])
+    const done = await createTakeOver({ ...w.deps, spawn })()
+    expect(done).toEqual({ kind: "failed", version: "0.9.361", stays: "0.9.360", service: true })
+    expect(w.starts).toHaveLength(2)
+    expect(await createTakeOver(w.deps)()).toEqual({ kind: "leave" })
+  })
+
   it("waits while something is in flight", async () => {
     const w = world(core("0.9.361"), core("0.9.360"))
     const takeOver = createTakeOver(w.deps)

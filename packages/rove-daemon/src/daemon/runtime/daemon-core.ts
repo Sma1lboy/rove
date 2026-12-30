@@ -133,10 +133,10 @@ export function daemonVerdict(facts: {
   readonly mayLead?: boolean
 }): DaemonVerdict {
   const { mine, daemon, onDisk } = facts
-  if (!daemon) return "leave"
-  if (onDisk === false && facts.mayLead) return isNewerSemver(mine, daemon) && !facts.breaks ? "lead" : "gone"
+  if (!daemon || facts.breaks) return "leave"
+  if (onDisk === false && facts.mayLead) return isNewerSemver(mine, daemon) ? "lead" : "gone"
   if (facts.dev) return "leave"
-  if (isNewerSemver(mine, daemon)) return facts.mayLead && !facts.held && !facts.breaks ? "lead" : "leave"
+  if (isNewerSemver(mine, daemon)) return facts.mayLead && !facts.held ? "lead" : "leave"
   return isNewerSemver(daemon, mine) && onDisk ? "follow" : "leave"
 }
 
