@@ -1,6 +1,7 @@
 import { readdir, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineHistoryReader, MatchSession } from "../../core/registry.ts"
 import { userHome } from "../../core/vendor-home.ts"
@@ -9,6 +10,7 @@ import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-
 import { type HistoryRange, type JsonlFold, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
 import { historyWorktree } from "../../history/history-worktree"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../../history/task-transcript.ts"
+import { antigravityAnswers, antigravityCall, decodeAntigravityArgs } from "./tool-call.ts"
 
 export interface AntigravityConversation {
   readonly id: string
@@ -117,6 +119,29 @@ function antigravitySessionMatcher(read: (file: string) => Promise<string>): Mat
 export const antigravityTranscriptPath = (id: string, home: string = userHome()): string =>
   join(home, ".gemini", "antigravity-cli", "brain", id, ".system_generated", "logs", "transcript.jsonl")
 
+interface TranscriptFile {
+  readonly path: string
+  readonly encoded: boolean
+}
+
+async function transcriptFile(id: string, read: (file: string) => Promise<string>): Promise<TranscriptFile> {
+  const short = antigravityTranscriptPath(id)
+  const full = short.replace(/\.jsonl$/, "_full.jsonl")
+  const written =
+    read === readTextFileBounded
+      ? await stat(full).then(
+          (info) => info.isFile() && info.size > 0,
+          () => false,
+        )
+      : Boolean(await read(full).catch(() => ""))
+  return written ? { path: full, encoded: false } : { path: short, encoded: true }
+}
+
+interface Pending {
+  readonly callId: string
+  readonly questions?: unknown
+}
+
 interface Step {
   readonly type?: string
   readonly created_at?: string
@@ -133,7 +158,7 @@ const userText = (content: string): string =>
 
 interface AntigravityState {
   readonly messages: Message[]
-  readonly pending: string[]
+  readonly pending: Pending[]
   steps: number
   idle?: boolean
   woke?: boolean
@@ -144,7 +169,7 @@ function push(state: AntigravityState, message: Message): void {
   state.woke = false
 }
 
-function stepAntigravity(line: string, state: AntigravityState, sessionId: string): AntigravityState {
+function stepAntigravity(line: string, state: AntigravityState, sessionId: string, encoded: boolean): AntigravityState {
   const n = state.steps++
   let step: Step
   try {
@@ -167,16 +192,18 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
     const blocks: ContentBlock[] = text.trim() ? [{ type: "text", text }] : []
     for (const [i, call] of (step.tool_calls ?? []).entries()) {
       const callId = `${n}.${i}`
-      state.pending.push(callId)
-      blocks.push({ type: "tool_call", callId, name: String(call.name ?? "tool"), input: call.args })
+      const args = encoded && isObject(call.args) ? decodeAntigravityArgs(call.args) : call.args
+      const { name, input } = antigravityCall(String(call.name ?? "tool"), args)
+      state.pending.push({ callId, questions: input.questions })
+      blocks.push({ type: "tool_call", callId, name, input })
     }
     state.idle = !step.tool_calls?.length
     if (blocks.length > 0) push(state, { role: "assistant", blocks, timestamp, sessionId })
   } else if (step.type === "GENERIC" && state.pending.length > 0) {
-    const callId = state.pending.shift() as string
+    const { callId, questions } = state.pending.shift() as Pending
     push(state, {
       role: "user",
-      blocks: [{ type: "tool_result", callId, output: text, isError: false }],
+      blocks: [{ type: "tool_result", callId, output: antigravityAnswers(questions, text), isError: false }],
       timestamp,
       sessionId,
     })
@@ -184,14 +211,14 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
   return state
 }
 
-export const antigravityFold = (sessionId: string): JsonlFold<AntigravityState> => ({
+export const antigravityFold = (sessionId: string, encoded = true): JsonlFold<AntigravityState> => ({
   initial: () => ({ messages: [], pending: [], steps: 0 }),
-  step: (line, state) => stepAntigravity(line, state, sessionId),
+  step: (line, state) => stepAntigravity(line, state, sessionId, encoded),
   messages: (state) => state.messages,
 })
 
-export function parseAntigravityTranscript(raw: string, sessionId: string): Message[] {
-  const fold = antigravityFold(sessionId)
+export function parseAntigravityTranscript(raw: string, sessionId: string, encoded = true): Message[] {
+  const fold = antigravityFold(sessionId, encoded)
   let state = fold.initial()
   for (const line of raw.split("\n")) state = fold.step(line, state)
   return state.messages
@@ -220,21 +247,25 @@ export function antigravityHistoryReader(
     ...EMPTY_HISTORY,
     matchSession: (worktree, origin) => antigravitySessionMatcher(read)(worktree, origin),
     sessionMatcher: () => antigravitySessionMatcher(read),
-    readHistory: async (id) =>
-      parseAntigravityTranscript(await read(antigravityTranscriptPath(id)).catch(() => ""), id),
+    readHistory: async (id) => {
+      const { path, encoded } = await transcriptFile(id, read)
+      return parseAntigravityTranscript(await read(path).catch(() => ""), id, encoded)
+    },
     ...(read === readTextFileBounded
       ? {
-          readHistoryWindow: (id: string, range: HistoryRange) =>
-            readJsonlWindow(antigravityTranscriptPath(id), antigravityFold(id), range).catch((err) => {
+          readHistoryWindow: async (id: string, range: HistoryRange) => {
+            const { path, encoded } = await transcriptFile(id, read)
+            return readJsonlWindow(path, antigravityFold(id, encoded), range).catch((err) => {
               if ((err as NodeJS.ErrnoException).code === "ENOENT") return fullHistory([], range)
               throw err
-            }),
+            })
+          },
         }
       : {}),
     readSessionModel: async (id) =>
-      parseAntigravitySessionModel(await read(antigravityTranscriptPath(id)).catch(() => "")),
+      parseAntigravitySessionModel(await read((await transcriptFile(id, read)).path).catch(() => "")),
     transcriptPath: async (id) => {
-      const path = antigravityTranscriptPath(id)
+      const { path } = await transcriptFile(id, read)
       const written =
         read === readTextFileBounded
           ? await stat(path).then(
