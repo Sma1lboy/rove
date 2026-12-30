@@ -253,12 +253,10 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
   }
   const canHandle = (card: Card) =>
     !!card.attention && !card.attention.gateId && card.attention.state !== "decision_needed"
-  const active = live.filter((card) => canHandle(card) && !card.attention?.later)
   const ack = (card: Card) => {
     closePeekOf(card)
     if (card.attention) void updateEpisode(model, card.attention, "handle")
   }
-  const ackAll = () => active.forEach(ack)
   const replied = (card: Card) => {
     if (canHandle(card) && !card.attention?.deliveryId) return ack(card)
     toast(t("inbox.replied", { name: card.label }), "success")
@@ -297,7 +295,6 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     canHandle,
     later,
     laterLabel,
-    active: active.length,
     recent,
     cards,
     now,
@@ -307,7 +304,6 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     closePeek,
     togglePeek,
     ack,
-    ackAll,
     replied,
     answerFirst,
     peekOf,

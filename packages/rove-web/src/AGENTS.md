@@ -139,6 +139,9 @@ Three hard rules:
 
 `test/act-on-click.test.ts` refuses a new write that does none of these; `// act-ok: <reason>` is for one that needs none.
 
+**Fewer words.** A choice the user can undo takes effect on the pick: no second button, no confirm; show an Undo toast when something left the screen. Ask first only for what cannot be undone, what reaches other people, or what costs money.
+Text under a control says only what its label does not: scope, default, what is lost. If a control needs its sentence to be understood, change the control.
+
 ## Loading: one look for every region that shows bridge data
 
 A region that shows something read from the bridge has three looks and no others. The owner asked for this after seeing a list blur into focus on one page and pop in on the next.
