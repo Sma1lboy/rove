@@ -1,5 +1,4 @@
 import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { type ReactNode, useState } from "react"
@@ -145,13 +144,17 @@ export function EngineRename(props: {
   onCancel: () => void
 }) {
   const [name, setName] = useState(props.name)
+  const commit = () => {
+    if (props.busy) return
+    if (name.trim() === props.name.trim()) return props.onCancel()
+    props.onSave(name)
+  }
   return (
     <form
       className={props.mono ? ENG_COMMAND_FORM : ENG_ACTIONS}
       onSubmit={(ev) => {
         ev.preventDefault()
-        if (props.busy) return
-        props.onSave(name)
+        commit()
       }}
     >
       <input
@@ -159,9 +162,14 @@ export function EngineRename(props: {
         // biome-ignore lint/a11y/noAutofocus: the rename field just opened
         autoFocus
         value={name}
+        readOnly={props.busy}
+        aria-busy={props.busy}
         aria-label={props.label ?? t("settings.engines.rename")}
         placeholder={props.placeholder ?? t("settings.engines.namePlaceholder")}
         onChange={(ev) => setName(ev.target.value)}
+        onBlur={(ev) => {
+          if (ev.target.ownerDocument?.activeElement !== ev.target) commit()
+        }}
         onKeyDown={(ev) => {
           if (ev.nativeEvent.isComposing || ev.keyCode === 229) return
           if (ev.key === "Escape") {
@@ -172,10 +180,6 @@ export function EngineRename(props: {
           }
         }}
       />
-      <Button tone="primary" type="submit" busy={props.busy}>
-        {t("settings.engines.save")}
-      </Button>
-      <Button onClick={props.onCancel}>{t("settings.engines.cancel")}</Button>
     </form>
   )
 }

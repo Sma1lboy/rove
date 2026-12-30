@@ -1,11 +1,12 @@
 import { RELEASE_CHANNELS } from "@sma1lboy/rove-core/release-channels.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { checkForUpdate, updateState, useCatalog, versionLabel } from "../desktop/update-view.tsx"
 import { ownBuild, readServedBuild } from "../desktop/version-reload.ts"
@@ -33,15 +34,13 @@ function UpdateRows({ client }: { client: BridgeClient }) {
   const u = useCatalog()
   const state = useStore(updateState)
   const { prefs } = usePrefs()
-  const [phase, setPhase] = useState<"idle" | "checking" | "done" | "failed">("idle")
-  const run = () => {
+  const [phase, setPhase] = useState<"checking" | "done" | "failed">("checking")
+  const run = useCallback(() => {
     setPhase("checking")
     void checkForUpdate(client, prefs.updateChannel).then((ok) => setPhase(ok ? "done" : "failed"))
-  }
-  const pick = (next: Prefs["updateChannel"]) => {
-    setPhase("idle")
-    void setPref(client, "updateChannel", next)
-  }
+  }, [client, prefs.updateChannel])
+  useEffect(() => run(), [run])
+  const pick = (next: Prefs["updateChannel"]) => void setPref(client, "updateChannel", next)
   const info = state?.info ?? null
   const unknown = phase === "failed" || (phase === "done" && info === null)
   const result =
@@ -71,7 +70,31 @@ function UpdateRows({ client }: { client: BridgeClient }) {
         checked={prefs.updateNotify}
         onChange={(next) => void setPref(client, "updateNotify", next)}
       />
-      <Row settingId="about.updateCheck" label={ts("general.updates")}>
+      <Row
+        settingId="about.updateCheck"
+        label={ts("general.updates")}
+        hint={
+          result ? (
+            <>
+              <span className={tone}>{result}</span>
+              {info?.hasUpdate ? (
+                <>
+                  {" · "}
+                  <code className="font-mono">rove update</code>
+                </>
+              ) : info?.source && state ? (
+                ` · ${u.current} ${versionLabel(state.current, info, u)} · ${u.latest} v${info.latest}`
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        {phase === "checking" && <Dots />}
+        {phase === "done" && state && info && !info.source && !info.hasUpdate && (
+          <span className={SETTINGS_VALUE} title={`${u.latest} v${info.latest}`}>
+            {`${u.current} v${state.current} · ${u.latest} v${info.latest}`}
+          </span>
+        )}
         {phase === "done" && info?.hasUpdate && (
           <Button
             onClick={() => {
@@ -82,28 +105,8 @@ function UpdateRows({ client }: { client: BridgeClient }) {
             {ts("general.updateOpenPage")}
           </Button>
         )}
-        <Button disabled={phase === "checking"} onClick={run}>
-          {phase === "checking" ? ts("general.updateChecking") : ts("general.updateCheckButton")}
-        </Button>
+        {unknown && <Button onClick={run}>{ts("general.updateCheckButton")}</Button>}
       </Row>
-      {result && (
-        <Row
-          label={<span className={tone}>{result}</span>}
-          hint={
-            info?.hasUpdate ? (
-              <code className="font-mono">rove update</code>
-            ) : info?.source && state ? (
-              `${u.current} ${versionLabel(state.current, info, u)} · ${u.latest} v${info.latest}`
-            ) : undefined
-          }
-        >
-          {phase === "done" && state && info && !info.source && (
-            <span className={SETTINGS_VALUE} title={`${u.latest} v${info.latest}`}>
-              {`${u.current} v${state.current} · ${u.latest} v${info.latest}`}
-            </span>
-          )}
-        </Row>
-      )}
     </>
   )
 }
