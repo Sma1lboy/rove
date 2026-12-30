@@ -93,7 +93,7 @@ function slug(name: string): string {
     .replace(/-+$/, "")
 }
 
-function agentsMd(name: string, cli: string, off: readonly BotConnector[] = []): string {
+export function agentsMd(name: string, cli: string, off: readonly BotConnector[] = []): string {
   return `# ${name}
 
 You are ${name}, the owner's standing personal agent, running as a Rove session in this directory on their own

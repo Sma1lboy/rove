@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { fileURLToPath } from "node:url"
 
+import { agentsMd } from "../../bots/store.ts"
 import { MAGPIE_ENGINE } from "../core/magpie.ts"
 import { headlessEngineIds } from "../core/registry.ts"
 
@@ -9,6 +10,7 @@ declare const ROVE_HEADLESS_BUILD: Record<string, string>
 export async function headlessBuild(
   engine: string,
   entry = fileURLToPath(new URL("./host.ts", import.meta.url)),
+  rules = agentsMd("bot", "rove"),
 ): Promise<string> {
   const result = await Bun.build({
     entrypoints: [entry],
@@ -34,7 +36,7 @@ export async function headlessBuild(
     ],
   })
   if (!result.success) throw new AggregateError(result.logs, "could not fingerprint the bot runtime")
-  const hash = createHash("sha256")
+  const hash = createHash("sha256").update(rules)
   for (const output of result.outputs) hash.update(new Uint8Array(await output.arrayBuffer()))
   return hash.digest("hex")
 }

@@ -47,7 +47,10 @@ rove api send --task-id "$(rove bot open scout)" --prompt "what is waiting on me
 
 ## Reactions
 
-A bot may put an emoji on your message when a person would: 😂 to a joke, 🎉 to good news, ❤️ to thanks, 😢 or 💪 to bad news, 👌 to an instruction it simply accepts. It decides by itself, and most messages get none.
+A bot puts an emoji on your message where a person would. It decides by itself:
+
+- **Usually one:** a short message with a decision or go-ahead (👌 👍), thanks or praise (❤️), a joke (😂), good news (🎉), or bad news or a bad mood (😢 💪). Words may follow or not.
+- **Usually none:** a plain question, something to look up, a bug report, a long brief, an added detail. A question is always answered in words.
 
 The ten it uses are 👌 👍 ❤️ 😂 🎉 👀 🤔 🙏 😢 💪. There is nothing to set up. You cannot react back.
 

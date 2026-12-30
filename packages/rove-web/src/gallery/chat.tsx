@@ -14,7 +14,7 @@ import { Thinking, ToolRow, ToolsFold } from "../transcript/transcript-parts.tsx
 import { BrowserLogo } from "../ui/brand/browser-logo.tsx"
 import { RoveMark, RoveWordmark } from "../ui/brand/rove-mark.tsx"
 import { GROUP_REACTION, GROUP_REACTION_EMOJI } from "../ui/chat/bot.ts"
-import { CHAT, REACTION } from "../ui/chat/transcript.ts"
+import { CHAT, CHAT_BUBBLE, CHAT_REACTION, REACTION } from "../ui/chat/transcript.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { BrowserPickerRow } from "../ui/pages/browser-picker-row.tsx"
 import { DiagramTile } from "./diagram-tile.tsx"
@@ -256,16 +256,24 @@ function More() {
           ))}
         </div>
       </Tile>
-      <Tile name="Reaction chips" from="ui/chat/transcript.ts, ui/chat/bot.ts" wide>
-        <div className="flex flex-wrap items-center gap-2">
-          {BOT_REACTIONS.map((emoji) => (
-            <span key={emoji} className={REACTION}>
-              {emoji}
+      <Tile name="Reactions" from="ui/chat/transcript.ts, ui/chat/bot.ts" wide>
+        <div className="flex w-full flex-col gap-2 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {BOT_REACTIONS.map((emoji) => (
+              <span key={emoji} className={REACTION}>
+                {emoji}
+              </span>
+            ))}
+            <span className={GROUP_REACTION}>
+              <span className={GROUP_REACTION_EMOJI}>🎉</span>
             </span>
-          ))}
-          <span className={GROUP_REACTION}>
-            <span className={GROUP_REACTION_EMOJI}>🎉</span>
-          </span>
+          </div>
+          <div className={`${CHAT} items-start pl-3`} data-bot="">
+            <div className={CHAT_BUBBLE}>
+              We shipped it
+              <span className={CHAT_REACTION}>🎉</span>
+            </div>
+          </div>
         </div>
       </Tile>
     </>

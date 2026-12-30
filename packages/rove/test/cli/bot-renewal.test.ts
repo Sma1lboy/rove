@@ -27,7 +27,7 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-it("leaves a relocated runtime alone, then renews once for a changed transitive dependency", async () => {
+it("leaves a relocated runtime alone, then renews once for a changed transitive dependency or bot rule", async () => {
   const builds = ["one", "two", "three"].map((release, index) => {
     const dir = join(home, "releases", release)
     mkdirSync(dir, { recursive: true })
@@ -38,10 +38,12 @@ it("leaves a relocated runtime alone, then renews once for a changed transitive 
     return join(dir, "host.ts")
   })
   const script = `import { headlessBuild } from "@sma1lboy/rove-core/engine/headless/build.ts"
-    for (const file of ${JSON.stringify(builds)}) console.log(await headlessBuild("codex", file))`
-  const [old, same, changed] = execFileSync("bun", ["-e", script], { encoding: "utf8" }).trim().split("\n")
+    for (const file of ${JSON.stringify(builds)}) console.log(await headlessBuild("codex", file))
+    console.log(await headlessBuild("codex", ${JSON.stringify(builds[0])}, "other rules"))`
+  const [old, same, changed, otherRules] = execFileSync("bun", ["-e", script], { encoding: "utf8" }).trim().split("\n")
   expect(same).toEqual(old)
   expect(changed).not.toEqual(old)
+  expect(otherRules).not.toEqual(old)
   createBot({ name: "ben", id: "ben" })
   updateBot("ben", { taskId: "T-ben" })
   live("ben", { build: old })

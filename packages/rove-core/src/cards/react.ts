@@ -28,6 +28,11 @@ export function readReactions(text: string): { readonly reacts: readonly BotReac
 
 export const withoutReactions = (text: string): string => readReactions(text).text
 
+export function keepReactions(earlier: string, text: string): string {
+  const lines = earlier.slice(0, earlier.length - withoutReactions(earlier).length).trim()
+  return lines ? `${lines}\n${text}` : text
+}
+
 export function reactsOnly(text: string): boolean {
   const read = readReactions(text)
   return read.text !== text && read.text.trim() === ""
