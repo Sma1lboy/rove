@@ -67,6 +67,11 @@ const pane = html(
 )
 
 const CODE = `import { serve } from "./server"\n\nexport async function main(port: number) {\n\tconst app = await serve({ port, dir: "dist" })\n\t// restart when a file changes\n\tapp.watch("src/**/*.ts", () => app.restart())\n\treturn app.url\n}`
+const lit = (line: string) =>
+  line
+    .split(/("[^"]*"|\b(?:import|export|async|function|const|await|return|from)\b)/)
+    .map((bit, i) => (i % 2 ? `<span class="${bit.startsWith('"') ? "s" : "k"}">${bit}</span>` : bit.replace(/&/g, "&amp;").replace(/</g, "&lt;")))
+    .join("")
 const docs = html(
   "Getting started",
   `@font-face{font-family:Plex;src:url(/fonts/ibm-plex-sans-latin.woff2) format("woff2");font-weight:100 700}@font-face{font-family:JB;src:url("/fonts/jetbrains-mono-latin.woff2") format("woff2");font-weight:100 800}@font-face{font-family:Plex;src:url(/fonts/none.woff2);unicode-range:U+0400-04FF}
@@ -76,7 +81,7 @@ code,kbd,pre{font-family:JB,monospace;font-size:.86em}p code,li code{background:
 blockquote{margin:20px 0;padding:10px 16px;border-left:4px solid var(--brand);background:color-mix(in srgb,var(--brand) 9%,transparent)}ol li::marker{color:var(--brand);font-weight:700}a[href^=http]::after{content:" ↗";font-size:.8em}ul.check{list-style:none;padding:0}ul.check li{padding-left:26px;position:relative}ul.check li::before{content:"✓";position:absolute;left:4px;color:var(--good);font-weight:700}
 @media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}.side{display:none}}`,
   `<header><b>Handbook</b><a href="#">Guide</a><a href="#">API</a><kbd>⌘ K</kbd></header><div class="cols"><nav class="side"><ul>${["Install", "Configure", "Deploy", "Upgrade"].map((x) => `<li><a href="#">${x}</a></li>`).join("")}</ul></nav><article><h1>Getting started with a very small server</h1>${[1, 2, 3]
-    .map((n) => `<h2 id="h${n}">Step ${n}</h2><p>${LOREM} Read <a href="https://example.com">the longer story</a> or run <code>bun run start --port ${3000 + n}</code> first, and <em>keep the <strong>terminal</strong> open</em> while it <u>warms up</u>.</p><pre id="code${n}">${CODE.split("\n").map((l) => `<span class="l">${l.replace(/&/g, "&amp;").replace(/\b(import|export|async|function|const|await|return|from)\b/g, '<span class="k">$1</span>').replace(/"[^"]*"/g, (s) => (s.includes("=") ? s : `<span class="s">${s}</span>`)).replace('class=<span class="s">"k"</span>', 'class="k"')}</span>`).join("")}</pre><ol start="${n * 4}"><li>Open the page and wait for the light to turn green.</li><li>Press <kbd>Enter</kbd> twice.<ul><li>Nested, with a circle</li><li>And another one</li></ul></li><li>${LOREM}</li></ol><blockquote>Nothing here is sent anywhere.</blockquote><ul class="check"><li>Works offline</li><li>No account</li></ul>`)
+    .map((n) => `<h2 id="h${n}">Step ${n}</h2><p>${LOREM} Read <a href="https://example.com">the longer story</a> or run <code>bun run start --port ${3000 + n}</code> first, and <em>keep the <strong>terminal</strong> open</em> while it <u>warms up</u>.</p><pre id="code${n}">${CODE.split("\n").map((l) => `<span class="l">${lit(l)}</span>`).join("")}</pre><ol start="${n * 4}"><li>Open the page and wait for the light to turn green.</li><li>Press <kbd>Enter</kbd> twice.<ul><li>Nested, with a circle</li><li>And another one</li></ul></li><li>${LOREM}</li></ol><blockquote>Nothing here is sent anywhere.</blockquote><ul class="check"><li>Works offline</li><li>No account</li></ul>`)
     .join("")}</article><nav class="side">On this page<ul><li>Step 1</li><li>Step 2</li></ul></nav></div>`,
 )
 

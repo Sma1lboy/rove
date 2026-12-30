@@ -212,6 +212,7 @@ export function BrowserAnnotate({
     if (!link || !frame.current) return told(await film(el, await openCapture()))
     const capture = drawnCapture(link, frame.current)
     const drawn = await film(el, capture).catch((err: unknown) => {
+      console.warn("The page could not be drawn", err)
       if (!canCapture()) throw err
       return null
     })

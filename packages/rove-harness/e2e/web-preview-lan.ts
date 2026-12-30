@@ -9,7 +9,7 @@ import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
 import { markColor, marksIn } from "./markup/picture.ts"
 import { askedIn, freshFrom, refuseCapture, sentTo } from "./markup/sent.ts"
-import { button, openShadows, tools } from "./markup/tools.ts"
+import { button, keepShadows, tools } from "./markup/tools.ts"
 import { lanSite } from "./preview-origin/lan-site.ts"
 import { lanAddress, plainSite, viteSite } from "./preview-origin/sites.ts"
 import { step } from "./steps.ts"
@@ -65,7 +65,7 @@ async function walk({ name, url, rovePort, task, shares = false }: Setup, sites:
     viewport: { width: 1440, height: 900 },
     ...(SHOTS ? { recordVideo: { dir: join(SHOTS, "video"), size: { width: 1440, height: 900 } } } : {}),
   })
-  await context.addInitScript(openShadows)
+  await context.addInitScript(keepShadows)
   await context.addInitScript(refuseCapture)
   await context.addInitScript(
     ([id, tabs]) => {

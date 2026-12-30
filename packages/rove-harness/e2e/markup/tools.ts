@@ -12,17 +12,21 @@ interface Spot {
 const spotsIn = () => {
   const all: { kind: string; text: string; hidden: boolean; left: number; top: number; bottom: number }[] = []
   for (const host of document.querySelectorAll("[data-rove-marks]"))
-    for (const svg of host.shadowRoot?.querySelectorAll<SVGElement>("svg") ?? []) {
+    for (const svg of (Reflect.get(window, "__roveRoots") as WeakMap<Element, ShadowRoot>).get(host)?.querySelectorAll<SVGElement>("svg") ?? []) {
       const { left, top, bottom } = svg.firstElementChild!.getBoundingClientRect()
       all.push({ kind: svg.firstElementChild!.tagName, text: svg.textContent ?? "", hidden: svg.style.visibility === "hidden", left, top, bottom })
     }
   return all
 }
 
-export const openShadows = () => {
+export const keepShadows = () => {
   const real = Element.prototype.attachShadow
+  const roots = new WeakMap<Element, ShadowRoot>()
+  Reflect.set(window, "__roveRoots", roots)
   Element.prototype.attachShadow = function (init) {
-    return real.call(this, { ...init, mode: "open" })
+    const root = real.call(this, init)
+    roots.set(this, root)
+    return root
   }
 }
 

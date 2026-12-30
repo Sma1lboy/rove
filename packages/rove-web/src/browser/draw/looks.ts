@@ -72,9 +72,7 @@ const TEXT: Listed = [
   ["letter-spacing", "normal"],
   ["word-spacing", "0px"],
   ["color", ""],
-  ["-webkit-text-fill-color", ""],
   ["-webkit-text-stroke-width", "0px"],
-  ["-webkit-text-stroke-color", ""],
   ["paint-order", "normal"],
   ["text-shadow", "none"],
   ["text-transform", "none"],
@@ -207,7 +205,7 @@ const maskOf = (cs: CSSStyleDeclaration): string => {
   return css
 }
 
-const outlineOf = (cs: CSSStyleDeclaration): string =>
+export const outlineOf = (cs: CSSStyleDeclaration): string =>
   cs.outlineStyle === "none" || px(cs.outlineWidth) === 0
     ? ""
     : `outline:${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor};outline-offset:${cs.outlineOffset};`
@@ -217,7 +215,11 @@ export const boxLook = (cs: CSSStyleDeclaration, borders = true): string =>
 
 export const effectsOf = (cs: CSSStyleDeclaration): string => `${listed(cs, EFFECTS)}${maskOf(cs)}`
 
-export const textLook = (cs: CSSStyleDeclaration): string => listed(cs, TEXT)
+export const textLook = (cs: CSSStyleDeclaration): string => {
+  const fill = cs.webkitTextFillColor
+  const stroke = px(cs.webkitTextStrokeWidth) > 0 ? `-webkit-text-stroke-color:${cs.webkitTextStrokeColor};` : ""
+  return `${listed(cs, TEXT)}${fill && fill !== cs.color ? `-webkit-text-fill-color:${fill};` : ""}${stroke}`
+}
 
 export const layoutOf = (cs: CSSStyleDeclaration): string =>
   `flex:none;grid-area:${cs.gridArea || "auto"};${listed(cs, LAYOUT)}`

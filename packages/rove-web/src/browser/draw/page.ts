@@ -18,7 +18,7 @@ import {
   times,
   touches,
 } from "./geometry.ts"
-import { backgroundOf, boxLook, effectsOf, lineOf, shadeBy } from "./looks.ts"
+import { backgroundOf, boxLook, effectsOf, lineOf, outlineOf, shadeBy } from "./looks.ts"
 import { drawInlinePseudos, drawMarker, drawPseudos } from "./pseudo.ts"
 import { type Part, part } from "./sheet.ts"
 import { drawText, isVector, spotOf } from "./text.ts"
@@ -118,7 +118,8 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
     if (SKIP.has(tag)) return
     const r = el.getBoundingClientRect()
     const away = !touches(r, view, 64)
-    if (away && !el.firstElementChild && !el.shadowRoot && tag !== "slot") return
+    const empty = !el.firstElementChild && !el.shadowRoot && tag !== "slot" && !el.hasAttribute("data-rove-marks")
+    if (away && empty) return
     const cs = styleOf(el)
     if (cs.display === "none" || cs.opacity === "0" || cs.contentVisibility === "hidden") return
     if (cs.display === "contents" || tag === "slot") {
@@ -274,7 +275,11 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
     if (isVector(el) || WHOLE.has(el.localName)) return
     const lines = collapsed && shown ? collapsedBorders(cs, size) : null
     if (lines) made.kids.push(lines)
-    if (native) made.kids.push(part("button", `color-scheme:${schemeOf(cs, doc)};`, placed(0, 0, ...size), true))
+    if (native) {
+      const off: Record<string, string> = (el as HTMLButtonElement).disabled ? { disabled: "" } : {}
+      const face = `color-scheme:${schemeOf(cs, doc)};${outlineOf(cs)}`
+      made.kids.push(part("button", face, placed(0, 0, ...size), true, [], off))
+    }
     const gutters = clips && over && shown ? guttersOf(el, cs) : [0, 0]
     let inside = outer
     if (gutters[0] + gutters[1] > 0) {

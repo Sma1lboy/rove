@@ -8,7 +8,7 @@ import { fallbackParts } from "./markup/fallback.ts"
 import { lesson, lessonAt } from "./markup/lesson.ts"
 import { drawnCapture, markColor, marksIn } from "./markup/picture.ts"
 import { askedIn, freshFrom, sentTo } from "./markup/sent.ts"
-import { button, openShadows, tools } from "./markup/tools.ts"
+import { button, keepShadows, tools } from "./markup/tools.ts"
 import { matching, step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -43,7 +43,7 @@ async function visit(url: string, task: string, path: string, phone: boolean) {
       : { viewport: { width: 1600, height: 900 } }),
     ...(SHOTS && !phone ? { recordVideo: { dir: join(SHOTS, "video"), size: { width: 1600, height: 900 } } } : {}),
   })
-  await context.addInitScript(openShadows)
+  await context.addInitScript(keepShadows)
   await context.addInitScript(
     ([id, column]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return
@@ -349,6 +349,9 @@ const PARTS = {
     const shown = await (await m.frame()).evaluate(() => [...document.querySelectorAll("[data-rove-marks]")].every((el) => el.closest("dialog") && el.matches(":popover-open")))
     check("an open dialog can be marked, above it", shown && (await m.spots()).length === 2, await m.spots())
     await shot(seat.page, "dialog")
+    const color = await markColor(seat.page)
+    const [sent] = await Promise.all((await send(seat)).map((png) => marksIn(seat.page, png, color)))
+    check("and its marks are in the picture", (sent?.marked ?? 0) > 80 && (await askedIn(seat.page)) === 0, sent)
     return seat
   },
 
@@ -409,6 +412,9 @@ const PARTS = {
     const later = (await m.spots())[0]!
     check("a flick keeps going a little, and the mark goes along", now > gone + 160 && Math.abs(mark.top - later.top - (now - gone)) <= 1, [gone, now, mark.top, later.top])
     await shot(page, "phone")
+    const color = await markColor(page)
+    const [sent] = await Promise.all((await send(seat)).map((png) => marksIn(page, png, color)))
+    check("a phone sends its picture without a question too", (sent?.marked ?? 0) > 80 && (await askedIn(page)) === 0, sent)
     return seat
   },
 

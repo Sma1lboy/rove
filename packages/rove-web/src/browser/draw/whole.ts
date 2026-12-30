@@ -2,7 +2,7 @@ import type { Lost, Pair, Place, Scene } from "./desk.ts"
 import { BLANK, HATCH } from "./files.ts"
 import { drawBars } from "./frame.ts"
 import { type Edges, placed, px } from "./geometry.ts"
-import { boxLook, textLook } from "./looks.ts"
+import { boxLook, outlineOf, textLook } from "./looks.ts"
 import { drawPseudos } from "./pseudo.ts"
 import { escaped, part } from "./sheet.ts"
 import { FIELDS, schemeOf } from "./tree.ts"
@@ -211,7 +211,7 @@ function drawField(
   if (el.disabled) attrs.disabled = ""
   const native = isNative(el, cs, scene)
   const bare = native ? "" : `border:0 solid transparent;border-width:${cs.borderWidth};background:none;`
-  const css = `${textLook(cs)}padding:${cs.padding};text-align:${cs.textAlign};line-height:${cs.lineHeight};text-indent:${cs.textIndent};appearance:${cs.appearance};accent-color:${cs.accentColor};color-scheme:${schemeOf(cs, scene.doc)};${bare}`
+  const css = `${textLook(cs)}padding:${cs.padding};text-align:${cs.textAlign};line-height:${cs.lineHeight};text-indent:${cs.textIndent};appearance:${cs.appearance};accent-color:${cs.accentColor};color-scheme:${schemeOf(cs, scene.doc)};${bare}${native ? outlineOf(cs) : ""}`
   if (attrs.placeholder) {
     const hint = scene.styleOf(el, "::placeholder")
     desk.sheet.rule(css, "placeholder", `opacity:${hint.opacity};${textLook(hint)}`)
