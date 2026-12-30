@@ -1,3 +1,4 @@
+import type { Site } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient } from "../bridge.ts"
 import { MAX_RELAY_PROXY_BODY_BYTES } from "../relay/relay-adapters.ts"
 import {
@@ -7,8 +8,7 @@ import {
   relayed,
 } from "../relay/relay-transport.ts"
 import { createStore } from "../store.ts"
-import { clearStoredPorts, forgetApprovedPorts } from "./preview/approved-ports.ts"
-import { type PortHome, askedOf } from "./preview/port-home.ts"
+import { type PortHome, askedOf, siteKey } from "./preview/port-home.ts"
 
 export interface PathGrant {
   readonly grant: string
@@ -31,9 +31,8 @@ export type LocalProxyGrant = PathGrant | PreviewGrant
 const SW_READY_TIMEOUT_MS = 4000
 const WS_PROTO_PARAM = "_rove_wsp"
 
-const grantsByPort = new Map<string, LocalProxyGrant>()
-const keyOf = (port: number, home: PortHome | undefined): string => (home ? `${home.machine}\n${port}` : String(port))
-const activeGrants = new Map<string, number>()
+const grantsBySite = new Map<string, LocalProxyGrant>()
+const activeGrants = new Set<string>()
 const watchedClients = new WeakSet<BridgeClient>()
 
 export const proxyTrafficBytes = createStore(0)
@@ -43,17 +42,17 @@ let listenersInstalled = false
 let workerReady = false
 let workerReadyPromise: Promise<boolean> | null = null
 
-export function cachedProxyGrant(port: number, home?: PortHome): LocalProxyGrant | undefined {
-  return grantsByPort.get(keyOf(port, home))
+export function cachedProxyGrant(site: Site, home?: PortHome): LocalProxyGrant | undefined {
+  return grantsBySite.get(siteKey(site, home))
 }
 
-export function readyProxyGrant(port: number, home?: PortHome): LocalProxyGrant | undefined {
-  const grant = grantsByPort.get(keyOf(port, home))
+export function readyProxyGrant(site: Site, home?: PortHome): LocalProxyGrant | undefined {
+  const grant = grantsBySite.get(siteKey(site, home))
   return grant && ("origin" in grant || grant.sealed || grant.outer || workerReady) ? grant : undefined
 }
 
 export function resetProxyGrants(): void {
-  grantsByPort.clear()
+  grantsBySite.clear()
   activeGrants.clear()
 }
 
@@ -72,24 +71,17 @@ export function watchProxyReconnect(client: BridgeClient): void {
   })
 }
 
-export function resetProxyMemoryForTest(): void {
-  forgetApprovedPorts()
-  grantsByPort.clear()
-  activeGrants.clear()
+export function clearProxyTestState(): void {
+  resetProxyGrants()
   workerReady = false
   workerReadyPromise = null
-}
-
-export function clearProxyTestState(): void {
-  resetProxyMemoryForTest()
   proxyTrafficBytes.set(0)
   proxyGrantEpoch.set(0)
-  clearStoredPorts()
 }
 
 export const OUTER_PAGE = "/__rove/#"
 
-const inIosApp = (): boolean => Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port)
+export const inIosApp = (): boolean => Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port)
 
 export function canUseLocalProxy(isRelayed = relayed, ownAddresses = false): boolean {
   return !isRelayed || ((ownAddresses || inIosApp()) && "serviceWorker" in navigator)
@@ -383,28 +375,29 @@ export function relayMediaPage(): Promise<string | null> {
 
 export async function requestProxyGrant(
   client: BridgeClient,
-  port: number,
+  site: Site,
   isRelayed = relayed,
   opts?: { readonly refresh?: boolean; readonly home?: PortHome },
 ): Promise<LocalProxyGrant> {
   if (isRelayed && !canUseLocalProxy(true, true)) throw new Error("SW_UNAVAILABLE")
   if (isRelayed && inIosApp() && !(await ensureProxyWorker(true))) throw new Error("SW_UNAVAILABLE")
-  const known = opts?.refresh ? undefined : grantsByPort.get(keyOf(port, opts?.home))
-  const granted = known ?? (await askProxyGrant(client, port, opts?.home))
+  const known = opts?.refresh ? undefined : grantsBySite.get(siteKey(site, opts?.home))
+  const granted = known ?? (await askProxyGrant(client, site, opts?.home))
   if (isRelayed && !inIosApp() && !("outer" in granted && granted.outer)) throw new Error("no preview address")
-  grantsByPort.set(keyOf(port, opts?.home), granted)
+  grantsBySite.set(siteKey(site, opts?.home), granted)
   if ("origin" in granted) return granted
-  activeGrants.set(granted.grant, port)
+  activeGrants.add(granted.grant)
   if (granted.outer) return granted
   if (await ensureProxyWorker(isRelayed)) {
     const worker = navigator.serviceWorker.controller ?? (await navigator.serviceWorker.ready).active
+    const port = site.host === "localhost" && !site.tls ? site.port : 0
     if (worker) await postToWorker(worker, { type: "rove.proxyRegisterGrant", grant: granted.grant, port })
   }
   return granted
 }
 
-export const askProxyGrant = (client: BridgeClient, port: number, home?: PortHome): Promise<LocalProxyGrant> =>
-  client.request<LocalProxyGrant>("browser.proxyGrant", { port, own: !(relayed && inIosApp()), ...askedOf(home) })
+export const askProxyGrant = (client: BridgeClient, site: Site, home?: PortHome): Promise<LocalProxyGrant> =>
+  client.request<LocalProxyGrant>("browser.proxyGrant", { ...askedOf(site, home), own: !(relayed && inIosApp()) })
 
 export function buildProxyFrameUrl(
   at: Pick<PathGrant, "basePath" | "outer"> | Pick<PreviewGrant, "origin">,

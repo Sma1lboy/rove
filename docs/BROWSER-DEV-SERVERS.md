@@ -2,7 +2,7 @@
 
 Open the dev server your agent started, beside its session. It works from another device too, hot reload included.
 
-![A remote browser requests localhost, traffic crosses the tunnel, or the relay with a 512 KB cap, the host bridge checks loopback and confirmation, and proxies HTTP and HMR to the local dev server](assets/clients/localhost-proxy.svg)
+![A remote browser requests localhost, traffic crosses the tunnel, or the relay with a 512 KB cap, the host bridge checks the address, and proxies HTTP and HMR to the local dev server](assets/clients/localhost-proxy.svg)
 
 Rove finds the ports your session listens on. Click **Open :PORT** in **Files**, or the port on a blank **Browser** tab. You can also type `http://localhost:5173` there, or run:
 
@@ -12,8 +12,17 @@ rove api panel-show --view browser --url http://localhost:5173
 
 On a phone, tap a `localhost` link in a terminal to open it here.
 
-- A port you did not open yourself asks for confirmation once.
-- Only ports on `localhost` are opened, not other addresses on your network.
+It opens at once, also when an agent or a link brought it up.
+
+## Other addresses on your network
+
+Type `192.168.1.20:8080` or `nas.local` in the address bar. The page comes through the computer that runs the session, so it opens from anywhere you can open Rove.
+
+- Private IPv4 addresses, names that end in `.local`, and the computer's own name work. Public `http://` pages and `169.254.*` do not.
+- `https://` pages with a self-signed certificate open too. Rove does not check their certificate.
+- When a page redirects to another address or port, type that address yourself. Many routers and NAS boxes do this.
+- Only you can open these pages, not people you [share a session](SHARING.md) with.
+- In the iPhone app only `http://localhost` pages open this way.
 
 ## From your phone or another computer
 

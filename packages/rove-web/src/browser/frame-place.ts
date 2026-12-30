@@ -6,6 +6,8 @@ import { places, tabPrefix } from "./tab-places.ts"
 
 const LOADED_BASE = /^(?:https?:\/\/[^/]+|\/__port\/[^/]+)/
 
+const baseOf = (src: string): string => LOADED_BASE.exec(src)?.[0] ?? ""
+
 const whole = (url: string): string => (URL.canParse(url) ? new URL(url).href : url)
 
 const sansHash = (src: string): string => src.replace(/#.*$/, "")
@@ -25,11 +27,12 @@ export function useFramePlace(opts: {
   const prefix = tabPrefix(taskId, tab.id)
   const latest = useRef(opts)
   latest.current = opts
-  const pin = useRef({ want: src, src, n: 0, reloads, roamed: false })
+  const pin = useRef({ want: src, src, n: 0, reloads, roamed: false, proxied })
   const was = pin.current
   if (src !== was.want || reloads !== was.reloads) {
-    const anew = was.roamed || sansHash(src) === sansHash(was.want)
-    pin.current = { want: src, src, n: anew ? was.n + 1 : was.n, reloads, roamed: false }
+    const leavesPreview = (was.proxied || proxied) && baseOf(src) !== baseOf(was.want)
+    const anew = was.roamed || leavesPreview || sansHash(src) === sansHash(was.want)
+    pin.current = { want: src, src, n: anew ? was.n + 1 : was.n, reloads, roamed: false, proxied }
   }
   const { n, src: loaded } = pin.current
 
@@ -46,7 +49,7 @@ export function useFramePlace(opts: {
     const el = frame.current
     if (!el || !proxied || !loaded) return
     const made = linkFrame(el, browserUrl(latest.current.tab), prefix, latest.current.preview, (from, next, how) => {
-      const basePath = LOADED_BASE.exec(loaded)?.[0]
+      const basePath = baseOf(loaded)
       if (!basePath || pin.current.src !== loaded || pin.current.n !== n || last.current.url !== from) return
       pin.current = {
         ...pin.current,

@@ -110,7 +110,7 @@ describe("panel.show", () => {
     expect(await show()).toEqual({ reachable: true, frameable: true })
   })
 
-  it("a localhost http page is reachable via proxy when remote viewers support localProxy", async () => {
+  it("a page on this computer or its network is reachable via proxy when remote viewers support localProxy", async () => {
     const { ctx } = harness()
     await dispatch(
       "ui.viewing",
@@ -124,12 +124,16 @@ describe("panel.show", () => {
     )) as Reply
     expect(httpReply.url).toEqual({ reachable: true, frameable: true, via: "proxy" })
 
-    const httpsReply = (await dispatch(
-      "panel.show",
-      { taskId: "t1", view: "browser", url: "https://localhost:5173/app" },
-      ctx,
-    )) as Reply
-    expect(httpsReply.url).toMatchObject({ reachable: false, frameable: false })
+    const show = async (url: string) =>
+      ((await dispatch("panel.show", { taskId: "t1", view: "browser", url }, ctx)) as Reply).url
+    for (const url of [
+      "https://localhost:5173/",
+      "http://192.168.1.20:8080/",
+      "https://10.0.0.5/",
+      "http://nas.local/",
+    ])
+      expect(await show(url), url).toEqual({ reachable: true, frameable: true, via: "proxy" })
+    expect(await show("http://169.254.169.254/")).toMatchObject({ frameable: false })
   })
 
   it("a localhost page of a session whose files are on another computer is never this computer's own", async () => {
@@ -191,15 +195,15 @@ describe("panel.show", () => {
     ])
   })
 
-  it("an https page at a private address is refused before any connection", async () => {
+  it("an https page at a link-local address is refused before any connection", async () => {
     const { ctx } = harness()
     const reply = (await dispatch(
       "panel.show",
-      { taskId: "t1", view: "browser", url: "https://10.0.0.1/" },
+      { taskId: "t1", view: "browser", url: "https://169.254.169.254/" },
       ctx,
     )) as Reply
     expect(reply.url).toMatchObject({ reachable: false, frameable: false })
-    expect(reply.url?.reason).toMatch(/refused.*10\.0\.0\.1/)
+    expect(reply.url?.reason).toMatch(/refused.*169\.254\.169\.254/)
   })
 
   it("plain http is framed for localhost only", async () => {

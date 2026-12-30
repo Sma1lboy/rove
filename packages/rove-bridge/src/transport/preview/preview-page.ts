@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { CATALOGS } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
+import type { Site } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import { OPEN_PATH, PREVIEW_PASS_SCRIPT } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
 import { buildLocalProxyShim, injectHtmlShim } from "../local-proxy-shim.ts"
 import { COOKIE_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
@@ -68,8 +69,15 @@ try{for(var w=window;w!==w.parent&&!outer;w=w.parent)outer=w.parent.roveJar?w.pa
 
 const COOKIES_IN_OUTER = `Object.defineProperty(document,"cookie",{configurable:true,get:function(){return outer?outer.roveJar.read():""},set:function(v){if(outer)outer.roveJar.write(String(v),location.pathname)}});`
 
-const pageScript = ({ own, rove }: PreviewSite, port: number, relayed: boolean): string => `(function(){
-var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=/^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[\\/?#]|$)/i;
+function ownAddress({ host, port, tls }: Site): string {
+  const [here, there] = ["(?:localhost|127\\.0\\.0\\.1|\\[::1\\])", host.replaceAll(".", "\\.")]
+  if (host === "localhost" && !tls) return `https?://${here}:${port}`
+  const at = `${tls ? "https" : "http"}://${host === "localhost" ? here : there}`
+  return port === (tls ? 443 : 80) ? `${at}(?::${port})?` : `${at}:${port}`
+}
+
+const pageScript = ({ own, rove }: PreviewSite, site: Site, relayed: boolean): string => `(function(){
+var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=new RegExp(${JSON.stringify(`^${ownAddress(site)}(?=[/?#]|$)`)},"i");
 [["HTMLScriptElement","src"],["HTMLLinkElement","href"],["HTMLImageElement","src"],["HTMLAnchorElement","href"],["HTMLFormElement","action"],["HTMLIFrameElement","src"]].forEach(function(p){
   var proto=window[p[0]]&&window[p[0]].prototype,was=proto&&Object.getOwnPropertyDescriptor(proto,p[1]);
   if(was&&was.set)Object.defineProperty(proto,p[1],{configurable:true,enumerable:was.enumerable,get:was.get,set:function(v){was.set.call(this,typeof v==="string"?v.replace(LOOP,OWN):v)}});
@@ -82,27 +90,27 @@ ${relayed ? `if(parent!==outer)return;\n${linkTo("OWN")}` : linkScript("ROVE")}
 const POLICY_META =
   /<meta\b[^>]*(?:\bhttp-equiv\s*=\s*["']?content-security-policy|\bname\s*=\s*["']?referrer\b)[^>]*>/gi
 
-const localLinks = (port: number): RegExp =>
-  new RegExp(
-    `(\\s(?:src|href|action|formaction|poster)\\s*=\\s*["']?)https?://(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[/?#"'\\s>])`,
-    "gi",
-  )
+const localLinks = (site: Site): RegExp =>
+  new RegExp(`(\\s(?:src|href|action|formaction|poster)\\s*=\\s*["']?)${ownAddress(site)}(?=[/?#"'\\s>])`, "gi")
 
 const ROOTED_LINK = /(\s(?:src|href|action|formaction|poster)\s*=\s*["']?)(?=\/(?!\/))/gi
 
-export function previewHtml(html: string, site: PreviewSite, port: number, relayed: boolean, far = false): string {
-  const text = html.replace(POLICY_META, "").replace(localLinks(port), `$1${site.own}`)
+export function previewHtml(html: string, preview: PreviewSite, site: Site, relayed: boolean, far = false): string {
+  const text = html.replace(POLICY_META, "").replace(localLinks(site), `$1${preview.own}`)
   return injectHtmlShim(
     text,
-    `${buildLocalProxyShim({ port, relayed, far })}<script>${pageScript(site, port, relayed)}</script>`,
+    `${buildLocalProxyShim({ port: site.port, host: site.host, relayed, far })}<script>${pageScript(preview, site, relayed)}</script>`,
   )
 }
 
-export function sealedHtml(html: string, grant: string, prefix: string, port: number): string {
+export function sealedHtml(html: string, grant: string, prefix: string, site: Site): string {
   const text = html
     .replace(POLICY_META, "")
     .replace(ROOTED_LINK, `$1${prefix}`)
-    .replace(localLinks(port), `$1${prefix}`)
+    .replace(localLinks(site), `$1${prefix}`)
   const link = `<script>(function(){${linkScript("location.origin")}})();</script>`
-  return injectHtmlShim(text, `${buildLocalProxyShim({ grant, port, relayed: false })}${link}`)
+  return injectHtmlShim(
+    text,
+    `${buildLocalProxyShim({ grant, port: site.port, host: site.host, relayed: false })}${link}`,
+  )
 }

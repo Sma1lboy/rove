@@ -28,6 +28,7 @@ import { optEffort, optModel, taskOpDeps } from "../ops/tasks/tasks-shared.ts"
 import { widgetOp } from "../widgets/widget-ops.ts"
 import type { LocalPortProxy } from "./local-proxy.ts"
 import { isDesktopUserAgent, sendFrame, viewingFields } from "./peer.ts"
+import { placeAsked } from "./preview/asked.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
@@ -343,13 +344,6 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
   return result
 }
 
-function placeAsked({ far }: LocalPortProxy, a: Request["args"]): number {
-  const port = optInt(a, "port", 1, 65535)
-  if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
-  const taskId = optStr(a, "taskId")
-  return far && taskId !== undefined ? far.placeFor(taskId, port, optStr(a, "machine")) : port
-}
-
 export async function handleRequest(
   deps: BridgeDeps,
   localProxy: LocalPortProxy,
@@ -382,6 +376,7 @@ export async function handleRequest(
         name: await warmComputerName(),
         peer: conn.peer,
         localProxy: true,
+        lan: true,
         ...(localProxy.far ? { farPorts: true } : {}),
         inputOnce: true,
         attachments: { resume: true, sha256: true },
@@ -390,16 +385,16 @@ export async function handleRequest(
       }
     }
     case "browser.proxyGrant":
-      return localProxy.openFor(conn.credential, placeAsked(localProxy, a), {
+      return localProxy.openFor(conn.credential, placeAsked(localProxy.far, a), {
         origin: conn.pageOrigin,
         own: a.own === true,
         relayed: deps.tokenInQuery === true,
         closed: conn.closed.signal,
       })
     case "browser.previewProof":
-      return localProxy.relayPreviews.prove(placeAsked(localProxy, a), str(a, "nonce"))
+      return localProxy.relayPreviews.prove(placeAsked(localProxy.far, a), str(a, "nonce"))
     case "browser.portState":
-      return localProxy.far?.watch(placeAsked(localProxy, a), optStr(a, "seen"), conn.closed.signal)
+      return localProxy.far?.watch(placeAsked(localProxy.far, a), optStr(a, "seen"), conn.closed.signal)
     case "browser.ports": {
       const taskId = str(a, "taskId")
       const far = localProxy.far?.pages(taskId)

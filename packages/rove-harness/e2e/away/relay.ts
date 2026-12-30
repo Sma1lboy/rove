@@ -6,14 +6,22 @@ import { hop } from "./proxy.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 
-export async function localWorker(name: string, assets: string, root: string): Promise<number> {
+let starting: Promise<unknown> = Promise.resolve()
+
+export function localWorker(name: string, assets: string, root: string): Promise<number> {
+  const started = starting.catch(() => {}).then(() => startWorker(name, assets, root))
+  starting = started
+  return started
+}
+
+async function startWorker(name: string, assets: string, root: string): Promise<number> {
   const port = await freePort()
   const inspector = await freePort()
   const server = `http://127.0.0.1:${port}`
   spawn(
     "bunx",
     [
-      ...["wrangler@4", "dev", "--local", "--port", String(port), "--inspector-port", String(inspector)],
+      ...["--package", "wrangler@4", "wrangler", "dev", "--local", "--port", String(port), "--inspector-port", String(inspector)],
       ...["--assets", join(REPO, "packages", assets), "--persist-to", join(root, name)],
     ],
     { cwd: join(REPO, "packages", name), env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "ignore" },

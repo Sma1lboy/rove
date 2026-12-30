@@ -1,7 +1,10 @@
-import { Socket, connect } from "node:net"
+import { type LookupFunction, Socket, connect } from "node:net"
+import { hostname } from "node:os"
 import { StringDecoder } from "node:string_decoder"
 import { E2ESession } from "@hsinsekai-nanami/core"
 import { homeDir } from "../../env.ts"
+import { isLanHost } from "../../lib/pure/preview/lan-address.ts"
+import { lanIps } from "../ports/lan-lookup.ts"
 import { type PeerHandler, type RoomPeer, startAgentRoom } from "./agent-room.ts"
 import { EXEC_FAILED, type RunningExec, parseExecRequest, startExec } from "./exec-host.ts"
 import { type HostPairing, noteHostSeen, readHostPairing, readHostPairings, removeHostPairing } from "./store.ts"
@@ -82,7 +85,21 @@ function validPairing(pairing: HostPairing): boolean {
 function portRequest(raw: unknown): PortRequest | null {
   const { port, address } = (raw && typeof raw === "object" ? raw : {}) as { port?: unknown; address?: unknown }
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65_535) return null
-  return address === "127.0.0.1" || address === "::1" ? { port, address } : null
+  if (address === "127.0.0.1" || address === "::1") return { port, address }
+  return typeof address === "string" && isLanHost(address, hostname()) ? { port, address } : null
+}
+
+const lanLookup: LookupFunction = (host, { all }, done) => {
+  lanIps(host).then(
+    (ips) =>
+      all
+        ? done(
+            null,
+            ips.map((address) => ({ address, family: 4 })),
+          )
+        : done(null, ips[0] ?? "", 4),
+    (err) => done(err, ""),
+  )
 }
 
 interface Stream {
@@ -256,7 +273,7 @@ function servePeer(
       send({ t: "x", sid, e: refused ?? PORT_REFUSED })
       return
     }
-    const sock = connect(to.port, to.address)
+    const sock = connect({ port: to.port, host: to.address, lookup: lanLookup })
     let up = false
     ports.set(sid, sock)
     sock.on("connect", () => {

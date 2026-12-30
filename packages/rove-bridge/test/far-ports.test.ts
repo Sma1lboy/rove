@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { rmSync } from "node:fs"
 import { type Server, type Socket, createServer, connect as dial } from "node:net"
-import { tmpdir } from "node:os"
+import { hostname, networkInterfaces, tmpdir } from "node:os"
 import { join } from "node:path"
-import type { PortFailure, forwardLoopback } from "@sma1lboy/rove-core/machines/port-forward.ts"
+import { isPrivateV4 } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+import type { PortFailure, forwardPort } from "@sma1lboy/rove-core/machines/ports/port-forward.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
 import { LocalPortProxy } from "../src/transport/local-proxy.ts"
 import { FarPorts, type PortView } from "../src/transport/preview/far-ports.ts"
@@ -45,7 +46,10 @@ class Machines {
   private readonly conns = new Set<Socket>()
   private n = 0
 
-  readonly forward: typeof forwardLoopback = async (alias, _port, address) => {
+  readonly dialed: string[] = []
+
+  readonly forward: typeof forwardPort = async (alias, port, address) => {
+    this.dialed.push(`${alias} ${address}:${port}`)
     const path = join(tmpdir(), `rove-far-${process.pid}-${++this.n}.sock`)
     let failure: PortFailure | null = null
     const server: Server = createServer((conn) => {
@@ -116,7 +120,7 @@ async function rove() {
   }
   const state = async (taskId: string, seen?: string) =>
     (await call("browser.portState", { ...on(taskId), ...(seen ? { seen } : {}) })).result as PortView
-  return { machines, far, call, enter, state, on }
+  return { machines, far, call, enter, state, on, port: Number(new URL(page).port) }
 }
 
 describe("a place is a port on one computer", () => {
@@ -174,6 +178,46 @@ describe("a page on another computer", () => {
     expect(await code({ ...on("HERE"), machine: "gpu" })).toBe("MACHINE_UNREACHABLE")
     expect(await code({ ...on("D"), machine: undefined })).toBe("MACHINE_UNREACHABLE")
     expect(await code(on("P"))).toBe("PORT_UNSUPPORTED")
+  })
+})
+
+describe("a page on the network of another computer", () => {
+  test("goes by way of that computer, under its own address, apart from the same address here", async () => {
+    const { machines, call, on } = await rove()
+    machines.at.set("deck", site("nas").port)
+    const enter = async (args: object) => {
+      const reply = (await call("browser.proxyGrant", { ...args, own: true })).result as Record<string, string>
+      const { origin = "", ticket = "" } = reply
+      const opened = await fetch(`${origin}/__rove/open`, { method: "POST", body: ticket, headers: { Origin: origin } })
+      const Cookie = opened.headers.getSetCookie()[0]?.split(";")[0] ?? ""
+      return {
+        origin,
+        get: (path: string) => fetch(`${origin}${path}`, { headers: { Cookie, Referer: `${origin}/` } }),
+      }
+    }
+    const [byIp, byName] = [{ host: "10.9.8.7" }, { host: "nas.local" }]
+    const pages = [await enter({ ...on("D"), ...byIp }), await enter({ ...on("D"), ...byName }), await enter(on("D"))]
+    const here = await enter({ port: PORT, ...byIp })
+    expect(new Set([...pages, here].map((page) => page.origin)).size).toBe(4)
+    expect(await (await pages[0]?.get("/"))?.text()).toBe("nas 10.9.8.7:5173")
+    expect(await (await pages[1]?.get("/"))?.text()).toBe("nas nas.local:5173")
+    await pages[0]?.get("/login")
+    expect(await (await pages[0]?.get("/cookie"))?.text()).toBe("who=nas")
+    expect(await (await pages[1]?.get("/cookie"))?.text()).toBe("none")
+    expect(new Set(machines.dialed)).toEqual(new Set(["deck 10.9.8.7:5173", "deck nas.local:5173"]))
+  })
+
+  test("is held to the same limits, and is no way around to Rove here", async () => {
+    const { call, on, port } = await rove()
+    const code = async (args: object) =>
+      (await call("browser.proxyGrant", { ...on("D"), ...args, own: true })).error?.code
+    for (const host of ["169.254.169.254", "8.8.8.8", "example.com", hostname().split(".")[0]?.concat("-x")])
+      expect(await code({ host }), host).toBe("ADDRESS_REFUSED")
+    expect(await code({ ...on("P"), host: "10.9.8.7" })).toBe("PORT_UNSUPPORTED")
+    const own = Object.values(networkInterfaces())
+      .flat()
+      .find((a) => a && !a.internal && isPrivateV4(a.address))?.address
+    if (own) expect(await code({ host: own, port })).toBe("PORT_BLOCKED")
   })
 })
 

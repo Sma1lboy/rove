@@ -60,7 +60,7 @@ test("on a desktop a link to the computer opens in Rove's Browser like one in th
 
 test("a link printed on another computer opens in the panel, where it can reach that computer", () => {
   phone = false
-  setActiveBrowserContext("T", "mac", "deck")
+  setActiveBrowserContext("T", "deck")
   openTerminalLink("http://localhost:5173/app")
   expect(left).toEqual([])
   expect(panelShown("T")).toBe(true)

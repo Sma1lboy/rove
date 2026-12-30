@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { type Site, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient } from "../src/bridge.ts"
 import {
   cachedProxyGrant,
@@ -54,8 +55,10 @@ test("over the relay a browser opens no port at Rove's own address and carries n
   expect(canUseLocalProxy(true)).toBe(false)
   expect(canUseLocalProxy(true, true)).toBe(true)
   expect(canUseLocalProxy(false)).toBe(true)
-  await expect(requestProxyGrant(client, 5173, true)).rejects.toThrow("no preview address")
-  expect(cachedProxyGrant(5173)).toBeUndefined()
+  await expect(requestProxyGrant(client, siteOf("http://localhost:5173") as Site, true)).rejects.toThrow(
+    "no preview address",
+  )
+  expect(cachedProxyGrant(siteOf("http://localhost:5173") as Site)).toBeUndefined()
 
   await ensureProxyWorker(true)
   const { port1, port2 } = new MessageChannel()
@@ -77,5 +80,5 @@ test("the iPhone app, which draws ports in a view of its own, still asks", async
   )
   put(globalThis, "webkit", { messageHandlers: { port: { postMessage() {} } } })
   expect(canUseLocalProxy(true)).toBe(true)
-  expect(await requestProxyGrant(client, 5173, true)).toMatchObject({ port: 5173 })
+  expect(await requestProxyGrant(client, siteOf("http://localhost:5173") as Site, true)).toMatchObject({ port: 5173 })
 })

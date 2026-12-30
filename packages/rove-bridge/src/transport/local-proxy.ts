@@ -4,22 +4,17 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ServerWebSocket } from "bun"
 import { browserOriginAllowed } from "../auth/auth.ts"
 import { LocalCookieJar, stripClientSetCookie } from "./local-proxy-cookies.ts"
-import {
-  PROXY_PATH_PREFIX,
-  isConnectionRefused,
-  parseProxyPath,
-  rewriteLocation,
-  rewriteReferer,
-} from "./local-proxy-paths.ts"
+import { PROXY_PATH_PREFIX, parseProxyPath, rewriteLocation, rewriteReferer } from "./local-proxy-paths.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "./local-proxy-shim.ts"
 import { sseStream } from "./local-proxy-sse.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
 import { type FarPorts, PortDown } from "./preview/far-ports.ts"
-import { isFar, portAt } from "./preview/place.ts"
+import { hostAt, originAt, portAt, spotAt } from "./preview/place.ts"
 import { type PreviewSite, revisionCookie } from "./preview/preview-gate.ts"
 import { framedBy, previewHtml, sealedHtml } from "./preview/preview-page.ts"
 import { type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
+import { Reach } from "./preview/reach.ts"
 import { type RelayPreviewOptions, RelayPreviews, pageWroteCookie, tellPageCookies } from "./preview/relay-previews.ts"
 import { seal, sealedPreflight, sealedRedirect } from "./preview/sealed.ts"
 import { BridgeError } from "./protocol.ts"
@@ -130,6 +125,7 @@ export class LocalPortProxy {
   private readonly grants = new Map<string, GrantRecord>()
   private readonly byOwnerPort = new Map<string, string>()
   private readonly extraBlockedPorts = new Set<number>()
+  private readonly reach: Reach
   private readonly wsProxy: LocalProxySockets
   private readonly ttlMs: number
   private readonly keepaliveMs: number
@@ -141,13 +137,14 @@ export class LocalPortProxy {
     this.now = opts.now ?? (() => Date.now())
     this.media = new MediaLinks(opts.credentialValid, this.now)
     this.cookies = new LocalCookieJar(opts.cookieJarPath, this.now)
-    this.wsProxy = new LocalProxySockets(this.cookies, this.now, opts.log, opts.far)
+    this.reach = new Reach((port) => this.isRovesPort(port), opts.far)
+    this.wsProxy = new LocalProxySockets(this.cookies, this.now, this.reach, opts.log)
     this.relayPreviews = new RelayPreviews(opts.relayPreview)
     this.previews = new Previews({
       ...opts.preview,
       cookies: this.cookies,
       sockets: this.wsProxy,
-      blocked: (port) => this.isBlockedPort(port),
+      blocked: (place) => this.reach.blocks(place),
       credentialValid: (credential) => {
         if (opts.credentialValid?.(credential) !== false) return true
         this.revokeCredential(credential)
@@ -174,26 +171,16 @@ export class LocalPortProxy {
     return new Response(`the port is ${down}\n`, { status: 502 })
   }
 
-  private isBlockedPort(port: number): boolean {
+  private isRovesPort(port: number): boolean {
     return this.extraBlockedPorts.has(port) || this.opts.blockedPorts?.().has(port) === true || this.previews.owns(port)
   }
 
-  private checkPort(place: number): void {
-    const port = portAt(place)
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
-    }
-    if (this.isBlockedPort(place)) {
-      throw new BridgeError("PORT_BLOCKED", `port ${port} belongs to Rove and cannot be proxied`)
-    }
-  }
-
-  openFor(
+  async openFor(
     credential: string,
     place: number,
     page: { origin: string | null; own: boolean; relayed: boolean; closed: AbortSignal },
   ) {
-    this.checkPort(place)
+    await this.reach.check(place)
     if (page.relayed && page.own) {
       const site = this.relayPreviews.siteFor(place)
       return { ...this.grant(credential, place, site), outer: site.own }
@@ -207,7 +194,6 @@ export class LocalPortProxy {
   }
 
   grant(credential: string, place: number, site?: PreviewSite): ProxyGrant {
-    this.checkPort(place)
     this.pruneExpired()
     const ownerKey = `${credential}\0${place}`
     const existingId = this.byOwnerPort.get(ownerKey)
@@ -307,7 +293,7 @@ export class LocalPortProxy {
       this.revokeCredential(rec.credential)
       return new Response("unauthorized\n", { status: 401 })
     }
-    if (this.isBlockedPort(rec.place)) {
+    if (this.reach.blocks(rec.place)) {
       return new Response("port blocked\n", { status: 403 })
     }
     rec.expiresAt = this.now() + this.ttlMs
@@ -318,7 +304,7 @@ export class LocalPortProxy {
 
   async handleHttp(req: Request, target: HttpTarget, opts: { readonly relayed: boolean }): Promise<Response> {
     const sharesAddress = "grant" in target
-    const port = portAt(target.place)
+    const at = spotAt(target.place)
     if (sharesAddress && req.headers.has("service-worker")) {
       return new Response("a preview at Rove's address cannot register a service worker\n", {
         status: 403,
@@ -357,7 +343,7 @@ export class LocalPortProxy {
       const lower = name.toLowerCase()
       if (STRIPPED_RES_HEADERS.has(lower)) return
       if (lower === "location") {
-        resHeaders.set("location", rewriteLocation(value, prefixOf(target), port))
+        resHeaders.set("location", rewriteLocation(value, prefixOf(target), at))
         return
       }
       resHeaders.append(name, value)
@@ -389,10 +375,13 @@ export class LocalPortProxy {
       const html = await upstream.text()
       const rewritten =
         "site" in target
-          ? previewHtml(html, target.site, port, opts.relayed, isFar(target.place))
+          ? previewHtml(html, target.site, at, opts.relayed, target.place !== at.port)
           : sealed
-            ? sealedHtml(html, target.grant, prefixOf(target), port)
-            : injectHtmlShim(html, buildLocalProxyShim({ grant: target.grant, port, relayed: true }))
+            ? sealedHtml(html, target.grant, prefixOf(target), at)
+            : injectHtmlShim(
+                html,
+                buildLocalProxyShim({ grant: target.grant, port: at.port, host: at.host, relayed: true }),
+              )
       resHeaders.delete("content-length")
       resHeaders.delete("content-encoding")
       return new Response(rewritten, { status: upstream.status, headers: resHeaders })
@@ -431,7 +420,6 @@ export class LocalPortProxy {
 
   private buildUpstreamHeaders(req: Request, target: HttpTarget, method: string, sealed: boolean): Headers {
     const out = new Headers()
-    const port = portAt(target.place)
     req.headers.forEach((value, name) => {
       const lower = name.toLowerCase()
       if (
@@ -444,15 +432,15 @@ export class LocalPortProxy {
       }
       out.append(name, value)
     })
-    out.set("host", `localhost:${port}`)
+    out.set("host", hostAt(target.place))
     out.set("accept-encoding", "identity")
     out.set("sec-fetch-site", "same-origin")
     if (req.headers.has("origin") || (method !== "GET" && method !== "HEAD" && method !== "OPTIONS")) {
-      out.set("origin", `http://localhost:${port}`)
+      out.set("origin", originAt(target.place))
     }
     const referer = req.headers.get("referer")
     if (referer) {
-      const rewritten = rewriteReferer(referer, prefixOf(target), port)
+      const rewritten = rewriteReferer(referer, prefixOf(target), spotAt(target.place))
       if (rewritten) out.set("referer", rewritten)
     }
     const pathname = new URL(target.targetPath, "http://localhost").pathname
@@ -474,15 +462,13 @@ export class LocalPortProxy {
   ): Promise<Response | { readonly failed: Response }> {
     const init: RequestInit = { ...asked, redirect: "manual", signal: req.signal }
     const { far } = this.opts
-    const ask = () =>
-      far && isFar(place) ? far.fetch(place, targetPath, init) : this.fetchLoopback(portAt(place), targetPath, init)
     const plain = (body: string, status: number, type: string) => ({
       failed: new Response(body, { status, headers: { "Content-Type": type, "Cache-Control": "no-store" } }),
     })
     const giveUp = AbortSignal.any([req.signal, AbortSignal.timeout(HOLD_EVENTS_MS)])
     for (;;) {
       try {
-        return await ask()
+        return await this.reach.fetch(place, targetPath, init)
       } catch (err) {
         if (req.signal.aborted) return { failed: new Response(null, { status: 499 }) }
         const accept = req.headers.get("accept") ?? ""
@@ -496,17 +482,8 @@ export class LocalPortProxy {
           return plain(`${err.message}\n`, 502, "text/plain; charset=utf-8")
         }
         const why = errorMessage(err)
-        return plain(`Could not reach localhost:${portAt(place)}: ${why}\n`, 502, "text/plain; charset=utf-8")
+        return plain(`Could not reach ${hostAt(place)}: ${why}\n`, 502, "text/plain; charset=utf-8")
       }
-    }
-  }
-
-  private async fetchLoopback(port: number, targetPath: string, init: RequestInit): Promise<Response> {
-    try {
-      return await fetch(`http://127.0.0.1:${port}${targetPath}`, init)
-    } catch (err) {
-      if (!isConnectionRefused(err)) throw err
-      return fetch(`http://[::1]:${port}${targetPath}`, init)
     }
   }
 

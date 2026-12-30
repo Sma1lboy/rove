@@ -2,12 +2,15 @@ import { spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { join } from "node:path"
-import { type MachineConfig, type MachineEntry, getMachine } from "./registry.ts"
-import { type RelayLink, ensureRelayForwards, relayLinkTo } from "./relay/link.ts"
-import { PORT_CLOSED } from "./relay/wire.ts"
-import { machineSocketDir, machineSshControl, sweepDeadSockets } from "./ssh-args.ts"
+import { type MachineConfig, type MachineEntry, getMachine } from "../registry.ts"
+import { type RelayLink, ensureRelayForwards, relayLinkTo } from "../relay/link.ts"
+import { PORT_CLOSED, PORT_REFUSED } from "../relay/wire.ts"
+import { machineSocketDir, machineSshArgs, machineSshControl, sweepDeadSockets } from "../ssh-args.ts"
+import { isWindowsMachine, powershellCommand } from "../windows-remote.ts"
+import { NotOnLan, lanIps } from "./lan-lookup.ts"
 
 export type LoopbackAddress = "127.0.0.1" | "::1"
+const isLoopback = (address: string): address is LoopbackAddress => address === "127.0.0.1" || address === "::1"
 export type PortFailure = "closed" | "denied" | "barred" | "old" | "away"
 
 export interface PortForward {
@@ -98,7 +101,33 @@ interface Held extends PortForward {
   readonly server: Server
 }
 
+const LOOKUP_MS = 10_000
+
+async function ipThere(alias: string, config: MachineConfig, host: string): Promise<string> {
+  const ask = (name: string) =>
+    new Promise<string[]>((resolve, reject) => {
+      const command = isWindowsMachine(config)
+        ? powershellCommand(`[Net.Dns]::GetHostAddresses('${name}') | % IPAddressToString`)
+        : `getent ahostsv4 ${name} 2>/dev/null || dscacheutil -q host -a name ${name}`
+      const [bin = "ssh", ...args] = [...machineSshArgs(alias, config), command]
+      const child = spawn(bin, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true, timeout: LOOKUP_MS })
+      let said = ""
+      child.stdout.on("data", (chunk: Buffer) => {
+        said += chunk.toString("utf8")
+      })
+      child.on("error", reject)
+      child.on("close", (code) =>
+        code === null || code === 255
+          ? reject(new Error(`${alias} did not answer`))
+          : resolve(said.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) ?? []),
+      )
+    })
+  const [ip = ""] = await lanIps(host, ask, "", alias)
+  return ip
+}
+
 const held = new Map<string, Promise<Held>>()
+let made = 0
 
 let exitHooked = false
 const paths = new Set<string>()
@@ -110,19 +139,12 @@ function removeOwnSocketsOnExit(): void {
   })
 }
 
-async function listen(
-  alias: string,
-  port: number,
-  address: LoopbackAddress,
-  onDrop: () => void,
-  home?: string,
-): Promise<Held> {
+async function listen(alias: string, port: number, address: string, onDrop: () => void, home?: string): Promise<Held> {
   const dir = machineSocketDir(alias, home)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   sweepDeadSockets(dir)
   removeOwnSocketsOnExit()
-  const path = join(dir, `f.${port.toString(36)}-${address === "::1" ? 6 : 4}.${process.pid.toString(36)}.sock`)
-  const to = address === "::1" ? `[::1]:${port}` : `${address}:${port}`
+  const path = join(dir, `f.${(made++).toString(36)}.${process.pid.toString(36)}.sock`)
   const conns = new Set<Socket>()
   let failure: PortFailure | null = null
   const server = createServer({ pauseOnConnect: true }, async (conn) => {
@@ -134,7 +156,7 @@ async function listen(
       let heard = false
       const over = (why: string | null) => {
         if (heard && why === "") return
-        failure = relayPortFailure(why)
+        failure = why === PORT_REFUSED && !isLoopback(address) ? "old" : relayPortFailure(why)
         if (heard) onDrop()
       }
       conn.on("error", () => {})
@@ -147,6 +169,15 @@ async function listen(
         heard = true
         failure = null
       })
+    }
+    let to = address === "::1" ? `[::1]:${port}` : `${address}:${port}`
+    if (!isLoopback(address)) {
+      try {
+        to = `${await ipThere(alias, config, address)}:${port}`
+      } catch (err) {
+        failure = err instanceof NotOnLan ? "closed" : "away"
+        return void conn.destroy()
+      }
     }
     carry(conn, sshTo(alias, config, to), {
       answered: () => {
@@ -178,18 +209,18 @@ async function listen(
   }
 }
 
-export function forwardLoopback(
+export function forwardPort(
   alias: string,
   port: number,
-  address: LoopbackAddress,
+  address: string,
   onDrop: () => void,
   home?: string,
 ): Promise<PortForward> {
   const key = `${home ?? ""}\n${alias}\n${port}\n${address}`
   const known = held.get(key)
   if (known) return known
-  const made = listen(alias, port, address, onDrop, home)
-  held.set(key, made)
-  made.catch(() => held.delete(key))
-  return made
+  const opened = listen(alias, port, address, onDrop, home)
+  held.set(key, opened)
+  opened.catch(() => held.delete(key))
+  return opened
 }

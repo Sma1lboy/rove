@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { type Site, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import {
   buildProxyFrameUrl,
@@ -7,60 +8,28 @@ import {
   proxyGrantEpoch,
   readyProxyGrant,
   requestProxyGrant,
-  resetProxyMemoryForTest,
   watchProxyReconnect,
 } from "../src/browser/local-proxy-client.ts"
-import {
-  approveProxyPort,
-  isProxyPortApproved,
-  listApprovedProxyPorts,
-  revokeApprovedProxyPort,
-} from "../src/browser/preview/approved-ports.ts"
+import { askedOf } from "../src/browser/preview/port-home.ts"
 import { type PortView, troubleOf } from "../src/browser/preview/use-port-state.ts"
 import { MAX_RELAY_PROXY_BODY_BYTES, type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 import { createStore } from "../src/store.ts"
 
-const storageBacking = new Map<string, string>()
-const fakeStorage = {
-  getItem: (k: string) => storageBacking.get(k) ?? null,
-  setItem: (k: string, v: string) => {
-    storageBacking.set(k, v)
-  },
-  removeItem: (k: string) => {
-    storageBacking.delete(k)
-  },
-}
-;(globalThis as { localStorage?: unknown }).localStorage = fakeStorage
+const at = (url: string) => siteOf(url) as Site
+const [DEV, OTHER] = [at("http://localhost:5173/"), at("http://localhost:3430/")]
 
 afterEach(() => {
   clearProxyTestState()
-  storageBacking.clear()
 })
 
 describe("local-proxy-client helpers", () => {
-  test("persists approved ports per host across reloads and supports revoke", () => {
-    expect(isProxyPortApproved(3430, "mac-home")).toBe(false)
-    approveProxyPort(3430, "mac-home")
-    approveProxyPort(5173, "mac-home")
-    expect(isProxyPortApproved(3430, "mac-home")).toBe(true)
-    expect(isProxyPortApproved(3430, "mac-other")).toBe(false)
-    expect(listApprovedProxyPorts("mac-home")).toEqual([3430, 5173])
-
-    resetProxyMemoryForTest()
-    expect(isProxyPortApproved(3430, "mac-home")).toBe(true)
-    expect(isProxyPortApproved(5173, "mac-home")).toBe(true)
-
-    revokeApprovedProxyPort(3430, "mac-home")
-    resetProxyMemoryForTest()
-    expect(isProxyPortApproved(3430, "mac-home")).toBe(false)
-    expect(isProxyPortApproved(5173, "mac-home")).toBe(true)
-
+  test("a page keeps its path, query and hash behind a grant", () => {
     expect(
       buildProxyFrameUrl({ basePath: "/__port/abc1234567890def/" }, "http://localhost:3430/sessions/1?view=log#tail"),
     ).toBe("/__port/abc1234567890def/sessions/1?view=log#tail")
   })
 
-  test("a port on another computer is asked for, remembered and approved apart from the same port here", async () => {
+  test("a port on another computer is asked for and remembered apart from the same port here", async () => {
     const home = { taskId: "T", machine: "deck", label: "Steam Deck" }
     const asked: object[] = []
     const client = {
@@ -69,30 +38,45 @@ describe("local-proxy-client helpers", () => {
         return { port: 5173, origin: `http://mac.local:${27800 + asked.length}`, ticket: "t", asked: 0 }
       },
     } as unknown as BridgeClient
-    const here = await requestProxyGrant(client, 5173, false)
-    const there = await requestProxyGrant(client, 5173, false, { home })
+    const here = await requestProxyGrant(client, DEV, false)
+    const there = await requestProxyGrant(client, DEV, false, { home })
     expect(asked).toEqual([
       { port: 5173, own: true },
       { port: 5173, own: true, taskId: "T", machine: "deck" },
     ])
-    expect(readyProxyGrant(5173)).toBe(here)
-    expect(readyProxyGrant(5173, home)).toBe(there)
+    expect(readyProxyGrant(DEV)).toBe(here)
+    expect(readyProxyGrant(DEV, home)).toBe(there)
+  })
 
-    approveProxyPort(5173, "mac")
-    expect(isProxyPortApproved(5173, "mac", "deck")).toBe(false)
-    approveProxyPort(5173, "mac", "deck")
-    resetProxyMemoryForTest()
-    expect(isProxyPortApproved(5173, "mac", "deck")).toBe(true)
-    expect(isProxyPortApproved(5173, "mac", "gpu")).toBe(false)
+  test("the same port of two hosts, and http and https of one, are asked for apart; localhost as before", async () => {
+    expect(askedOf(DEV, undefined)).toEqual({ port: 5173 })
+    expect(askedOf(at("https://192.168.1.20:5173/"), undefined)).toEqual({
+      port: 5173,
+      host: "192.168.1.20",
+      tls: true,
+    })
+    let n = 0
+    const client = {
+      request: async () => ({ port: 5173, origin: `http://mac.local:${27800 + n++}`, ticket: "t", asked: 0 }),
+    } as unknown as BridgeClient
+    const urls = [
+      "http://localhost:5173",
+      "https://localhost:5173",
+      "http://192.168.1.20:5173",
+      "http://nas.local:5173",
+    ]
+    const grants = await Promise.all(urls.map((url) => requestProxyGrant(client, at(url), false)))
+    expect(urls.map((url) => readyProxyGrant(at(url)))).toEqual(grants)
+    expect(new Set(grants).size).toBe(4)
   })
 
   test("a lost page stays under a note, and gives way to the message once a load of it failed", () => {
-    const at = (state: PortView["state"], missed: number): PortView => ({ state, missed, seen: `${state} ${missed}` })
+    const view = (state: PortView["state"], missed: number): PortView => ({ state, missed, seen: `${state} ${missed}` })
     expect(troubleOf(null, null)).toBeNull()
-    expect(troubleOf(at("open", 2), 2)).toBeNull()
-    expect(troubleOf(at("closed", 0), null)).toEqual({ state: "closed", covers: true })
-    expect(troubleOf(at("away", 2), 2)).toEqual({ state: "away", covers: false })
-    expect(troubleOf(at("away", 3), 2)).toEqual({ state: "away", covers: true })
+    expect(troubleOf(view("open", 2), 2)).toBeNull()
+    expect(troubleOf(view("closed", 0), null)).toEqual({ state: "closed", covers: true })
+    expect(troubleOf(view("away", 2), 2)).toEqual({ state: "away", covers: false })
+    expect(troubleOf(view("away", 3), 2)).toEqual({ state: "away", covers: true })
   })
 
   test("a preview on its own origin needs no service worker and keeps its address across a reconnect", async () => {
@@ -103,12 +87,12 @@ describe("local-proxy-client helpers", () => {
         return { port: 3430, origin: "http://mac.local:27800", ticket: `t${++asked}`, asked }
       },
     } as unknown as BridgeClient
-    const first = await requestProxyGrant(client, 3430, false)
-    expect(readyProxyGrant(3430)).toBe(first)
-    const next = await requestProxyGrant(client, 3430, false, { refresh: true })
-    const at = (grant: typeof first) => buildProxyFrameUrl(grant, "http://localhost:3430/a?b=1#c")
-    expect(at(first)).toBe("http://mac.local:27800/a?b=1#c")
-    expect(at(next)).toBe(at(first))
+    const first = await requestProxyGrant(client, OTHER, false)
+    expect(readyProxyGrant(OTHER)).toBe(first)
+    const next = await requestProxyGrant(client, OTHER, false, { refresh: true })
+    const from = (grant: typeof first) => buildProxyFrameUrl(grant, "http://localhost:3430/a?b=1#c")
+    expect(from(first)).toBe("http://mac.local:27800/a?b=1#c")
+    expect(from(next)).toBe(from(first))
   })
 
   test("watchProxyReconnect preserves cached grants while open and invalidates only after an actual reconnect", async () => {
@@ -124,17 +108,17 @@ describe("local-proxy-client helpers", () => {
     } as unknown as BridgeClient
 
     watchProxyReconnect(client)
-    const first = await requestProxyGrant(client, 3430, false)
-    expect(cachedProxyGrant(3430)).toBe(first)
+    const first = await requestProxyGrant(client, OTHER, false)
+    expect(cachedProxyGrant(OTHER)).toBe(first)
     const epochBefore = proxyGrantEpoch.get()
 
     watchProxyReconnect(client)
-    expect(cachedProxyGrant(3430)).toBe(first)
+    expect(cachedProxyGrant(OTHER)).toBe(first)
     expect(proxyGrantEpoch.get()).toBe(epochBefore)
 
     conn.set({ state: "retrying", hello: null, failures: 1 })
     conn.set({ state: "open", hello: null, failures: 0 })
-    expect(cachedProxyGrant(3430)).toBeUndefined()
+    expect(cachedProxyGrant(OTHER)).toBeUndefined()
     expect(proxyGrantEpoch.get()).toBe(epochBefore + 1)
   })
 

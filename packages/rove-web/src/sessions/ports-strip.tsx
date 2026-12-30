@@ -1,13 +1,10 @@
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { approveProxyPort } from "../browser/preview/approved-ports.ts"
-import { portHome } from "../browser/preview/port-home.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
 import { openBrowser } from "../panels/panel-state.ts"
-import { useStore } from "../store.ts"
 import { PaneLine } from "../ui/shell/pane.tsx"
 
 export interface PagePort {
@@ -78,7 +75,6 @@ export function usePagePorts(model: AppModel, taskId: string, active = true): Pa
 export function PortsStrip({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const taskId = task.id
-  const hostKey = useStore(model.client.conn).hello?.host
   const ports = usePagePorts(model, taskId)
   if (ports.length === 0) return null
 
@@ -90,10 +86,7 @@ export function PortsStrip({ model, task }: { model: AppModel; task: TaskRow }) 
           lead={<Icon name="world" />}
           text={t("files.openPort", { port: p.port })}
           hint={p.command}
-          onPress={() => {
-            approveProxyPort(p.port, hostKey, portHome(task)?.machine)
-            openBrowser(taskId, p.url)
-          }}
+          onPress={() => openBrowser(taskId, p.url)}
         />
       ))}
     </div>

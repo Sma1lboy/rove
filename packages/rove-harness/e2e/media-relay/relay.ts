@@ -13,7 +13,7 @@ export async function openRelay(
   const state = mkdtempSync(join(tmpdir(), "rove-relay-"))
   const child = Bun.spawn(
     [
-      ...["bunx", "wrangler@4", "dev", "--local", "--port", String(port), "--inspector-port", String(port + 100)],
+      ...["bunx", "--package", "wrangler@4", "wrangler", "dev", "--local", "--port", String(port), "--inspector-port", String(port + 100)],
       ...["--assets", shell, "--persist-to", state],
     ],
     {

@@ -2,12 +2,12 @@ import {
   type LoopbackAddress,
   type PortFailure,
   type PortForward,
-  forwardLoopback,
-} from "@sma1lboy/rove-core/machines/port-forward.ts"
+  forwardPort,
+} from "@sma1lboy/rove-core/machines/ports/port-forward.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
 import type { Listener } from "../../ops/session/panel.ts"
 import { BridgeError } from "../protocol.ts"
-import { machineTag, placeOn, portAt, tagOf } from "./place.ts"
+import { hostAt, machineTag, originAt, placeOn, spotAt, tlsOf } from "./place.ts"
 
 const AT_ONCE = process.platform === "win32" ? 6 : 32
 const LOOK_MS = 10_000
@@ -19,10 +19,10 @@ export type PortState = "open" | PortFailure
 export class PortDown extends Error {
   constructor(
     readonly state: PortFailure,
-    port: number,
+    host: string,
     machine: string,
   ) {
-    super(`localhost:${port} on ${machine} is ${state}`)
+    super(`${host} on ${machine} is ${state}`)
   }
 }
 
@@ -31,7 +31,7 @@ export interface FarPortsDeps {
   readonly machines: () => readonly MachineEntry[]
   readonly online: (alias: string) => boolean
   readonly onMachines: (listener: () => void) => void
-  readonly forward?: typeof forwardLoopback
+  readonly forward?: typeof forwardPort
   readonly lookAgainMs?: number
   readonly lookMs?: number
   readonly watchMs?: number
@@ -60,10 +60,14 @@ interface Far {
   looking: Promise<void> | null
   readonly queue: Array<() => void>
   readonly watching: Set<() => void>
-  readonly forwards: Map<LoopbackAddress, PortForward>
+  readonly forwards: Map<string, PortForward>
 }
 
 const other = (address: LoopbackAddress): LoopbackAddress => (address === "::1" ? "127.0.0.1" : "::1")
+const addressesOf = (place: number, far: Far): string[] => {
+  const { host } = spotAt(place)
+  return host === "localhost" ? [far.address, other(far.address)] : [host]
+}
 const viewOf = ({ state, missed }: Far): PortView => ({
   state: state ?? "open",
   missed,
@@ -83,7 +87,7 @@ export class FarPorts {
     })
   }
 
-  placeFor(taskId: string, port: number, expected: string | undefined): number {
+  machineFor(taskId: string, expected: string | undefined): MachineEntry | null {
     const machine = this.deps.homeOf(taskId)
     if (machine?.alias !== expected)
       throw new BridgeError("MACHINE_UNREACHABLE", "Rove does not know yet which computer this session is on", {
@@ -94,7 +98,7 @@ export class FarPorts {
         machine: machine.alias,
         kind: "sandbox",
       })
-    return placeOn(machine, port)
+    return machine
   }
 
   pages(taskId: string): PageProbe | null {
@@ -146,8 +150,9 @@ export class FarPorts {
 
   async socketUrls(place: number, path: string): Promise<string[]> {
     const far = this.at(place)
-    const ways = await Promise.all([far.address, other(far.address)].map((address) => this.way(place, far, address)))
-    return ways.map((way) => `ws+unix://${way.path.replaceAll("\\", "/")}:${path}`)
+    const ways = await Promise.all(addressesOf(place, far).map((address) => this.way(place, far, address)))
+    const scheme = spotAt(place).tls ? "wss" : "ws"
+    return ways.map((way) => `${scheme}+unix://${way.path.replaceAll("\\", "/")}:${path}`)
   }
 
   look(place: number): Promise<void> {
@@ -207,28 +212,27 @@ export class FarPorts {
   }
 
   private machineAt(place: number): MachineEntry | undefined {
-    return this.deps.machines().find((machine) => machineTag(machine) === tagOf(place))
+    return this.deps.machines().find((machine) => machineTag(machine) === spotAt(place).machine)
   }
 
-  private async way(place: number, far: Far, address: LoopbackAddress): Promise<PortForward> {
+  private async way(place: number, far: Far, address: string): Promise<PortForward> {
     const machine = this.machineAt(place)
     if (!machine) throw this.fell(place, far, "away")
-    const forward = this.deps.forward ?? forwardLoopback
-    const way = await forward(machine.alias, portAt(place), address, () => void this.look(place))
+    const forward = this.deps.forward ?? forwardPort
+    const way = await forward(machine.alias, spotAt(place).port, address, () => void this.look(place))
     far.forwards.set(address, way)
     return way
   }
 
   private async ask(place: number, far: Far, path: string, init: RequestInit): Promise<Response> {
     const repeatable = ["GET", "HEAD"].includes(init.method ?? "GET")
-    const known = far.address
-    const tries = far.sure && !repeatable ? [known] : [known, other(known)]
+    const tries = addressesOf(place, far).slice(0, far.sure && !repeatable ? 1 : 2)
     let again = repeatable
     for (let address = tries.shift(); address; ) {
       const way = await this.way(place, far, address)
       try {
-        const res = await fetch(`http://localhost:${portAt(place)}${path}`, { ...init, unix: way.path })
-        far.address = address
+        const res = await fetch(`${originAt(place)}${path}`, { ...init, ...tlsOf(place), unix: way.path })
+        if (address === "::1" || address === "127.0.0.1") far.address = address
         far.sure = true
         this.settle(far, "open")
         return res
@@ -270,7 +274,7 @@ export class FarPorts {
 
   private fell(place: number, far: Far, state: PortFailure): PortDown {
     this.settle(far, state)
-    return new PortDown(state, portAt(place), this.machineAt(place)?.alias ?? "?")
+    return new PortDown(state, hostAt(place), this.machineAt(place)?.alias ?? "?")
   }
 
   private tell(far: Far): void {

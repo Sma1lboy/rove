@@ -18,44 +18,45 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
   const grant = got && "origin" in got ? got : null
   const sealed = got !== null && "sealed" in got && got.sealed === true
   const outer = got && "outer" in got ? got.outer : undefined
-  const devPort = got?.port ?? 0
+  const site = proxy.status === "ready" ? proxy.site : null
   const origin = grant?.origin ?? outer
   const at = origin ? `${origin} ${reloads}` : ""
   const preview = useMemo<PreviewWatch | null>(
     () =>
-      grant
-        ? {
-            origin: grant.origin,
-            own: {
-              ticket: grant.ticket,
-              asked: grant.asked,
-              renew: async () => {
-                const next = await askProxyGrant(client, grant.port, homeNow.current)
-                if (!("origin" in next)) throw new Error("the preview has no address of its own")
-                return next
-              },
-            },
-            onTrouble: (what) => setTrouble({ what, at }),
-          }
-        : sealed
-          ? { origin: "null", onTrouble: () => {} }
-          : outer
-            ? {
-                origin: outer,
-                admit: async (nonce) => {
-                  const relay = relayTransportInstance()
-                  if (!relay) throw new Error("the relay is gone")
-                  const proof = await client.request<object>("browser.previewProof", {
-                    port: devPort,
-                    nonce,
-                    ...askedOf(homeNow.current),
-                  })
-                  return { proof, ...servePreview(client, devPort, relay, homeNow.current) }
+      !site
+        ? null
+        : grant
+          ? {
+              origin: grant.origin,
+              own: {
+                ticket: grant.ticket,
+                asked: grant.asked,
+                renew: async () => {
+                  const next = await askProxyGrant(client, site, homeNow.current)
+                  if (!("origin" in next)) throw new Error("the preview has no address of its own")
+                  return next
                 },
-                onTrouble: (what) => setTrouble({ what, at }),
-              }
-            : null,
-    [client, grant, sealed, outer, devPort, at],
+              },
+              onTrouble: (what) => setTrouble({ what, at }),
+            }
+          : sealed
+            ? { origin: "null", onTrouble: () => {} }
+            : outer
+              ? {
+                  origin: outer,
+                  admit: async (nonce) => {
+                    const relay = relayTransportInstance()
+                    if (!relay) throw new Error("the relay is gone")
+                    const proof = await client.request<object>("browser.previewProof", {
+                      ...askedOf(site, homeNow.current),
+                      nonce,
+                    })
+                    return { proof, ...servePreview(client, site, relay, homeNow.current) }
+                  },
+                  onTrouble: (what) => setTrouble({ what, at }),
+                }
+              : null,
+    [client, grant, sealed, outer, site, at],
   )
   const now = origin && trouble?.at === at ? trouble.what : null
   return {

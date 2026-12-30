@@ -42,7 +42,7 @@ export interface PreviewOptions {
 interface PreviewDeps extends PreviewOptions {
   readonly cookies: LocalCookieJar
   readonly sockets: LocalProxySockets
-  readonly blocked: (port: number) => boolean
+  readonly blocked: (place: number) => boolean
   readonly credentialValid: (credential: string) => boolean
   readonly refusesSocket: (place: number) => Response | null
   readonly http: (req: Request, target: PreviewTarget) => Promise<Response>

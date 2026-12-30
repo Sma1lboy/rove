@@ -22,7 +22,7 @@ Rove listens on 27800–28799 only while a preview is open, and answers only bro
 rove --web --public-host rove.example.com --preview-host 'preview-*.example.com'
 ```
 
-Point `*.example.com` in DNS and in your tunnel at the same place as Rove. The `*` becomes the port: `preview-5173.example.com`.
+Point `*.example.com` in DNS and in your tunnel at the same place as Rove. The `*` becomes the port: `preview-5173.example.com`. For another address on your network it also gets a short code: `preview-8080-6lzp0oi.example.com`.
 
 - The preview name must sit next to or under Rove's own name, or browsers drop its cookie.
 - Use a real domain. Safari drops the cookie on endings such as `.test`.
@@ -44,6 +44,7 @@ rove --web --preset relay --relay-server https://relay.example.com --relay-previ
 
 ## Good to know
 
+- **Each address and port is on its own.** `192.168.1.20:8080` and `nas.local:8080` share no logins or storage, even when they are the same computer. Neither do `http` and `https`.
 - **Cookies** a dev server sets stay on the computer that runs Rove.
 - **Service workers** work where the preview has its own `https://` or `localhost` address, but not over the relay or at a plain `http://` name. Rove removes them once Rove has been closed for more than a minute.
 - **Over the relay**, the browser must allow storage and service workers for the preview address. Pages a preview opens in a new window do not load.

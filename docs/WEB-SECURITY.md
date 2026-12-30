@@ -64,6 +64,21 @@ When you open Rove on your own domain, the page connects straight to the compute
 
 Turn it off with **Settings → About → Connect directly when possible**. It starts off where the system would ask for permission: on Windows, and on a Mac when Rove runs as a login service or from Rove Desktop, or when the firewall is on and has not allowed Rove.
 
+## Pages on this computer and its network
+
+A signed-in browser can open web pages of this computer, and of its local network, in the [Browser panel](BROWSER-DEV-SERVERS.md) without a further question. **Whoever has your sign-in can reach the web pages of your router, NAS and other devices.** Someone with your sign-in could already do so from a terminal in Rove.
+
+| Address | Through Rove |
+|---|---|
+| `localhost`, `10.*`, `172.16.*`–`172.31.*`, `192.168.*`, names ending in `.local`, this computer's own name | Opens |
+| Rove's own ports, however the address is written | Refused |
+| Public addresses, `169.254.*` (cloud metadata), IPv6 | Refused |
+
+- People with a [guest](SHARING-WATCH.md) or [participant](SHARING-TOGETHER.md) link cannot open any of these.
+- A name is looked up, checked, and then reached at the address found, so it cannot switch to another one after the check. Redirects are handed to your browser, never followed by Rove.
+- Rove does not check the certificate of an `https://` page on your network.
+- For a session on another computer the same limits hold there, except that Rove's own port on that computer is not blocked.
+
 ## Through an encrypted relay
 
 ![A phone scans or enters the 8-character code through the end-to-end encrypted relay, then waits until the host approves the 6-digit match code or rejects it](assets/clients/relay-pairing.svg)

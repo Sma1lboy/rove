@@ -104,7 +104,7 @@ export type StreamKind = "daemon" | "pty" | "exec" | "port"
 
 export interface PortRequest {
   readonly port: number
-  readonly address: "127.0.0.1" | "::1"
+  readonly address: string
 }
 
 export interface ExecRequest {

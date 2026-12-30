@@ -1,17 +1,25 @@
+import { hostname } from "node:os"
 import { join } from "node:path"
 import { startFileWatchTrigger } from "../../automations/file-watch-trigger.ts"
 import { PANEL_VIEWS, validPath, validUrl } from "../../contracts/panel-target.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
-import { checkFrame, isLoopbackHost } from "../../infra/frame-check.ts"
+import { checkFrame, isLoopbackHost, refusedAddress } from "../../infra/frame-check.ts"
 import type { Viewer } from "../../stores/viewers.ts"
 import { objectPayload, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonRequestHandler } from "../handlers.ts"
 
+function onLan({ hostname: host, protocol }: URL): boolean {
+  if (refusedAddress(host) === "private address" || host.endsWith(".local")) return true
+  const own = hostname().toLowerCase()
+  return protocol === "http:" && (host === own || host === own.split(".")[0])
+}
+
 async function judgeUrl(url: URL, viewers: readonly Viewer[], elsewhere: boolean) {
+  const [loopback, lan] = [isLoopbackHost(url.hostname), onLan(url)]
   const webViewers = viewers
     .filter((v) => v.surface === "web")
-    .map((v) => (elsewhere && isLoopbackHost(url.hostname) ? { ...v, local: false, nativeBrowser: undefined } : v))
-  if (!isLoopbackHost(url.hostname)) {
+    .map((v) => (elsewhere && (loopback || lan) ? { ...v, local: false, nativeBrowser: undefined } : v))
+  if (!loopback && !lan) {
     const nativeViewers = webViewers.filter((v) => v.nativeBrowser === true)
     if (nativeViewers.length > 0) {
       const nonNativePanel = webViewers.filter((v) => v.panel && !v.nativeBrowser)
@@ -27,25 +35,17 @@ async function judgeUrl(url: URL, viewers: readonly Viewer[], elsewhere: boolean
     const { reachable, frameable, reason } = await checkFrame(url.href)
     return { reachable, frameable, ...(reason ? { reason } : {}) }
   }
-  const canProxy = url.protocol === "http:"
-  const unproxiedRemote = webViewers.filter(
-    (v) => !v.local && !v.nativeBrowser && !(canProxy && v.localProxy === true),
-  ).length
-  if (unproxiedRemote > 0) {
+  const direct = (v: Viewer) => v.nativeBrowser || (loopback && url.protocol === "http:" && v.local)
+  const through = webViewers.filter((v) => !direct(v))
+  const without = through.filter((v) => v.localProxy !== true && !(loopback && v.local)).length
+  if (without > 0) {
     return {
       reachable: false,
       frameable: false,
-      reason: `localhost is the agent's machine; ${unproxiedRemote} viewing page(s) are remote`,
+      reason: `${loopback ? "localhost is the agent's machine" : `${url.hostname} is on the network of the agent's machine`}; ${without} viewing page(s) are remote`,
     }
   }
-  const proxiedRemote = webViewers.filter(
-    (v) => !v.local && !v.nativeBrowser && canProxy && v.localProxy === true,
-  ).length
-  return {
-    reachable: true,
-    frameable: true,
-    ...(proxiedRemote > 0 ? { via: "proxy" as const } : {}),
-  }
+  return { reachable: true, frameable: true, ...(through.length > 0 ? { via: "proxy" as const } : {}) }
 }
 
 const RELOAD_DEBOUNCE_MS = 250

@@ -45,9 +45,9 @@ text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:1
 <rect class="card" x="328" y="92" width="196" height="148" rx="8" stroke="#3c3832"/>
 <text class="cap" x="346" y="116">HOST BRIDGE</text>
 <circle class="acc" cx="350" cy="138" r="4"/><text class="h" x="364" y="143">proxy gate</text>
-<text class="ok s" x="346" y="174">✓ confirm port once</text>
-<text class="ok s" x="346" y="196">✓ loopback check</text>
-<text class="dim xs" x="346" y="222">127.0.0.1 / [::1] only</text>
+<text class="ok s" x="346" y="174">✓ not a port of Rove's</text>
+<text class="ok s" x="346" y="196">✓ address check</text>
+<text class="dim xs" x="346" y="222">localhost or its LAN</text>
 
 <path id="w-ok" class="wire-ok w" pathLength="1" d="M524,142 C550,142 548,106 576,106"/>
 <path id="w-bad" class="wire-bad w" pathLength="1" d="M524,196 C550,196 548,236 576,236"/>
@@ -64,9 +64,9 @@ text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:1
 <rect class="card" x="576" y="186" width="192" height="100" rx="8"/>
 <text class="cap" x="594" y="210">OTHER HOST</text>
 <circle class="bad" cx="598" cy="233" r="4"/><text class="h" x="612" y="238">refused</text>
-<text class="bad s" x="594" y="260">✗ loopback only</text>
-<text class="dim xs" x="594" y="276">LAN hosts blocked</text>
+<text class="bad s" x="594" y="260">✗ public address</text>
+<text class="dim xs" x="594" y="276">169.254.* blocked</text>
 </g>
 
-<text class="mut s" x="32" y="316">remote clients preview localhost ports without exposing other hosts on the network</text>
+<text class="mut s" x="32" y="316">signed-in owners open localhost and the local network; nothing public goes through</text>
 </svg>

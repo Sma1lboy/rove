@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react"
+import { type Site, hostOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+import { useEffect, useMemo, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { useStore } from "../store.ts"
-import { loopbackPort } from "./browser-url.ts"
 import {
   type LocalProxyGrant,
   buildProxyFrameUrl,
@@ -11,17 +11,21 @@ import {
   requestProxyGrant,
   watchProxyReconnect,
 } from "./local-proxy-client.ts"
-import { isProxyPortApproved } from "./preview/approved-ports.ts"
-import type { PortHome } from "./preview/port-home.ts"
+import { type PortHome, siteKey } from "./preview/port-home.ts"
 
 type GrantState =
   | { readonly status: "idle" }
-  | { readonly status: "confirm"; readonly port: number; readonly host: string }
-  | { readonly status: "loading"; readonly port: number; readonly host: string }
-  | { readonly status: "ready"; readonly port: number; readonly host: string; readonly grant: LocalProxyGrant }
+  | { readonly status: "loading"; readonly key: string; readonly host: string }
+  | {
+      readonly status: "ready"
+      readonly key: string
+      readonly host: string
+      readonly site: Site
+      readonly grant: LocalProxyGrant
+    }
   | {
       readonly status: "error"
-      readonly port: number
+      readonly key: string
       readonly host: string
       readonly code: string
       readonly error: string
@@ -32,38 +36,25 @@ export type ProxyFrameState =
   | Exclude<GrantState, { status: "ready" }>
   | (Extract<GrantState, { status: "ready" }> & { readonly src: string })
 
-function resolveCachedProxyState(
-  enabled: boolean,
-  port: number | null,
-  host: string,
-  approved: boolean,
-  reloads: number,
-  home: PortHome | undefined,
-): GrantState {
-  if (!enabled || port === null) return { status: "idle" }
-  if (!approved) return { status: "confirm", port, host }
-  if (reloads === 0) {
-    const cached = readyProxyGrant(port, home)
-    if (cached) return { status: "ready", port, host, grant: cached }
-  }
-  return { status: "loading", port, host }
-}
-
 export function useLocalProxyFrame(
   client: BridgeClient,
   url: string,
-  enabled: boolean,
+  wanted: Site | null,
   reloads: number,
-  hostKey: string | undefined,
   home?: PortHome,
 ): ProxyFrameState {
   const epoch = useStore(proxyGrantEpoch)
-  const port = enabled ? loopbackPort(url) : null
-  const host = enabled ? new URL(url).host : ""
-  const approved = port !== null && isProxyPortApproved(port, hostKey, home?.machine)
-  const cached = enabled && port !== null && approved && reloads === 0 ? readyProxyGrant(port, home) : undefined
+  const key = wanted ? siteKey(wanted, home) : ""
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key says all there is to know of the site
+  const site = useMemo(() => wanted, [key])
+  const host = site ? hostOf(site) : ""
+  const cached = site && reloads === 0 ? readyProxyGrant(site, home) : undefined
   const [state, setState] = useState<GrantState>(() =>
-    resolveCachedProxyState(enabled, port, host, approved, reloads, home),
+    !site
+      ? { status: "idle" }
+      : cached
+        ? { status: "ready", key, host, site, grant: cached }
+        : { status: "loading", key, host },
   )
 
   useEffect(() => {
@@ -72,24 +63,20 @@ export function useLocalProxyFrame(
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a reconnect asks again, also for a grant that failed
   useEffect(() => {
-    if (!enabled || port === null) {
+    if (!site) {
       setState({ status: "idle" })
       return
     }
-    if (!approved) {
-      setState({ status: "confirm", port, host })
-      return
-    }
     if (cached) {
-      setState({ status: "ready", port, host, grant: cached })
+      setState({ status: "ready", key, host, site, grant: cached })
       return
     }
     let live = true
-    setState({ status: "loading", port, host })
-    requestProxyGrant(client, port, relayed, { refresh: reloads > 0, home }).then(
+    setState({ status: "loading", key, host })
+    requestProxyGrant(client, site, relayed, { refresh: reloads > 0, home }).then(
       (grant) => {
         if (!live) return
-        setState({ status: "ready", port, host, grant })
+        setState({ status: "ready", key, host, site, grant })
       },
       (err: unknown) => {
         if (!live) return
@@ -101,15 +88,15 @@ export function useLocalProxyFrame(
               : "PROXY_ERROR"
         const error = err instanceof Error ? err.message : String(err)
         const kind = err instanceof BridgeRequestError ? String(err.detail?.kind ?? "") : ""
-        setState({ status: "error", port, host, code, error, kind })
+        setState({ status: "error", key, host, code, error, kind })
       },
     )
     return () => {
       live = false
     }
-  }, [client, enabled, port, host, approved, reloads, cached, epoch, home?.taskId, home?.machine])
+  }, [client, site, key, host, reloads, cached, epoch])
 
   if (state.status !== "ready") return state
-  if (state.port !== port) return port === null ? { status: "idle" } : { status: "loading", port, host }
+  if (state.key !== key) return site ? { status: "loading", key, host } : { status: "idle" }
   return { ...state, src: buildProxyFrameUrl(state.grant, url) }
 }

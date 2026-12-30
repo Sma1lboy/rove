@@ -1,3 +1,4 @@
+import { siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
@@ -46,15 +47,13 @@ import {
   fileShown,
   frameNote,
   isLoopbackHost,
-  loopbackPort,
   normalizePath,
   normalizeUrl,
 } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader, useReloads } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
-import { canUseLocalProxy } from "./local-proxy-client.ts"
-import { approveProxyPort } from "./preview/approved-ports.ts"
+import { canUseLocalProxy, inIosApp } from "./local-proxy-client.ts"
 import { OpenTabLink } from "./preview/open-tab-link.tsx"
 import type { PortHome } from "./preview/port-home.ts"
 import { usePortState } from "./preview/use-port-state.ts"
@@ -96,7 +95,6 @@ export function BrowserView({
   const [draft, setDraft] = useState(address)
   const [problem, setProblem] = useState<"invalid" | null>(null)
   const [reloads, readAgain] = useReloads(path)
-  const [, setApprovalTick] = useState(0)
   const [spins, setSpins] = useState(0)
   const [annotating, setAnnotating] = useState(false)
   const [iframeLoading, setIframeLoading] = useState(false)
@@ -111,8 +109,11 @@ export function BrowserView({
   const bridgeSupportsProxy = hello?.localProxy === true
   const portsOpen = canUseLocalProxy(undefined, hello?.relayPreviews)
   const proxySupported = bridgeSupportsProxy && portsOpen
-  const farPort = home && path === null ? loopbackPort(url) : null
-  const far = farPort !== null
+  const lan = proxySupported && hello?.lan === true && !inIosApp()
+  const own = home ? undefined : hello?.host
+  const site = path === null ? siteOf(url, own) : null
+  const plain = site?.host === "localhost" && !site.tls
+  const far = Boolean(home && site && (site.host === "localhost" || lan))
   const isNative = hasDesktopBrowser() && !far
   const narrow = useNarrow()
   const barless = narrow && path !== null
@@ -120,8 +121,10 @@ export function BrowserView({
     !url || path !== null
       ? null
       : far
-        ? canProxyFar(url, proxySupported && hello?.farPorts === true)
-        : canFrame(url, window.location, peerLocal, isNative, proxySupported)
+        ? proxySupported && hello?.farPorts && (plain || lan)
+          ? "proxy"
+          : "remote"
+        : canFrame(url, window.location, peerLocal, isNative, { ports: proxySupported, lan, own })
 
   useEffect(() => {
     setDraft(address)
@@ -151,9 +154,9 @@ export function BrowserView({
   const needsProbe = !isNative && verdict === "yes" && url.startsWith("https:") && !isLoopbackHost(host)
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
-  const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host, home)
+  const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" ? site : null, reloads, home)
   const { preview, sealed, roveAt, alone, trouble } = usePreview(model.client, proxy, reloads, home)
-  const farDown = usePortState(model.client, home, farPort, proxy.status === "ready")
+  const farDown = usePortState(model.client, home, far ? site : null, proxy.status === "ready")
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
@@ -224,14 +227,9 @@ export function BrowserView({
       )
       return
     }
-    const next = normalizePath(input, root) ?? normalizeUrl(input)
+    const next = normalizePath(input, root) ?? normalizeUrl(input, own)
     setProblem(next === null && input.trim() !== "" ? "invalid" : null)
     if (next === null) return
-    const nextPort = filePath(next) === null ? loopbackPort(next) : null
-    if (nextPort !== null) {
-      approveProxyPort(nextPort, hello?.host, home?.machine)
-      setApprovalTick((n) => n + 1)
-    }
     setIframeFailed(false)
     if (next === url) {
       setDraft(address)
@@ -261,7 +259,7 @@ export function BrowserView({
       : iframeFailed
         ? t("browser.unreachable", { host: hostWithPort || host })
         : note?.key === "remote" && far
-          ? t(hello?.farPorts ? "browser.farHttp" : "browser.farOld", {
+          ? t("browser.farOld", {
               host: note.host,
               machine: machineLabel,
               hub: hubLabel,
@@ -476,19 +474,6 @@ export function BrowserView({
           )}
           {!native && markup}
         </div>
-      ) : verdict === "proxy" && proxy.status === "confirm" ? (
-        <div className={SIDE_EMPTY}>
-          <p>{t("browser.proxyConfirm", { host: proxy.host, machine: machineLabel })}</p>
-          <Button
-            tone="primary"
-            onClick={() => {
-              approveProxyPort(proxy.port, hello?.host, home?.machine)
-              setApprovalTick((n) => n + 1)
-            }}
-          >
-            {t("browser.proxyOpen", { host: proxy.host })}
-          </Button>
-        </div>
       ) : verdict === "proxy" && proxy.status === "loading" ? (
         <div className={BROWSER_STAGE}>
           <BrowserProgressBar loading />
@@ -501,14 +486,7 @@ export function BrowserView({
       ) : verdict === "proxy" && proxy.status === "error" ? (
         <ProxyErrorCard proxy={proxy} machine={machineLabel} onRetry={readAgain} />
       ) : verdict === null && problem === null ? (
-        <BlankTab
-          model={model}
-          taskId={taskId}
-          active={shown && !hidden}
-          hostKey={hello?.host}
-          home={home}
-          onOpen={onNavigate}
-        />
+        <BlankTab model={model} taskId={taskId} active={shown && !hidden} onOpen={onNavigate} />
       ) : message ? (
         <BrowserErrorCard message={message} retryable={retryableError} externalHref={externalHref} onRetry={retry} />
       ) : null}
@@ -530,9 +508,6 @@ const FAR_SAID = {
   barred: "browser.farBarred",
   old: "browser.farTooOld",
 } as const
-
-const canProxyFar = (url: string, supported: boolean) =>
-  supported && url.startsWith("http:") ? ("proxy" as const) : ("remote" as const)
 
 const measure = document.createElement("canvas").getContext("2d")
 

@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { type Site, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient } from "../src/bridge.ts"
 import { clearProxyTestState } from "../src/browser/local-proxy-client.ts"
 import { pathUnder, servePreview } from "../src/browser/preview/relay-serve.ts"
@@ -28,7 +29,7 @@ test("its requests carry Rove's grant, none of the headers Rove decides on, and 
   } as unknown as RelayTransport
   const grant = { grant: "g".repeat(32), port: 5173, basePath: "/", outer: "https://label.example.net" }
   const client = { request: async () => grant } as unknown as BridgeClient
-  const { port, stop } = servePreview(client, 5173, transport)
+  const { port, stop } = servePreview(client, siteOf("http://localhost:5173") as Site, transport)
   const { port1, port2 } = new MessageChannel()
   const said: unknown[] = []
   const over = new Promise<void>((done) => {
@@ -68,7 +69,11 @@ test("closing the preview ends its streams and sockets", async () => {
     openProxySocket: async () => ({ onmessage: null, onclose: null, send() {}, close: () => end("socket") }),
   } as unknown as RelayTransport
   const grant = { grant: "g".repeat(32), port: 5173, basePath: "/", outer: "https://label.example.net" }
-  const { port, stop } = servePreview({ request: async () => grant } as unknown as BridgeClient, 5173, transport)
+  const { port, stop } = servePreview(
+    { request: async () => grant } as unknown as BridgeClient,
+    siteOf("http://localhost:5173") as Site,
+    transport,
+  )
   const [stream, socket] = [new MessageChannel(), new MessageChannel()]
   socket.port1.onmessage = ({ data }) => data.type === "open" && connected.resolve()
   port.postMessage({ type: "fetch", path: "/events", method: "GET", headers: {} }, [stream.port2])

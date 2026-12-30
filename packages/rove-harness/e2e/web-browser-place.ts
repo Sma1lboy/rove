@@ -48,7 +48,6 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     }),
     "rove.web.panelOpen": "1",
     "rove.web.phoneView": JSON.stringify({ [`${A}::tab-1`]: "browser", [`${B}::tab-1`]: "browser" }),
-    "rove.proxyPorts.v1": JSON.stringify({ default: [site.port] }),
   }
   await context.addInitScript((seed) => {
     if (window !== window.top || localStorage.getItem("rove.web.panels")) return

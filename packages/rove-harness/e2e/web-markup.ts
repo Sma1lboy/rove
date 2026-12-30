@@ -43,15 +43,14 @@ async function visit(url: string, task: string, path: string, phone: boolean) {
   })
   await context.addInitScript(openShadows)
   await context.addInitScript(
-    ([id, column, port]) => {
+    ([id, column]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [column], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.panelWidth", "860")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "browser" }))
-      localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: [port] }))
     },
-    [task, browserColumn(lessonAt(path)), lesson.port] as const,
+    [task, browserColumn(lessonAt(path))] as const,
   )
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)

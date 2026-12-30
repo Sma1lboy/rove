@@ -19,6 +19,7 @@ const SHOTS = process.env.ROVE_DOCS_SHOTS
 const RELAY = process.env.ROVE_FAR_RELAY === "1"
 const PAIRED = process.env.ROVE_FAR_PAIR === "1"
 const FAR_NET = PAIRED ? [] : ["/srv/nsx", "--net=/run/netns/farnet"]
+const NAS = "10.77.0.5"
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
   step()
@@ -30,8 +31,8 @@ const until = async (ask: () => Promise<boolean>, ms = 30_000): Promise<boolean>
   return false
 }
 
-function site(name: string, port: number, net: readonly string[]) {
-  const [cmd = "bun", ...args] = [...net, process.execPath, join(import.meta.dirname, "far/site.ts"), name, String(port)]
+function site(name: string, port: number, net: readonly string[], address = "127.0.0.1") {
+  const [cmd = "bun", ...args] = [...net, process.execPath, join(import.meta.dirname, "far/site.ts"), name, String(port), address]
   const proc = spawn(cmd, args, { stdio: "ignore" })
   return () => new Promise<void>((over) => proc.once("exit", () => over()) && proc.kill())
 }
@@ -87,8 +88,7 @@ async function open(task: string, phone: boolean) {
     await mkdir(SHOTS, { recursive: true })
     await page.screenshot({ path: join(SHOTS, `${RELAY ? "relay-" : ""}${name}-${phone ? "phone" : "desktop"}.png`) })
   }
-  const allow = () => page.getByRole("button", { name: `Open localhost:${port}` }).filter({ visible: true }).click()
-  return { context, page, pick, framed, says, shoot, allow }
+  return { context, page, pick, framed, says, shoot }
 }
 
 const address = (page: Page) => page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
@@ -106,9 +106,9 @@ async function works(name: string, frame: Frame, was: string): Promise<void> {
   await alive(name, frame)
 }
 
-async function alive(name: string, frame: Frame): Promise<void> {
+async function alive(name: string, frame: Frame, site = "FAR"): Promise<void> {
   const orders = async () => Number(await frame.locator("#orders").textContent())
-  check(`${name}: the page's socket is open`, await until(async () => (await frame.locator("#socket").textContent()) === "FAR:hi"))
+  check(`${name}: the page's socket is open`, await until(async () => (await frame.locator("#socket").textContent()) === `${site}:hi`))
   const before = await orders()
   check(`${name}: its event stream runs`, await until(async () => (await orders()) > before))
 }
@@ -135,7 +135,6 @@ async function desktop(far: string, other: string, linked: string): Promise<void
   await until(async () => (api(h, ["viewers", "--task-id", far]) as { viewers: unknown[] }).viewers.length > 0)
   const reply = api(h, ["panel-show", "--task-id", far, "--view", "browser", "--url", url]) as { shown: number; url: object }
   check("the far session is told its page can be shown", reply.shown === 1 && JSON.stringify(reply.url) === '{"reachable":true,"frameable":true,"via":"proxy"}', reply)
-  await look.allow()
   const frame = await framed("FAR")
   check("panel-show on the far computer opens its page here", true)
   check("the bar says which computer it is on", (await page.locator("[data-browser-machine]").filter({ visible: true }).innerText()).trim() === "deck")
@@ -177,6 +176,19 @@ async function desktop(far: string, other: string, linked: string): Promise<void
   check("without a reload", (await files.evaluate(() => Reflect.get(window, "kept"))) === "yes")
 
   await stopped("desktop", look)
+
+  let was: Frame | undefined
+  for (const host of [NAS, "nas.local"]) {
+    await address(page).fill(`${host}:${port}`)
+    await address(page).press("Enter")
+    await until(async () => was === undefined || was.isDetached())
+    const nas = await framed("NAS")
+    was = nas
+    check(`${host} opens from the network of the session's computer`, (await nas.evaluate(() => fetch("/me").then((r) => r.text()))) === "nobody")
+    await nas.evaluate(() => fetch("/login"))
+    await alive(host, nas, "NAS")
+  }
+  await shoot("network")
   await look.context.close()
 }
 
@@ -196,7 +208,6 @@ async function paired(far: string): Promise<void> {
   const look = await open(far, false)
   await look.page.waitForTimeout(1500)
   api(h, ["panel-show", "--task-id", far, "--view", "browser", "--url", url])
-  await look.allow()
   await works("paired", await look.framed("FAR"), "nobody")
   await look.shoot("paired")
   rove(h, ["machine", "inbound", "deny", "terminals"])
@@ -218,7 +229,6 @@ async function apart(here: string, far: string): Promise<void> {
   check("without the login made on the other computer's", (await mine.evaluate(() => fetch("/me").then((r) => r.text()))) === "nobody")
   await look.pick(far)
   api(home as Home, ["panel-show", "--task-id", far, "--view", "browser", "--url", url])
-  await look.allow()
   const theirs = await look.framed("FAR")
   check("and the two pages have an address each", new URL(mine.url()).origin !== new URL(theirs.url()).origin, [mine.url(), theirs.url()])
   await look.context.close()
@@ -232,6 +242,7 @@ try {
   const [far, other] = ["Fix login redirect loop", "Add rate limiting to /auth"].map((title) => tasks.find((t) => t.title === title)?.id as string) as [string, string]
   stops.set("FAR", site("FAR", port, FAR_NET))
   if (!PAIRED) stops.set("HUB", site("HUB", port, []))
+  if (!PAIRED) stops.set("NAS", site("NAS", port, FAR_NET, NAS))
   const kind = process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium
   if (RELAY) {
     const [relayPort, previewPort] = await Promise.all([localRelay(root), localWorker("rove-preview", "rove-preview/public", root)])
