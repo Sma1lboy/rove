@@ -189,7 +189,6 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
       const seen: string[] = []
       Reflect.set(window, "__quoteDrawn", seen)
       new MutationObserver((all) => {
-        // The scrollbar mark drops on a timer after a scroll: not a redraw.
         for (const m of all)
           if (m.attributeName !== "data-scrolling")
             seen.push(`${m.type} ${m.attributeName ?? ""} ${(m.target as Element).outerHTML?.slice(0, 80) ?? ""}`)
