@@ -153,8 +153,13 @@ interface Step {
 export const ANSWER_AFTER_STOP =
   "<system-reminder>The user pressed Stop, then this turn started so that you answer their last message above.</system-reminder>"
 
+const CUT_HANDOFF = /^<rove-handoff id="[0-9a-f-]{36}">(?![\s\S]*<\/rove-handoff)[\s\S]*?<truncated \d+ bytes>/
+
 const userText = (content: string): string =>
-  (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content).trim()
+  (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content)
+    .trim()
+    .replace(CUT_HANDOFF, "")
+    .trim()
 
 interface AntigravityState {
   readonly messages: Message[]
@@ -184,7 +189,8 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
     state.pending.length = 0
     state.idle = false
     state.woke = false
-    state.messages.push({ role: "user", blocks: [{ type: "text", text: userText(text) }], timestamp, sessionId })
+    const typed = userText(text)
+    if (typed) state.messages.push({ role: "user", blocks: [{ type: "text", text: typed }], timestamp, sessionId })
   } else if (step.type === "SYSTEM_MESSAGE") {
     if (state.idle) state.woke = true
     state.idle = false
