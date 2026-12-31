@@ -29,6 +29,9 @@ const settled = async (page: Page) => {
   return railWidth(page)
 }
 
+const arrived = (page: Page) =>
+  page.waitForFunction(() => [...document.querySelectorAll("[data-block-of]")].every((one) => ["none", "0px"].includes(getComputedStyle(one).translate)))
+
 const railReach = (page: Page) =>
   page.evaluate(() => {
     const line = document.querySelector("nav[data-tp-region='rail']")?.getBoundingClientRect().right ?? 0
@@ -115,7 +118,9 @@ async function lit(page: Page, sel: string) {
   const level = box.width > box.height
   const [x, y] = [box.x + (level ? 300 : box.width / 2), box.y + (level ? box.height / 2 : box.height - 200)]
   await page.mouse.move(x, y)
-  await page.waitForTimeout(250)
+  await page
+    .waitForFunction((one) => [...document.querySelectorAll(one)].slice(0, 1).every((grip) => getComputedStyle(grip, "::after").opacity === "1"), sel, { timeout: 5_000 })
+    .catch(() => {})
   const hover = await drawn(page, sel)
   await page.mouse.down()
   await page.mouse.move(x + (level ? 0 : 5), y + (level ? 5 : 0), { steps: 3 })
@@ -198,6 +203,7 @@ async function look(browser: Browser, width: number, scale: number) {
   await page.locator("[data-blocks='2']").waitFor()
   await reach(page, `${name}, a page beside the session`, 8)
 
+  await arrived(page)
   const seam = await between(page)
   check(`${name}: the grip between two blocks covers the gap and both borders, not the left block's scrollbar`, !!seam?.left && !seam.bar && seam.right, seam)
   if (seam) {
