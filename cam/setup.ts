@@ -125,6 +125,10 @@ if (has("06")) {
       await press("完成", "finished")
       await sleep(600)
       console.log("in front after the dialog:", sys("get name of first process whose frontmost is true"))
+      // The page looks again at what the Mac has when its window gets the focus back, as it does here. Playwright tells every page it drives that it
+      // never lost the focus, so that event does not arrive while the camera is attached: it is given to the page by hand.
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+      await cam.event("focusBack")
       await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 150 })
       await markRows()
       await cam.beat(1500)
