@@ -5,8 +5,9 @@ import { PANEL_VIEWS, validPath, validUrl } from "../../contracts/panel-target.t
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { checkFrame, isLoopbackHost, refusedAddress } from "../../infra/frame-check.ts"
 import type { Viewer } from "../../stores/viewers.ts"
+import { keepPanel, takeKeptPanels } from "../../tasks/kept-panels.ts"
 import { objectPayload, optionalString, requireString } from "../handler-validators.ts"
-import type { DaemonRequestHandler } from "../handlers.ts"
+import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 
 function onLan({ hostname: host, protocol }: URL): boolean {
   if (refusedAddress(host) === "private address" || host.endsWith(".local")) return true
@@ -48,6 +49,18 @@ async function judgeUrl(url: URL, viewers: readonly Viewer[], elsewhere: boolean
   return { reachable: true, frameable: true, ...(through.length > 0 ? { via: "proxy" as const } : {}) }
 }
 
+const NOTES = {
+  shown: "open in the side panel beside this session",
+  closed:
+    "not opened: the person closed this view in this session. It is there when they press its icon, which now has a dot",
+  kept: "kept, and opens when the person looks at this session in Rove Web; nothing else is needed",
+}
+
+export function showKeptPanels(ctx: DaemonHandlerContext, taskId: string): void {
+  for (const panel of takeKeptPanels(ctx.daemon.homeDir, taskId))
+    ctx.bus.publish("panel.show", { ...panel, at: Date.now() })
+}
+
 const RELOAD_DEBOUNCE_MS = 250
 const watchers = new Map<string, () => void>()
 
@@ -86,11 +99,18 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
             onError: (err) => logDaemonError("panel-reload", err),
           }),
         )
-      ctx.bus.publish("panel.show", { ...event, at: Date.now() })
+      const at = Date.now()
+      ctx.bus.publish("panel.show", { ...event, at })
       const all = ctx.rowStatus?.viewers() ?? []
-      const viewers = all.filter((v) => v.taskId === taskId)
+      const here = (v: Viewer) => v.taskId === taskId && v.surface === "web" && v.panel
+      const opens = (v: Viewer) => here(v) && !v.panelClosed?.includes(view)
+      const viewers = all.filter((v) => v.taskId === taskId).map((v) => (opens(v) ? { ...v, panelOpen: true } : v))
+      const shown = viewers.filter(opens).length
+      const seen = viewers.some(here)
+      if (!seen) keepPanel(ctx.daemon.homeDir, { ...event, at }, (id) => ctx.orch.getTask(id) !== undefined)
       return {
-        shown: viewers.filter((v) => v.surface === "web" && v.panel).length,
+        shown,
+        note: shown > 0 ? NOTES.shown : seen ? NOTES.closed : NOTES.kept,
         remembered: all.filter((v) => v.surface === "web").length,
         viewers,
         ...(url ? { url: await judgeUrl(url, viewers, task.workspace?.backend === "remote") } : {}),

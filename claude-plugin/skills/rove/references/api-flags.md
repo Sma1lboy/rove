@@ -611,7 +611,7 @@ Errors go to stderr as `{"error":{"message","code",...}}`. Most carry `hint`
 | `INVALID_WORKTREE_NAME` | `--worktree-name` is not one plain path segment | letters/digits/`.`/`_`/`-`, not starting with `.` |
 | `NO_LOCAL_CHECKOUT` | `add --repo <id>`, and this machine has no checkout of it | `--clone`, or `--repo` with a checkout's path |
 | `CLONE_FAILED` | `--clone` could not `git clone` the repo | check `git ls-remote <url>` there, or clone by hand and pass the path |
-| `DESKTOP_UNAVAILABLE` | `web` called when `rove-desktop` is not running | open `rove-desktop`, or use `panel-show` for browser-only `rove --web` |
+| `DESKTOP_UNAVAILABLE` | `rove-desktop` is not running, and only `web nav <url>` works without it | show the page with `web nav <url>`; the rest needs `rove-desktop` |
 | `PROFILE_NOT_FOUND` | `add --profile` names no entry under `engineProfiles` in `state.json` | define it in `state.json` or list configured profiles with `engine-list` |
 | `PROFILE_VENDOR_MISMATCH` | `add --profile` belongs to a different engine than the resolved one | pass `--command <vendor>` matching that profile, or pick a matching profile from `engine-list` |
 

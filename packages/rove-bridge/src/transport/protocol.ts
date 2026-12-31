@@ -2,6 +2,7 @@ import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { FarArchiveProblem } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/gate-contracts.ts"
+import type { ViewerInfo } from "@sma1lboy/rove-daemon/daemon/stores/viewers.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
@@ -107,15 +108,7 @@ export interface PairedPhone {
   readonly connected: boolean
 }
 
-export interface ViewingFields {
-  readonly surface?: "web" | "phone"
-  readonly local?: boolean
-  readonly panel?: boolean
-  readonly panelOpen?: boolean
-  readonly narrow?: boolean
-  readonly nativeBrowser?: boolean
-  readonly localProxy?: boolean
-}
+export type ViewingFields = Partial<ViewerInfo>
 
 export type { PanelShowPayload as PanelPush } from "../feeds/panels.ts"
 

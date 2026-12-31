@@ -56,7 +56,7 @@ describe("statusReportProtocol", () => {
     expect(text).toContain("add --prompt, add --count N for parallel attempts, send, dispatch")
     expect(text).toContain("rove api schema")
     expect(text).toContain("rove api web nav <url>")
-    expect(text).toContain("rove api panel-show --view browser --url <url>")
+    expect(text).not.toContain("panel-show")
     expect(text.split("\n").length).toBeLessThanOrEqual(6)
   })
 })

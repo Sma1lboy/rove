@@ -6,6 +6,7 @@ import {
   browserPanelKey,
   clearNativeTabTitle,
   closeNativePanelTab,
+  hasDesktopBrowser,
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
 import { openedAgain } from "../files/open-again.ts"
@@ -73,6 +74,9 @@ const stowedAtStart = <K extends "browser" | "diff">(kind: K): Record<string, Ex
       columns.filter((col): col is Extract<Column, { kind: K }> => col.kind === kind).map((col) => [id, col] as const),
     ),
   )
+
+if (!hasDesktopBrowser())
+  for (const [id, columns] of Object.entries(start.stowed)) for (const col of columns) dismissPanel(id, col.kind)
 
 const panels = createStore(
   returnedPlace ? withPanel(start.panels, returnedPlace.taskId, returnedPlace.panel) : start.panels,

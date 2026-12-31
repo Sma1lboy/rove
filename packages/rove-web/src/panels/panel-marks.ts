@@ -4,6 +4,8 @@ import type { PanelKind } from "./panel-model.ts"
 const panelDismissed = createStore<ReadonlySet<string>>(new Set())
 const panelUnread = createStore<ReadonlySet<string>>(new Set())
 
+export const onDismissedChange = (fn: () => void): (() => void) => panelDismissed.subscribe(fn)
+
 const kindKey = (taskId: string, kind: PanelKind): string => `${taskId}\0${kind}`
 
 export function isPanelDismissed(taskId: string, kind: PanelKind): boolean {

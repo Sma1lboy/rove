@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
 interface Reply {
+  note: string
   shown: number
   remembered: number
   viewers: Array<Record<string, unknown>>
@@ -94,6 +95,82 @@ describe("panel.show", () => {
     const event = rec.published.find((e) => e.channel === "panel.show")?.payload as Record<string, unknown>
     expect(event).toMatchObject({ taskId: "t1", view: "files", path: "src/a.ts" })
     expect(event.at as number).toBeGreaterThanOrEqual(before)
+  })
+
+  it("says which screens have the panel open after it acted, not before", async () => {
+    const { ctx, store } = harness()
+    const page = { surface: "web", local: true, panel: true, panelOpen: false }
+    await web(store, 8, "bridge-1", "t1", page)
+    await web(store, 9, "bridge-2", "t1", { ...page, panelClosed: ["browser"] })
+    await web(store, 10, "bridge-3", "t1", {
+      surface: "web",
+      local: true,
+      panel: false,
+      panelOpen: false,
+      narrow: true,
+    })
+    await web(store, 11, "bridge-4", "t1", { surface: "phone", local: false, panelOpen: false })
+    store.setViewing(4, "", "t1", null)
+    const show = async (payload: object) => (await dispatch("panel.show", { taskId: "t1", ...payload }, ctx)) as Reply
+    const reply = await show({ view: "browser", url: "http://localhost:3000/" })
+    expect(reply.viewers.map((v) => v.panelOpen)).toEqual([true, false, false, false, undefined])
+    expect(reply).toMatchObject({ shown: 1, note: expect.stringMatching(/^open/) })
+    expect((await show({ view: "diff" })).shown).toBe(2)
+
+    store.dropClient(8)
+    const closed = await show({ view: "browser", url: "http://localhost:3000/" })
+    expect(closed).toMatchObject({ shown: 0, note: expect.stringContaining("the person closed this view") })
+  })
+
+  describe("a session nobody is looking at", () => {
+    const page = { surface: "web", local: true, panel: true, panelOpen: false }
+    const shows = (rec: ReturnType<typeof harness>["rec"]) =>
+      rec.published.filter((e) => e.channel === "panel.show").map((e) => e.payload as Record<string, unknown>)
+
+    function atHome() {
+      const homeDir = mkdtempSync(join(tmpdir(), "rove-kept-panel-"))
+      onTestFinished(() => rmSync(homeDir, { recursive: true, force: true }))
+      return () => {
+        const { ctx, rec, store } = harness()
+        const here: DaemonHandlerContext = { ...ctx, daemon: { ...ctx.daemon, homeDir } }
+        const look = (clientId: number, taskId: string, fields: object = page) =>
+          dispatch("ui.viewing", { viewer: `bridge-${clientId}`, taskId, ...fields }, { ...here, clientId })
+        const show = async (url: string) =>
+          (await dispatch("panel.show", { taskId: "t1", view: "browser", url }, here)) as Reply
+        return { rec, store, look, show }
+      }
+    }
+
+    it.each([
+      ["no Rove Web open", []],
+      ["one open on another session", ["other"]],
+    ])("keeps the page and opens it when the person comes, with %s", async (_, elsewhere) => {
+      const daemon = atHome()()
+      for (const taskId of elsewhere) await daemon.look(8, taskId)
+      const reply = await daemon.show("http://localhost:3000/a")
+      expect(reply).toMatchObject({ shown: 0, remembered: elsewhere.length })
+      expect(reply.note).toContain("opens when the person looks at this session")
+      expect(shows(daemon.rec)).toHaveLength(1)
+
+      await daemon.look(8, "other")
+      await daemon.look(12, "t1", { surface: "phone", local: false })
+      expect(shows(daemon.rec)).toHaveLength(1)
+      await daemon.look(8, "t1")
+      expect(shows(daemon.rec)[1]).toMatchObject({ taskId: "t1", view: "browser", url: "http://localhost:3000/a" })
+      await daemon.look(8, "other")
+      await daemon.look(8, "t1")
+      expect(shows(daemon.rec)).toHaveLength(2)
+    })
+
+    it("keeps the latest page of the session over a restart of the daemon", async () => {
+      const start = atHome()
+      const before = start()
+      await before.show("http://localhost:3000/a")
+      await before.show("http://localhost:3000/b")
+      const after = start()
+      await after.look(8, "t1")
+      expect(shows(after.rec).map((p) => p.url)).toEqual(["http://localhost:3000/b"])
+    })
   })
 
   it("a localhost page is unreachable while any viewing page is remote", async () => {
