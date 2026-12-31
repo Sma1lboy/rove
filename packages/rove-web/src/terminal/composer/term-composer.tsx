@@ -45,7 +45,7 @@ import {
   composerMic,
 } from "../../ui/chat/term-composer.tsx"
 import { holdUploads, sendFromBox } from "../../unsent/box.ts"
-import { LeftUnsent } from "../../unsent/left-notice.tsx"
+import { LeftUnsent, typeBack } from "../../unsent/left-notice.tsx"
 import { dropFailed } from "../../unsent/log.ts"
 import { CtrlDictation, focusedComposer } from "../../voice/ctrl-dictation.tsx"
 import { DictationButton, useVoiceHosted } from "../../voice/dictation-button.tsx"
@@ -95,6 +95,7 @@ export function TermComposer({
   const readDraft = () => getDraft(key)
   const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)
   const [busy, setBusy] = useState(false)
+  const [going, setGoing] = useState("")
   const stopping = useStopping(taskId, tabId)
   const acted = useRef(false)
   const stop = () => {
@@ -201,18 +202,28 @@ export function TermComposer({
     if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
     if (questionHold.holds()) return false
     acted.current = true
+    const words = badges.expand(draft).trim()
+    const own = new Set(attachments.map((a) => a.id))
+    const spoken = heard.current
+    const now = chat && !first
     const wipe = (): void => {
-      setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
-      clear()
+      if (!now) setDraft(key, leftAfterSend(getDraft(key), draft))
+      clear(chat ? own : undefined)
     }
     let released = false
+    let gone = !now
     submitting.current = true
     setBusy(true)
-    const held = { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() }
+    if (now) {
+      heard.current = null
+      setDraft(key, "")
+      setGoing(uploading().length > 0 ? words : "")
+    }
+    const held = { taskId, tabId, prompt: withRefs(words, attachments).trim() }
     /* act-ok: 3 composer send has busy */
     const uploaded = first ? () => {} : holdUploads(key, "tab.send", held, uploading())
     try {
-      const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
+      const prompt = withRefs(words, await ready(own)).trim()
       if (!prompt) return false
       askForPush(model.client)
       const tab = terminal && model.tabs.get()[taskId]?.find((row) => row.id === tabId)
@@ -233,7 +244,8 @@ export function TermComposer({
       }
       const behind = !chat && goesBehindSwitch(liveKey(taskId, tabId), running)
       if (behind) await switchSent(liveKey(taskId, tabId))
-      const going = chat
+      gone = true
+      const answer = chat
         ? how === "now"
           ? deliverNow(model, taskId, tabId, prompt, question)
           : deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold: how === "hold", ask: question })
@@ -251,8 +263,9 @@ export function TermComposer({
         submitting.current = false
         wipe()
         setBusy(false)
+        setGoing("")
       }
-      const res = await going
+      const res = await answer
       if (!res.queued && !res.delivered) {
         if (!chat) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
         return chat
@@ -260,8 +273,8 @@ export function TermComposer({
       if (!chat) wipe()
       if (!res.queued) lastSent.set(key, prompt)
       typingEndsAfterSend()
-      if (heard.current) void learnFromSend(model.client, heard.current, draft)
-      heard.current = null
+      if (spoken) void learnFromSend(model.client, spoken, draft)
+      if (!now) heard.current = null
       return true
     } catch (err) {
       if (!released && err instanceof BridgeRequestError && err.code === "QUESTION_CHANGED") tellQuestionMoved(key)
@@ -269,21 +282,30 @@ export function TermComposer({
       else if (!released && !(err instanceof UploadFailure)) toast(sendError(err), "error")
       return chat && released
     } finally {
+      if (!gone && draft.trim()) typeBack(key, draft)
       uploaded()
       if (!released) {
         submitting.current = false
         setBusy(false)
+        setGoing("")
       }
     }
   }
   if (!local || !task) return null
-  const editHeld = async (item: { id: string; text: string; waits?: string; ask?: string; followUp?: string }) => {
+  const editHeld = async (item: {
+    id: string
+    text: string
+    at?: number
+    waits?: string
+    ask?: string
+    followUp?: string
+  }) => {
     const aside = item.waits === "aside"
     if (aside) backInComposer(model, taskId, tabId, [item])
     else if (
       item.followUp
-        ? await cancelFollowUp(model, taskId, tabId, item.followUp, false)
-        : await queue.cancel(item.id, false)
+        ? await cancelFollowUp(model, taskId, tabId, item.followUp, false, item)
+        : await queue.cancel(item.id, item)
     )
       putBack(model, taskId, tabId, item.text, item.ask)
     else return
@@ -383,7 +405,7 @@ export function TermComposer({
           <QueueList
             model={model}
             taskId={taskId}
-            items={queue.items}
+            items={going ? [...queue.items, { id: "going", tabId, text: going, pending: true }] : queue.items}
             unread={queue.unread}
             onEdit={(item) => editHeld(item)}
             onRemove={(item) => void queue.cancel(item.id)}

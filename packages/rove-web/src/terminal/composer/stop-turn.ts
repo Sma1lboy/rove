@@ -2,10 +2,11 @@ import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { useSelector } from "../../store.ts"
 import { headlessLive, liveKey } from "../../transcript/headless-live.ts"
-import { stops } from "../../transcript/outbox-store.ts"
+import { leaveUnsent, lost, stops } from "../../transcript/outbox-store.ts"
 import { hasLiveScreen, screenFacts } from "../../transcript/screen-chat.ts"
 import { backToComposer, splitRefs } from "../../transcript/uploads/refs.ts"
 import { toast } from "../../ui.ts"
+import { dropSend, onceKey, recordSend } from "../../unsent/log.ts"
 import { streamKey } from "../term-contract.ts"
 import { choosingWords } from "./ime.ts"
 
@@ -24,6 +25,7 @@ export async function reclaimStopped(
   tabId: string,
   wait = pause,
   queued = 0,
+  onText = (_text: string): void => {},
 ): Promise<string | null> {
   if (headlessLive.get()[liveKey(taskId, tabId)]) return null
   const facts = () => screenFacts.get()[`${taskId}/${tabId}`]
@@ -41,6 +43,7 @@ export async function reclaimStopped(
       continue
     }
     const text = now.draft
+    onText(text)
     await key(ESC)
     await wait(STEP_MS)
     await key(ESC)
@@ -72,6 +75,17 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
   if (going) return going
   const queued = screenFacts.get()[`${taskId}/${tabId}`]?.queued ?? 0
   let left: string | null = null
+  let kept: { readonly once: string; readonly text: string } | undefined
+  const keep = (text: string) => {
+    kept = { once: onceKey(), text: sameWords(text, sent) ? sent : text }
+    recordSend({
+      once: kept.once,
+      at: Date.now(),
+      op: "tab.send",
+      args: { taskId, tabId, prompt: kept.text },
+      failed: true,
+    })
+  }
   const run = async () => {
     try {
       const unanswered = Symbol()
@@ -79,8 +93,10 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
       const asked = model.client.request("tab.interrupt", { taskId, tabId })
       if ((await Promise.race([asked, wait(ANSWER_MS).then(() => unanswered)])) === unanswered)
         return toast(t("chatbar.stillWorking"), "error")
-      left = await reclaimStopped(model, taskId, tabId, wait, queued)
+      left = await reclaimStopped(model, taskId, tabId, wait, queued, keep)
     } catch (e) {
+      if (kept)
+        lost.add(leaveUnsent(taskId, tabId, { text: kept.text, at: Date.now(), failed: t("chatbar.notArrived") }))
       toast(e instanceof Error ? e.message : String(e), "error")
     }
   }
@@ -90,9 +106,11 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
   })
   stops.set({ ...stops.get(), [at]: stop })
   return stop.then(async () => {
-    if (left === null) return
-    while (choosingWords()) await wait(STEP_MS)
-    backToComposer(model, taskId, tabId, [{ text: sameWords(left, sent) ? sent : left }])
+    if (left !== null && kept) {
+      while (choosingWords()) await wait(STEP_MS)
+      backToComposer(model, taskId, tabId, [{ text: kept.text }])
+    }
+    if (kept) dropSend(kept.once)
   })
 }
 

@@ -44,12 +44,13 @@ afterAll(() => {
   }
 })
 
-const { deliver, forgetUnsent, landed, outbox, sendError, sendPlain, since, tip } = await import(
+const { deliver, forgetUnsent, landed, leaveUnsent, outbox, sendError, sendPlain, since, tip } = await import(
   "../src/transcript/outbox-store.ts"
 )
 const { sendFromBox, holdUploads } = await import("../src/unsent/box.ts")
 const { dropSends, sends } = await import("../src/unsent/log.ts")
-const { watchUnsent } = await import("../src/unsent/claim.ts")
+const { settleChat, watchUnsent } = await import("../src/unsent/claim.ts")
+const { queuedIn, takeBack } = await import("../src/unsent/take-back.ts")
 const { holdOpening, holdWords } = await import("../src/unsent/opening.ts")
 const { forgetToken } = await import("../src/relay/auth.ts")
 const { forgetPages, KEEP_MS } = await import("../src/unsent/pages.ts")
@@ -57,6 +58,7 @@ const { NEW_SESSION_DRAFT, getDraft, setDraft } = await import("../src/terminal/
 const { BridgeRequestError } = await import("../src/bridge.ts")
 const { createStore } = await import("../src/store.ts")
 const { toasts } = await import("../src/ui.ts")
+const { t } = await import("../src/i18n/index.ts")
 import type { AppModel } from "../src/model.ts"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
@@ -362,6 +364,72 @@ test("a group message the group lacks is sent again under its id, and dropped on
   kill()
   await reopen(group([{ seq: 1, at: Date.now() + 1000, text: "standup?", replies: [] }]))
   expect(sends.get()).toEqual([])
+})
+
+test("a page closed while it takes a waiting message back offers its words when it is opened again", async () => {
+  const waiting = { text: "keep the old webhook", at: 7 }
+  const queue = (reply: unknown) =>
+    page(({ op }) => (op === "queue.cancel" ? reply : op === "queue.list" ? { items: [] } : {}))
+  const close = async () => {
+    const words = queuedIn(at.taskId, at.tabId, waiting)
+    void takeBack(silent().model, "queue.cancel", { id: "q-1", taskId: at.taskId }, words)
+    await ticks()
+    const { once } = sends.get()[0] ?? {}
+    kill()
+    return once
+  }
+  const once = await close()
+  const back = queue({ cancelled: true })
+  expect(await reopen(back)).toMatchObject([{ text: waiting.text, failed: t("chatbar.notArrived") }])
+  expect(back.calls.find((call) => call.op === "queue.cancel")?.args).toEqual({
+    id: "q-1",
+    taskId: at.taskId,
+    token: once,
+  })
+  forgetAll()
+  await close()
+  expect(await reopen(queue({ cancelled: false, reason: "not-found" }))).toMatchObject([
+    { text: waiting.text, failed: { unconfirmed: true } },
+  ])
+  forgetAll()
+  await close()
+  expect(await reopen(queue({ cancelled: false, reason: "sending" }))).toEqual([])
+  expect(sends.get()).toEqual([])
+})
+
+test("a message that arrived long ago is found on an earlier page; past the last page looked at, the doubt stays", async () => {
+  const sentAt = Date.now() - 60_000
+  const talk = (steps: number) => {
+    const all = [
+      user("fix the flaky test", sentAt + 900),
+      ...Array.from({ length: steps }, (_, i) => user(`step ${i}`, sentAt + 2000 + i)),
+    ]
+    return page(({ op, args }) => {
+      if (op !== "output.read") return { items: [] }
+      const end = args.cursor === undefined ? all.length : Number(args.cursor)
+      const firstIndex = Math.max(0, end - 50)
+      return {
+        history: { messages: all.slice(firstIndex, end), firstIndex },
+        olderCursor: firstIndex > 0 ? String(firstIndex) : null,
+      }
+    })
+  }
+  const left = async (steps: number) => {
+    forgetAll()
+    leaveUnsent(at.taskId, at.tabId, {
+      text: "fix the flaky test",
+      at: sentAt,
+      once: "k1",
+      failed: { unconfirmed: true },
+      sending: true,
+    })
+    const ui = talk(steps)
+    await settleChat(ui.model, key)
+    return { items: outbox.get()[key], reads: ui.calls.filter((call) => call.op === "output.read").length }
+  }
+  expect(await left(20)).toEqual({ items: [], reads: 1 })
+  expect(await left(300)).toEqual({ items: [], reads: 7 })
+  expect(await left(2000)).toMatchObject({ items: [{ failed: { unconfirmed: true }, sending: false }], reads: 10 })
 })
 
 test("signing out clears every message and keeps nothing afterwards", async () => {

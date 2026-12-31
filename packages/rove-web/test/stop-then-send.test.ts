@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
+import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { noteCompositionEnd, noteCompositionStart, resetCompositionEnd } from "../src/terminal/composer/ime.ts"
@@ -8,6 +9,7 @@ import { liveKey } from "../src/transcript/headless-live.ts"
 import { deliver, outbox, stops } from "../src/transcript/outbox-store.ts"
 import { screenFacts } from "../src/transcript/screen-chat.ts"
 import { toasts } from "../src/ui.ts"
+import { sends } from "../src/unsent/log.ts"
 
 const [taskId, tabId] = ["halt", "tab-1"]
 const box = draftKey(taskId, tabId)
@@ -74,6 +76,20 @@ test("Stop, a new message, the stopped one coming back and a half-typed draft al
   expect(ui.log).toEqual(["ESC", "ESC", "tab.send new message"])
   expect(getDraft(box)).toBe("stopped  words\nhalf typed")
   expect(stops.get()).toEqual({})
+})
+
+test("the line drops while Stop takes the words out of the engine's box: they are offered to be sent again", async () => {
+  const ui = fixture()
+  const request = ui.model.client.request
+  ui.model.client.request = (async (op: string, args: Record<string, unknown>) => {
+    if (op === "term.input" && ui.log.length === 1) throw new Error("connection lost")
+    return await request(op, args)
+  }) as never
+  engine(true)
+  await stopTurn(ui.model, taskId, tabId, "stopped  words", steps([() => engine(false, "stopped words")]))
+  expect(outbox.get()[key]).toMatchObject([{ text: "stopped  words", failed: t("chatbar.notArrived") }])
+  expect(getDraft(box)).toBe("")
+  expect(sends.get()).toEqual([])
 })
 
 test("words being chosen in an input method are left alone, and the waiting message does not wait for them", async () => {

@@ -4,6 +4,7 @@ import type { AppModel } from "../../model.ts"
 import { wroteUnder } from "../../terminal/composer/question-hold.ts"
 import { draftKey, getDraft } from "../../terminal/composer/term-drafts.ts"
 import { toast } from "../../ui.ts"
+import { queuedIn, takeBack } from "../../unsent/take-back.ts"
 import { liveKey } from "../headless-live.ts"
 import { edit } from "../outbox-store.ts"
 import { backToComposer } from "../uploads/refs.ts"
@@ -28,17 +29,22 @@ export async function cancelFollowUp(
   tabId: string,
   id: string,
   hide = true,
+  edited?: { readonly text: string; readonly ask?: string },
 ): Promise<boolean> {
   if (hide) hideQueued(id)
   const key = liveKey(taskId, tabId)
-  const reply = await model.client
-    /* act-ok: 1 follow-up leaves at once */
-    .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId, tabId, followUp: true })
-    .catch((err) => {
-      toast(requestErrorText(err), "error")
-      if (hide) unhideQueued(id)
-      return null
-    })
+  const args = { id, taskId, tabId, followUp: true }
+  type Reply = { cancelled?: boolean; reason?: string }
+  const asked = edited
+    ? /* act-ok: 3 the edited row waits on the reply */
+      takeBack<Reply>(model, "queue.cancel", args, queuedIn(taskId, tabId, edited))
+    : /* act-ok: 1 follow-up leaves at once */
+      model.client.request<Reply>("queue.cancel", args)
+  const reply = await asked.catch((err) => {
+    toast(requestErrorText(err), "error")
+    if (hide) unhideQueued(id)
+    return null
+  })
   if (reply?.cancelled === true || reply?.reason === "not-found") {
     if (reply.reason === "not-found" && !hide) toast(t("chatbar.queueGone"), "error")
     hideQueued(id)

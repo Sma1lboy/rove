@@ -166,7 +166,7 @@ describe("the chat message box while a message is on its way", () => {
   test("words typed after the sent ones stay in the box", () => {
     expect(leftAfterSend("hello and more", "hello")).toBe(" and more")
     expect(leftAfterSend("hello", "hello")).toBe("")
-    expect(leftAfterSend("rewritten", "hello")).toBe("")
+    expect(leftAfterSend("rewritten", "hello")).toBe("rewritten")
   })
 })
 

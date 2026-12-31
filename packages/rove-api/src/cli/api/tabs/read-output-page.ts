@@ -6,6 +6,7 @@ import { withoutHandoffs } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { HistoryWindow } from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
+import { clipMiddle } from "@sma1lboy/rove-core/lib/pure/display/clip-middle.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { terminalRows } from "@sma1lboy/rove-daemon/daemon/tasks/terminal-rows.ts"
@@ -15,7 +16,6 @@ import type { ChainRead } from "./read-output-chain.ts"
 export const DEFAULT_PAGE_MESSAGES = 40
 export const MAX_PAGE_MESSAGES = 50
 const PAGE_BYTE_BUDGET = 128 * 1024
-export const STRING_CLIP_CHARS = 16 * 1024
 export const DEFAULT_TAIL_LINES = 40
 export const TERMINAL_TAIL_LINES = 200
 export const TERMINAL_TAIL_BYTES = 64 * 1024
@@ -99,15 +99,6 @@ export function decodeCursor(raw: string, taskId: string): Cursor {
     throw new ApiError(`cursor belongs to task ${c.task}, not ${taskId}`, "CURSOR_TASK_MISMATCH")
   }
   return c as Cursor
-}
-
-function clipMiddle(value: string): string {
-  if (value.length <= STRING_CLIP_CHARS) return value
-  const points = [...value]
-  const left = points.length - STRING_CLIP_CHARS
-  if (left <= 0) return value
-  const half = STRING_CLIP_CHARS / 2
-  return `${points.slice(0, half).join("")}…[${left} chars clipped]…${points.slice(-half).join("")}`
 }
 
 export function clipStrings(value: unknown): unknown {

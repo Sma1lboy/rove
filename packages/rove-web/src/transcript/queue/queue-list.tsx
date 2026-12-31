@@ -10,6 +10,7 @@ import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
 import { useSelector, useStore } from "../../store.ts"
 import { toast } from "../../ui.ts"
+import { queuedIn, takeBack } from "../../unsent/take-back.ts"
 import { quoteOf, splitRefs } from "../attachments.tsx"
 import { liveKey } from "../headless-live.ts"
 import { useNoticeLabel } from "../notice-label.ts"
@@ -124,15 +125,19 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
   const watch = asks || (kind !== undefined && kind !== "idle" && kind !== "unseen")
   const holding = missed !== null || (stamp === undefined && (items.length > 0 || held.length > 0 || watch))
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
-  const cancel = async (id: string, hide = true): Promise<boolean> => {
+  const cancel = async (id: string, edited?: Pick<QueueItem, "text" | "at">): Promise<boolean> => {
+    const hide = edited === undefined
     if (hide) hideQueued(id)
-    const reply = await model.client
-      /* act-ok: 1 queued row leaves at once */
-      .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId })
-      .catch((e) => {
-        toast(requestErrorText(e), "error")
-        return null
-      })
+    type Reply = { cancelled?: boolean; reason?: string }
+    const asked = edited
+      ? /* act-ok: 3 the edited row waits on the reply */
+        takeBack<Reply>(model, "queue.cancel", { id, taskId }, queuedIn(taskId, tabId, edited))
+      : /* act-ok: 1 queued row leaves at once */
+        model.client.request<Reply>("queue.cancel", { id, taskId })
+    const reply = await asked.catch((e) => {
+      toast(requestErrorText(e), "error")
+      return null
+    })
     if (reply === null) {
       if (hide) {
         unhideQueued(id)
@@ -194,9 +199,12 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
       item.waits !== "aside" &&
       !RELAYED.test(item.text),
   )
-  for (const { id, text } of own.reverse()) {
+  for (const { id, text, at } of own.reverse()) {
+    const words = queuedIn(taskId, tabId, { text, at })
     /* act-ok: 1 queued row leaves at once */
-    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
+    const reply = await takeBack<{ cancelled?: boolean }>(model, "queue.cancel", { id, taskId }, words).catch(
+      () => null,
+    )
     if (reply?.cancelled) backToComposer(model, taskId, tabId, [{ text }])
   }
 }

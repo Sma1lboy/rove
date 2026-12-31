@@ -71,7 +71,8 @@ export function setDraft(key: string, text: string): void {
   for (const listener of listeners) listener()
 }
 
-export const leftAfterSend = (now: string, sent: string): string => (now.startsWith(sent) ? now.slice(sent.length) : "")
+export const leftAfterSend = (now: string, sent: string): string =>
+  now.startsWith(sent) ? now.slice(sent.length) : now
 
 export function subscribeDrafts(listener: () => void): () => void {
   listeners.add(listener)

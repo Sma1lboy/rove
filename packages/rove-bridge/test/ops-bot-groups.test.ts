@@ -375,7 +375,10 @@ test("a message sent during a reply waits in a queue the owner can cancel, then 
   const third = await queued("third")
   await queued("fourth")
   expect((await queueOf(group.id)).map((q) => q.text)).toEqual(["second", "third", "fourth"])
-  await run("groupCancel", { id: group.id, queued: third.queued })
+  await run("groupCancel", { id: group.id, queued: third.queued, token: "one" })
+  expect(await run<{ ok: boolean }>("groupCancel", { id: group.id, queued: third.queued, token: "one" })).toEqual({
+    ok: true,
+  })
   expect((await queueOf(group.id)).map((q) => q.text)).toEqual(["second", "fourth"])
   await expect(run("groupCancel", { id: group.id, queued: third.queued })).rejects.toThrow()
   await Promise.all([read(group.id), read(group.id)])

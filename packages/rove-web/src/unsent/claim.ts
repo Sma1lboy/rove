@@ -1,4 +1,3 @@
-import type { GroupThread, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import { openGroup } from "../bots/bot-groups.ts"
 import { botTab } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
@@ -19,16 +18,18 @@ import {
   since,
   unanswered,
 } from "../transcript/outbox-store.ts"
-import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts"
+import { EMPTY, type Entry, type ReadReply, addPage } from "../transcript/transcript-data.ts"
 import { boxAt, restoreInto } from "../transcript/uploads/boxes.ts"
 import { inComposer, splitRefs } from "../transcript/uploads/refs.ts"
 import { botGroupFocus, openNewSession, toast } from "../ui.ts"
 import { type PageRecord, type Send, dropSend, logged, recordSend, sends } from "./log.ts"
 import { NEW_SESSION_OP } from "./opening.ts"
 import { KEEP_MS, claimPages, holdPage } from "./pages.ts"
+import { saidInGroup, settleTaken } from "./take-back.ts"
 
 const AGAIN_MS = 2000
 const CHECK_MS = 4000
+const PAGES_BACK = 10
 const TOLD = new Set<string | number>()
 
 export const wordsOf = (send: Send): string => String(send.args.prompt ?? send.args.text ?? "")
@@ -54,7 +55,7 @@ function take(model: AppModel, { chat, sends: list }: PageRecord<KeptChat>): voi
       backToNewSession(model, send)
       continue
     }
-    if (send.op !== "tab.send") {
+    if (send.op !== "tab.send" || send.taking) {
       if (!logged(send.once)) recordSend({ ...send, left: true })
       continue
     }
@@ -79,20 +80,35 @@ const spot = (key: string): [string, string] => [key.slice(0, key.indexOf("/")),
 const checked = (key: string): void =>
   edit(key, (items) => items.map((item) => (unanswered(item) ? { ...item, sending: false } : item)))
 
+async function readBackTo(model: AppModel, taskId: string, tabId: string, at: number): Promise<readonly Entry[]> {
+  const read = (cursor?: string) =>
+    model.client.request<ReadReply>("output.read", { taskId, tab: tabId, limit: 50, ...(cursor ? { cursor } : {}) })
+  let page = await read()
+  let seen = EMPTY
+  for (let pages = 1; ; pages++) {
+    const { messages = [], firstIndex = 0 } = page.history ?? {}
+    seen = addPage(seen, messages, firstIndex)
+    const older = page.olderCursor
+    if (!older || pages === PAGES_BACK || Date.parse(seen.entries[0]?.at ?? "") < at) return seen.entries
+    const next = await read(older).catch(() => null)
+    if (!next) return seen.entries
+    page = next
+  }
+}
+
 export async function settleChat(model: AppModel, key: string): Promise<void> {
   if (!outbox.get()[key]?.some((item) => unanswered(item) || lost.has(item.id))) return
   const [taskId, tabId] = spot(key)
+  const oldest = Math.min(...(outbox.get()[key] ?? []).filter(unanswered).map((item) => item.at ?? 0))
   try {
-    const [read, queue] = await Promise.all([
-      model.client.request<ReadReply>("output.read", { taskId, tab: tabId, limit: 50 }),
+    const [entries, queue] = await Promise.all([
+      readBackTo(model, taskId, tabId, oldest),
       model.client
         .request<{ items?: readonly { tabId?: string; text: string; at?: string | number }[] }>("queue.list", {
           taskId,
         })
         .catch(() => null),
     ])
-    const { messages = [], firstIndex = 0 } = read.history ?? {}
-    const entries = addPage(EMPTY, messages, firstIndex).entries
     const waiting = (outbox.get()[key] ?? []).filter(unanswered)
     const there = new Set(landed(waiting, since, entries).map((item) => item.id))
     const queued = (queue?.items ?? []).filter((row) => row.tabId === tabId)
@@ -129,16 +145,9 @@ async function sendAgain(model: AppModel, send: Send): Promise<void> {
 async function settleGroup(model: AppModel, send: Send): Promise<void> {
   if (send.failed || send.files) return
   const id = send.args.id
-  const ask = { text: wordsOf(send), at: send.at }
   try {
-    const [thread, past] = await Promise.all([
-      model.client.request<GroupThread>("bots.groupRead", { id }),
-      model.client.request<{ turns: GroupTurn[] }>("bots.groupHistory", { id, before: Number.MAX_SAFE_INTEGER }),
-    ])
-    const turns = [...past.turns, ...(thread.turn ? [thread.turn] : [])]
-    const said = turns.find(
-      (turn) => !turn.author && turn.at && !spent.has(`${id} ${turn.seq}`) && saidSince(turn.text, turn.at, ask),
-    )
+    const turns = await saidInGroup(model, id, wordsOf(send), send.at)
+    const said = turns.find((turn) => !spent.has(`${id} ${turn.seq}`))
     if (!said) {
       if (!resent.has(send.once)) {
         resent.add(send.once)
@@ -165,7 +174,7 @@ function tell(model: AppModel): void {
     toast(t("chatbar.leftUnsent"), "error", { label: t("chatbar.leftOpen"), run, taskId, tabId })
   }
   for (const send of sends.get()) {
-    if (!send.left || TOLD.has(send.once)) continue
+    if (!send.left || send.taking || TOLD.has(send.once)) continue
     TOLD.add(send.once)
     const id = String(send.args.id)
     if (botGroupFocus.get() === id) continue
@@ -179,7 +188,7 @@ async function settle(model: AppModel): Promise<void> {
     ...sends
       .get()
       .filter((send) => send.left)
-      .map((send) => settleGroup(model, send)),
+      .map((send) => (send.taking ? settleTaken : settleGroup)(model, send)),
   ])
   if (model.client.conn.get().state === "open") tell(model)
 }

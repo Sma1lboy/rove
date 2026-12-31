@@ -1,4 +1,5 @@
 import type { HeadlessSentFollowUp } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { STRING_CLIP_CHARS, clipMiddle } from "@sma1lboy/rove-core/lib/pure/display/clip-middle.ts"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { goesBehindSwitch, switchSent } from "../engine-pick/session-pick.ts"
@@ -227,10 +228,13 @@ export async function sendPlain(client: BridgeClient, to: Target, prompt: string
 }
 
 const WHOLE_CHARS = 12
-const same = (said: string, text: string): boolean => {
-  const [there, here] = [squash(said), squash(text)]
-  return there === here || (here.length >= WHOLE_CHARS && there.includes(here))
-}
+const holds = (said: string, text: string): boolean =>
+  squash(said).includes(squash(text)) ||
+  (text.length > STRING_CLIP_CHARS &&
+    said.length >= STRING_CLIP_CHARS &&
+    squash(said).includes(squash(clipMiddle(text))))
+const same = (said: string, text: string): boolean =>
+  squash(text).length >= WHOLE_CHARS ? holds(said, text) : squash(said) === squash(text)
 
 const latestAt = (at: string): number => Date.parse(at) + (/\.\d/.test(at) ? 0 : 999)
 
@@ -271,7 +275,7 @@ export function landed(
           (others < 0 || i < others) &&
           !(mark < 0 && Date.parse(entry.at) < (item.at ?? 0))) ||
         (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
-        (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
+        (entry.role === "user" && holds(entry.text, item.text)),
     )
   })
   const spent = entries.filter((entry) => used.has(entry.index)).reverse()

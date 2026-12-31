@@ -40,6 +40,7 @@ import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { holdUploads, sendFromBox } from "../unsent/box.ts"
 import { LeftInGroup, typeBack } from "../unsent/left-notice.tsx"
 import { dropFailed, onceKey } from "../unsent/log.ts"
+import { queuedInGroup, takeBack } from "../unsent/take-back.ts"
 import { type GroupMsg, typing } from "./bot-group-messages.ts"
 import {
   type GroupSending,
@@ -84,7 +85,8 @@ function fileScope(list: readonly Attachment[]): string {
     .join(" ")
 }
 
-export async function cancelQueued(model: AppModel, id: string, item: GroupQueued): Promise<boolean> {
+export async function cancelQueued(model: AppModel, id: string, item: GroupQueued, edits = false): Promise<boolean> {
+  const args = { id, queued: item.id }
   try {
     await ahead(
       model,
@@ -94,7 +96,10 @@ export async function cancelQueued(model: AppModel, id: string, item: GroupQueue
         ...now,
         ...(now.queue && { queue: now.queue.filter((q) => q.id !== item.id) }),
       }),
-      () => model.client.request("bots.groupCancel", { id, queued: item.id }),
+      () =>
+        edits
+          ? takeBack(model, "bots.groupCancel", args, queuedInGroup(id, item))
+          : model.client.request("bots.groupCancel", args),
     )
     return true
   } catch (err) {
@@ -334,14 +339,14 @@ export function GroupComposer({
       setSending(false)
     }
   }
-  const cancel = (item: GroupQueued) => cancelQueued(model, group.id, item)
+  const cancel = (item: GroupQueued, edits = false) => cancelQueued(model, group.id, item, edits)
   const here = queue.filter((q) => q.thread === inThread)
   const elsewhere = queue.length - here.length
   const edit = async (item: GroupQueued) => {
     if (editing.current === item.id) return
     if (editing.current || text.trim() || attachments.length || reply) return toast(t("bots.queueEditBusy"), "error")
     editing.current = item.id
-    const back = await cancel(item).finally(() => {
+    const back = await cancel(item, true).finally(() => {
       editing.current = null
     })
     if (!back) return
