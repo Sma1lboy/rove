@@ -1,4 +1,4 @@
-export async function readCapped(req: Request, max: number): Promise<Buffer | null> {
+export async function readCapped(req: Request, max: number): Promise<Buffer<ArrayBuffer> | null> {
   if (Number(req.headers.get("content-length") ?? 0) > max) return null
   const reader = req.body?.getReader()
   if (!reader) return Buffer.alloc(0)
