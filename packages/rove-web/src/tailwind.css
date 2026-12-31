@@ -265,7 +265,7 @@ html:is([data-shell="mac-inset"], [data-shell="win-overlay"]) .app::before {
   pointer-events: none;
   -webkit-app-region: drag;
 }
-html:is([data-shell="mac-inset"], [data-shell="win-overlay"]) :is(button, a, input, select, textarea, [role="button"], [contenteditable]) {
+html:is([data-shell="mac-inset"], [data-shell="win-overlay"]) :is(button, a, input, select, textarea, [role="button"], [contenteditable], [data-grip]) {
   -webkit-app-region: no-drag;
 }
 

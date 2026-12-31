@@ -250,6 +250,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web blocks", "e2e/web-blocks.ts"))
   if (
     touched.some((f) =>
+      /rove-ui\/src\/resize-grip|rove-web\/src\/(blocks\/block-(divider|layout|view)|rail\/rail-(chrome|layout|view)|ui\/shell\/(blocks|shell))|e2e\/web-grips/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web grips", "e2e/web-grips.ts"))
+  if (
+    touched.some((f) =>
       /rove-web\/src\/(diff\/diff-toolbar|sessions\/preview-(view|controls))|e2e\/web-diff-tools/.test(f),
     )
   )

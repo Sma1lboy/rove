@@ -1,16 +1,32 @@
 import { bindDrag, dragThreshold } from "@ui-sdk/core"
-import { type HTMLAttributes, useEffect, useRef } from "react"
+import { type CSSProperties, type HTMLAttributes, useEffect, useRef } from "react"
 import { cn } from "./cn"
 
 const NUDGE_PX = 16
 const LINE =
-  "after:absolute after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120 hover:after:opacity-60 hover:after:delay-250 active:after:bg-primary active:after:opacity-100 active:after:delay-0 focus-visible:after:bg-ring focus-visible:after:opacity-100 focus-visible:after:delay-0 motion-reduce:after:transition-none"
+  "after:absolute after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120 after:content-[''] hover:after:opacity-100 active:after:bg-primary active:after:opacity-100 focus-visible:after:bg-ring focus-visible:after:opacity-100 motion-reduce:after:transition-none"
 
 const EDGE = {
-  left: "inset-y-0 left-0 w-1.5 cursor-col-resize after:inset-y-0 after:left-0 after:w-px",
-  right: "inset-y-0 right-0 w-1.5 cursor-col-resize after:inset-y-0 after:right-0 after:w-px",
-  bottom: "inset-x-0 bottom-0 h-1.5 cursor-row-resize after:inset-x-0 after:bottom-0 after:h-px",
+  left: "inset-y-0 left-[calc(-1*var(--grip-out))] w-[calc(--spacing(1.5)+var(--grip-out))] cursor-col-resize [--grip-out:3px] after:inset-y-0 after:left-(--grip-out) after:w-0.5 after:-translate-x-1/2",
+  right:
+    "inset-y-0 right-[calc(-1*var(--grip-out))] w-[calc(--spacing(1.5)+var(--grip-out))] cursor-col-resize [--grip-out:3px] after:inset-y-0 after:right-(--grip-out) after:w-0.5 after:translate-x-1/2",
+  bottom:
+    "inset-x-0 bottom-[calc(-1*var(--grip-out))] h-[calc(--spacing(1.5)+var(--grip-out))] cursor-row-resize [--grip-out:3px] after:inset-x-0 after:bottom-(--grip-out) after:h-0.5 after:translate-y-1/2",
+  column:
+    "cursor-col-resize after:inset-y-3 after:left-(--grip-line) after:w-0.5 after:-translate-x-1/2 after:rounded-full",
+  row: "cursor-row-resize after:inset-x-3 after:top-(--grip-line) after:h-0.5 after:-translate-y-1/2 after:rounded-full",
 } as const
+
+const BEFORE_PX = 1
+const AFTER_PX = 3
+
+export function gapGrip(edge: "column" | "row", gap: { x: number; y: number; w: number; h: number }): CSSProperties {
+  const across = (edge === "column" ? gap.w : gap.h) + BEFORE_PX + AFTER_PX
+  const line = { "--grip-line": `${BEFORE_PX + (edge === "column" ? gap.w : gap.h) / 2}px` }
+  return edge === "column"
+    ? { ...line, left: gap.x - BEFORE_PX, top: gap.y, width: across, height: gap.h }
+    : { ...line, left: gap.x, top: gap.y - BEFORE_PX, width: gap.w, height: across }
+}
 
 export function ResizeGrip({
   edge,
@@ -31,7 +47,7 @@ export function ResizeGrip({
   onResizeEnd?: (how: "drop" | "cancel" | "press") => void
   onNudge?: (moved: number) => void
 } & HTMLAttributes<HTMLDivElement>) {
-  const down = edge === "bottom"
+  const down = edge === "bottom" || edge === "row"
   const stop = useRef<(() => void) | undefined>(undefined)
   useEffect(() => () => stop.current?.(), [])
   return (

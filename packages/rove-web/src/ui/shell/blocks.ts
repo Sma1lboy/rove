@@ -54,13 +54,6 @@ export const BLOCK_HEAD_END = "ml-auto flex flex-none items-center gap-0.5 pl-1"
 export const BLOCK_CHIP =
   "flex h-7 max-w-44 items-center gap-1.5 rounded-control border-hairline border-border-strong bg-popover pr-2.5 pl-2 font-sans text-meta text-foreground shadow-popover"
 
-export const blockDividerClass = (row: boolean): string =>
-  `group/bdiv absolute z-2 touch-none ${row ? "cursor-col-resize" : "cursor-row-resize"} after:absolute after:rounded-full after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120 after:content-[''] hover:after:opacity-100 focus-visible:outline-none focus-visible:after:bg-ring focus-visible:after:opacity-100 active:after:opacity-100 ${
-    row
-      ? "after:inset-y-3 after:left-1/2 after:w-0.5 after:-translate-x-1/2"
-      : "after:inset-x-3 after:top-1/2 after:h-0.5 after:-translate-y-1/2"
-  }`
-
 export const BLOCK_DROP =
   "pointer-events-none absolute z-5 rounded-overlay border-hairline border-primary/60 bg-sidebar/75 transition-[left,top,width,height] after:absolute after:inset-0 after:rounded-[inherit] after:bg-primary-soft after:content-[''] duration-120 ease-out motion-reduce:transition-none motion-safe:animate-fade-in"
 

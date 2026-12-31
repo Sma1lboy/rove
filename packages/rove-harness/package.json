@@ -27,6 +27,7 @@
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:bot-avatars": "bun e2e/web-bot-avatars.ts",
     "e2e:blocks": "bun e2e/web-blocks.ts",
+    "e2e:grips": "bun e2e/web-grips.ts",
     "e2e:ask-running": "bun e2e/web-ask-running.ts",
     "e2e:ask-delivery": "bun e2e/web-ask-delivery.ts",
     "e2e:diff-tools": "bun e2e/web-diff-tools.ts",
