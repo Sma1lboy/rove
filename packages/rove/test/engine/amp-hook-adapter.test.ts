@@ -48,7 +48,7 @@ describe("Amp engine entry", () => {
   it("pastes the first message, resumes a thread with threads continue, and names its install", () => {
     const amp = engineEntry("amp")
     expect(amp.firstMessageDelivery).toBe("paste")
-    expect(amp.installCommand).toBe("npm install -g @ampcode/cli")
+    expect(amp.install?.npm).toBe("@ampcode/cli")
     expect(engineResumeArgv(["amp", "--mode", "high"], "amp", "T-1")).toEqual([
       "amp",
       "threads",

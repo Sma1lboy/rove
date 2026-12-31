@@ -109,7 +109,7 @@ const PAGES: Record<string, () => ReactNode> = {
 }
 
 const FAILURES = [
-  { cause: "notInstalled", engine: "Codex", fix: "npm install -g @openai/codex" },
+  { cause: "notInstalled", engine: "Codex", vendor: "codex" },
   { cause: "signIn", engine: "Claude", fix: "claude auth login" },
   { cause: "outdated", engine: "Claude", fix: "claude update" },
   { cause: "usageLimit", engine: "Codex", output: "You've hit your usage limit. Try again at 9:00 PM." },

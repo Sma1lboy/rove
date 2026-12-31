@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { INSTALLER_PATH_LINE } from "@sma1lboy/rove-core/lib/node/process/installer-dirs.ts"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { roveCliShimExport } from "../engine/core/rove-cli-shim.ts"
 import {
@@ -200,7 +201,7 @@ export function peerNews(groupId: string, member: GroupMember, since: number, op
 }
 
 export const memberScript = (taskId: string, tab: string, argv: readonly string[]): string =>
-  `export ROVE_TASK_ID=${quoteShellArg(taskId)} ROVE_TAB_ID=${quoteShellArg(tab)}${roveCliShimExport()}\nexec ${quoteShellArgv(argv)}`
+  `${INSTALLER_PATH_LINE}export ROVE_TASK_ID=${quoteShellArg(taskId)} ROVE_TAB_ID=${quoteShellArg(tab)}${roveCliShimExport()}\nexec ${quoteShellArgv(argv)}`
 
 async function openSession(group: BotGroup, bot: BotRecord, member: GroupMember, native?: string): Promise<void> {
   const cwd = groupDraftDir(group, bot)

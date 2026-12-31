@@ -58,8 +58,11 @@ async function whichInLoginShell(bin: string): Promise<string | null> {
   return line?.slice(MARK.length).trim() || null
 }
 
+export const findProgram = (bin: string): string | null | Promise<string | null> =>
+  whichOnPath(bin) ?? (process.platform === "win32" ? null : whichInLoginShell(bin))
+
 const defaultDeps: EngineStatusDeps = {
-  which: (bin) => whichOnPath(bin) ?? (process.platform === "win32" ? null : whichInLoginShell(bin)),
+  which: findProgram,
   command: (vendor) => interactiveEngineCommand(vendor),
 }
 

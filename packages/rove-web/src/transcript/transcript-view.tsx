@@ -16,6 +16,7 @@ import type { AppModel } from "../model.ts"
 import { openingWords } from "../new-session/opening-session.ts"
 import { useSelector, useStore } from "../store.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
+import { EngineWaits } from "../terminal/failure/engine-waits.tsx"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
@@ -100,13 +101,15 @@ export function TranscriptView({
   const engineGone = useSelector(model.tabs, (tabs) =>
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
   )
-  const opening = task.rowStatus?.kind === "needs-input" || engineGone ? undefined : opened
   const fresh = chatsAsBot(task) || wentBack
+  const waits = loader.state.kind === "terminal" && !fresh ? loader.state.waits : undefined
+  const opening = !waits && (task.rowStatus?.kind === "needs-input" || engineGone) ? undefined : opened
   const first =
-    loader.state.kind === "terminal" &&
-    !fresh &&
-    (sending || opening !== undefined) &&
-    screenChatParser(task.engine?.protocol) !== null
+    waits !== undefined ||
+    (loader.state.kind === "terminal" &&
+      !fresh &&
+      (sending || opening !== undefined) &&
+      screenChatParser(task.engine?.protocol) !== null)
   const state = loader.state.kind === "terminal" && (fresh || first) ? NEW_CHAT : loader.state
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
@@ -171,6 +174,7 @@ export function TranscriptView({
   }
 
   const { refresh } = loader
+  const unread = loader.state.kind === "terminal" && engineGone !== true
   const lastCue = useRef({ taskId: task.id, active, kind, live, compacting })
   useEffect(() => {
     const prev = lastCue.current
@@ -181,10 +185,10 @@ export function TranscriptView({
     }
   }, [active, kind, live, compacting, refresh, task.id])
   useEffect(() => {
-    if (!active || !live) return
-    const timer = setInterval(() => void refresh(), streaming ? FALLBACK_POLL_MS : LIVE_MS)
+    if (!active || !(live || unread)) return
+    const timer = setInterval(() => void refresh(), streaming && !unread ? FALLBACK_POLL_MS : LIVE_MS)
     return () => clearInterval(timer)
-  }, [active, live, refresh, streaming])
+  }, [active, live, unread, refresh, streaming])
 
   useLayoutEffect(() => {
     if (!session) pinned.current = true
@@ -403,16 +407,20 @@ export function TranscriptView({
                 {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}
                 {first && !sending && opening !== undefined && (
-                  <OpeningWords model={model} taskId={task.id} text={opening} />
+                  <OpeningWords model={model} taskId={task.id} text={opening} held={waits !== undefined} />
                 )}
-                {liveThread}
+                {waits ? (
+                  <EngineWaits model={model} task={task} tabId={sendTab || "tab-1"} waits={waits} />
+                ) : (
+                  liveThread
+                )}
               </div>
             </div>
           )}
           {footer ? (
             <div ref={float} className={s.CHAT_FLOAT}>
               {!early && latest}
-              {!early && liveStatus && (
+              {!early && !waits && liveStatus && (
                 <div ref={statusSlot} data-tool-seen={toolSeen || undefined} className={s.CHAT_FLOAT_STATUS}>
                   {liveStatus}
                 </div>
@@ -424,7 +432,7 @@ export function TranscriptView({
             <>
               {latest}
               {back}
-              {liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
+              {!waits && liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
             </>
           )}
         </div>

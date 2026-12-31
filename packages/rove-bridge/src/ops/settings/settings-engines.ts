@@ -12,7 +12,7 @@ import {
 import {
   defaultEngineCommand,
   engineDisplayName,
-  engineInstallCommand,
+  engineInstallWay,
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
@@ -170,7 +170,7 @@ async function runEnginesSettings(deps: EngineDeps) {
         renamedFrom: engineRenamedFrom(id, trimmed(state, `engineName.${id}`)) ?? null,
         protocol: trimmed(state, `engineProtocol.${id}`) || null,
         binaryFound: status ? status.binary.found : null,
-        install: engineInstallCommand(id) ?? null,
+        install: engineInstallWay(id)?.command ?? null,
         binaryPath: status?.binary.found ? (status.binary.path ?? null) : null,
         login:
           !status || account === null || account === undefined || status.accountError

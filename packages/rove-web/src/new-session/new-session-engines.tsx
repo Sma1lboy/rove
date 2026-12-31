@@ -1,6 +1,8 @@
 import { CLIP } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useState } from "react"
 import type { EngineChipCompare } from "../engine-pick/engine-menu.tsx"
+import type { PickerEngine } from "../engine-pick/engine-set.ts"
+import type { StartFailure } from "../terminal/failure/engine-failure.tsx"
 import { TIGHT_MARK, TIGHT_WORD } from "../ui/chat/composer.ts"
 import { toggleEngine } from "./new-session.ts"
 
@@ -11,6 +13,11 @@ export function TightLabel(props: { mark: ReactNode; word: string }) {
       <span className={`${CLIP} ${TIGHT_WORD}`}>{props.word}</span>
     </>
   )
+}
+
+export function missingEngine(engines: readonly PickerEngine[], id: string): StartFailure | undefined {
+  const picked = engines.find((e) => e.id === id)
+  return picked?.installed === false ? { cause: "notInstalled", engine: picked.name, vendor: picked.id } : undefined
 }
 
 export function useEngineCompare(

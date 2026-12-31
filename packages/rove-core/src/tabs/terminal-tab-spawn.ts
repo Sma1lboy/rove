@@ -1,5 +1,6 @@
 import { NESTED_ENGINE_ENV_RESET } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
+import { INSTALLER_PATH } from "@sma1lboy/rove-core/lib/node/process/installer-dirs.ts"
 import { remoteShellInput } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
@@ -40,5 +41,5 @@ export function shellIdentityInput(
   const task = shellCommandLine([taskId])
   const tab = shellCommandLine([tabId])
   const extra = extraEnv.map(([name, value]) => ` ${name}=${shellCommandLine([value])}`).join("")
-  return ` export ROVE_TASK_ID=${task} ROVE_TAB_ID=${tab}${NESTED_ENGINE_ENV_RESET}${extra} && clear\r`
+  return ` export ROVE_TASK_ID=${task} ROVE_TAB_ID=${tab}${NESTED_ENGINE_ENV_RESET}${extra} PATH=${INSTALLER_PATH} && clear\r`
 }

@@ -11,6 +11,7 @@ import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history/hist
 import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import { type SearchableTask, taskConversations } from "@sma1lboy/rove-core/engine/history/search/task-conversations.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { engineWait } from "@sma1lboy/rove-core/engine/screen/setup-screen.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type TerminalTab, leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
@@ -459,6 +460,10 @@ export async function readOutputFromDaemon(
       ...(engineError ? { engineError } : {}),
     }
   }
+  const waits =
+    envelope.source === "terminal" && !runsBot(task.connector) && !session
+      ? await engineWait(vendor, envelope.terminal)
+      : undefined
   const opening = await chainOpening(deps, envelope)
   const startedOver =
     !session &&
@@ -468,6 +473,7 @@ export async function readOutputFromDaemon(
     vendor: vendor ?? null,
     ...(running ? { running: await running } : {}),
     ...(runsBot(task.connector) ? liftReactions(envelope) : envelope),
+    ...(waits ? { waits } : {}),
     ...(engineError ? { engineError } : {}),
     ...(startedOver ? { startedOver } : {}),
   }

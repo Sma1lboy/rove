@@ -14,9 +14,9 @@ Without a pick, Rove uses the default from **Settings → Engines**, then Claude
 
 ## An engine is missing from the list
 
-New session shows only engines that are installed and switched on. Custom engines always show.
+New session shows only engines that are installed and switched on. Custom engines always show. When none is installed, the web and the desktop app list the ones Rove can install, with **Install** under the message box.
 
-Open **Settings → Engines**. On the web and in the desktop app, engines that are not installed sit under **Not installed**, and **Install** opens a terminal that runs the install command. The terminal UI leaves them out.
+Open **Settings → Engines**. On the web and in the desktop app, engines that are not installed sit under **Not installed**; the default engine stays in the list. **Install** runs the vendor's own installer, and Rove finds the engine without a restart. IBM Bob, and Crush outside Windows, come only through npm and need Node.js first. If an install fails, the row shows what the installer said and offers the same command in a terminal. The terminal UI leaves them out.
 
 To check from a shell:
 

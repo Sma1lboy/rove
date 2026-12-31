@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { existsSync, readFileSync } from "node:fs"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
+import { INSTALLER_PATH_LINE } from "@sma1lboy/rove-core/lib/node/process/installer-dirs.ts"
 import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
@@ -368,7 +369,7 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const repoExports = (repos ? repoEnv(repos) : []).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const rxExport = remote ? ` PATH=${quoteShellArg(remoteBinDir(input.worktreePath))}:"$PATH"` : roveCliShimExport()
   const tmuxExport = !remote && tmuxShimEnabled() ? tmuxShimExports(input.task.id, input.tabId ?? "tab-1") : ""
-  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${NESTED_ENGINE_ENV_RESET}${imageExports.join("")}${profileExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
+  const identity = `${INSTALLER_PATH_LINE}export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${NESTED_ENGINE_ENV_RESET}${imageExports.join("")}${profileExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
   return {
     key: engineSessionKey(input.task.id, input.tabId),
     command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],

@@ -38,8 +38,14 @@ export function defaultEngineCommand(vendor: VendorId | undefined): readonly str
   return engineSpec(coerceVendorId(vendor)).defaultCommand
 }
 
-export function engineInstallCommand(vendor: VendorId): string | undefined {
-  return engineSpec(coerceVendorId(vendor)).installCommand
+export function engineInstallWay(
+  vendor: VendorId,
+  platform: NodeJS.Platform = process.platform,
+): { readonly command: string; readonly needsNpm: boolean } | undefined {
+  const ways = engineSpec(coerceVendorId(vendor)).install
+  const own = platform === "win32" ? ways?.windows : ways?.posix
+  if (own) return { command: own, needsNpm: false }
+  return ways?.npm ? { command: `npm install -g ${ways.npm}`, needsNpm: true } : undefined
 }
 
 export function parseEngineCommand(command: string): string[] {

@@ -7,7 +7,7 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import type { TabExit } from "../../tabs/tab-snapshot.ts"
 import { engineSpec } from "../core/engine-spec.ts"
-import { engineDisplayName } from "./interactive-command.ts"
+import { engineDisplayName, engineInstallWay } from "./interactive-command.ts"
 
 const COMMAND_NOT_FOUND = 127
 const LOOKED_AT_LINES = 20
@@ -42,15 +42,16 @@ export function engineStartFailure(
   if (code === COMMAND_NOT_FOUND) {
     const missing = lines.map((line) => MISSING.exec(line)).findLast((match) => match !== null)
     const bin = missing?.[1] ?? missing?.[2]
+    const install = engineInstallWay(vendor)?.command
     if (bin !== undefined && bin === spec.defaultCommand[0])
-      return { cause: "notInstalled", engine, ...(spec.installCommand ? { fix: spec.installCommand } : {}) }
+      return { cause: "notInstalled", engine, vendor, ...(install ? { fix: install } : {}) }
     if (bin !== undefined) return { cause: "badCommand", engine, ...said }
   }
   const kinds = Object.entries(spec.startFailures ?? {}) as [EngineFailureKind, RegExp][]
   const cause = kinds.find(([, pattern]) => lines.some((line) => pattern.test(line)))?.[0]
   if (cause === "signIn") return { cause, engine, ...(spec.loginCommand ? { fix: spec.loginCommand } : {}) }
   if (cause === "outdated") {
-    const fix = spec.updateCommand ?? spec.installCommand
+    const fix = spec.updateCommand ?? engineInstallWay(vendor)?.command
     return { cause, engine, ...(fix ? { fix } : {}) }
   }
   return { cause: cause ?? "unknown", engine, ...said }

@@ -4,7 +4,9 @@ import { SETTINGS_FLASH } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useState } from "react"
+import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../engine-pick/engine-install.tsx"
 import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import {
   ENG_PHONE_DEFAULT,
@@ -19,9 +21,19 @@ import {
   engStatusClass,
 } from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
-import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
+import {
+  EngineFacts,
+  EngineRename,
+  type EngineSetting,
+  type Run,
+  TONE,
+  health,
+  installable,
+} from "./settings-engine-detail.tsx"
 
 export function EnginesPhone(props: {
+  model: AppModel
+  reload: () => unknown
   engines: readonly EngineSetting[]
   icons: ReadonlyMap<string, EngineIconData>
   run: Run
@@ -33,7 +45,15 @@ export function EnginesPhone(props: {
     <>
       <PhoneGroup>
         {props.engines.map((e) => (
-          <EngineRow key={e.id} engine={e} icon={props.icons.get(e.id)} run={props.run} onOpen={() => setOpen(e.id)} />
+          <EngineRow
+            key={e.id}
+            model={props.model}
+            reload={props.reload}
+            engine={e}
+            icon={props.icons.get(e.id)}
+            run={props.run}
+            onOpen={() => setOpen(e.id)}
+          />
         ))}
       </PhoneGroup>
       {opened && (
@@ -43,8 +63,16 @@ export function EnginesPhone(props: {
   )
 }
 
-function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefined; run: Run; onOpen: () => void }) {
+function EngineRow(props: {
+  model: AppModel
+  reload: () => unknown
+  engine: EngineSetting
+  icon: EngineIconData | undefined
+  run: Run
+  onOpen: () => void
+}) {
   const { engine: e, run } = props
+  const install = useEngineInstall(props.model, e.id, props.reload)
   const tone = TONE[health(e).tone]
   return (
     <div className={`${ENG_PHONE_ROW} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
@@ -61,6 +89,7 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
             {ts(health(e).key.slice("settings.".length))}
             {e.isDefault && <span className={ENG_PHONE_DEFAULT}>· {ts("engines.defaultMark")}</span>}
           </span>
+          <EngineInstallNote install={install} name={e.name} />
         </span>
       </Button>
       {e.binaryFound !== false && (
@@ -70,6 +99,11 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
             aria-label={t("settings.engines.enabled", { name: e.name })}
             onFlip={(enabled) => run("engine.setEnabled", { id: e.id, enabled })}
           />
+        </span>
+      )}
+      {installable(e) && (
+        <span className={`${ENG_PHONE_TRAIL} gap-2`}>
+          <EngineInstallButtons model={props.model} install={install} name={e.name} />
         </span>
       )}
       <PhoneChevron />

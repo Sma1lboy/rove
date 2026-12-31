@@ -77,6 +77,22 @@ test("a session whose engine runs on another computer is not offered a sign-in s
   expect(html).not.toContain("Sign in<")
 })
 
+test("an engine that waits at its own first screens offers its terminal, in the words a failed start uses", () => {
+  const card = (cause: "signIn" | "setup") =>
+    note(
+      renderToStaticMarkup(
+        <EngineFailure
+          model={model([{ id: "T1" }])}
+          failure={{ cause, engine: "Claude" }}
+          at={{ taskId: "T1", tabId: "tab-1" }}
+          onFix={() => {}}
+        />,
+      ),
+    )
+  expect(card("signIn")).toContain("Claude is not signed in.|Sign in|Continue in another engine…|")
+  expect(card("setup")).toContain("Claude asks something before it starts.|Answer in the terminal|")
+})
+
 test("a known failure shows without waiting for the daemon to call the tab dead; an unexplained exit waits", () => {
   const row = (cause: StartFailure["cause"], engineAlive = false) =>
     ({ ...tab, alive: true, engineAlive, exit: { code: 1, signal: null, failure: { ...failure, cause } } }) as never

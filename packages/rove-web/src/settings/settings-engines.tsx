@@ -5,19 +5,18 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SETTINGS_FLASH, SETTINGS_GROUP_FOOT } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
+import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../engine-pick/engine-install.tsx"
 import { t } from "../i18n/index.ts"
 import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
 import { installSkill } from "../mods/skill-status.ts"
-import { runInShell } from "../new-session/new-session-shell.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
@@ -25,9 +24,6 @@ import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   ENG_ABOVE,
-  ENG_ABSENT_COMMAND,
-  ENG_ABSENT_HEAD,
-  ENG_ABSENT_ROW,
   ENG_ACTIONS,
   ENG_ACTION_END,
   ENG_COLLAPSE_INNER,
@@ -36,7 +32,6 @@ import {
   ENG_GRIP,
   ENG_LIST,
   ENG_MAKE_DEFAULT,
-  ENG_PHONE_ROW,
   ENG_PILL,
   ENG_ROW,
   ENG_SUB,
@@ -52,10 +47,19 @@ import {
   engNameClass,
   engStatusClass,
 } from "../ui/pages/settings.ts"
+import { NotInstalled } from "./engines/absent.tsx"
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
-import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
+import {
+  EngineFacts,
+  EngineRename,
+  type EngineSetting,
+  type Run,
+  TONE,
+  health,
+  installable,
+} from "./settings-engine-detail.tsx"
 import { useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
 
@@ -147,7 +151,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
     <>
       <Stale stale={stale} className={SETTINGS_BODY}>
         {narrow ? (
-          <EnginesPhone engines={engines} icons={icons} run={run} setDefault={setDefault} />
+          <EnginesPhone model={model} engines={engines} icons={icons} run={run} setDefault={setDefault} reload={load} />
         ) : (
           <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
             <DndContext {...drag.context}>
@@ -165,6 +169,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
                       onContextMenu={(ev) => openMenu(ev, moves(e.id))}
                     >
                       <EngineItem
+                        model={model}
+                        reload={load}
                         engine={e}
                         icon={icons.get(e.id)}
                         open={open === e.id}
@@ -188,6 +194,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
           icons={icons}
           model={model}
           narrow={narrow}
+          reload={load}
         />
         <Integrations engines={engines} run={run} />
         <SkillSection engines={engines} client={client} reload={load} />
@@ -199,6 +206,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
 }
 
 function EngineItem(props: {
+  model: AppModel
+  reload: () => unknown
   engine: EngineSetting
   icon: EngineIconData | undefined
   open: boolean
@@ -212,6 +221,7 @@ function EngineItem(props: {
   const detailId = useId()
   const status = health(e)
   const missing = e.binaryFound === false
+  const install = useEngineInstall(props.model, e.id, props.reload)
   return (
     <>
       <div className={ENG_ROW} ref={grip.setNodeRef} {...grip.listeners}>
@@ -233,6 +243,7 @@ function EngineItem(props: {
               <span className={engDotClass(TONE[status.tone])} aria-hidden="true" />
               {ts(status.key.slice("settings.".length))}
             </span>
+            <EngineInstallNote install={install} name={e.name} />
           </span>
         </Button>
         <div className={ENG_ABOVE}>
@@ -250,7 +261,9 @@ function EngineItem(props: {
           ) : null}
         </div>
         {missing ? (
-          <span />
+          <span className={`${ENG_ABOVE} gap-2`}>
+            {installable(e) && <EngineInstallButtons model={props.model} install={install} name={e.name} />}
+          </span>
         ) : (
           <span className={ENG_ABOVE}>
             <Switch
@@ -421,48 +434,6 @@ function IconPicker(props: {
         </Button>
       ) : null}
     </>
-  )
-}
-
-function NotInstalled(props: {
-  engines: readonly EngineSetting[]
-  icons: ReadonlyMap<string, EngineIconData>
-  model: AppModel
-  narrow: boolean
-}) {
-  const [open, setOpen] = useState(false)
-  const bodyId = useId()
-  if (props.engines.length === 0) return null
-  const rows = props.engines.map((e) => (
-    <div key={e.id} className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
-      <EngineIcon icon={props.icons.get(e.id)} seed={e.name} large />
-      <span className={ENG_TITLE}>
-        <span className={engNameClass(true)}>{e.name}</span>
-        {e.install ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
-      </span>
-      {e.install ? (
-        <Button className={ENG_ACTION_END} onClick={() => runInShell(props.model, e.install ?? "")}>
-          {ts("engines.install")}
-        </Button>
-      ) : null}
-    </div>
-  ))
-  return (
-    <section data-setting-id="engines.absent" className={SETTINGS_FLASH}>
-      <Button
-        variant="row"
-        className={ENG_ABSENT_HEAD}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen(!open)}
-      >
-        <Chevron right={!open} className={engChevronClass(open)} />
-        {ts("engines.absentTitle", { count: props.engines.length })}
-      </Button>
-      <div id={bodyId} className={engCollapseClass(open)} inert={!open}>
-        <div className={ENG_COLLAPSE_INNER}>{props.narrow ? <PhoneGroup>{rows}</PhoneGroup> : rows}</div>
-      </div>
-    </section>
   )
 }
 

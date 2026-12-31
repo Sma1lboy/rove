@@ -1,10 +1,12 @@
+import { CONTRIB_ENGINE_SPECS } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
+import { engineInstallWay } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   engineStartFailure,
   knownFailure,
   startFailureHint,
   startFailureText,
 } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { BUILTIN_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
 
 const banner = (code: number) => `⚠ Engine exited (code ${code}). Check Settings → Engines and fix the launch command.`
@@ -49,6 +51,17 @@ describe("why an engine did not start", () => {
     expect(hint(["You've hit your usage limit · resets 9pm"])).not.toContain("launch command")
     expect(hint(["zsh:1: command not found: claude"], 127)).toMatch(/^install Claude with `/)
     expect(hint(["error: unknown option '--x'"])).toContain("launch command")
+  })
+
+  it("installs without npm wherever the vendor offers it, and says so when npm is the only way", () => {
+    const all = [...BUILTIN_VENDORS, ...Object.keys(CONTRIB_ENGINE_SPECS)] as VendorId[]
+    for (const platform of ["darwin", "linux", "win32"] as const) {
+      const npm = all.filter((id) => engineInstallWay(id, platform)?.needsNpm)
+      expect(npm).toEqual(platform === "win32" ? ["bob"] : ["bob", "crush"])
+      expect(BUILTIN_VENDORS.every((id) => engineInstallWay(id, platform))).toBe(true)
+    }
+    expect(engineInstallWay("claude", "darwin")?.command).toBe("curl -fsSL https://claude.ai/install.sh | bash")
+    expect(engineInstallWay("claude", "win32")?.command).toContain("irm https://claude.ai/install.ps1")
   })
 
   it("does not guess: an unknown exit shows the engine's own last lines", () => {

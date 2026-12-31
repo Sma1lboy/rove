@@ -340,6 +340,7 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
       },
     })
   const result = await (req.op === "bots.groupSend" ? sendOnce(req.args, run) : run())
+  if (req.op === "engine.install") await deps.ops.engines({ fresh: true })
   if (req.op === "prefs.set") deps.sockets?.broadcast(pushEvent("prefs", {}), ws)
   return result
 }

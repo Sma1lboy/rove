@@ -3,6 +3,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import type { TabRow } from "rove-bridge/protocol"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
+import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../../engine-pick/engine-install.tsx"
 import { t, useLocale } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { runInShell } from "../../new-session/new-session-shell.ts"
@@ -10,11 +11,14 @@ import { openSettings } from "../../shell/open-actions.ts"
 import { useSelector, useStore } from "../../store.ts"
 import { openNewSessionFrom } from "../../ui.ts"
 
-export type StartFailure = NonNullable<NonNullable<TabRow["exit"]>["failure"]>
+type ServerFailure = NonNullable<NonNullable<TabRow["exit"]>["failure"]>
+
+export type StartFailure = Omit<ServerFailure, "cause"> & { readonly cause: ServerFailure["cause"] | "setup" }
 
 const FIX_LABEL = {
   notInstalled: "engineFailure.install",
   signIn: "engineFailure.login",
+  setup: "engineFailure.answer",
   outdated: "engineFailure.update",
 } as const
 
@@ -40,13 +44,16 @@ export function EngineFailure(props: {
   readonly busy?: boolean
   readonly elsewhere?: boolean
   readonly onRetry?: () => void
+  readonly onFix?: () => void
 }) {
   useLocale()
   const { model, failure, at, busy, onRetry } = props
   const { cause, fix, output } = failure
   const label = cause in FIX_LABEL ? FIX_LABEL[cause as keyof typeof FIX_LABEL] : undefined
   const far = useStore(model.remote).some((task) => task.id === at?.taskId) || props.elsewhere === true
-  const fixes = label && fix && !far
+  const installs = cause === "notInstalled" && failure.vendor !== undefined && !far
+  const install = useEngineInstall(model, failure.vendor ?? "", onRetry)
+  const fixes = !installs && label && (props.onFix || (fix && !far))
   const own = useSelector(model.tasks, (all) => all?.tasks.find((task) => task.id === at?.taskId))
   const under = own && !chatsAsBot(own) ? own.id : undefined
   return (
@@ -57,9 +64,18 @@ export function EngineFailure(props: {
           {output}
         </pre>
       )}
+      {installs && <EngineInstallNote install={install} name={failure.engine} />}
       <div className="flex flex-wrap items-center gap-2 w-narrow:[&_button]:min-h-11 touch:[&_button]:min-h-11">
+        {installs && (
+          <EngineInstallButtons model={model} install={install} name={failure.engine} under={under} size="sm" primary />
+        )}
         {fixes && (
-          <Button size="sm" tone="primary" title={fix} onClick={() => runInShell(model, fix, under)}>
+          <Button
+            size="sm"
+            tone="primary"
+            title={fix}
+            onClick={props.onFix ?? (() => runInShell(model, fix ?? "", under))}
+          >
             {t(label)}
           </Button>
         )}
@@ -87,7 +103,7 @@ export function EngineFailure(props: {
             {t("menu.continueEngine")}
           </Button>
         )}
-        {cause !== "badCommand" && cause !== "stopped" && !fixes && (
+        {cause !== "badCommand" && cause !== "stopped" && !fixes && !installs && (
           <Button size="sm" onClick={() => openSettings(model, "engines")}>
             {t("workspace.engineSettings")}
           </Button>
