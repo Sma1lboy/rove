@@ -83,18 +83,26 @@ export const Sending = () => (
   </output>
 )
 
-export const OpeningWords = (props: {
-  model: AppModel
-  taskId: string
-  text: string
-  held?: boolean
-}) => (
-  <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
-    <div className={s.chatBubble(false)}>
-      <Sent model={props.model} taskId={props.taskId} text={props.text} />
+export function OpeningWords(props: { model: AppModel; taskId: string; text: string; held?: boolean }) {
+  markShown(props.text)
+  return (
+    <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
+      <div className={s.chatBubble(false)}>
+        <Sent model={props.model} taskId={props.taskId} text={props.text} />
+      </div>
+      {!props.held && <Sending />}
+    </article>
+  )
+}
+
+export const OpeningChat = (props: { model: AppModel; taskId: string; text: string; underTabs?: boolean }) => (
+  <div className={s.CHAT} data-tp-part="transcript">
+    <div className={props.underTabs ? s.CHAT_THREAD : s.CHAT_THREAD_WIDE}>
+      <div className={s.CHAT_THREAD_ROWS}>
+        <OpeningWords model={props.model} taskId={props.taskId} text={props.text} />
+      </div>
     </div>
-    {!props.held && <Sending />}
-  </article>
+  </div>
 )
 
 export function Outbox({

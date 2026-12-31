@@ -29,6 +29,7 @@ import { engineTabId } from "../terminal/term-contract.ts"
 import { useContextMeter } from "../transcript/context/context-percent.ts"
 import { ContextPending, ContextReading } from "../transcript/context/context-view.tsx"
 import { doing, headlessLive } from "../transcript/headless-live.ts"
+import { labelTool, stepBrief } from "../transcript/live/step-brief.ts"
 import { dialog, routineFocus, toast } from "../ui.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import {
@@ -241,7 +242,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const step = live?.compacting
     ? t("transcript.compacting")
     : live?.tool
-      ? (liveToolBrief(live.tool, taskTitle) ?? (isRoveApiCommand(live.tool) ? now : undefined) ?? live.tool)
+      ? (liveToolBrief(live.tool, taskTitle) ??
+        (isRoveApiCommand(live.tool) ? now : undefined) ??
+        stepBrief(labelTool(live.tool), taskTitle, true).line)
       : live?.text
         ? t("bots.writing")
         : (now ?? t("bots.reading"))

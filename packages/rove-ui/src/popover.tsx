@@ -37,6 +37,7 @@ function preferredAlign(anchor: HTMLElement, width: number, align?: "start" | "e
 export function Popover(props: {
   label: ReactNode
   title: string
+  noTip?: boolean
   disabled?: boolean
   align?: "start" | "end"
   sans?: boolean
@@ -170,7 +171,7 @@ export function Popover(props: {
         {...props.button}
         type="button"
         className={props.className ?? `${buttonClass()} min-w-0 gap-1 aria-expanded:bg-selected`}
-        title={props.title}
+        title={props.noTip ? undefined : props.title}
         aria-haspopup={props.popup ?? "menu"}
         aria-expanded={open}
         disabled={props.disabled}

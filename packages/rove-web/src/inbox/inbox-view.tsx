@@ -4,6 +4,7 @@ import { askingToDiscard } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
+import { cutTip } from "@sma1lboy/rove-ui/tooltip.ts"
 import { useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
@@ -182,7 +183,6 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
         >
           <button
             data-inbox-main=""
-            title={done ? t("inbox.jumpReview") : undefined}
             type="button"
             aria-current={active || undefined}
             className={`${rowClass({ selected: active })} ${INBOX_CARD_MAIN}`}
@@ -190,7 +190,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
           >
             <span
               className={`${GLYPH} ${badge && !done ? TONE_CLASS[badge.tone] : "text-subtle"}`}
-              title={badge ? t(badge.stateKey) : undefined}
+              title={badge && done ? t(badge.stateKey) : undefined}
             >
               {badge && <Mark is={badge.mark} />}
             </span>
@@ -200,7 +200,9 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
               ) : (
                 <span />
               )}
-              <span className={INBOX_LABEL}>{card.label}</span>
+              <span className={INBOX_LABEL} {...cutTip(card.label)}>
+                {card.label}
+              </span>
               {(card.bot || card.project || card.subtitle) && (
                 <span className={INBOX_SUB}>
                   {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} still />}
@@ -212,6 +214,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             <span className={`${INBOX_AGE} ${peeking ? "invisible" : acts ? INBOX_AGE_YIELDS : ""}`}>
               {compactAge(now - card.at)}
             </span>
+            {done && <span className="sr-only">{t("inbox.jumpReview")}</span>}
           </button>
           {acts && (
             <span className={`${INBOX_ACTIONS} ${peeking ? "" : INBOX_ACTIONS_REST}`}>
