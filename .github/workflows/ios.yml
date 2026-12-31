@@ -96,7 +96,7 @@ jobs:
       - name: Walk
         if: matrix.suite == 'walk'
         run: |
-          bash packages/rove-harness/e2e/r18/run.sh
+          bash packages/rove-harness/e2e/r18/sw-spike.sh
 
       - uses: actions/upload-artifact@v4
         if: always() && matrix.suite == 'walk'
