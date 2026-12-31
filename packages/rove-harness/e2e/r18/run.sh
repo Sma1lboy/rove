@@ -52,17 +52,16 @@ walk() {
   browser "$rt"; sleep 3; shot "$n-7-relay-localhost-page"
   js "localStorage.clear(); sessionStorage.clear(); return 1"
 }
-W="$repo/packages/rove-ios/Sources/RoveMobile/Shell/WebShellView.swift"
-cp "$W" $o/after.swift
-sed -i '' '/\.offer(ports, on: url)/d' "$W"
-sed -i '' 's/^        config.userContentController.addUserScript(PageScript.relayPorts.script(.atDocumentEnd))$/&; config.userContentController.add(context.coordinator.ports, name: "port")/' "$W"
-grep -c 'name: "port"' "$W"
-build; walk before
-cp $o/after.swift "$W"
-build; walk after
-echo "--- the rest of the app, after"
+goto() { # the address bar, as a person would
+  js "const bar=[...document.querySelectorAll('input.browser-url')].find(e=>e.getClientRects().length); if(!bar) return 'no address bar'; bar.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(bar,'$1'); bar.dispatchEvent(new Event('input',{bubbles:true})); await new Promise(r=>setTimeout(r,300)); bar.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true})); bar.form?.requestSubmit?.(); await new Promise(r=>setTimeout(r,6000)); const s=[...document.querySelectorAll(\"section[data-kind='browser']\")].find(e=>e.getClientRects().length); return JSON.stringify({bar:bar.value, frame:s?.querySelector('iframe')?.getAttribute('src')?.replace(/[A-Za-z0-9_-]{20,}/g,'..'), buttons:[...(s?.querySelectorAll('button')??[])].filter(b=>b.getClientRects().length).map(b=>b.getAttribute('aria-label')||b.textContent.trim()), text:(s?.innerText??'').replace(/\s+/g,' ').slice(0,200)})"
+}
+build
+lt=$(v "['lan']['task']")
 launch -resetPairing -pairLink "$(v "['lan']['url']")"; ready
-for tab in Inbox Bots More; do
-  js "const b=[...document.querySelectorAll('button,a,[role=tab]')].filter(e=>e.getClientRects().length&&(e.getAttribute('aria-label')==='$tab'||e.textContent.trim()==='$tab')).pop(); b?.click(); await new Promise(r=>setTimeout(r,1800)); return (b?'opened ':'no ')+'$tab: '+document.body.innerText.replace(/\s+/g,' ').slice(0,120)"
-  shot "after-8-$tab"
-done
+js "localStorage.removeItem('rove.web.panels'); return 1"
+seed "$lt" "$(v "['shop']")"; launch; ready
+browser "$lt"; shot "after-6-network-address"
+js "return localStorage.getItem('rove.web.panels').replace(/[A-Za-z0-9_-]{20,}/g,'..').slice(0,300)"
+echo "--- typed in the address bar"
+goto "$(v "['lesson']")"; shot "after-6b-typed-localhost"
+goto "$(v "['shop']")"; shot "after-6c-typed-network-address"
