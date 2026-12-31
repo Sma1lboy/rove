@@ -493,7 +493,7 @@ export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, decline
 
 const DAY_GAP_MS = 30 * 60_000
 
-export function dayBreak(prev: Entry | undefined, entry: Entry): boolean {
+export function dayBreak(prev: Entry | undefined, entry: Pick<Entry, "at" | "role">): boolean {
   const at = Date.parse(entry.at)
   if (entry.role === "system" || Number.isNaN(at)) return false
   return !prev || at - Date.parse(prev.at) > DAY_GAP_MS

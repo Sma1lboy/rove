@@ -308,3 +308,32 @@ test("a question of a bot's chat, which has its own ids, gets no field", async (
   expect(calls).toEqual([`${DOWN}${DOWN}\r`])
   expect(field()).toBeNull()
 })
+
+test("the options of a card's next question start where the last ones did, also after a moment without the card", async () => {
+  const tabs = ["Look", "Time", "Place"].map((label) => ({ label, keys: "" }))
+  const step = (title: string, options: number) => ({
+    ...menu(
+      title,
+      Array.from({ length: options }, (_, i) => ({ label: `${title} ${i}`, keys: `${i}` })),
+    ),
+    tabs,
+  })
+  const height = (el: Element) => el.querySelectorAll("[data-menu-option]").length * 40
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return (this.matches("[data-tp-part=live-menu]") ? { bottom: 0 } : { top: -height(this.parentElement!) }) as DOMRect
+  })
+  const room = () => {
+    const card = container.querySelector<HTMLElement>("[data-tp-part=live-menu]")!
+    return height(card) + Number.parseInt(card.style.marginBottom || "0")
+  }
+  const { render } = await mount(step("Which?", 5), () => {})
+  expect(room()).toBe(200)
+  await render(step("When?", 2))
+  expect(room()).toBe(200)
+  await render(null as never)
+  expect(container.querySelector("[data-tp-part=live-menu]")).toBeNull()
+  await render(step("Where?", 3))
+  expect(room()).toBe(200)
+  await render({ ...step("Another card?", 2), tabs: tabs.slice(1) } as never)
+  expect(room()).toBe(80)
+})

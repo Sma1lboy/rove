@@ -165,7 +165,7 @@ export function PhoneBotIdentity(props: {
       <div className={NB_HERO}>
         <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_NEW} followEyes />
         <span className={`${NB_NAME} border-transparent`}>Rove</span>
-        <p className={NB_ROVE_NOTE}>{t("bots.roveHint")}</p>
+        <p className={NB_ROVE_NOTE}>{t("bots.tag_rove")}</p>
       </div>
     )
   return (
