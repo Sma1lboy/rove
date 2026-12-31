@@ -61,6 +61,8 @@ export function useKeepFocus(frame: RefObject<HTMLIFrameElement | null>): void {
   useEffect(() => {
     let last = document.activeElement
     let typedAt = Number.NEGATIVE_INFINITY
+    let enteredAt = Number.NEGATIVE_INFINITY
+    let mouse: { x: number; y: number } | null = null
     let tabbed = false
     let timer = 0
     const onFocus = () => {
@@ -74,11 +76,18 @@ export function useKeepFocus(frame: RefObject<HTMLIFrameElement | null>): void {
       const el = frame.current
       if (!el || document.activeElement !== el || tabbed) return
       const sinceKey = performance.now() - typedAt
+      if (el.matches(":hover") && enteredAt > typedAt) return
       const touched =
         !matchMedia("(hover: hover)").matches && navigator.userActivation?.isActive === true && sinceKey > ACTIVATION_MS
       if (sinceKey > TYPING_MS && (el.matches(":hover") || touched)) return
       if (last instanceof HTMLElement && last !== el && last.isConnected && last !== document.body) last.focus()
       else el.blur()
+    }
+    const onMouse = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return
+      const { clientX: x, clientY: y, target } = event
+      if (target === frame.current && mouse && (mouse.x !== x || mouse.y !== y)) enteredAt = performance.now()
+      mouse = target instanceof HTMLIFrameElement ? null : { x, y }
     }
     const onBlur = () => {
       timer = window.setTimeout(giveBack, SETTLE_MS)
@@ -89,12 +98,16 @@ export function useKeepFocus(frame: RefObject<HTMLIFrameElement | null>): void {
     document.addEventListener("focusin", onFocus)
     document.addEventListener("keydown", onKey, true)
     document.addEventListener("pointerdown", onPointer, true)
+    document.addEventListener("pointerover", onMouse, true)
+    document.addEventListener("pointermove", onMouse, true)
     window.addEventListener("blur", onBlur)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener("focusin", onFocus)
       document.removeEventListener("keydown", onKey, true)
       document.removeEventListener("pointerdown", onPointer, true)
+      document.removeEventListener("pointerover", onMouse, true)
+      document.removeEventListener("pointermove", onMouse, true)
       window.removeEventListener("blur", onBlur)
     }
   }, [frame])
