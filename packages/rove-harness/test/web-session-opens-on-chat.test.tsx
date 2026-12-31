@@ -5,6 +5,12 @@ import { showEngineTerminal } from "rove-web/src/blocks/block-terminal.ts"
 import { BlockWorkspace } from "rove-web/src/blocks/block-view.tsx"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { narrowView } from "rove-web/src/panels/panel-layout.ts"
+import { phoneChatFirst, usePhoneHome } from "rove-web/src/panels/phone-chat-first.ts"
+import { followSelection } from "rove-web/src/shell/selection/follow-selection.ts"
+import { useStore } from "rove-web/src/store.ts"
+import { noteTerminal } from "rove-web/src/transcript/live/asks-terminal.ts"
+import { TranscriptView } from "rove-web/src/transcript/transcript-view.tsx"
 import { afterEach, expect, test, vi } from "vitest"
 
 vi.hoisted(() => {
@@ -84,4 +90,98 @@ test("a session whose engine has no chat, and one asked for in its terminal, ope
   showEngineTerminal("T-pane", "tab-1")
   await open("T-pane", "claude")
   expect(shown()).toEqual(["term:tab-1"])
+})
+
+test("while its engine asks what only the terminal can answer a session is its terminal, and then its chat", async () => {
+  noteTerminal("T-trust", { source: "terminal", waits: "setup" })
+  await open("T-trust", "claude")
+  const label = () => container.querySelector("[data-block-tab]")?.textContent
+  expect(label()).toBe("x")
+  await act(async () => noteTerminal("T-trust", { source: "terminal", said: false }))
+  expect(label()).toBe("Chat")
+})
+
+const TAIL = [". '/tmp/rove-launch-1.sh'", "Claude Code v2.1.358"]
+function seeded(id: string, reply: object) {
+  const client = new BridgeClient("ws://test", "test")
+  vi.spyOn(client, "request").mockImplementation((async (op: string) => (op === "output.read" ? reply : {})) as never)
+  const model = new AppModel(client)
+  const task = {
+    id,
+    label: "Fix login",
+    branch: "main",
+    repo: "/w/a",
+    kind: "task",
+    engine: { id: "claude", name: "Claude", protocol: "claude" },
+  }
+  const tab = { id: "tab-1", kind: "engine", title: "x", alive: true, engineAlive: true, engineProtocol: "claude" }
+  const arrive = () => {
+    model.tasks.set({ tasks: [task] } as never)
+    model.tabs.set({ [id]: [tab] } as never)
+  }
+  return { model, task, arrive }
+}
+
+async function chat(id: string, reply: object) {
+  const { model, task, arrive } = seeded(id, reply)
+  arrive()
+  root = createRoot(container)
+  await act(async () => root?.render(<TranscriptView model={model} task={task as never} active />))
+  return container.textContent ?? ""
+}
+
+test("a session nothing was said in yet shows an empty conversation, never its terminal's text", async () => {
+  const text = await chat("T-empty", { source: "terminal", terminal: { tail: TAIL }, said: false })
+  expect(text).toContain("Nothing said yet.")
+  expect(text).not.toContain("rove-launch")
+  expect(text).not.toContain("keeps no history")
+})
+
+test("while the engine still starts, its launch line is not shown either", async () => {
+  const text = await chat("T-starts", { source: "terminal", terminal: { tail: TAIL } })
+  expect(text).not.toContain("rove-launch")
+})
+
+test("a conversation Rove cannot read still says so", async () => {
+  const text = await chat("T-unread", { source: "terminal", terminal: { tail: TAIL }, said: true })
+  expect(text).toContain("keeps no history")
+})
+
+test("a question about trusting a folder is called that, not a sign-in", async () => {
+  const text = await chat("T-asks", { source: "terminal", terminal: { tail: TAIL }, waits: "setup", asks: "trust" })
+  expect(text).toContain("Claude asks whether to trust this folder.")
+  expect(text).not.toContain("not signed in")
+})
+
+function Phone({ model, seen }: { model: AppModel; seen: string[] }) {
+  const { taskId } = useStore(model.selection)
+  const known = Object.keys(useStore(model.tabs)).includes(taskId ?? "")
+  const view = useStore(narrowView)
+  usePhoneHome(model, known ? (taskId ?? undefined) : undefined)
+  const painted = () => {
+    const now = container.textContent ?? ""
+    if (seen.at(-1) !== now) seen.push(now)
+  }
+  return <p ref={() => queueMicrotask(painted)}>{known ? view : "nothing"}</p>
+}
+
+test("on a phone a question the chat cannot draw leads to the terminal, and its answer back to the chat", async () => {
+  phoneChatFirst.set(true)
+  const { model, arrive } = seeded("P-asks", {})
+  const seen: string[] = []
+  model.selection.set({ taskId: "P-asks", tabId: "tab-1" })
+  followSelection(model)
+  root = createRoot(container)
+  await act(async () => root?.render(<Phone model={model} seen={seen} />))
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false })
+  arrive()
+  await vi.waitFor(() => expect(container.textContent).toBe("chat"))
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  expect(seen).toEqual(["nothing", "chat"])
+  await act(async () => noteTerminal("P-asks", { source: "terminal", waits: "setup" }))
+  expect(container.textContent).toBe("terminal")
+  await act(async () => noteTerminal("P-asks", { source: "terminal", terminal: { live: true } }))
+  expect(container.textContent).toBe("terminal")
+  await act(async () => noteTerminal("P-asks", { source: "terminal", terminal: { live: true }, said: false }))
+  expect(container.textContent).toBe("chat")
 })

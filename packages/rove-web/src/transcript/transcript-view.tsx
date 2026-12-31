@@ -20,6 +20,7 @@ import { EngineWaits } from "../terminal/failure/engine-waits.tsx"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
+import { ScreenTail } from "./live/screen-tail.tsx"
 import { firstSent } from "./outbox-store.ts"
 import { OpeningWords, outbox } from "./outbox.tsx"
 import { useReactions } from "./reactions.ts"
@@ -102,7 +103,8 @@ export function TranscriptView({
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
   )
   const fresh = chatsAsBot(task) || wentBack
-  const waits = loader.state.kind === "terminal" && !fresh ? loader.state.waits : undefined
+  const nothingSaid = loader.state.kind === "terminal" && loader.state.said === false
+  const waits = loader.state.kind === "terminal" && !fresh ? (loader.state.asks ?? loader.state.waits) : undefined
   const opening = !waits && (task.rowStatus?.kind === "needs-input" || engineGone) ? undefined : opened
   const first =
     waits !== undefined ||
@@ -110,7 +112,7 @@ export function TranscriptView({
       !fresh &&
       (sending || opening !== undefined) &&
       screenChatParser(task.engine?.protocol) !== null)
-  const state = loader.state.kind === "terminal" && (fresh || first) ? NEW_CHAT : loader.state
+  const state = loader.state.kind === "terminal" && (fresh || first || nothingSaid) ? NEW_CHAT : loader.state
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
@@ -336,10 +338,11 @@ export function TranscriptView({
         </p>
       </div>
     ) : state.kind === "terminal" ? (
-      <div className="contents">
-        <p className={s.CHAT_NOTE}>{t("transcript.noHistory")}</p>
-        <pre className={`${s.CHAT_TAIL} min-h-0 flex-1 overflow-y-auto`}>{state.tail.join("\n")}</pre>
-      </div>
+      <ScreenTail
+        key={task.id}
+        tail={state.tail}
+        starts={state.said === undefined && !engineGone && kind !== "needs-input"}
+      />
     ) : null
 
   const toLatest = () => {

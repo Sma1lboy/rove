@@ -11,7 +11,6 @@ import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history/hist
 import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import { type SearchableTask, taskConversations } from "@sma1lboy/rove-core/engine/history/search/task-conversations.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
-import { engineWait } from "@sma1lboy/rove-core/engine/screen/setup-screen.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type TerminalTab, leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
@@ -22,7 +21,7 @@ import { type PtyScope, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty/pty
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { ApiError } from "../verbs/types.ts"
-import { engineScreenError, peekTaskTerminal } from "./engine-screen.ts"
+import { engineScreenError, peekTaskTerminal, terminalWaits } from "./engine-screen.ts"
 import {
   type ChainPart,
   type ChainRead,
@@ -412,6 +411,7 @@ export async function readOutputFromDaemon(
       )
     : null
   const chainParts = earlier ? Promise.resolve(null) : botChainParts(task, tab, tabs).catch(() => null)
+  let shown: string | undefined
   const deps: ReadOutputDeps = {
     history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
     tabHistory: (tabId) => earlier ?? snapshotTabHistory(daemon, task, tabId, tabs),
@@ -420,7 +420,7 @@ export async function readOutputFromDaemon(
     peekTerminal: async (tabId, sinceOffset) => {
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId
       try {
-        return await peekTaskTerminal(
+        const page = await peekTaskTerminal(
           owner,
           engineBin,
           tabId ?? alias?.tabId,
@@ -428,6 +428,8 @@ export async function readOutputFromDaemon(
           await scopeOf(),
           opts.visitor,
         )
+        if (page && page !== "host-unreachable") shown = page.key
+        return page
       } catch (err) {
         if (!tabId && alias && err instanceof ApiError && err.code === "TAB_NOT_FOUND") return null
         throw err
@@ -462,7 +464,7 @@ export async function readOutputFromDaemon(
   }
   const waits =
     envelope.source === "terminal" && !runsBot(task.connector) && !session
-      ? await engineWait(vendor, envelope.terminal)
+      ? await terminalWaits(vendor, envelope, shown)
       : undefined
   const opening = await chainOpening(deps, envelope)
   const startedOver =
@@ -473,7 +475,7 @@ export async function readOutputFromDaemon(
     vendor: vendor ?? null,
     ...(running ? { running: await running } : {}),
     ...(runsBot(task.connector) ? liftReactions(envelope) : envelope),
-    ...(waits ? { waits } : {}),
+    ...waits,
     ...(engineError ? { engineError } : {}),
     ...(startedOver ? { startedOver } : {}),
   }

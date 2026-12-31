@@ -18,6 +18,7 @@ import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/prep
 import { type NarrowView, chatAtMenu, forgetTrail, narrowView } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
+import { usePhoneHome } from "../panels/phone-chat-first.ts"
 import { followPhonePlace } from "../panels/phone-place.ts"
 import { PhonePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
@@ -172,6 +173,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const drafting = useStore(newConversation) === task?.id && bot && chatOn
   const mainChat = task && (drafting ? task : mainChatOf(payload?.tasks ?? [], task))
   const conversationTitle = drafting ? t("bots.newConversation") : mainChat ? task?.label : undefined
+  usePhoneHome(model, narrow && tabsKnown ? task?.id : undefined)
   useEffect(() => followSelection(model), [model])
   useEffect(() => trackNav(model), [model])
   useEffect(() => followPhonePlace(model), [model])

@@ -66,6 +66,7 @@ const home = (chatFirst: boolean): NarrowView => (chatFirst ? "chat" : "terminal
 export const reopened = createStore(false)
 let onScreen: Shown | null = null
 let returned = returnedPlace
+let homeView: NarrowView = "terminal"
 
 function viewOf(taskId: string | null, tabId: string | null, chatFirst: boolean): NarrowView {
   if (!taskId || !tabId) return "terminal"
@@ -76,6 +77,7 @@ function viewOf(taskId: string | null, tabId: string | null, chatFirst: boolean)
 
 export function openNarrowView(taskId: string | null, tabId: string | null, chatFirst = false): void {
   onScreen = { taskId, tabId }
+  homeView = home(chatFirst)
   const view = viewOf(taskId, tabId, chatFirst)
   reopened.set(view === "browser")
   forgetTrail()
@@ -83,11 +85,25 @@ export function openNarrowView(taskId: string | null, tabId: string | null, chat
   forgetTrail()
 }
 
+export function settleNarrowView(taskId: string, tabId: string, chatFirst: boolean): void {
+  if (onScreen?.taskId !== taskId || onScreen.tabId !== tabId) return
+  homeView = home(chatFirst)
+  if (!isMain(narrowView.get()) || phoneViews()[`${taskId}::${tabId}`]) return
+  narrowView.set(homeView)
+}
+
+export function answerInTerminal(taskId: string): void {
+  const { [`${taskId}::${tabShown(taskId)}`]: _, ...rest } = phoneViews()
+  storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(rest))
+  narrowView.set("terminal")
+}
+
 const tabShown = (taskId: string): string | null => (onScreen?.taskId === taskId ? onScreen.tabId : null)
 
 function mainView(taskId: string, bot: boolean): NarrowView {
   const main = trail.find(isMain) ?? phoneViews()[mainKey(`${taskId}::${tabShown(taskId)}`)]
-  return !bot && isMain(main) ? main : "terminal"
+  if (bot) return "terminal"
+  return isMain(main) ? main : homeView
 }
 
 export function viewBehind(taskId: string, bot: boolean): NarrowView | null {
@@ -108,7 +124,7 @@ export function narrowBackTo(taskId: string, view: NarrowView): void {
   const left = trail.slice(0, -1)
   narrowView.set(view)
   trail = left
-  keepView(taskId, tabShown(taskId), view)
+  keepView(taskId, tabShown(taskId), view, false)
 }
 
 export function pickNarrowView(taskId: string, tabId: string | null, view: NarrowView): void {
@@ -118,25 +134,29 @@ export function pickNarrowView(taskId: string, tabId: string | null, view: Narro
 }
 
 export function leaveView(taskId: string, bot: boolean): void {
-  if (!isMain(narrowView.get())) keepView(taskId, tabShown(taskId), mainView(taskId, bot))
+  if (!isMain(narrowView.get())) keepView(taskId, tabShown(taskId), mainView(taskId, bot), false)
 }
 
 const mainKey = (key: string): string => `${key}::main`
 
-function keepView(taskId: string, tabId: string | null, view: NarrowView): void {
+function keepView(taskId: string, tabId: string | null, view: NarrowView, picked = true): void {
   reopened.set(false)
   returned = null
   if (!tabId) return
   const key = `${taskId}::${tabId}`
   const { [key]: old, [mainKey(key)]: before, ...rest } = phoneViews()
-  const main = isMain(old) ? old : (before ?? trail.find(isMain))
-  const now = isMain(view) || !main ? { [key]: view } : { [mainKey(key)]: main, [key]: view }
+  const main = isMain(old) ? old : before
+  const shown = isMain(view) && !picked ? main : view
+  const now = {
+    ...(main && !isMain(view) ? { [mainKey(key)]: main } : {}),
+    ...(shown ? { [key]: shown } : {}),
+  }
   const kept = Object.entries({ ...rest, ...now }).slice(-PHONE_VIEW_KEPT)
   storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
 }
 
-export function forgetTerminalPicks(): void {
-  const kept = Object.entries(phoneViews()).filter(([, view]) => view !== "terminal")
+export function forgetPicks(picked: "terminal" | "chat"): void {
+  const kept = Object.entries(phoneViews()).filter(([, view]) => view !== picked)
   storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
 }
 
