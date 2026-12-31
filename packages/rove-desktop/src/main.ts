@@ -278,7 +278,7 @@ async function boot(): Promise<void> {
   let bin = await findRove(binFile())
   log(bin ? `rove: ${bin}` : "rove: not found")
   if (!bin) {
-    setup ??= openSetup({ find: () => findRove(binFile()), choose: chooseBinary, log })
+    setup ??= openSetup({ find: () => findRove(binFile()), choose: chooseBinary, log, language: app.getLocale() })
     bin = await setup.bin
     if (!bin) return app.quit()
     log(`rove: ${bin}`)

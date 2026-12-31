@@ -3,7 +3,40 @@ import { BrowserWindow } from "electron"
 import { wrapSpawnWithDisclaim } from "./disclaim"
 import { installCommand, installLog } from "./install-command"
 
-const PAGE = `<!doctype html><meta charset="utf-8"><title>Rove</title>
+const EN = {
+  title: "Install Rove to get started",
+  body: "Rove is not on this computer yet. Installing it takes about a minute.",
+  install: "Install Rove",
+  again: "Try again",
+  choose: "Already installed? Choose where it is…",
+  installing: "Installing Rove…",
+  starting: "Rove is installed. Starting it…",
+  noStart: (error: string) => `The installer could not start: ${error}`,
+  notFound: "The installer finished, but Rove is not where the app looks for it.",
+  offline: "Could not download the Rove installer, so nothing was installed. Check your connection, then try again.",
+  stopped: (exit: string) => `The installer stopped with an error${exit}.`,
+}
+
+const ZH: typeof EN = {
+  title: "安装 Rove，就可以开始了",
+  body: "这台电脑上还没有 Rove。安装大约要一分钟。",
+  install: "安装 Rove",
+  again: "再试一次",
+  choose: "已经装过了？选择它的位置…",
+  installing: "正在安装 Rove…",
+  starting: "Rove 装好了，正在启动…",
+  noStart: (error) => `安装程序启动不了：${error}`,
+  notFound: "安装程序跑完了，但在常用的位置找不到 Rove。",
+  offline: "没能下载 Rove 的安装程序，所以什么都没装。请检查网络，再试一次。",
+  stopped: (exit) => `安装程序出错停止了${exit}。`,
+}
+
+export const setupWords = (language: string): typeof EN => (language.startsWith("zh") ? ZH : EN)
+
+export const setupPage = (
+  words: typeof EN,
+  lang: string,
+): string => `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>Rove</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; padding: 44px 32px 24px; background: #141413; color: #ece9e1; -webkit-user-select: none;
@@ -25,12 +58,11 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Rove</title>
   pre:empty { visibility: hidden; }
 </style>
 <body data-phase="idle">
-  <h1>Install Rove to get started</h1>
-  <p>This app is a window on the Rove command-line program, and this computer does not have it yet.
-    Installing takes about a minute and also sets up Bun, the runtime Rove uses.</p>
+  <h1>${words.title}</h1>
+  <p>${words.body}</p>
   <div class="row">
-    <a class="primary" id="install" href="rove-setup:install">Install Rove</a>
-    <a href="rove-setup:choose">I already have it: choose the rove program…</a>
+    <a class="primary" id="install" href="rove-setup:install">${words.install}</a>
+    <a href="rove-setup:choose">${words.choose}</a>
   </div>
   <p id="state" role="status"></p>
   <pre id="log"></pre>
@@ -38,7 +70,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Rove</title>
   function show(s) {
     document.body.dataset.phase = s.phase
     state.textContent = s.status
-    install.textContent = s.phase === "failed" ? "Try again" : "Install Rove"
+    install.textContent = s.phase === "failed" ? ${JSON.stringify(words.again)} : ${JSON.stringify(words.install)}
     if (s.log !== undefined) { log.textContent = s.log; log.scrollTop = log.scrollHeight }
   }
 </script>`
@@ -52,7 +84,9 @@ export function openSetup(deps: {
   find: () => Promise<string | null> | string | null
   choose: () => Promise<string | null>
   log: (message: string) => void
+  language: string
 }): Setup {
+  const words = setupWords(deps.language)
   const { promise, resolve } = Promise.withResolvers<string | null>()
   const win = new BrowserWindow({
     width: 620,
@@ -71,7 +105,7 @@ export function openSetup(deps: {
     void win.webContents.executeJavaScript(`show(${JSON.stringify({ phase, status, log })})`).catch(() => {})
   }
   const found = (bin: string) => {
-    show("done", "Rove is installed. Starting it…")
+    show("done", words.starting)
     resolve(bin)
   }
 
@@ -81,8 +115,8 @@ export function openSetup(deps: {
     busy = true
     const { run: command, shown } = installCommand()
     deps.log(`install: ${shown}`)
-    const output = installLog(shown)
-    const print = (chunk: string) => show("busy", "Installing Rove…", output.append(chunk))
+    const output = installLog(shown, words)
+    const print = (chunk: string) => show("busy", words.installing, output.append(chunk))
     print("")
     const child =
       process.platform === "win32"
@@ -98,7 +132,7 @@ export function openSetup(deps: {
       deps.log(`install: ${diagnostic}`)
       show("failed", status, log)
     }
-    child.once("error", (err) => fail(`The installer could not start: ${err.message}`))
+    child.once("error", (err) => fail(words.noStart(err.message)))
     child.once("close", async (code, signal) => {
       if (!busy) return
       if (code !== 0) {
@@ -106,11 +140,7 @@ export function openSetup(deps: {
         return fail(status, signal ?? `exit ${code}`, log)
       }
       const bin = await deps.find()
-      if (!bin)
-        return fail(
-          "The installer finished, but the rove program is still not where the app looks for it.",
-          "finished, rove not found",
-        )
+      if (!bin) return fail(words.notFound, "finished, rove not found")
       deps.log(`install: found ${bin}`)
       found(bin)
     })
@@ -122,6 +152,6 @@ export function openSetup(deps: {
     if (url === "rove-setup:choose") void deps.choose().then((bin) => bin && found(bin))
   })
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
-  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`)
+  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(setupPage(words, deps.language))}`)
   return { bin: promise, close: () => win.isDestroyed() || win.destroy() }
 }
