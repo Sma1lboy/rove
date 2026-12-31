@@ -174,6 +174,7 @@ export function TranscriptView({
   }
 
   const { refresh } = loader
+  const unread = loader.state.kind === "terminal" && engineGone !== true
   const lastCue = useRef({ taskId: task.id, active, kind, live, compacting })
   useEffect(() => {
     const prev = lastCue.current
@@ -184,10 +185,10 @@ export function TranscriptView({
     }
   }, [active, kind, live, compacting, refresh, task.id])
   useEffect(() => {
-    if (!active || !live) return
-    const timer = setInterval(() => void refresh(), streaming ? FALLBACK_POLL_MS : LIVE_MS)
+    if (!active || !(live || unread)) return
+    const timer = setInterval(() => void refresh(), streaming && !unread ? FALLBACK_POLL_MS : LIVE_MS)
     return () => clearInterval(timer)
-  }, [active, live, refresh, streaming])
+  }, [active, live, unread, refresh, streaming])
 
   useLayoutEffect(() => {
     if (!session) pinned.current = true
