@@ -26,6 +26,15 @@ let work = ""
 const read = (path: string) => readFile(path, "utf8").catch(() => null)
 const dialogOf = (page: Page) => page.getByRole("dialog")
 const button = (page: Page, name: string) => dialogOf(page).getByRole("button", { name, exact: true })
+const settled = async (page: Page) => {
+  const place = async () => JSON.stringify(await button(page, "Overwrite").boundingBox())
+  let last = await place()
+  await until(async () => {
+    await page.waitForTimeout(300)
+    const now = await place()
+    return now === last || !(last = now)
+  })
+}
 const choose = async (page: Page, item: string) => {
   await list(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
   await page.getByRole("menuitem", { name: item }).click()
@@ -102,6 +111,7 @@ async function exporting(context: BrowserContext, A: string): Promise<void> {
   await dialogOf(page).getByText("changed just now").waitFor()
   check("a file that changed meanwhile is not overwritten", (await read(join(work, "docs/plan.md"))) === "someone else's text\n")
   await preview.getByText("someone else's text").waitFor()
+  await settled(page)
   await button(page, "Overwrite").click()
   check("after seeing the new difference, it is", await until(async () => (await read(join(work, "docs/plan.md"))) === NEXT))
 

@@ -87,7 +87,7 @@ const steps = (phone: boolean) => {
       const before = times(line, ask)
       await click(page, name)
       await drawn(page)
-      check(`${at} ${name}: is not read again once it is open`, times(line, ask) === before && (await ready(page)))
+      check(`${at} ${name}: is not read again once it is open`, times(line, ask) === before && (await ready(page)), { before, now: times(line, ask), asked: line.asked.slice(-12), shown: await shown(page) })
     }
     await click(page, "again.ts")
     line.refuse = "files.text again.ts"
