@@ -6,6 +6,7 @@ import { meanings, parseAst } from "../../src/editor/rich/markdown/ast.ts"
 import { MarkdownDocument } from "../../src/editor/rich/markdown/document.ts"
 import { blockAst } from "../../src/editor/rich/markdown/to-ast.ts"
 import { richSchema } from "../../src/editor/rich/schema.ts"
+import { runApart } from "../fixtures/run-apart.ts"
 
 const schema = richSchema()
 const root = join(import.meta.dir, "../../../..")
@@ -52,7 +53,7 @@ const edit = (text: string, from: string, to: string): string => {
   return md.save(swapText(doc, from, to))
 }
 
-const files = Bun.spawnSync(["git", "ls-files", "*.md"], { cwd: root }).stdout.toString().trim().split("\n")
+const files = (await runApart(["git", "ls-files", "*.md"], { cwd: root })).trim().split("\n")
 const sources = await Promise.all(
   files.map(async (path) => ({
     path,

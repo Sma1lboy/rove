@@ -1,22 +1,21 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { importLocaleAgain, retryChunk } from "../src/lib/chunk-load.ts"
+import { lastLine, runApart } from "./fixtures/run-apart.ts"
 
-function render(failing: string) {
-  const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "fixtures/locale-chunks-fail.tsx"), failing])
-  if (run.exitCode !== 0) throw new Error(run.stderr.toString())
-  return JSON.parse(run.stdout.toString()) as Record<"page" | "notice" | "web" | "action", string>
+async function render(failing: string): Promise<Record<"page" | "notice" | "web" | "action", string>> {
+  return lastLine(await runApart([process.execPath, join(import.meta.dir, "fixtures/locale-chunks-fail.tsx"), failing]))
 }
 
-test("a page whose language files fail to load still draws, in English, with a reload button", () => {
-  const none = render("zh,en")
+test("a page whose language files fail to load still draws, in English, with a reload button", async () => {
+  const none = await render("zh,en")
   expect(none.page).toBe("<p>Routines|submit|offline</p>")
   expect(none.action).toBe("New session")
   expect(none.notice).toContain("刷新")
-  const other = render("zh")
+  const other = await render("zh")
   expect(other.web).toBe("Connecting")
   expect(other.notice).toContain("刷新")
-  expect(render("none").notice).toBe("")
+  expect((await render("none")).notice).toBe("")
 }, 30_000)
 
 test("a chunk that fails once is asked for again, and one that keeps failing is given up", async () => {
