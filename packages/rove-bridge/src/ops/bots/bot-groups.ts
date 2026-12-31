@@ -60,6 +60,7 @@ import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { taskId, text } from "../args.ts"
+import { answerOnce } from "../session/answer-once.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 
 export const groupDeps = {
@@ -274,10 +275,11 @@ export const groupOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps: "cancelQueued: drop one waiting message before it is sent",
-    async run(args) {
-      cancelQueued(text(args, "id", 36), text(args, "queued", 36))
-      return { ok: true }
-    },
+    run: (args) =>
+      answerOnce(args, async () => {
+        cancelQueued(text(args, "id", 36), text(args, "queued", 36))
+        return { ok: true }
+      }),
   },
   "bots.groupResume": {
     kind: "write",

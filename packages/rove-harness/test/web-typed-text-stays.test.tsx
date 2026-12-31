@@ -328,6 +328,42 @@ for (const works of [true, false])
     await vi.waitFor(() => expect(getDraft(draftKey("T1", tab))).toBe(works ? "" : "match this"))
   })
 
+for (const works of [true, false])
+  test(`words typed in the chat while a picture still uploads stay in the box when it ${works ? "is up" : "fails"}`, async () => {
+    const model = start()
+    const sent: string[] = []
+    let settle = () => {}
+    const answer = vi.mocked(model.client.request).getMockImplementation() as (op: string) => Promise<unknown>
+    vi.mocked(model.client.request).mockImplementation((async (op: string, args: { prompt: string }) => {
+      if (op === "attachment.put")
+        return new Promise((done, fail) => {
+          settle = () => (works ? done({ path: "/h/a/shot.png", kind: "image" }) : fail(new Error("disk full")))
+        })
+      if (op !== "tab.send") return answer(op)
+      sent.push(args.prompt)
+      return { delivered: true }
+    }) as never)
+    const tab = works ? "tab-5" : "tab-6"
+    const key = draftKey("T1", tab)
+    await show(<TermComposer model={model} taskId="T1" tabId={tab} chat />)
+    const chat = document.querySelector<HTMLFormElement>("form[data-composer]")
+    const dataTransfer = { types: ["Files"], files: [new File(["x"], "shot.png", { type: "image/png" })] }
+    await act(async () => {
+      const row = chat?.querySelector('[data-tp-part="composer-row"]')
+      row?.dispatchEvent(Object.assign(new Event("drop", { bubbles: true, cancelable: true }), { dataTransfer }))
+    })
+    await vi.waitFor(() => expect(model.client.request).toHaveBeenCalledWith("attachment.put", expect.anything()))
+    await act(async () => setDraft(key, "Fix this page"))
+    await act(async () => chat?.requestSubmit())
+    expect(chat?.querySelector("textarea")?.value).toBe("")
+    expect(document.body.textContent).toContain("Fix this page")
+    await act(async () => setDraft(key, "and then the footer"))
+    await act(async () => settle())
+    const left = works ? "and then the footer" : "Fix this page\nand then the footer"
+    await vi.waitFor(() => expect(chat?.querySelector("textarea")?.value).toBe(left))
+    expect(sent).toEqual(works ? ["Fix this page\n\nimages[0]: /h/a/shot.png"] : [])
+  })
+
 for (const [how, tab] of [["removed", "tab-3"], ["sent", "tab-4"]] as const)
   test(`a file ${how} from one message box is not put back by a later send from another`, async () => {
     holdPage()

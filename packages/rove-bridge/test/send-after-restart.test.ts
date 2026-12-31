@@ -183,6 +183,35 @@ test("a follow-up removed in the page is not sent when its stopped bot starts ag
   expect(await cancel()).toEqual({ cancelled: false })
 })
 
+test("taking a waiting message back again under the same key gives the first answer, for prompts and for follow-ups", async () => {
+  const verbs: unknown[][] = []
+  const api = {
+    localTask: (id: string) => ({ id }),
+    verb: async (...args: unknown[]) => {
+      verbs.push(args)
+      return { cancelled: verbs.length === 1, ...(verbs.length > 1 && { reason: "not-found" }) }
+    },
+  }
+  const ops = terminalOps({} as TerminalOpDeps)
+  const cancel = (args: object) => ops["queue.cancel"]?.run({ taskId: TASK, ...args }, { api } as never)
+  expect(await Promise.all([cancel({ id: "q-1", token: "a" }), cancel({ id: "q-1", token: "a" })])).toEqual([
+    { cancelled: true },
+    { cancelled: true },
+  ])
+  expect(await cancel({ id: "q-1", token: "a" })).toEqual({ cancelled: true })
+  expect(verbs).toHaveLength(1)
+  expect(await cancel({ id: "q-1", token: "b" })).toMatchObject({ reason: "not-found" })
+  waiting("k1", "blue")
+  const followUp = { tabId: "tab-1", id: "k1", followUp: true, token: "c" }
+  expect(await cancel(followUp)).toEqual({ cancelled: true })
+  expect(await cancel(followUp)).toEqual({ cancelled: true })
+  claimSend("bridge", "d")
+  await expect(cancel({ id: "q-2", token: "d" })).rejects.toMatchObject({
+    code: "UNCONFIRMED",
+    detail: { spent: true },
+  })
+})
+
 test("a follow-up is called delivered only when the bot says it has it", async () => {
   live(null, { followUpsKept: true, took: [{ id: "k1" }] })
   expect(await (await bridge()).send(FOLLOW_UP)).toEqual({ delivered: true, followUp: "k1" })

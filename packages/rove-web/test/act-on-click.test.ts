@@ -59,6 +59,7 @@ const EXPLAINED: Readonly<Record<string, string>> = {
   "spaces/open-space.tsx space.report": "load report, automatic",
   "spaces/space-checks.tsx space.report": "load report, automatic",
   "spaces/space-live.ts space.write": "live space page write, not an app control",
+  "terminal/composer/stop-turn.ts tab.send": "names the kept message, no request here",
   "terminal/composer/stop-turn.ts term.input": "stop-turn screen reclaim bytes, not a click",
   "terminal/input/keys-out.ts term.input": "queued terminal input bytes, not a click",
   "transcript/outbox-store.ts tab.send": "outbox bookkeeping and internal resend, not a click",
@@ -72,6 +73,8 @@ const EXPLAINED: Readonly<Record<string, string>> = {
   "ui/review/note-row.tsx review.edit": "button label keys, not a call",
   "unsent/claim.ts bots.groupSend": "unsent resend claim, not a click",
   "unsent/opening.ts tab.send": "holds the prompt text, no request here",
+  "unsent/take-back.ts bots.groupSend": "names the kept message, no request here",
+  "unsent/take-back.ts tab.send": "names the kept message, no request here",
   "voice/dictation.ts voice.send": "dictation speech send/retry, not a click",
   "voice/learn.ts voice.learn": "learns after a sent dictation, not a click",
 }

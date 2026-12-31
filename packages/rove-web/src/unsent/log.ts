@@ -10,6 +10,7 @@ export interface Send {
   readonly failed?: true
   readonly files?: string
   readonly left?: true
+  readonly taking?: { readonly op: string; readonly args: Readonly<Record<string, unknown>>; readonly since?: number }
 }
 
 export interface PageRecord<Chat> {

@@ -56,10 +56,10 @@ export {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
   MAX_PAGE_MESSAGES,
-  STRING_CLIP_CHARS,
   TERMINAL_TAIL_BYTES,
   TERMINAL_TAIL_LINES,
 } from "./read-output-page.ts"
+export { STRING_CLIP_CHARS } from "@sma1lboy/rove-core/lib/pure/display/clip-middle.ts"
 export { type SessionTimes, hadEarlierConversation, readsStartedOver } from "./read-output-started-over.ts"
 export type {
   ReadOutputEnvelope,

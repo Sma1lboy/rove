@@ -130,7 +130,7 @@ export function LeftInGroup(props: {
 }) {
   const { model, id, thread } = props
   const mine = useStore(sends).filter(
-    (send) => send.left && send.args.id === id && (!thread || send.args.thread === thread),
+    (send) => send.left && !send.taking && send.args.id === id && (!thread || send.args.thread === thread),
   )
   const again = (send: Send) => {
     const { left: _left, failed, ...rest } = send

@@ -1,10 +1,30 @@
 import { expect, test } from "bun:test"
+import { clipMiddle } from "@sma1lboy/rove-core/lib/pure/display/clip-middle.ts"
 import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { deliver, landed, outbox } from "../src/transcript/outbox.tsx"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
 const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
+
+test("a pasted log too long for a history page is recognised by the shortened text the page shows", () => {
+  const at = Date.parse("2026-12-31T10:00:00Z")
+  const log = (chars: number, end = "") =>
+    `Why?\n${"ERROR refund webhook timed out\n".repeat(4000)}`.slice(0, chars) + end
+  const said = (text: string) => [{ ...entry(5, "user", clipMiddle(text)), at: "2026-12-31T10:00:01Z" }]
+  for (const chars of [16_000, 17_000, 60_000]) {
+    const waits = { id: 1, text: log(chars), at, waits: true }
+    const unsure = { id: 2, text: log(chars), at, once: "k", failed: { unconfirmed: true as const } }
+    const since = new Map([
+      [1, 4],
+      [2, -1],
+    ])
+    for (const item of [waits, unsure]) {
+      expect(landed([item], since, said(log(chars)))).toEqual([item])
+      expect(landed([item], since, said(log(chars, " and one more line")))).toEqual(chars < 16_384 ? [item] : [])
+    }
+  }
+})
 
 test("a message shown ahead of its send leaves once the session has it, not for an older one that reads the same", () => {
   const ok = { id: 1, text: "ok" }
