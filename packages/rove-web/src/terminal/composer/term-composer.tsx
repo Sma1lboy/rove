@@ -287,7 +287,7 @@ export function TermComposer({
       putBack(model, taskId, tabId, item.text, item.ask)
     else return
     flushSync(() => setRescued(true))
-    field.current?.focus()
+    focusAfterPress(field.current, field.current?.form)
     if (aside) void queue.refresh()
   }
   const onEscape = (): boolean => {

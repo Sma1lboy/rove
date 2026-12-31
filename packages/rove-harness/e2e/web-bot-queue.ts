@@ -56,9 +56,7 @@ const countEachFrame = (page: Page, text: string) =>
     Reflect.set(globalThis, "__timesDrawn", seen)
     const look = () => {
       const chat = [...document.querySelectorAll('[data-tp-part="transcript"]')].find((el) => el.clientHeight > 0)
-      const leaving = [...(chat?.querySelectorAll('li[aria-hidden="true"]') ?? [])]
-      const times = (el?: Element) => (el?.textContent ?? "").split(text).length - 1
-      const count = times(chat) - leaving.reduce((sum, el) => sum + times(el), 0)
+      const count = (chat?.textContent ?? "").split(text).length - 1
       if (seen.at(-1) !== count) seen.push(count)
       requestAnimationFrame(look)
     }

@@ -14,3 +14,7 @@ export function focusAfterPress(
   if (!loose && !(scope && active && scope.contains(active))) return
   target.focus({ preventScroll: true })
 }
+
+export function focusBoxAfterPress(button: HTMLButtonElement): void {
+  focusAfterPress(button.form?.querySelector("textarea"), button.form)
+}

@@ -77,6 +77,7 @@ export function Arrive({
   fresh,
   leave,
   plain = false,
+  blank = false,
   as: Tag = "div",
   ref,
   children,
@@ -84,6 +85,7 @@ export function Arrive({
   fresh: boolean
   leave?: () => boolean
   plain?: boolean
+  blank?: boolean
   as?: "div" | "li"
   ref?: Ref<HTMLElement>
   children: ReactNode
@@ -104,11 +106,14 @@ export function Arrive({
       ghost.setAttribute("aria-hidden", "true")
       const inner = ghost.appendChild(document.createElement("div"))
       inner.className = "min-h-0 overflow-hidden"
-      for (const node of el.firstElementChild?.children ?? []) inner.append(node.cloneNode(true))
+      for (const node of el.firstElementChild?.children ?? []) {
+        const left = inner.appendChild(node.cloneNode(!blank) as HTMLElement)
+        if (blank) left.style.height = `${node.getBoundingClientRect().height}px`
+      }
       el.parentNode.insertBefore(ghost, el)
       window.setTimeout(() => ghost.remove(), ARRIVE_OUT_MS + 60)
     }
-  }, [plain, Tag])
+  }, [plain, blank, Tag])
   return (
     <Tag
       ref={(node: HTMLElement | null) => {

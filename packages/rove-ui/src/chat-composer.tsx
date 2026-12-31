@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Dots } from "./dots"
 import { Icon } from "./icon"
-import { focusAfterPress } from "./lib/focus-after-press.ts"
+import { focusBoxAfterPress } from "./lib/focus-after-press.ts"
 import { Arrive } from "./motion"
 import { CLEAR_FILL } from "./recipes"
 
@@ -70,7 +70,10 @@ export function SendOrStop(props: {
         title={props.stopLabel}
         aria-label={props.stopLabel}
         disabled={props.busy}
-        onClick={props.onStop}
+        onClick={(event) => {
+          focusBoxAfterPress(event.currentTarget)
+          props.onStop()
+        }}
       >
         <Icon key="stop" name="stop" size="md" className={pop} />
       </button>
@@ -82,6 +85,7 @@ export function SendOrStop(props: {
       title={props.sendLabel}
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
+      onClick={(event) => focusBoxAfterPress(event.currentTarget)}
     >
       {face === "dots" ? <Dots /> : <Icon key="send" name="arrow-up" size="md" className={pop} />}
     </button>
@@ -379,7 +383,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   return (
     <ul className="m-0 flex min-w-0 list-none flex-col p-0" data-tp-part="composer-queue" aria-label={props.name}>
       {rows.map(({ item, busy, tag, key }) => (
-        <Arrive key={key} as="li" plain fresh={fresh.current.has(key)} leave={() => !now.current.includes(key)}>
+        <Arrive key={key} as="li" plain blank fresh={fresh.current.has(key)} leave={() => !now.current.includes(key)}>
           <div className={QUEUE_ROW}>
             <span
               className={`${QUEUE_CLOCK} ${tag.warn ? "text-warning" : ""}`}
@@ -457,11 +461,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                     onClick={(event) => {
                       if (busy !== null) return
                       if (event.detail === 0) stepOff(event.currentTarget)
-                      else
-                        focusAfterPress(
-                          event.currentTarget.closest("form")?.querySelector<HTMLTextAreaElement>("textarea"),
-                          event.currentTarget.closest("li"),
-                        )
+                      else focusBoxAfterPress(event.currentTarget)
                       onRemove(item)
                     }}
                   >

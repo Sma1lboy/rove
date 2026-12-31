@@ -11,7 +11,7 @@ export function usePromptField(o: { onChange: (value: string) => void; onEnter?:
       if (!e.ctrlKey && !e.metaKey && insideFence(box.value, box.selectionStart)) return
       if (o.onEnter && !e.shiftKey) {
         e.preventDefault()
-        o.onEnter()
+        if (!e.repeat) o.onEnter()
         return
       }
       const edit = listNewline(box.value, box.selectionStart, box.selectionEnd)

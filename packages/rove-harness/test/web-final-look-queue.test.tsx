@@ -2,7 +2,10 @@
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import type { AppModel } from "rove-web/src/model.ts"
+import { BridgeClient } from "rove-web/src/bridge.ts"
+import { AppModel } from "rove-web/src/model.ts"
+import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
+import { draftKey, setDraft } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { hiddenQueued } from "rove-web/src/transcript/queue/hidden.ts"
 import { useQueue } from "rove-web/src/transcript/queue/queue-list.tsx"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
@@ -160,4 +163,136 @@ test("cancelling for an edit answers before the list refresh finishes", async ()
   })
   expect(hiddenQueued.get().has("q1")).toBe(false)
   await expect(result).resolves.toBe(true)
+})
+
+type Reply = (op: string) => unknown
+
+async function chat(reply: Reply) {
+  const client = new BridgeClient("ws://test", "test")
+  const request = vi.spyOn(client, "request")
+  request.mockImplementation((async (op: string) => (await reply(op)) ?? {}) as never)
+  const model = new AppModel(client)
+  const engine = { id: "claude", protocol: "claude" }
+  const queued = (queue: string) => {
+    const tabStatus = { "tab-1": { kind: "running", since: 1, queue } }
+    model.tasks.set({
+      tasks: [{ id: "T1", label: "Fix login", repo: "/w/a", kind: "task", engine, tabStatus }],
+    } as never)
+  }
+  queued("one")
+  root = createRoot(container)
+  await act(async () => root?.render(<TermComposer model={model} taskId="T1" tabId="tab-1" chat />))
+  const button = (name: string) =>
+    [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (one) => one.getAttribute("aria-label") === name && !one.closest("[inert]"),
+    )
+  const press = (name: string, detail = 1) =>
+    act(async () => {
+      button(name)?.focus()
+      button(name)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }))
+      await flush()
+    })
+  const box = container.querySelector("textarea") as HTMLTextAreaElement
+  const type = async (text: string) => {
+    await act(async () => setDraft(draftKey("T1", "tab-1"), text))
+  }
+  const sent = () => request.mock.calls.filter(([op]) => op === "tab.send").length
+  return { box, button, press, type, sent, queued }
+}
+
+const held = (cancel: () => unknown): Reply => {
+  let waits = true
+  return (op) => {
+    if (op === "queue.list") return { items: waits ? [{ id: "q-1", tabId: "tab-1", text: "count the orders" }] : [] }
+    if (op !== "queue.cancel") return undefined
+    const reply = cancel()
+    waits = false
+    return reply
+  }
+}
+const inRows = () =>
+  [...container.querySelectorAll("li")].map((row) => row.textContent).join().split("orders").length - 1
+
+test("Edit moves a waiting message from its row to the box, and the row that closes holds no words", async () => {
+  const { box, button, press } = await chat(held(() => ({ cancelled: true })))
+  await vi.waitFor(() => expect(button("Edit")).toBeDefined())
+  expect(inRows()).toBe(1)
+  await press("Edit")
+  expect(box.value).toBe("count the orders")
+  expect(inRows()).toBe(0)
+  expect(container.querySelectorAll("li[aria-hidden]")).toHaveLength(1)
+})
+
+test("a row comes back when Remove fails, and otherwise stays away also while a newer list is on its way", async () => {
+  const lists: PromiseWithResolvers<unknown>[] = []
+  let fail = true
+  const waiting = { items: [{ id: "q-1", tabId: "tab-1", text: "count the orders" }] }
+  const { button, press, queued } = await chat((op) => {
+    if (op === "queue.cancel") {
+      if (fail) throw new Error("offline")
+      return { cancelled: true }
+    }
+    if (op !== "queue.list") return undefined
+    lists.push(Promise.withResolvers())
+    return lists.at(-1)?.promise
+  })
+  const answer = (at: number, reply: unknown) =>
+    act(async () => {
+      lists.at(at)?.resolve(reply)
+      await flush()
+    })
+  await answer(0, waiting)
+  await press("Remove")
+  await answer(-1, waiting)
+  expect(button("Remove")).toBeDefined()
+  fail = false
+  await press("Remove")
+  const older = lists.length - 1
+  await act(async () => queued("none"))
+  expect(lists.length - 1).toBeGreaterThan(older)
+  await answer(older, { items: [] })
+  expect(button("Remove")).toBeUndefined()
+  await answer(-1, { items: [] })
+  expect(inRows()).toBe(0)
+})
+
+for (const [how, detail] of [["mouse", 1], ["key", 0]] as const)
+  test(`the box has the keyboard after Stop and Send, by ${how}`, async () => {
+    const stop = Promise.withResolvers<unknown>()
+    const { box, press, type } = await chat((op) => (op === "tab.interrupt" ? stop.promise : { delivered: true }))
+    await press("Stop", detail)
+    expect(document.activeElement).toBe(box)
+    await act(async () => stop.resolve({}))
+    expect(document.activeElement).toBe(box)
+    box.blur()
+    await type("one more thing")
+    const send = container.querySelector("button[type=submit]")?.getAttribute("aria-label") ?? ""
+    await press(send, detail)
+    expect(document.activeElement).toBe(box)
+  })
+
+test("Stop leaves the keyboard down on a touch screen, and with a field the person went to meanwhile", async () => {
+  const stop = Promise.withResolvers<unknown>()
+  const { box, press } = await chat((op) => (op === "tab.interrupt" ? stop.promise : undefined))
+  window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as never
+  await press("Stop")
+  expect(document.activeElement).not.toBe(box)
+  const other = document.body.appendChild(document.createElement("input"))
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never
+  other.focus()
+  await act(async () => stop.resolve({}))
+  expect(document.activeElement).toBe(other)
+})
+
+test("Enter held down on Stop does not send the words that are still in the box", async () => {
+  const { box, press, type, sent } = await chat(() => undefined)
+  await type("not sent yet")
+  await press("Stop", 0)
+  expect(document.activeElement).toBe(box)
+  const enter = (repeat: boolean) =>
+    act(async () => box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true })))
+  await enter(true)
+  expect([box.value, sent()]).toEqual(["not sent yet", 0])
+  await enter(false)
+  expect(sent()).toBe(1)
 })
