@@ -9,13 +9,12 @@ import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { ICONS } from "../panels/panel-icons.ts"
-import { narrowView } from "../panels/panel-layout.ts"
+import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { showNarrowView } from "../rail/rail-chrome.tsx"
-import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { pinItems } from "../spaces/pinned/pin-menu.ts"
 import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
-import { dialog } from "../ui.ts"
+import { type MenuItem, dialog, menu } from "../ui.ts"
 import {
   BOT_AVATAR_ROW,
   BOT_SHEET,
@@ -74,13 +73,21 @@ export function PhoneBotHead(props: { model: AppModel; task: TaskRow; title?: st
   )
 }
 
+export function phoneBotItems(model: AppModel, task: TaskRow, tabId: string | null, view: NarrowView): MenuItem[] {
+  return [
+    ...(task.machine ? [] : [{ label: t("bots.newConversation"), run: () => startConversation(model, task) }]),
+    ...(view === "browser"
+      ? []
+      : [{ label: t("panel.browser"), run: () => showNarrowView(task.id, tabId, "browser") }]),
+    ...pinItems(model, task),
+  ]
+}
+
 export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
   const { tabId } = useStore(model.selection)
   const view = useStore(narrowView)
   const next = nextBotReply(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
   useStore(spacesOf(model.client))
-  const start = { label: t("bots.newConversation"), run: () => startConversation(model, task) }
-  const tucked = pinItems(model, task).length > 0
   return (
     <>
       {next && <NextBotReply model={model} next={next} />}
@@ -89,12 +96,13 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
           <Icon name={ICONS.files} size="lg" />
         </GlassButton>
       )}
-      <PinButton model={model} task={task} narrow also={tucked && !task.machine ? [start] : []} />
-      {!task.machine && !tucked && (
-        <GlassButton kind="bot-new" label={start.label} onClick={start.run}>
-          <Icon name="message-plus" size="lg" />
-        </GlassButton>
-      )}
+      <GlassButton
+        kind="bot-more"
+        label={t("menu.more")}
+        onClick={() => menu.set({ x: 0, y: 0, items: phoneBotItems(model, task, tabId, view), fromKeyboard: true })}
+      >
+        <Icon name="more" size="lg" />
+      </GlassButton>
     </>
   )
 }

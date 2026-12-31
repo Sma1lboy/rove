@@ -82,6 +82,15 @@ export function localAddress(url: string): string | null {
   return siteOf(parsed.href) ? parsed.href : null
 }
 
+const NOT_ONE_ADDRESS = /[\s<>{}|\\^`"…]|\.{3}$|^https?:\/\/[^/?#]*[$*]|^[\d.]+\/\d+$/i
+const PORT_OR_PATH = /^[^/?#@]+(?::\d+(?=$|[/?#])|[/?#])/
+
+export function codeAddress(text: string): string | null {
+  if (NOT_ONE_ADDRESS.test(text)) return null
+  if (/^https?:\/\//i.test(text)) return URL.canParse(text) ? text : null
+  return PORT_OR_PATH.test(text) ? localAddress(`http://${text}`) : null
+}
+
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+([/?#]|$))/i
 
 export function normalizeUrl(input: string, own?: string): string | null {

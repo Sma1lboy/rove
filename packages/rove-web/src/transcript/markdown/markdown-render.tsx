@@ -5,11 +5,9 @@ import { createCjkPlugin } from "@streamdown/cjk"
 import type { Element, ElementContent, Root as HastRoot } from "hast"
 import type { Link, Nodes, Root } from "mdast"
 import {
-  Children,
   type ComponentType,
   type ReactElement,
   type ReactNode,
-  type SyntheticEvent,
   cloneElement,
   createContext,
   isValidElement,
@@ -38,29 +36,26 @@ import {
   RICH_TICK_PATH,
 } from "../../ui/controls/rich-text.ts"
 import { MermaidBlock, isMermaid } from "../mermaid/mermaid-block.tsx"
-import { InsideLink } from "../transcript-image.tsx"
 import { ExternalImage } from "./external-image.tsx"
 import {
   Cards,
   ImagesContext,
-  LocalLinkContext,
-  MentionsContext,
   Needle,
   OnPaper,
   PathLinksContext,
   Pieces,
   Rise,
-  handleLocalBrowserClick,
-  isLocalBrowserHref,
   markText,
-  riseText,
+  useWords,
 } from "./markdown-body.tsx"
+import { InlineCode, LinkView, PATH } from "./md-link.tsx"
 import { PaperCode } from "./paper-code.tsx"
 import type { Part, Piece } from "./pieces.ts"
 import { remarkTex } from "./tex-syntax.ts"
 import { Tex } from "./tex-view.tsx"
 
 const Source = createContext("")
+const Whole = createContext("")
 
 export function linkTarget(url: string): string {
   if (/^(?:https?:|mailto:|rove:\/\/[a-z]+\/)/i.test(url)) return url
@@ -71,8 +66,6 @@ export function linkTarget(url: string): string {
     return ""
   }
 }
-
-const PATH = "rove://path/"
 
 export function pathTarget(url: string): string {
   if (url.startsWith(PATH)) return ""
@@ -114,62 +107,6 @@ export function dropNewlinesBetweenBlocks() {
     for (const kid of node.children) if (kid.type === "element") walk(kid)
   }
   return (tree: HastRoot) => walk(tree)
-}
-
-function useWords(children: ReactNode): ReactNode {
-  const rise = useContext(Rise)
-  const needle = useContext(Needle)
-  return Children.map(children, (child) =>
-    typeof child === "string" ? (rise ? riseText(child) : markText(child, needle)) : child,
-  )
-}
-
-function PathLink({ open, children }: { open: () => void; children: ReactNode }) {
-  const go = (e: SyntheticEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    open()
-  }
-  return (
-    <a
-      className={cn(s.MD_LINK, "cursor-pointer")}
-      // biome-ignore lint/a11y/useSemanticElements: an <a> without an address is no link to a screen reader
-      role="link"
-      tabIndex={0}
-      data-path-link=""
-      // biome-ignore lint/a11y/useValidAnchor: a button cannot wrap over lines, and a file has no address to give
-      onClick={go}
-      onKeyDown={(e) => e.key === "Enter" && go(e)}
-    >
-      <InsideLink.Provider value>{children}</InsideLink.Provider>
-    </a>
-  )
-}
-
-function LinkView({ href, children }: { href: string; children?: ReactNode }) {
-  const mention = useContext(MentionsContext)
-  const openLocal = useContext(LocalLinkContext)
-  const openPath = useContext(PathLinksContext)
-  const words = useWords(children)
-  const inside = useContext(InsideLink)
-  const open = href.startsWith(PATH) && !inside ? openPath?.(decodeURIComponent(href.slice(PATH.length))) : null
-  if (open) return <PathLink open={open}>{words}</PathLink>
-  const badge = href ? mention?.(href) : null
-  if (badge) return badge
-  if (!href || href.startsWith("rove://")) return words
-  const localHref = isLocalBrowserHref(href)
-  return (
-    <a
-      className={s.MD_LINK}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-local-browser={localHref ? "true" : undefined}
-      onClick={localHref ? (e) => void handleLocalBrowserClick(e, href, openLocal ?? undefined) : undefined}
-    >
-      <InsideLink.Provider value>{words}</InsideLink.Provider>
-    </a>
-  )
 }
 
 const IMAGE_FILE_HREF = /^rove:\/\/(?:file|path)\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
@@ -300,7 +237,7 @@ const COMPONENTS: Components = {
   strong: ({ children }) => <strong>{useWords(children)}</strong>,
   em: ({ children }) => <em>{useWords(children)}</em>,
   del: ({ children }) => <del>{useWords(children)}</del>,
-  code: ({ children }) => <InlineCode text={String(children ?? "")} />,
+  code: ({ children }) => <MdCode text={String(children ?? "")} />,
   pre: CodeBlock,
   a: ({ href, children }) => <LinkOrImage href={href ?? ""}>{children}</LinkOrImage>,
   img: ({ src, alt }) => <MdImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
@@ -444,8 +381,14 @@ function PartsBlock(props: BlockProps) {
 
 const asOne = (source: string) => [source]
 
-function InlineCode({ text }: { text: string }) {
-  return <code className={s.MD_CODE}>{markText(text, useContext(Needle))}</code>
+function MdCode({ text }: { text: string }) {
+  const needle = useContext(Needle)
+  const writing = useContext(Whole).endsWith(`\`${text}`)
+  return (
+    <InlineCode text={text} writing={writing}>
+      {markText(text, needle)}
+    </InlineCode>
+  )
 }
 
 function BlockWithSource(props: BlockProps) {
@@ -476,19 +419,21 @@ export function MarkdownRender({ source, lines = false }: { source: string; line
   const paths = useContext(PathLinksContext) !== null
   const pieces = useContext(Pieces) !== null
   return (
-    <Source.Provider value={source}>
-      <Streamdown
-        {...SHARED}
-        remarkPlugins={REMARK}
-        components={lines ? LINED_COMPONENTS : COMPONENTS}
-        urlTransform={paths ? pathTarget : linkTarget}
-        mode={streaming || pieces ? "streaming" : "static"}
-        remend={/\\[[(]/.test(source) ? REMEND_TEX : REMEND}
-        BlockComponent={pieces ? PartsBlock : BlockWithSource}
-        {...(pieces ? { parseIncompleteMarkdown: false, parseMarkdownIntoBlocksFn: asOne } : {})}
-      >
-        {source}
-      </Streamdown>
-    </Source.Provider>
+    <Whole.Provider value={source}>
+      <Source.Provider value={source}>
+        <Streamdown
+          {...SHARED}
+          remarkPlugins={REMARK}
+          components={lines ? LINED_COMPONENTS : COMPONENTS}
+          urlTransform={paths ? pathTarget : linkTarget}
+          mode={streaming || pieces ? "streaming" : "static"}
+          remend={/\\[[(]/.test(source) ? REMEND_TEX : REMEND}
+          BlockComponent={pieces ? PartsBlock : BlockWithSource}
+          {...(pieces ? { parseIncompleteMarkdown: false, parseMarkdownIntoBlocksFn: asOne } : {})}
+        >
+          {source}
+        </Streamdown>
+      </Source.Provider>
+    </Whole.Provider>
   )
 }

@@ -341,6 +341,7 @@ export function useLiveChat(o: {
             blocks={tail.blocks}
             details={details}
             menu={screen?.menu ?? null}
+            working={screen?.working}
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab && // act-ok: 1 picked answer locks the question

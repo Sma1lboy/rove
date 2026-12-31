@@ -1,6 +1,6 @@
 import type { CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
 import { siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
-import { Children, type MouseEvent, type ReactNode, createContext, useSyncExternalStore } from "react"
+import { Children, type MouseEvent, type ReactNode, createContext, useContext, useSyncExternalStore } from "react"
 import { localAddress } from "../../browser/browser-url.ts"
 import type { OpenPath } from "../../editor/rich/links.ts"
 import { openActiveBrowser } from "../../panels/panel-state.ts"
@@ -84,6 +84,15 @@ export function riseText(text: string): ReactNode {
 }
 
 export const Needle = createContext("")
+
+export function useWords(children: ReactNode): ReactNode {
+  const rise = useContext(Rise)
+  const needle = useContext(Needle)
+  return Children.map(children, (child) =>
+    typeof child === "string" ? (rise ? riseText(child) : markText(child, needle)) : child,
+  )
+}
+
 export const Pieces = createContext<{
   readonly parts: readonly Part[]
   readonly drawn: ReadonlySet<string> | null
