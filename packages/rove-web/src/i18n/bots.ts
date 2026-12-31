@@ -220,7 +220,8 @@ export const en = {
     wake: "You were just created. Greet me in one short sentence, then set yourself up with me as “Setting yourself up” in AGENTS.md says.",
     wakeBriefed:
       "You were just created, and SOUL.md already says what you are for. Read it. Greet me in one short sentence, say in a line or two what you will do for me, then ask with your question tool which first job to start now: two or three concrete choices that fit what you are for.",
-    wakeRove: "You were just created. Greet me in one short sentence, then name three things I can ask you right now.",
+    wakeRove:
+      "You were just created. Greet me in one short sentence, then give me three examples of what I can ask you right now, in the words of somebody who never opens a terminal, like “Make me a small web page”, “How far are my sessions?”, “Send me a summary every morning”. No paths, no commands, no “worker” or “repository”.",
     roveHint: "Runs your Rove for you and shows you around",
   },
 }
@@ -436,7 +437,8 @@ export const zh: typeof en = {
     wake: "你刚被创建。用一句话跟我打个招呼，然后按 AGENTS.md 里的「Setting yourself up」和我一起设定你自己。",
     wakeBriefed:
       "你刚被创建，SOUL.md 里已经写了你的用途，先读它。用一句话跟我打个招呼，用一两行说你会帮我做什么，然后用提问工具问我现在先做哪件事：给两三个符合你用途的具体选项。",
-    wakeRove: "你刚被创建。用一句话跟我打个招呼，然后说三件我现在就能让你做的事。",
+    wakeRove:
+      "你刚被创建。用一句话跟我打个招呼，然后举三个我现在就能对你说的例子，用从不打开终端的人会说的话，比如「帮我做一个小网页」「我的会话都做到哪了」「每天早上给我发一份总结」。不写路径、命令，也不说 worker、仓库。",
     roveHint: "帮你管理 Rove，也教你怎么用",
   },
 }
