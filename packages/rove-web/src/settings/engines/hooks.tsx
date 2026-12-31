@@ -1,8 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useState } from "react"
-import type { BridgeClient } from "../../bridge.ts"
-import { installSkill } from "../../mods/skill-status.ts"
 import { ENG_UPTODATE, SETTINGS_ACTIONS } from "../../ui/pages/settings.ts"
 import { ts } from "../settings-copy.ts"
 import type { EngineSetting, Run } from "../settings-engine-detail.tsx"
@@ -55,44 +53,6 @@ export function Integrations({ engines, run }: { engines: readonly EngineSetting
             </Button>
           ) : null}
         </div>
-      </Row>
-    </Group>
-  )
-}
-
-export function SkillSection(props: {
-  engines: readonly EngineSetting[]
-  client: BridgeClient
-  reload: () => unknown
-}) {
-  const [busy, setBusy] = useState(false)
-  const skillable = props.engines.filter((e) => e.skill !== "unsupported")
-  const current = skillable.filter((e) => e.skill === "installed").length
-  const needInstall = skillable.length - current
-  const install = () => {
-    if (busy) return
-    setBusy(true)
-    void installSkill(props.client)
-      .then(props.reload)
-      .catch(() => {})
-      .finally(() => setBusy(false))
-  }
-  return (
-    <Group settingId="engines.skill" title={ts("engines.skill.title")} hint={ts("engines.skill.hint")}>
-      <Row
-        label={
-          skillable.length > 0
-            ? ts("engines.integrations.summary", { installed: current, total: skillable.length })
-            : ts("engines.skill.noEngines")
-        }
-      >
-        {needInstall > 0 ? (
-          <Button tone="primary" busy={busy} onClick={install}>
-            {ts("engines.skill.install", { count: needInstall })}
-          </Button>
-        ) : skillable.length > 0 ? (
-          <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
-        ) : null}
       </Row>
     </Group>
   )

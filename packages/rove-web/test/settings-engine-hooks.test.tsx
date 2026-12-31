@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
-import { Integrations } from "../src/settings/engines/connect.tsx"
+import { Integrations } from "../src/settings/engines/hooks.tsx"
 import type { EngineSetting } from "../src/settings/settings-engine-detail.tsx"
 
 const was = locale.get()
