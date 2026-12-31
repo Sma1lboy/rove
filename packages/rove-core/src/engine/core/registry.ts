@@ -96,6 +96,7 @@ export interface EngineRegistryEntry {
   readonly install?: EngineInstall
   readonly loginCommand?: string
   readonly updateCommand?: string
+  readonly setupScreen?: RegExp
   readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]

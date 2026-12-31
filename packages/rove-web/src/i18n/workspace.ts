@@ -50,6 +50,7 @@ export const en = {
   engineFailure: {
     notInstalled: "{engine} is not installed on this computer.",
     signIn: "{engine} is not signed in.",
+    setup: "{engine} asks something before it starts.",
     outdated: "This version of {engine} is too old to start.",
     usageLimit: "{engine} has reached its usage limit.",
     badCommand: "The launch command for {engine} does not work.",
@@ -62,6 +63,7 @@ export const en = {
     needsNode: "{engine} needs Node.js. Install it from nodejs.org, then try again.",
     installFailed: "{engine} was not installed:",
     login: "Sign in",
+    answer: "Answer in the terminal",
     update: "Update",
     editCommand: "Change command",
     resume: "Resume conversation",
@@ -264,6 +266,7 @@ export const zh: typeof en = {
   engineFailure: {
     notInstalled: "这台电脑上没有安装 {engine}。",
     signIn: "{engine} 还没有登录。",
+    setup: "{engine} 启动前有问题要问你。",
     outdated: "这个版本的 {engine} 太旧，启动不了。",
     usageLimit: "{engine} 的额度用完了。",
     badCommand: "{engine} 的启动命令不能用。",
@@ -276,6 +279,7 @@ export const zh: typeof en = {
     needsNode: "{engine} 需要 Node.js。先从 nodejs.org 安装它，再试一次。",
     installFailed: "{engine} 没有装上：",
     login: "登录",
+    answer: "去终端回答",
     update: "更新",
     editCommand: "修改命令",
     resume: "接回对话",

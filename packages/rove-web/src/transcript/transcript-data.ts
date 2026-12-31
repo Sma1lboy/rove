@@ -25,6 +25,7 @@ export interface ReadReply {
   readonly olderCursor?: string | null
   readonly fallbackReason?: string | null
   readonly startedOver?: boolean
+  readonly waits?: "signIn" | "setup"
 }
 
 export interface TranscriptUpdateEvent {
@@ -41,6 +42,7 @@ export interface TranscriptUpdateEvent {
   readonly cursor: string | null
   readonly olderCursor?: string | null
   readonly startedOver?: boolean
+  readonly waits?: "signIn" | "setup"
 }
 
 export function isTranscriptUpdateEvent(data: unknown): data is TranscriptUpdateEvent {

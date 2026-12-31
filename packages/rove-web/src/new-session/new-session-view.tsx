@@ -277,6 +277,11 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const elsewhere = (remote && engineThere) || at_.sandbox !== null
   const lacks = sh.on || elsewhere ? undefined : missingEngine(shown.engines, engineId)
   const stopped = failure ?? lacks
+  const lacked = useRef(lacks?.vendor)
+  useEffect(() => {
+    if (lacked.current && !lacks) toPrompt()
+    lacked.current = lacks?.vendor
+  })
   startRef.current = async (at) => (lacks ? undefined : start(at))
 
   const canSchedule = !remote && !ungrouped && !compare.on && !sh.on

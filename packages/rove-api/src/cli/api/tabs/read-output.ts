@@ -48,6 +48,7 @@ import {
   historyEnvelope,
 } from "./read-output-page.ts"
 import { hadEarlierConversation, readsStartedOver } from "./read-output-started-over.ts"
+import { engineWait } from "./setup-screen.ts"
 
 export {
   boundedTail,
@@ -459,6 +460,10 @@ export async function readOutputFromDaemon(
       ...(engineError ? { engineError } : {}),
     }
   }
+  const waits =
+    envelope.source === "terminal" && !runsBot(task.connector) && !session
+      ? await engineWait(vendor, envelope.terminal)
+      : undefined
   const opening = await chainOpening(deps, envelope)
   const startedOver =
     !session &&
@@ -468,6 +473,7 @@ export async function readOutputFromDaemon(
     vendor: vendor ?? null,
     ...(running ? { running: await running } : {}),
     ...(runsBot(task.connector) ? liftReactions(envelope) : envelope),
+    ...(waits ? { waits } : {}),
     ...(engineError ? { engineError } : {}),
     ...(startedOver ? { startedOver } : {}),
   }

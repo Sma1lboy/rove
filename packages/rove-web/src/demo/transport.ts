@@ -369,8 +369,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["bots.endpoint"] = next
     return next
   }
-  if (op === "skill.install") return { error: null }
-  if (op === "engine.install") return { installed: true }
+  if (op === "skill.install" || op === "engine.install") return { error: null }
   if (op === "bots.roleSave") {
     const role = {
       id: typeof args.id === "string" && args.id ? args.id : "role-demo-1",

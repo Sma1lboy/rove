@@ -5,7 +5,6 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SETTINGS_FLASH, SETTINGS_GROUP_FOOT } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
@@ -25,9 +24,6 @@ import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   ENG_ABOVE,
-  ENG_ABSENT_COMMAND,
-  ENG_ABSENT_HEAD,
-  ENG_ABSENT_ROW,
   ENG_ACTIONS,
   ENG_ACTION_END,
   ENG_COLLAPSE_INNER,
@@ -36,7 +32,6 @@ import {
   ENG_GRIP,
   ENG_LIST,
   ENG_MAKE_DEFAULT,
-  ENG_PHONE_ROW,
   ENG_PILL,
   ENG_ROW,
   ENG_SUB,
@@ -64,6 +59,7 @@ import {
   health,
   installable,
 } from "./settings-engine-detail.tsx"
+import { NotInstalled } from "./settings-engines-absent.tsx"
 import { useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
 
@@ -438,71 +434,6 @@ function IconPicker(props: {
         </Button>
       ) : null}
     </>
-  )
-}
-
-function AbsentRow(props: {
-  engine: EngineSetting
-  icon: EngineIconData | undefined
-  model: AppModel
-  narrow: boolean
-  reload: () => unknown
-}) {
-  const { engine: e, model } = props
-  const install = useEngineInstall(model, e.id, props.reload)
-  return (
-    <div className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
-      <EngineIcon icon={props.icon} seed={e.name} large />
-      <span className={ENG_TITLE}>
-        <span className={engNameClass(true)}>{e.name}</span>
-        {e.install && !install.state ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
-        <EngineInstallNote install={install} name={e.name} />
-      </span>
-      {e.install ? (
-        <div className={`${ENG_ACTIONS} ${ENG_ACTION_END} flex-none`}>
-          <EngineInstallButtons model={model} install={install} name={e.name} />
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function NotInstalled(props: {
-  engines: readonly EngineSetting[]
-  icons: ReadonlyMap<string, EngineIconData>
-  model: AppModel
-  narrow: boolean
-  reload: () => unknown
-}) {
-  const [open, setOpen] = useState(false)
-  const bodyId = useId()
-  if (props.engines.length === 0) return null
-  const rows = props.engines.map((e) => (
-    <AbsentRow
-      key={e.id}
-      engine={e}
-      icon={props.icons.get(e.id)}
-      model={props.model}
-      narrow={props.narrow}
-      reload={props.reload}
-    />
-  ))
-  return (
-    <section data-setting-id="engines.absent" className={SETTINGS_FLASH}>
-      <Button
-        variant="row"
-        className={ENG_ABSENT_HEAD}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen(!open)}
-      >
-        <Chevron right={!open} className={engChevronClass(open)} />
-        {ts("engines.absentTitle", { count: props.engines.length })}
-      </Button>
-      <div id={bodyId} className={engCollapseClass(open)} inert={!open}>
-        <div className={ENG_COLLAPSE_INNER}>{props.narrow ? <PhoneGroup>{rows}</PhoneGroup> : rows}</div>
-      </div>
-    </section>
   )
 }
 

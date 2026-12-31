@@ -10,7 +10,12 @@ import type { TranscriptPaintSource } from "./perf-marks.ts"
 export type TranscriptState =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly message: string; readonly gone?: boolean }
-  | { readonly kind: "terminal"; readonly tail: readonly string[]; readonly startedOver?: boolean }
+  | {
+      readonly kind: "terminal"
+      readonly tail: readonly string[]
+      readonly startedOver?: boolean
+      readonly waits?: "signIn" | "setup"
+    }
   | {
       readonly kind: "ready"
       readonly transcript: Transcript
@@ -38,7 +43,10 @@ const inFlight = new Map<string, Promise<ReadReply>>()
 const warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
 let warmActive = 0
 
-export const over = (from: { readonly startedOver?: boolean }) => (from.startedOver ? { startedOver: true } : {})
+export const over = (from: { readonly startedOver?: boolean; readonly waits?: "signIn" | "setup" }) => ({
+  ...(from.startedOver ? { startedOver: true } : {}),
+  ...(from.waits ? { waits: from.waits } : {}),
+})
 const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) =>
   a.taskId === b.taskId && a.tab === b.tab && a.session === b.session
 const shardId = (target: TranscriptTarget) => (target.tab ? streamKey(target.taskId, target.tab) : target.taskId)

@@ -83,12 +83,17 @@ export const Sending = () => (
   </output>
 )
 
-export const OpeningWords = ({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) => (
+export const OpeningWords = (props: {
+  model: AppModel
+  taskId: string
+  text: string
+  held?: boolean
+}) => (
   <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
     <div className={s.chatBubble(false)}>
-      <Sent model={model} taskId={taskId} text={text} />
+      <Sent model={props.model} taskId={props.taskId} text={props.text} />
     </div>
-    <Sending />
+    {!props.held && <Sending />}
   </article>
 )
 

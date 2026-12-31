@@ -41,6 +41,7 @@ interface TranscriptReadResult {
   readonly cursor?: string | null
   readonly olderCursor?: string | null
   readonly startedOver?: boolean
+  readonly waits?: string
 }
 
 interface TranscriptFeedDeps {
@@ -324,6 +325,7 @@ export class TranscriptFeed {
       terminal: { tail },
       cursor: null,
       ...(fresh.startedOver ? { startedOver: true } : {}),
+      ...(fresh.waits ? { waits: fresh.waits } : {}),
     })
   }
 }
