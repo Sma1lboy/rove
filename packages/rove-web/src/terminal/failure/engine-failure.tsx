@@ -3,7 +3,13 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import type { TabRow } from "rove-bridge/protocol"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
-import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../../engine-pick/engine-install.tsx"
+import {
+  EngineInstallButtons,
+  EngineInstallDetails,
+  EngineInstallNote,
+  useEngineInstall,
+  useForgetInstalled,
+} from "../../engine-pick/engine-install.tsx"
 import { t, useLocale } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { runInShell } from "../../new-session/new-session-shell.ts"
@@ -48,6 +54,7 @@ export function EngineFailure(props: {
   readonly onFix?: () => void
 }) {
   useLocale()
+  useForgetInstalled()
   const { model, failure, at, busy, onRetry } = props
   const { cause, fix, output } = failure
   const label = cause in FIX_LABEL ? FIX_LABEL[cause as keyof typeof FIX_LABEL] : undefined
@@ -66,6 +73,7 @@ export function EngineFailure(props: {
         </pre>
       )}
       {installs && <EngineInstallNote install={install} name={failure.engine} />}
+      {installs && <EngineInstallDetails install={install} />}
       <div className="flex flex-wrap items-center gap-2 w-narrow:[&_button]:min-h-11 touch:[&_button]:min-h-11">
         {installs && (
           <EngineInstallButtons model={model} install={install} name={failure.engine} under={under} size="sm" primary />

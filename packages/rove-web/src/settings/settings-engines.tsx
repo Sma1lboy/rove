@@ -11,7 +11,12 @@ import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
-import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../engine-pick/engine-install.tsx"
+import {
+  type EngineInstall,
+  EngineInstallButtons,
+  useEngineInstall,
+  useForgetInstalled,
+} from "../engine-pick/engine-install.tsx"
 import { t } from "../i18n/index.ts"
 import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
@@ -41,10 +46,8 @@ import {
   SETTINGS_BODY,
   engChevronClass,
   engCollapseClass,
-  engDotClass,
   engItemClass,
   engNameClass,
-  engStatusClass,
 } from "../ui/pages/settings.ts"
 import { NotInstalled } from "./engines/absent.tsx"
 import { Integrations } from "./engines/hooks.tsx"
@@ -55,9 +58,8 @@ import {
   EngineFacts,
   EngineRename,
   type EngineSetting,
+  EngineStatus,
   type Run,
-  TONE,
-  health,
   installable,
 } from "./settings-engine-detail.tsx"
 import { useEngineDrag } from "./settings-engines-drag.ts"
@@ -66,6 +68,7 @@ import { EnginesPhone } from "./settings-engines-phone.tsx"
 export function EnginesSection({ model }: { model: AppModel }) {
   const { client } = model
   const narrow = useNarrow()
+  useForgetInstalled()
   const icons = useEngineIcons(model)
   const {
     value,
@@ -219,7 +222,6 @@ function EngineItem(props: {
   const { engine: e, run } = props
   const grip = useDraggable({ id: e.id })
   const detailId = useId()
-  const status = health(e)
   const missing = e.binaryFound === false
   const install = useEngineInstall(props.model, e.id, props.reload)
   return (
@@ -239,11 +241,7 @@ function EngineItem(props: {
               {e.renamedFrom ? <span className={ENG_SUB}>{e.renamedFrom}</span> : null}
               {e.custom && !e.renamedFrom ? <span className={ENG_SUB}>{ts("engines.customTag")}</span> : null}
             </span>
-            <span className={engStatusClass(TONE[status.tone])}>
-              <span className={engDotClass(TONE[status.tone])} aria-hidden="true" />
-              {ts(status.key.slice("settings.".length))}
-            </span>
-            <EngineInstallNote install={install} name={e.name} />
+            <EngineStatus engine={e} install={install} />
           </span>
         </Button>
         <div className={ENG_ABOVE}>
@@ -281,7 +279,14 @@ function EngineItem(props: {
       </div>
       <div className={engCollapseClass(props.open)} inert={!props.open} data-engine-detail="">
         <div className={ENG_COLLAPSE_INNER}>
-          <EngineDetail id={detailId} engine={e} icon={props.icon} run={run} setIcon={props.setIcon} />
+          <EngineDetail
+            id={detailId}
+            engine={e}
+            install={install}
+            icon={props.icon}
+            run={run}
+            setIcon={props.setIcon}
+          />
         </div>
       </div>
     </>
@@ -291,6 +296,7 @@ function EngineItem(props: {
 function EngineDetail(props: {
   id: string
   engine: EngineSetting
+  install: EngineInstall
   icon: EngineIconData | undefined
   run: Run
   setIcon: (id: string, image: string) => Promise<unknown>
@@ -313,6 +319,7 @@ function EngineDetail(props: {
     <div id={props.id} className={ENG_DETAIL_AREA}>
       <EngineFacts
         engine={e}
+        install={props.install}
         command={
           editing ? (
             <EngineRename
