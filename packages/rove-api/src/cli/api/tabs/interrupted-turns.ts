@@ -32,8 +32,8 @@ interface ResumeResult {
 
 export function interruptedContinuePrompt(language: ObservedLanguage | undefined): string {
   return language === "zh"
-    ? "上一轮在完成前被意外中断。先检查工作区现状，再从中断的地方继续。"
-    : "The previous turn was cut off before it finished. Check the current state of the workspace, then continue from where it stopped."
+    ? "上一轮在完成前被意外中断。先检查工作区现状，再从中断的地方继续。推送、部署、发消息这类操作，重复之前先查一下是不是已经做过。"
+    : "The previous turn was cut off before it finished. Check the current state of the workspace, then continue from where it stopped. Before you repeat a push, a deploy or a message, check whether it already happened."
 }
 
 async function cutOffTurns(daemon: DaemonRpc): Promise<CutOff[]> {

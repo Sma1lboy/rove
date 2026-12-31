@@ -1,5 +1,6 @@
 import { logDaemonError } from "../infra/crash-log"
 import { statusActivity } from "../pty/osc-signals"
+import { normalizeLimit } from "../quota/quota-message"
 import type { AttentionInboxStore } from "../stores/attention-inbox"
 import { type DeliveryDeps, trackDeliveryTurn } from "../stores/delivery-ops"
 import type { DaemonActivityRegistry } from "./activity-registry"
@@ -120,7 +121,8 @@ export function programStatusActivity(
       if (!taken && (await options.reportFailure(taskId, tabId, event.at))) return
       if (seen.get(event.key) !== next) return
     }
-    const read = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
+    const said = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
+    const read = said.kind === "turn-failed" ? { ...said, detail: normalizeLimit(said.detail) } : said
     const filed = taken && state === "error" ? inbox?.held(taskId, tabId) : undefined
     const report = filed?.at === event.at ? { ...read, detail: filed.detail } : read
     next.owns = activity.reportProgramStatus(taskId, tabId, report.kind, report.detail, undefined, event.at)

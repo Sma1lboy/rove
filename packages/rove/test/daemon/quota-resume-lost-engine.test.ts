@@ -32,6 +32,7 @@ describe.each(["claude", "codex"])("a %s session whose engine is gone when its l
       alive: false,
       typed: 0,
       paste: async (): Promise<void> => {},
+      lookUp: async (): Promise<void> => {},
       task: {
         id: "t1",
         title: "t1",
@@ -83,8 +84,16 @@ describe.each(["claude", "codex"])("a %s session whose engine is gone when its l
           defaultTaskVendor: vendor,
           reopenTab,
           deliverPromptToLiveEngine: paste,
-          deliverPromptToLiveEngineTabDetailed: async ({ tabId }: { tabId: string }) =>
-            (await paste()) ? { outcome: "delivered", tabId } : { outcome: "no-session" },
+          deliverPromptToLiveEngineDetailed: async () =>
+            (await paste()) ? { outcome: "delivered", tabId: "tab-2" } : { outcome: "no-session" },
+          deliverPromptToLiveEngineTabDetailed: async ({
+            tabId,
+            hold,
+          }: { tabId: string; hold: () => string | null }) => {
+            await world.lookUp()
+            if (world.alive && hold()) return { outcome: hold() }
+            return (await paste()) ? { outcome: "delivered", tabId } : { outcome: "no-session" }
+          },
         },
       } as unknown as DaemonHandlerContext
       const resume = async () => {
@@ -118,6 +127,17 @@ describe.each(["claude", "codex"])("a %s session whose engine is gone when its l
     expect(await first.resume()).toEqual([])
   })
 
+  it("asks in the Inbox when an older Rove set up the wait without its tab and the row is gone", async () => {
+    const { world, first, reopenTab, waitsInInbox } = await setup(async () => "reopened", {
+      quotaResume: { resumeAt: RESET, requestedAt: new Date(LIMITED_AT).toISOString() },
+    })
+    await first.inbox.deleteTask("t1")
+    expect(await first.resume()).toEqual(["not-delivered"])
+    expect(waitsInInbox(first.inbox)).toEqual([["rate_limited", "tab-1", "limit", true]])
+    expect(reopenTab).not.toHaveBeenCalled()
+    expect(world.typed).toBe(0)
+  })
+
   it.each([
     ["the user ended it", async () => "closed" as const, {}],
     ["it is marked done", async () => "reopened" as const, { status: "done" as const }],
@@ -137,6 +157,18 @@ describe.each(["claude", "codex"])("a %s session whose engine is gone when its l
     await h.first.resume()
     expect(h.reopenTab).toHaveBeenCalledOnce()
     expect(h.world.typed).toBe(0)
+  })
+
+  it("sends nothing when the engine goes on by itself just before Rove types", async () => {
+    const { world, first, waitsInInbox } = await setup(async () => "reopened")
+    world.alive = true
+    world.lookUp = async () => {
+      world.task = { ...world.task, quotaResume: undefined }
+      await first.inbox.record("t1", "turn-start", undefined, "tab-2")
+    }
+    expect(await first.resume()).toEqual(["declined"])
+    expect(world.typed).toBe(0)
+    expect(waitsInInbox(first.inbox)).toEqual([])
   })
 
   it("does not send again after a restart in the middle of sending, and says so in the Inbox", async () => {

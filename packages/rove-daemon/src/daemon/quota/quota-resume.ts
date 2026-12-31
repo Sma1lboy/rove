@@ -15,8 +15,8 @@ import type { QuotaUsageCache } from "./quota-usage-cache.ts"
 
 export function quotaResumeContinuePrompt(language: ObservedLanguage | undefined): string {
   return language === "zh"
-    ? "从中断的地方继续这个任务。上面的对话记录里已经完成的工作不要重做。"
-    : "Continue the task from where it stopped. The transcript above shows the work already completed — do not redo it."
+    ? "从中断的地方继续这个任务。上面的对话记录里已经完成的工作不要重做。推送、部署、发消息这类操作，重复之前先查一下是不是已经做过。"
+    : "Continue the task from where it stopped. The transcript above shows the work already completed — do not redo it. Before you repeat a push, a deploy or a message, check whether it already happened."
 }
 
 export const DEFAULT_QUOTA_RESUME_TICK_MS = 60_000
@@ -133,14 +133,16 @@ async function continueWaiting(
     scope: ptyScopeFor(orch.listTasks(), task.id),
   }
   const text = quotaResumeContinuePrompt(task.observedLanguage)
+  const hold = () => (stillWaiting() ? null : ("busy" as const))
   const send = () =>
     tabId
-      ? runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId, once: `quota-${limitedAt}` }, text)
+      ? runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId, once: `quota-${limitedAt}`, hold }, text)
       : runtime.deliverPromptToLiveEngineDetailed(target, text)
   let result = await send()
   let justOpened = false
   if (result.outcome === "no-engine" || result.outcome === "no-session") {
-    if (!tabId || task.status === "done" || task.status === "canceled") return { kind: "ended" }
+    if (task.status === "done" || task.status === "canceled") return { kind: "ended" }
+    if (!tabId) return { kind: "stranded" }
     const blocked = await reopenToSend(runtime, deps.socketPath, task.id, tabId, Date.parse(limitedAt))
     justOpened = true
     if (!stillWaiting()) return { kind: "moved-on" }
