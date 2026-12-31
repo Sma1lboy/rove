@@ -437,6 +437,7 @@ export function ToolsFold(props: {
   count: number
   earlier?: boolean
   bad: number
+  calm?: boolean
   open?: boolean
   className?: string
   children: ReactNode
@@ -452,7 +453,9 @@ export function ToolsFold(props: {
         <>
           <span>{t(props.earlier ? "transcript.toolsEarlier" : "transcript.tools", { count: props.count })}</span>
           {props.bad > 0 && (
-            <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: props.bad })}</span>
+            <span className={props.calm ? "flex-none" : s.CHAT_TOOL_FAILED}>
+              {t("transcript.toolsFailed", { count: props.bad })}
+            </span>
           )}
         </>
       }

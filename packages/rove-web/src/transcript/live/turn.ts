@@ -28,6 +28,22 @@ export function runningTurn(entries: readonly Entry[]): RunningTurn {
   return { ...(Number.isNaN(since) ? {} : { since }), tools, tails }
 }
 
+export function answeredTurns(entries: readonly Entry[], live: boolean): ReadonlySet<number> {
+  const answered = new Set<number>()
+  let well: boolean | undefined = live ? false : undefined
+  for (const entry of [...entries].reverse()) {
+    if (entry.role === "user") {
+      well = entry.interrupted ? false : undefined
+      continue
+    }
+    const aside = entry.notice || entry.compaction || entry.fileNews
+    if (well === undefined && !aside)
+      well = entry.role === "assistant" && entry.text.trim() !== "" && entry.tools.length === 0 && !entry.interrupted
+    if (well) answered.add(entry.index)
+  }
+  return answered
+}
+
 export function foldedSteps(count: number, tail: number): number {
   if (count < 2) return 0
   if (tail === 0) return count
