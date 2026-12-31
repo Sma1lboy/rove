@@ -26,7 +26,7 @@ function likeCloudflare(to: number) {
       const res = await fetch(`http://127.0.0.1:${to}${url.pathname}${url.search}`, { headers, signal: req.signal })
       if (/\b(?:private|no-store)\b/.test(res.headers.get("cache-control") ?? "")) seen.add(url.pathname)
       const size = Number(res.headers.get("content-length"))
-      if (!takesWhole || !range || res.status !== 200 || !size) return new Response(res.body, res)
+      if (!takesWhole || !range || res.status !== 200 || !size) return new Response(await res.arrayBuffer(), res)
       const from = Number(range[1])
       const end = range[2] ? Math.min(size, Number(range[2]) + 1) : size
       const said = new Headers(res.headers)
@@ -37,8 +37,8 @@ function likeCloudflare(to: number) {
   })
 }
 
-async function walk(browser: Browser, http: "1.0" | "1.1"): Promise<void> {
-  const name = `${browser.browserType().name()}, HTTP/${http} server`
+async function walk(browser: Browser, http: "1.0" | "1.1", cloudflare: boolean): Promise<void> {
+  const name = `${browser.browserType().name()}, HTTP/${http} server${cloudflare ? "" : ", no Cloudflare"}`
   const site = await mediaSite(http)
   const proxy = new LocalPortProxy({ keepaliveMs: 60_000 })
   const { basePath } = proxy.grant("walk", site.port)
@@ -53,7 +53,7 @@ async function walk(browser: Browser, http: "1.0" | "1.1"): Promise<void> {
   })
   const edge = likeCloudflare(bridge.port as number)
   const page = await browser.newPage()
-  await page.goto(`http://localhost:${edge.port}${basePath}`)
+  await page.goto(`http://localhost:${cloudflare ? edge.port : bridge.port}${basePath}`)
   for (const kind of ["video", "audio"] as const) {
     const plays = (at: number) =>
       page.locator(kind).evaluate(async (el, at) => {
@@ -80,9 +80,9 @@ async function walk(browser: Browser, http: "1.0" | "1.1"): Promise<void> {
 }
 
 const browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
-plan(2)
-for (const http of ["1.0", "1.1"] as const) {
-  await walk(browser, http)
+plan(3)
+for (const [http, cloudflare] of [["1.0", true], ["1.1", true], ["1.1", false]] as const) {
+  await walk(browser, http, cloudflare)
   done()
 }
 await browser.close()

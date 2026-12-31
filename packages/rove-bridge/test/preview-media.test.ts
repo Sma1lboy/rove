@@ -117,6 +117,21 @@ describe.each(["1.0", "1.1"] as const)("a video from an HTTP/%s server", (http) 
   })
 })
 
+test("a part of a video says how long it is, without Cloudflare too", async () => {
+  const { port } = await files("1.1", 3 * MB)
+  const { get } = await preview(port)
+  for (const [headers, length] of [
+    [{}, 3 * MB],
+    [{ Range: `bytes=${2 * MB}-` }, MB],
+  ] as const) {
+    const res = await get(headers)
+    expect(res.headers.get("content-length")).toBe(String(length))
+    expect(Buffer.compare(Buffer.from(await res.arrayBuffer()), Buffer.from(bytesFrom(3 * MB - length, length)))).toBe(
+      0,
+    )
+  }
+})
+
 test("a large file is not gathered in memory, and stopping early ends the request to the server", async () => {
   const { port, state } = await files("1.1", 400 * MB)
   const { headers, port: bridge } = await preview(port)

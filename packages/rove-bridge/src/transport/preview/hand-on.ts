@@ -23,14 +23,15 @@ export function forThisBrowserOnly(cacheControl: string | null): string {
   return ["private", ...kept.filter((part) => part && !SHARED_CACHE.test(part))].join(", ")
 }
 
-function lengthMatters(req: Request, upstream: Response): number | null {
+function playedLength(req: Request, upstream: Response): number | null {
   const throughCloudflare = req.headers.has("cf-connecting-ip")
   const played =
     /^(?:audio|video)\//i.test(upstream.headers.get("content-type") ?? "") ||
     /^(?:audio|video)$/.test(req.headers.get("sec-fetch-dest") ?? "")
   const size = Number(upstream.headers.get("content-length"))
-  const whole = upstream.status === 200 && !req.headers.has("range") && !upstream.headers.has("content-encoding")
-  return throughCloudflare && played && whole && Number.isSafeInteger(size) && size > 0 ? size : null
+  const known = played && !upstream.headers.has("content-encoding") && Number.isSafeInteger(size) && size > 0
+  const cutByCloudflare = throughCloudflare && upstream.status === 200 && !req.headers.has("range")
+  return known && (size <= IN_MEMORY_BYTES || cutByCloudflare) ? size : null
 }
 
 async function* piecesOf(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<Uint8Array> {
@@ -48,7 +49,7 @@ async function* piecesOf(body: ReadableStream<Uint8Array>, signal: AbortSignal):
 
 export async function passOn(req: Request, upstream: Response, headers: Headers): Promise<Response> {
   const { status, body } = upstream
-  const size = lengthMatters(req, upstream)
+  const size = playedLength(req, upstream)
   if (size === null || !body) return new Response(body, { status, headers })
   try {
     const sized =
