@@ -241,6 +241,8 @@ const latestAt = (at: string): number => Date.parse(at) + (/\.\d/.test(at) ? 0 :
 export const saidSince = (text: string, at: string | number | undefined, item: Pick<Unsent, "text" | "at">): boolean =>
   same(text, item.text) && !((typeof at === "string" ? latestAt(at) : (at ?? Number.NaN)) < (item.at ?? 0))
 
+const SLASH_COMMAND = /^\/(?!(?:clear|compact)\b)[\w:-]+(?:\s|$)/i
+
 const opensTurn = (entry: Entry): boolean => entry.role === "user" || entry.notice !== undefined || !!entry.scheduled
 
 export function landed(
@@ -276,7 +278,7 @@ export function landed(
           !(mark < 0 && Date.parse(entry.at) < (item.at ?? 0))) ||
         (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
         (entry.role === "user" &&
-          (holds(entry.text, item.text) || (!item.waits && /^\/(?!(?:clear|compact)\b)\w/i.test(item.text.trim())))),
+          (holds(entry.text, item.text) || (!item.waits && !item.failed && SLASH_COMMAND.test(item.text.trim())))),
     )
   })
   const spent = entries.filter((entry) => used.has(entry.index)).reverse()
