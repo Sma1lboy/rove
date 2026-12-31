@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { mkdir, writeFile } from "node:fs/promises"
 import { networkInterfaces } from "node:os"
 import { join, resolve } from "node:path"
@@ -102,8 +103,8 @@ export function strangerSite() {
   return { port: server.port as number, heard, stop: () => server.stop(true) }
 }
 
-export async function viteSite(root: string, host = "127.0.0.1") {
-  const dir = join(root, "vite-app")
+export async function viteSite(root: string, host = "127.0.0.1", major?: number) {
+  const dir = join(root, `vite-app${major ?? ""}`)
   await mkdir(join(dir, "src"), { recursive: true })
   const write = (path: string, text: string) => writeFile(join(dir, path), text)
   await write("package.json", '{"name":"vite-app","private":true,"type":"module"}')
@@ -141,19 +142,29 @@ window.whoami()
 } }] }
 `,
   )
+  if (major) execFileSync("bun", ["add", "--ignore-scripts", `vite@${major}`], { cwd: dir, stdio: "ignore" })
+  const bin = major ? join(dir, "node_modules/.bin/vite") : VITE
   const port = await freePort()
-  const proc = Bun.spawn([VITE, "--port", String(port), "--strictPort", "--host", host], {
-    cwd: dir,
-    stdout: "ignore",
-    stderr: "inherit",
-  })
-  for (let i = 0; i < 300; i++) {
-    const up = await fetch(`http://${host}:${port}/`).then(
-      (r) => r.ok,
-      () => false,
-    )
-    if (up) break
-    await Bun.sleep(100)
+  const run = () => Bun.spawn([bin, "--port", String(port), "--strictPort", "--host", host], { cwd: dir, stdout: "ignore", stderr: "inherit" })
+  let proc = run()
+  const up = async () => {
+    for (let i = 0; i < 300; i++) {
+      const answers = await fetch(`http://${host}:${port}/`).then(
+        (r) => r.ok,
+        () => false,
+      )
+      if (answers) return
+      await Bun.sleep(100)
+    }
   }
-  return { port, write, stop: () => proc.kill() }
+  const stop = async () => {
+    proc.kill()
+    await proc.exited
+  }
+  const start = () => {
+    proc = run()
+    return up()
+  }
+  await up()
+  return { port, write, stop, start }
 }

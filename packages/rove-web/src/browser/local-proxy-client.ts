@@ -29,7 +29,7 @@ export interface PreviewGrant {
 export type LocalProxyGrant = PathGrant | PreviewGrant
 
 const SW_READY_TIMEOUT_MS = 4000
-const WS_PROTO_PARAM = "_rove_wsp"
+const LOST = 1006
 
 const grantsBySite = new Map<string, LocalProxyGrant>()
 const askedBySite = new Map<string, { readonly site: Site; readonly home?: PortHome }>()
@@ -198,14 +198,16 @@ export async function handleProxyWsOpen(
     return
   }
   const url = new URL(rawPath.startsWith("/") ? rawPath : `/${rawPath}`, "http://localhost")
-  if (protocols.length > 0) url.searchParams.set(WS_PROTO_PARAM, protocols.join(","))
-  const proxyPath = `/__port/${grant}${url.pathname}${url.search}`
+  const mark = crypto.randomUUID()
+  const asked = `_rove_wsp=${encodeURIComponent(protocols.join(","))}&_rove_wsm=${mark}`
+  const proxyPath = `/__port/${grant}${url.pathname}${url.search || "?"}${url.search && "&"}${asked}`
   let sock: RelayProxySocket | null = null
   let closed = false
   const finish = (code = 1000, reason = "") => {
     if (closed) return
     closed = true
     try {
+      if (code === LOST) port.postMessage({ type: "error" })
       port.postMessage({ type: "close", code, reason })
     } catch {}
     port.close()
@@ -249,7 +251,11 @@ export async function handleProxyWsOpen(
     }
     sock.onmessage = (payload) => {
       if (closed) return
-      if (typeof payload === "string") {
+      if (typeof payload === "string" && payload.startsWith(mark)) {
+        const said = JSON.parse(payload.slice(mark.length)) as { protocol?: string; code?: number; reason?: string }
+        if (said.code === undefined) port.postMessage({ type: "open", protocol: said.protocol })
+        else finish(said.code, said.reason)
+      } else if (typeof payload === "string") {
         addTraffic(new TextEncoder().encode(payload).byteLength)
         port.postMessage({ type: "message", text: payload })
       } else {
@@ -258,11 +264,9 @@ export async function handleProxyWsOpen(
         port.postMessage({ type: "message", bytes: copy }, [copy])
       }
     }
-    sock.onclose = () => finish(1000, "")
-    port.postMessage({ type: "open", protocol: protocols[0] ?? "" })
+    sock.onclose = () => finish(LOST)
   } catch {
-    port.postMessage({ type: "error" })
-    finish(1011, "upstream websocket failed")
+    finish(LOST)
   }
 }
 

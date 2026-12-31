@@ -5,57 +5,66 @@ import { PROXY_WAITING_MAX, sendOrEnd } from "./outgoing.ts"
 import { hostAt, originAt, tlsOf } from "./preview/place.ts"
 import type { Reach } from "./preview/reach.ts"
 
-const WS_PROTO_PARAM = "_rove_wsp"
+const ASKED_IN_QUERY = /[?&]_rove_ws([pm])=([^&]*)/g
+const DIAL_SECONDS = 60
+const NO_CODE = 1005
+const LOST = 1006
+
+type Upstream = WebSocket & { terminate(): void }
+const BunSocket = WebSocket as unknown as new (
+  url: string,
+  options: { protocols?: string[]; headers: Record<string, string>; tls?: object },
+) => Upstream
+
+interface End {
+  readonly code: number
+  readonly reason: string
+}
 
 export interface ProxyWsConn {
   readonly kind: "proxy"
   readonly credential: string
   readonly place: number
-  readonly targetPath: string
-  readonly protocols: readonly string[]
   readonly relayed: boolean
-  upstream: WebSocket | null
-  readonly pending: Array<string | Uint8Array>
-  closed: boolean
+  readonly mark: string
+  readonly early: Array<string | Uint8Array>
+  upstream: Upstream | null
+  page: ServerWebSocket<ProxyWsConn> | null
+  end: End | null
 }
 
-function safeCloseCode(code: number | undefined): number {
-  if (typeof code !== "number" || !Number.isInteger(code)) return 1000
-  if (code === 1000) return 1000
-  if (code >= 3000 && code <= 4999) return code
-  return 1000
+interface SocketTarget {
+  readonly credential: string
+  readonly place: number
+  readonly targetPath: string
 }
 
-function extractWsProtocols(req: Request, targetPath: string): { targetPath: string; protocols: string[] } {
-  const protocols: string[] = []
-  const header = req.headers.get("sec-websocket-protocol")
-  if (header) {
-    for (const part of header.split(",")) {
-      const trimmed = part.trim()
-      if (trimmed) protocols.push(trimmed)
-    }
+export interface Upgrader {
+  timeout(req: Request, seconds: number): void
+  upgrade(req: Request, options: { data: ProxyWsConn; headers?: Record<string, string> }): boolean
+}
+
+function askedOf(req: Request, targetPath: string) {
+  const query = { p: "", m: "" }
+  const path = targetPath.replace(ASKED_IN_QUERY, (_, name: "p" | "m", value: string) => {
+    query[name] = decodeURIComponent(value)
+    return ""
+  })
+  const offered = `${req.headers.get("sec-websocket-protocol") ?? ""},${query.p}`.split(",").map((p) => p.trim())
+  return { path, mark: query.m, protocols: [...new Set(offered.filter(Boolean))] }
+}
+
+function hangUp(socket: Upstream | ServerWebSocket<ProxyWsConn>, { code, reason }: End): void {
+  try {
+    if (code === LOST) socket.terminate()
+    else socket.close(code, reason)
+  } catch {
+    socket.close()
   }
-  const url = new URL(targetPath, "http://localhost")
-  const fromQuery = url.searchParams.getAll(WS_PROTO_PARAM)
-  if (fromQuery.length > 0) {
-    for (const raw of fromQuery) {
-      for (const part of raw.split(",")) {
-        const trimmed = part.trim()
-        if (trimmed && !protocols.includes(trimmed)) protocols.push(trimmed)
-      }
-    }
-    url.searchParams.delete(WS_PROTO_PARAM)
-  }
-  return { targetPath: `${url.pathname}${url.search}`, protocols }
-}
-
-function pass(ws: ServerWebSocket<ProxyWsConn>, data: string | Uint8Array): void {
-  if (ws.getBufferedAmount() > PROXY_WAITING_MAX) ws.terminate()
-  else sendOrEnd(ws, data)
 }
 
 export class LocalProxySockets {
-  private readonly sockets = new Set<ServerWebSocket<ProxyWsConn>>()
+  private readonly conns = new Set<ProxyWsConn>()
 
   constructor(
     private readonly cookies: LocalCookieJar,
@@ -64,166 +73,155 @@ export class LocalProxySockets {
     private readonly log?: (line: string) => void,
   ) {}
 
-  prepare(
+  async accept(
     req: Request,
-    target: { readonly credential: string; readonly place: number; readonly targetPath: string },
-    opts: { readonly relayed: boolean },
-  ): { readonly data: ProxyWsConn; readonly headers?: Record<string, string> } {
-    const { targetPath, protocols } = extractWsProtocols(req, target.targetPath)
+    server: Upgrader,
+    { credential, place, targetPath }: SocketTarget,
+    { relayed }: { readonly relayed: boolean },
+  ): Promise<Response | undefined> {
+    const { path, mark, protocols } = askedOf(req, targetPath)
     const data: ProxyWsConn = {
       kind: "proxy",
-      credential: target.credential,
-      place: target.place,
-      targetPath,
-      protocols,
-      relayed: opts.relayed,
+      credential,
+      place,
+      relayed,
+      mark: relayed ? mark : "",
+      early: [],
       upstream: null,
-      pending: [],
-      closed: false,
+      page: null,
+      end: null,
     }
-    const selected = protocols[0]
-    return {
-      data,
-      ...(selected && req.headers.has("sec-websocket-protocol")
-        ? { headers: { "Sec-WebSocket-Protocol": selected } }
-        : {}),
+    server.timeout(req, DIAL_SECONDS)
+    this.conns.add(data)
+    const answered = await this.dial(data, path, protocols, req.signal)
+    if (!answered) {
+      this.end(data, LOST, "")
+      if (!relayed) return new Response(`Could not reach ${hostAt(place)}\n`, { status: 502 })
     }
+    const chosen = req.headers.has("sec-websocket-protocol") && data.upstream?.protocol
+    if (server.upgrade(req, { data, ...(chosen ? { headers: { "Sec-WebSocket-Protocol": chosen } } : {}) }))
+      return undefined
+    this.end(data, LOST, "")
+    return new Response("websocket upgrade failed\n", { status: 400 })
   }
 
   open(ws: ServerWebSocket<ProxyWsConn>): void {
-    this.sockets.add(ws)
-    const { place, targetPath } = ws.data
-    this.reach.socketUrls(place, targetPath).then(
-      (urls) => this.dialUpstream(ws, urls),
-      () => this.close(ws, 1011, "that address cannot be reached"),
-    )
+    const conn = ws.data
+    conn.page = ws
+    if (conn.upstream) this.tell(conn, { protocol: conn.upstream.protocol })
+    for (const data of conn.early.splice(0)) this.pass(ws, data)
+    if (conn.end) this.endPage(ws, conn.end)
   }
 
-  message(ws: ServerWebSocket<ProxyWsConn>, message: string | Buffer): void {
-    const conn = ws.data
-    if (conn.closed) return
-    const payload = typeof message === "string" ? message : new Uint8Array(message)
-    if (conn.upstream && conn.upstream.readyState === WebSocket.OPEN) {
-      try {
-        conn.upstream.send(payload)
-      } catch {
-        this.close(ws, 1011, "upstream send failed")
-      }
-      return
-    }
-    if (conn.pending.length < 64) conn.pending.push(payload)
-  }
-
-  close(ws: ServerWebSocket<ProxyWsConn>, code = 1000, reason = ""): void {
-    const conn = ws.data
-    this.sockets.delete(ws)
-    if (conn.closed) return
-    conn.closed = true
-    conn.pending.length = 0
-    const upstream = conn.upstream
-    conn.upstream = null
-    if (upstream && (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING)) {
-      try {
-        upstream.close(safeCloseCode(code), reason)
-      } catch {}
-    }
+  message({ data: conn }: ServerWebSocket<ProxyWsConn>, message: string | Buffer): void {
+    if (conn.end) return
     try {
-      ws.close(safeCloseCode(code), reason)
-    } catch {}
+      conn.upstream?.send(typeof message === "string" ? message : new Uint8Array(message))
+    } catch {
+      this.end(conn, 1011, "upstream send failed")
+    }
+  }
+
+  close({ data: conn }: ServerWebSocket<ProxyWsConn>, code: number, reason: string): void {
+    conn.page = null
+    this.end(conn, code, reason)
   }
 
   revokeCredential(credential: string): void {
-    for (const ws of [...this.sockets]) {
-      if (ws.data.credential === credential) this.close(ws, 4401, "revoked")
-    }
+    for (const conn of [...this.conns]) if (conn.credential === credential) this.end(conn, 4401, "revoked")
   }
 
   closePreview(credential: string, place: number): void {
-    for (const ws of [...this.sockets]) {
-      if (ws.data.credential === credential && ws.data.place === place) this.close(ws, 4401, "closed")
-    }
+    for (const conn of [...this.conns])
+      if (conn.credential === credential && conn.place === place) this.end(conn, 4401, "closed")
   }
 
-  private dialUpstream(ws: ServerWebSocket<ProxyWsConn>, [url = "", ...others]: readonly string[]): void {
-    const conn = ws.data
-    if (conn.closed) return
-    const pathname = new URL(conn.targetPath, "http://localhost").pathname
-    const cookie = this.cookies.headerFor(conn.credential, conn.place, pathname, null, this.now())
-    const headers: Record<string, string> = {
-      host: hostAt(conn.place),
-      origin: originAt(conn.place),
-      ...(cookie ? { cookie } : {}),
+  private end(conn: ProxyWsConn, code: number, reason: string): void {
+    if (conn.end) return
+    conn.end = { code, reason }
+    this.conns.delete(conn)
+    if (conn.upstream) hangUp(conn.upstream, code === NO_CODE ? { code: 1000, reason } : conn.end)
+    if (conn.page) this.endPage(conn.page, conn.end)
+  }
+
+  private endPage(ws: ServerWebSocket<ProxyWsConn>, end: End): void {
+    if (ws.data.mark) this.tell(ws.data, end)
+    else hangUp(ws, end)
+  }
+
+  private tell({ page, mark }: ProxyWsConn, said: End | { readonly protocol: string }): void {
+    if (page && mark) sendOrEnd(page, `${mark}${JSON.stringify(said)}`)
+  }
+
+  private pass(ws: ServerWebSocket<ProxyWsConn>, data: string | Uint8Array): void {
+    if (ws.getBufferedAmount() > PROXY_WAITING_MAX) ws.terminate()
+    else sendOrEnd(ws, data)
+  }
+
+  private async dial(
+    conn: ProxyWsConn,
+    path: string,
+    protocols: readonly string[],
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const urls = await this.reach.socketUrls(conn.place, path).catch(() => [])
+    for (const url of urls) {
+      if (conn.end || signal.aborted) return false
+      if (await this.dialOne(conn, url, path, protocols, signal)) return true
     }
-    let upstream: WebSocket
+    this.reach.lost(conn.place)
+    return false
+  }
+
+  private dialOne(
+    conn: ProxyWsConn,
+    url: string,
+    path: string,
+    protocols: readonly string[],
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const { credential, place } = conn
+    const { pathname } = new URL(path, "http://localhost")
+    const cookie = this.cookies.headerFor(credential, place, pathname, null, this.now())
+    const { promise, resolve } = Promise.withResolvers<boolean>()
+    let upstream: Upstream
     try {
-      const BunWs = WebSocket as unknown as new (
-        url: string,
-        opts: { protocols?: string[]; headers?: Record<string, string>; tls?: object },
-      ) => WebSocket
-      upstream = new BunWs(url, {
-        ...(conn.protocols.length > 0 ? { protocols: [...conn.protocols] } : {}),
-        ...tlsOf(conn.place),
-        headers,
+      upstream = new BunSocket(url, {
+        ...(protocols.length > 0 ? { protocols: [...protocols] } : {}),
+        ...tlsOf(place),
+        headers: { host: hostAt(place), origin: originAt(place), ...(cookie ? { cookie } : {}) },
       })
     } catch {
-      this.close(ws, 1011, "upstream websocket failed")
-      return
+      return Promise.resolve(false)
     }
     upstream.binaryType = "arraybuffer"
-    conn.upstream = upstream
-    let opened = false
+    const giveUp = () => upstream.terminate()
+    signal.addEventListener("abort", giveUp, { once: true })
     upstream.addEventListener("open", () => {
-      opened = true
-      if (conn.closed) {
-        try {
-          upstream.close(1000)
-        } catch {}
-        return
-      }
-      for (const queued of conn.pending.splice(0)) {
-        try {
-          upstream.send(queued as string | BufferSource)
-        } catch {
-          this.close(ws, 1011, "upstream flush failed")
-          return
-        }
-      }
+      if (conn.end) return giveUp()
+      conn.upstream = upstream
+      resolve(true)
     })
-    upstream.addEventListener("message", (ev) => {
-      if (conn.closed) return
-      const data = ev.data
-      if (typeof data === "string") {
-        if (conn.relayed && Buffer.byteLength(data, "utf8") > PROXY_MAX_RELAY_FRAME_BYTES) {
-          this.log?.(`[rove-bridge] local-proxy dropped >512KB ws text frame from ${hostAt(conn.place)}`)
-          return
-        }
-        pass(ws, data)
-        return
-      }
-      const bytes =
-        data instanceof ArrayBuffer
-          ? new Uint8Array(data)
-          : ArrayBuffer.isView(data)
-            ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-            : null
-      if (!bytes) return
-      if (conn.relayed && bytes.byteLength > PROXY_MAX_RELAY_FRAME_BYTES) {
-        this.log?.(`[rove-bridge] local-proxy dropped >512KB ws binary frame from ${hostAt(conn.place)}`)
-        return
-      }
-      pass(ws, bytes)
+    upstream.addEventListener("message", ({ data }) => this.toPage(conn, data))
+    upstream.addEventListener("error", () => resolve(false))
+    upstream.addEventListener("close", ({ code, reason }) => {
+      resolve(false)
+      if (conn.upstream !== upstream || conn.end) return
+      this.reach.lost(place)
+      this.end(conn, code, reason)
     })
-    upstream.addEventListener("close", (ev) => {
-      if (!opened && others.length > 0) {
-        this.dialUpstream(ws, others)
-        return
-      }
-      if (!conn.closed) this.reach.lost(conn.place)
-      this.close(ws, ev.code, ev.reason)
-    })
-    upstream.addEventListener("error", () => {
-      if (!opened && others.length > 0) return
-      if (!opened) this.close(ws, 1011, `${hostAt(conn.place)} websocket unreachable`)
-    })
+    return promise.finally(() => signal.removeEventListener("abort", giveUp))
+  }
+
+  private toPage(conn: ProxyWsConn, data: string | ArrayBuffer): void {
+    if (conn.end) return
+    const size = typeof data === "string" ? Buffer.byteLength(data) : data.byteLength
+    if (conn.relayed && size > PROXY_MAX_RELAY_FRAME_BYTES) {
+      this.log?.(`[rove-bridge] local-proxy dropped >512KB ws frame from ${hostAt(conn.place)}`)
+      return
+    }
+    const said = typeof data === "string" ? data : new Uint8Array(data)
+    if (conn.page) this.pass(conn.page, said)
+    else conn.early.push(said)
   }
 }

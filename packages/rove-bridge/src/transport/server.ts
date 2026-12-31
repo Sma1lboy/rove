@@ -178,13 +178,7 @@ async function handleFetch(
   })
   if (proxied instanceof Response) return proxied
   if (proxied !== null) {
-    if (upgrade) {
-      const refused = localProxy.refusesSocket(proxied.place)
-      if (refused) return refused
-      const up = localProxy.prepareWebSocket(req, proxied, { relayed })
-      if (server.upgrade(req, { data: up.data, headers: up.headers })) return undefined
-      return new Response("proxy websocket upgrade failed\n", { status: 400 })
-    }
+    if (upgrade) return localProxy.acceptSocket(req, server, proxied, { relayed })
     return localProxy.handleHttp(req, proxied, { relayed })
   }
   if (!upgrade && deps.web) {
