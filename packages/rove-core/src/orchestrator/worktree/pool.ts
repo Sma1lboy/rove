@@ -7,6 +7,7 @@ import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type CloneIgnoredDeps, cloneIgnoredDirs, defaultCloneDeps } from "./clone-ignored.ts"
 import { canonicalize, worktreeRootFor } from "./paths.ts"
+import { forgetWorktree } from "./remove/forget.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
 
 export const WORKTREE_POOL_SIZE_KEY = "worktree.poolSize"
@@ -121,7 +122,9 @@ async function removeCheckout(exec: ExecHost, repo: string, worktreePath: string
   await git(exec, repo, ["worktree", "remove", "--force", worktreePath]).catch(() => null)
   if (isPoolPath(worktreePath) && (await exec.exists(worktreePath)))
     await fs.rm(worktreePath, { recursive: true, force: true })
-  await git(exec, repo, ["worktree", "prune"]).catch(() => null)
+  await forgetWorktree((args, env) => exec.run(["git", ...args], { cwd: repo, env }), exec, worktreePath).catch(
+    () => null,
+  )
 }
 
 async function discard(exec: ExecHost, entry: PoolEntry): Promise<void> {
