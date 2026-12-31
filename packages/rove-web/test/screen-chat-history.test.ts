@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { blockNotice, liveTail, noteDetails } from "../src/transcript/screen-chat.ts"
+import { liveTail, withoutSending } from "../src/transcript/live/live-tail.ts"
+import { blockNotice, noteDetails } from "../src/transcript/screen-chat.ts"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
 describe("what a folded line stands for", () => {
@@ -126,6 +127,35 @@ describe("where the screen takes over from history", () => {
     ]
     expect(liveTail(after, [heading, running])).toEqual({ from: 6, blocks: [heading, running] })
     expect(liveTail(after, [quote, running])).toEqual({ from: 7, blocks: [quote, running] })
+  })
+
+  const asked = (text: string): ScreenBlock => ({ kind: "user", parts: [{ kind: "para", inline: [{ text }] }] })
+
+  test("after a send the turn before stays as it is, although its messages are still on the screen", () => {
+    const before = [asked("fix the greeting"), said("I'll read greet.py and then change it.")]
+    const next = asked("now the tests")
+    expect(liveTail(history, [...before, next])).toEqual({ from: null, blocks: [next] })
+    const kept = [...history, entry(6, "user", "now the tests")]
+    expect(liveTail(kept, [...before, next, running])).toEqual({ from: 6, blocks: [next, running] })
+  })
+
+  test("the same message sent again is a turn of its own", () => {
+    const again = [asked("fix the greeting"), said("I'll read greet.py and then change it."), asked("fix the greeting")]
+    expect(liveTail(history, again)).toEqual({ from: null, blocks: [again[2]] })
+    const kept = [...history, entry(6, "user", "fix the greeting")]
+    expect(liveTail(kept, [...again, running])).toEqual({ from: 6, blocks: [again[2], running] })
+  })
+
+  test("a sent message stands once while it is on its way, and in its own words once it is saved", () => {
+    const words = "read one-two-three-four-five and say what it holds"
+    const wrapped = asked("read one-two- three-four-five and say what it holds")
+    const tail = liveTail(history, [wrapped, running])
+    expect(withoutSending(tail, [words]).blocks).toEqual([running])
+    expect(withoutSending(tail, ["something else"])).toEqual(tail)
+    expect(liveTail([...history, entry(6, "user", words)], [wrapped, running])).toEqual({
+      from: 6,
+      blocks: [asked(words), running],
+    })
   })
 
   test("a reply history has not got yet is added after it", () => {

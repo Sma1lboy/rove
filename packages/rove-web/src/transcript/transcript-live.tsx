@@ -7,7 +7,7 @@ import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { locale, t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { useSelector } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatRow } from "../ui/chat/transcript-row.tsx"
@@ -25,14 +25,15 @@ import {
   useHeadlessLive,
 } from "./headless-live.ts"
 import { CardGone, useCardPress } from "./live/card-press.ts"
+import { liveTail, withoutSending } from "./live/live-tail.ts"
 import { useOneRow } from "./live/one-row.ts"
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { useStepWords } from "./live/step-words.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
-import { Outbox, SentFollowUps } from "./outbox.tsx"
+import { Outbox, SentFollowUps, outbox } from "./outbox.tsx"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
-import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
+import { noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { type Entry, type ToolLine, type Transcript, dayBreak } from "./transcript-data.ts"
 import { dayLabel } from "./transcript-follow.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
@@ -228,10 +229,12 @@ export function useLiveChat(o: {
     menu: screen?.menu ?? null,
   })
   const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
-  const whole = useMemo(
-    () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
-    [screen, live, entries, task.engine?.protocol],
-  )
+  const unsent = useStore(outbox)[liveKey(task.id, sendTab ?? "")]
+  const whole = useMemo(() => {
+    if (!screen || !live) return null
+    const tail = liveTail(entries, screen.blocks, task.engine?.protocol === "codex")
+    return withoutSending(tail, unsent?.map((item) => item.text) ?? [])
+  }, [screen, live, entries, unsent, task.engine?.protocol])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
   const terminalBusy = readsScreen
