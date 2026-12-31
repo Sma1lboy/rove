@@ -228,6 +228,15 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
 const OWN_RESULT = /^Allowed by auto mode$/
 const QUEUED_HINT = /\bto send now$/
 const OWN_HANG = /^\d+ skills? available$/
+const OWN_SAID = /^(?:Tip: |Session was started with bypass permissions)/
+const EDGE = 8
+
+function gap(before: string, text: string, width: number): "" | " " | "\n" {
+  const head = text.search(/\s|$/)
+  if (before.length + 1 + head < width - EDGE) return "\n"
+  const tail = before.length - before.search(/\S*$/)
+  return tail + head > width / 2 || (CJK.test(before.at(-1) ?? "") && CJK.test(text[0] ?? "")) ? "" : " "
+}
 
 function appendToolContinuation(
   cur: Extract<Draft, { kind: "tool" }>,
@@ -235,6 +244,8 @@ function appendToolContinuation(
   text: string,
   wasBlank: boolean,
   drafts: Draft[],
+  before: string,
+  width: number,
 ): void {
   const tint = diffTint(row)
   const line = text.match(DIFF)
@@ -248,18 +259,23 @@ function appendToolContinuation(
   else if (!(wasBlank && greyLed(row) && NOTE_INDENT.test(text))) {
     const said = text.trim().replace(HINT, "")
     if (cur.hung && said) cur.result.push(said)
-    else if (!cur.hung) cur.tool.arg = `${cur.tool.arg}${text.trim()}`.replace(/\)$/, "")
+    else if (!cur.hung)
+      cur.tool.arg = `${cur.tool.arg}${gap(before, text.trim(), width)}${text.trim()}`.replace(/\)$/, "")
   } else drafts.push({ kind: "note", text: text.trim().replace(HINT, "") })
 }
 
 function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
   const drafts: Draft[] = []
   let blankBefore = true
+  let before = ""
+  let shown = ""
   for (const raw of rows) {
     const row = unpilled(raw)
     const text = textOf(row).trimEnd()
     if (text.search(/\S/) > width / 3 && text.length >= width - 2) continue
     const cur = drafts.at(-1)
+    before = shown
+    shown = text
     if (text === "") {
       if (cur?.kind === "user" || cur?.kind === "text") cur.rows.push(row)
       blankBefore = true
@@ -300,6 +316,10 @@ function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
     const hang = text.match(/^\s*⎿\s*(.*)$/)
     if (hang) {
       const hung = (hang[1] as string).replace(HINT, "")
+      if (OWN_SAID.test(hung) && cur?.kind !== "tool") {
+        drafts.push({ kind: "note", text: hung })
+        continue
+      }
       if (cur?.kind === "user" || cur?.kind === "text") {
         if (hung && !OWN_HANG.test(hung)) drafts.push({ kind: "note", text: hung })
         continue
@@ -322,7 +342,7 @@ function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
     }
     if (!text.startsWith(" ".repeat(LEAD))) continue
     if (cur?.kind === "tool") {
-      appendToolContinuation(cur, row, text, wasBlank, drafts)
+      appendToolContinuation(cur, row, text, wasBlank, drafts, before, width)
       continue
     }
     if (cur?.kind === "note" && !wasBlank && allGrey(row)) cur.text = `${cur.text} ${text.trim()}`
@@ -337,7 +357,7 @@ function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
 
 function finalizeDrafts(drafts: readonly Draft[], themed: boolean): ScreenBlock[] {
   return drafts.flatMap((draft): ScreenBlock[] => {
-    if (draft.kind === "note") return [draft]
+    if (draft.kind === "note") return OWN_SAID.test(draft.text) ? [] : [draft]
     if (draft.kind === "tool") {
       if (draft.tool.name === "" && draft.tool.arg === "") return []
       const signed = draft.diff.some((line) => line.kind !== "ctx")

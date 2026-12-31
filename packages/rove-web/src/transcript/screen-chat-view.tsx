@@ -8,11 +8,11 @@ import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
-import { runningGroup, screenBrief, withoutName } from "./live/step-brief.ts"
+import { counted, countedBrief, screenBrief, withoutName } from "./live/step-brief.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { InlineCode } from "./markdown/md-link.tsx"
 import { TaskTitles } from "./notice-label.ts"
-import { type LiveInline, blockNotice, splitWords, useTyped } from "./screen-chat.ts"
+import { type LiveInline, type NoteDetail, blockNotice, splitWords, useTyped } from "./screen-chat.ts"
 import type { ToolLine } from "./transcript-data.ts"
 import { NoticeRow } from "./transcript-parts.tsx"
 
@@ -124,10 +124,28 @@ function Part({ part, writing }: { part: ScreenPart; writing: boolean }) {
   )
 }
 
-const ACTED_ON = /^(?:waiting|error)\b/i
+const STOPPED = /^(?:interrupted|user rejected)\b/i
 
-function Tool({ block, saved }: { block: Extract<ScreenBlock, { kind: "tool" }>; saved?: ToolLine }) {
-  const brief = screenBrief(block, useContext(TaskTitles), saved)
+function Tool({
+  block,
+  saved,
+  steps,
+  detail,
+  asks,
+}: {
+  block: Extract<ScreenBlock, { kind: "tool" }>
+  saved?: ToolLine
+  steps?: readonly ToolLine[]
+  detail?: ReactNode
+  asks: boolean
+}) {
+  const titleOf = useContext(TaskTitles)
+  const count = block.name ? null : counted(block.arg)
+  const brief = count && steps?.length ? countedBrief(count, steps, titleOf) : screenBrief(block, titleOf, saved)
+  const stopped = block.result.some((said) => STOPPED.test(said))
+  const failed = count?.failed || Number(block.state === "failed" && !stopped)
+  const running = block.state === "running"
+  const waits = running && block.result.some((said) => (asks ? /^waiting\b/i : /^waiting for perm/i).test(said))
   const full = !block.name || block.arg === brief.summary ? "" : block.arg
   const line = (
     <>
@@ -135,25 +153,37 @@ function Tool({ block, saved }: { block: Extract<ScreenBlock, { kind: "tool" }>;
       <RowText
         text={brief.file ? brief.summary : withoutName(brief.name, brief.summary)}
         file={brief.file}
-        className={block.state === "running" ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
+        className={running && !waits ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
       />
+      {failed > 0 && (
+        <span className={s.CHAT_TOOL_FAILED}>
+          {t(count && count.steps > 1 ? "transcript.toolsFailed" : "transcript.failed", { count: failed })}
+        </span>
+      )}
+      {waits && <span className={s.CHAT_ROW_WHEN}>{t("transcript.awaitingApproval")}</span>}
     </>
   )
-  if (!full && block.result.length === 0 && block.diff.length === 0)
+  if (!full && !detail && block.result.length === 0 && block.diff.length === 0)
     return (
-      <ChatRow lead={block.state} className={s.CHAT_ROW_STEP} data-tp-part="tool" data-state={block.state}>
+      <ChatRow
+        lead={failed > 0 ? "failed" : block.state}
+        className={s.CHAT_ROW_STEP}
+        data-tp-part="tool"
+        data-state={block.state}
+      >
         {line}
       </ChatRow>
     )
   return (
     <ChatFoldRow
-      lead={block.state === "running" ? "running" : "fold"}
-      open={block.state === "failed" || block.result.some((said) => ACTED_ON.test(said))}
+      lead={running && !waits ? "running" : "fold"}
+      open={block.state === "failed" || block.result.some((said) => /^error\b/i.test(said))}
       className={s.CHAT_ROW_STEP}
       summary={line}
       data-tp-part="tool"
       data-state={block.state}
     >
+      {detail}
       {full && <pre className={s.CHAT_TOOL_FULL}>{full}</pre>}
       {block.result.length > 0 && <p className={s.LIVE_RESULT}>{block.result.join("\n")}</p>}
       {block.diff.length > 0 && (
@@ -176,12 +206,21 @@ function Block({
   block,
   detail,
   writing,
-  saved,
-}: { block: ScreenBlock; detail?: ReactNode; writing: boolean; saved?: ToolLine }) {
-  if (block.kind === "note" && runningGroup(block.text))
-    return (
-      <Tool block={{ kind: "tool", name: "", arg: block.text, state: "running", result: [], diff: [] }} saved={saved} />
-    )
+  ...tool
+}: {
+  block: ScreenBlock
+  detail?: ReactNode
+  writing: boolean
+  saved?: ToolLine
+  steps?: readonly ToolLine[]
+  asks: boolean
+}) {
+  const count = block.kind === "note" && counted(block.text)
+  if (block.kind === "note" && count) {
+    const state = count.running ? "running" : "ok"
+    const line = { kind: "tool", name: "", arg: block.text, state, result: [], diff: [] } as const
+    return <Tool block={line} detail={detail} {...tool} />
+  }
   if (block.kind === "note" && detail)
     return (
       <ChatFoldRow
@@ -199,7 +238,7 @@ function Block({
         <span className={s.CHAT_ROW_CUT}>{block.text}</span>
       </ChatRow>
     )
-  if (block.kind === "tool") return <Tool block={block} saved={saved} />
+  if (block.kind === "tool") return <Tool block={block} detail={detail} {...tool} />
   const notice = blockNotice(block)
   if (notice)
     return (
@@ -329,6 +368,7 @@ export function ScreenBlocks({
   skip,
   working = false,
   running,
+  steps,
 }: {
   blocks: readonly ScreenBlock[]
   details: ReadonlyMap<number, ReactNode>
@@ -337,6 +377,7 @@ export function ScreenBlocks({
   skip?: string
   working?: boolean
   running?: ToolLine
+  steps?: ReadonlyMap<number, NoteDetail>
 }) {
   const typed = useTyped(blocks)
   return (
@@ -349,6 +390,8 @@ export function ScreenBlocks({
           detail={details.get(i)}
           writing={working && i === typed.length - 1}
           saved={i === typed.length - 1 ? running : undefined}
+          steps={steps?.get(i)?.tools}
+          asks={menu !== null && i === typed.length - 1}
         />
       ))}
       {menu && <Menu menu={menu} onAnswer={onAnswer} skip={skip} />}

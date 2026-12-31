@@ -38,12 +38,12 @@ const NO_BLOCKS: readonly ScreenBlock[] = []
 const NO_TAILS: ReadonlyMap<number, number> = new Map()
 
 function buildNoteDetails(
-  tail: ReturnType<typeof liveTail> | null,
+  steps: ReturnType<typeof noteDetails> | undefined,
   transcript: Transcript | null,
 ): Map<number, ReactNode> {
   const out = new Map<number, ReactNode>()
-  if (!tail || !transcript) return out
-  for (const [at, detail] of noteDetails(transcript.entries, transcript.thoughts, tail.blocks)) {
+  if (!steps || !transcript) return out
+  for (const [at, detail] of steps) {
     if (detail.tools.length === 0 && detail.thoughts.length === 0) continue
     out.set(
       at,
@@ -217,7 +217,11 @@ export function useLiveChat(o: {
     () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
     [screen, live, entries, task.engine?.protocol],
   )
-  const details = useMemo(() => buildNoteDetails(tail, transcript), [tail, transcript])
+  const steps = useMemo(
+    () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
+    [tail, transcript],
+  )
+  const details = useMemo(() => buildNoteDetails(steps, transcript), [steps, transcript])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
   const terminalBusy = readsScreen
@@ -344,6 +348,7 @@ export function useLiveChat(o: {
             menu={screen?.menu ?? null}
             working={screen?.working}
             running={open}
+            steps={steps}
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab && // act-ok: 1 picked answer locks the question
