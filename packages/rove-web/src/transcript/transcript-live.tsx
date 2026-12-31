@@ -238,7 +238,7 @@ export function useLiveChat(o: {
   const whole = useMemo(() => {
     if (!screen || !live) return null
     const tail = liveTail(entries, screen.blocks, task.engine?.protocol === "codex", done)
-    return withoutSending(tail, unsent?.map((item) => item.text) ?? [])
+    return withoutSending(tail, unsent?.filter((item) => !item.waits || item.sending).map((item) => item.text) ?? [])
   }, [screen, live, entries, unsent, done, task.engine?.protocol])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
@@ -246,7 +246,10 @@ export function useLiveChat(o: {
     ? screen?.working === true
     : engineTab !== undefined && task.tabStatus?.[engineTab]?.kind === "running"
   const busy = headless ? (headless.working || compacting) && !headless.ask : terminalBusy
-  const turn = useMemo(() => (busy ? runningTurn(entries) : null), [busy, entries])
+  const turn = useMemo(
+    () => (busy ? runningTurn(entries.filter((entry) => entry.index > done)) : null),
+    [busy, entries, done],
+  )
   const open = turn ? runningTool(turn, transcript) : undefined
   const labelsKey = useSelector(model.tasks, (rows) =>
     turn?.tools.length
@@ -371,6 +374,7 @@ export function useLiveChat(o: {
     <ScreenBlocks
       key="screen"
       blocks={tail.blocks}
+      askedSaved={tail.askedSaved}
       details={details}
       menu={screen?.menu ?? null}
       working={screen?.working}

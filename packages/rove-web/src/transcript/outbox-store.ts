@@ -275,7 +275,8 @@ export function landed(
           (others < 0 || i < others) &&
           !(mark < 0 && Date.parse(entry.at) < (item.at ?? 0))) ||
         (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
-        (entry.role === "user" && holds(entry.text, item.text)),
+        (entry.role === "user" &&
+          (holds(entry.text, item.text) || (!item.waits && /^\/(?!(?:clear|compact)\b)\w/i.test(item.text.trim())))),
     )
   })
   const spent = entries.filter((entry) => used.has(entry.index)).reverse()

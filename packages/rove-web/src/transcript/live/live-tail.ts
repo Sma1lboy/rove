@@ -6,12 +6,7 @@ export interface Tail {
   readonly from: number | null
   readonly blocks: readonly ScreenBlock[]
   readonly underSent?: true
-}
-
-function inItsWords(block: ScreenBlock, { text }: Entry): ScreenBlock {
-  if (block.kind !== "user" || letters(block.parts.map(partText).join("")) !== letters(text)) return block
-  const lines = text.split("\n").filter((line) => line.trim() !== "")
-  return { ...block, parts: lines.map((line) => ({ kind: "para", inline: [{ text: line.trim() }] })) }
+  readonly askedSaved?: true
 }
 
 const going = (block: ScreenBlock): boolean =>
@@ -25,8 +20,8 @@ function turnTail(entries: readonly Entry[], [asked, ...rest]: readonly ScreenBl
     const over = same.index <= done
     const replies = entries.filter(({ index, role, text }) => index > same.index && role === "assistant" && text !== "")
     const known = rest.map((block) => block.kind === "text" && entryOf(replies, block) !== undefined).lastIndexOf(true)
-    if (replies.length > 0 && known === -1 && (over || !rest.some((block) => block.kind === "text"))) return isNew
-    if (!over) return { from: same.index, blocks: [inItsWords(said, same), ...rest] }
+    if (!over) return { from: same.index + 1, blocks: [said, ...rest], askedSaved: true }
+    if (replies.length > 0 && known === -1 && !rest.some((block) => block.kind === "text")) return isNew
     const more = rest.slice(known + 1)
     const from = more.findIndex(going)
     return { from: null, blocks: from === -1 ? [] : more.slice(from) }

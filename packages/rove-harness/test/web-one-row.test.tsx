@@ -246,3 +246,15 @@ test("a message on its way stands under the turn before it, and once", async () 
   expect(order()).toEqual(["fix the greeting", "The greeting is fixed.", "now the tests"])
   outbox.set({})
 })
+
+test("after a send the turn before keeps its rows and the line above the box says nothing of it", async () => {
+  const reply: ScreenRow = [{ text: "⏺", fg: "#ffffff" }, { text: " Both files are listed." }]
+  const before = [asked("list the files"), call("git ls-files", true), call("git status", true), reply]
+  screen.rows = [...before, line(""), RULE, [{ text: "❯ ", fg: GREY }], RULE]
+  await open([user("list the files"), use("a", "git ls-files", "x"), ended("a"), use("b", "git status", "x"), ended("b"), { role: "assistant", timestamp: "", blocks: [{ type: "text", text: "Both files are listed." }] }])
+  const folded = words(container)
+  expect(folded).toContain("Both files are listed.")
+  await draw(...before)
+  expect(words(container).replace(status(), "")).toBe(folded)
+  expect(status()).not.toMatch(/ls-files|status/)
+})
