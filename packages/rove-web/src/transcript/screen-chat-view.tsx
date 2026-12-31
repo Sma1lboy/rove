@@ -294,7 +294,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
     )
   }
   return (
-    <section ref={card} className={s.LIVE_MENU} data-tp-part="live-menu">
+    <section ref={card} className={s.LIVE_MENU} data-tp-part="live-menu" data-keep-clear="">
       {menu.tabs && (
         <Tabs
           boxed

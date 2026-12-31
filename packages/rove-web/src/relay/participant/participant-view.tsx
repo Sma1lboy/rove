@@ -255,7 +255,7 @@ function ParticipantComposer(props: {
           send()
         }}
       >
-        <div className={GUEST_ASK_CARD}>
+        <div className={GUEST_ASK_CARD} data-keep-clear="">
           <textarea
             ref={fieldRef}
             className={`${GUEST_ASK_FIELD} min-h-12 resize-none text-body`}

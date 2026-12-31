@@ -303,7 +303,7 @@ export function TermComposerBar(props: {
         props.onSend()
       }}
     >
-      <div className={row(props.faint === true)} data-tp-part="composer-row" {...props.drop}>
+      <div className={row(props.faint === true)} data-tp-part="composer-row" data-keep-clear="" {...props.drop}>
         {props.queue && (
           <div className={QUEUE} data-queue="">
             <QueueTray>{props.queue}</QueueTray>

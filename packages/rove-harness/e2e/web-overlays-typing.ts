@@ -227,17 +227,45 @@ export async function noticeClearsUntouchedComposer(page: Page, origin: string) 
         .map((el) => el.textContent || el.title || el.ariaLabel)
     })
   await page.locator("textarea").filter({ visible: true }).first().waitFor()
-  await page.evaluate(async (path) => {
-    const ui = await import(path)
-    ui.toast("Session rows now start with the engine's icon. Change it in Settings → Appearance.", "info", undefined, 20_000)
-  }, "/src/ui.ts")
+  const raise = (where = "") =>
+    page.evaluate(async ([path, where]) => {
+      const ui = await import(path)
+      ui.toast(`Session rows now start with the engine's icon. Change it in Settings → Appearance.${where}`, "info", undefined, 20_000)
+    }, ["/src/ui.ts", where] as const)
+  await raise()
   for (const width of [1440, 700]) {
     await page.setViewportSize({ width, height: 900 })
     await noticeAtRest(page)
     await expect.poll(covered, { message: `buttons under a notice at ${width}`, timeout: 1_500 }).toEqual([])
   }
   step("desktop: a notice leaves every button of the new session form free on a page whose text field was never focused")
+  const text = page.locator("textarea").filter({ visible: true }).first()
+  await text.click()
+  for (const [width, height] of [[1440, 900], [1024, 600]] as const) {
+    await text.fill("")
+    await page.setViewportSize({ width, height })
+    await raise(` ${width}`)
+    for (const line of Array.from({ length: 5 }, (_, i) => `${i} ${"what the person writes ".repeat(5)}`)) {
+      await page.keyboard.insertText(`${line}\n`)
+      await noticeAtRest(page)
+      await expect.poll(() => onTheBox(page), { message: `the notice on the message box at ${width}x${height}`, timeout: 1_500 }).toBe(0)
+    }
+    await expect(text).toBeFocused()
+  }
+  step("desktop: a notice stays off the message box while the person's text makes it grow")
 }
+
+const onTheBox = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const field = [...document.querySelectorAll("textarea")].find((el) => el.checkVisibility())
+    let box: HTMLElement | null | undefined = field
+    while (box && getComputedStyle(box).borderTopWidth === "0px") box = box.parentElement
+    const pill = document.querySelector("[data-front=true] [data-pill-toast]")?.getBoundingClientRect()
+    if (!box || !pill) return -1
+    const at = box.getBoundingClientRect()
+    const across = Math.min(at.right, pill.right) - Math.max(at.left, pill.left)
+    return across > 0 ? Math.max(0, Math.round(Math.min(at.bottom, pill.bottom) - Math.max(at.top, pill.top))) : 0
+  })
 
 export async function noticePassesTheHeader(page: Page, origin: string) {
   page.setDefaultTimeout(6_000)

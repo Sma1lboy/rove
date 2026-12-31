@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { Toaster as Sonner, toast as sonner } from "sonner"
 import { Icon } from "./icon"
 import { usePhoneWide } from "./phone-wide"
@@ -9,6 +10,7 @@ export interface ToastItem {
   readonly id: number | string
   readonly text: string
   readonly tone: ToastTone
+  readonly about?: { readonly name: string; readonly state: string; readonly ask?: string }
   readonly action?: { readonly label: string; readonly run: () => void }
 }
 
@@ -65,7 +67,8 @@ export function ToastPill({
   onAction?: () => void
 }) {
   const mark = icon ?? <ToneDot tone={item.tone} />
-  const multi = columns(item.text) > LINE_COLUMNS || item.text.includes("\n")
+  const { about } = item
+  const multi = about ? !!about.ask : columns(item.text) > LINE_COLUMNS || item.text.includes("\n")
   const shape = multi ? PILL_BLOCK : PILL_LINE
 
   if (!item.action) {
@@ -88,7 +91,17 @@ export function ToastPill({
   return (
     <div data-pill-toast className={`${PILL_BASE} ${shape}`}>
       {mark}
-      <span className={PILL_TEXT}>{item.text}</span>
+      {about ? (
+        <span className="min-w-0 flex-1">
+          <span className="flex">
+            <span className="line-clamp-1 min-w-0 wrap-anywhere">{about.name}</span>
+            <span className="flex-none whitespace-pre">{` · ${about.state}`}</span>
+          </span>
+          {about.ask && <span className="line-clamp-2 text-muted-foreground wrap-anywhere">{about.ask}</span>}
+        </span>
+      ) : (
+        <span className={PILL_TEXT}>{item.text}</span>
+      )}
       <button type="button" className={PILL_ACTION} onClick={onAction}>
         <span className="block min-w-0 truncate">{item.action.label}</span>
       </button>
@@ -136,7 +149,9 @@ export function showToast(
 const EDGE = 16
 const PHONE_TOP = 52
 const ROOM = 4
+const GAP = 10
 const CONTROLS = "button, a[href], input, select, textarea, [contenteditable=true]"
+const KEPT = "[data-keep-clear]"
 const FIELDS = "input, textarea, [contenteditable=true]"
 
 export function clearOf(
@@ -144,7 +159,19 @@ export function clearOf(
   height: number,
   room: number,
   taken: readonly (readonly [number, number])[],
+  kept: readonly (readonly [number, number])[] = [],
 ): number {
+  const at = firstFree(home, height, room, [...kept, ...taken])
+  const covers = (spot: number, ranges: typeof kept) =>
+    ranges.reduce((sum, [from, to]) => sum + Math.max(0, Math.min(to, spot + height) - Math.max(from, spot)), 0)
+  if (covers(at, kept) === 0) return at
+  const cost = (spot: number) => covers(spot, kept) * room + covers(spot, taken)
+  return [home, ...[...kept, ...taken].flatMap(([from, to]) => [to, from - height])]
+    .filter((spot) => spot >= 0 && spot + height <= room)
+    .reduce((best, spot) => (cost(spot) < cost(best) ? spot : best), at)
+}
+
+function firstFree(home: number, height: number, room: number, taken: readonly (readonly [number, number])[]): number {
   const fits = (at: number) => at + height <= room
   const past = (at: number, gap: number) =>
     Math.max(...taken.filter(([from, to]) => from < at + height + gap && to + gap > at).map(([, to]) => to + gap))
@@ -182,27 +209,43 @@ function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow
     let field: HTMLElement | null = null
     let timer: ReturnType<typeof setInterval> | undefined
     let seenAt = ""
+    let at: number | null = null
+    const grown = new ResizeObserver(() => flushSync(place))
     const place = () => {
       const pills = [...el.querySelectorAll<HTMLElement>("[data-visible=true] [data-pill-toast]")]
       if (pills.length === 0) {
         clearInterval(timer)
         timer = undefined
-        setMoved(0)
+        at = null
+        grown.disconnect()
         return
       }
+      if (matchMedia("(hover: hover)").matches && el.querySelector("[data-pill-toast]:hover")) return
       const width = Math.max(...pills.map((pill) => pill.offsetWidth))
-      const height = Math.max(...pills.map((pill) => pill.offsetHeight)) + (pills.length - 1) * 10
+      const heights = pills.map((pill) => pill.offsetHeight)
+      const spread = heights.reduce((sum, each) => sum + each + GAP, -GAP)
+      const stacked = Math.max(...heights) + (pills.length - 1) * GAP
       const left = narrow ? (innerWidth - width) / 2 : innerWidth - EDGE - width
-      const room = visualViewport?.height ?? innerHeight
-      const taken = formsToClear(field)
-        .flatMap((form) => [...form.querySelectorAll(CONTROLS)])
-        .map((control) => control.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.left < left + width && r.right > left && r.bottom > 0 && r.top < innerHeight)
-        .map((r) => (narrow ? ([r.top, r.bottom] as const) : ([innerHeight - r.bottom, innerHeight - r.top] as const)))
-      const now = taken.join()
+      const room = window.visualViewport?.height ?? innerHeight
+      const inTheWay = (els: readonly Element[]) =>
+        els
+          .map((each) => each.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.left < left + width && r.right > left && r.bottom > 0 && r.top < innerHeight)
+          .map((r) =>
+            narrow ? ([r.top, r.bottom] as const) : ([innerHeight - r.bottom, innerHeight - r.top] as const),
+          )
+      const taken = inTheWay(formsToClear(field).flatMap((form) => [...form.querySelectorAll(CONTROLS)]))
+      const kept = inTheWay([...document.querySelectorAll(KEPT)])
+      const now = `${spread} ${taken} ${kept}`
       const still = now === seenAt
       seenAt = now
-      if (still) setMoved(Math.round(clearOf(home, height, room, taken)) - home)
+      const all = [...kept, ...taken]
+      const free = (spot: number, high: number) => all.every(([from, to]) => to <= spot || from >= spot + high)
+      if (!still && at !== null && free(at, stacked)) return
+      const open = clearOf(home, spread, room, taken, kept)
+      at = Math.round(free(open, spread) ? open : clearOf(home, stacked, room, taken, kept))
+      el.toggleAttribute("data-away", at !== home)
+      setMoved(at - home)
     }
     const remember = ({ target }: { target: EventTarget | null }) => {
       if (target instanceof HTMLElement && target.matches(FIELDS) && target.offsetWidth > ROOM) field = target
@@ -210,6 +253,8 @@ function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow
     const start = () => {
       if (timer || !el.querySelector("[data-pill-toast]")) return
       timer = setInterval(place, 100)
+      for (const each of document.querySelectorAll(KEPT)) grown.observe(each)
+      place()
     }
     const seen = new MutationObserver(start)
     seen.observe(el, { subtree: true, childList: true })
@@ -218,6 +263,7 @@ function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow
     start()
     return () => {
       seen.disconnect()
+      grown.disconnect()
       document.removeEventListener("focusin", remember)
       clearInterval(timer)
     }
@@ -269,8 +315,12 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
           theme={props.theme}
           position={narrow ? "top-center" : "bottom-right"}
           visibleToasts={3}
-          gap={10}
-          className="transition-[top,bottom] duration-160 motion-reduce:transition-none"
+          gap={GAP}
+          className={
+            at === (narrow ? PHONE_TOP : EDGE)
+              ? "transition-[top,bottom] duration-160 motion-reduce:transition-none"
+              : ""
+          }
           offset={narrow ? { top: at } : { bottom: at, right: EDGE }}
           mobileOffset={{ top: narrow ? at : PHONE_TOP, left: 12, right: 12 }}
           swipeDirections={narrow ? ["top"] : ["bottom", "right"]}
@@ -278,7 +328,7 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
           toastOptions={{
             unstyled: true,
             className:
-              "pointer-events-none [&[data-visible=true][data-mounted=true][data-removed=false]_[data-pill-toast]]:pointer-events-auto motion-safe:[&[data-removed=false]_[data-pill-toast]]:[transition:opacity_120ms,pointer-events_0s_400ms_allow-discrete] not-narrow:data-[expanded=true]:after:pointer-events-auto flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
+              "pointer-events-none [[data-away]_&]:[transition-property:opacity]! [[data-away]_&[data-mounted=false]]:[--y:translateY(0)]! [[data-away]_&[data-removed=true]]:[--y:translateY(0)]! [&[data-visible=true][data-mounted=true][data-removed=false]_[data-pill-toast]]:pointer-events-auto motion-safe:[&[data-removed=false]_[data-pill-toast]]:[transition:opacity_120ms,pointer-events_0s_400ms_allow-discrete] not-narrow:data-[expanded=true]:after:pointer-events-auto flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
           }}
         />
       )}
