@@ -7,6 +7,7 @@ import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
 import { type ReactNode, useEffect, useRef, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -71,7 +72,10 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       })
   }, [back])
   const payload = useStore(model.tasks)
-  const bots = (payload?.tasks ?? []).filter(isBot)
+  const { busy, error, submit } = useSubmit()
+  const listed = useRef<readonly TaskRow[]>([])
+  if (!busy) listed.current = (payload?.tasks ?? []).filter(isBot)
+  const bots = listed.current
   const hiddenRove = payload?.archived?.some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const hasRove = bots.some((task) => ROVE_HOME.test(task.repo))
   const faces = useStore(botFaces)
@@ -121,7 +125,6 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     setStart("own")
   }
   const reopen = () => openNewBot(model, back)
-  const { busy, error, submit } = useSubmit()
   const title = t(bots.length > 0 ? "bots.fresh" : "bots.first")
   const pick = (next: Start) => {
     const draft = botStart(

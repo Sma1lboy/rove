@@ -2,6 +2,12 @@ import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/
 import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { type ReactNode, useState } from "react"
+import {
+  type EngineInstall,
+  EngineInstallNote,
+  EngineInstallSaid,
+  useInstallWords,
+} from "../engine-pick/engine-install.tsx"
 import { t } from "../i18n/index.ts"
 import {
   ENG_ACTIONS,
@@ -11,6 +17,8 @@ import {
   ENG_FACT_PATH,
   ENG_RENAME_INPUT,
   type EngTone,
+  engDotClass,
+  engStatusClass,
 } from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
 
@@ -62,6 +70,36 @@ export const TONE: Record<EngineHealthTone, EngTone> = {
   unknown: "absent",
 }
 
+function installedKey(e: EngineSetting): string {
+  if (e.binaryFound !== true || e.configIssue) return "installed"
+  if (e.login === "no") return "installedSignIn"
+  if (e.hooks === "unsupported") return "installed"
+  return e.hooks === "installed" ? "installedReady" : "installedConnect"
+}
+
+export function EngineStatus({
+  engine: e,
+  install,
+  children,
+}: { engine: EngineSetting; install: EngineInstall; children?: ReactNode }) {
+  const words = useInstallWords(install.state)
+  const { key, tone } = health(e)
+  return (
+    <>
+      <span className={engStatusClass(TONE[tone])}>
+        <span className={engDotClass(TONE[tone])} aria-hidden="true" />
+        {words ? (
+          <output data-engine-installing>{install.state?.done ? t(`engineFailure.${installedKey(e)}`) : words}</output>
+        ) : (
+          ts(key.slice("settings.".length))
+        )}
+        {children}
+      </span>
+      {!words && <EngineInstallNote install={install} name={e.name} />}
+    </>
+  )
+}
+
 function hooksSentence(e: EngineSetting): string {
   if (e.configIssue) return ts("engines.detail.hooksBlockedHere", { reason: e.configIssue })
   switch (e.hooks) {
@@ -76,9 +114,10 @@ function hooksSentence(e: EngineSetting): string {
 
 export function EngineFacts({
   engine: e,
+  install,
   command,
   children,
-}: { engine: EngineSetting; command?: ReactNode; children?: ReactNode }) {
+}: { engine: EngineSetting; install: EngineInstall; command?: ReactNode; children?: ReactNode }) {
   const signIn =
     e.login === "yes"
       ? ts("engines.detail.signedIn")
@@ -88,6 +127,14 @@ export function EngineFacts({
   const hooksOff = e.hooks === "unsupported" || (e.hooks === "not-installed" && e.binaryFound === false)
   return (
     <dl className={ENG_FACTS_RULED}>
+      {install.state?.busy && install.state.said ? (
+        <>
+          <dt className={FACT_TERM}>{ts("engines.install")}</dt>
+          <dd className={factClass(false)}>
+            <EngineInstallSaid install={install} />
+          </dd>
+        </>
+      ) : null}
       <dt className={FACT_TERM}>{ts("engines.detail.program")}</dt>
       {e.binaryFound === true ? (
         <dd className={`${factClass(false)} ${ENG_FACT_PATH}`}>{e.binaryPath ?? e.binary}</dd>
