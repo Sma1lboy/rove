@@ -61,6 +61,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |
 | `NO_EDITOR` | No configured or installed TTY editor found |
+| `OUTSIDE_WORKTREE` | `panel-show --view browser --path` leads out of the task's worktree, or into `.git` |
 | `PANE_NOT_FOUND` | Mod pane not found on enabled mods |
 | `TAB_NOT_SPLITTABLE` | `tab-split` on a non-terminal tab |
 | `LAST_LEAF` | `tab-split --action close` on sole pane |
@@ -94,7 +95,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `INVALID_BRANCH` | `--branch` failed `git check-ref-format` |
 | `REPO_UNRESOLVABLE` | Repository path gone or unreadable |
 | `NO_WORKTREE` | Session has no materialized worktree |
-| `NOT_FOUND` | `worktree-files` / `worktree-search`: `--dir` is not a folder. `worktree-write`: the folder of `--path` does not exist |
+| `NOT_FOUND` | `panel-show --view browser --path`: not an HTML file, nor a folder with an `index.html`. `worktree-files` / `worktree-search`: `--dir` is not a folder. `worktree-write`: the folder of `--path` does not exist |
 | `NOT_READABLE` | A `worktree-*` verb: `--path` or `--dir` cannot be opened, or the computer it is on did not answer |
 | `NOT_ALLOWED` | Rove may not read `--dir` (`worktree-files`, `worktree-search`), or read or write `--path` (`worktree-text`, `worktree-write`) |
 | `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` workspace |

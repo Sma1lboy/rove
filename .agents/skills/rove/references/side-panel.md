@@ -108,6 +108,7 @@ rove api web handoff --owner human --reason "Complete 2FA login"
 `panel-show` opens a file or diff the same way (no `viewers` pre-flight needed):
 
 ```bash
+rove api panel-show --view browser --path site/index.html
 rove api panel-show --view files --path src/server.ts
 rove api panel-show --view diff
 rove api viewers --task-id <id>
@@ -123,7 +124,9 @@ rove api viewers --task-id <id>
   Desktop (`nativeBrowser: true`) renders external sites natively with no iframe
   blocking. If `url.reachable: false` or `url.frameable: false`, share the link
   in text.
-- `--path` is relative to the task's worktree with no `..`; `--url` is
+- Plain HTML files need no server: `--view browser --path <file or folder>` shows them. Start one
+  only for a project that needs it (a build, `fetch`, module imports, a CDN).
+- `--path` lies inside the task's worktree, relative or absolute, with no `..`; `--url` is
   `http(s)` only (plain `http` is framed for localhost unless viewed in Rove
   Desktop). Task defaults to `$ROVE_TASK_ID`, then the active task. Open files
   or diffs when it helps what the human is doing, not for every file you touch.

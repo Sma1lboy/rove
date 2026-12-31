@@ -4,6 +4,7 @@ import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { localVersion, readPartOver, realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { namesGit } from "@sma1lboy/rove-daemon/daemon/infra/held-folder.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
 
@@ -52,7 +53,8 @@ export async function readPreviewFile(worktreePath: string, rel: string): Promis
   })
   if (real === null) throw new ApiError(`${rel} does not exist`, "NOT_FOUND")
   const root = (await realOn(exec, worktreePath).catch(() => null)) ?? worktreePath
-  const outside = real.startsWith(root.endsWith(sep) ? root : root + sep) ? {} : ({ outside: true } as const)
+  const inside = real.startsWith(root.endsWith(sep) ? root : root + sep) && !namesGit(real.slice(root.length))
+  const outside = inside ? {} : ({ outside: true } as const)
   const mime = PREVIEW_MIME[extname(real).slice(1).toLowerCase()]
   if (!mime) {
     throw new ApiError(
