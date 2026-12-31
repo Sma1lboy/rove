@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { fileByHand } from "./cut-short.ts"
 
 const failed = new Map<string, Set<() => void>>()
@@ -13,7 +13,7 @@ export function useOpenedAgain(taskId: string, path: string, retry: (() => void)
   const latest = useRef(retry)
   latest.current = retry
   const waits = Boolean(retry)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!waits) return
     const key = keyOf(taskId, path)
     const run = () => {

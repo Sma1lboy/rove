@@ -65,6 +65,7 @@ async function walk(browser: Browser, app: string, under: string, phone: boolean
       await box.click()
       await page.keyboard.type("one")
       await pinned.click({ position: { x: 300, y: 200 } })
+      await page.waitForFunction(() => document.activeElement?.tagName === "IFRAME")
       await page.keyboard.type("lost")
       await page.keyboard.press("F4")
       const back = await page.waitForFunction(() => document.activeElement?.matches("form[data-composer] textarea"), null, { timeout: 5_000 }).then(() => true, () => false)
