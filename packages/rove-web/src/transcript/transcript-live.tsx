@@ -263,7 +263,18 @@ export function useLiveChat(o: {
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
   const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
-  const status = busy && (
+  const newborn =
+    chatsAsBot(task) &&
+    !writing &&
+    !compacting &&
+    entries.every((entry) => entry.role !== "user" && !(entry.role === "assistant" && entry.text))
+  const status = !busy ? (
+    false
+  ) : newborn ? (
+    <ChatRow as="output" lead="running" data-tp-part="live-status">
+      <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("bots.gettingReady")}</span>
+    </ChatRow>
+  ) : (
     <TurnStatus
       key={liveKey(task.id, engineTab ?? "")}
       live={liveKey(task.id, engineTab ?? "")}

@@ -267,3 +267,38 @@ test("the message a session was started with shows in Chat until the engine has 
     openingWords.set({})
   }
 })
+
+test("a new bot says it is getting ready, without a clock, until something was said in its chat", () => {
+  const bot = {
+    id: "BOT-NEW",
+    label: "Star",
+    repo: "/bots/star",
+    connector: "bot",
+    engine: { protocol: "claude" },
+    rowStatus: { kind: "running" },
+    tabStatus: { "tab-1": { kind: "running" } },
+  } as unknown as TaskRow
+  const at = new Date().toISOString()
+  const said = (role: string, text: string) => ({ index: 0, role, at, text, tools: [] })
+  const statusOf = (task: TaskRow, entries: readonly object[], text = "") => {
+    const live = { working: true, text, settled: "", ask: null, error: null, tool: null, compacting: false }
+    headlessLive.set({ [liveKey(task.id, "tab-1")]: live as never })
+    function Probe() {
+      return useLiveChat({ model: makeModel(task), task, active: true, entries: entries as never, transcript: null })
+        .status
+    }
+    return renderToStaticMarkup(<Probe />)
+  }
+  try {
+    for (const entries of [[], [said("system", "[wake]")]]) {
+      expect(statusOf(bot, entries)).toContain("Getting ready")
+      expect(statusOf(bot, entries)).not.toContain("turn-time")
+    }
+    for (const entries of [[said("user", "hi")], [said("assistant", "Hello, I am Star.")]])
+      expect(statusOf(bot, entries)).not.toContain("Getting ready")
+    expect(statusOf(bot, [], "Hello")).not.toContain("Getting ready")
+    expect(statusOf({ ...bot, connector: undefined } as TaskRow, [])).not.toContain("Getting ready")
+  } finally {
+    headlessLive.set({})
+  }
+})
