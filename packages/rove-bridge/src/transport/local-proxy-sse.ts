@@ -1,4 +1,5 @@
-const KEEPALIVE_BYTES = new TextEncoder().encode(": keepalive\n\n")
+const KEEPALIVE = new TextEncoder().encode(": keepalive\n")
+const NEWLINE = 10
 
 export function sseStream(
   body: ReadableStream<Uint8Array>,
@@ -8,6 +9,7 @@ export function sseStream(
   const reader = body.getReader()
   let timer: ReturnType<typeof setInterval> | null = null
   let done = false
+  let lineOver = true
   const stop = () => {
     if (done) return
     done = true
@@ -27,9 +29,9 @@ export function sseStream(
       }
       signal.addEventListener("abort", onAbort, { once: true })
       timer = setInterval(() => {
-        if (done) return
+        if (done || !lineOver) return
         try {
-          controller.enqueue(KEEPALIVE_BYTES)
+          controller.enqueue(KEEPALIVE)
         } catch {
           stop()
         }
@@ -39,7 +41,9 @@ export function sseStream(
           while (!done) {
             const chunk = await reader.read()
             if (chunk.done) break
-            if (!done) controller.enqueue(chunk.value)
+            if (done) break
+            lineOver = (chunk.value.at(-1) ?? NEWLINE) === NEWLINE
+            controller.enqueue(chunk.value)
           }
         } catch {
         } finally {

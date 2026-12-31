@@ -5,17 +5,18 @@ import type { ServerWebSocket } from "bun"
 import { browserOriginAllowed } from "../auth/auth.ts"
 import { LocalCookieJar, stripClientSetCookie } from "./local-proxy-cookies.ts"
 import { PROXY_PATH_PREFIX, parseProxyPath, rewriteLocation, rewriteReferer } from "./local-proxy-paths.ts"
-import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "./local-proxy-shim.ts"
+import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim } from "./local-proxy-shim.ts"
 import { sseStream } from "./local-proxy-sse.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
 import { type FarPorts, PortDown } from "./preview/far-ports.ts"
-import { STRIPPED_RES_HEADERS, forThisBrowserOnly, passOn } from "./preview/hand-on.ts"
+import { STRIPPED_RES_HEADERS, forThisBrowserOnly, isUnpacked, passOn } from "./preview/hand-on.ts"
 import { leadsAway, leavePage } from "./preview/leave.ts"
+import { editPage } from "./preview/page-stream.ts"
 import { hostAt, originAt, portAt, spotAt } from "./preview/place.ts"
 import { type PreviewSite, revisionCookie } from "./preview/preview-gate.ts"
 import { framedBy, previewHtml, sealedHtml } from "./preview/preview-page.ts"
-import { type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
+import { MAX_UPLOAD_BYTES, type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
 import { Reach } from "./preview/reach.ts"
 import { type RelayPreviewOptions, RelayPreviews, pageWroteCookie, tellPageCookies } from "./preview/relay-previews.ts"
 import { seal, sealedPreflight, sealedRedirect } from "./preview/sealed.ts"
@@ -27,7 +28,6 @@ const DEFAULT_GRANT_TTL_MS = 30 * 60_000
 const DEFAULT_SSE_KEEPALIVE_MS = 20_000
 const MAX_GRANTS = 128
 const HOLD_EVENTS_MS = 25_000
-const MAX_DIRECT_BODY_BYTES = 2 * 1024 * 1024
 
 const HOP_BY_HOP_REQ = new Set([
   "host",
@@ -308,7 +308,7 @@ export class LocalPortProxy {
     const written = ownRelayed ? await pageWroteCookie(req, this.cookies, target) : null
     if (written) return written
     const method = req.method.toUpperCase()
-    const maxBody = opts.relayed ? PROXY_MAX_RELAY_FRAME_BYTES : MAX_DIRECT_BODY_BYTES
+    const maxBody = opts.relayed ? PROXY_MAX_RELAY_FRAME_BYTES : MAX_UPLOAD_BYTES
     const contentLength = Number(req.headers.get("content-length") ?? "0")
     if (Number.isFinite(contentLength) && contentLength > maxBody) {
       return new Response("request body exceeds proxy limit\n", { status: 413 })
@@ -329,9 +329,11 @@ export class LocalPortProxy {
     this.cookies.store(target.credential, target.place, setCookies, pathname, this.now())
 
     const resHeaders = new Headers()
+    const unpacked = isUnpacked(upstream)
     upstream.headers.forEach((value, name) => {
       const lower = name.toLowerCase()
       if (STRIPPED_RES_HEADERS.has(lower)) return
+      if (unpacked && (lower === "content-encoding" || lower === "content-length")) return
       if (lower === "location") {
         resHeaders.set("location", rewriteLocation(value, prefixOf(target), at))
         return
@@ -364,20 +366,20 @@ export class LocalPortProxy {
       void upstream.body?.cancel()
       return new Response(null, { status: upstream.status, headers: resHeaders })
     }
-    if (contentType.includes("text/html")) {
-      const html = await upstream.text()
-      const rewritten =
+    if (contentType.includes("text/html") && upstream.body) {
+      const edit =
         "site" in target
-          ? previewHtml(html, target.site, at, opts.relayed, target.place !== at.port)
+          ? previewHtml(target.site, at, opts.relayed, target.place !== at.port)
           : sealed
-            ? sealedHtml(html, target.grant, prefixOf(target), at)
-            : injectHtmlShim(
-                html,
-                buildLocalProxyShim({ grant: target.grant, port: at.port, host: at.host, relayed: true }),
-              )
+            ? sealedHtml(target.grant, prefixOf(target), at)
+            : {
+                script: buildLocalProxyShim({ grant: target.grant, port: at.port, host: at.host, relayed: true }),
+                change: (html: string) => html,
+              }
+      const page = await editPage(req, upstream.body, resHeaders.get("content-type") ?? "", edit)
+      resHeaders.set("content-type", page.type)
       resHeaders.delete("content-length")
-      resHeaders.delete("content-encoding")
-      return new Response(rewritten, { status: upstream.status, headers: resHeaders })
+      return new Response(page.body, { status: upstream.status, headers: resHeaders })
     }
     if (contentType.includes("text/event-stream") && upstream.body) {
       resHeaders.set("cache-control", "private, no-cache, no-transform")

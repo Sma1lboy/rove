@@ -22,7 +22,7 @@ import { type PortRange, PreviewPorts } from "./preview-ports.ts"
 const TICKET_MS = 30_000
 const AFTER_LAST_VIEWER_MS = 60_000
 const IDLE_SECONDS = 255
-const MAX_BODY_BYTES = 2 * 1024 * 1024
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 const MAX_COOKIE_CHARS = 8192
 
 export interface PreviewTarget {
@@ -205,7 +205,7 @@ export class Previews {
       hostname,
       port: listen,
       idleTimeout: IDLE_SECONDS,
-      maxRequestBodySize: MAX_BODY_BYTES,
+      maxRequestBodySize: MAX_UPLOAD_BYTES,
       fetch: (req, server) =>
         this.answer(req, server, place, `http://${(req.headers.get("host") ?? "").toLowerCase()}`),
       websocket: {

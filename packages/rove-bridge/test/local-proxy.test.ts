@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import { RelayTunnelClient } from "@hsinsekai-nanami/client"
 import { LocalCookieJar, parseSetCookie, stripClientSetCookie } from "../src/transport/local-proxy-cookies.ts"
-import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "../src/transport/local-proxy-shim.ts"
+import { PROXY_MAX_RELAY_FRAME_BYTES } from "../src/transport/local-proxy-shim.ts"
 import { LocalPortProxy } from "../src/transport/local-proxy.ts"
 import { startRelay } from "./relay-fixture.ts"
 import { AUTH, TOKEN, connect, start, stopServers } from "./server-harness.ts"
@@ -159,23 +159,6 @@ describe("LocalCookieJar", () => {
     jar2.clearCredential("web-login-1")
     const jar3 = new LocalCookieJar(jarPath, () => clock)
     expect(jar3.headerFor("web-login-1", 3430, "/api/me")).toBeNull()
-  })
-})
-
-describe("local proxy HTML shim", () => {
-  test("injects into <head> before app scripts", () => {
-    const shim = buildLocalProxyShim({ grant: "grant_1234567890abcdef", port: 3430, relayed: true })
-    const out = injectHtmlShim("<!doctype html><html><head><script src='/app.js'></script></head></html>", shim)
-    expect(out.indexOf("__rovePortProxy")).toBeGreaterThan(out.indexOf("<head>"))
-    expect(out.indexOf("__rovePortProxy")).toBeLessThan(out.indexOf("/app.js"))
-  })
-
-  test("a page with no <html> or <head> keeps its doctype first, so it is not drawn in quirks mode", () => {
-    const shim = buildLocalProxyShim({ grant: "grant_1234567890abcdef", port: 3430, relayed: true })
-    const out = injectHtmlShim("<!-- built -->\n<!DOCTYPE html><meta charset='utf-8'><p>hi</p>", shim)
-    expect(out.startsWith("<!-- built -->\n<!DOCTYPE html><script>")).toBe(true)
-    expect(out.endsWith("</script><meta charset='utf-8'><p>hi</p>")).toBe(true)
-    expect(injectHtmlShim("<p>hi</p>", shim).startsWith("<script>")).toBe(true)
   })
 })
 
