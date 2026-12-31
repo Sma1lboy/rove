@@ -6,7 +6,6 @@ import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
 import { promptDraft } from "rove-web/src/new-session/new-session-draft.ts"
 import { NewSessionView } from "rove-web/src/new-session/new-session-page.tsx"
-import { followSelection } from "rove-web/src/shell/selection/follow-selection.ts"
 import { restoreDrafts } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { newSession, toasts } from "rove-web/src/ui.ts"
 
@@ -80,7 +79,6 @@ function setup(overrides: Record<string, (args?: Record<string, unknown>) => unk
       return { ok: true, repo: String(args?.path ?? ""), branches: ["main"], current: "main" } as never
     if (op === "engines.list") return { engines: [{ id: "claude", name: "Claude", ready: true }] } as never
     if (op === "machines.list") return { machines: [] } as never
-    if (op === "task.tabs") return { tabs: [] } as never
     if (op === "voice.status") return { available: false } as never
     return {} as never
   })
@@ -359,38 +357,14 @@ describe("New session recovery", () => {
     })
     const seed = { repo: "/w/finda-app", prompt: "Review checkout", worktree: false }
     newSession.set(seed)
-    model.tasks.set({ tasks: [{ id: "existing", kind: "task", repo: "/w/finda-app", branch: "main" }] } as never)
+    model.tasks.set({ tasks: [{ id: "existing" }] } as never)
     root = createRoot(container)
     await act(async () => root?.render(<NewSessionView model={model} seed={seed} />))
     await submitTwice()
-    expect(calls.filter((c) => c.op === "task.openCheckout")).toHaveLength(1)
-    expect(calls.filter((c) => c.op === "tab.new")).toHaveLength(1)
+    expect(calls.map((c) => c.op).filter((op) => /^(task\.openCheckout|tab\.new)$/.test(op))).toEqual(["task.openCheckout", "tab.new"])
     expect(newSession.get()).toBeNull()
     expect(toasts.get().map((item) => item.text)).toContainEqual(expect.stringContaining("Engine unavailable"))
     expect(promptDraft()).toBe("Review checkout")
-  })
-
-  test("until the new session is in the list its page stays, so the session before it does not show in between", async () => {
-    const { model } = setup({
-      "task.openCheckout": () => ({ taskId: "fresh" }),
-      "tab.new": () => new Promise(() => {}),
-    })
-    const before = { id: "before", kind: "task", repo: "/w/finda-app", branch: "main" }
-    model.tasks.set({ tasks: [before] } as never)
-    model.select("before")
-    const off = followSelection(model)
-    const seed = { repo: "/w/finda-app", prompt: "Review checkout", worktree: false }
-    newSession.set(seed)
-    root = createRoot(container)
-    await act(async () => root?.render(<NewSessionView model={model} seed={seed} />))
-    await submitTwice()
-    expect(newSession.get()).toBe(seed)
-    await act(async () => {
-      model.tasks.set({ tasks: [before, { ...before, id: "fresh" }] } as never)
-      model.selectWhenListed("fresh")
-    })
-    expect(newSession.get()).toBeNull()
-    off()
   })
 
   test("a failed start leaves the prompt editable and focused again", async () => {

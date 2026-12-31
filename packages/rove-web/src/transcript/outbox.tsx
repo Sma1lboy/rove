@@ -83,19 +83,17 @@ export const Sending = () => (
   </output>
 )
 
-export const OpeningWords = (props: {
-  model: AppModel
-  taskId: string
-  text: string
-  held?: boolean
-}) => (
-  <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
-    <div className={s.chatBubble(false)}>
-      <Sent model={props.model} taskId={props.taskId} text={props.text} />
-    </div>
-    {!props.held && <Sending />}
-  </article>
-)
+export function OpeningWords(props: { model: AppModel; taskId: string; text: string; held?: boolean }) {
+  markShown(props.text)
+  return (
+    <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
+      <div className={s.chatBubble(false)}>
+        <Sent model={props.model} taskId={props.taskId} text={props.text} />
+      </div>
+      {!props.held && <Sending />}
+    </article>
+  )
+}
 
 export const OpeningChat = (props: { model: AppModel; taskId: string; text: string }) => (
   <div className={s.CHAT} data-tp-part="transcript">

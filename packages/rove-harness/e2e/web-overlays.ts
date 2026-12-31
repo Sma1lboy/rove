@@ -352,7 +352,7 @@ async function botSetup(page: Page) {
 async function gateLook(page: Page) {
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByRole("button", { name: /^Alfred/ }).first().tap()
-  await page.getByPlaceholder("Message the agent").waitFor()
+  await page.getByPlaceholder("Message the bot").waitFor()
   await page.evaluate(() => {
     const demo = Reflect.get(window, "__roveDemo")
     const tasks = demo.answer("tasks.subscribe")
