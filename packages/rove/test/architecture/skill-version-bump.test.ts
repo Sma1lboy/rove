@@ -18,7 +18,7 @@ const FINGERPRINT = {
     "references/lifecycle.md": "e90e924a46bde9b831d526510f58dd9515752c4efe5f23dc011a337d71bdd59d",
     "references/mods.md": "557598ffc07f2fdd75e6bff1039059b1169b68a845ff38e70cb0df436fcfe975",
     "references/routing.md": "a178108cd2458428d492ebd8a19044dd79d86e8d01cdbbe4bf3030b90c4e2451",
-    "references/side-panel.md": "b523b82823e640a7faff66979eac481e57c4a69826fdec31ed1a2c246e0414d1",
+    "references/side-panel.md": "6bc46d0b4b79f8e609696d6191950c1c73f665ac9b381c1968078cd7360f9c42",
     "references/spaces.md": "809ea23f2d9eb4c73b0f42e116c40138bbf9fc8ff5323b46bf671cb9e8d1665f",
     "references/themes.md": "3a6117f3c94f488b8a514909dba39d672ca346be701374c493ae5a11b92032e8",
     "references/workflow-authoring.md": "c1f0d78ec3dd4b5bdd50acb05f02948d1f879f6b2d4adf4c3211bcf7cf957acd",

@@ -92,6 +92,42 @@ describe("panel-show --view browser --path", () => {
     expect(shown()).toEqual([{ ...page, path: "a.html" }, page, page, page])
   })
 
+  it("takes an absolute path inside the worktree, however its links are written, in every view", async () => {
+    symlinkSync(base, join(base, "alias"))
+    const page = join(worktree, "site/index.html")
+    const aliased = join(base, "alias/tree")
+    for (const path of [page, join(aliased, "site/index.html"), join(aliased, "site")]) await show("--path", path)
+    writeFileSync(join(worktree, "index.html"), "<p>hi")
+    await show("--path", worktree)
+    for (const view of ["files", "diff"])
+      await invokeVerb("panel-show", ["--task-id", "t1", "--view", view, "--path", join(aliased, "README.md")], {
+        client,
+        runtime: stubRuntime(),
+      })
+    worktree = aliased
+    await show("--path", join(base, "tree/a.html"))
+    const file = { taskId: "t1", view: "files", path: "site/index.html" }
+    expect(shown()).toEqual([
+      file,
+      file,
+      file,
+      { ...file, path: "index.html" },
+      { ...file, path: "README.md" },
+      { ...file, view: "diff", path: "README.md" },
+      { ...file, path: "a.html" },
+    ])
+    for (const view of ["files", "diff"])
+      await expectApiError(
+        () =>
+          invokeVerb("panel-show", ["--task-id", "t1", "--view", view, "--path", join(base, "tree-2/secret.html")], {
+            client,
+            runtime: stubRuntime(),
+          }),
+        "BAD_FLAG",
+        /relative to the task's worktree/,
+      )
+  })
+
   it("shows nothing outside the worktree or in .git, whatever leads there", async () => {
     symlinkSync(join(base, "tree-2/secret.html"), join(worktree, "link.html"))
     symlinkSync(join(base, "tree-2"), join(worktree, "up"))

@@ -1,9 +1,11 @@
-import { join } from "node:path"
+import { isAbsolute, join, relative, sep } from "node:path"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
+import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { validPath } from "@sma1lboy/rove-daemon/daemon/contracts/panel-target.ts"
 import { F, VerbArgs } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../../verbs/types.ts"
 import { REVIEW_VERBS } from "../../verbs/verbs-review.ts"
-import { requireTargetTaskId, simpleRpc } from "../handler-helpers.ts"
+import { daemonOf, requireTargetTaskId, simpleRpc } from "../handler-helpers.ts"
 
 const VIEWER_SHAPE =
   "{ viewer, surface: tui|web|phone, taskId, tabId?, panel (has a side panel: web desktop only), panelOpen?, panelClosed? (views the person closed in this session; `panel-show` leaves them closed), narrow?, local (same machine as the daemon), nativeBrowser? (Rove Desktop native Chromium view), localProxy? (bridge proxies http://localhost ports) }"
@@ -26,16 +28,30 @@ export async function showPanel(
 
 const READ_FILE = REVIEW_VERBS.find(({ name }) => name === "worktree-file") as VerbSpec
 
-function insideWorktree(typed: string): string {
+async function fromWorktree(ctx: VerbContext, taskId: string, typed: string): Promise<string> {
+  const { task } = await daemonOf(ctx).request<{ task: { worktreePath?: string } }>("task.get", { taskId })
+  const root = task.worktreePath
+  if (!root) return typed
+  const exec = execHostForWorktreePath(root)
+  const [realRoot, real] = await Promise.all([root, typed].map((path) => realOn(exec, path).catch(() => null)))
+  const inside = [relative(root, typed), relative(realRoot ?? root, real ?? typed)].find(
+    (path) => path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path),
+  )
+  return inside === undefined ? typed : inside || "."
+}
+
+async function insideWorktree(ctx: VerbContext, taskId: string, typed: string): Promise<string> {
+  const whole = isAbsolute(typed) && !typed.split(/[\\/]/).includes("..")
+  const path = whole ? await fromWorktree(ctx, taskId, typed) : typed
   try {
-    return validPath(typed)
+    return validPath(path)
   } catch (err) {
     throw new ApiError((err as Error).message, "BAD_FLAG")
   }
 }
 
 async function pageAt(ctx: VerbContext, taskId: string, typed: string): Promise<string> {
-  const path = insideWorktree(typed)
+  const path = await insideWorktree(ctx, taskId, typed)
   const named = /\.html?$/i.test(path)
   const page = named ? path : join(path, "index.html")
   const args = new VerbArgs(READ_FILE, new Map(Object.entries({ "task-id": taskId, path: page })), ctx.caller)
@@ -73,13 +89,16 @@ export const PANEL_SHOW_VERB: VerbSpec = {
       type: "string",
       placeholder: "FILE",
       description:
-        "A file relative to the task's worktree (no `..`). Browser view: an HTML file, or a folder with an index.html; it runs sandboxed, with the CSS, scripts, pictures and fonts beside it, no network, and is read again when it changes.",
+        "A file inside the task's worktree, relative to it or absolute (no `..`). Browser view: an HTML file, or a folder with an index.html; it runs sandboxed, with the CSS, scripts, pictures and fonts beside it, no network, and is read again when it changes.",
     },
   ],
   handler: async (ctx) => {
     const [view, url, path] = [ctx.args.str("view"), ctx.args.str("url"), ctx.args.str("path")]
-    if (view !== "browser" || path === undefined) return showPanel(ctx, { view, url, path })
-    if (url !== undefined) throw new ApiError("the Browser view takes --url or --path, not both", "BAD_FLAG")
-    return showPanel(ctx, { view: "files", path: await pageAt(ctx, await requireTargetTaskId(ctx), path) })
+    if (path === undefined) return showPanel(ctx, { view, url })
+    if (view === "browser" && url !== undefined)
+      throw new ApiError("the Browser view takes --url or --path, not both", "BAD_FLAG")
+    const taskId = await requireTargetTaskId(ctx)
+    if (view === "browser") return showPanel(ctx, { view: "files", path: await pageAt(ctx, taskId, path) })
+    return showPanel(ctx, { view, url, path: await insideWorktree(ctx, taskId, path) })
   },
 }
