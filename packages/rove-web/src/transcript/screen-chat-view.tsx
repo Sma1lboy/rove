@@ -8,6 +8,7 @@ import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
+import { OwnAnswer, ownAnswerAt, ownAnswerKeys } from "./live/own-answer.tsx"
 import { counted, countedBrief, screenBrief, withoutName } from "./live/step-brief.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { InlineCode } from "./markdown/md-link.tsx"
@@ -273,7 +274,9 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
     setPicked(null)
   }, [id])
   useEffect(() => () => clearTimeout(release.current), [])
-  const ownWords = menu.options.map((option) => option.label).lastIndexOf("Type something else")
+  const [writing, setWriting] = useState<string | null>(null)
+  const [said, setSaid] = useState<Readonly<Record<string, string>>>({})
+  const own = ownAnswerAt(menu)
   const single = (keys: string) => {
     if (picked !== null) return
     setPicked(keys)
@@ -321,7 +324,22 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
       </div>
       {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
       {menu.options.map((option, i) => {
-        const label = i === ownWords ? t("transcript.ownWords") : option.label
+        const label = option.label === "Type something else" && i === own ? t("transcript.ownWords") : option.label
+        if (i === own && writing === menu.title) {
+          const words = said[menu.title] ?? ""
+          const keys = ownAnswerKeys(option.keys, words)
+          return (
+            <OwnAnswer
+              key="own"
+              label={label}
+              value={words}
+              busy={picked !== null}
+              onChange={(next) => setSaid((all) => ({ ...all, [menu.title]: next }))}
+              onSend={() => single(keys)}
+              onClose={() => setWriting(null)}
+            />
+          )
+        }
         const { text, best } = askLabel(label)
         const one = option.checked === undefined
         const chosen = one && picked === option.keys
@@ -337,7 +355,10 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
             aria-description={option.detail}
             aria-disabled={one && picked !== null && !chosen ? true : undefined}
             aria-busy={chosen || undefined}
-            onClick={() => (one ? single(option.keys) : onAnswer(option.keys))}
+            onClick={() => {
+              if (i === own) return setWriting(menu.title)
+              return one ? single(option.keys) : onAnswer(option.keys)
+            }}
           >
             <span className={s.LIVE_MENU_BADGE} aria-hidden="true">
               {String.fromCharCode(65 + i)}

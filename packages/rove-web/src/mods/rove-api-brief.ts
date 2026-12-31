@@ -136,8 +136,8 @@ function apiKey(verb: string, a: Args): string | null {
   switch (verb) {
     case "panel-show": {
       const view = a.get("view")
-      if (view === "browser") return webHost(a.get("url")) ? "browserUrl" : "browser"
-      if (view === "files") return a.get("path") ? "file" : "files"
+      if (view === "browser" && !a.get("path")) return webHost(a.get("url")) ? "browserUrl" : "browser"
+      if (view === "files" || view === "browser") return a.get("path") ? "file" : "files"
       return view === "diff" ? "diff" : "panel"
     }
     case "web": {

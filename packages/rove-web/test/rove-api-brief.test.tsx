@@ -18,6 +18,9 @@ test("a rove api call reads as what it does, with the session's title and the me
   expect(
     brief("/Users/me/.bun/bin/rove api panel-show --view browser --url https://a.dev/x?token=s3cret")?.summary,
   ).toBe("Opening a.dev in the browser panel")
+  expect(brief("rove api panel-show --view browser --path site/index.html")?.summary).toBe(
+    brief("rove api panel-show --view files --path site/index.html")?.summary,
+  )
   expect(brief("rove api send --task-id T9 --prompt x")?.summary).toBe("Passing word to a session")
   expect(brief("rove api add --repo /r --count 3 --prompt-file b.md")?.summary).toBe("Starting 3 sessions side by side")
   expect(brief('rove api bot-create --name "Morning Scout" --id scout --soul-file drafts/scout.md --gate g-3')).toEqual(

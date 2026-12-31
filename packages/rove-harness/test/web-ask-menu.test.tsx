@@ -39,7 +39,10 @@ type Menu = {
 
 const menu = (
   title: string,
-  options: Menu["options"] = [{ label: "Yes", keys: "y" }, { label: "No", keys: "n" }],
+  options: Menu["options"] = [
+    { label: "Yes", keys: "y" },
+    { label: "No", keys: "n" },
+  ],
   body: string[] = [],
 ): Menu => ({
   title,
@@ -48,9 +51,7 @@ const menu = (
 })
 
 const button = (label: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>("button")].find(
-    (one) => one.getAttribute("aria-label") === label,
-  )!
+  [...container.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label") === label)!
 
 const click = (label: string) => act(async () => button(label).click())
 
@@ -150,7 +151,15 @@ test("the same question with a new body can be answered again", async () => {
 test("the ask id identifies the question when its body changes", async () => {
   const calls: string[] = []
   const waiting = new Promise(() => {})
-  const ask = (id: string, body: string[]): Menu => ({ id, title: "Run?", body, options: [{ label: "Yes", keys: "y" }, { label: "No", keys: "n" }] })
+  const ask = (id: string, body: string[]): Menu => ({
+    id,
+    title: "Run?",
+    body,
+    options: [
+      { label: "Yes", keys: "y" },
+      { label: "No", keys: "n" },
+    ],
+  })
   const { render } = await mount(ask("a1", ["rm a"]), (key) => {
     calls.push(key)
     return waiting
@@ -208,18 +217,94 @@ test("Claude's own last option is in the page's language, a question's own optio
   await ensureLocale("zh")
   locale.set("zh")
   try {
-    const options = ["Type something short", "Red", "Type something else", "Next"].map((label, i) => ({ label, keys: `k${i}` }))
+    const options = ["Type something short", "Red", "Type something else", "Next"].map((label, i) => ({
+      label,
+      keys: `k${i}`,
+    }))
     await mount(menu("Which?", options), (key) => void calls.push(key))
-    const shown = [...container.querySelectorAll("button")].map((one) => [one.getAttribute("aria-label"), one.textContent])
+    const shown = [...container.querySelectorAll("button")].map((one) => [
+      one.getAttribute("aria-label"),
+      one.textContent,
+    ])
     expect(shown).toEqual([
       ["Type something short", "AType something short"],
       ["Red", "BRed"],
       ["用自己的话回答", "C用自己的话回答"],
       ["Next", "DNext"],
     ])
-    await click("用自己的话回答")
-    expect(calls).toEqual(["k2"])
+    await click("Red")
+    expect(calls).toEqual(["k1"])
   } finally {
     locale.set("en")
   }
+})
+
+const DOWN = "\x1b[B"
+const field = () => container.querySelector("textarea")
+const write = (words: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), words)
+    field()!.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+const key = (name: string, more: KeyboardEventInit = {}) =>
+  act(async () =>
+    field()!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more })),
+  )
+const question = (last = "Type something else", checked?: boolean) =>
+  menu("Which color?", [
+    { label: "Red", keys: "\r", checked },
+    { label: "Blue", keys: `${DOWN}\r`, checked },
+    { label: last, keys: `${DOWN}${DOWN}\r`, checked },
+  ])
+
+for (const [name, last, checked] of [
+  ["a question", "Type something else", undefined],
+  ["a question with several choices", "Type something else", false],
+  ["a plan", "Tell Claude what to change", undefined],
+] as const)
+  test(`the own-words option of ${name} opens a field, and its words go to the option as one paste`, async () => {
+    const calls: string[] = []
+    await mount(question(last, checked), (keys) => void calls.push(keys))
+    await click(last)
+    expect(calls).toEqual([])
+    expect(document.activeElement).toBe(field())
+    await key("Enter")
+    expect(calls).toEqual([])
+    await write("red, but darker\nand 2\x1b[201~\r\x03 wide ")
+    await key("Enter")
+    await key("Enter")
+    expect(calls).toEqual([`${DOWN}${DOWN}\x1b[200~red, but darker\nand 2[201~\n wide\x1b[201~\r`])
+  })
+
+test("a refused answer keeps the words, Esc closes the field and keeps them, and the next question starts empty", async () => {
+  let refuse = true
+  const calls: string[] = []
+  const { render } = await mount(question(), (keys) => {
+    calls.push(keys)
+    return refuse ? Promise.reject(new Error("gone")) : Promise.resolve()
+  })
+  await click("Type something else")
+  await write("green")
+  await key("Enter")
+  await act(async () => {})
+  expect(field()?.value).toBe("green")
+  await key("Escape")
+  expect(field()).toBeNull()
+  await click("Type something else")
+  expect(field()?.value).toBe("green")
+  refuse = false
+  await act(async () => button("Send").click())
+  expect(calls).toHaveLength(2)
+  await render({ ...question(), title: "Which size?" })
+  expect(field()).toBeNull()
+  await click("Type something else")
+  expect(field()?.value).toBe("")
+})
+
+test("a question of a bot's chat, which has its own ids, gets no field", async () => {
+  const calls: string[] = []
+  await mount({ ...question(), id: "ask-1" }, (keys) => void calls.push(keys))
+  await click("Type something else")
+  expect(calls).toEqual([`${DOWN}${DOWN}\r`])
+  expect(field()).toBeNull()
 })
