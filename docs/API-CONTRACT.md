@@ -80,7 +80,9 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `WORKFLOW_STEP_NOT_ACTIVE` | `workflow-stop --step` names no unfinished step |
 | `WORKFLOW_STARTING` | The daemon is still loading saved runs; retry in a moment |
 | `WORKFLOW_LOCAL_ONLY` | Another computer asked for a workflow request |
-| `BAD_OPTION` | `gate-answer --option` not in gate options, or `--text` on a page-note or guest-question decision |
+| `BAD_OPTION` | `gate-answer --option` not in gate options, or `--text` on a page-note or guest-question decision; `question-answer`: the card has no such option, or does not take this answer |
+| `NO_QUESTION` | `question-answer`: no question card is open, or no engine runs there |
+| `NOT_A_QUESTION` | `question-answer`: the engine asks for a permission, trust, a sign-in or something else Rove does not take for a question card; only the user answers it |
 | `PAGES_NOT_CONFIGURED` | `page-publish` with no `pages.server` set |
 | `PAGES_UNAUTHORIZED` | Page server refused `pages.token` |
 | `PAGES_SERVER` | Page server answered with an error status |
@@ -133,7 +135,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `AWAITING_PERMISSION` | Target tab is showing a permission, question, login, trust or update menu, is in Claude's `!` shell mode, or its engine has just started and is not ready for a message yet. Nothing was typed |
 | `ENGINE_PROBE_FAILED` | Process probe failed or timed out, or it cannot tell and the engine's input box is not on screen |
 | `DISPATCHER_UNREACHABLE` | Dispatcher tab and session have no live engine |
-| `QUESTION_CHANGED` | `send --ask` named a question that is not the open one; nothing was sent |
+| `QUESTION_CHANGED` | `send --ask` or `question-answer --id` named a question that is not the open one, or somebody is answering it; nothing was sent |
 | `UNCONFIRMED` | The message may or may not have arrived: the session never confirmed it, or Rove restarted meanwhile |
 | `TYPED_NOT_SENT` | The message is in the session's input box but Enter failed. Press Enter there; sending again types it twice |
 | `NOT_DELIVERED` | Session created but prompt never reached engine |

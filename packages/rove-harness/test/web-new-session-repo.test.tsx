@@ -80,7 +80,7 @@ function setup(overrides: Record<string, (args?: Record<string, unknown>) => unk
     if (op === "engines.list") return { engines: [{ id: "claude", name: "Claude", ready: true }] } as never
     if (op === "machines.list") return { machines: [] } as never
     if (op === "voice.status") return { available: false } as never
-    return {} as never
+    return { tabs: [] } as never
   })
   const model = new AppModel(client)
   return { model, calls }
@@ -357,11 +357,11 @@ describe("New session recovery", () => {
     })
     const seed = { repo: "/w/finda-app", prompt: "Review checkout", worktree: false }
     newSession.set(seed)
+    model.tasks.set({ tasks: [{ id: "existing" }] } as never)
     root = createRoot(container)
     await act(async () => root?.render(<NewSessionView model={model} seed={seed} />))
     await submitTwice()
-    expect(calls.filter((c) => c.op === "task.openCheckout")).toHaveLength(1)
-    expect(calls.filter((c) => c.op === "tab.new")).toHaveLength(1)
+    expect(calls.map((c) => c.op).filter((op) => /^(task\.openCheckout|tab\.new)$/.test(op))).toEqual(["task.openCheckout", "tab.new"])
     expect(newSession.get()).toBeNull()
     expect(toasts.get().map((item) => item.text)).toContainEqual(expect.stringContaining("Engine unavailable"))
     expect(promptDraft()).toBe("Review checkout")

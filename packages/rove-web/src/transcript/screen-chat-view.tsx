@@ -10,7 +10,8 @@ import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { OwnAnswer, ownAnswerAt, ownAnswerKeys } from "./live/own-answer.tsx"
 import { useSteadyCard } from "./live/steady-card.ts"
-import { counted, countedBrief, screenBrief, withoutName } from "./live/step-brief.ts"
+import { type StepBrief, counted, countedBrief, screenBrief, withoutName } from "./live/step-brief.ts"
+import type { StepWords } from "./live/step-words.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { InlineCode } from "./markdown/md-link.tsx"
 import { TaskTitles } from "./notice-label.ts"
@@ -134,21 +135,25 @@ function Tool({
   steps,
   detail,
   asks,
+  words,
 }: {
   block: Extract<ScreenBlock, { kind: "tool" }>
   saved?: ToolLine
   steps?: readonly ToolLine[]
   detail?: ReactNode
   asks: boolean
+  words?: StepBrief | undefined
 }) {
   const titleOf = useContext(TaskTitles)
   const count = block.name ? null : counted(block.arg)
-  const brief = count && steps?.length ? countedBrief(count, steps, titleOf) : screenBrief(block, titleOf, saved)
+  const brief =
+    words ?? (count && steps?.length ? countedBrief(count, steps, titleOf) : screenBrief(block, titleOf, saved))
   const stopped = block.result.some((said) => STOPPED.test(said))
   const failed = count?.failed || Number(block.state === "failed" && !stopped)
   const running = block.state === "running"
   const waits = running && block.result.some((said) => (asks ? /^waiting\b/i : /^waiting for perm/i).test(said))
-  const full = !block.name || block.arg === brief.summary ? "" : block.arg
+  const command = !block.name || block.arg === brief.summary ? "" : block.arg
+  const full = [brief.said, brief.said ? block.arg : command].filter(Boolean).join("\n")
   const line = (
     <>
       {brief.name && <span className={s.CHAT_TOOL_NAME}>{brief.name}</span>}
@@ -216,6 +221,7 @@ function Block({
   saved?: ToolLine
   steps?: readonly ToolLine[]
   asks: boolean
+  words?: StepBrief | undefined
 }) {
   const count = block.kind === "note" && counted(block.text)
   if (block.kind === "note" && count) {
@@ -279,6 +285,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
   const [said, setSaid] = useState<Readonly<Record<string, string>>>({})
   const own = ownAnswerAt(menu)
   const card = useSteadyCard(menu.tabs?.map((tab) => tab.label).join("\n"), id)
+  const press = (keys: string) => void Promise.resolve(onAnswer(keys)).catch(() => {})
   const single = (keys: string) => {
     if (picked !== null) return
     setPicked(keys)
@@ -301,7 +308,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
           className={s.LIVE_MENU_TABS}
           tabs={menu.tabs.map((tab, i) => ({ id: String(i), label: tab.done ? `✓ ${tab.label}` : tab.label }))}
           value={String(menu.tabs.findIndex((tab) => tab.current))}
-          onChange={(id) => onAnswer(menu.tabs?.[Number(id)]?.keys ?? "")}
+          onChange={(id) => press(menu.tabs?.[Number(id)]?.keys ?? "")}
         />
       )}
       <div className={s.LIVE_MENU_HEAD}>
@@ -362,7 +369,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
             aria-busy={chosen || undefined}
             onClick={() => {
               if (i === own) return setWriting(menu.title)
-              return one ? single(option.keys) : onAnswer(option.keys)
+              return one ? single(option.keys) : press(option.keys)
             }}
           >
             <span className={s.LIVE_MENU_BADGE} aria-hidden="true">
@@ -397,6 +404,7 @@ export function ScreenBlocks({
   working = false,
   running,
   steps,
+  words,
 }: {
   blocks: readonly ScreenBlock[]
   details: ReadonlyMap<number, ReactNode>
@@ -406,22 +414,26 @@ export function ScreenBlocks({
   working?: boolean
   running?: ToolLine
   steps?: ReadonlyMap<number, NoteDetail>
+  words?: StepWords
 }) {
   const typed = useTyped(blocks)
   return (
     <div data-tp-part="live">
-      {typed.map((block, i) => (
-        <Block
-          // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
-          key={i}
-          block={block}
-          detail={details.get(i)}
-          writing={working && i === typed.length - 1}
-          saved={i === typed.length - 1 ? running : undefined}
-          steps={steps?.get(i)?.tools}
-          asks={menu !== null && i === typed.length - 1}
-        />
-      ))}
+      {typed.map((block, i) =>
+        words?.get(i) === null ? null : (
+          <Block
+            // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
+            key={i}
+            block={block}
+            detail={details.get(i)}
+            writing={working && i === typed.length - 1}
+            saved={i === typed.length - 1 ? running : undefined}
+            steps={steps?.get(i)?.tools}
+            words={words?.get(i) ?? undefined}
+            asks={menu !== null && i === typed.length - 1}
+          />
+        ),
+      )}
       {menu && <Menu menu={menu} onAnswer={onAnswer} skip={skip} />}
     </div>
   )

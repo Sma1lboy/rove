@@ -130,6 +130,6 @@ The waits, in one place:
 | A toast | 4 s; 6 s when it has an action |
 | An agent glyph changing state | 240 ms fade, then 420 ms to write a tick or a cross |
 
-The theme also sets three things on the page itself: no grey box on a tap, a little air between Chinese and Latin text under `:lang(zh)`, `:lang(ja)` and `:lang(ko)`, and none of that air inside code and inputs. Mark a cut-off label with `data-tip` and `data-tip-cut` and its full text shows in a tip only while it is cut. A label that can hold more than plain text takes the tip as a prop: `nameTip` on Message, `titleTip` on Plan, `summaryTip` on ToolCall, `labelTip` on ToolGroup, `tip` on Badge and Separator, `hintTip` on Stat.
+The theme also sets three things on the page itself: no grey box on a tap, a little air between Chinese and Latin text under `:lang(zh)`, `:lang(ja)` and `:lang(ko)`, and none of that air inside code and inputs. Mark a cut-off label with `data-tip` and `data-tip-cut` and its full text shows in a tip only while it is cut. A `title` that only repeats what its element says is held to the same rule. Tips open below the row they belong to. A label that can hold more than plain text takes the tip as a prop: `nameTip` on Message, `titleTip` on Plan, `summaryTip` on ToolCall, `labelTip` on ToolGroup, `tip` on Badge and Separator, `hintTip` on Stat.
 
 Anything that scrolls takes `scrollbar-quiet`: a 10px lane with no track and a rounded thumb. Inside Rove the thumb follows Rove's own rule and shows only while the box scrolls; anywhere else it is always there.

@@ -202,7 +202,7 @@ export function FolderBrowser(props: {
                   aria-current={checked}
                   ref={i === at ? active : undefined}
                   tabIndex={-1}
-                  title={folder ? base + row.key : undefined}
+                  title={folder ? row.text : undefined}
                   className={`${rowClass({ cursor: i === at })} ${folder ? BEFORE_INTO : ""}`}
                   onClick={(e) => open(row.key, withAdd(e))}
                 >

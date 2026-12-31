@@ -173,8 +173,8 @@ export function useLeaveOnOpen(
       }
       keepDraft("")
       clear()
-      if (newSession.get() === seed) newSession.set(null)
       model.selectWhenListed(id)
+      if (newSession.get() === seed && model.selection.get().taskId === id) newSession.set(null)
     }
     return release
   }

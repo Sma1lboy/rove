@@ -79,7 +79,7 @@ it("tells the dispatcher once which session waits, for what, and how to see it",
   h.asks("Claude needs your permission to use Bash")
   await h.settle()
   expect(h.pasted).toEqual([
-    '[ROVE WORKER] "fix login" (task w1) is waiting for an answer in tab-1: Claude needs your permission to use Bash. It takes no messages until the user answers in that terminal. See the question: `rove api read-output --task-id w1 --tab tab-1 --source terminal`.',
+    '[ROVE WORKER] "fix login" (task w1) is waiting for an answer in tab-1: Claude needs your permission to use Bash. It takes no messages until the user answers in that terminal. See the question: `rove api read-output --task-id w1 --tab tab-1 --source terminal`. If it is a question card and the user has decided: `rove api question-answer --task-id w1 --tab tab-1`.',
   ])
   h.activity.report("w1", "turn-start", undefined, "tab-1")
   h.asks("Claude needs your permission to use Edit")

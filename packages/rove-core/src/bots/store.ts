@@ -223,6 +223,9 @@ ${chatRules(cli)}
   \`${cli} api add --repo <path> --title "<short>" --prompt-file -\` and a complete brief. Never edit a repository
   from here. The worker reports back with a bare \`${cli} api send\`; pass the result on where the request came from.
 ${sessionRules(cli)}
+- A session shows a question card and the owner told you the answer: \`${cli} api question-answer --task-id <id>\`
+  shows the card; with \`--id\` and \`--option\` or \`--text\` it passes on what they said. Do not close the card or stop
+  the session to send it. What the owner has not decided, ask them.
 - A question only the owner can answer: \`${cli} api gate-raise --task-id "$ROVE_TASK_ID" --question "<one question>"\`,
   then stop and wait.
 - Ask before anything irreversible or outward-facing: merging, publishing, deleting, messaging other people.

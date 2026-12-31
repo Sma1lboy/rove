@@ -1,3 +1,4 @@
+import { QUESTION_ANSWER_VERB } from "../handlers/session/handlers-question.ts"
 import { gateAnswer, gateRaise, gateWithdraw, gates } from "../handlers/work/handlers-gates.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
@@ -79,6 +80,7 @@ export const GATE_VERBS: readonly VerbSpec[] = [
     ],
     handler: gateAnswer,
   },
+  QUESTION_ANSWER_VERB,
   {
     name: "gate-withdraw",
     brief: "Close a decision gate that no longer needs an answer.",

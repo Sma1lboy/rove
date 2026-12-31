@@ -16,6 +16,9 @@ const INPUT_WAIT_MS = 5_000
 const START_WAIT_MS = 20_000
 const STILL_MS = 3_000
 
+export const questionHint = (taskId = "", tabId?: string): string =>
+  `If it is a question card and the user has decided: rove api question-answer --task-id ${taskId}${tabId ? ` --tab ${tabId}` : ""}`
+
 function notSent(key: string, waits: EngineWaits | null): ApiError {
   const [taskId, tabId] = key.split("::")
   const option = waits?.for === "menu" ? waits.option : undefined
@@ -30,7 +33,7 @@ function notSent(key: string, waits: EngineWaits | null): ApiError {
       taskId,
       tabIds: [tabId],
       needs: option ?? "",
-      hint: "deal with what the session's terminal shows, then send again; read it with read-output --source terminal",
+      hint: `deal with what the session's terminal shows, then send again; read it with read-output --source terminal${waits?.for === "menu" ? `. ${questionHint(taskId, tabId)}` : ""}`,
       nextCommandArgs: ["api", "read-output", "--task-id", taskId, "--source", "terminal"],
     },
   )
@@ -155,7 +158,7 @@ export async function highlightedOption(
 async function readHostedTerminal<T>(
   rpc: HostedSessionRpc,
   key: string,
-  read: (terminal: Terminal) => T,
+  read: (terminal: Terminal, peek: PtyPeekResult) => T,
   since?: number,
 ): Promise<T | null> {
   const { Terminal } = await import("@xterm/headless")
@@ -176,7 +179,7 @@ async function readHostedTerminal<T>(
   try {
     const bytes = Buffer.from(peek.data, "base64")
     if (bytes.length) await new Promise<void>((resolve) => terminal.write(bytes, resolve))
-    return read(terminal)
+    return read(terminal, peek)
   } finally {
     terminal.dispose()
   }
@@ -184,6 +187,21 @@ async function readHostedTerminal<T>(
 
 export const hostedScreenRows = (rpc: HostedSessionRpc, key: string, since?: number): Promise<ScreenRow[] | null> =>
   readHostedTerminal(rpc, key, screenRows, since)
+
+export interface SeenScreen {
+  readonly rows: ScreenRow[]
+  readonly offset: number
+  readonly inputAt?: number
+  readonly handAt?: number
+}
+
+export const hostedScreenSeen = (rpc: HostedSessionRpc, key: string): Promise<SeenScreen | null> =>
+  readHostedTerminal(rpc, key, (terminal, { offset, inputAt, handAt }) => ({
+    rows: screenRows(terminal),
+    offset,
+    inputAt,
+    handAt,
+  }))
 
 export const hostedScreen = (rpc: HostedSessionRpc, key: string): Promise<string | null> =>
   readHostedTerminal(rpc, key, (terminal) => {

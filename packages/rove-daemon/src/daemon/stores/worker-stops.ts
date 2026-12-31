@@ -108,7 +108,7 @@ export class WorkerStops {
       state === "permission_needed"
         ? pane
           ? `is waiting for an answer in a split pane of ${tab}${reason}. Ask the user to answer it there`
-          : `is waiting for an answer in ${tabId}${reason}. It takes no messages until the user answers in that terminal. See the question: \`${api} read-output --task-id ${taskId} --tab ${tabId} --source terminal\``
+          : `is waiting for an answer in ${tabId}${reason}. It takes no messages until the user answers in that terminal. See the question: \`${api} read-output --task-id ${taskId} --tab ${tabId} --source terminal\`. If it is a question card and the user has decided: \`${api} question-answer --task-id ${taskId} --tab ${tabId}\``
         : signIn
           ? `is signed out in ${tabId}${reason}. Ask the user to run \`${signIn}\`, then send it a message to continue`
           : `stopped on an error in ${tabId}${reason}. Send it a message to continue, or ask the user`

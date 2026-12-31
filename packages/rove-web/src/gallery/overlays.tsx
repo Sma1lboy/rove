@@ -248,7 +248,7 @@ function Popovers() {
         </ChipPopover>
       </Tile>
       <Tile name="ChipPopover + SearchList" from="new-session-menus.tsx">
-        <ChipPopover chat field="repo" title="Workspace" label={REPOS.find((r) => r.key === repo)?.text}>
+        <ChipPopover chat field="repo" title="Folder" label={REPOS.find((r) => r.key === repo)?.text}>
           {(close) => (
             <SearchList
               placeholder="Find a workspace"

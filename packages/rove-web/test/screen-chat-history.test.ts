@@ -104,6 +104,30 @@ describe("where the screen takes over from history", () => {
     expect(blockNotice(text("fix the greeting"))).toBeNull()
   })
 
+  test("a reply that opens with a few letters is matched by what follows them", () => {
+    const heading: ScreenBlock = {
+      kind: "text",
+      parts: [
+        { kind: "para", inline: [{ text: "结论" }] },
+        { kind: "item", marker: "1.", depth: 0, inline: [{ text: "桌面和手机都已经改好了" }] },
+      ],
+    }
+    const quote: ScreenBlock = {
+      kind: "text",
+      parts: [
+        { kind: "quote", inline: [{ text: "ok?" }] },
+        { kind: "para", inline: [{ text: "Yes, both pages are done and checked." }] },
+      ],
+    }
+    const after = [
+      ...history,
+      entry(6, "assistant", "## 结论\n\n1. 桌面和手机都已经改好了"),
+      entry(7, "assistant", "> ok?\n\nYes, both pages are done and checked."),
+    ]
+    expect(liveTail(after, [heading, running])).toEqual({ from: 6, blocks: [heading, running] })
+    expect(liveTail(after, [quote, running])).toEqual({ from: 7, blocks: [quote, running] })
+  })
+
   test("a reply history has not got yet is added after it", () => {
     const blocks = [said("Now running the tests to check the change."), running]
     expect(liveTail(history, blocks)).toEqual({ from: null, blocks })

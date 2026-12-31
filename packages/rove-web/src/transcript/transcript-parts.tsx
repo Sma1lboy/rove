@@ -16,7 +16,7 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
-import { stepBrief, withoutName } from "./live/step-brief.ts"
+import { type StepBrief, stepBrief, withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
 import { TaskTitles, noticeStatus, noticeSummary, useNoticeLabel } from "./notice-label.ts"
@@ -246,6 +246,12 @@ function LiveToolRow(props: ToolRowProps) {
   return <ToolRowBody {...props} shared={shared} />
 }
 
+const withBrief = (tool: ToolLine, brief: StepBrief) => ({
+  ...tool,
+  ...brief,
+  full: [brief.said, tool.full ?? tool.summary].filter(Boolean).join("\n"),
+})
+
 export function ToolRow(props: ToolRowProps) {
   return props.running ? <LiveToolRow {...props} /> : <ToolRowBody {...props} shared={null} />
 }
@@ -324,7 +330,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
               ...(kept.length > 0 && { summary: kept.join(" · ") }),
             }
           : props.plain
-            ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
+            ? withBrief(props.tool, stepBrief(props.tool, titleOf, false))
             : props.tool
   const file = tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true
   const verbatim = file || (tool === props.tool && isVerbatim(tool.input))

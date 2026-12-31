@@ -1,0 +1,77 @@
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { pressCard, readCard } from "@sma1lboy/rove-core/engine/screen/press-card.ts"
+import captured from "rove-web/test/fixtures/claude-screens.json"
+import { ownAnswerKeys } from "rove-web/src/transcript/live/own-answer.tsx"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { QuestionScreen, Terminal, inputBox, painted } from "./question-screen.ts"
+
+const COLOUR = { header: "Colour", title: "Which colour?", options: ["Red", "Green", "Blue"] }
+const PETS = { header: "Pets", title: "Which pets?", options: ["Cat", "Dog", "Hen"], several: true as const }
+const KEY = "t1::tab-1"
+const DOWN = "\x1b[B"
+const permission = painted(captured["permission bash"] as never)
+
+const read = async (terminal: Terminal, known?: string) => (await readCard(terminal, KEY, "claude", known)).id as string
+const press = (terminal: Terminal, id: string, keys: string, option?: number) =>
+  pressCard(terminal, KEY, "claude", { id, keys, option })
+
+beforeEach(() => void vi.stubEnv("ROVE_HOME_DIR", mkdtempSync(`${tmpdir()}/rove-press-`)))
+afterEach(() => void vi.unstubAllEnvs())
+
+const LATE = [
+  ["an option", "\r", 0],
+  ["another option", `${DOWN}\r`, 1],
+  ["own words", ownAnswerKeys(`${DOWN}${DOWN}${DOWN}\r`, "teal"), undefined],
+  ["another tab", "\x1b[C", undefined],
+  ["skip", "\x1b", undefined],
+] as const
+
+test.each(LATE)("%s pressed after the card is gone lands nowhere", async (_what, keys, option) => {
+  for (const after of [new QuestionScreen([COLOUR]), new QuestionScreen([PETS]), permission, inputBox]) {
+    const terminal = new Terminal(new QuestionScreen([COLOUR]))
+    const id = await read(terminal)
+    terminal.press("\r")
+    terminal.show(after)
+    expect(await press(terminal, id, keys, option)).toEqual({ pressed: false, id: null })
+    expect(terminal.typed).toEqual([])
+  }
+})
+
+test("a press is refused while the screen still shows a card somebody has just answered", async () => {
+  const terminal = new Terminal(new QuestionScreen([COLOUR]))
+  const id = await read(terminal)
+  terminal.press("")
+  expect((await press(terminal, id, "\r", 0)).pressed).toBe(false)
+  const at = Date.now()
+  expect(await read(terminal)).not.toBe(id)
+  expect(Date.now() - at).toBeGreaterThan(800)
+})
+
+test("ticks follow one another at once, and each lands on its own row wherever the cursor is", async () => {
+  const card = new QuestionScreen([PETS])
+  const terminal = new Terminal(card)
+  let id = await read(terminal)
+  const at = Date.now()
+  for (const [keys, option] of [
+    [`${DOWN}${DOWN}\r`, 2],
+    ["\r", 0],
+  ] as const) {
+    const done = await press(terminal, id, keys, option)
+    expect(done.pressed).toBe(true)
+    id = done.id as string
+  }
+  expect(await read(terminal, id)).toBe(id)
+  expect(Date.now() - at).toBeLessThan(800)
+  await press(terminal, id, "", 4)
+  expect(card.answers).toEqual(["Hen + Cat"])
+})
+
+test("a card of an older terminal host can still be answered", async () => {
+  const card = new QuestionScreen([COLOUR])
+  const terminal = new Terminal(card)
+  terminal.handAt = undefined
+  terminal.inputAt = undefined
+  expect((await press(terminal, await read(terminal), `${DOWN}\r`, 1)).pressed).toBe(true)
+  expect(card.answers).toEqual(["Green"])
+})

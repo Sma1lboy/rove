@@ -17,6 +17,7 @@ export { type PickRow, SearchList } from "@sma1lboy/rove-ui/option-list.tsx"
 export function ChipPopover(props: {
   label: ReactNode
   title: string
+  noTip?: boolean
   field: string
   disabled?: boolean
   yields?: ChipYield
@@ -36,6 +37,7 @@ export function ChipPopover(props: {
     <Popover
       label={props.label}
       title={props.title}
+      noTip={props.noTip}
       disabled={props.disabled}
       align={props.align}
       sans={props.sans}
