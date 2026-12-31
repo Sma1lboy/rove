@@ -17,7 +17,7 @@ const START_WAIT_MS = 20_000
 const STILL_MS = 3_000
 
 export const questionHint = (taskId = "", tabId?: string): string =>
-  `A question card the user has decided: rove api question-answer --task-id ${taskId}${tabId ? ` --tab ${tabId}` : ""}`
+  `If it is a question card and the user has decided: rove api question-answer --task-id ${taskId}${tabId ? ` --tab ${tabId}` : ""}`
 
 function notSent(key: string, waits: EngineWaits | null): ApiError {
   const [taskId, tabId] = key.split("::")
