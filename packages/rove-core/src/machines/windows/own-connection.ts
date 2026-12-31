@@ -3,6 +3,9 @@ import { quoteShellArg } from "../../lib/pure/shell-command.ts"
 
 const TRIES = 8
 const DROPPED = "kex_exchange_identification|Connection (reset|closed) by "
+const DROPPED_BEFORE_SIGN_IN = "kex_exchange_identification"
+const SIGN_IN_DROPPED =
+  "rove: Windows dropped the connection while signing in, so nothing ran. The account there may be locked after wrong passwords: 'net user <name>' on that computer shows it, and it unlocks by itself, after 10 minutes by default. See https://docs.rove.run/rove/troubleshooting/windows"
 
 export function ownConnection(sshArgv: readonly string[]): string[] {
   const [bin = "ssh", ...rest] = sshArgv
@@ -25,6 +28,9 @@ export function ownConnection(sshArgv: readonly string[]): string[] {
     '    wait "$p"; p=',
     "  done",
     '  cat "$w/log" >&2',
+    `  if [ "$rc" = 255 ] && [ ! -e "$w/on" ] && grep -qE '${DROPPED}' "$w/log" && ! grep -q ${DROPPED_BEFORE_SIGN_IN} "$w/log"; then`,
+    `    echo ${quoteShellArg(SIGN_IN_DROPPED)} >&2`,
+    "  fi",
     '  return "$rc"',
     "}",
   ]

@@ -21,7 +21,8 @@ echo "\${#last}" >> "$BASE/lengths"
 left=$(cat "$BASE/drop" 2>/dev/null || echo 0)
 if [ "$left" -gt 0 ]; then
   echo $((left - 1)) > "$BASE/drop"
-  echo "kex_exchange_identification: read: Connection reset by peer" >> "$log"
+  [ -e "$BASE/locked" ] || echo "kex_exchange_identification: read: Connection reset by peer" >> "$log"
+  echo "Connection reset by 10.0.0.2 port 22" >> "$log"
   exit 255
 fi
 sh -c "$connected"
@@ -108,11 +109,25 @@ describe.skipIf(process.platform === "win32")("rx to a Windows computer", () => 
     expect(lines("ran")).toHaveLength(1)
   }, 30_000)
 
+  it("names a locked account when Windows keeps dropping the sign-in, and only then", () => {
+    writeFileSync(join(base, "sleep"), "#!/bin/sh\n", { mode: 0o755 })
+    writeFileSync(join(base, "drop"), "99")
+    const busy = run("true")
+    expect(busy.status).toBe(255)
+    expect(busy.stderr).not.toContain("locked")
+    writeFileSync(join(base, "locked"), "")
+    writeFileSync(join(base, "drop"), "99")
+    const locked = run("true")
+    expect(locked.status).toBe(255)
+    expect(locked.stderr).toContain("may be locked")
+  })
+
   it("never runs a command again that may have started", () => {
     writeFileSync(join(base, "lose"), "")
     const res = run("true")
     expect(res.status).toBe(255)
     expect(res.stderr).toContain("Connection reset")
+    expect(res.stderr).not.toContain("locked")
     expect(lines("ran")).toHaveLength(1)
   })
 
