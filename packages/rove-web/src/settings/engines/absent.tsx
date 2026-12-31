@@ -3,7 +3,12 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SETTINGS_FLASH } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useId, useState } from "react"
-import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../../engine-pick/engine-install.tsx"
+import {
+  EngineInstallButtons,
+  EngineInstallDetails,
+  EngineInstallNote,
+  useEngineInstall,
+} from "../../engine-pick/engine-install.tsx"
 import type { AppModel } from "../../model.ts"
 import { EngineIcon, type EngineIconData } from "../../ui/brand/engine-icon.tsx"
 import {
@@ -39,6 +44,7 @@ function AbsentRow(props: {
         <span className={engNameClass(true)}>{e.name}</span>
         {e.install && !install.state ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
         <EngineInstallNote install={install} name={e.name} />
+        <EngineInstallDetails install={install} />
       </span>
       {e.install ? (
         <div

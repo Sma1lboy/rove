@@ -4,7 +4,7 @@ import { SETTINGS_FLASH } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useState } from "react"
-import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../engine-pick/engine-install.tsx"
+import { EngineInstallButtons, useEngineInstall } from "../engine-pick/engine-install.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
@@ -17,18 +17,15 @@ import {
   ENG_SHEET_FACTS,
   ENG_SUB,
   ENG_TITLE,
-  engDotClass,
   engPhoneInstallClass,
-  engStatusClass,
 } from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
 import {
   EngineFacts,
   EngineRename,
   type EngineSetting,
+  EngineStatus,
   type Run,
-  TONE,
-  health,
   installable,
 } from "./settings-engine-detail.tsx"
 
@@ -58,7 +55,13 @@ export function EnginesPhone(props: {
         ))}
       </PhoneGroup>
       {opened && (
-        <EngineSheet engine={opened} run={props.run} setDefault={props.setDefault} onClose={() => setOpen(null)} />
+        <EngineSheet
+          model={props.model}
+          engine={opened}
+          run={props.run}
+          setDefault={props.setDefault}
+          onClose={() => setOpen(null)}
+        />
       )}
     </>
   )
@@ -74,7 +77,6 @@ function EngineRow(props: {
 }) {
   const { engine: e, run } = props
   const install = useEngineInstall(props.model, e.id, props.reload)
-  const tone = TONE[health(e).tone]
   return (
     <div className={`${ENG_PHONE_ROW} flex-wrap ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
       <Button variant="row" className={ENG_PHONE_OPEN} aria-haspopup="dialog" onClick={props.onOpen}>
@@ -85,12 +87,9 @@ function EngineRow(props: {
             {e.renamedFrom ? <span className={ENG_SUB}>{e.renamedFrom}</span> : null}
             {e.custom && !e.renamedFrom ? <span className={ENG_SUB}>{ts("engines.customTag")}</span> : null}
           </span>
-          <span className={engStatusClass(tone)}>
-            <span className={engDotClass(tone)} aria-hidden="true" />
-            {ts(health(e).key.slice("settings.".length))}
+          <EngineStatus engine={e} install={install}>
             {e.isDefault && <span className={ENG_PHONE_DEFAULT}>· {ts("engines.defaultMark")}</span>}
-          </span>
-          <EngineInstallNote install={install} name={e.name} />
+          </EngineStatus>
         </span>
       </Button>
       {e.binaryFound !== false && (
@@ -113,12 +112,14 @@ function EngineRow(props: {
 }
 
 function EngineSheet(props: {
+  model: AppModel
   engine: EngineSetting
   run: Run
   setDefault: (id: string, onDone?: () => void) => Promise<unknown>
   onClose: () => void
 }) {
   const { engine: e, run } = props
+  const install = useEngineInstall(props.model, e.id)
   const [renaming, setRenaming] = useState(false)
   const [renamingBusy, setRenamingBusy] = useState(false)
   const canDefault = !e.isDefault && e.canBeDefault && e.binaryFound !== false
@@ -127,7 +128,7 @@ function EngineSheet(props: {
       {(close) => (
         <div className={SHEET_LIST}>
           <div className={ENG_SHEET_FACTS}>
-            <EngineFacts engine={e} />
+            <EngineFacts engine={e} install={install} />
           </div>
           {renaming ? (
             <div className={ENG_SHEET_FACTS}>

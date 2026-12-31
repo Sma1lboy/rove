@@ -1,17 +1,25 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { runInShell } from "../new-session/new-session-shell.ts"
 import { engineIconsChanged } from "../sessions/engine-icons.ts"
 import { createStore, useStore } from "../store.ts"
-import { HINT } from "../ui/controls/text.ts"
+import { BRIEF, HINT } from "../ui/controls/text.ts"
+
+const LOOK_MS = 5_000
+const MINUTE = 60_000
+const LONG_MS = 2 * MINUTE
+const KEPT_LINES = 20
 
 interface Install {
   readonly busy: boolean
-  readonly line?: string
+  readonly done?: boolean
+  readonly since?: number
+  readonly heard?: number
+  readonly said?: readonly string[]
   readonly error?: string
   readonly needsNode?: boolean
   readonly command?: string
@@ -40,12 +48,16 @@ export function useEngineInstall(model: AppModel, id: string, onDone?: () => voi
   })
   const start = () => {
     if (installs.get()[id]?.busy) return
-    setInstall(id, { busy: true })
+    const since = Date.now()
+    setInstall(id, { busy: true, since, heard: since })
     model.client
       /* act-ok: 3 install button has busy */
-      .request("engine.install", { id }, (line) => setInstall(id, { busy: true, line }))
+      .request("engine.install", { id }, (line) => {
+        const said = [...(installs.get()[id]?.said ?? []), line].slice(-KEPT_LINES)
+        setInstall(id, { busy: true, since, heard: Date.now(), said })
+      })
       .then(() => {
-        setInstall(id)
+        setInstall(id, { busy: false, done: true })
         engineIconsChanged()
         done.current?.()
       })
@@ -62,6 +74,31 @@ export function useEngineInstall(model: AppModel, id: string, onDone?: () => voi
   return { state, start }
 }
 
+export function useForgetInstalled(): void {
+  useEffect(
+    () => () => installs.set(Object.fromEntries(Object.entries(installs.get()).filter(([, state]) => !state.done))),
+    [],
+  )
+}
+
+export function useInstallWords(state: Install | undefined): string | undefined {
+  const [, look] = useState(0)
+  const busy = state?.busy === true
+  useEffect(() => {
+    if (!busy) return
+    const timer = setInterval(() => look((n) => n + 1), LOOK_MS)
+    return () => clearInterval(timer)
+  }, [busy])
+  if (state?.done) return t("engineFailure.installed")
+  if (!busy) return undefined
+  const now = Date.now()
+  const quiet = Math.floor((now - (state.heard ?? now)) / MINUTE)
+  if (quiet > 0) return t("engineFailure.installQuiet", { count: quiet })
+  const long = now - (state.since ?? now)
+  if (long >= LONG_MS) return t("engineFailure.installLong", { count: Math.floor(long / MINUTE) })
+  return t("engineFailure.installing")
+}
+
 export function EngineInstallButtons(props: {
   readonly model: AppModel
   readonly install: EngineInstall
@@ -71,7 +108,8 @@ export function EngineInstallButtons(props: {
   readonly primary?: boolean
 }) {
   const { state, start } = props.install
-  const { command } = state ?? {}
+  const { command, done } = state ?? {}
+  if (done) return null
   return (
     <>
       <Button
@@ -94,11 +132,12 @@ export function EngineInstallButtons(props: {
 
 export function EngineInstallNote({ install, name }: { readonly install: EngineInstall; readonly name: string }) {
   const { state } = install
+  const words = useInstallWords(state)
   if (!state) return null
-  if (state.busy)
+  if (words)
     return (
-      <output className={`${HINT} block max-w-full truncate`} data-engine-installing>
-        {state.line ?? t("engineFailure.installing")}
+      <output className={`${HINT} block max-w-full`} data-engine-installing>
+        {words}
       </output>
     )
   if (state.needsNode) return <ErrorLine>{t("engineFailure.needsNode", { engine: name })}</ErrorLine>
@@ -106,5 +145,24 @@ export function EngineInstallNote({ install, name }: { readonly install: EngineI
     <ErrorLine className="max-h-24 overflow-y-auto whitespace-pre-wrap">
       {`${t("engineFailure.installFailed", { engine: name })}\n${state.error ?? ""}`}
     </ErrorLine>
+  )
+}
+
+export function EngineInstallSaid({ install }: { readonly install: EngineInstall }) {
+  const { busy, said } = install.state ?? {}
+  if (!busy || !said) return null
+  return <pre className={BRIEF}>{said.join("\n")}</pre>
+}
+
+export function EngineInstallDetails({ install }: { readonly install: EngineInstall }) {
+  const [open, setOpen] = useState(false)
+  if (!install.state?.busy || !install.state.said) return null
+  return (
+    <div className="flex w-full min-w-0 flex-col items-start gap-1" data-engine-said>
+      <Button variant="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t("engineFailure.installSaid")}
+      </Button>
+      {open && <EngineInstallSaid install={install} />}
+    </div>
   )
 }

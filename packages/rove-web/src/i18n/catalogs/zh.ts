@@ -39,6 +39,7 @@ import { zh as rail } from "../rail.ts"
 import { zh as review } from "../review.ts"
 import { zh as runLog } from "../run-log.ts"
 import { zh as settings } from "../settings.ts"
+import { zh as setUp } from "../settings/set-up.ts"
 import { zh as snapshot } from "../snapshot.ts"
 import { zh as spaces } from "../spaces/space-page.ts"
 import { zh as transcript } from "../transcript.ts"
@@ -78,6 +79,7 @@ export const zh: WebCatalog = Object.assign(
   browserImport,
   bots,
   chat,
+  setUp,
   snapshot,
   spaces,
 )
