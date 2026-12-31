@@ -3,8 +3,9 @@ import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/claude-code-loca
 import { APPROVAL_DEFERRED, ASK_DEFERRED, ASK_IN_WORDS } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
+import { headlessLive } from "../src/transcript/headless-live.ts"
 import { EMPTY, addPage, entryMarkdown, parseNotice } from "../src/transcript/transcript-data.ts"
-import { ToolRow } from "../src/transcript/transcript-parts.tsx"
+import { LiveOutputKey, ToolRow } from "../src/transcript/transcript-parts.tsx"
 
 const call = (id: string, name: string, input: unknown) =>
   JSON.stringify({
@@ -187,4 +188,30 @@ test("what the owner says after skipping a question is their own message, and th
   )
   expect(entries[0]).toMatchObject({ role: "user", text: "Good morning" })
   expect(entries[1]).toMatchObject({ role: "system", notice: { rove: "skip", summary: "Which day?" } })
+})
+
+test("an open question stands on its card alone, and has its row again when the card is gone", () => {
+  const tool = {
+    callId: "call-1",
+    name: "AskUserQuestion",
+    summary: "",
+    input: { questions: [{ question: "Ship it?" }] },
+  }
+  const row = () =>
+    renderToStaticMarkup(
+      <LiveOutputKey.Provider value="T/tab-1">
+        <ToolRow tool={tool as never} failed={false} running show={{ output: false, edits: false }} />
+      </LiveOutputKey.Provider>,
+    )
+  const card = (id: string) => headlessLive.set({ "T/tab-1": { ask: { id, question: true } } as never })
+  try {
+    card("call-1:0")
+    expect(row()).toBe("")
+    card("call-10:0")
+    expect(row()).toContain('data-tp-part="tool')
+    headlessLive.set({})
+    expect(row()).toContain('data-tp-part="tool')
+  } finally {
+    headlessLive.set({})
+  }
 })

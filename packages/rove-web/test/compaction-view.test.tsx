@@ -32,7 +32,7 @@ afterAll(() => {
 })
 
 const { BotPanel } = await import("../src/bots/bot-panel.tsx")
-const { doing, headlessLive, liveKey } = await import("../src/transcript/headless-live.ts")
+const { doing, headlessLive, liveKey, turnProgress } = await import("../src/transcript/headless-live.ts")
 const { locale } = await import("../src/i18n/index.ts")
 const { useLiveChat } = await import("../src/transcript/transcript-live.tsx")
 const { rememberTranscript } = await import("../src/lib/transcript-cache.ts")
@@ -265,5 +265,79 @@ test("the message a session was started with shows in Chat until the engine has 
     expect(view(asks)).toContain("engine start-up text")
   } finally {
     openingWords.set({})
+  }
+})
+
+test("a new bot says it is getting ready, without a clock, until something was said in its chat", () => {
+  const bot = {
+    id: "BOT-NEW",
+    label: "Star",
+    repo: "/bots/star",
+    connector: "bot",
+    engine: { protocol: "claude" },
+    rowStatus: { kind: "running" },
+    tabStatus: { "tab-1": { kind: "running" } },
+  } as unknown as TaskRow
+  const at = new Date().toISOString()
+  const said = (role: string, text: string) => ({ index: 0, role, at, text, tools: [] })
+  const statusOf = (task: TaskRow, entries: readonly object[], text = "", begins: boolean | "loading" = true) => {
+    const live = { working: true, text, settled: "", ask: null, error: null, tool: null, compacting: false }
+    headlessLive.set({ [liveKey(task.id, "tab-1")]: live as never })
+    function Probe() {
+      const read = { entries: entries as never, transcript: null, begins: begins === "loading" ? undefined : begins }
+      return useLiveChat({ model: makeModel(task), task, active: true, ...read }).status
+    }
+    return renderToStaticMarkup(<Probe />)
+  }
+  try {
+    for (const entries of [[], [said("system", "[wake]")]]) {
+      expect(statusOf(bot, entries)).toContain("Getting ready")
+      expect(statusOf(bot, entries)).not.toContain("turn-time")
+    }
+    for (const entries of [[said("user", "hi")], [said("assistant", "Hello, I am Star.")]])
+      expect(statusOf(bot, entries)).not.toContain("Getting ready")
+    expect(statusOf(bot, [], "Hello")).not.toContain("Getting ready")
+    const step = { callId: "c1", name: "Bash", summary: "ls", input: { command: "ls" } }
+    const atWork = [{ index: 400, role: "assistant", at, text: "", tools: [step] }]
+    const began = Date.now() - 90_000
+    const progress = { startedAt: began, movedAt: Date.now(), phase: "tool" }
+    turnProgress.set({ [liveKey(bot.id, "tab-1")]: { progress, skew: 0 } as never })
+    expect(statusOf(bot, atWork)).toContain("Getting ready")
+    expect(statusOf(bot, atWork, "", false)).not.toContain("Getting ready")
+    expect(statusOf(bot, atWork, "", false)).toContain("turn-time")
+    expect(statusOf(bot, [], "", "loading")).toBe("")
+    expect(statusOf({ ...bot, connector: undefined } as TaskRow, [])).not.toContain("Getting ready")
+  } finally {
+    turnProgress.set({})
+    headlessLive.set({})
+  }
+})
+
+test("a bot's words have their time above them from the start, as the saved ones do", () => {
+  const bot = {
+    id: "BOT-TIME",
+    label: "Star",
+    repo: "/b",
+    connector: "bot",
+    engine: { protocol: "claude" },
+  } as unknown as TaskRow
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  const said = (at: string) => ({ index: 0, role: "assistant", at, text: "Earlier", tools: [] })
+  const threadOf = (task: TaskRow, entries: readonly object[]) => {
+    const live = { working: true, text: "Hello, I am Star.", settled: "", ask: null, error: null, tool: null }
+    headlessLive.set({ [liveKey(task.id, "tab-1")]: { ...live, compacting: false } as never })
+    const Probe = () =>
+      useLiveChat({ model: makeModel(task), task, active: true, entries: entries as never, transcript: null }).thread
+    return renderToStaticMarkup(<Probe />)
+  }
+  const times = (html: string) => html.match(/Today \d/g)?.length ?? 0
+  try {
+    expect(times(threadOf(bot, []))).toBe(1)
+    expect(threadOf(bot, []).indexOf("Today")).toBeLessThan(threadOf(bot, []).indexOf("live-text"))
+    expect(times(threadOf(bot, [said(ago(600))]))).toBe(1)
+    expect(times(threadOf(bot, [said(ago(1))]))).toBe(0)
+    expect(times(threadOf({ ...bot, connector: undefined } as TaskRow, []))).toBe(0)
+  } finally {
+    headlessLive.set({})
   }
 })
