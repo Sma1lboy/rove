@@ -29,6 +29,7 @@ import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-
 import {
   type TabsRpc,
   markCliTabSession,
+  patchSeededTab,
   readDaemonTabs,
   seedCanonicalTab,
   whenReopened,
@@ -243,6 +244,15 @@ async function resumeGaveUp(rpc: HostedSessionRpc, key: string, vendor: VendorId
   }
 }
 
+async function forgetUnbegun(client: TabsRpc, target: PromptTarget, tabId: string, said: string): Promise<boolean> {
+  const row = (await readDaemonTabs(client, target.id))?.tabs.find((tab) => tab.id === tabId)
+  if (row?.kind !== "engine" || !row.spawned || !row.sessionId) return false
+  const { sessionIdentity, history } = protocolEntry(row.vendor ?? target.vendor)
+  if (!sessionIdentity?.unknownSession?.test(said)) return false
+  if ((await history.readHistory(row.sessionId)).length > 0) return false
+  return patchSeededTab(client, target.id, tabId, {}, ["spawned"])
+}
+
 export async function reviveTab(
   client: TabsRpc,
   target: PromptTarget,
@@ -332,7 +342,12 @@ export async function reviveTab(
     }
     return revived
   } catch (error) {
-    if (error instanceof ApiError) throw error
+    if (error instanceof ApiError) {
+      const unbegun =
+        !opts.requireResume && (await forgetUnbegun(client, target, tabId, error.message).catch(() => false))
+      if (unbegun) return await reviveTab(client, target, tabId, worktree, { ...opts, replaceExited: true })
+      throw error
+    }
     if (error instanceof RemoteEngineLaunchError) {
       throw new ApiError(error.message, error.code, {
         taskId: target.id,

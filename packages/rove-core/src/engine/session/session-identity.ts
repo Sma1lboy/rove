@@ -1,5 +1,6 @@
 export interface EngineSessionIdentity {
   readonly pinFlag?: string
+  readonly unknownSession?: RegExp
   readonly sessionControlFlags?: readonly string[]
   readonly resumeArgv?: (base: readonly string[], sessionId: string) => readonly string[]
   readonly forkArgv?: (base: readonly string[], sourceId: string, newId?: string | null) => readonly string[] | null

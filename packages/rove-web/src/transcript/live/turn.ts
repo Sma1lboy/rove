@@ -90,6 +90,12 @@ export function turnText(facts: TurnFacts, phase: TurnPhase | undefined): string
   return facts.last ? t("turn.after", { now, last: facts.last }) : now
 }
 
+export function waitedText(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 60) return minutes < 1 ? "" : t("turn.waitedMinutes", { n: minutes })
+  return t("turn.waitedHours", { h: Math.floor(minutes / 60), m: minutes % 60 })
+}
+
 export const planText = (plan: TurnPlan): string => t("turn.plan", { done: plan.done, total: plan.total })
 
 export const screenSign = (screen: ScreenChat, steps: number): string =>

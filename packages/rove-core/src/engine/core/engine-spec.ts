@@ -137,6 +137,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     programStatus: { app: "claude-code", turnOverWhileWorking: /^\d+ [\w ,]+ still running$/ },
     sessionIdentity: {
       pinFlag: "--session-id",
+      unknownSession: /No conversation found with session ID/,
       sessionControlFlags: ["--session-id", "--resume", "-r", "--continue", "-c", "--from-pr"],
       resumeArgv: (base, id) => [...base, "--resume", id],
       forkArgv: (base, sourceId, newId) => {

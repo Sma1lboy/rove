@@ -1,6 +1,7 @@
 import { t } from "../../i18n/index.ts"
 import { commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
 import { shellCommandsInCodexExecScript } from "../tool-results.ts"
+import { askedQuestions } from "../transcript-data.ts"
 
 type Kind =
   | "edit"
@@ -29,6 +30,7 @@ export interface StepBrief {
   readonly summary: string
   readonly line: string
   readonly file?: boolean
+  readonly asks?: true
 }
 
 type TitleOf = (taskId: string) => string | undefined
@@ -221,6 +223,7 @@ function briefOf(acts: readonly Act[]): StepBrief | null {
 }
 
 const EDITS = /edit|write|replace|create|patch/
+const ASKS = /^(?:askuserquestion|request_user_input)$/i
 const PLANS = /^(?:todowrite|task(?:create|update|list|get)|update_plan)$/
 
 function toolActs(name: string, input: unknown, titleOf: TitleOf): Act[] {
@@ -268,6 +271,10 @@ export function stepBrief(
   titleOf: TitleOf,
   running: boolean,
 ): StepBrief {
+  if (ASKS.test(tool.name) || askedQuestions(tool.input).length > 0) {
+    const name = t("transcript.question")
+    return { name, summary: clip(askedQuestions(tool.input)[0] ?? ""), line: name, asks: true }
+  }
   const own = ownFileBrief(tool, running)
   if (own) return { name: own.name, summary: own.summary, line: own.summary }
   const brief = briefOf(toolActs(tool.name, tool.input, titleOf))

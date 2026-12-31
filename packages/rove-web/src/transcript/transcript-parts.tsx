@@ -19,7 +19,7 @@ import { headlessLive, liveKey } from "./headless-live.ts"
 import { stepBrief, withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
-import { TaskTitles, useNoticeLabel } from "./notice-label.ts"
+import { TaskTitles, noticeStatus, noticeSummary, useNoticeLabel } from "./notice-label.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
 import { type Entry, type ToolLine, askedQuestions, isVerbatim, namesFile } from "./transcript-data.ts"
@@ -206,8 +206,8 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
       summary={
         <>
           <span className={s.CHAT_TOOL_NAME}>{kind}</span>
-          {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{notice.status}</span>}
-          <span className={s.CHAT_TOOL_TEXT}>{notice.summary}</span>
+          {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{noticeStatus(notice.status)}</span>}
+          <span className={s.CHAT_TOOL_TEXT}>{noticeSummary(notice)}</span>
           {when && <span className={s.CHAT_ROW_WHEN}>{when}</span>}
         </>
       }

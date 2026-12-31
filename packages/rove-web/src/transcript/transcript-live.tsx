@@ -253,6 +253,8 @@ export function useLiveChat(o: {
   )
   const runningLine = runningStep?.line
   const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
+  const asks = runningStep?.asks === true
+  const askedAt = asks ? Date.parse(open?.at ?? "") : Number.NaN
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
   const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
@@ -260,7 +262,8 @@ export function useLiveChat(o: {
     <TurnStatus
       key={liveKey(task.id, engineTab ?? "")}
       live={liveKey(task.id, engineTab ?? "")}
-      since={compacting ? undefined : turn?.since}
+      since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
+      asks={asks}
       compacting={compacting}
       running={runningLine}
       last={lastStep?.line}

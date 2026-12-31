@@ -255,7 +255,34 @@ const reviveVerb = (caller: typeof cli | typeof web) => {
   return runVerb("tab-revive", { argv }, { client: daemon.client, runtime: defaultApiRuntime, caller })
 }
 
+function recordClaude() {
+  vi.stubEnv("HOME", home)
+  const dir = join(home, ".claude", "projects", "elsewhere")
+  mkdirSync(dir, { recursive: true })
+  const message = { role: "user", content: SAID }
+  writeFileSync(join(dir, "abc-123.jsonl"), `${JSON.stringify({ type: "user", message, timestamp: SAID_AT })}\n`)
+}
+
+const RUNNING = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+
+it("a conversation the engine never began starts under the same id instead of failing every time", async () => {
+  vi.stubEnv("HOME", home)
+  host.engine = "engine"
+  host.afterOpen = RUNNING
+  host.screens = [NO_CONVERSATION]
+  host.screen = INPUT_SCREEN
+  expect(await reviveVerb(cli)).toMatchObject({ revived: true, resumed: false, sessionId: "abc-123" })
+  const launches = host.calls
+    .filter(({ name }) => name === "pty.open")
+    .map(({ payload }) => String((payload.command as string[])[2]))
+  expect(launches).toEqual([
+    expect.stringContaining("--resume abc-123"),
+    expect.stringContaining("--session-id abc-123"),
+  ])
+})
+
 it("an engine that gives up after it reopened is an error that says why, not resumed", async () => {
+  recordClaude()
   host.screen = NO_CONVERSATION
   await expect(reviveVerb(cli)).rejects.toMatchObject({
     code: "SESSION_FAILED",
@@ -263,9 +290,8 @@ it("an engine that gives up after it reopened is an error that says why, not res
   })
 })
 
-const RUNNING = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
-
 it("an engine that is up for a moment and then gives up is an error too", async () => {
+  recordClaude()
   host.engine = "engine"
   host.afterOpen = RUNNING
   host.screens = ["Loading", "Loading"]

@@ -12,11 +12,30 @@ const ROVE_LABEL = {
   routine: "transcript.roveRoutine",
 } as const
 
+const STATUS = {
+  succeeded: "transcript.noteDone",
+  completed: "transcript.noteDone",
+  failed: "transcript.failed",
+  killed: "transcript.noteStopped",
+  stopped: "transcript.noteStopped",
+} as const
+
+export const noticeStatus = (status: string): string =>
+  status in STATUS ? t(STATUS[status as keyof typeof STATUS]) : status
+
+const isTask = (notice: Notice): boolean => notice.kind === "task notification"
+const isCommand = (notice: Notice): boolean => isTask(notice) && notice.summary.startsWith("Background command ")
+
+export const noticeSummary = (notice: Notice): string =>
+  isCommand(notice) && notice.status === "completed" ? "" : notice.summary
+
 export function useNoticeLabel(): (notice: Notice) => string {
   const titleOf = useContext(TaskTitles)
   return (notice) =>
     !notice.rove
-      ? notice.kind
+      ? isTask(notice)
+        ? t(isCommand(notice) ? "transcript.noteCommand" : "transcript.noteTask")
+        : notice.kind
       : notice.rove === "peer"
         ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
         : t(ROVE_LABEL[notice.rove])
