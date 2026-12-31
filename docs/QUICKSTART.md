@@ -1,6 +1,24 @@
 # Quick start
 
-Run Claude Code, Codex, Copilot, and other coding agents side by side in one terminal, each in its own git worktree and branch. You need git and at least one supported engine CLI on your `PATH` ([Engines](ENGINES.md)).
+Run Claude Code, Codex, Copilot, and other coding agents side by side, each in its own git worktree and branch. You need git and a coding agent with an account. Rove calls the agent an **engine**. No agent yet? See [how to get one](ENGINES.md#if-you-have-no-agent-yet). On a Mac without git, run `xcode-select --install` once.
+
+A **worktree** is a separate copy of your project on its own branch, so two agents do not overwrite each other's files.
+
+## Desktop app
+
+The easiest way to start. [Download the app](DESKTOP.md#download) for macOS, Windows or Linux. If Rove is not installed, click **Install Rove**. The first page then shows what is still missing. Click **Start your first session**, choose a folder, type what you want done, and click the arrow.
+
+## In a browser
+
+[Install Rove](#install), then run:
+
+```bash
+rove --web
+```
+
+Open the first link it prints. You get the same first page as in the desktop app ([Web client](WEB.md)).
+
+The rest of this page uses the terminal.
 
 ## Install
 
@@ -46,7 +64,7 @@ Check that `git` and your engine have a ✓. Before the first launch the daemon,
 
 ## First launch
 
-Start Rove inside a git repository with at least one commit:
+Start Rove in the folder you want to work in. A git repository with at least one commit is best, because each session can then have its own worktree. In a plain folder, the agent changes your files directly.
 
 ```bash
 cd your-repo
@@ -55,7 +73,7 @@ rove
 
 The welcome dialog checks your engines, then offers shell completions and the agent skill (`↑`/`↓` select, `enter` confirm, `esc` close).
 
-With no sessions yet, click **Start a session with a prompt** to create a worktree and launch your engine right away, or press `n` in the sidebar for the full **New session** page.
+With no sessions yet, click **Start a session with a prompt** to create a worktree and launch your engine right away, or press `n` in the sidebar for the full **New session** page. That button shows only in a git repository with a commit and an agent ready; otherwise use `n`.
 
 **Using Codex?** Open `/hooks` in the Codex pane and approve the Rove hook command so activity badges update.
 
@@ -64,7 +82,7 @@ With no sessions yet, click **Start a session with a prompt** to create a worktr
 ## Your first session
 
 1. Press `n` in the sidebar, or `ctrl+a` `n` from any pane, to open **New session**.
-2. Click **Choose folder** and pick your repo (**+ Open folder…** browses for it). Chips for its base branch and the engine sit below the message box. For a workspace already in the sidebar there is also a **Worktree** chip; leave it on **Worktree**.
+2. Click **Choose folder** and pick your repo or folder (**+ Open folder…** browses for it). Chips for its base branch and the engine sit below the message box. For a workspace already in the sidebar there is also a **Worktree** chip; leave it on **Worktree**.
 3. Type a first message, for example `Create rove-onboarding-a.txt with one line in it`, and press `enter` or click **Create**. The session's engine tab opens.
 4. Press `ctrl+a` `z` to open **Files**, click **Changes**, select the file, and press `d` to read what changed.
 5. Press `ctrl+q` to go back to the sidebar. There, `r` renames the session and `enter` opens it again.
@@ -149,6 +167,6 @@ More fixes: [Troubleshooting](TROUBLESHOOTING.md).
 
 - [Concepts](CONCEPTS.md): workspaces, sessions, and worktrees.
 - [The TUI](TUI.md): sidebar marks, Inbox, diff review, and pages.
-- [Desktop](DESKTOP.md), [Web](WEB.md), [iOS](IOS.md), and [Android](ANDROID.md): other clients.
+- [iOS](IOS.md) and [Android](ANDROID.md): use Rove from your phone.
 - [CLI reference](CLI.md) and [rove api](API.md): shell and scripting commands.
 - [Configuration](CONFIGURATION.md): engines, themes, and notifications.

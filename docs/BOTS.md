@@ -14,15 +14,17 @@ Use a bot for ongoing work like morning summaries, tracking what waits on you, o
 rove bot create "Scout" --prompt "Each morning, tell me which of my pull requests need me."
 ```
 
+Bots use Claude Code. If you have only Codex, add `--engine codex`.
+
 That creates `~/.rove/bots/scout/`, writes the prompt into its `SOUL.md`, opens its pinned session, and sends its first message. Leave out `--prompt` and the bot asks what it is for.
 
 In Rove on the web or desktop:
 
-1. Click **Bots** in the sidebar, then **New bot**.
-2. Pick what it should do: the ready-made **Rove** bot, a role (**PR Watch**, **Daily Brief**, **Researcher**, **Reviewer**), or **Something else**.
-3. Change the name or the purpose if you like, then click **Create**.
+1. Click **Bots** in the sidebar. If you already have a bot, click **New bot**.
+2. Pick the ready-made **Rove** bot or a role (**PR Watch**, **Daily Brief**, **Researcher**, **Reviewer**), then click **Set up** with its name, for example **Set up Daily Brief**. To describe your own, click **Custom bot** at the top.
+3. For a role, change the name or the purpose if you like, then click **Create**. For the Rove bot, click **Add**.
 
-The bot opens its chat, says in a line or two what it will do, and offers two or three first jobs as a card. Leave **What it is for** empty and the bot asks you instead, then writes your answers into `SOUL.md`.
+The bot opens its chat, says in a line or two what it will do, and offers two or three first jobs as a card. Leave the large text box empty and the bot asks you instead, then writes your answers into `SOUL.md`.
 
 The rows under the purpose box set the bot up:
 
