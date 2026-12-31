@@ -66,9 +66,20 @@ if (has("05")) await cam.shot("05", null, async () => {
   await cam.plate("after")
 })
 
+// the screen itself, recorded by the Mac until told to stop
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+const record = (file: string) => {
+  const proc = Bun.spawn(["screencapture", "-x", "-v", file], { stdin: "pipe", stdout: "ignore", stderr: "ignore" })
+  return async () => {
+    proc.stdin.write("q"); await proc.stdin.flush()
+    if ((await Promise.race([proc.exited, sleep(15000).then(() => "late")])) === "late") { console.log("the recording did not stop on a key: interrupted"); proc.kill("SIGINT"); await Promise.race([proc.exited, sleep(10000)]) }
+  }
+}
+if (has("rectest")) { const stop = record(`${out}/rectest.mov`); await sleep(3500); await stop(); console.log("rectest done") }
+
 if (has("06")) {
   await cam.rest()
-  const sys = (script: string) => Bun.spawnSync(["osascript", "-e", `tell application "System Events" to ${script}`]).stdout.toString().trim()
+  const sys = (script: string) => { const r = Bun.spawnSync(["osascript", "-e", `tell application "System Events" to ${script}`]); const bad = r.stderr.toString().trim(); if (bad && !/Invalid index|不能获得|Can.t get/.test(bad)) console.log("osascript:", bad.slice(0, 200)); return r.stdout.toString().trim() }
   const [wx, wy] = sys(`tell process "Rove" to get position of window 1`).split(", ").map(Number) as [number, number]
   const APPLE = "Install Command Line Developer Tools"
   const apple = (what: string) => sys(`tell process "${APPLE}" to ${what}`)
@@ -78,43 +89,45 @@ if (has("06")) {
     const one = { first: () => one, isVisible: async () => (await box()) !== null, boundingBox: box, textContent: async () => name }
     return one
   }
-  const press = (name: string) => cam.click(part(`button "${name}" of window 1`, name), { mark: `apple-${name}`, act: () => apple(`click button "${name}" of window 1`) })
   const screen = async (name: string) => { await cam.event(`screen-${name}`); Bun.spawnSync(["screencapture", "-x", `${out}/${take}/06/screen-${name}.png`]) }
-  const buttons = () => apple("get name of every button of window 1")
+  const press = async (name: string, picture: string) => {
+    await cam.mark(`apple-${name}`, part(`button "${name}" of window 1`, name))
+    await cam.beat(1300)
+    await screen(picture)
+    await cam.click(part(`button "${name}" of window 1`, name), { mark: `apple-${name}`, act: () => console.log(`pressed ${name}:`, apple(`click button "${name}" of window 1`)) })
+  }
   await cam.shot("06", null, async () => {
+    const stop = record(`${out}/${take}/06/screen.mov`)
+    await cam.event("recording")
+    await sleep(1500)
     console.log("window at", wx, wy, "page", JSON.stringify(await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])))
     await markRows(); await cam.mark("tools", button("安装 Apple 开发者工具"))
     await cam.beat(900)
     await screen("before")
     await cam.click(button("安装 Apple 开发者工具"), { mark: "tools" })
-    await cam.until("dialogUp", async () => /安装/.test(buttons()), { timeout: 60 })
-    await cam.mark("apple", part("window 1", "dialog")); await cam.mark("apple-安装", part(`button "安装" of window 1`, "安装"))
-    await cam.beat(1300)
-    await screen("asks")
-    await press("安装")
-    await cam.until("licence", async () => /同意/.test(buttons()), { timeout: 60 })
-    await cam.mark("apple-同意", part(`button "同意" of window 1`, "同意"))
-    await cam.beat(1300)
-    await screen("licence")
-    await press("同意")
-    // downloading and installing: every change of the dialog's words is an event with a picture of the screen
+    // Apple's dialog: every change of its words is an event with a picture of the screen; its buttons are pressed as they come
     let last = "", n = 0
-    await cam.until("finished", async () => {
-      if (/跳过/.test(sys(`tell process "FontRegistryUIAgent" to get name of every button of window 1`))) { sys(`tell process "FontRegistryUIAgent" to click button "跳过" of window 1`); await cam.event(`fontPrompt${n}`) }
-      const info = apple("get {name of every button of window 1, value of every static text of window 1}")
-      const key = info.replace(/[0-9][0-9.]*/g, "").slice(0, 60)
-      if (key !== last) { last = key; n++; console.log(`${n}: ${info.slice(0, 160)}`); await screen(`step${n}`) }
-      return /完成/.test(info)
-    }, { timeout: 900 })
-    await cam.mark("apple-完成", part(`button "完成" of window 1`, "完成"))
-    await cam.beat(1300)
-    await screen("finished")
-    await press("完成")
-    await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 60 })
-    await markRows()
-    await cam.beat(1500)
-    console.log("first page:", await said())
-    await screen("after")
+    const did = new Set<string>()
+    try {
+      await cam.until("finished", async () => {
+        try {
+          if (/跳过/.test(sys(`tell process "FontRegistryUIAgent" to get name of every button of window 1`))) { sys(`tell process "FontRegistryUIAgent" to click button "跳过" of window 1`); await cam.event(`fontPrompt${n}`) }
+          const info = apple("get {name of every button of window 1, value of every static text of window 1}")
+          const key = info.replace(/[0-9][0-9.]*/g, "").slice(0, 80)
+          if (key !== last) { last = key; n++; await cam.event(`step${n}`); console.log(`step${n}: ${info.slice(0, 200)}`); if (n > 1) await screen(`step${n}`) }
+          if (n === 1 && !did.has("mark")) { did.add("mark"); await cam.mark("apple", part("window 1", "dialog")) }
+          const names = apple("get name of every button of window 1").split(", ")
+          for (const name of ["安装", "同意"]) if (names.includes(name) && !did.has(name)) { did.add(name); await press(name, name === "安装" ? "asks" : "licence") }
+          return names.includes("完成")
+        } catch (error) { console.log("in Apple's dialog:", String(error).slice(0, 300)); return false }
+      }, { timeout: 800 })
+      await press("完成", "finished")
+      await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 60 })
+      await markRows()
+      await cam.beat(1500)
+      console.log("first page:", await said())
+      await screen("after")
+    } finally { await stop() }
   })
 }
 
@@ -137,17 +150,28 @@ if (has("07")) await cam.shot("07", ROWS, async () => {
 })
 
 if (has("08")) await cam.shot("08", ROWS, async () => {
-  await markRows(); await cam.mark("start", button("开始第一个会话"))
+  await markRows(); await cam.mark("start", button("开始第一个会话")); await cam.mark("signIn", button("登录 Claude"))
   await cam.beat(600)
+  await cam.plate("before")
+  await cam.slow(SLOW)
+  await cam.click(button("登录 Claude"), { mark: "signIn" })
+  await cam.beat(400)
+  await cam.slow(1)
+  await cam.lens(WHOLE)
+  await cam.until("session", { text: "终端" }, { timeout: 40 })
+  await cam.beat(1500)
+  await cam.plate("session")
+  // the sign-in itself is simulated: an invented account in Claude's own file; no token, nobody signs in
   const file = `${process.env.HOME}/.claude.json`
   const had = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
   writeFileSync(file, JSON.stringify({ ...had, oauthAccount: { emailAddress: "lin@example.com", displayName: "Lin" } }, null, 2))
   await cam.event("wrote")
   await cam.until("signedIn", async () => /已登录/.test(await said()), { timeout: 90 })
   await markRows()
-  await cam.beat(900)
+  await cam.beat(1200)
   console.log("first page:", await said())
   await cam.plate("ready")
+  await cam.lens(ROWS)
   await cam.slow(SLOW)
   await cam.move(button("开始第一个会话"))
   await cam.beat(700)

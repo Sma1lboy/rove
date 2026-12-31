@@ -240,9 +240,9 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       const t = now(), back = lensNow, away = back[2] !== layout[0]
       if (away) { blind = Infinity; await setLens([0, 0, layout[0]]); await sleep(120) }
       const still = async () => ((await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: rect[0], y: rect[1], width: rect[2], height: rect[3], scale: scale / DSF }, captureBeyondViewport: false })) as { data: string }).data
-      // in an app's window the first still at a new size can come half drawn: the second is whole
+      // in an app's window a still at a new size can come half drawn (seen: the first, and once the second): taken again until two in a row weigh the same
       let data = await still()
-      if (o.cdp) { const first = data.length; data = await still(); console.log(`plate ${name}: ${first} then ${data.length} characters`) }
+      for (let i = 0; o.cdp && i < 6; i++) { const had = data.length; data = await still(); if (Math.abs(data.length - had) < had * 0.01) break; console.log(`plate ${name}: ${had} then ${data.length} characters, again`) }
       if (away) { await setLens(back); await sleep(120); if (lastFrame) keep(lastFrame.data, now()); blind = Date.now() / 1000 }
       const file = `plate-${name}.png`
       await Bun.write(join(shotDir, file), Buffer.from(data, "base64"))
