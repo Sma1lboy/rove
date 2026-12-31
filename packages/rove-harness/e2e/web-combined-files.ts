@@ -64,9 +64,9 @@ async function quoteInView(page: Page, task: string): Promise<void> {
   const inLine = !!box && !!note && Math.abs(box.y - note.y) <= 1 && Math.abs(box.height - note.height) <= 1
   check("desktop: Quote stands in one line with Note", inLine && box.x + box.width < note.x, { box, note })
   await quote.click()
-  const typed = () => JSON.stringify(api(home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  const typed = async () => (await page.locator("[data-composer] textarea").filter({ visible: true }).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value))).join("")
   const wanted = `${work}/mix/big.ts:${BIG_LINE}-${BIG_LINE + 1}`
-  check("desktop: the quote names the file in full and its lines", await until(async () => typed().includes(wanted)), typed().slice(-500))
+  check("desktop: the quote names the file in full and its lines", await until(async () => (await typed()).includes(wanted)), (await typed()).slice(-500))
 }
 
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
