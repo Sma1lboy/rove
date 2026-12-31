@@ -14,6 +14,8 @@ import { codexUsageToSnapshot, numberOr } from "./usage"
 interface CodexParseState {
   readonly calls?: ReadonlyMap<string, number>
   readonly completed?: ReadonlySet<string>
+  readonly inTurn?: boolean
+  readonly gap?: number
   readonly messages: readonly Message[]
   readonly latestUsage: EngineUsageSnapshot | undefined
   readonly latestUsageTimestampMs: number | null
@@ -31,6 +33,15 @@ export const codexFold = (sessionId: string): JsonlFold<CodexParseState> => ({
   initial: () => emptyState,
   step: (line, state) => foldRolloutChunk(line, state, sessionId),
   messages: (state) => state.messages,
+  gap: (state) => state.gap ?? 0,
+  open: ({ calls, completed, messages }, from, to) => {
+    const asked = [...(calls ?? [])].filter(([id, at]) => at >= from && at < to && !completed?.has(id))
+    if (asked.length === 0) return false
+    const ended = new Set(
+      messages.flatMap((m) => m.blocks.flatMap((b) => (b.type === "tool_result" ? [b.callId] : []))),
+    )
+    return asked.some(([id]) => !ended.has(id))
+  },
 })
 
 export function parseRolloutRaw(filePath: string, raw: string, sessionId: string): EngineHistory {
@@ -54,6 +65,7 @@ function applyRolloutEventMsg(
   calls: Map<string, number>,
   completed: Set<string>,
   writableMessages: () => Message[],
+  unknown: () => void,
 ): boolean {
   const event = parsed.payload
   if (!isObject(event)) return true
@@ -91,7 +103,10 @@ function applyRolloutEventMsg(
     const messages = writableMessages()
     const original = index === undefined ? undefined : messages[index]
     if (index !== undefined && original) messages[index] = { ...original, blocks }
-    else messages.push({ role: "assistant", blocks, timestamp, sessionId })
+    else {
+      unknown()
+      messages.push({ role: "assistant", blocks, timestamp, sessionId })
+    }
     return true
   }
   return false
@@ -108,6 +123,10 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
   let latestUsage = prev.latestUsage
   let latestUsageTimestampMs = prev.latestUsageTimestampMs
   let scheduled = prev.scheduled === true
+  let { inTurn, gap } = prev
+  const unknown = () => {
+    if (!inTurn) gap = (updatedMessages ?? prev.messages).length + 1
+  }
 
   for (const line of chunk.split("\n")) {
     const trimmed = line.trim()
@@ -130,6 +149,8 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
       const msg = scheduled ? { ...item, scheduled: true as const } : item
       scheduled = false
       const block = msg.blocks[0]
+      if (!(updatedMessages ?? prev.messages).length || (block?.type === "tool_result" && !calls.has(block.callId)))
+        unknown()
       if (block?.type === "tool_call") calls.set(block.callId, (updatedMessages ?? prev.messages).length)
       if (block?.type === "tool_result" && completed.has(block.callId)) {
         if (msg.blocks.length > 1) writableMessages().push({ ...msg, blocks: msg.blocks.slice(1) })
@@ -150,12 +171,13 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
     if (parsed.type === "event_msg" && isObject(parsed.payload) && parsed.payload.type === "task_started") {
       const by = isObject(parsed.payload.turn_attribution) ? parsed.payload.turn_attribution.turn_trigger : undefined
       scheduled = by === "goal"
+      inTurn = true
     }
 
     if (
       parsed.type === "event_msg" &&
       typeof parsed.timestamp === "string" &&
-      applyRolloutEventMsg(parsed, parsed.timestamp, sessionId, calls, completed, writableMessages)
+      applyRolloutEventMsg(parsed, parsed.timestamp, sessionId, calls, completed, writableMessages, unknown)
     ) {
       continue
     }
@@ -186,6 +208,8 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
     messages: updatedMessages ?? prev.messages,
     latestUsage,
     latestUsageTimestampMs,
+    inTurn,
+    gap,
     ...(scheduled ? { scheduled } : {}),
   }
 }

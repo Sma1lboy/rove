@@ -38,3 +38,11 @@ test("an earlier page that would not fit is left out, and so is every page befor
   expect(indexes(reply)).toEqual([10, 11])
   expect(reply.olderCursor).toBe("before-10")
 })
+
+test("a message that is read again with its picture or output added takes the place of the kept one", () => {
+  const kept = keptFrom({ history: { messages: page(10, 3) }, olderCursor: "before-10" })
+  const [again] = page(11, 1, 20)
+  const reply = keptReply(keptNewer(kept, { messages: [again as RawMessage, ...page(13, 1)] }), "after-13")
+  expect(indexes(reply)).toEqual([10, 11, 12, 13])
+  expect(reply.history?.messages?.[1]).toEqual(again as RawMessage)
+})

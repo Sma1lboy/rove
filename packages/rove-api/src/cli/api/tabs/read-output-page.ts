@@ -228,6 +228,7 @@ export function historyEnvelope(
       piece,
       id: piece.window.ids[i] as number,
       ln: piece.window.lines[i] as number,
+      place: piece.window.places?.[i] ?? (piece.window.ids[i] as number),
     })),
   )
   const oldest = pieces[0] as (typeof pieces)[number]
@@ -261,11 +262,11 @@ export function historyEnvelope(
       sessionId,
       messages: page.map((message, i) => {
         const f = flat[start + i] as (typeof flat)[number]
-        return { ...(message as object), index: indexOf(f.piece, f.id) }
+        return { ...(message as object), index: indexOf(f.piece, f.place) }
       }),
       returnedMessageCount: page.length,
       ...(total === undefined || chain ? {} : { totalMessages: total }),
-      firstIndex: startAt ? indexOf(startAt.piece, startAt.id) : indexOf(newest, newest.window.next.id),
+      firstIndex: startAt ? indexOf(startAt.piece, startAt.place) : indexOf(newest, newest.window.next.id),
       limited: limited || pieces.some((p) => p.window.limited),
     },
     cursor: endAt

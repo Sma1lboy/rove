@@ -52,13 +52,14 @@ const refByTime = (message: Message): Message =>
 
 export function clipToSegment(window: HistoryWindow, from: HistoryPos | undefined): HistoryWindow {
   if (!from) return window
-  const keep = window.ids.flatMap((id, i) => (id >= from.id ? [i] : []))
+  const keep = window.ids.flatMap((id, i) => (Math.min(id, window.places?.[i] ?? id) >= from.id ? [i] : []))
   const atStart = keep.length < window.ids.length || window.first.line <= from.line
   return {
     ...window,
     messages: keep.map((i) => window.messages[i] as HistoryWindow["messages"][number]),
     ids: keep.map((i) => window.ids[i] as number),
     lines: keep.map((i) => window.lines[i] as number),
+    ...(window.places ? { places: keep.map((i) => window.places?.[i] as number) } : {}),
     first: atStart ? from : window.first,
     hasOlder: atStart ? false : window.hasOlder,
   }

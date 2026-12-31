@@ -23,10 +23,18 @@ export function keptFrom(reply: Pick<ReadReply, "history" | "olderCursor">): Kep
   return { parts: [{ messages, older: reply.olderCursor ?? null, size: sizeOf(messages) }] }
 }
 
-export function keptNewer(kept: KeptPages, page: Page, older?: string | null): KeptPages {
+function replaced(part: Part, again: ReadonlyMap<number | undefined, RawMessage>): Part {
+  if (!part.messages.some((m) => again.has(m.index))) return part
+  const messages = part.messages.map((m) => again.get(m.index) ?? m)
+  return { ...part, messages, size: sizeOf(messages) }
+}
+
+export function keptNewer(was: KeptPages, page: Page, older?: string | null): KeptPages {
   const all = indexed(page)
-  const newest = kept.parts.at(-1)?.messages.at(-1)?.index ?? -1
+  const newest = was.parts.at(-1)?.messages.at(-1)?.index ?? -1
   const fresh = all.filter((m) => (m.index ?? 0) > newest)
+  const again = new Map(all.map((m) => [m.index, m]))
+  const kept = { ...was, parts: was.parts.map((part) => replaced(part, again)) }
   const last = kept.parts.at(-1)
   if (!fresh.length || !last) return kept
   const cut = fresh.length === all.length && !!older && last.messages.length > 0

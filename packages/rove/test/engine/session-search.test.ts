@@ -208,4 +208,22 @@ describe("searchTasks over a transcript file", () => {
     expect(whole.matches.map((m) => m.snippet)).toEqual(["ancient relay"])
     expect(whole.truncated).toBe(false)
   })
+
+  it("finds the same whatever the person's own ripgrep settings say", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "rove-search-"))
+    const file = path.join(dir, "plain.jsonl")
+    await writeFile(file, `${said(1, "rotate the relay token")}\n`)
+    fake.tabs.set("big", ["s-config"])
+    fake.files.set("s-config", file)
+    vi.stubEnv("RIPGREP_CONFIG_PATH", path.join(dir, "ripgreprc"))
+    try {
+      for (const setting of ["--color=always", "--null", "--glob=!*.jsonl"]) {
+        await writeFile(path.join(dir, "ripgreprc"), `${setting}\n`)
+        const { matches } = await searchTasks([task], "relay", 10)
+        expect(matches.map((m) => m.snippet)).toEqual(["rotate the relay token"])
+      }
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
