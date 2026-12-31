@@ -55,6 +55,7 @@ export const EntryView = memo(function EntryView(props: {
   ended: ReadonlyMap<string, string>
   live: boolean
   tail: number
+  answered?: boolean
   thinking?: string
   show: TranscriptShow
   flash: boolean
@@ -196,6 +197,7 @@ export const EntryView = memo(function EntryView(props: {
           count={folded}
           earlier={folded < steps.length}
           bad={bad}
+          calm={props.answered}
           open={props.show.open}
           className={hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
         >
