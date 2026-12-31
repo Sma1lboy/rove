@@ -6,13 +6,12 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { useStore } from "../../store.ts"
-import { type MenuItem, menu, openMenu } from "../../ui.ts"
+import { menu, openMenu } from "../../ui.ts"
 import { spacesOf } from "../space-list.ts"
 import { pinItems } from "./pin-menu.ts"
 import { pins } from "./pins.ts"
 
-export function PinButton(props: { model: AppModel; task: TaskRow; narrow?: boolean; also?: readonly MenuItem[] }) {
-  const { model, task, narrow, also = [] } = props
+export function PinButton({ model, task, narrow }: { model: AppModel; task: TaskRow; narrow?: boolean }) {
   useLocale()
   useStore(spacesOf(model.client))
   const pinned = task.id in useStore(pins)
@@ -23,7 +22,7 @@ export function PinButton(props: { model: AppModel; task: TaskRow; narrow?: bool
       <GlassButton
         kind="spaces"
         label={label}
-        onClick={() => menu.set({ x: 0, y: 0, items: [...also, ...pinItems(model, task)], fromKeyboard: true })}
+        onClick={() => menu.set({ x: 0, y: 0, items: pinItems(model, task), fromKeyboard: true })}
       >
         <Icon name="more" size="lg" />
       </GlassButton>

@@ -10,6 +10,7 @@ import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { labelTool, withoutName } from "./live/step-brief.ts"
 import { MarkdownView } from "./markdown-view.tsx"
+import { InlineCode } from "./markdown/md-link.tsx"
 import { type LiveInline, blockNotice, splitWords, useTyped } from "./screen-chat.ts"
 import { isVerbatim, namesFile } from "./transcript-data.ts"
 import { NoticeRow } from "./transcript-parts.tsx"
@@ -28,33 +29,50 @@ function words(piece: LiveInline, offset: number): ReactNode {
   })
 }
 
-function Inline({ inline }: { inline: readonly LiveInline[] }) {
+function Inline({ inline, writing }: { inline: readonly LiveInline[]; writing: boolean }) {
   let offset = 0
+  const runs: LiveInline[][] = []
+  for (const piece of inline) {
+    const last = runs.at(-1)
+    if (piece.code && last?.[0]?.code) last.push(piece)
+    else runs.push([piece])
+  }
   return (
     <>
-      {inline.map((piece) => {
-        const at = offset
-        offset += piece.text.length
-        const key = `${at}${piece.fresh ? "f" : ""}`
-        return piece.code ? (
-          <code key={key} className={s.MD_CODE}>
-            {words(piece, at)}
-          </code>
-        ) : piece.bold ? (
-          <strong key={key}>{words(piece, at)}</strong>
+      {runs.map((run, i) => {
+        const drawn = run.map((piece) => {
+          const at = offset
+          offset += piece.text.length
+          return { at, key: `${at}${piece.fresh ? "f" : ""}`, words: words(piece, at) }
+        })
+        const [first] = drawn
+        if (run[0]?.code)
+          return (
+            <InlineCode
+              key={first?.at}
+              text={run.map((piece) => piece.text).join("")}
+              writing={i === runs.length - 1 && (writing || run.at(-1)?.fresh === true)}
+            >
+              {drawn.map((piece) => (
+                <Fragment key={piece.key}>{piece.words}</Fragment>
+              ))}
+            </InlineCode>
+          )
+        return run[0]?.bold ? (
+          <strong key={first?.key}>{first?.words}</strong>
         ) : (
-          <Fragment key={key}>{words(piece, at)}</Fragment>
+          <Fragment key={first?.key}>{first?.words}</Fragment>
         )
       })}
     </>
   )
 }
 
-function Part({ part }: { part: ScreenPart }) {
+function Part({ part, writing }: { part: ScreenPart; writing: boolean }) {
   if (part.kind === "quote")
     return (
       <blockquote className={s.MD_QUOTE}>
-        <Inline inline={part.inline} />
+        <Inline inline={part.inline} writing={writing} />
       </blockquote>
     )
   if (part.kind === "para" && part.inline.length === 1 && part.inline[0]?.bold)
@@ -62,7 +80,7 @@ function Part({ part }: { part: ScreenPart }) {
   if (part.kind === "para")
     return (
       <p className={s.MD_P}>
-        <Inline inline={part.inline} />
+        <Inline inline={part.inline} writing={writing} />
       </p>
     )
   if (part.kind === "item")
@@ -70,7 +88,7 @@ function Part({ part }: { part: ScreenPart }) {
       <p className={s.LIVE_ITEM} style={{ paddingLeft: `${part.depth * 16}px` }}>
         <span className={s.LIVE_ITEM_MARK}>{part.marker === "-" ? "•" : part.marker}</span>
         <span className="min-w-0">
-          <Inline inline={part.inline} />
+          <Inline inline={part.inline} writing={writing} />
         </span>
       </p>
     )
@@ -83,7 +101,7 @@ function Part({ part }: { part: ScreenPart }) {
           {head?.map((cell, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a table's columns keep their order
             <th key={i} className={s.MD_CELL}>
-              <Inline inline={cell} />
+              <Inline inline={cell} writing={writing} />
             </th>
           ))}
         </tr>
@@ -95,7 +113,7 @@ function Part({ part }: { part: ScreenPart }) {
             {row.map((cell, x) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a table's columns keep their order
               <td key={x} className={s.MD_CELL}>
-                <Inline inline={cell} />
+                <Inline inline={cell} writing={writing} />
               </td>
             ))}
           </tr>
@@ -149,7 +167,7 @@ function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
   )
 }
 
-function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
+function Block({ block, detail, writing }: { block: ScreenBlock; detail?: ReactNode; writing: boolean }) {
   if (block.kind === "note" && detail)
     return (
       <ChatFoldRow
@@ -184,7 +202,7 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
         <div className={s.MD}>
           {block.parts.map((part, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a message's parts keep their order as it grows
-            <Part key={i} part={part} />
+            <Part key={i} part={part} writing={writing && i === block.parts.length - 1} />
           ))}
         </div>
       </div>
@@ -295,19 +313,21 @@ export function ScreenBlocks({
   menu,
   onAnswer,
   skip,
+  working = false,
 }: {
   blocks: readonly ScreenBlock[]
   details: ReadonlyMap<number, ReactNode>
   menu: ScreenMenu | null
   onAnswer: (keys: string) => unknown
   skip?: string
+  working?: boolean
 }) {
   const typed = useTyped(blocks)
   return (
     <div data-tp-part="live">
       {typed.map((block, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
-        <Block key={i} block={block} detail={details.get(i)} />
+        <Block key={i} block={block} detail={details.get(i)} writing={working && i === typed.length - 1} />
       ))}
       {menu && <Menu menu={menu} onAnswer={onAnswer} skip={skip} />}
     </div>
