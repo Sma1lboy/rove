@@ -367,22 +367,24 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
         </>
       )}
-      {!narrow && !folded && !settingsOn && <RailGrip rail={rail} />}
     </nav>
   )
   if (settingsOn && pack?.manifest.slots?.["rail.frame"]) return nav
   return (
-    <ThemeSlot
-      slot="rail.frame"
-      data={{
-        unreadCount: unread,
-        taskCount: tasks.length + remoteTasks.length,
-        groupBy: grouping === "state" ? "state" : "project",
-        sortBy: filters.sort,
-        folded,
-        narrow,
-      }}
-      fallback={nav}
-    />
+    <>
+      <ThemeSlot
+        slot="rail.frame"
+        data={{
+          unreadCount: unread,
+          taskCount: tasks.length + remoteTasks.length,
+          groupBy: grouping === "state" ? "state" : "project",
+          sortBy: filters.sort,
+          folded,
+          narrow,
+        }}
+        fallback={nav}
+      />
+      {!narrow && !folded && !settingsOn && !pack?.manifest.slots?.["rail.frame"]?.hidden && <RailGrip rail={rail} />}
+    </>
   )
 })

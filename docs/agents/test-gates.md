@@ -35,6 +35,7 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | question over a running session (`e2e:ask-running`) | if the question cards, the chat's floating status line, the demo or the check changed | same | no | no | no |
 | slow or failed question answers (`e2e:ask-delivery`) | if the question cards, `gate.answer`, the gate store or the check changed | same | no | no | no |
 | session blocks (`e2e:blocks`) | if the blocks of a session, their storage, `app.tsx`, the native Browser's placement, the shared drag helpers or the check changed | same | no | no | no |
+| lines you drag to resize (`e2e:grips`) | if `ResizeGrip`, the sidebar's edge, the dividers between blocks, the frame's classes or the check changed | same | no | no | no |
 | Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
 | publishing in Desktop's browser (`e2e:desktop-publish`) | no | no | no | no | no |
 | marking up a page (`e2e:markup`; `e2e:desktop-markup` in Desktop, no visible window) | no | no | no | no | no |

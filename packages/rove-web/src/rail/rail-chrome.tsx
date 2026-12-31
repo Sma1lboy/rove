@@ -23,6 +23,7 @@ import { PHONE_HEAD_ROW, PhoneBarTitle, PhonePageHead } from "../ui/phone/phone.
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { ICON_BUTTON_DOT, RAIL_BAR } from "../ui/shell/panel.ts"
+import { RAIL_GRIP } from "../ui/shell/shell.ts"
 import { lastGroup } from "./phone-return.ts"
 import { withOpenAsks } from "./rail-asks.ts"
 import { needsPerson } from "./rail-glyphs.ts"
@@ -47,6 +48,7 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
   return (
     <ResizeGrip
       edge="right"
+      className={RAIL_GRIP}
       title={t("layout.railResize")}
       aria-valuenow={Math.round(width ?? RAIL_DEFAULT_PX)}
       aria-valuemin={RAIL_MIN_PX}
