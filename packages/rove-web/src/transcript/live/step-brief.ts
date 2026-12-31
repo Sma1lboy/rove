@@ -1,7 +1,8 @@
+import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { t } from "../../i18n/index.ts"
 import { commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
 import { shellCommandsInCodexExecScript } from "../tool-results.ts"
-import { askedQuestions } from "../transcript-data.ts"
+import { type ToolLine, askedQuestions } from "../transcript-data.ts"
 
 type Kind =
   | "edit"
@@ -299,4 +300,47 @@ export function labelTool(
         ? { query: rest }
         : undefined
   return input || !rest ? { callId, name, summary: rest, input } : { callId, name: label, summary: "", input }
+}
+
+const ON_SCREEN: Readonly<Record<string, readonly [name: string, field: string]>> = {
+  update: ["Edit", "file_path"],
+  search: ["Grep", "pattern"],
+  fetch: ["WebFetch", "url"],
+  "web search": ["WebSearch", "query"],
+  task: ["Task", "description"],
+  agent: ["Task", "description"],
+  explore: ["Task", "description"],
+  skill: ["Skill", "skill"],
+}
+
+function screenTool(name: string, arg: string): ReturnType<typeof labelTool> {
+  const known = ON_SCREEN[name.toLowerCase()]
+  const said = arg.match(/^(?:\w+: )?"(.*?)"/)?.[1] ?? arg
+  if (known) return { callId: "", name: known[0], summary: arg, input: { [known[1]]: said } }
+  const tool = labelTool(`${name} ${arg}`)
+  return tool.input ? tool : { ...tool, name: name.replace(" - ", " ") }
+}
+
+const GROUPS = { reading: "read", searching: "find", listing: "list", running: "run" } as const
+
+export function runningGroup(text: string): keyof typeof GROUPS | undefined {
+  const [, verb] = text.match(/^(reading|searching|listing|running)\b.* \d+ .*(?:…|\.\.\.)$/i) ?? []
+  return verb?.toLowerCase() as keyof typeof GROUPS | undefined
+}
+
+export function screenBrief(
+  block: Pick<Extract<ScreenBlock, { kind: "tool" }>, "name" | "arg" | "state">,
+  titleOf: TitleOf,
+  saved?: ToolLine,
+): StepBrief {
+  const running = block.state === "running"
+  const known = running && saved ? stepBrief(saved, titleOf, true) : undefined
+  if (block.name) {
+    const brief = stepBrief(screenTool(block.name, block.arg), titleOf, running)
+    return known?.name === brief.name ? known : brief
+  }
+  const group = running ? runningGroup(block.arg) : undefined
+  if (!group) return { name: "", summary: block.arg, line: block.arg }
+  const what = t(group === "running" ? "step.someScript" : "step.files")
+  return known ?? (briefOf([{ kind: GROUPS[group], what }]) as StepBrief)
 }

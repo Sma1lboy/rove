@@ -281,7 +281,11 @@ function parseDrafts(rows: readonly ScreenRow[], width: number): Draft[] {
       continue
     }
     if (!/^\s*⎿/.test(text) && /^[⏺● ] \S/.test(text) && row[0]?.text.length === 1 && row[0].fg && grey(row[0])) {
-      drafts.push(newTool("", text.slice(LEAD), "running"))
+      const said = text.slice(LEAD).replace(HINT, "")
+      const [, name = "", arg = ""] = `⏺ ${said}`.match(TOOL) ?? []
+      const named =
+        name !== "" && (!name.endsWith(" ") || row.some((run) => run.bold && run.text.trim() === name.trim()))
+      drafts.push(named ? newTool(name.trim(), arg.replace(/\)$/, ""), "running") : newTool("", said, "running"))
       continue
     }
     if (/^[⏺●] /.test(text)) {

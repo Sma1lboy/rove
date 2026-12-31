@@ -184,6 +184,7 @@ export const en = {
     script: "a {language} script",
     someScript: "a script",
     command: "a running command",
+    files: "files",
     packages: "packages",
   },
   own: {
@@ -389,6 +390,7 @@ export const zh: typeof en = {
     script: "一段 {language} 脚本",
     someScript: "一段脚本",
     command: "正在跑的命令",
+    files: "文件",
     packages: "依赖",
   },
   own: {

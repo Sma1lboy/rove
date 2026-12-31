@@ -24,7 +24,7 @@ import {
   unwritten,
   useHeadlessLive,
 } from "./headless-live.ts"
-import { labelTool, stepBrief } from "./live/step-brief.ts"
+import { labelTool, screenBrief, stepBrief } from "./live/step-brief.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
 import { Outbox, SentFollowUps } from "./outbox.tsx"
@@ -236,20 +236,21 @@ export function useLiveChat(o: {
       : "",
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: session names and the language are the cues
-  const lineOf = useCallback(
-    (tool: ToolLine | undefined, running: boolean) =>
-      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running),
+  const titleOf = useCallback(
+    (id: string) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label,
     [model, labelsKey, locale],
+  )
+  const lineOf = useCallback(
+    (tool: ToolLine | undefined, running: boolean) => tool && stepBrief(tool, titleOf, running),
+    [titleOf],
   )
   const onScreen = tail?.blocks.at(-1)
   const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
   const runningStep = useMemo(
     () =>
       lineOf(open, true) ??
-      (headless?.tool
-        ? lineOf(labelTool(headless.tool), true)
-        : drawn && lineOf(labelTool(`${drawn.name} ${drawn.arg}`), true)),
-    [lineOf, open, headless?.tool, drawn],
+      (headless?.tool ? lineOf(labelTool(headless.tool), true) : drawn && screenBrief(drawn, titleOf)),
+    [lineOf, titleOf, open, headless?.tool, drawn],
   )
   const runningLine = runningStep?.line
   const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
@@ -342,6 +343,7 @@ export function useLiveChat(o: {
             details={details}
             menu={screen?.menu ?? null}
             working={screen?.working}
+            running={open}
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab && // act-ok: 1 picked answer locks the question
