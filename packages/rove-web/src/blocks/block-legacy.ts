@@ -1,6 +1,5 @@
 import type { TaskPanel } from "../panels/panel-model.ts"
 
-const MODE_KEY = "rove.web.chatModeTasks"
 const OPEN_KEY = "rove.web.panelOpen"
 const SIDE_KEY = "rove.web.chatSidebar"
 
@@ -26,25 +25,14 @@ export function carryPanels(panels: Readonly<Record<string, TaskPanel>>, sideCha
   )
 }
 
-let chats: Set<string> | null = null
+const onTerminal = new Set<string>()
 
-function onChat(): Set<string> {
-  if (chats) return chats
-  try {
-    const raw: unknown = JSON.parse(kept("localStorage", MODE_KEY) ?? "[]")
-    chats = new Set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [])
-  } catch {
-    chats = new Set()
-  }
-  return chats
-}
-
-export const leftOnChat = (taskId: string): boolean => onChat().has(taskId)
+export const opensOnTerminal = (taskId: string): boolean => onTerminal.has(taskId)
 
 export function openOnChat(taskId: string): void {
-  onChat().add(taskId)
+  onTerminal.delete(taskId)
 }
 
 export function openOnTerminal(taskId: string): void {
-  onChat().delete(taskId)
+  onTerminal.add(taskId)
 }

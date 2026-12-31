@@ -4,7 +4,6 @@ type Obj = { [key: string]: Json }
 const query = new URLSearchParams(globalThis.location?.search)
 const on = query.has("blocks")
 const KEPT = "rove.demo.blocks.tabs"
-const CHAT_KEY = "rove.web.chatModeTasks"
 const SESSION = "T-WORK"
 
 const isObj = (v: Json | undefined): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v)
@@ -97,8 +96,6 @@ const row = (one: Made): Obj => ({
 
 export function demoBlocksSetup(ops: Obj): void {
   if (query.has("zh") && isObj(ops["prefs.get"]) && isObj(ops["prefs.get"].prefs)) ops["prefs.get"].prefs.locale = "zh"
-  if (!on) return
-  if (localStorage.getItem(CHAT_KEY) === null) localStorage.setItem(CHAT_KEY, JSON.stringify([SESSION]))
 }
 
 export function demoBlocks(op: string, args: Obj, tabsOf: (taskId: string) => Json[]): Json | undefined {

@@ -42,7 +42,7 @@ import {
   rootDropBox,
   splitAt,
 } from "./block-layout.ts"
-import { leftOnChat } from "./block-legacy.ts"
+import { opensOnTerminal } from "./block-legacy.ts"
 import {
   type Blocks,
   activate,
@@ -146,7 +146,7 @@ export const BlockWorkspace = memo(function BlockWorkspace({ model, task, tabs, 
   const base =
     stored ??
     seedBlocks(placed, keptPanel(task.id), {
-      terminalFirst: !leftOnChat(task.id),
+      terminalFirst: opensOnTerminal(task.id),
       ...(picked ? { picked } : {}),
       ...(size ? { width: size.w } : {}),
       ...(packWidth ? { packWidth } : {}),
