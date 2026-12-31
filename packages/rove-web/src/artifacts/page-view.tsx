@@ -1,4 +1,3 @@
-import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import {
@@ -126,7 +125,7 @@ export function PageView(props: {
           {...SANDBOX_FRAME}
           src={ARTIFACT_PAGE}
           onLoad={onLoad}
-          className={`${ARTIFACT_FRAME} ${shown ? staleClass(stale) : "opacity-0"}`}
+          className={`${ARTIFACT_FRAME} ${shown ? (stale ? "opacity-50 select-none" : "") : "opacity-0"}`}
         />
       )}
     </>
