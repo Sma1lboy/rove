@@ -1,4 +1,4 @@
-import { engineWait } from "@sma1lboy/rove-api/cli/api/tabs/setup-screen.ts"
+import { engineWait } from "@sma1lboy/rove-core/engine/screen/setup-screen.ts"
 import { describe, expect, it } from "vitest"
 
 const themePicker = ["WelcometoClaudeCodev2.1.358", "", "Let'sgetstarted.", "", "❯✔Auto(matchterminal)", "Darkmode"]

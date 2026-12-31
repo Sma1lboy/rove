@@ -1,6 +1,6 @@
-import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
-import { detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { engineSpec } from "../core/engine-spec.ts"
+import { detectEngineStatus } from "../routing/engine-status.ts"
 
 export type EngineWait = "signIn" | "setup"
 

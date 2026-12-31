@@ -11,6 +11,7 @@ import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history/hist
 import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import { type SearchableTask, taskConversations } from "@sma1lboy/rove-core/engine/history/search/task-conversations.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { engineWait } from "@sma1lboy/rove-core/engine/screen/setup-screen.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type TerminalTab, leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
@@ -48,7 +49,6 @@ import {
   historyEnvelope,
 } from "./read-output-page.ts"
 import { hadEarlierConversation, readsStartedOver } from "./read-output-started-over.ts"
-import { engineWait } from "./setup-screen.ts"
 
 export {
   boundedTail,

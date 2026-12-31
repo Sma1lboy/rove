@@ -47,6 +47,7 @@ import {
   engNameClass,
   engStatusClass,
 } from "../ui/pages/settings.ts"
+import { NotInstalled } from "./engines/absent.tsx"
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
@@ -59,7 +60,6 @@ import {
   health,
   installable,
 } from "./settings-engine-detail.tsx"
-import { NotInstalled } from "./settings-engines-absent.tsx"
 import { useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
 

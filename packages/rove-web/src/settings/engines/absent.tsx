@@ -3,9 +3,9 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SETTINGS_FLASH } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useId, useState } from "react"
-import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../engine-pick/engine-install.tsx"
-import type { AppModel } from "../model.ts"
-import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../../engine-pick/engine-install.tsx"
+import type { AppModel } from "../../model.ts"
+import { EngineIcon, type EngineIconData } from "../../ui/brand/engine-icon.tsx"
 import {
   ENG_ABSENT_COMMAND,
   ENG_ABSENT_HEAD,
@@ -18,9 +18,9 @@ import {
   engChevronClass,
   engCollapseClass,
   engNameClass,
-} from "../ui/pages/settings.ts"
-import { ts } from "./settings-copy.ts"
-import type { EngineSetting } from "./settings-engine-detail.tsx"
+} from "../../ui/pages/settings.ts"
+import { ts } from "../settings-copy.ts"
+import type { EngineSetting } from "../settings-engine-detail.tsx"
 
 function AbsentRow(props: {
   engine: EngineSetting
