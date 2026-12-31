@@ -3,10 +3,11 @@ import type { AppModel } from "../../model.ts"
 import { useSelector } from "../../store.ts"
 import { headlessLive, liveKey } from "../../transcript/headless-live.ts"
 import { leaveUnsent, lost, stops } from "../../transcript/outbox-store.ts"
-import { hasLiveScreen, screenFacts } from "../../transcript/screen-chat.ts"
+import { type ScreenFacts, hasLiveScreen, screenFacts } from "../../transcript/screen-chat.ts"
 import { backToComposer, splitRefs } from "../../transcript/uploads/refs.ts"
 import { toast } from "../../ui.ts"
 import { dropSend, onceKey, recordSend } from "../../unsent/log.ts"
+import { cutMidway, lineBack } from "../../unsent/take-back.ts"
 import { streamKey } from "../term-contract.ts"
 import { choosingWords } from "./ime.ts"
 
@@ -18,6 +19,12 @@ const STEP_MS = 150
 
 type Wait = (ms: number) => Promise<unknown>
 const pause: Wait = (ms) => new Promise((done) => setTimeout(done, ms))
+
+const afterCut = (model: AppModel) => async (err: unknown) => {
+  if (!cutMidway(err)) throw err
+  await lineBack(model)
+  return true
+}
 
 export async function reclaimStopped(
   model: AppModel,
@@ -44,14 +51,28 @@ export async function reclaimStopped(
     }
     const text = now.draft
     onText(text)
-    await key(ESC)
-    await wait(STEP_MS)
-    await key(ESC)
-    for (let cleared = 0; cleared < QUIET_MS; cleared += STEP_MS) {
+    const press = async () => {
+      await key(ESC)
       await wait(STEP_MS)
-      if (facts()?.draft === "") return text
+      await key(ESC)
+      return false
     }
-    return null
+    for (;;) {
+      const cut = await press().catch(afterCut(model))
+      let seen: ScreenFacts | undefined
+      if (cut) {
+        const { [`${taskId}/${tabId}`]: _before, ...rest } = screenFacts.get()
+        screenFacts.set(rest)
+      }
+      for (let looked = 0; looked < (cut ? RECLAIM_MS : QUIET_MS); looked += STEP_MS) {
+        await wait(STEP_MS)
+        seen = facts()
+        if (seen?.draft === "" && !seen.working) return text
+        if (cut && seen) break
+      }
+      if (!cut) return null
+      if (!seen || seen.working || seen.draft !== text) throw new Error(t("connect.lostMidway"))
+    }
   }
   if (facts()?.working) toast(t("chatbar.stillWorking"), "error")
   return null
@@ -83,20 +104,26 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
       at: Date.now(),
       op: "tab.send",
       args: { taskId, tabId, prompt: kept.text },
-      failed: true,
     })
   }
   const run = async () => {
     try {
       const unanswered = Symbol()
       /* act-ok: 3 stop shows stopping state */
-      const asked = model.client.request("tab.interrupt", { taskId, tabId })
+      const asked = model.client.request("tab.interrupt", { taskId, tabId }).catch(afterCut(model))
       if ((await Promise.race([asked, wait(ANSWER_MS).then(() => unanswered)])) === unanswered)
         return toast(t("chatbar.stillWorking"), "error")
       left = await reclaimStopped(model, taskId, tabId, wait, queued, keep)
     } catch (e) {
       if (kept)
-        lost.add(leaveUnsent(taskId, tabId, { text: kept.text, at: Date.now(), failed: t("chatbar.notArrived") }))
+        lost.add(
+          leaveUnsent(taskId, tabId, {
+            text: kept.text,
+            at: Date.now(),
+            once: onceKey(),
+            failed: { unconfirmed: true },
+          }),
+        )
       toast(e instanceof Error ? e.message : String(e), "error")
     }
   }
