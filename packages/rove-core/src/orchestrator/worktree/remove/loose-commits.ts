@@ -19,6 +19,10 @@ export async function must(git: Git, args: readonly string[], env?: Record<strin
   return out.stdout
 }
 
+export const gitShell = (script: string, ...args: readonly string[]): string[] => {
+  return ["git", "-c", `alias.rove-sh=!f() {\n${script}\n}; f`, "rove-sh", ...args]
+}
+
 export const lines = (out: string): string[] => out.split("\n").filter(Boolean)
 
 export async function unheld(git: Git, tips: readonly string[], holders: readonly string[]): Promise<string[]> {
@@ -46,7 +50,7 @@ export async function commitNames(git: Git, ids: readonly string[]): Promise<str
 
 export async function looseCommits(git: Git, exec: ExecHost, cwd: string): Promise<string[]> {
   const dir = (await must(git, ["rev-parse", "--absolute-git-dir"])).trim()
-  const started = await exec.run(["sh", "-c", STARTED, "sh", dir], { cwd })
+  const started = await exec.run(gitShell(STARTED, dir), { cwd })
   if (started.exitCode !== 0) throw new Error(started.stderr.trim() || `${dir} could not be read`)
   const own = lines(await must(git, ["for-each-ref", "--format=%(objectname)", ...ITS_OWN]))
   const head = (await git(["rev-parse", "--verify", "--quiet", "HEAD"])).stdout.trim()

@@ -4,10 +4,10 @@ import { DEFAULT_CLONE_DIRS } from "../../../state/repos/worktree-clone.ts"
 import { parseDirtyPaths } from "../../dirty-paths.ts"
 import { smallIgnoredPaths } from "../salvage-ignored.ts"
 import type { SalvageDeps } from "../salvage.ts"
-import { type Git, LASTING_REFS, commitNames, leftBehind, lines, must, unheld } from "./loose-commits.ts"
+import { type Git, LASTING_REFS, commitNames, gitShell, leftBehind, lines, must, unheld } from "./loose-commits.ts"
 
-const MODULE_DIRS = `test ! -d "$1/modules" || find "$1/modules" -type d -name objects -exec sh -c '
-test ! -f "\${1%objects}HEAD" || printf "%s\\0" "\${1%/objects}"' sh {} \\;`
+const MODULE_DIRS = `test ! -d "$1/modules" ||
+find "$1/modules" "(" -type d -name objects -o -type f -name HEAD ")" -print0`
 
 export interface InnerRepo {
   readonly path: string
@@ -59,9 +59,12 @@ export async function innerRepos(
     (await must(git, ["rev-parse", "--absolute-git-dir"])).startsWith(`${gitDir}/modules/`)
   await lookIn(worktreePath, "", index ? { GIT_INDEX_FILE: index } : undefined)
 
-  const modules = await exec.run(["sh", "-c", MODULE_DIRS, "sh", gitDir], { cwd: worktreePath })
+  const modules = await exec.run(gitShell(MODULE_DIRS, gitDir), { cwd: worktreePath })
   if (modules.exitCode !== 0) throw new Error(modules.stderr.trim() || `${gitDir}/modules could not be read`)
-  for (const dir of modules.stdout.split("\0").filter(Boolean)) {
+  const seen = new Set(modules.stdout.split("\0"))
+  for (const objects of seen) {
+    const dir = path.posix.dirname(objects)
+    if (path.posix.basename(objects) !== "objects" || !seen.has(`${dir}/HEAD`)) continue
     const name = dir.slice(`${gitDir}/modules/`.length).replaceAll("/modules/", "/")
     add(name, await onlyHere(at(dir, [`--git-dir=${dir}`, "-c", "core.bare=true"]), true))
   }

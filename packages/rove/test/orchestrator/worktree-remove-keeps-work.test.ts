@@ -219,6 +219,24 @@ test.skipIf(process.getuid?.() === 0)("a read-only object database is told the s
   expect((await remove(true)).lost).toContain("new.txt")
 })
 
+test.skipIf(process.platform === "win32")("the same work is found where only git brings a shell", async () => {
+  detach()
+  const made = commit("n")
+  git(wt, "update-index", "--skip-worktree", "a.txt")
+  put("a.txt", "edited\n")
+  const tools = path.join(root, "tools")
+  fs.mkdirSync(tools)
+  for (const name of ["git", "du", "rm", "find", "grep", "cat", "cp"]) {
+    const found = (process.env.PATH ?? "").split(path.delimiter).find((dir) => fs.existsSync(path.join(dir, name)))
+    fs.symlinkSync(path.join(found ?? "", name), path.join(tools, name))
+  }
+  vi.stubEnv("PATH", tools)
+  await expect(remove()).rejects.toThrow(/DIRTY_WORKTREE.*a\.txt/)
+  const { ref } = await remove(true)
+  expect(git(repo, "show", `${ref}:a.txt`)).toBe("edited")
+  expect(lasting(made)).toContain(ref)
+})
+
 test("a locked worktree is refused before anything is touched, forced or not", async () => {
   detach()
   commit("n")
