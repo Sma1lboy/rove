@@ -375,7 +375,23 @@ export class TextDoc {
       if (this.state.get() !== s) return this.save()
       if (may !== "yes") return this.ask(may)
     }
-    await this.write(revOf(s.disk))
+    if (this.crossing(s) && !(await this.landed())) return
+    await this.write(revOf(this.state.get().disk))
+  }
+
+  private async landed(): Promise<boolean> {
+    const epoch = this.epoch
+    try {
+      const got = await this.source.read(revOf(this.state.get().disk) ?? undefined)
+      if (epoch !== this.epoch) return false
+      if (got !== "unchanged") this.arrive(this.unmarked(got))
+    } catch (err) {
+      if (epoch === this.epoch) this.put({ error: requestErrorText(err), refused: false })
+      this.schedule(RETRY_MS)
+      return false
+    }
+    const s = this.state.get()
+    return !s.conflict && !s.disk?.readOnly && this.pending(s)
   }
 
   private async ask(why: "touched" | "unmarked"): Promise<void> {

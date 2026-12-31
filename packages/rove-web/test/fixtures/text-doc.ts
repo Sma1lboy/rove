@@ -21,6 +21,7 @@ export function setup(initial: string | null, key = "k", room?: number) {
     text: initial,
     writes: [] as string[],
     fail: false,
+    away: false,
     keptAt: "",
     locked: false,
     lose: false,
@@ -43,11 +44,12 @@ export function setup(initial: string | null, key = "k", room?: number) {
     read: async (known) => {
       const got = file.text !== null && rev(file.text) === known ? "unchanged" : disk()
       if (file.slowRead) await Bun.sleep(file.slowRead)
+      if (file.away) throw new Error("offline")
       return got
     },
     write: async (text, base) => {
       if (file.slow) await Bun.sleep(file.slow)
-      if (file.fail) throw new Error("offline")
+      if (file.fail || file.away) throw new Error("offline")
       if ((disk()?.rev ?? null) !== base) return { conflict: disk(), ...(file.keptAt ? { kept: file.keptAt } : {}) }
       file.text = text
       file.writes.push(text)
