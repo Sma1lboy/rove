@@ -43,6 +43,19 @@ describe("what a folded line stands for", () => {
     expect(noteDetails(history, thoughts, blocks).get(1)?.thoughts).toEqual(["look first"])
     expect(names(3)).toEqual(["Bash-1"])
     expect(names(5)).toEqual(["Bash-2", "Bash-3"])
+    const running = (arg: string): ScreenBlock => ({
+      kind: "tool",
+      name: "",
+      arg,
+      state: "running",
+      result: [],
+      diff: [],
+    })
+    blocks[1] = running("Thinking for 1s, reading 1 file, searching for 1 pattern…(ctrl+o to expand")
+    blocks[5] = running("Running 2 shell commands…")
+    expect(names(1)).toEqual(["Read", "Grep"])
+    expect(noteDetails(history, thoughts, blocks).get(1)?.thoughts).toEqual(["look first"])
+    expect(names(5)).toEqual(["Bash-2", "Bash-3"])
   })
 })
 

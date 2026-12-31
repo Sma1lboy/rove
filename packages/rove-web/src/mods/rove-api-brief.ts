@@ -22,7 +22,7 @@ const webHost = (url: string | undefined): string => {
   }
 }
 
-const HEREDOC_BODY = /(<<-?\s*['"]?(\w+)['"]?[^\n]*)\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g
+const HEREDOC_BODY = /(<<-?\s*['"]?(\w+)['"]?[^\n]*)(?=\n)[\s\S]*?(?:\n\s*\2\s*(?=\n|$)|$)/g
 const RUNNERS = new Set(["bun", "bunx", "node", "npx", "tsx", "deno"])
 const PREFIXES = new Set(["env", "exec", "command", "time", "nohup"])
 const ROVE = /(?:^|\/)rove(?:\.(?:ts|js|mjs))?$/
@@ -46,7 +46,8 @@ export function commandSegments(command: string): string[][] {
     } else if (c === '"' || c === "'") {
       quote = c
       word ??= ""
-    } else if (c === "\\" && i + 1 < text.length) word = (word ?? "") + text[++i]
+    } else if (c === "#" && word === null) while (i + 1 < text.length && text[i + 1] !== "\n") i++
+    else if (c === "\\" && i + 1 < text.length) word = (word ?? "") + text[++i]
     else if (/\s/.test(c) && c !== "\n") end()
     else if (/[;&|\n()`]/.test(c)) {
       end()

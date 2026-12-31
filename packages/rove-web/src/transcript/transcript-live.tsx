@@ -24,7 +24,7 @@ import {
   unwritten,
   useHeadlessLive,
 } from "./headless-live.ts"
-import { labelTool, stepBrief } from "./live/step-brief.ts"
+import { labelTool, screenBrief, stepBrief } from "./live/step-brief.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
 import { Outbox, SentFollowUps } from "./outbox.tsx"
@@ -38,12 +38,12 @@ const NO_BLOCKS: readonly ScreenBlock[] = []
 const NO_TAILS: ReadonlyMap<number, number> = new Map()
 
 function buildNoteDetails(
-  tail: ReturnType<typeof liveTail> | null,
+  steps: ReturnType<typeof noteDetails> | undefined,
   transcript: Transcript | null,
 ): Map<number, ReactNode> {
   const out = new Map<number, ReactNode>()
-  if (!tail || !transcript) return out
-  for (const [at, detail] of noteDetails(transcript.entries, transcript.thoughts, tail.blocks)) {
+  if (!steps || !transcript) return out
+  for (const [at, detail] of steps) {
     if (detail.tools.length === 0 && detail.thoughts.length === 0) continue
     out.set(
       at,
@@ -217,7 +217,11 @@ export function useLiveChat(o: {
     () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
     [screen, live, entries, task.engine?.protocol],
   )
-  const details = useMemo(() => buildNoteDetails(tail, transcript), [tail, transcript])
+  const steps = useMemo(
+    () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
+    [tail, transcript],
+  )
+  const details = useMemo(() => buildNoteDetails(steps, transcript), [steps, transcript])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
   const terminalBusy = readsScreen
@@ -236,20 +240,21 @@ export function useLiveChat(o: {
       : "",
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: session names and the language are the cues
-  const lineOf = useCallback(
-    (tool: ToolLine | undefined, running: boolean) =>
-      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running),
+  const titleOf = useCallback(
+    (id: string) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label,
     [model, labelsKey, locale],
+  )
+  const lineOf = useCallback(
+    (tool: ToolLine | undefined, running: boolean) => tool && stepBrief(tool, titleOf, running),
+    [titleOf],
   )
   const onScreen = tail?.blocks.at(-1)
   const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
   const runningStep = useMemo(
     () =>
       lineOf(open, true) ??
-      (headless?.tool
-        ? lineOf(labelTool(headless.tool), true)
-        : drawn && lineOf(labelTool(`${drawn.name} ${drawn.arg}`), true)),
-    [lineOf, open, headless?.tool, drawn],
+      (headless?.tool ? lineOf(labelTool(headless.tool), true) : drawn && screenBrief(drawn, titleOf)),
+    [lineOf, titleOf, open, headless?.tool, drawn],
   )
   const runningLine = runningStep?.line
   const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
@@ -342,6 +347,8 @@ export function useLiveChat(o: {
             details={details}
             menu={screen?.menu ?? null}
             working={screen?.working}
+            running={open}
+            steps={steps}
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab && // act-ok: 1 picked answer locks the question
