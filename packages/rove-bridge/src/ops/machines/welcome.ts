@@ -7,11 +7,16 @@ import {
   summarizeEngines,
 } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { appleGitMissing, gitReady } from "@sma1lboy/rove-core/lib/node/process/apple-git.ts"
+import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { DEFAULT_BASE_REF, getCurrentBranch, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import type { OpTable } from "../types.ts"
+
+const APPLE_TOOLS_APP = "/System/Library/CoreServices/Install Command Line Developer Tools.app"
+const APPLE_TOOLS_MS = 10_000
 
 interface EngineChip {
   readonly id: string
@@ -37,7 +42,10 @@ export const welcomeDeps = {
       return null
     }
   },
-  gitOnPath: (): boolean => Bun.which("git") !== null,
+  gitReady: (): boolean => gitReady(),
+  appleGitMissing: (): boolean => appleGitMissing(),
+  run: (command: string, args: readonly string[]): Promise<number | null> =>
+    probe(command, args, APPLE_TOOLS_MS).then(({ code }) => code),
   async engines(): Promise<{
     usable: readonly VendorId[]
     signedOut: readonly VendorId[]
@@ -74,7 +82,7 @@ export const welcomeOps: OpTable = {
     async run() {
       const [{ usable, signedOut, programs, loginUnknown }, git] = await Promise.all([
         welcomeDeps.engines(),
-        welcomeDeps.gitOnPath(),
+        welcomeDeps.gitReady(),
       ])
       const dir = welcomeDeps.cwd()
       const repo = dir === null ? null : welcomeDeps.repoOf(dir)
@@ -94,9 +102,21 @@ export const welcomeOps: OpTable = {
         ),
         signedOut: signedOut.map((id) => ({ ...chip(id), signIn: shellWord(programs?.[id] ?? id) })),
         git,
+        ...(git ? {} : { appleGit: welcomeDeps.appleGitMissing() }),
         start,
         project: repo ?? welcomeDeps.savedRepos()[0] ?? null,
       }
+    },
+  },
+  "welcome.installAppleTools": {
+    kind: "write",
+    destructive: false,
+    wraps: "xcode-select --install, then Apple's own window brought to the front",
+    async run() {
+      if (!welcomeDeps.appleGitMissing()) return { asked: false }
+      await welcomeDeps.run("/usr/bin/xcode-select", ["--install"])
+      await welcomeDeps.run("/usr/bin/open", [APPLE_TOOLS_APP])
+      return { asked: true }
     },
   },
 }

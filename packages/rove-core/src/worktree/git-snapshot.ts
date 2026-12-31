@@ -4,6 +4,7 @@ import { t } from "../i18n"
 import { recordSpawn } from "../lib/node/process/spawn-profile"
 
 export const DEFAULT_BASE_REF = "main"
+export const GIT_MISSING = 127
 
 function notAGitRepoReason(path: string): string {
   return `This folder isn't a git repository yet, and a task needs a git branch to work in. To fix it, turn ${path} into a repo:  git init && git add -A && git commit -m "init"  — then create the task again.`
@@ -29,7 +30,12 @@ function git(
       timeout: 2000,
       stdio: ["ignore", "pipe", "ignore"],
     })
-    return { status: out.status ?? 1, stdout: out.stdout ?? "", missing: isBinaryMissing(out), spawned: true }
+    return {
+      status: out.status ?? 1,
+      stdout: out.stdout ?? "",
+      missing: isBinaryMissing(out) || out.status === GIT_MISSING,
+      spawned: true,
+    }
   } catch {
     return { status: 1, stdout: "", missing: false, spawned: false }
   }

@@ -8,6 +8,12 @@ async function ownHelp(): Promise<string | null> {
   return await commandHelp(process.argv.slice(2))
 }
 
+async function quietAppleGit(): Promise<void> {
+  if (process.platform !== "darwin") return
+  const { keepAppleGitQuiet } = await import("@sma1lboy/rove-core/lib/node/process/apple-git.ts")
+  keepAppleGitQuiet()
+}
+
 async function flushAndExit(): Promise<void> {
   await new Promise<void>((resolve) => process.stdout.end(() => resolve()))
   process.exit()
@@ -30,6 +36,7 @@ if (help !== null) {
 } else if (subcommand === "api") {
   const { prepareCliStateLayout } = await import("./runtime/startup.ts")
   prepareCliStateLayout()
+  await quietAppleGit()
   try {
     const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-run.ts")
     await runApiSubcommand(process.argv.slice(3))
@@ -47,5 +54,6 @@ if (help !== null) {
 } else {
   const { prepareCliStateLayout } = await import("./runtime/startup.ts")
   prepareCliStateLayout()
+  await quietAppleGit()
   await import("./index.ts")
 }

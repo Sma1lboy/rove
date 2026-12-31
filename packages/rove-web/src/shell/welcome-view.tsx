@@ -7,6 +7,7 @@ import { CelestialPlate } from "../celestial/plate.tsx"
 import { CONNECTORS, useConnectors } from "../connectors/connectors-status.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { once } from "../lib/press/once.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { startShell } from "../new-session/new-session-shell.ts"
@@ -30,11 +31,12 @@ interface WelcomeEnv {
   readonly engines: readonly EngineChip[]
   readonly signedOut: readonly (EngineChip & { readonly signIn?: string })[]
   readonly git: boolean
+  readonly appleGit?: boolean
   readonly start: { readonly repo: string } | null
 }
 
 interface Check {
-  readonly id: "engine" | "login"
+  readonly id: "engine" | "login" | "git"
   readonly ok: boolean
   readonly label: string
   readonly fix: string
@@ -88,6 +90,23 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing?: (on: boolean) => v
           .finally(() => fixing?.(false))
       },
     },
+    ...(env.appleGit
+      ? [
+          {
+            id: "git" as const,
+            ok: false,
+            label: t("firstRun.gitMissing"),
+            fix: t("firstRun.gitFix"),
+            ...(isTouch() ? { instead: t("firstRun.gitFixTouch") } : {}),
+            run: () =>
+              void once(
+                "welcome.installAppleTools",
+                t("firstRun.gitFix"),
+                () => model.client.request("welcome.installAppleTools"), // act-ok: 3 once shows the wait
+              ).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error")),
+          },
+        ]
+      : []),
   ]
   return checks
 }
@@ -128,6 +147,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
 
   const checks = env === null ? [] : checksFor(env, model, setFixing)
   const next = checks.find((c) => !c.ok)
+  const shows = (check: Check) => check === next || check.id === "git"
 
   return (
     <div className={FIRST_RUN} data-field="welcome">
@@ -176,11 +196,11 @@ export function WelcomePane({ model }: { model: AppModel }) {
                     title={check.label}
                   >
                     {check.label}
-                    {check === next && check.instead && (
+                    {shows(check) && check.instead && (
                       <span className="block text-muted-foreground">{check.instead}</span>
                     )}
                   </span>
-                  {check === next && !check.instead && (
+                  {shows(check) && !check.instead && (
                     <Button hit="tight" className="flex-none" busy={check.id === "login" && fixing} onClick={check.run}>
                       {check.fix}
                     </Button>
@@ -210,7 +230,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                 </div>
               </div>
             )}
-            {!env.git && (
+            {!env.git && !env.appleGit && (
               <div className="flex flex-col gap-0.5">
                 <p className="m-0 text-warning">{tc("workspace", "welcome.gitMissing")}</p>
                 <p className="mono m-0 text-primary">{tc("doctor", "fix.gitAction")}</p>

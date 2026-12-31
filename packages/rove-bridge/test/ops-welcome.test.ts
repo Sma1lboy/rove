@@ -5,7 +5,7 @@ import { fakeApi } from "./task-ops-harness.ts"
 const real = { ...welcomeDeps }
 beforeEach(() => {
   welcomeDeps.cwd = () => "/work/app"
-  welcomeDeps.gitOnPath = () => true
+  welcomeDeps.gitReady = () => true
   welcomeDeps.engines = async () => ({ usable: ["codex", "claude"], signedOut: [] })
   welcomeDeps.repoOf = (dir) => (dir === "/work/app" ? "/work/app" : null)
   welcomeDeps.branchOf = () => "feat/x"
@@ -36,11 +36,26 @@ describe("welcome.env", () => {
     welcomeDeps.repoOf = () => "/work/app"
     welcomeDeps.cwd = () => null
     expect(await probe()).toMatchObject({ git: true, start: null })
-    welcomeDeps.gitOnPath = () => false
+    welcomeDeps.gitReady = () => false
     expect(await probe()).toMatchObject({ git: false, start: null })
-    welcomeDeps.gitOnPath = () => true
+    welcomeDeps.gitReady = () => true
     welcomeDeps.engines = async () => ({ usable: [], signedOut: ["claude"] })
     expect(await probe()).toMatchObject({ engines: [], signedOut: [{ id: "claude" }], start: null })
+  })
+
+  test("a new Mac's git stub shows as Apple's tools to install, and only the press asks Apple for them", async () => {
+    const ran: string[] = []
+    welcomeDeps.gitReady = () => false
+    welcomeDeps.appleGitMissing = () => true
+    welcomeDeps.run = async (command, args) => {
+      ran.push([command, ...args].join(" "))
+      return 0
+    }
+    expect(await probe()).toMatchObject({ git: false, appleGit: true, start: null })
+    expect(ran).toEqual([])
+    await welcomeOps["welcome.installAppleTools"]?.run({}, { api: fakeApi().api })
+    expect(ran[0]).toBe("/usr/bin/xcode-select --install")
+    expect(ran[1]).toContain("/usr/bin/open")
   })
 
   test("an engine whose login Rove cannot read is marked, so the welcome does not call it signed in", async () => {
