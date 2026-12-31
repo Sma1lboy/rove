@@ -119,3 +119,47 @@ export class QuestionScreen {
     return [RULE, `  ${bold("Ask")} ${tabs}`, "", ...body, "", `  ${paint(248, "enter to select · esc to cancel")}`]
   }
 }
+
+export class Terminal {
+  readonly typed: string[] = []
+  offset = 1
+  inputAt: number | undefined = 0
+  handAt: number | undefined = 0
+  looks = 0
+  onLook: (look: number) => void = () => {}
+
+  constructor(public shown: QuestionScreen | readonly string[]) {}
+
+  show(screen: QuestionScreen | readonly string[]): void {
+    this.shown = screen
+    this.offset++
+  }
+
+  press(data: string): void {
+    this.inputAt = Math.max(Date.now(), (this.inputAt ?? 0) + 1)
+    this.handAt = this.inputAt
+    if (this.shown instanceof QuestionScreen) this.shown.feed(data)
+    this.offset++
+  }
+
+  readonly request = async <T>(name: string, payload?: unknown): Promise<T> => {
+    if (name === "pty.peek") {
+      const lines = this.shown instanceof QuestionScreen ? this.shown.lines() : this.shown
+      const data = Buffer.from(drawn(lines)).toString("base64")
+      const seen = { alive: true, offset: this.offset, inputAt: this.inputAt, handAt: this.handAt, cols: 120, rows: 60, data }
+      this.onLook(++this.looks)
+      return seen as T
+    }
+    const { data, offset, inputAt } = payload as { data: string; offset: number; inputAt: number }
+    if (name === "pty.write" && this.handAt === undefined) {
+      this.press(data)
+      this.inputAt = this.handAt = undefined
+      return { written: true } as T
+    }
+    if (name !== "pty.writeIf") throw new Error(name)
+    if (offset !== this.offset || inputAt !== this.inputAt) return { written: false } as T
+    this.typed.push(data)
+    this.press(data)
+    return { written: true, inputAt: this.inputAt, handAt: this.handAt } as T
+  }
+}

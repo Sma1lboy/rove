@@ -54,6 +54,7 @@ export const OPS = [
   "tab.close",
   "term.attach",
   "term.input",
+  "term.card",
   "term.paste",
   "term.resize",
   "term.colors",

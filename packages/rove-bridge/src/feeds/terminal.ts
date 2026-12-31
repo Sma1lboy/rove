@@ -1,3 +1,4 @@
+import { type CardPress, type CardSeen, pressCard, readCard } from "@sma1lboy/rove-core/engine/screen/press-card.ts"
 import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { bracketedPasteActive, encodePaste } from "@sma1lboy/rove-core/engine/session/paste-readiness.ts"
@@ -17,7 +18,15 @@ import { TermFlow } from "./terminal-flow.ts"
 
 export interface PtyHostClient {
   request<T = unknown>(
-    name: "pty.list" | "pty.open" | "pty.peek" | "pty.write" | "pty.resize" | "pty.colors" | "pty.detach",
+    name:
+      | "pty.list"
+      | "pty.open"
+      | "pty.peek"
+      | "pty.write"
+      | "pty.writeIf"
+      | "pty.resize"
+      | "pty.colors"
+      | "pty.detach",
     payload?: unknown,
   ): Promise<T>
   on(name: "pty.data" | "pty.exit" | "pty.size", handler: (frame: { payload: unknown }) => void): () => void
@@ -165,6 +174,16 @@ export class TerminalForwarder {
     }
     const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
     if (reply?.written === false && s) s.unwritten = [...(s.unwritten ?? []), data]
+  }
+
+  readCard(stream: string, protocol: string | undefined, known?: string): Promise<CardSeen> {
+    this.requireAttached(stream)
+    return readCard(this.pty, stream, protocol, known)
+  }
+
+  pressCard(stream: string, protocol: string | undefined, press: CardPress): ReturnType<typeof pressCard> {
+    this.requireAttached(stream)
+    return pressCard(this.pty, stream, protocol, press)
   }
 
   private async flush(stream: string, s: Attached): Promise<void> {

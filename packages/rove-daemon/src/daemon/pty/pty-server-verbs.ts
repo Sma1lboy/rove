@@ -132,7 +132,8 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
     const seen = deps.ptys.peek(key, payload.offset as number)
     if (seen.offset !== payload.offset || seen.inputAt !== payload.inputAt) return { written: false }
     const written = deps.ptys.write(key, requireString(payload, "data"))
-    return { written, inputAt: deps.ptys.peek(key, seen.offset).inputAt } satisfies PtyWriteResult
+    const { inputAt, handAt } = deps.ptys.peek(key, seen.offset)
+    return { written, inputAt, handAt } satisfies PtyWriteResult
   },
   "pty.resize": (req, _client, deps) => {
     const payload = objectPayload(req.payload)

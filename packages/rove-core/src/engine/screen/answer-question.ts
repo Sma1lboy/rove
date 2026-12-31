@@ -53,13 +53,16 @@ export const questionError = {
     ),
 }
 
-function idOf(menu: ScreenMenu): string {
-  const parts = [menu.title, menu.tabs?.map((tab) => tab.label), menu.body, choicesOf(menu).map(({ label }) => label)]
+function textOf(menu: ScreenMenu): string {
+  const options = menu.question ? choicesOf(menu) : menu.options
+  const parts = [menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)]
   return `q-${createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12)}`
 }
 
-const described = (menu: ScreenMenu): OpenQuestion => ({
-  id: idOf(menu),
+export const cardId = (menu: ScreenMenu, handAt = 0): string => `${textOf(menu)}-${handAt.toString(36)}`
+
+const described = ({ menu, seen }: Look): OpenQuestion => ({
+  id: cardId(menu, seen.handAt),
   question: menu.title,
   ...(menu.body.length > 0 ? { body: menu.body } : {}),
   options: choicesOf(menu).map(({ label, detail }, i) => ({
@@ -70,7 +73,10 @@ const described = (menu: ScreenMenu): OpenQuestion => ({
   ...(takesSeveral(menu) ? { several: true } : {}),
 })
 
-const stateOf = (menu: ScreenMenu): string => JSON.stringify([idOf(menu), menu.options.map(({ checked }) => checked)])
+export const stateOf = (menu: ScreenMenu): string =>
+  JSON.stringify([textOf(menu), menu.tabs?.map(({ current }) => current), menu.options.map(({ checked }) => checked)])
+
+export const untouched = ({ handAt = 0 }: SeenScreen): boolean => Date.now() - handAt >= STILL_MS
 
 function checkWords(text: string): string {
   const words = text.replace(/\r\n?/g, "\n").trim()
@@ -115,8 +121,14 @@ export async function readQuestion(
   key: string,
   vendor: VendorId | undefined,
 ): Promise<OpenQuestion> {
-  const seen = await hostedScreenSeen(rpc, key)
-  return described(questionIn(vendor, seen))
+  const until = Date.now() + LIMIT_MS
+  while (Date.now() < until) {
+    const seen = await hostedScreenSeen(rpc, key)
+    const menu = questionIn(vendor, seen)
+    if (seen && untouched(seen)) return described({ seen, menu })
+    await pause()
+  }
+  throw questionError.changed()
 }
 
 function questionIn(vendor: VendorId | undefined, seen: SeenScreen | null): ScreenMenu {
@@ -133,29 +145,32 @@ export async function answerOnScreen(
   given: QuestionAnswer,
 ): Promise<{ readonly next?: OpenQuestion }> {
   const answer = given.text === undefined ? given : { ...given, text: checkWords(given.text) }
-  let mine: number | undefined
+  const text = answer.id.slice(0, answer.id.lastIndexOf("-"))
+  let mine: PtyWriteResult | undefined
   const settled = async (): Promise<Look> => {
     let last: SeenScreen | undefined
     const until = Date.now() + LIMIT_MS
     while (Date.now() < until) {
       const seen = await hostedScreenSeen(rpc, key)
       const menu = questionIn(vendor, seen)
-      if (idOf(menu) !== answer.id) throw questionError.changed()
-      if (!seen || seen.inputAt === undefined)
+      if (!seen || seen.inputAt === undefined || seen.handAt === undefined)
         throw new ApiError("Rove's terminal host is older than this command; restart Rove and try again", "UNSUPPORTED")
-      const quiet = seen.inputAt === mine || Date.now() - seen.inputAt >= STILL_MS
+      if (mine ? seen.handAt !== mine.handAt || textOf(menu) !== text : cardId(menu, seen.handAt) !== answer.id)
+        throw questionError.changed()
+      const quiet = seen.inputAt === mine?.inputAt || Date.now() - seen.inputAt >= STILL_MS
       if (quiet && last?.offset === seen.offset && last.inputAt === seen.inputAt) return { seen, menu }
       last = seen
       await pause()
     }
     throw questionError.changed()
   }
-  const changedFrom = async (state: string): Promise<ScreenMenu | null> => {
+  const changedFrom = async (state: string): Promise<Look | null> => {
     const end = Date.now() + LIMIT_MS
     while (Date.now() < end) {
       const seen = await hostedScreenSeen(rpc, key)
       const menu = seen && menuOnScreen(sessionProtocol(vendor), seen.rows)
-      if (!menu?.question || stateOf(menu) !== state) return menu
+      if (!seen || !menu?.question) return null
+      if (stateOf(menu) !== state) return { seen, menu }
       await pause()
     }
     throw questionError.unsure()
@@ -171,10 +186,10 @@ export async function answerOnScreen(
         inputAt: seen.inputAt,
       })
       if (!sent.written) continue
-      mine = sent.inputAt
+      mine = sent
       const now = await changedFrom(stateOf(menu))
-      if (now?.question && idOf(now) === answer.id) continue
-      return now?.question ? { next: described(now) } : {}
+      if (now && textOf(now.menu) === text) continue
+      return now ? { next: described(now) } : {}
     }
     throw questionError.changed()
   })

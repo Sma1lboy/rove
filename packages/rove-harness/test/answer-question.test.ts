@@ -3,48 +3,11 @@ import { tmpdir } from "node:os"
 import { answerOnScreen, readQuestion } from "@sma1lboy/rove-core/engine/screen/answer-question.ts"
 import captured from "rove-web/test/fixtures/claude-screens.json"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { QuestionScreen, drawn, inputBox, painted } from "./question-screen.ts"
+import { QuestionScreen, Terminal, inputBox, painted } from "./question-screen.ts"
 
 const COLOUR = { header: "Colour", title: "Which colour?", options: ["Red", "Green", "Blue"] }
 const PETS = { header: "Pets", title: "Which pets?", options: ["Cat", "Dog"], several: true as const }
 const KEY = "t1::tab-1"
-
-class Terminal {
-  readonly typed: string[] = []
-  offset = 1
-  inputAt: number | undefined = 0
-  looks = 0
-  onLook: (look: number) => void = () => {}
-
-  constructor(public shown: QuestionScreen | readonly string[]) {}
-
-  show(screen: QuestionScreen | readonly string[]): void {
-    this.shown = screen
-    this.offset++
-  }
-
-  press(data: string): void {
-    this.inputAt = Math.max(Date.now(), (this.inputAt ?? 0) + 1)
-    if (this.shown instanceof QuestionScreen) this.shown.feed(data)
-    this.offset++
-  }
-
-  readonly request = async <T>(name: string, payload?: unknown): Promise<T> => {
-    if (name === "pty.peek") {
-      const lines = this.shown instanceof QuestionScreen ? this.shown.lines() : this.shown
-      const data = Buffer.from(drawn(lines)).toString("base64")
-      const seen = { alive: true, offset: this.offset, inputAt: this.inputAt, cols: 120, rows: 60, data }
-      this.onLook(++this.looks)
-      return seen as T
-    }
-    const { data, offset, inputAt } = payload as { data: string; offset: number; inputAt: number }
-    if (name !== "pty.writeIf") throw new Error(name)
-    if (offset !== this.offset || inputAt !== this.inputAt) return { written: false } as T
-    this.typed.push(data)
-    this.press(data)
-    return { written: true, inputAt: this.inputAt } as T
-  }
-}
 
 const read = (terminal: Terminal) => readQuestion(terminal, KEY, "claude")
 const answer = async (terminal: Terminal, options: string[], text?: string, id?: string) =>
@@ -180,6 +143,20 @@ describe("answering the question card of a session", () => {
     await refuses(answer(terminal, ["2"], undefined, id), "QUESTION_CHANGED")
     expect(card.answers).toEqual(["Red"])
     expect(terminal.typed).toEqual([])
+  })
+
+  test("the same question asked again is a new one, and the answer to the first is not its answer", async () => {
+    const terminal = new Terminal(new QuestionScreen([COLOUR]))
+    const { id } = await read(terminal)
+    terminal.press("\r")
+    const again = new QuestionScreen([COLOUR])
+    terminal.show(again)
+    await refuses(answer(terminal, ["2"], undefined, id), "QUESTION_CHANGED")
+    expect(terminal.typed).toEqual([])
+    const next = await read(terminal)
+    expect(next.id).not.toBe(id)
+    await answer(terminal, ["2"], undefined, next.id)
+    expect(again.answers).toEqual(["Green"])
   })
 
   test("of two answers given at once, one arrives", async () => {

@@ -27,6 +27,7 @@ import {
   type PtySessionInfo,
   describeExit,
   hostStats,
+  noteInput,
   peekRing,
   ringTail,
   sessionInfo,
@@ -214,7 +215,7 @@ export class PtyHost {
       this.opts.log?.("pty", `wrote ${data.length} bytes to ${key}`)
     }
     session.lastActiveAt = Date.now()
-    session.inputAt = Math.max(session.lastActiveAt, (session.inputAt ?? 0) + 1)
+    noteInput(session, data)
     if (INTERRUPT_KEYS.has(data)) session.interruptedAt = Date.now()
     try {
       session.proc?.write(data)
@@ -357,6 +358,7 @@ export class PtyHost {
       rows: session?.rows,
       launchedAt: session?.launchedAt,
       inputAt: session?.inputAt ?? 0,
+      handAt: session?.handAt ?? 0,
     }
     if (!preamble || !session || sinceOffset !== undefined) return peek
     return { ...peek, data: fullReplay(session, Buffer.from(peek.data, "base64")).toString("base64") }

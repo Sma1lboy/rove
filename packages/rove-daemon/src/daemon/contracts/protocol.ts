@@ -345,6 +345,7 @@ export const PTY_WRITE_FAILED = "PtyWriteFailed"
 export interface PtyWriteResult {
   readonly written?: boolean
   readonly inputAt?: number
+  readonly handAt?: number
 }
 
 export const INSIDE_WORKTREE = "inside-worktree"

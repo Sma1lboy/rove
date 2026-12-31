@@ -1,3 +1,4 @@
+import { MACHINE_MADE } from "@sma1lboy/rove-core/lib/pure/machine-made.ts"
 import { type BridgeClient, BridgeRequestError } from "../../bridge.ts"
 import { createStore } from "../../store.ts"
 import { onceKey } from "../../unsent/log.ts"
@@ -5,9 +6,6 @@ import { onceKey } from "../../unsent/log.ts"
 const SEND_LATE_WITHIN_MS = 20_000
 const SHOWN_MAX = 48
 const REATTACH_MAX = 2
-const MACHINE_MADE =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching raw terminal reports is the point
-  /\x1b\[[?>=]?[0-9;]*(?:[cnRtIO]|\$y)|\x1b\[<[0-9;]+[Mm]|\x1b\[\?[0-9;]*u|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_][^\x1b]*\x1b\\/g
 const NAMED: Readonly<Record<string, string>> = { "\r": "⏎", "\n": "⏎", "\t": "⇥", "\x7f": "⌫", "\x1b": "⎋" }
 
 interface Key {

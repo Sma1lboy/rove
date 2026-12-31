@@ -50,6 +50,7 @@ export interface PtySessionState {
   totalBytes: number
   lastActiveAt: number
   inputAt?: number
+  handAt?: number
   cols: number
   rows: number
   command: readonly string[]
