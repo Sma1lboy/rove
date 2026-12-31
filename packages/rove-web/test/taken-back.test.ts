@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test"
 import type { GroupQueued } from "@sma1lboy/rove-core/bots/group.ts"
-import { cancelQueued } from "../src/bots/bot-group-composer.tsx"
+import { cancelQueued } from "../src/bots/group-queue.ts"
 import { BridgeClient } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
