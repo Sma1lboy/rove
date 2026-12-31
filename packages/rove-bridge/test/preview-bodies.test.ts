@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { connect } from "node:net"
 import { brotliCompressSync, gzipSync } from "node:zlib"
 import { sseStream } from "../src/transport/local-proxy-sse.ts"
 import { LocalPortProxy } from "../src/transport/local-proxy.ts"
+import { editPage } from "../src/transport/preview/page-stream.ts"
 
 const PAGE = { Accept: "text/html,*/*;q=0.8" }
 const HTML = "text/html; charset=utf-8"
@@ -96,6 +98,44 @@ describe("what a preview passes on reads as the dev server sent it", () => {
   })
 })
 
+test.each([
+  ["UTF-8", "text/html; charset=utf-8", Buffer.from("<head></head>你好")],
+  ["GBK", "text/html; charset=gbk", Buffer.concat([Buffer.from("<head></head>"), Buffer.from("c4e3bac3", "hex")])],
+  ["UTF-16", "text/html; charset=utf-16le", Buffer.from("<head></head>你好", "utf16le")],
+])("Chinese words in Rove's own script arrive whole on a %s page", async (_, type, bytes) => {
+  const edit = { script: '<script>said="页面已关闭 🙂"</script>', change: (html: string) => html }
+  const page = await editPage(new Request("http://x", { headers: PAGE }), new Blob([bytes]).stream(), type, edit)
+  const charset = /charset=([\w-]+)/.exec(page.type)?.[1]
+  const html = new TextDecoder(charset).decode(await new Response(page.body).arrayBuffer())
+  expect(new Function(`let said;${/<script>(.*)<\/script>/.exec(html)?.[1]};return said`)()).toBe("页面已关闭 🙂")
+  expect(withoutScript(html)).toBe("<head></head>你好")
+})
+
+test("a caller without a pass cannot make Rove take in a large body", async () => {
+  const { origin } = await preview(() => new Response("page"))
+  const { host, port } = new URL(origin)
+  const part = Buffer.alloc(1024 * 1024)
+  for (const path of ["/", "/__rove/open", "/__rove/cookie"]) {
+    const socket = connect(Number(port), "127.0.0.1")
+    let [answer, sent] = ["", 0]
+    socket.on("data", (data) => {
+      answer += data
+    })
+    const over = new Promise((done) => socket.on("error", done).on("close", done))
+    socket.write(
+      `POST ${path} HTTP/1.1\r\nHost: ${host}\r\nOrigin: ${origin}\r\nContent-Length: ${64 * part.length}\r\n\r\n`,
+    )
+    while (!answer && sent < 64) {
+      sent++
+      if (!socket.write(part)) await Promise.race([over, new Promise((next) => socket.once("drain", next))])
+      await new Promise(setImmediate)
+    }
+    socket.destroy()
+    expect(answer).toMatch(/^HTTP\/1.1 40[13]/)
+    expect(sent).toBeLessThan(32)
+  }
+})
+
 describe("a page sent in parts", () => {
   test("shows its first part at once, with Rove's script before the page's own", async () => {
     const rest = Promise.withResolvers<void>()
@@ -176,8 +216,25 @@ test("a keepalive never lands inside a line of an event", async () => {
   expect(text).toContain('data: {"n":2}\n\n')
 })
 
-test("a 20 MB upload reaches the dev server", async () => {
-  const { get } = await preview(async (req) => say(String((await req.arrayBuffer()).byteLength), "text/plain"))
-  const sent = await get({}, { method: "POST", body: new Uint8Array(20 * 1024 * 1024) })
-  expect([sent.status, await sent.text()]).toEqual([200, String(20 * 1024 * 1024)])
+test("a 20 MB upload is passed on while it arrives", async () => {
+  const begun = Promise.withResolvers<void>()
+  const { get } = await preview(async (req) => {
+    let size = 0
+    for await (const part of req.body as unknown as AsyncIterable<Uint8Array>) {
+      size += part.byteLength
+      begun.resolve()
+    }
+    return say(`${size} of ${req.headers.get("content-length")}`, "text/plain")
+  })
+  const all = 20 * 1024 * 1024
+  const body = new ReadableStream<Uint8Array>({
+    async start(to) {
+      to.enqueue(new Uint8Array(all / 2))
+      await begun.promise
+      to.enqueue(new Uint8Array(all / 2))
+      to.close()
+    },
+  })
+  const sent = await get({ "Content-Length": String(all) }, { method: "POST", body })
+  expect([sent.status, await sent.text()]).toEqual([200, `${all} of ${all}`])
 })

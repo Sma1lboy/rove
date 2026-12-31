@@ -32,6 +32,9 @@ function wideCharset(type: string, first: Uint8Array): string | null {
   return /charset\s*=\s*["']?(utf-16(?:le|be)?)\b/i.exec(type)?.[1] ?? null
 }
 
+const inAscii = (script: string): string =>
+  script.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+
 export async function editPage(
   req: Request,
   body: ReadableStream<Uint8Array>,
@@ -63,7 +66,7 @@ export async function editPage(
   const edits = asksForPage(req) || start.whole
   const declared = edits && !/charset/i.test(type) && !html.startsWith("\xEF\xBB\xBF") ? DECLARED.exec(html)?.[1] : null
   const charset = declared?.replace(/^utf-16.*/i, "utf-8")
-  let ready = edits ? change(html.slice(0, start.end)) + script : ""
+  let ready = edits ? change(html.slice(0, start.end)) + inAscii(script) : ""
   if (edits) html = html.slice(start.end)
   const pull = async (to: ReadableStreamDefaultController<Uint8Array>) => {
     while (ready === "" && !(ended && html === "")) {

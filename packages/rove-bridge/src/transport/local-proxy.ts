@@ -21,6 +21,7 @@ import { Reach } from "./preview/reach.ts"
 import { type RelayPreviewOptions, RelayPreviews, pageWroteCookie, tellPageCookies } from "./preview/relay-previews.ts"
 import { seal, sealedPreflight, sealedRedirect } from "./preview/sealed.ts"
 import { BridgeError } from "./protocol.ts"
+import { readCapped } from "./read-capped.ts"
 
 export type { ProxyWsConn } from "./local-proxy-ws.ts"
 
@@ -28,6 +29,7 @@ const DEFAULT_GRANT_TTL_MS = 30 * 60_000
 const DEFAULT_SSE_KEEPALIVE_MS = 20_000
 const MAX_GRANTS = 128
 const HOLD_EVENTS_MS = 25_000
+const HELD_BODY_BYTES = 2 * 1024 * 1024
 
 const HOP_BY_HOP_REQ = new Set([
   "host",
@@ -313,16 +315,16 @@ export class LocalPortProxy {
     if (Number.isFinite(contentLength) && contentLength > maxBody) {
       return new Response("request body exceeds proxy limit\n", { status: 413 })
     }
-    let body: Uint8Array | undefined
-    if (method !== "GET" && method !== "HEAD") {
-      const buf = new Uint8Array(await req.arrayBuffer())
-      if (buf.byteLength > maxBody) {
-        return new Response("request body exceeds proxy limit\n", { status: 413 })
-      }
-      if (buf.byteLength > 0) body = buf
+    const streamed = contentLength > HELD_BODY_BYTES
+    let body: BodyInit | null = streamed ? req.body : null
+    if (!streamed && method !== "GET" && method !== "HEAD") {
+      const held = await readCapped(req, maxBody)
+      if (!held) return new Response("request body exceeds proxy limit\n", { status: 413 })
+      if (held.byteLength > 0) body = held
     }
     const headers = this.buildUpstreamHeaders(req, target, method, sealed)
-    const upstream = await this.fetchUpstream(req, target, { method, headers, body: body as BodyInit | undefined })
+    if (streamed) headers.set("content-length", String(contentLength))
+    const upstream = await this.fetchUpstream(req, target, { method, headers, body })
     if (!(upstream instanceof Response)) return upstream.failed
     const pathname = new URL(target.targetPath, "http://localhost").pathname
     const setCookies = upstream.headers.getSetCookie()
