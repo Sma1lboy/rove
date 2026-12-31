@@ -10,6 +10,7 @@ import {
   auditDeletionBranchKept,
   auditDeletionResidue,
   auditDeletionSalvaged,
+  auditWorkLost,
 } from "@sma1lboy/rove-daemon/daemon/tasks/task-deletion-audit.ts"
 import { tearDownTaskSessionAdapter } from "./daemon-session-adapter.ts"
 
@@ -37,6 +38,7 @@ export async function createRoveCore(options: RoveCoreOptions = {}): Promise<Rov
       auditDeletionSalvaged(String(taskId), salvage.ref, salvage.commit, repo, salvage.uncaptured),
     onWorktreeResidue: (taskId, residue) => auditDeletionResidue(String(taskId), residue.path, residue.reason),
     onBranchKept: (taskId, kept) => auditDeletionBranchKept(String(taskId), kept.branch, kept.reason),
+    onLost: (taskId, lost, worktreePath) => auditWorkLost(worktreePath, lost, String(taskId)),
     tearDownSession: (taskId) =>
       tearDownTaskSessionAdapter(
         String(taskId),

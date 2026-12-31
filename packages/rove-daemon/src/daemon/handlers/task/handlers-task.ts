@@ -1,7 +1,7 @@
 import { isBuiltinModInstalled } from "../../../mods/builtin-mods.ts"
 import { refuseSshSession } from "../../../ssh-session.ts"
 import { deletionTargets, pickRepos } from "../../../task-tree.ts"
-import type { CheckpointsLeft } from "../../contracts/child-contracts.ts"
+import type { CheckpointsLeft, LostWork } from "../../contracts/child-contracts.ts"
 import type { DaemonTask } from "../../contracts/contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { landPrs, prSettledInto } from "../../pr/pr-now.ts"
@@ -238,10 +238,15 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
         )
       }
       const checkpointsLeft: CheckpointsLeft[] = []
-      const accepted = await ctx.orch.prepareTaskDeletion(taskId, { force, deleteBranch, cascade }, (left) => {
+      const lost: (LostWork & { readonly taskId: string; readonly worktreePath: string })[] = []
+      const onLost = (id: string, work: LostWork, worktreePath: string) => {
+        lost.push({ taskId: id, worktreePath, ...work })
+      }
+      const onLeft = (left: CheckpointsLeft) => {
         auditCheckpointsLeft(left)
         checkpointsLeft.push(left)
-      })
+      }
+      const accepted = await ctx.orch.prepareTaskDeletion(taskId, { force, deleteBranch, cascade }, onLeft, onLost)
       for (const id of targets) await releaseDeletedTask(ctx, id, tasks.get(id))
       const teardown = Object.fromEntries(
         targets.flatMap((id) => {
@@ -256,6 +261,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(targets.length > 1 ? { deleted: targets } : {}),
         ...(Object.keys(teardown).length > 0 ? { teardown } : {}),
         ...(checkpointsLeft.length > 0 ? { checkpointsLeft } : {}),
+        ...(lost.length > 0 ? { lost } : {}),
       }
     },
   },

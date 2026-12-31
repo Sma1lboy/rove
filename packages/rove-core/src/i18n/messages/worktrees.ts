@@ -33,7 +33,7 @@ export const en = {
     confirmBody: 'Delete the worktree for "{branch}"? This removes the working directory; the branch itself is kept.',
     forceTitle: "Force delete worktree?",
     forceBody:
-      '"{branch}" has uncommitted, untracked, or gitignored work. Force delete removes the worktree, but the work is snapshotted first to a salvage ref — list them with `git for-each-ref refs/rove/salvage`. Force delete anyway?',
+      '"{branch}" has uncommitted, untracked, or gitignored work. Force delete removes the worktree, but what a snapshot can hold is saved first to a salvage ref — list them with `git for-each-ref refs/rove/salvage`. Force delete anyway?',
     forceReason: "Refused because: {reason}",
     failed: "Failed to delete worktree: {error}",
     residue:
@@ -141,7 +141,7 @@ export const zh: typeof en = {
     confirmBody: '确定删除 "{branch}" 对应的 worktree？工作目录会被移除，分支本身会保留。',
     forceTitle: "强制删除 worktree？",
     forceBody:
-      '"{branch}" 存在未提交、未跟踪或被 gitignore 的改动。强制删除会移除 worktree，但这些改动会先被快照到一个 salvage ref——用 `git for-each-ref refs/rove/salvage` 可以列出它们。仍要强制删除吗？',
+      '"{branch}" 存在未提交、未跟踪或被 gitignore 的改动。强制删除会移除 worktree，但快照能保存的改动会先存进一个 salvage ref——用 `git for-each-ref refs/rove/salvage` 可以列出它们。仍要强制删除吗？',
     forceReason: "拒绝原因：{reason}",
     failed: "删除 worktree 失败：{error}",
     residue:

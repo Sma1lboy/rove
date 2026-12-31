@@ -34,12 +34,18 @@ On Windows, Rove terminates the session's process tree before running `git workt
 Dirty removal is always two-stage:
 
 1. Press `d` and confirm normal deletion.
-2. Rove refuses if tracked, untracked, or gitignored entries under 64 MB exist (or if `git status --ignored` fails to run), listing the first 10 paths.
+2. Rove refuses if tracked, untracked, or gitignored entries under 64 MB exist (or if `git status --ignored` fails to run), listing the first 10 paths and what no snapshot can hold.
 3. Confirm **Force delete worktree?** only after verifying nothing important is at risk.
 
 ### Recovering work a force delete destroyed
 
-Before any forced deletion in a reachable git repo, Rove snapshots modified, untracked, and gitignored entries up to 64 MB per top-level entry into `refs/rove/salvage/<branch>-<timestamp>`. Entries over 64 MB (such as `node_modules/` or `dist/`), submodules, nested worktrees, and unreachable repos are not captured.
+Before any forced deletion in a reachable git repo, Rove snapshots modified, untracked, and gitignored entries up to 64 MB per top-level entry into `refs/rove/salvage/<branch>-<timestamp>`. Entries over 64 MB, submodules, nested worktrees, and unreachable repos are not captured.
+
+What is not captured, or everything if the snapshot cannot be made (a full disk, for example), is named before anything is removed: in the refusal and so in the force dialog, on stderr and as `lost` in the answer of `rove api delete` and `remove-worktree`, and in `~/.rove/daemon.log`.
+
+Commits that no branch, tag, remote or stash holds (made on a detached HEAD, or in a rebase, cherry-pick, merge or bisect that is still open) go into the same kind of ref on every removal, forced or not. If that ref cannot be written, an unforced removal is refused. A stash belongs to the repository and stays.
+
+A locked worktree is never removed: run `git worktree unlock` first.
 
 List and restore salvage snapshots from the owning repo:
 

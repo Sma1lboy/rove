@@ -1,5 +1,5 @@
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { FakeClient, recordingTearDown, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 describe("task delete handler", () => {
@@ -43,6 +43,16 @@ describe("task delete handler", () => {
       ["c", undefined],
       ["p", scope],
     ])
+  })
+
+  it("prints what no snapshot can hold on stderr, and answers with it", async () => {
+    const lost = [{ taskId: "t1", worktreePath: "/wt/t1", names: ["db.bin"] }]
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true)
+    const client = new FakeClient({ "task.delete": () => ({ taskId: "t1", queued: true, lost }) })
+    const answer = await invokeVerb("delete", ["--task-id", "t1", "--force"], { client, runtime: stubRuntime() })
+    expect(stderr.mock.calls.join()).toMatch(/\/wt\/t1: .*db\.bin/)
+    stderr.mockRestore()
+    expect(answer).toMatchObject({ lost })
   })
 
   it("keeps the branch by default and passes --delete-branch through as opt-in", async () => {

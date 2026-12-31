@@ -81,7 +81,8 @@ async function handleWorktreeReclaim(ctx: VerbContext): Promise<unknown> {
         continue
       }
       const res = await daemon.request<WorktreeRemoval>("worktree.remove", { path: worktreePath, force: false })
-      removed.push(res.residue ? { ...row, residue: res.residue } : row)
+      const { removed: _, ...news } = res
+      removed.push({ ...row, ...news })
     } catch (err) {
       const { code, message } = skipCode(err)
       skip(code, message)

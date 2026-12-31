@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { execHostForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { runAsync } from "@sma1lboy/rove-core/lib/node/process/run-async.ts"
+import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { getRemoteRepoConfig } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
 import { sshComputerOf } from "@sma1lboy/rove-daemon/ssh-session.ts"
 
@@ -11,6 +12,7 @@ export interface BranchDeletionReport {
   readonly branch: string
   readonly deleted: boolean
   readonly keptReason?: string
+  readonly branchAnchor?: { readonly ref: string; readonly commit: string }
   readonly remote?: {
     readonly name: string
     readonly deleted: boolean
@@ -79,6 +81,16 @@ async function sshBranchReport(repo: string, computer: string, branch: string): 
   return { branch, deleted: false, keptReason }
 }
 
+export function branchTip(repo: string, branch: string): string {
+  return sshComputerOf(repo) ? "" : git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).stdout
+}
+
+function anchorOf(repo: string, tip: string | undefined): BranchDeletionReport["branchAnchor"] {
+  const points = ["for-each-ref", "--count=1", "--format=%(refname)", "refs/rove/salvage", `--points-at=${tip}`]
+  const ref = tip ? git(repo, points).stdout : ""
+  return tip && ref ? { ref, commit: tip } : undefined
+}
+
 export async function reportBranchDeletion(
   repo: string,
   branch: string,
@@ -87,6 +99,7 @@ export async function reportBranchDeletion(
     readonly force: boolean
     readonly deleteRemote: boolean
     readonly heldBy?: string
+    readonly tip?: string
   },
 ): Promise<BranchDeletionReport | undefined> {
   if (!branch || (!opts.deleteBranch && !opts.deleteRemote)) return undefined
@@ -110,17 +123,19 @@ export async function reportBranchDeletion(
   let keptReason: string | undefined
   if (opts.deleteBranch) {
     if (localBranchExists(repo, branch)) {
-      const retry = git(repo, ["branch", opts.force ? "-D" : "-d", branch])
-      deleted = retry.ok || !localBranchExists(repo, branch)
-      if (!deleted) keptReason = retry.stderr || retry.stdout || "git branch refused the delete"
+      const retry = await new GitWorktreeManager().deleteBranch(repo, branch, { force: opts.force })
+      deleted = retry.deleted
+      if (!retry.deleted) keptReason = retry.reason
     }
   } else {
     deleted = !localBranchExists(repo, branch)
   }
 
+  const branchAnchor = deleted ? anchorOf(repo, opts.tip) : undefined
   return {
     branch,
     deleted,
+    ...(branchAnchor ? { branchAnchor } : {}),
     ...(keptReason ? { keptReason } : {}),
     ...(opts.deleteRemote ? { remote: await deleteRemoteBranch(repo, branch) } : {}),
   }

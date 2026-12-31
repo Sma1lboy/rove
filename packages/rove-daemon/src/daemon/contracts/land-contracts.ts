@@ -49,6 +49,7 @@ export interface LandResult {
     readonly removed: boolean
     readonly reason?: string
     readonly residue?: { readonly path: string; readonly reason: string }
+    readonly salvaged?: { readonly ref: string; readonly commit: string }
   }
   readonly branchAnchor?: { readonly ref: string; readonly commit: string }
   readonly branchKept?: { readonly reason: string }

@@ -32,4 +32,6 @@ git log refs/rove/salvage/<branch>-<timestamp>
 git branch <recovered-name> refs/rove/salvage/<branch>-<timestamp>
 ```
 
+Rove's own checkpoints do not count as such a ref. `rove api delete --force --delete-branch` saves the tip in the same way and returns it as `branch.branchAnchor`. If the tip cannot be saved, the branch is kept. Commits that only the worktree itself held, such as those on a detached HEAD, are saved when landing removes it (`worktree.salvaged`).
+
 If the worktree could not be removed (dirty tree, ignored work, or `--remove-worktree=false`), the branch is kept too (`branchKept`).

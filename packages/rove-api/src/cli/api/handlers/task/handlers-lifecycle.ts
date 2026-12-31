@@ -3,9 +3,14 @@ import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-sess
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type CodePlace, codeThere, publishPreflight, publishThere } from "@sma1lboy/rove-core/machines/code-there.ts"
-import { DIRTY_WORKTREE_CODE, EMPTY_BRANCH_DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
+import {
+  DIRTY_WORKTREE_CODE,
+  EMPTY_BRANCH_DIRTY_WORKTREE_CODE,
+  LOST_FOR_GOOD,
+  describeLost,
+} from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
-import type { CheckpointsLeft } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { CheckpointsLeft, LostWork, RemovalNews } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
@@ -13,7 +18,7 @@ import { pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { refuseSshSession } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
-import { reportBranchDeletion } from "../../review/delete-branch-report.ts"
+import { branchTip, reportBranchDeletion } from "../../review/delete-branch-report.ts"
 import { promptlessTasks } from "../../review/list-filter.ts"
 import { type Dispatcher, ownSession } from "../../runtime/dispatcher.ts"
 import { refuseProject } from "../../runtime/project-limit.ts"
@@ -41,9 +46,11 @@ interface QueuedDelete {
     readonly deleted?: string[]
     readonly teardown?: Record<string, TeardownScope>
     readonly checkpointsLeft?: readonly CheckpointsLeft[]
+    readonly lost?: readonly (LostWork & { readonly worktreePath: string })[]
   }
   readonly removing: readonly string[]
   readonly subject?: DeleteSubject
+  readonly tip?: string
 }
 
 async function resolveGroupMemberIds(daemon: DaemonRpc, groupId: string): Promise<string[]> {
@@ -94,6 +101,10 @@ export async function deleteTask(ctx: VerbContext): Promise<unknown> {
   return { ...(groupId !== undefined ? { groupId } : {}), count: ids.length, failures, results }
 }
 
+function tellLost(worktreePath: string, lost: LostWork): void {
+  process.stderr.write(`${worktreePath}: ${describeLost(lost)}\n`)
+}
+
 async function queueDeletion(ctx: VerbContext, taskId: string, self: Dispatcher | null): Promise<QueuedDelete> {
   const daemon = daemonOf(ctx)
   const force = ctx.args.bool("force") ?? false
@@ -105,6 +116,7 @@ async function queueDeletion(ctx: VerbContext, taskId: string, self: Dispatcher 
       ? (await daemon.request<{ task: DeleteSubject }>("task.get", { taskId })).task
       : undefined
   if (deleteRemote && subject) refuseSshSession(subject, "delete --delete-remote")
+  const tip = deleteBranch && subject?.branch ? branchTip(gitRepoOf(subject), subject.branch) : undefined
   let res: QueuedDelete["res"]
   try {
     res = (await daemon.request("task.delete", {
@@ -117,14 +129,15 @@ async function queueDeletion(ctx: VerbContext, taskId: string, self: Dispatcher 
   } catch (err) {
     throw deleteRecoveryError(err, taskId)
   }
+  for (const lost of res.lost ?? []) tellLost(lost.worktreePath, lost)
   const removing = res.deleted ?? [taskId]
   for (const id of removing) await ctx.runtime.tearDownSession(id, res.teardown?.[id])
-  return { taskId, res, removing, subject }
+  return { taskId, res, removing, subject, tip }
 }
 
 async function finalizeDeletion(ctx: VerbContext, entry: QueuedDelete): Promise<unknown> {
   const daemon = daemonOf(ctx)
-  const { res, removing, subject } = entry
+  const { res, removing, subject, tip } = entry
   if (!res.queued) return { ...res, status: "not_found" as const }
   if (!ctx.args.bool("wait") && !subject) return { ...res, status: "queued" as const }
   const outcomes = await Promise.all(removing.map((id) => awaitDeletion(daemon, id)))
@@ -140,6 +153,7 @@ async function finalizeDeletion(ctx: VerbContext, entry: QueuedDelete): Promise<
           deleteBranch,
           force,
           deleteRemote,
+          tip,
           heldBy: await branchHolder(daemon, subject, removing),
         })
       : undefined
@@ -368,7 +382,7 @@ export function removableWorktree(ctx: VerbContext, task: SerializedTask): strin
   return worktreePath
 }
 
-export interface WorktreeRemoval {
+export interface WorktreeRemoval extends RemovalNews {
   readonly removed: boolean
   readonly residue?: { readonly path: string; readonly reason: string }
 }
@@ -379,7 +393,17 @@ export async function removeTaskWorktree(ctx: VerbContext): Promise<unknown> {
   const force = ctx.args.bool("force") ?? false
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
   const worktreePath = removableWorktree(ctx, task)
-  const res = await daemon.request<WorktreeRemoval>("worktree.remove", { path: worktreePath, force })
+  const remove = (forced: boolean) =>
+    daemon.request<WorktreeRemoval>("worktree.remove", { path: worktreePath, force: forced })
+  const res = await remove(false).catch(async (err) => {
+    if (!force) throw err
+    const refused = errorMessage(err)
+    const told = refused.includes(LOST_FOR_GOOD)
+    if (told) process.stderr.write(`${refused}\n`)
+    const done = await remove(true)
+    if (done.lost && !told) tellLost(worktreePath, done.lost)
+    return done
+  })
   return { ok: true, taskId, worktreePath, branch: task.branch, ...res }
 }
 

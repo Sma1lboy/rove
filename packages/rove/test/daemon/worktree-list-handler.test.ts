@@ -76,7 +76,10 @@ describe("worktree.remove", () => {
     writeFileSync(join(wt, "untracked.txt"), "uncommitted")
 
     await expect(dispatch("worktree.remove", { path: wt })).rejects.toThrow(/^DIRTY_WORKTREE: /)
-    await expect(dispatch("worktree.remove", { path: wt, force: true })).resolves.toEqual({ removed: true })
+    await expect(dispatch("worktree.remove", { path: wt, force: true })).resolves.toMatchObject({
+      removed: true,
+      salvaged: { ref: expect.stringContaining("refs/rove/salvage/feature-dirty-") },
+    })
   })
 
   it("refuses gitignored-only work with the same code, naming the path", async () => {
@@ -92,7 +95,7 @@ describe("worktree.remove", () => {
     await expect(dispatch("worktree.remove", { path: wt })).rejects.toThrow(/HANDOFF\.md/)
     expect(existsSync(join(wt, "HANDOFF.md"))).toBe(true)
 
-    await expect(dispatch("worktree.remove", { path: wt, force: true })).resolves.toEqual({ removed: true })
+    await expect(dispatch("worktree.remove", { path: wt, force: true })).resolves.toMatchObject({ removed: true })
     expect(existsSync(wt)).toBe(false)
   })
 

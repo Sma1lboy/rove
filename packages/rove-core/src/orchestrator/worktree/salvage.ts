@@ -1,6 +1,17 @@
+import { randomUUID } from "node:crypto"
+import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { LostWork } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import { DEFAULT_CLONE_DIRS } from "../../state/repos/worktree-clone.ts"
+import { parseDirtyPaths } from "../dirty-paths.ts"
 import { addAll } from "./add-all.ts"
+import { FALLBACK_IDENTITY, NO_IDENTITY } from "./checkpoint.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
+import { hiddenEdits } from "./remove/hidden-edits.ts"
+import { type Git, commitNames, lines, looseCommits, must } from "./remove/loose-commits.ts"
+import { chunks } from "./rewind/git-read.ts"
 import { smallIgnoredPaths } from "./salvage-ignored.ts"
 
 export interface SalvageDeps {
@@ -11,6 +22,17 @@ export interface SalvageRecord {
   readonly ref: string
   readonly commit: string
   readonly uncaptured: readonly string[]
+}
+
+export interface Salvaged {
+  readonly record: SalvageRecord | null
+  readonly lost: LostWork | null
+}
+
+export interface SalvageOpts {
+  readonly now?: Date
+  readonly onlyCommits?: boolean
+  readonly trial?: boolean
 }
 
 async function gitlinkPaths(git: (args: readonly string[]) => Promise<GitRunResult>, tree: string): Promise<string[]> {
@@ -42,60 +64,102 @@ export function salvageRef(branch: string | null, now: Date): string {
   return `refs/rove/salvage/${branchRefSlug(branch)}-${stamp}`
 }
 
-async function createSalvageRef(
-  git: (args: readonly string[]) => Promise<GitRunResult>,
-  preferred: string,
-  commit: string,
-): Promise<string | null> {
-  for (let attempt = 1; attempt <= 50; attempt++) {
+export async function createSalvageRef(git: Git, preferred: string, commit: string): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
     const ref = attempt === 1 ? preferred : `${preferred}-${attempt}`
-    if ((await git(["update-ref", ref, commit, ""])).exitCode === 0) return ref
+    const made = await git(["update-ref", ref, commit, ""])
+    const now = (await git(["rev-parse", "--verify", "--quiet", ref])).stdout.trim()
+    if (made.exitCode === 0 && now === commit) return ref
+    if (attempt === 50 || !now) throw new Error(`${ref} could not be written: ${made.stderr.trim()}`)
   }
-  return null
 }
 
 export async function salvageWorktree(
   deps: SalvageDeps,
   exec: ExecHost,
   worktreePath: string,
-  now: Date = new Date(),
-): Promise<SalvageRecord | null> {
-  const git = (args: readonly string[]) => deps.runGit(exec, args, { cwd: worktreePath, allowFail: true })
+  opts: SalvageOpts = {},
+): Promise<Salvaged> {
+  const git: Git = (args, env) => deps.runGit(exec, args, { cwd: worktreePath, allowFail: true, env })
+  let found = [`everything in ${worktreePath}`]
   try {
-    const status = await git(["status", "--porcelain"])
-    if (status.exitCode !== 0) return null
-    const probe = await smallIgnoredPaths(exec, worktreePath)
-    const ignored = probe === "unknown" ? [] : probe
-    if (status.stdout.trim().length === 0 && ignored.length === 0) return null
-
-    const indexPath = (await git(["rev-parse", "--git-path", "rove-salvage-index"])).stdout.trim()
-    if (!indexPath) return null
-    const withIndex = (args: readonly string[], env?: Record<string, string>) =>
-      deps.runGit(exec, args, { cwd: worktreePath, allowFail: true, env: { GIT_INDEX_FILE: indexPath, ...env } })
-
-    const head = (await git(["rev-parse", "HEAD"])).stdout.trim()
-    const branch = (await git(["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim()
-
-    try {
-      if (head && (await withIndex(["read-tree", head])).exitCode !== 0) return null
-      const { out, skipped } = await addAll(withIndex)
-      if (out.exitCode !== 0) return null
-      if (ignored.length > 0) await withIndex(["add", "-f", "--", ...ignored])
-      const tree = (await withIndex(["write-tree"])).stdout.trim()
-      if (!tree) return null
-
-      const message = `rove salvage: force-removed worktree ${worktreePath}`
-      const commitArgs = head ? ["commit-tree", tree, "-p", head, "-m", message] : ["commit-tree", tree, "-m", message]
-      const commit = (await withIndex(commitArgs)).stdout.trim()
-      if (!commit) return null
-
-      const ref = await createSalvageRef(git, salvageRef(branch && branch !== "HEAD" ? branch : null, now), commit)
-      if (!ref) return null
-      return { ref, commit, uncaptured: [...(await gitlinkPaths(git, tree)), ...skipped] }
-    } finally {
-      await exec.run(["rm", "-f", indexPath], { cwd: worktreePath }).catch(() => undefined)
+    const out = await must(git, ["status", "--porcelain", "--untracked-files=normal"], READ_ONLY_GIT_ENV)
+    const dirty = [...new Set([...parseDirtyPaths(out), ...(await hiddenEdits(exec, worktreePath))])]
+    const large: string[] = []
+    const onLarge = (p: string) => {
+      if (!DEFAULT_CLONE_DIRS.includes(path.posix.basename(p))) large.push(p)
     }
-  } catch {
-    return null
+    const probe = opts.onlyCommits ? [] : await smallIgnoredPaths(exec, worktreePath, [], onLarge)
+    const ignored = probe === "unknown" ? [] : probe
+    if (probe === "unknown") large.push("ignored files that could not be listed")
+    const loose = await looseCommits(git, exec, worktreePath)
+    found = [...dirty, ...ignored, ...large, ...(await commitNames(git, loose))]
+    if (found.length === large.length) return { record: null, lost: large.length > 0 ? { names: large } : null }
+
+    const head = (await git(["rev-parse", "--verify", "--quiet", "HEAD"])).stdout.trim()
+    const branch = (await git(["symbolic-ref", "--quiet", "--short", "HEAD"])).stdout.trim()
+    const { tree, missing, reason } = await snapshotTree(deps, exec, worktreePath, head, ignored)
+    const tips = loose.length > 0 ? lines(await must(git, ["merge-base", "--independent", ...loose])) : []
+    const parents = [...new Set([head, ...tips])].filter(Boolean).flatMap((id) => ["-p", id])
+    const args = ["commit-tree", tree, ...parents, "-m", `rove salvage: removed worktree ${worktreePath}`]
+    const noIdentity = (await git(["var", "GIT_COMMITTER_IDENT"])).exitCode === NO_IDENTITY
+    const commit = (await must(git, args, noIdentity ? FALLBACK_IDENTITY : undefined)).trim()
+    await must(git, ["rev-list", "--objects", "--quiet", commit, ...(head ? ["--not", head] : [])])
+
+    const uncaptured = [...missing, ...large]
+    const lost = uncaptured.length > 0 ? { names: uncaptured, ...(reason ? { reason } : {}) } : null
+    if (opts.trial) return { record: null, lost }
+    const ref = await createSalvageRef(git, salvageRef(branch || null, opts.now ?? new Date()), commit)
+    return { record: { ref, commit, uncaptured }, lost }
+  } catch (err) {
+    return { record: null, lost: { names: found, reason: errorMessage(err) } }
+  }
+}
+
+async function snapshotTree(
+  deps: SalvageDeps,
+  exec: ExecHost,
+  cwd: string,
+  head: string,
+  ignored: readonly string[],
+): Promise<{ readonly tree: string; readonly missing: readonly string[]; readonly reason?: string }> {
+  const index = await must(
+    (args) => deps.runGit(exec, args, { cwd }),
+    ["rev-parse", "--git-path", `rove-salvage-index-${randomUUID()}`],
+  )
+  const file = index.trim()
+  const git: Git = (args, env) =>
+    deps.runGit(exec, args, { cwd, allowFail: true, env: { GIT_INDEX_FILE: file, ...env } })
+  const adding =
+    (more: readonly string[]): Git =>
+    ([, ...args], env) =>
+      git(["-c", "core.safecrlf=false", "add", "--ignore-errors", ...more, ...args], env)
+  try {
+    if (head) await must(git, ["read-tree", head])
+    const added = [await addAll(adding([]))]
+    for (const some of chunks(ignored)) {
+      const specs = some.map((name) => `:(top,literal)${name}`)
+      const all = await addAll(adding(["-f"]), "-A", specs)
+      if (all.out.exitCode === 0 && all.skipped.length === 0) continue
+      for (const spec of specs) added.push(await addAll(adding(["-f"]), "-A", [spec]))
+    }
+    const tree = (await must(git, ["write-tree"])).trim()
+    const left = [
+      await must(git, ["diff-files", "--name-only", "--ignore-submodules=dirty", "-z"]),
+      await must(git, ["ls-files", "-o", "--exclude-standard", "-z"]),
+    ]
+    for (const some of chunks(ignored))
+      left.push(await must(git, ["ls-files", "-o", "-z", "--", ...some.map((name) => `:(top,literal)${name}`)]))
+    const names = left.flatMap((out) => out.split("\0")).filter(Boolean)
+    for (const name of await gitlinkPaths(git, tree))
+      if (await exec.exists(path.join(cwd, name, ".git"))) names.push(name)
+    const missing = [...added.flatMap((a) => a.skipped), ...names.map((n) => n.replace(/\/$/, ""))]
+    const reason = added
+      .find(({ out }) => out.exitCode !== 0)
+      ?.out.stderr.trim()
+      .split("\n")[0]
+    return { tree, missing: [...new Set(missing)], reason }
+  } finally {
+    await exec.run(["rm", "-f", file, `${file}.lock`], { cwd }).catch(() => undefined)
   }
 }

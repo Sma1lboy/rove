@@ -1,4 +1,5 @@
 import { workspaceCapabilities } from "../../../workspace.ts"
+import type { RemovalNews } from "../../contracts/child-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { legacyAdoptedTasks } from "../../infra/legacy-adopted.ts"
 import { serializeTask } from "../../tasks/serialize-task.ts"
@@ -98,9 +99,12 @@ export const WORKTREE_HANDLERS: readonly DaemonRequestHandler[] = [
           .tearDownTaskSession(id)
           .catch((err) => logDaemonError("worktree-remove-session-teardown", err))
       }
-      const residue = await ctx.runtime.removeWorktree(path, force)
+      let news: RemovalNews = {}
+      const residue = await ctx.runtime.removeWorktree(path, force, (more) => {
+        news = { ...news, ...more }
+      })
       if (taskId && ctx.orch) await ctx.orch.clearWorktreePath(taskId)
-      return { removed: true, ...(residue ? { residue } : {}) }
+      return { removed: true, ...(residue ? { residue } : {}), ...news }
     },
   },
 ]

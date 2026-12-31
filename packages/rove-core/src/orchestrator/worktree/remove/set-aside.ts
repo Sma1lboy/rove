@@ -3,7 +3,6 @@ import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { GitRunResult } from "../git.ts"
-import type { PendingWork } from "../salvage-ignored.ts"
 
 const beside = (worktreePath: string, word: string): string =>
   path.join(path.dirname(worktreePath), `.rove-${word}-${path.basename(worktreePath)}`)
@@ -53,7 +52,7 @@ export async function setAside(
   git: Git,
   exec: ExecHost,
   worktreePath: string,
-  work: { readonly force: true } | { readonly check: (at: string) => Promise<PendingWork>; readonly refuse: Refuse },
+  work: { readonly force: true } | { readonly check: (at: string) => Promise<Error | null> },
 ): Promise<boolean> {
   const checking = checkingPath(worktreePath)
   const deleted = deletedPath(worktreePath)
@@ -62,7 +61,7 @@ export async function setAside(
   if ((await git(["worktree", "move", worktreePath, checking])).exitCode !== 0) return false
   let refusal: Error | null
   try {
-    refusal = work.refuse(await work.check(checking))
+    refusal = await work.check(checking)
   } catch (err) {
     await moveBack(git, worktreePath)
     throw err
@@ -72,5 +71,3 @@ export async function setAside(
   if (refusal) throw refusal
   return false
 }
-
-type Refuse = (work: PendingWork) => Error | null

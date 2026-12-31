@@ -50,8 +50,8 @@ export function checkpointRef(taskId: string, n: number): string {
   return `${REF_ROOT}/${taskId}/${n}`
 }
 
-const NO_IDENTITY = 128
-const FALLBACK_IDENTITY = {
+export const NO_IDENTITY = 128
+export const FALLBACK_IDENTITY = {
   GIT_AUTHOR_NAME: "Rove",
   GIT_AUTHOR_EMAIL: "rove@localhost",
   GIT_COMMITTER_NAME: "Rove",

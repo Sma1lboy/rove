@@ -169,7 +169,11 @@ export interface DaemonRuntimeAdapter {
   maybeAutoStart(orch: DaemonOrchestrator, taskId: string): Promise<string>
   listWorktreeProjects(network: boolean): Promise<unknown[]>
   listUnreadableWorktrees(repo: string): Promise<readonly string[]>
-  removeWorktree(path: string, force: boolean): Promise<{ path: string; reason: string } | null>
+  removeWorktree(
+    path: string,
+    force: boolean,
+    tell?: (news: import("../contracts/child-contracts.ts").RemovalNews) => void,
+  ): Promise<{ path: string; reason: string } | null>
   syncWorktreeWithBase(
     worktreePath: string,
     recordedBaseRef: string | undefined,

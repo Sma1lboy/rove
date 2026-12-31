@@ -28,7 +28,7 @@ export async function syncWorktreeWithBase(
   baseRef: string,
   signal: AbortSignal,
 ): Promise<SyncBaseResult> {
-  const status = await git(worktreePath, ["status", "--porcelain=v1"], signal)
+  const status = await git(worktreePath, ["status", "--porcelain=v1", "--untracked-files=normal"], signal)
   if (status.status !== 0) throw new Error("git status failed")
   const dirty = parseDirtyPaths(status.stdout)
   if (dirty.length > 0) throw new Error(`${SYNC_DIRTY}: ${dirty.join(", ")}`)

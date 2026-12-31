@@ -39,7 +39,7 @@ import { createMigratedChildRow, setPtyAliasRow } from "./migrated-child.ts"
 import { type MoveProjectResult, moveTaskToProjectRow } from "./move-project.ts"
 import { ProjectCoordinator } from "./projects.ts"
 import { type SpawnChildInput, type SpawnChildResult, spawnChildTaskRow } from "./spawn-child.ts"
-import { TaskDeletionCoordinator, type TaskDeletionOpts } from "./task-deletion.ts"
+import { TaskDeletionCoordinator, type TaskDeletionOpts, type TellLost } from "./task-deletion.ts"
 import { TaskEditor } from "./task-editor.ts"
 import {
   type WorkspaceRegistry,
@@ -67,6 +67,7 @@ export interface OrchestratorDeps {
   ) => void
   readonly onWorktreeResidue?: (taskId: TaskId, residue: { readonly path: string; readonly reason: string }) => void
   readonly onBranchKept?: (taskId: TaskId, kept: { readonly branch: string; readonly reason: string }) => void
+  readonly onLost?: TellLost
   readonly tearDownSession?: (taskId: TaskId | string) => Promise<void>
 }
 
@@ -111,6 +112,7 @@ export class Orchestrator {
       deps.onSalvage,
       deps.onWorktreeResidue,
       deps.onBranchKept,
+      deps.onLost,
     )
     this.tasksAcc = createStateCell<Task[]>(this.store.list())
     const persistedFocus = readLastActiveTaskId()
@@ -316,8 +318,9 @@ export class Orchestrator {
     id: TaskId | string,
     opts?: TaskDeletionOpts,
     tell?: (left: CheckpointsLeft) => void,
+    onLost?: TellLost,
   ): Promise<boolean> {
-    return this.deletions.prepare(id, opts, tell)
+    return this.deletions.prepare(id, opts, tell, onLost)
   }
 
   async beginTaskDeletion(id: TaskId | string): Promise<boolean> {
