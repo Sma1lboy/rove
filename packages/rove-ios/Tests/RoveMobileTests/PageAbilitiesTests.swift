@@ -44,6 +44,21 @@ final class PageAbilitiesTests: XCTestCase {
         XCTAssertNil(drawn)
     }
 
+    /// rove-web reads the `port` channel as "the app holds the Browser panel's pages", and then offers no markup.
+    func testOnlyARelayPageGetsThePortChannel() async throws {
+        let page = WKWebView(frame: .zero)
+        func offered(_ link: String) async throws -> Bool {
+            page.configuration.userContentController.offer(PortFrames(), on: try XCTUnwrap(URL(string: link)))
+            page.loadHTMLString("<title>\(link)</title>", baseURL: nil)
+            try await until { page.title == link }
+            return try await page.evaluateJavaScript("Boolean(window.webkit?.messageHandlers?.port)") as? Bool ?? false
+        }
+        let relay = try await offered("https://relay.example.com/#code=abc&token=x")
+        let lan = try await offered("http://192.168.1.20:7878/#token=x")
+        let again = try await offered("https://relay.example.com/#code=abc&token=x")
+        XCTAssertEqual([relay, lan, again], [true, false, true])
+    }
+
     /// rove-web's player as `media.tsx` builds it, on the relay page's own policy: it plays and seeks without the page
     /// ever holding the file.
     func testARecordingPlaysWhileItLoads() async throws {

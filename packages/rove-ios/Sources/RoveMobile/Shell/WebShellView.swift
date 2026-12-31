@@ -74,9 +74,8 @@ struct WebShellView: UIViewRepresentable {
         config.userContentController.add(context.coordinator.pdfs, name: "pdf")
         config.userContentController.addUserScript(PageScript.pictures.script(.atDocumentStart))
         config.userContentController.add(context.coordinator.picture, name: "picture")
-        // The computer's localhost ports in the Browser panel, when the page came through the relay.
+        // The computer's localhost ports in the Browser panel, when the page came through the relay (`offer`).
         config.userContentController.addUserScript(PageScript.relayPorts.script(.atDocumentEnd))
-        config.userContentController.add(context.coordinator.ports, name: "port")
         // Recordings that play while they load, when the page came through the relay.
         config.setURLSchemeHandler(context.coordinator.media, forURLScheme: MediaFeed.scheme)
         config.userContentController.addUserScript(PageScript.media.script(.atDocumentEnd))
@@ -156,6 +155,7 @@ struct WebShellView: UIViewRepresentable {
             // storage was cleared signs back in without the user re-pairing.
             let url = parent.computer.url.with(query: landing)
             landing = nil
+            web.configuration.userContentController.offer(ports, on: url)
             // A relay link opens the loader built into the app, at the relay's own address (same storage and
             // permissions as before); the relay then only carries the tunnel. A retry's reload fetches the relay's.
             if RelayShell.opens(url), let html = RelayShell.html {
