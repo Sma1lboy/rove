@@ -280,7 +280,6 @@ export class PtyHost {
     if (session.sinks.size > 0) return { evicted: false, reason: "attached" }
     if (expectedOffset !== undefined && session.totalBytes !== expectedOffset)
       return { evicted: false, reason: "active" }
-    if (session.handedOff) return { evicted: false, reason: "handing-off" }
     if (!this.opts.freeze || key.startsWith("::")) return { evicted: false, reason: "no-freeze" }
     session.evicted = true
     this.maybeFreeze(session, true)

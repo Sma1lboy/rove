@@ -113,6 +113,7 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
   "pty.openChecked": handlePtyOpenRequest,
   "pty.open": handlePtyOpenRequest,
   "pty.evict": (req, _client, deps) => {
+    if (deps.handingOff?.()) return { evicted: false, reason: "handing-off" }
     const payload = objectPayload(req.payload)
     return deps.ptys.evict(
       requireString(payload, "key"),
@@ -210,11 +211,14 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
   "daemon.stop": handleDaemonStop,
 }
 
+const handingOffError = (): Error =>
+  Object.assign(new Error(`${HANDOFF_IN_PROGRESS}: pty host is handing off; retry on the new host`), {
+    name: HANDOFF_IN_PROGRESS,
+  })
+
 export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
   if ((ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) || (req.name === "pty.list" && deps.ptys.handedOver)) {
-    throw Object.assign(new Error(`${HANDOFF_IN_PROGRESS}: pty host is handing off; retry on the new host`), {
-      name: HANDOFF_IN_PROGRESS,
-    })
+    throw handingOffError()
   }
   const handler = Object.hasOwn(PTY_VERB_HANDLERS, req.name) ? PTY_VERB_HANDLERS[req.name] : undefined
   if (!handler) throw new Error(`unknown pty-host request: ${req.name}`)
@@ -222,6 +226,7 @@ export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps
 }
 
 function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
+  if (deps.handingOff?.()) throw handingOffError()
   const { ptys } = deps
   const payload = objectPayload(req.payload)
   if (req.name === "pty.openChecked" && requireString(payload, "admissionToken") !== admissionToken(ptys)) {
