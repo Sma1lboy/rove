@@ -1,15 +1,26 @@
 import type { ScreenRow } from "../../types/screen-chat.ts"
 import { RULE, grey, inked, textOf } from "../adapters/claude-code-local/screen-chat-menu.ts"
 
-const BOXES: Readonly<Record<string, { readonly mark: string; readonly ruled: boolean }>> = {
+interface EngineBox {
+  readonly mark: string
+  readonly ruled: boolean
+  readonly locked?: { readonly says: string; readonly keys: RegExp }
+}
+
+const BOXES: Readonly<Record<string, EngineBox>> = {
   claude: { mark: "❯", ruled: true },
   antigravity: { mark: ">", ruled: true },
-  codex: { mark: "›", ruled: false },
+  codex: {
+    mark: "›",
+    ruled: false,
+    locked: { says: "This conversation is open in another app", keys: /^\s*r retry\s+f fork\b/ },
+  },
 }
 const MAX_ROWS = 12
 const OPTION = /^\s*[❯›>] (\d+\. .+)/
 const CURSOR = /^\s*[❯›>] /
 const FOOTER_ROWS = 3
+const LOCK_ROWS = 6
 const FOOTER =
   /\bpaste code here if prompted\b|\benter\s+to\b|\besc\s+to\s+(?:cancel|go\s+back|exit|close|dismiss|skip)\b/i
 
@@ -32,6 +43,12 @@ export function engineWaits(
   const box = protocol ? BOXES[protocol] : undefined
   if (!box) return null
   const lines = screen.map((row) => textOf(row).trimEnd())
+  const { locked } = box
+  if (locked) {
+    const last = lines.filter((line) => line.trim()).slice(-LOCK_ROWS)
+    if (locked.keys.test(last.at(-1) ?? "") && last.some((line) => line.includes(locked.says)))
+      return { for: "menu", option: locked.says }
+  }
   const starts = (line: string | undefined) => line === box.mark || line?.startsWith(`${box.mark} `) === true
   const rules = lines.flatMap((line, i) => (RULE.test(line) ? [i] : []))
   const found = box.ruled ? (rules.at(-2) ?? -2) + 1 : lines.map(starts).lastIndexOf(true)
