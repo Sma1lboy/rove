@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
-import { messageTag, withoutTag } from "../../../cards/react.ts"
+import { withoutTag } from "../../../cards/react.ts"
 import type { EngineHistoryReader, MatchSession } from "../../core/registry.ts"
 import { userHome } from "../../core/vendor-home.ts"
 import { EMPTY_HISTORY } from "../../history/empty-history.ts"
@@ -11,6 +11,7 @@ import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-
 import { type HistoryRange, type JsonlFold, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
 import { historyWorktree } from "../../history/history-worktree"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../../history/task-transcript.ts"
+import { untagged } from "../../history/untag.ts"
 import { antigravityAnswers, antigravityCall, decodeAntigravityArgs } from "./tool-call.ts"
 
 export interface AntigravityConversation {
@@ -159,7 +160,16 @@ const CUT_HANDOFF = /^<rove-handoff id="[0-9a-f-]{36}">(?![\s\S]*<\/rove-handoff
 const requestText = (content: string): string =>
   (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content).trim()
 
-const userText = (content: string): string => withoutTag(requestText(content)).replace(CUT_HANDOFF, "").trim()
+const typedText = (text: string): string => withoutTag(text).replace(CUT_HANDOFF, "").trim()
+const userText = (content: string): string => typedText(requestText(content))
+
+const userMessages = (content: string, timestamp: string, sessionId: string): Message[] =>
+  untagged({ role: "user", blocks: [{ type: "text", text: requestText(content) }], timestamp, sessionId }).flatMap(
+    (message) => {
+      const typed = typedText(message.blocks.map((block) => (block.type === "text" ? block.text : "")).join(""))
+      return typed && typed !== ANSWER_AFTER_STOP ? [{ ...message, blocks: [{ type: "text", text: typed }] }] : []
+    },
+  )
 
 interface AntigravityState {
   readonly messages: Message[]
@@ -189,10 +199,7 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
     state.pending.length = 0
     state.idle = false
     state.woke = false
-    const typed = userText(text)
-    const tag = messageTag(requestText(text))
-    const blocks = [{ type: "text" as const, text: typed }]
-    if (typed) state.messages.push({ role: "user", blocks, timestamp, sessionId, ...(tag && { tag }) })
+    state.messages.push(...userMessages(text, timestamp, sessionId))
   } else if (step.type === "SYSTEM_MESSAGE") {
     if (state.idle) state.woke = true
     state.idle = false

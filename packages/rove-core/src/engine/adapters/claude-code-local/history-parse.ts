@@ -80,11 +80,11 @@ function parseLines(
       continue
     }
     const found = extractMessage(parsed, sessionId)
-    const extracted = found && untagged(found)
-    const msg = scheduled && extracted ? { ...extracted, scheduled: true as const } : extracted
-    if (msg) scheduled = false
+    if (!found) continue
+    const msg = scheduled ? { ...found, scheduled: true as const } : found
+    scheduled = false
     const last = parsed.type === "attachment" ? (out.at(-1) ?? earlier) : undefined
-    if (msg) out.push(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg)
+    out.push(...untagged(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg))
   }
   return { messages: out, side, scheduled }
 }

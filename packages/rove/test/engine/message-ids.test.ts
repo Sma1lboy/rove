@@ -89,6 +89,49 @@ describe.each(Object.keys(ENGINES))("a chat on %s", (engine) => {
   })
 })
 
+describe.each(Object.keys(ENGINES))("messages %s kept as one record", (engine) => {
+  const read = ENGINES[engine] as (typeof ENGINES)[string]
+  const shown = (text: string) => read([["user", text]]).map((m) => [m.tag, ...texts([m])])
+
+  it("come back as the messages sent, each with its own id", () => {
+    const merged = `${tagMessage("d9n", "we won\n\nbig")}\n${tagMessage("x8b", "and a note")}`
+    expect(shown(merged)).toEqual([
+      ["d9n", "we won\n\nbig"],
+      ["x8b", "and a note"],
+    ])
+  })
+
+  it("come back apart when the first is from another session", () => {
+    expect(shown(`[ROVE PEER] from task 1: done\n${tagMessage("x8b", "and a note")}`)).toEqual([
+      [undefined, "[ROVE PEER] from task 1: done"],
+      ["x8b", "and a note"],
+    ])
+  })
+
+  it("leave what a person pasted alone", () => {
+    const pasted = `why is this here?\n${tagMessage("x8b", "and a note")}`
+    expect(shown(pasted)).toEqual([[undefined, pasted]])
+  })
+})
+
+it("keeps each picture with its message when Claude kept several as one", () => {
+  const image = (data: string) => ({ type: "image", source: { type: "base64", media_type: "image/png", data } })
+  const text = (id: string, said: string) => ({ type: "text", text: tagMessage(id, said) })
+  const content = [text("d9n", "look"), image("aGk="), text("x8b", "and this"), image("aG8=")]
+  const record = { type: "user", uuid: "u1", timestamp: at, message: { role: "user", content } }
+  const messages = parseClaude(lines(record), "s")
+  expect(messages.map((m) => [m.tag, m.ref, m.blocks.map((b) => b.type)])).toEqual([
+    ["d9n", "u1", ["text", "image"]],
+    ["x8b", undefined, ["text", "image"]],
+  ])
+})
+
+it("shows no id from a record Claude wrote for itself", () => {
+  const content = `Summary of the chat:\n${tagMessage("d9n", "we won")}`
+  const own = { type: "user", timestamp: at, message: { role: "user", content } }
+  expect(parseClaude(lines({ ...own, isCompactSummary: true }, { ...own, isMeta: true }), "s")).toEqual([])
+})
+
 describe("the id a bot's host gives a message", () => {
   const given = (ids: ReturnType<typeof messageIds>, text: string, opens = false, waiting?: string) =>
     messageTag(ids.give(text, text, opens, waiting))

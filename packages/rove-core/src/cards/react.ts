@@ -9,6 +9,7 @@ export interface BotReact {
 
 const ID = "[a-z][0-9][a-z]"
 const TAG = new RegExp(`^\\s*<rove-message id="(${ID})"\\s*/>[ \\t]*\\r?\\n?`)
+const TAG_LINE = new RegExp(`^[ \\t]*<rove-message id="(${ID})"\\s*/>[ \\t]*$(?:\\r?\\n)?`, "m")
 const LETTERS = "abcdefghjkmnpqrstuvwxyz"
 const DIGITS = "23456789"
 const pick = (from: string): string => from[Math.floor(Math.random() * from.length)] as string
@@ -19,6 +20,16 @@ export const messageTag = (text: string): string | undefined => TAG.exec(text)?.
 export const withoutTags = (text: string): string =>
   text.replace(new RegExp(`<rove-message id="${ID}"\\s*/>\\n?`, "g"), "")
 export const withoutTag = (text: string): string => text.replace(TAG, "")
+
+export function splitTagged(text: string): { tag?: string; text: string }[] {
+  const opening = messageTag(text)
+  const [before = "", ...rest] = withoutTag(text).split(TAG_LINE)
+  const parts: { tag?: string; text: string }[] = [{ ...(opening && { tag: opening }), text: before }]
+  for (let i = 0; i < rest.length; i += 2) parts.push({ tag: rest[i], text: rest[i + 1] ?? "" })
+  return parts
+    .map((part, i) => (i < parts.length - 1 ? { ...part, text: part.text.replace(/\r?\n$/, "") } : part))
+    .filter((part) => part.tag || part.text || parts.length === 1)
+}
 
 const STARTS = ["[react", "<rove-message"]
 const LINE = /^[ \t]*(?:\[react\b([^\]\n]*)\](?!\()|<rove-message\b[^>\n]*>)[ \t]*/
