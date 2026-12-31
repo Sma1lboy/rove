@@ -58,7 +58,10 @@ export class RowTokenStore {
     private readonly now: () => number = Date.now,
     private readonly path?: string,
   ) {
-    if (path) this.load(path)
+    if (path) {
+      this.load(path)
+      this.publish()
+    }
   }
 
   set(write: RowTokenWrite): RowToken {

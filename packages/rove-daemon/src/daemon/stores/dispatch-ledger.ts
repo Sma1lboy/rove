@@ -119,6 +119,7 @@ export class DispatchLedger {
       this.rows = prune(Array.isArray(raw.rows) ? (raw.rows as DispatchRow[]) : [], this.now())
       this.seq = typeof raw.seq === "number" ? raw.seq : 1
       this.rev = typeof raw.rev === "number" ? raw.rev : 0
+      this.bus.publish("dispatch.snapshot", this.list())
       this.scheduleExpiry()
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") salvageUnreadable(this.path, "dispatch-ledger-load", err)
