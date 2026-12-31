@@ -1,4 +1,4 @@
-import { MACHINE_MADE } from "@sma1lboy/rove-core/lib/pure/machine-made.ts"
+import { MACHINE_MADE } from "@sma1lboy/rove-core/engine/screen/machine-made.ts"
 import { type BridgeClient, BridgeRequestError } from "../../bridge.ts"
 import { createStore } from "../../store.ts"
 import { onceKey } from "../../unsent/log.ts"
