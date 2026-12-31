@@ -1,6 +1,7 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
-import { showSessionTab } from "../blocks/block-state.ts"
+import { showEngineTerminal } from "../blocks/block-terminal.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
@@ -54,9 +55,11 @@ export function selectPane(model: AppModel, taskId: string, tabId: string | null
   })
 }
 
+const chatOnly = (model: AppModel, taskId: string): boolean => chatsAsBot(rowOf(model, taskId))
+
 export function selectedTab(model: AppModel): { taskId: string; tab: TabRow } | null {
   const { taskId, tabId } = model.selection.get()
-  const tab = taskId ? model.tabs.get()[taskId]?.find((row) => row.id === tabId) : undefined
+  const tab = taskId && !chatOnly(model, taskId) ? model.tabs.get()[taskId]?.find((row) => row.id === tabId) : undefined
   return taskId && tab ? { taskId, tab } : null
 }
 
@@ -88,15 +91,15 @@ export function splitLeaf(
   direction: "right" | "down",
   leaf?: string,
 ): void {
+  if (chatOnly(model, taskId)) return
   const from = leaf ?? (tab.split ? activeLeafOf(taskId, tab, tab.split) : "leaf-1")
-  const shown = model.selection.get()
-  if (shown.taskId !== taskId || shown.tabId !== tab.id) model.select(taskId, tab.id)
+  model.select(taskId, tab.id)
+  showEngineTerminal(taskId, tab.id)
   const size = termFor(streamKey(taskId, tab.id, from))?.size()
   void editSplit(model, { taskId, tabId: tab.id, action: "open", direction, leafId: from, ...size }, (reply) => {
     if (!reply.changed) toast(t("layout.splitTooSmall"), "error")
     else if (reply.split) {
       leaveField()
-      showSessionTab(taskId, { tabId: tab.id, hold: true })
       setActiveLeaf(taskId, tab.id, reply.split, reply.leaf)
     }
   })
@@ -192,6 +195,7 @@ function splitItems(model: AppModel, taskId: string, tab: TabRow, target: string
 }
 
 export function splitMenu(model: AppModel, taskId: string, tab: TabRow, leaf?: string): MenuItem[] {
+  if (chatOnly(model, taskId)) return []
   const split = tab.split
   const target = leaf ?? (split ? activeLeafOf(taskId, tab, split) : "leaf-1")
   return [...splitItems(model, taskId, tab, target), ...(isSplit(split) ? paneEdits(model, taskId, tab, target) : [])]
@@ -201,6 +205,6 @@ export function taskSplitItems(model: AppModel, taskId: string): MenuItem[] {
   const tabs = model.tabs.get()[taskId] ?? []
   const shown = model.selection.get()
   const tab = (shown.taskId === taskId ? tabs.find((row) => row.id === shown.tabId) : undefined) ?? preferredTab(tabs)
-  if (!tab || !hasLivePane(tab)) return []
+  if (!tab || chatOnly(model, taskId) || !hasLivePane(tab)) return []
   return splitItems(model, taskId, tab, tab.split ? activeLeafOf(taskId, tab, tab.split) : "leaf-1")
 }
