@@ -1,6 +1,7 @@
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { startShell } from "../../new-session/new-session-shell.ts"
+import { newSession } from "../../ui.ts"
 
 const LOOK_MS = 2_000
 const GIVE_UP_MS = 30 * 60_000
@@ -16,7 +17,11 @@ async function returnOnceSignedIn(model: AppModel, engine: string, taskId: strin
     const reply = await model.client
       .request<{ signedIn: boolean }>("welcome.signedIn", { engine })
       .catch(() => ({ signedIn: false }))
-    if (reply.signedIn) return void (await model.act("task.delete", { taskId }))
+    if (!reply.signedIn) continue
+    const watching = model.selection.get().taskId === taskId
+    await model.act("task.delete", { taskId })
+    if (watching && model.tasks.get()?.tasks.length === 0) newSession.set(null)
+    return
   }
 }
 
