@@ -7,6 +7,7 @@ const NUMBERED = /^\s*❯?\s*(\d+\. (?:\[[ ✔✓x]\] )?)/
 const DASHES = /^╌{10,}/
 const CHECKBOX = /^\[([ ✔✓x])\] /
 const OWN_MENU_ROW = /^(?:Tip: |←)/
+const OWN_WORDS_ROW = "Type something else"
 const TAB = /([☐☒✔]) (.+?)(?=\s+[☐☒✔] |\s*→?\s*$)/g
 
 export const textOf = (row: ScreenRow): string =>
@@ -112,6 +113,15 @@ function askBar(rows: readonly ScreenRow[]): { rows: number; tabs: Omit<ScreenMe
   return { rows: bar.length, tabs }
 }
 
+export const ownWordsAt = (options: ScreenMenu["options"]): number =>
+  options.length - (options[0]?.checked === undefined ? 1 : 2)
+
+function asksQuestion(options: ScreenMenu["options"], review: boolean): boolean {
+  if (review) return options[0]?.label === "Submit answers"
+  const own = options[ownWordsAt(options)]
+  return own !== undefined && (own.label === OWN_WORDS_ROW || own.checked === true)
+}
+
 export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu } | null {
   const line = (i: number): string => textOf(rows[i] as ScreenRow).trimEnd()
   const isCursor = (row: ScreenRow): boolean => {
@@ -213,9 +223,12 @@ export function menuOf(rows: readonly ScreenRow[]): { start: number; menu: Scree
       keys:
         i === at || at === -1 ? "" : "\x1b[A".repeat(current) + (i > at ? "\x1b[C" : "\x1b[D").repeat(Math.abs(i - at)),
     }))
+    const plain = rows.slice(start, top).every((row) => !DASHES.test(textOf(row).trim()))
+    const question = plain && !(rows[start] as ScreenRow).some((run) => hued(run.fg)) && asksQuestion(options, review)
     return {
       start,
       menu: {
+        ...(question && { question }),
         title: review ? (ask.tabs[at]?.label ?? "") : said.join(" "),
         ...(tabs.length > 1 && { tabs }),
         body: review ? said : [],

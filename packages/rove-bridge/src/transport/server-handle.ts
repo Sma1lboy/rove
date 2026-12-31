@@ -193,6 +193,17 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
       deps.rowStatus?.noteInput(str(a, "stream"), data)
       return {}
     }
+    case "term.card": {
+      const stream = str(a, "stream")
+      const protocol = optStr(a, "protocol")
+      const id = optStr(a, "id")
+      if (typeof a.keys !== "string") return owner(stream).readCard(stream, protocol, id)
+      if (id === undefined) throw new BridgeError("BAD_ARGS", "a press names the card it is for")
+      const option = optInt(a, "option", 0, 99)
+      const done = await owner(stream).pressCard(stream, protocol, { id, keys: a.keys, option })
+      if (done.pressed) deps.rowStatus?.noteInput(stream, a.keys)
+      return done
+    }
     case "term.resize":
       await owner(str(a, "stream")).resize(
         str(a, "stream"),

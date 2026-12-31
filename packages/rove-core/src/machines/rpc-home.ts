@@ -227,6 +227,7 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "pty.evict": "here",
   "pty.openChecked": "here",
   "pty.write": "here",
+  "pty.writeIf": "here",
   "pty.resize": "here",
   "pty.colors": "here",
   "pty.kill": "here",
