@@ -164,6 +164,10 @@ test('packageTestCommand caps bun test and vitest at the given workers', () => {
     { args: ['--filter', 'rove-bridge', 'test'], cwd: null },
   )
   assert.deepEqual(
+    packageTestCommand('/repo/packages/rove-web', { name: 'rove-web', scripts: { test: 'bun test --parallel=4 test' } }, true, 2),
+    { args: ['test', '--parallel=2', 'test'], cwd: '/repo/packages/rove-web' },
+  )
+  assert.deepEqual(
     packageTestCommand('/repo/packages/rove-harness', { name: 'rove-harness', scripts: { test: 'vitest run' } }, true, 3),
     { args: ['x', 'vitest', 'run', '--maxWorkers=3'], cwd: '/repo/packages/rove-harness' },
   )

@@ -237,9 +237,9 @@ export function bunSupportsParallel(version) {
 
 export function packageTestCommand(pkgDir, pkg, parallelSupported, workers) {
   const script = pkg?.scripts?.test?.trim()
-  if (parallelSupported && script && /^bun\s+test(\s|$)/.test(script) && !script.includes("--parallel")) {
+  if (parallelSupported && script && /^bun\s+test(\s|$)/.test(script)) {
     const rest = script.slice(script.indexOf("test") + 4).trim()
-    return { args: ["test", `--parallel=${workers}`, ...rest.split(/\s+/).filter(Boolean)], cwd: pkgDir }
+    return { args: ["test", `--parallel=${workers}`, ...rest.split(/\s+/).filter((arg) => arg && !arg.startsWith("--parallel"))], cwd: pkgDir }
   }
   if (/^vitest run(\s|$)/.test(script ?? "")) {
     return { args: ["x", ...script.split(/\s+/), `--maxWorkers=${workers}`], cwd: pkgDir }
