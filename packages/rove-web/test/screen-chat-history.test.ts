@@ -150,11 +150,42 @@ describe("where the screen takes over from history", () => {
     const words = "read one-two-three-four-five and say what it holds"
     const wrapped = asked("read one-two- three-four-five and say what it holds")
     const tail = liveTail(history, [wrapped, running])
-    expect(withoutSending(tail, [words]).blocks).toEqual([running])
+    expect(withoutSending(tail, [words])).toEqual({ from: null, blocks: [running], underSent: true })
     expect(withoutSending(tail, ["something else"])).toEqual(tail)
     expect(liveTail([...history, entry(6, "user", words)], [wrapped, running])).toEqual({
       from: 6,
       blocks: [asked(words), running],
+    })
+  })
+
+  test("a finished turn is never drawn from the screen again, whatever the engine does next", () => {
+    const over = [asked("fix the greeting"), said("I'll read greet.py and then change it.")]
+    const step: ScreenBlock = { ...running, state: "ok" }
+    expect(liveTail(history, over, false, 5)).toEqual({ from: null, blocks: [] })
+    expect(liveTail(history, [...over, step], false, 5)).toEqual({ from: null, blocks: [] })
+    expect(liveTail(history, [over[0] as ScreenBlock, step], false, 4)).toEqual({
+      from: null,
+      blocks: [asked("fix the greeting"), step],
+    })
+    expect(liveTail(history, [...over, step, running], false, 5)).toEqual({ from: null, blocks: [running] })
+    const again = asked("fix the greeting")
+    expect(liveTail(history, [again, said("It is fixed already.")], false, 5)).toEqual({
+      from: null,
+      blocks: [again, said("It is fixed already.")],
+    })
+  })
+
+  test("a message of several lines keeps them", () => {
+    const text = "first `one`\nthen two\nand three"
+    const oneLine = asked("first `one` then two and three")
+    const kept = liveTail([...history, entry(6, "user", text)], [oneLine, running], false, 5)
+    expect(kept.from).toBe(6)
+    expect(kept.blocks[0]).toMatchObject({
+      parts: [
+        { inline: [{ text: "first `one`" }] },
+        { inline: [{ text: "then two" }] },
+        { inline: [{ text: "and three" }] },
+      ],
     })
   })
 

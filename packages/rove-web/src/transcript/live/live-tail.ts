@@ -5,32 +5,48 @@ import type { Entry } from "../transcript-data.ts"
 export interface Tail {
   readonly from: number | null
   readonly blocks: readonly ScreenBlock[]
+  readonly underSent?: true
 }
 
 function inItsWords(block: ScreenBlock, { text }: Entry): ScreenBlock {
-  if (block.kind !== "user") return block
+  if (block.kind !== "user" || letters(block.parts.map(partText).join("")) !== letters(text)) return block
   const lines = text.split("\n").filter((line) => line.trim() !== "")
-  const same = lines.length === block.parts.length && letters(block.parts.map(partText).join("")) === letters(text)
-  return same ? { ...block, parts: lines.map((line) => ({ kind: "para", inline: [{ text: line.trim() }] })) } : block
+  return { ...block, parts: lines.map((line) => ({ kind: "para", inline: [{ text: line.trim() }] })) }
 }
 
-function turnTail(entries: readonly Entry[], [asked, ...rest]: readonly ScreenBlock[]): Tail {
+const going = (block: ScreenBlock): boolean =>
+  block.kind === "tool" ? block.state === "running" : block.kind === "text" && block.partial === true
+
+function turnTail(entries: readonly Entry[], [asked, ...rest]: readonly ScreenBlock[], done: number): Tail {
   const said = asked as ScreenBlock
   const same = entryOf(entries, said)
-  const answered = entries.some((entry) => same && entry.index > same.index && entry.role === "assistant" && entry.text)
-  if (same && (!answered || rest.some((block) => block.kind === "text")))
-    return { from: same.index, blocks: [inItsWords(said, same), ...rest] }
+  const isNew: Tail = { from: null, blocks: [said, ...rest] }
+  if (same) {
+    const over = same.index <= done
+    const replies = entries.filter(({ index, role, text }) => index > same.index && role === "assistant" && text !== "")
+    const known = rest.map((block) => block.kind === "text" && entryOf(replies, block) !== undefined).lastIndexOf(true)
+    if (replies.length > 0 && known === -1 && (over || !rest.some((block) => block.kind === "text"))) return isNew
+    if (!over) return { from: same.index, blocks: [inItsWords(said, same), ...rest] }
+    const more = rest.slice(known + 1)
+    const from = more.findIndex(going)
+    return { from: null, blocks: from === -1 ? [] : more.slice(from) }
+  }
   const turn = entries.slice(entries.map((entry) => entry.role).lastIndexOf("user") + 1)
   for (const [i, block] of rest.entries()) {
     const known = block.kind === "text" && !block.partial ? entryOf(turn, block) : undefined
     if (known) return { from: known.index, blocks: rest.slice(i) }
   }
-  return { from: null, blocks: [said, ...rest] }
+  return isNew
 }
 
-export function liveTail(entries: readonly Entry[], blocks: readonly ScreenBlock[], appendOnly = false): Tail {
+export function liveTail(
+  entries: readonly Entry[],
+  blocks: readonly ScreenBlock[],
+  appendOnly = false,
+  done = -1,
+): Tail {
   const asked = appendOnly ? -1 : blocks.map((block) => block.kind === "user" && !block.queued).lastIndexOf(true)
-  if (asked !== -1) return turnTail(entries, blocks.slice(asked))
+  if (asked !== -1) return turnTail(entries, blocks.slice(asked), done)
   const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
   const saved = appendOnly ? entries.slice(entries.map((entry) => entry.role).lastIndexOf("user") + 1) : entries
   for (const [i, block] of blocks.entries()) {
@@ -48,5 +64,5 @@ export function withoutSending(tail: Tail, sending: readonly string[]): Tail {
   const [first, ...rest] = tail.blocks
   if (tail.from !== null || first?.kind !== "user") return tail
   const said = letters(first.parts.map(partText).join(""))
-  return sending.some((text) => letters(text) === said) ? { from: null, blocks: rest } : tail
+  return sending.some((text) => letters(text) === said) ? { from: null, blocks: rest, underSent: true } : tail
 }
