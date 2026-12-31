@@ -4,7 +4,7 @@ On a computer a session opens as a conversation, in its **Chat** tab. Its termin
 
 ![The Chat message box with a question card above it: PR 236 is green, merge it now, with Merge, Wait for review and Close it buttons](assets/clients/web-chat-box.png)
 
-To keep the terminal and the chat side by side, right-click one of the two tabs and pick **Split right** ([Blocks](WEB.md#blocks)). If the terminal is not a tab yet, **+** opens it.
+To keep the terminal and the chat side by side, right-click one of the two tabs and pick **Split right** ([Blocks](WEB-BLOCKS.md)). If the terminal is not a tab yet, **+** opens it.
 
 ## The message box
 
