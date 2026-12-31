@@ -60,3 +60,24 @@ test("a fresh install gets two-line rows without the notice", async () => {
   expect(kv?.get(SIDEBAR_ROWS_KEY, undefined)).toBe("twoLine")
   h.destroy()
 })
+
+test("a fresh install that quits while the welcome is still open gets two-line rows, not the notice next time", async () => {
+  freshHome({})
+  function Blocked() {
+    kv = useKV()
+    useSidebarRowsNotice({ dialog: useDialog(), kv, freshInstall: true, blocked: true })
+    return <text>workspace</text>
+  }
+  const first = await renderComponent(<Blocked />, { width: 100, height: 40, providers: { kv: true, dialog: true } })
+  await settle()
+  first.destroy()
+  const next = await renderComponent(<Host freshInstall={false} />, {
+    width: 100,
+    height: 40,
+    providers: { kv: true, dialog: true },
+  })
+  await settle()
+  expect(await next.frame()).not.toContain("Sidebar rows now take two lines")
+  expect(kv?.get(SIDEBAR_ROWS_KEY, undefined)).toBe("twoLine")
+  next.destroy()
+})
