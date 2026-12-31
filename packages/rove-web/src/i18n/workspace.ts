@@ -77,7 +77,7 @@ export const en = {
   },
   firstRun: {
     title: "All your coding agents, in one place",
-    body: "When one runs out of quota, switch the session to another. Agents talk to each other directly, and every session gets its own worktree and branch.",
+    body: "When one runs out of quota, switch the session to another. Agents talk to each other directly, and every session works in its own copy of the project, so none overwrites another.",
     start: "Start your first session",
     engineFound: "Agent installed: {list}",
     engineMissing: "No coding agent is installed on this computer",
@@ -300,7 +300,7 @@ export const zh: typeof en = {
   },
   firstRun: {
     title: "所有编程 agent，都在一个地方",
-    body: "一个额度用完了，换另一个接着干；agent 之间直接对话。每个会话有独立的 worktree 和分支，互不覆盖。",
+    body: "一个额度用完了，换另一个接着干；agent 之间直接对话。每个会话在自己的一份项目副本里干活，互不覆盖。",
     start: "开始第一个会话",
     engineFound: "已安装 agent：{list}",
     engineMissing: "这台电脑上还没有安装编程 agent",
