@@ -105,6 +105,7 @@ async function initServerRuntimeState(
       ptyHold.isHeld() ||
       stores.mcp.isRunning() ||
       stores.workflows.isActive() ||
+      orch.listTasks().some((task) => task.quotaResume && !task.archived && !task.deletion) ||
       (options.keepAlive?.() ?? false),
     resident,
     onIdleStop: () => void stopSoon("idle").catch((err) => logDaemonError("daemon-idle-shutdown", err)),

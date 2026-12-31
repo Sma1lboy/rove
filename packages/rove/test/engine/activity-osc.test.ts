@@ -58,6 +58,27 @@ it("retains same-millisecond transitions, deduplicates recovery, and protects ne
   }
 })
 
+it("reads Claude's own words for a usage limit as a limit when its terminal status comes after its hook", async () => {
+  const activity = new DaemonActivityRegistry(new DaemonEventBus())
+  const note = "You've hit your 5-hour limit · resets 1:54am (America/Los_Angeles)"
+  try {
+    activity.report("task", "turn-failed", { failure: "rate_limit", note }, "tab-1", undefined, undefined, undefined, 1)
+    await programStatusActivity(
+      activity,
+      () => true,
+    )({
+      key: "task::tab-1",
+      generation: "one",
+      revision: 1,
+      at: 2,
+      status: { id: "", state: "error", at: 2, msg: note },
+    })
+    expect(activity.stateOf("task", "tab-1")).toBe("rate_limited")
+  } finally {
+    activity.close()
+  }
+})
+
 it("keeps a subagent's approval while another subagent's hooks report, until the terminal says it is over", async () => {
   let now = 1000
   const bus = new DaemonEventBus()

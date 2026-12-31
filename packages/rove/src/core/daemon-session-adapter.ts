@@ -255,42 +255,6 @@ function taskEngineLaunch(
   })
 }
 
-export async function deliverPromptToLiveEngineAdapter(
-  task: {
-    readonly id: string
-    readonly vendor?: VendorId
-    readonly command?: string
-    readonly worktreePath: string
-    readonly scope?: PtyScope
-  },
-  prompt: string,
-): Promise<boolean> {
-  const host = await openHostedSessionHost()
-  if (!host) return false
-  try {
-    const sessions = await listHostedSessions(host.rpc)
-    const engineArgv = engineLaunchArgv({
-      command: task.command,
-      vendor: task.vendor,
-    })
-    const key = findHostedEngineKey(sessions, task.id, engineArgv[0], task.scope)
-    if (!key) return false
-    const presence = await enginePresence(sessions.find((s) => s.key === key)?.pid, engineArgv)
-    if (presence.kind !== "engine") return false
-    return (
-      (await deliverToHostedKey(host.rpc, key, prompt, {
-        vendor: presence.vendor ?? task.vendor,
-        engineBin: engineArgv,
-      })) !== null
-    )
-  } catch (err) {
-    if (refusedAtMenu(err)) throw err
-    return false
-  } finally {
-    host.close()
-  }
-}
-
 function menuNeeds(err: unknown): { needs?: string } {
   const needs = (err as { data?: { needs?: unknown } }).data?.needs
   return typeof needs === "string" && needs ? { needs } : {}

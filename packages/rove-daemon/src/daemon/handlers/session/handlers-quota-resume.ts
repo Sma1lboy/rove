@@ -23,12 +23,16 @@ export const QUOTA_RESUME_HANDLERS: readonly DaemonRequestHandler[] = [
         try {
           results.push(
             await resumeQuotaTask(
-              ctx.orch,
-              ctx.runtime,
+              {
+                orch: ctx.orch,
+                runtime: ctx.runtime,
+                claims: ctx.deliveries.claims,
+                socketPath: ctx.daemon.socketPath,
+                inbox: ctx.inbox,
+                mods: () => ctx.mods ?? null,
+                runnability,
+              },
               task,
-              ctx.deliveries.claims,
-              () => ctx.mods ?? null,
-              runnability,
             ),
           )
         } catch (err) {

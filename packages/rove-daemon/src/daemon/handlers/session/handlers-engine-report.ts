@@ -174,7 +174,7 @@ function triggerQuotaWallRecovery(
       : undefined
   const recover = async () => {
     if (attempt && ((await attempt) || ctx.activity.stateOf(taskId, tabId ?? null) !== "rate_limited")) return
-    if (failure === "rate_limit") {
+    if (failure === "rate_limit" && explicitId) {
       if (hasRoutineBackup(ctx, taskId)) return
       await scheduleQuotaResume(
         ctx.orch,
@@ -184,6 +184,7 @@ function triggerQuotaWallRecovery(
         undefined,
         () => ctx.mods ?? null,
         detail?.note,
+        tabId,
       ).catch((err) => logDaemonError("quota-resume", err))
     }
     if (explicitId && !alreadyWalled) await tellDispatcherQuotaWall(ctx, taskId, failure)

@@ -191,35 +191,32 @@ describe("should-run in the schedulers", () => {
       })
       const setQuotaResume = vi.fn(async () => {})
       const orch = { listTasks: () => [due], getTask: () => due, setQuotaResume } as never
-      const deliverPromptToLiveEngine = vi.fn(async () => true)
-      const runtime = { deliverPromptToLiveEngine } as unknown as DaemonRuntimeAdapter
+      const deliver = vi.fn(async () => ({ outcome: "delivered", tabId: "tab-1" }))
+      const runtime = { deliverPromptToLiveEngineDetailed: deliver } as unknown as DaemonRuntimeAdapter
       const run = async (settled: () => void): Promise<void> => {
-        const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW, undefined, {
-          check: runnability,
-          freshQuota: () => undefined,
-        })
+        const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW, runnability: { check: runnability } }, 5)
         try {
           await vi.waitFor(settled)
         } finally {
           stop()
         }
       }
-      return { run, setQuotaResume, deliverPromptToLiveEngine }
+      return { run, setQuotaResume, deliver }
     }
 
     it("does not resume a task awaiting the owner, and drops the schedule rather than holding it", async () => {
       const check = vi.fn(() => ({ run: false, reason: "awaiting-owner", gateIds: ["g-1"] }) as RunnabilityVerdict)
       const rig = resumeRig(check)
       await rig.run(() => expect(rig.setQuotaResume).toHaveBeenCalled())
-      expect(check).toHaveBeenCalledWith(TASK_ID, null, ["quota"])
+      expect(check).toHaveBeenCalledWith(TASK_ID, null, ["quota", "engine-dead"])
       expect(rig.setQuotaResume).toHaveBeenCalledWith(TASK_ID, null)
-      expect(rig.deliverPromptToLiveEngine).not.toHaveBeenCalled()
+      expect(rig.deliver).not.toHaveBeenCalled()
     })
 
     it("resumes a task whose only block was the quota", async () => {
       const rig = resumeRig(() => ({ run: true }))
-      await rig.run(() => expect(rig.deliverPromptToLiveEngine).toHaveBeenCalled())
-      expect(rig.deliverPromptToLiveEngine).toHaveBeenCalled()
+      await rig.run(() => expect(rig.deliver).toHaveBeenCalled())
+      expect(rig.deliver).toHaveBeenCalled()
     })
 
     async function liveRig(peek: () => EngineQuotaUsage | null = () => null) {
@@ -252,17 +249,17 @@ describe("should-run in the schedulers", () => {
         state.task = task({ ...state.task, quotaResume: next ?? undefined })
       })
       const orch = { listTasks: () => [state.task], getTask: () => state.task, setQuotaResume } as never
-      const deliverPromptToLiveEngine = vi.fn(async () => true)
-      const runtime = { deliverPromptToLiveEngine } as unknown as DaemonRuntimeAdapter
+      const deliver = vi.fn(async () => ({ outcome: "delivered", tabId: "tab-1" }))
+      const runtime = { deliverPromptToLiveEngineDetailed: deliver } as unknown as DaemonRuntimeAdapter
       const sweep = async (): Promise<void> => {
-        const stop = startQuotaResumeRunner(orch, runtime, 5, () => clock.ms, undefined, runnability)
+        const stop = startQuotaResumeRunner({ orch, runtime, now: () => clock.ms, runnability }, 5)
         try {
           await vi.waitFor(() => expect(setQuotaResume).toHaveBeenCalled())
         } finally {
           stop()
         }
       }
-      return { clock, deliveries, gates, state, runnability, sweep, deliverPromptToLiveEngine }
+      return { clock, deliveries, gates, state, runnability, sweep, deliver }
     }
 
     it("a rate limit that ended a requireReport tick resumes at the reset: its own missing delivery is not a decline", async () => {
@@ -276,7 +273,7 @@ describe("should-run in the schedulers", () => {
 
       rig.clock.ms = NOW + 3_600_001
       await rig.sweep()
-      expect(rig.deliverPromptToLiveEngine).toHaveBeenCalled()
+      expect(rig.deliver).toHaveBeenCalled()
       rig.state.activity = { state: "idle" }
       expect(rig.runnability.check(TASK_ID, null)).toEqual({ run: true })
       await rig.deliveries.setReport(armed.id, { outcome: "done", summary: "finished", evidence: [] })
@@ -293,7 +290,7 @@ describe("should-run in the schedulers", () => {
       await rig.gates.raise({ taskId: TASK_ID, question: "Ship it?" })
       rig.clock.ms = NOW + 3_600_001
       await rig.sweep()
-      expect(rig.deliverPromptToLiveEngine).not.toHaveBeenCalled()
+      expect(rig.deliver).not.toHaveBeenCalled()
       expect(rig.state.task.quotaResume).toBeUndefined()
       for (const gate of rig.gates.list({ taskId: TASK_ID, status: "open" })) await rig.gates.withdraw(gate.id)
       expect(rig.runnability.check(TASK_ID, null)).toEqual({

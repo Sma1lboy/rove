@@ -20,6 +20,7 @@ import { GatesStore } from "@sma1lboy/rove-daemon/daemon/stores/gates-store.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NOW, REPO } from "./automation-runner-fixtures.ts"
 
+const delivered = { outcome: "delivered", tabId: "tab-1" } as const
 const FUTURE = new Date(NOW + 3_600_000).toISOString()
 
 function task(id: string, overrides: Partial<DaemonTask> = {}): DaemonTask {
@@ -71,11 +72,13 @@ describe("task.resumeQuota", () => {
       quotaUsage: { peek: () => ({ windows: [{ percent: 100, resetsAt: Date.parse(FUTURE) }] }) },
       runtime: {
         defaultTaskVendor: "claude",
-        deliverPromptToLiveEngine: async (target: { id: string }) => {
+        deliverPromptToLiveEngineDetailed: async (target: { id: string }) => {
           typedInto.push(target.id)
-          return true
+          return delivered
         },
       },
+      daemon: { socketPath: "/nowhere" },
+      inbox: { snapshot: () => [], recordInterrupted: vi.fn(async () => {}) },
     } as unknown as DaemonHandlerContext
     const registry = createDaemonHandlerRegistry()
     const rpc = (payload: Record<string, unknown> = {}) =>
@@ -124,8 +127,8 @@ describe("task.resumeQuota", () => {
       [task("limited", { quotaResume: { resumeAt: FUTURE, requestedAt: new Date(NOW).toISOString() } })],
       { limited },
     )
-    const pending = Promise.withResolvers<boolean>()
-    h.ctx.runtime.deliverPromptToLiveEngine = async (target) => {
+    const pending = Promise.withResolvers<typeof delivered>()
+    h.ctx.runtime.deliverPromptToLiveEngineDetailed = async (target) => {
       h.typedInto.push(target.id)
       return pending.promise
     }
@@ -133,7 +136,7 @@ describe("task.resumeQuota", () => {
     await vi.waitFor(() => expect(h.typedInto).toEqual(["limited"]))
     const second = h.rpc()
     await Promise.resolve()
-    pending.resolve(true)
+    pending.resolve(delivered)
     expect((await first).results).toEqual([{ taskId: "limited", status: "resumed" }])
     expect((await second).results).toEqual([{ taskId: "limited", status: "declined", reason: "busy" }])
     expect(h.typedInto).toEqual(["limited"])
@@ -148,20 +151,15 @@ describe("task.resumeQuota", () => {
       ],
       { limited },
     )
-    const pending = Promise.withResolvers<boolean>()
-    h.ctx.runtime.deliverPromptToLiveEngine = async (target) => {
+    const pending = Promise.withResolvers<typeof delivered>()
+    h.ctx.runtime.deliverPromptToLiveEngineDetailed = async (target) => {
       h.typedInto.push(target.id)
       return pending.promise
     }
     vi.useFakeTimers()
     const stop = startQuotaResumeRunner(
-      h.ctx.orch,
-      h.ctx.runtime,
+      { orch: h.ctx.orch, runtime: h.ctx.runtime, now: () => NOW, claims: h.deliveries.claims },
       5,
-      () => NOW,
-      undefined,
-      undefined,
-      h.deliveries.claims,
     )
     try {
       const manual = first === "manual" ? h.rpc() : undefined
@@ -174,10 +172,10 @@ describe("task.resumeQuota", () => {
         run: false,
         reason: "busy",
       })
-      pending.resolve(true)
+      pending.resolve(delivered)
       await manual
     } finally {
-      pending.resolve(true)
+      pending.resolve(delivered)
       await stop()
       vi.useRealTimers()
     }
@@ -186,13 +184,13 @@ describe("task.resumeQuota", () => {
   it.each(["clear", "throw", "not-delivered"])("releases admission after %s fails", async (failure) => {
     const h = await setup([task("limited")], { limited })
     if (failure === "clear") vi.mocked(h.ctx.orch.setQuotaResume).mockRejectedValueOnce(new Error("disk failed"))
-    h.ctx.runtime.deliverPromptToLiveEngine = async () => {
+    h.ctx.runtime.deliverPromptToLiveEngineDetailed = async () => {
       if (failure === "throw") throw new Error("delivery failed")
-      return false
+      return { outcome: "no-session" }
     }
     await h.rpc()
     expect(h.deliveries.claims.isClaimed("limited", null)).toBe(false)
-    h.ctx.runtime.deliverPromptToLiveEngine = async () => true
+    h.ctx.runtime.deliverPromptToLiveEngineDetailed = async () => delivered
     expect((await h.rpc()).results).toEqual([{ taskId: "limited", status: "resumed" }])
   })
 

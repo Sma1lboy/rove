@@ -7,7 +7,6 @@ import type {
 import {
   dueQuotaResumes,
   exhaustedResetAtMs,
-  quotaResumeContinuePrompt,
   scheduleQuotaResume,
   startQuotaResumeRunner,
 } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
@@ -149,71 +148,44 @@ describe("scheduleQuotaResume", () => {
 describe("startQuotaResumeRunner", () => {
   it("discards an already armed resume if checks were disabled before it came due", async () => {
     const orch = fakeOrch([task("limited", { quotaResume: schedule(PAST) })])
-    const deliverPromptToLiveEngine = vi.fn()
-    const runtime = { ...daemonRuntime, quotaEnabled: () => false, deliverPromptToLiveEngine }
-    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW)
+    const deliver = vi.fn()
+    const runtime = { ...daemonRuntime, quotaEnabled: () => false, deliverPromptToLiveEngineDetailed: deliver }
+    const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW }, 5)
     try {
       await vi.waitFor(() => expect(orch.setQuotaResume).toHaveBeenCalledWith("limited", null))
-      expect(deliverPromptToLiveEngine).not.toHaveBeenCalled()
+      expect(deliver).not.toHaveBeenCalled()
     } finally {
       stop()
     }
-  })
-
-  it("clears the schedule before delivering the continue prompt into the live session", async () => {
-    const order: string[] = []
-    const due = task("t1", { quotaResume: schedule(PAST) })
-    const orch = fakeOrch([due])
-    orch.setQuotaResume.mockImplementation(async () => {
-      order.push("clear")
-    })
-    const deliverPromptToLiveEngine = vi.fn(async () => {
-      order.push("deliver")
-      return true
-    })
-    const runtime = { deliverPromptToLiveEngine } as unknown as DaemonRuntimeAdapter
-
-    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW)
-    try {
-      await vi.waitFor(() => expect(deliverPromptToLiveEngine).toHaveBeenCalled())
-    } finally {
-      stop()
-    }
-
-    expect(order.slice(0, 2)).toEqual(["clear", "deliver"])
-    expect(orch.setQuotaResume).toHaveBeenCalledWith("t1", null)
-    expect(deliverPromptToLiveEngine).toHaveBeenCalledWith(
-      { id: "t1", vendor: "claude", worktreePath: "/wt/t1", scope: { claimed: [] } },
-      quotaResumeContinuePrompt(undefined),
-    )
   })
 
   it("resumes in the language the task's user writes in", async () => {
     const orch = fakeOrch([task("t1", { quotaResume: schedule(PAST), observedLanguage: "zh" })])
     const prompts: string[] = []
-    const deliverPromptToLiveEngine = vi.fn(async (_target: unknown, prompt: string) => {
+    const deliver = vi.fn(async (_target: unknown, prompt: string) => {
       prompts.push(prompt)
-      return true
+      return { outcome: "delivered", tabId: "tab-1" }
     })
-    const runtime = { deliverPromptToLiveEngine } as unknown as DaemonRuntimeAdapter
+    const runtime = { deliverPromptToLiveEngineDetailed: deliver } as unknown as DaemonRuntimeAdapter
 
-    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW)
+    const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW }, 5)
     try {
-      await vi.waitFor(() => expect(deliverPromptToLiveEngine).toHaveBeenCalled())
+      await vi.waitFor(() => expect(deliver).toHaveBeenCalled())
     } finally {
       stop()
     }
     expect(prompts[0]).toContain("继续这个任务")
   })
 
-  const menu = () =>
-    Object.assign(new Error('not sent: a menu with "Stop and wait for limit to reset" highlighted'), {
-      code: "AWAITING_PERMISSION",
-      data: { tabIds: ["tab-2"] },
-    })
+  const menu = {
+    outcome: "awaiting-permission",
+    error: 'not sent: a menu with "Stop and wait for limit to reset" highlighted',
+  } as const
+
+  const armed = { ...schedule(PAST), tabId: "tab-2" }
 
   function limited() {
-    let current = task("t1", { quotaResume: schedule(PAST) })
+    let current = task("t1", { quotaResume: armed })
     const setQuotaResume = vi.fn(async (_id: string, next: DaemonTask["quotaResume"] | null) => {
       current = { ...current, quotaResume: next ?? undefined }
     })
@@ -224,18 +196,42 @@ describe("startQuotaResumeRunner", () => {
   it("keeps the schedule while Claude's own limit menu is open, says so once in the Inbox, and resumes after it", async () => {
     const { orch, now } = limited()
     let answered = false
-    const deliver = vi.fn(async () => {
-      if (!answered) throw menu()
-      return true
-    })
+    const deliver = vi.fn(async () => (answered ? { outcome: "delivered", tabId: "tab-2" } : menu))
     const record = vi.fn(async () => {})
-    const runtime = { deliverPromptToLiveEngine: deliver } as unknown as DaemonRuntimeAdapter
-    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW, undefined, undefined, undefined, { record })
+    const runtime = { deliverPromptToLiveEngineTabDetailed: deliver } as unknown as DaemonRuntimeAdapter
+    const stop = startQuotaResumeRunner(
+      { orch, runtime, now: () => NOW, inbox: { record, held: () => undefined } as never },
+      5,
+    )
     try {
       await vi.waitFor(() => expect(deliver.mock.calls.length).toBeGreaterThan(2))
-      expect(record.mock.calls).toEqual([["t1", "awaiting-input", { waiting: "input", note: menu().message }, "tab-2"]])
+      expect(record.mock.calls).toEqual([["t1", "awaiting-input", { waiting: "input", note: menu.error }, "tab-2"]])
       answered = true
       await vi.waitFor(() => expect(now().quotaResume).toBeUndefined())
+    } finally {
+      stop()
+    }
+  })
+
+  it("says it again when the engine it just opened starts at a menu and its own start clears the Inbox", async () => {
+    const { orch, now } = limited()
+    let alive = false
+    let row: { state: string } | undefined
+    const record: ReturnType<typeof vi.fn> = vi.fn(async () => {
+      if (record.mock.calls.length > 1) row = { state: "permission_needed" }
+    })
+    const runtime = {
+      deliverPromptToLiveEngineTabDetailed: async () => (alive ? menu : { outcome: "no-session" }),
+      reopenTab: async () => {
+        alive = true
+        throw Object.assign(new Error(menu.error), { code: "AWAITING_PERMISSION", data: { needs: "Trust" } })
+      },
+    } as unknown as DaemonRuntimeAdapter
+    const inbox = { record, held: () => row } as never
+    const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW, inbox, socketPath: "/nowhere" }, 5)
+    try {
+      await vi.waitFor(() => expect(row).toBeDefined())
+      expect(now().quotaResume).toEqual(armed)
     } finally {
       stop()
     }
@@ -245,11 +241,11 @@ describe("startQuotaResumeRunner", () => {
     const { orch, now } = limited()
     const deliver = vi.fn(async () => true)
     const check = vi.fn(() => ({ run: false, reason: "awaiting-permission" }) as const)
-    const runtime = { deliverPromptToLiveEngine: deliver } as unknown as DaemonRuntimeAdapter
-    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW, undefined, { check, freshQuota: () => undefined })
+    const runtime = { deliverPromptToLiveEngineTabDetailed: deliver } as unknown as DaemonRuntimeAdapter
+    const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW, runnability: { check } }, 5)
     try {
       await vi.waitFor(() => expect(check.mock.calls.length).toBeGreaterThan(1))
-      expect(now().quotaResume).toEqual(schedule(PAST))
+      expect(now().quotaResume).toEqual(armed)
       expect(deliver).not.toHaveBeenCalled()
     } finally {
       stop()

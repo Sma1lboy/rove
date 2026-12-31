@@ -18,7 +18,7 @@ export type EngineActivityKind =
   | "subagent-stop"
 
 export interface TurnInterruption {
-  readonly reason: "engine_exit" | "restart"
+  readonly reason: "engine_exit" | "restart" | "limit"
   readonly startedAt: number
   readonly stoppedAt: number
   readonly resumingAt?: number

@@ -25,6 +25,7 @@ export async function wakeExitedTab(
   task: SerializedTask,
   tab: string,
   forAnswer = false,
+  since = 0,
 ): Promise<"reopened" | "alive" | "closed" | "archived" | "failed"> {
   const cwd = taskCwd(task)
   if (task.archived) return "archived"
@@ -40,7 +41,7 @@ export async function wakeExitedTab(
     const { records, readable } = readPtyExitStore()
     if (!readable) return "failed"
     const last = Object.values(records)
-      .filter((exit) => exit.key === key)
+      .filter((exit) => exit.key === key && Date.parse(exit.at) >= since)
       .sort(compareByExitAtDesc)[0]
     if (!row || last?.reason === "owner-stop" || (last && isEngineQuit(last))) return "closed"
   }
