@@ -20,6 +20,7 @@ export interface HistoryWindow {
   readonly messages: readonly Message[]
   readonly ids: readonly number[]
   readonly lines: readonly number[]
+  readonly places?: readonly number[]
   readonly first: HistoryPos
   readonly next: HistoryPos
   readonly hasOlder: boolean
@@ -30,14 +31,19 @@ export interface HistoryWindow {
 
 export interface JsonlFold<S> {
   readonly initial: () => S
-  readonly step: (line: string, state: S) => S
+  readonly step: (line: string, state: S, at: number) => S
   readonly messages: (state: S) => readonly Message[]
+  readonly gap?: (state: S) => number
+  readonly open?: (state: S, from: number, to: number) => boolean
 }
 
 const CHUNK = 256 * 1024
 const MAX_REGION = 64 * 1024 * 1024
 const MAX_LINE_BYTES = MAX_JSONL_LINE_CHARS * 3
 const MAX_WINDOW_CACHE = 96
+const NEAR = 16 * 1024
+const MAX_NEAR = 1024 * 1024
+const MAX_NEAR_LINES = 4000
 
 interface Line {
   readonly start: number
@@ -133,29 +139,70 @@ async function lineEnd(
   return size
 }
 
-function foldLines<S>(ctx: WindowScanContext<S>, lines: readonly Line[], keep: (id: number) => boolean) {
-  let state = ctx.fold.initial()
+interface Region {
+  readonly messages: readonly Message[]
+  readonly ids: readonly number[]
+  readonly lines: readonly number[]
+  readonly places?: readonly number[]
+  readonly unsure: number
+  readonly open: boolean
+}
+
+function foldLines<S>(
+  ctx: WindowScanContext<S>,
+  lines: readonly Line[],
+  keep: (id: number) => boolean,
+  fromStart: boolean,
+): Region {
+  const { fold, range } = ctx
+  let state = fold.initial()
   const ids: number[] = []
   const starts: number[] = []
+  const changed = new Map<number, number>()
   for (const line of lines) {
     const { start, text } = line
     if (text.length > MAX_LINE_BYTES) continue
-    if (!isLineWanted(ctx.range, line)) continue
-    const before = ctx.fold.messages(state).length
-    state = ctx.fold.step(decodeLine(line), state)
-    for (let k = 0; k < ctx.fold.messages(state).length - before; k++) {
+    if (!isLineWanted(range, line)) continue
+    const was = fold.messages(state)
+    const before = was.length
+    state = fold.step(decodeLine(line), state, start)
+    const now = fold.messages(state)
+    for (let k = 0; k < now.length - before; k++) {
       ids.push(start + k)
       starts.push(start)
     }
+    if (range.from && now !== was && keep(start))
+      for (let i = before - 1; i >= 0; i--)
+        if (!keep(ids[i] as number) && now[i]?.blocks !== was[i]?.blocks) changed.set(i, start)
   }
-  const all = ctx.fold.messages(state)
-  const kept = ids.flatMap((id, i) => (keep(id) ? [i] : []))
+  const all = fold.messages(state)
+  const rows = ids.flatMap((id, i) => {
+    const line = changed.get(i)
+    return line !== undefined ? [{ i, id: line, line }] : keep(id) ? [{ i, id, line: starts[i] as number }] : []
+  })
+  if (changed.size > 0) rows.sort((a, b) => a.id - b.id)
+  const known = fromStart || !!range.match
+  const dropped = ids.findIndex(keep)
+  const kept = ids.filter(keep).length
   return {
-    messages: kept.map((i) => all[i] as Message),
-    ids: kept.map((i) => ids[i] as number),
-    lines: kept.map((i) => starts[i] as number),
+    messages: rows.map(({ i }) => all[i] as Message),
+    ids: rows.map(({ id }) => id),
+    lines: rows.map(({ line }) => line),
+    ...(changed.size > 0 ? { places: rows.map(({ i }) => ids[i] as number) } : {}),
+    unsure: known ? 0 : Math.max(0, (fold.gap?.(state) ?? 0) - (dropped < 0 ? ids.length : dropped)),
+    open: !range.match && (fold.open?.(state, kept - range.limit, kept) ?? false),
   }
 }
+
+async function linesBefore<S>(ctx: WindowScanContext<S>, line: number, bytes: number) {
+  const start = Math.max(0, line - bytes)
+  const text = await ctx.read(start, line)
+  const nl = start === 0 ? -1 : text.indexOf(10)
+  if (start > 0 && nl < 0) return { lines: [], fromStart: false }
+  return { lines: splitLines(text.subarray(nl + 1), start + nl + 1), fromStart: start === 0 }
+}
+
+const nearEnough = (bytes: number, lines: number): boolean => bytes >= MAX_NEAR || lines >= MAX_NEAR_LINES
 
 async function scanForward<S>(ctx: WindowScanContext<S>, from: HistoryPos, size: number) {
   let line = from.line
@@ -169,8 +216,10 @@ async function scanForward<S>(ctx: WindowScanContext<S>, from: HistoryPos, size:
       span = CHUNK
       continue
     }
-    const body = end >= size ? bytes : bytes.subarray(0, stop)
-    const region = foldLines(ctx, splitLines(body, line), (id) => id >= from.id)
+    const body = splitLines(end >= size ? bytes : bytes.subarray(0, stop), line)
+    const fold = (lead: readonly Line[], fromStart: boolean) =>
+      foldLines(ctx, [...lead, ...body], (id) => id >= from.id, fromStart)
+    let region = fold([], line === 0)
     const capped = span >= MAX_REGION
     if (
       region.messages.length >= ctx.range.limit ||
@@ -178,6 +227,13 @@ async function scanForward<S>(ctx: WindowScanContext<S>, from: HistoryPos, size:
       capped ||
       isBudgetSpent(ctx.range, end - line, region)
     ) {
+      let near = 0
+      let lead: Awaited<ReturnType<typeof linesBefore>> = { lines: [], fromStart: line === 0 }
+      while (region.unsure > 0 && !lead.fromStart && !nearEnough(near, lead.lines.length)) {
+        near = near ? near * 4 : NEAR
+        lead = await linesBefore(ctx, line, near)
+        region = fold(lead.lines, lead.fromStart)
+      }
       const next = line + stop
       return { ...region, first: from, next: { id: next, line: next }, hasOlder: from.line > 0, limited: capped }
     }
@@ -188,6 +244,7 @@ async function scanForward<S>(ctx: WindowScanContext<S>, from: HistoryPos, size:
 async function scanBackward<S>(
   ctx: WindowScanContext<S>,
   end: number,
+  size: number,
   before: HistoryPos | undefined,
   written = end,
   computeWritten = false,
@@ -203,6 +260,7 @@ async function scanBackward<S>(
   let target = ctx.range.limit
   let checkAt = ctx.range.readBudget ?? MAX_REGION
   let resolvedWritten: number | undefined = computeWritten ? undefined : written
+  let enoughAt: number | undefined
   for (;;) {
     if (pos > 0) {
       const start = Math.max(0, pos - CHUNK)
@@ -232,13 +290,25 @@ async function scanBackward<S>(
       }
     }
     if (lines.length < target && used() < checkAt && pos > 0 && held < MAX_REGION) continue
-    const region = foldLines(ctx, [...lines].reverse(), (id) => !before || id < before.id)
+    const fold = (after: readonly Line[]) =>
+      foldLines(ctx, [...[...lines].reverse(), ...after], (id) => !before || id < before.id, pos === 0)
+    let region = fold([])
+    if (region.messages.length >= ctx.range.limit) enoughAt ??= used()
     if (
-      region.messages.length >= ctx.range.limit ||
+      region.messages.length - region.unsure >= ctx.range.limit ||
+      (enoughAt !== undefined && nearEnough(used() - enoughAt, 0)) ||
       pos === 0 ||
       held >= MAX_REGION ||
       isBudgetSpent(ctx.range, used(), region)
     ) {
+      let after: readonly Line[] = []
+      for (let near = NEAR; before && region.open && !inLongLine; near *= 4) {
+        const to = Math.min(size, end + near)
+        const bytes = await ctx.read(end, to)
+        after = splitLines(to === size ? bytes : bytes.subarray(0, bytes.lastIndexOf(10) + 1), end)
+        region = fold(after)
+        if (to === size || nearEnough(near, after.length)) break
+      }
       const first = carry ? seen : pos
       const nextOff = resolvedWritten !== undefined ? resolvedWritten : pos > 0 ? await completeEnd(ctx.read, pos) : 0
       return {
@@ -249,6 +319,7 @@ async function scanBackward<S>(
         limited: held >= MAX_REGION,
       }
     }
+    if (enoughAt !== undefined) continue
     const est =
       region.messages.length > 0 ? Math.ceil((lines.length / region.messages.length) * ctx.range.limit * 1.15) : 0
     target = Math.max(target * 2, est)
@@ -309,10 +380,11 @@ export async function readJsonlWindow<S>(
       ? await scanForward(ctx, range.from, size)
       : range.before
         ? (await startsLine(read, range.before.line))
-          ? await scanBackward(ctx, await lineEnd(read, range.before.line, size), range.before, undefined, false)
-          : await scanBackward(ctx, range.before.line, range.before, range.before.line, false, true)
-        : await scanBackward(ctx, size, undefined, size, true)
-    const result: HistoryWindow = { ...window, bytesRead }
+          ? await scanBackward(ctx, await lineEnd(read, range.before.line, size), size, range.before, undefined, false)
+          : await scanBackward(ctx, range.before.line, size, range.before, range.before.line, false, true)
+        : await scanBackward(ctx, size, size, undefined, size, true)
+    const { unsure: _unsure, open: _open, ...found } = window
+    const result: HistoryWindow = { ...found, bytesRead }
     setCachedWindow(key, result)
     return result
   } finally {

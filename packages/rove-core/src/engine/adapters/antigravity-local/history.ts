@@ -174,18 +174,25 @@ const userMessages = (content: string, timestamp: string, sessionId: string): Me
 interface AntigravityState {
   readonly messages: Message[]
   readonly pending: Pending[]
-  steps: number
+  gap: number
+  asked?: boolean
   idle?: boolean
   woke?: boolean
 }
 
 function push(state: AntigravityState, message: Message): void {
+  if (state.woke === undefined) state.gap = state.messages.length + 1
   state.messages.push(state.woke ? { ...message, scheduled: true } : message)
   state.woke = false
 }
 
-function stepAntigravity(line: string, state: AntigravityState, sessionId: string, encoded: boolean): AntigravityState {
-  const n = state.steps++
+function stepAntigravity(
+  line: string,
+  state: AntigravityState,
+  sessionId: string,
+  encoded: boolean,
+  at: number,
+): AntigravityState {
   let step: Step
   try {
     step = JSON.parse(line) as Step
@@ -197,16 +204,18 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
   if (step.type === "USER_INPUT" && userText(text) === ANSWER_AFTER_STOP) return state
   if (step.type === "USER_INPUT" && text) {
     state.pending.length = 0
+    state.asked = true
     state.idle = false
     state.woke = false
     state.messages.push(...userMessages(text, timestamp, sessionId))
   } else if (step.type === "SYSTEM_MESSAGE") {
+    if (state.idle === undefined) state.gap = state.messages.length + 1
     if (state.idle) state.woke = true
     state.idle = false
   } else if (step.type === "PLANNER_RESPONSE") {
     const blocks: ContentBlock[] = text.trim() ? [{ type: "text", text }] : []
     for (const [i, call] of (step.tool_calls ?? []).entries()) {
-      const callId = `${n}.${i}`
+      const callId = `at${at}.${i}`
       const args = encoded && isObject(call.args) ? decodeAntigravityArgs(call.args) : call.args
       const { name, input } = antigravityCall(String(call.name ?? "tool"), args)
       state.pending.push({ callId, questions: input.questions })
@@ -214,8 +223,13 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
     }
     state.idle = !step.tool_calls?.length
     if (blocks.length > 0) push(state, { role: "assistant", blocks, timestamp, sessionId })
-  } else if (step.type === "GENERIC" && state.pending.length > 0) {
-    const { callId, questions } = state.pending.shift() as Pending
+  } else if (step.type === "GENERIC") {
+    const call = state.pending.shift()
+    if (!call) {
+      if (!state.asked) state.gap = state.messages.length + 1
+      return state
+    }
+    const { callId, questions } = call
     push(state, {
       role: "user",
       blocks: [{ type: "tool_result", callId, output: antigravityAnswers(questions, text), isError: false }],
@@ -227,15 +241,20 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
 }
 
 export const antigravityFold = (sessionId: string, encoded = true): JsonlFold<AntigravityState> => ({
-  initial: () => ({ messages: [], pending: [], steps: 0 }),
-  step: (line, state) => stepAntigravity(line, state, sessionId, encoded),
+  initial: () => ({ messages: [], pending: [], gap: 0 }),
+  step: (line, state, at) => stepAntigravity(line, state, sessionId, encoded, at),
   messages: (state) => state.messages,
+  gap: (state) => state.gap,
 })
 
 export function parseAntigravityTranscript(raw: string, sessionId: string, encoded = true): Message[] {
   const fold = antigravityFold(sessionId, encoded)
   let state = fold.initial()
-  for (const line of raw.split("\n")) state = fold.step(line, state)
+  let at = 0
+  for (const line of raw.split("\n")) {
+    state = fold.step(line, state, at)
+    at += Buffer.byteLength(line) + 1
+  }
   return state.messages
 }
 

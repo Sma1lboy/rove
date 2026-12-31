@@ -20,20 +20,38 @@ interface ParseState {
   scheduled: boolean
 }
 
-function foldChunk(chunk: string, prev: ParseState, sessionId: string): ParseState {
-  const next = parseLines(chunk, sessionId, prev.side, prev.messages.at(-1), prev.scheduled)
-  if (!next.messages.length && next.side === prev.side && next.scheduled === prev.scheduled) return prev
-  return { messages: prev.messages.concat(next.messages), side: next.side, scheduled: next.scheduled }
+interface WindowState extends ParseState {
+  known: Set<string>
+  gap: number
+}
+
+function foldChunk(chunk: string, prev: ParseState, sessionId: string, unknown?: LooksBack): ParseState {
+  const last = prev.messages.at(-1)
+  const { messages, earlier, side, scheduled } = parseLines(chunk, sessionId, prev.side, last, prev.scheduled, unknown)
+  if (!messages.length && earlier === last && side === prev.side && scheduled === prev.scheduled) return prev
+  const before = earlier && earlier !== last ? [...prev.messages.slice(0, -1), earlier] : prev.messages
+  return { messages: before.concat(messages), side, scheduled }
+}
+
+type LooksBack = (record: Record<string, unknown>) => void
+
+function looksBack(state: WindowState): LooksBack {
+  return ({ uuid, parentUuid, type }) => {
+    const sure = typeof parentUuid !== "string" || state.known.has(parentUuid)
+    if (!sure) state.gap = state.messages.length + 1
+    if (typeof uuid === "string" && (sure || type === "user")) state.known.add(uuid)
+  }
 }
 
 const initialState = (): ParseState => ({ messages: [], side: new Set(), scheduled: false })
 
 const cache = createAppendParseCache<ParseState, string>({ initial: initialState, parseChunk: foldChunk })
 
-export const claudeFold = (sessionId: string): JsonlFold<ParseState> => ({
-  initial: initialState,
-  step: (line, state) => foldChunk(line, state, sessionId),
+export const claudeFold = (sessionId: string): JsonlFold<WindowState> => ({
+  initial: () => ({ ...initialState(), known: new Set(), gap: 0 }),
+  step: (line, state) => Object.assign(state, foldChunk(line, state, sessionId, looksBack(state))),
   messages: (state) => state.messages,
+  gap: (state) => state.gap,
 })
 
 export function parseSessionRaw(filePath: string, raw: string, sessionId: string): readonly Message[] {
@@ -48,12 +66,14 @@ function parseLines(
   raw: string,
   sessionId: string,
   sideIn: ReadonlySet<string>,
-  earlier?: Message,
+  earlierIn?: Message,
   scheduledIn = false,
-): { messages: Message[]; side: ReadonlySet<string>; scheduled: boolean } {
+  looksBack?: LooksBack,
+): { messages: Message[]; earlier?: Message; side: ReadonlySet<string>; scheduled: boolean } {
   const out: Message[] = []
   let side = sideIn
   let scheduled = scheduledIn
+  let earlier = earlierIn
   for (const line of raw.split("\n")) {
     const trimmed = line.trim()
     if (!trimmed) continue
@@ -65,6 +85,7 @@ function parseLines(
       continue
     }
     if (!isObject(parsed)) continue
+    looksBack?.(parsed)
     const before = side
     side = trackClaudeSideRequest(parsed, side)
     if (side !== before) continue
@@ -74,9 +95,12 @@ function parseLines(
     }
     const images = claudeImageSources(parsed)
     if (images) {
-      const prev = out.at(-1)
+      const prev = out.at(-1) ?? earlier
       const inline = prev?.blocks.some((b) => b.type === "image" && "data" in b && !b.callId)
-      if (prev?.role === "user" && !inline) out[out.length - 1] = { ...prev, blocks: [...prev.blocks, ...images] }
+      if (prev?.role !== "user" || inline) continue
+      const shown = { ...prev, blocks: [...prev.blocks, ...images] }
+      if (out.length > 0) out[out.length - 1] = shown
+      else earlier = shown
       continue
     }
     const found = extractMessage(parsed, sessionId)
@@ -86,7 +110,7 @@ function parseLines(
     const last = parsed.type === "attachment" ? (out.at(-1) ?? earlier) : undefined
     out.push(...untagged(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg))
   }
-  return { messages: out, side, scheduled }
+  return { messages: out, earlier, side, scheduled }
 }
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/

@@ -145,7 +145,7 @@ const ripgrep = (paths: readonly string[], pattern: string): Promise<string[] | 
   new Promise((resolve) =>
     execFile(
       "rg",
-      ["-l", "-i", "--no-messages", "-e", pattern, "--", ...paths],
+      ["--no-config", "-l", "-i", "--no-messages", "-e", pattern, "--", ...paths],
       { maxBuffer: 64 * 1024 * 1024 },
       (err, stdout) =>
         resolve((err as NodeJS.ErrnoException | null)?.code === "ENOENT" ? null : stdout.split("\n").filter(Boolean)),
