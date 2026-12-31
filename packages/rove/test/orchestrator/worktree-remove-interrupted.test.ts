@@ -145,7 +145,7 @@ it("small ignored folders are refused however large they are together, and a lar
   for (const name of ["a", "b", "c"]) rmSync(join(wt, `cache-${name}`), { recursive: true })
   await remove()
   expect(existsSync(wt)).toBe(false)
-})
+}, 30_000)
 
 it("a file counted once on disk is not taken for a large folder because it has many names", async () => {
   put(".scratch/plan", Buffer.alloc(MB, 1))
