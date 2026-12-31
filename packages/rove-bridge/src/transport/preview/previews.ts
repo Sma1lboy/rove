@@ -4,6 +4,7 @@ import type { Server, ServerWebSocket } from "bun"
 import type { LocalCookieJar } from "../local-proxy-cookies.ts"
 import type { LocalProxySockets, ProxyWsConn, Upgrader } from "../local-proxy-ws.ts"
 import { BridgeError } from "../protocol.ts"
+import { readCapped } from "../read-capped.ts"
 import { placeLabel, placeOfLabel, portAt } from "./place.ts"
 import {
   COOKIE_PATH,
@@ -22,8 +23,9 @@ import { type PortRange, PreviewPorts } from "./preview-ports.ts"
 const TICKET_MS = 30_000
 const AFTER_LAST_VIEWER_MS = 60_000
 const IDLE_SECONDS = 255
-const MAX_BODY_BYTES = 2 * 1024 * 1024
-const MAX_COOKIE_CHARS = 8192
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+const MAX_TICKET_BYTES = 100
+const MAX_COOKIE_BYTES = 32 * 1024
 
 export interface PreviewTarget {
   readonly place: number
@@ -194,7 +196,7 @@ export class Previews {
       hostname,
       port: listen,
       idleTimeout: IDLE_SECONDS,
-      maxRequestBodySize: MAX_BODY_BYTES,
+      maxRequestBodySize: MAX_UPLOAD_BYTES,
       fetch: (req, server) =>
         this.answer(req, server, place, `http://${(req.headers.get("host") ?? "").toLowerCase()}`),
       websocket: {
@@ -208,7 +210,7 @@ export class Previews {
 
   private async redeem(req: Request, place: number, own: string): Promise<Response> {
     if (req.method !== "POST" || !comesFromItself(req, own)) return text("forbidden", 403)
-    const id = (await req.text()).slice(0, 100)
+    const id = String(await readCapped(req, MAX_TICKET_BYTES))
     const ticket = this.tickets.get(id)
     this.tickets.delete(id)
     const live = ticket && this.open.get(`${ticket.preview.credential}\0${place}`) === ticket.preview
@@ -225,7 +227,9 @@ export class Previews {
     const { cookies } = this.deps
     const headers = new Headers({ "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" })
     if (req.method === "POST") {
-      cookies.storeFromPage(preview.credential, preview.place, (await req.text()).slice(0, MAX_COOKIE_CHARS), path)
+      const written = await readCapped(req, MAX_COOKIE_BYTES)
+      if (!written) return text("too large", 413)
+      cookies.storeFromPage(preview.credential, preview.place, String(written), path)
       headers.set("Set-Cookie", revisionCookie(own, cookies.revision()))
     }
     return new Response(cookies.pageCookies(preview.credential, preview.place, path), { headers })

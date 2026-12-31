@@ -203,22 +203,3 @@ ${SHIM_NEW_TAB}
 })();`
   return `<script>${script}</script>`
 }
-
-export function injectHtmlShim(html: string, shim: string): string {
-  const headOpen = /<head\b[^>]*>/i.exec(html)
-  if (headOpen) {
-    const at = headOpen.index + headOpen[0].length
-    return `${html.slice(0, at)}${shim}${html.slice(at)}`
-  }
-  const headClose = /<\/head>/i.exec(html)
-  if (headClose) {
-    return `${html.slice(0, headClose.index)}${shim}${html.slice(headClose.index)}`
-  }
-  const htmlOpen = /<html\b[^>]*>/i.exec(html)
-  if (htmlOpen) {
-    const at = htmlOpen.index + htmlOpen[0].length
-    return `${html.slice(0, at)}${shim}${html.slice(at)}`
-  }
-  const at = /^(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html)?.[0].length ?? 0
-  return `${html.slice(0, at)}${shim}${html.slice(at)}`
-}

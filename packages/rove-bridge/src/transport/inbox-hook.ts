@@ -1,4 +1,5 @@
 import type { BridgeApi } from "../ops/types.ts"
+import { readCapped } from "./read-capped.ts"
 
 const PATH = /^\/hooks\/inbox\/([A-Za-z0-9_-]{43})\/?$/
 const MAX_BODY_BYTES = 1024 * 1024
@@ -38,25 +39,6 @@ export async function deliverHook(
   }
 }
 
-async function readCapped(req: Request): Promise<Uint8Array | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return null
-  const reader = req.body?.getReader()
-  if (!reader) return new Uint8Array()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > MAX_BODY_BYTES) {
-      await reader.cancel()
-      return null
-    }
-    chunks.push(value)
-  }
-  return Buffer.concat(chunks)
-}
-
 const answer = (status: number) => new Response(`${TEXT[status] ?? "try again later"}\n`, { status })
 
 export async function inboxHook(api: BridgeApi, req: Request, log: (line: string) => void): Promise<Response | null> {
@@ -70,7 +52,7 @@ export async function inboxHook(api: BridgeApi, req: Request, log: (line: string
     if (value.length > HEADER_MAX) return answer(400)
     headers[name] = value
   }
-  const body = await readCapped(req)
+  const body = await readCapped(req, MAX_BODY_BYTES)
   if (!body) return answer(413)
-  return answer(await deliverHook(api, match[1] as string, headers, Buffer.from(body).toString("base64"), log))
+  return answer(await deliverHook(api, match[1] as string, headers, body.toString("base64"), log))
 }

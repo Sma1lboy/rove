@@ -35,7 +35,7 @@ A session whose files are on a second computer opens [that computer's pages](BRO
 | What you see | Why |
 |---|---|
 | The page loads, its API calls fail | It asks another local port directly. Have the dev server forward them |
-| A large upload fails over the relay | One request or WebSocket message is capped at 512 KB |
+| A large upload fails | One request is capped at 512 KB over the relay (a WebSocket message too), 2 MB behind your own domain, 100 MB otherwise |
 | Logins do not stick, parts are missing | The page opened [in a sandbox](BROWSER-DEV-ADDRESSES.md) |
 | A form is refused in Safari | It is sent as `text/plain` |
 

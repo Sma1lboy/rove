@@ -3,7 +3,8 @@ import { CATALOGS } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
 import type { Site } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import { OPEN_PATH, PREVIEW_PASS_SCRIPT } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
-import { buildLocalProxyShim, injectHtmlShim } from "../local-proxy-shim.ts"
+import { buildLocalProxyShim } from "../local-proxy-shim.ts"
+import type { PageEdit } from "./page-stream.ts"
 import { COOKIE_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
 
 const UNHEARD_MS = 1_500
@@ -116,26 +117,23 @@ const POLICY_META =
   /<meta\b[^>]*(?:\bhttp-equiv\s*=\s*["']?content-security-policy|\bname\s*=\s*["']?referrer\b)[^>]*>/gi
 
 const localLinks = (site: Site): RegExp =>
-  new RegExp(`(\\s(?:src|href|action|formaction|poster)\\s*=\\s*["']?)${ownAddress(site)}(?=[/?#"'\\s>])`, "gi")
+  new RegExp(`(\\s(?:src|href|action|formaction|poster)\\s*=\\s*["']?)${ownAddress(site)}(?=[/?#"'\\s>]|$)`, "gi")
 
 const ROOTED_LINK = /(\s(?:src|href|action|formaction|poster)\s*=\s*["']?)(?=\/(?!\/))/gi
 
-export function previewHtml(html: string, preview: PreviewSite, site: Site, relayed: boolean, far = false): string {
-  const text = html.replace(POLICY_META, "").replace(localLinks(site), `$1${preview.own}`)
-  return injectHtmlShim(
-    text,
-    `${buildLocalProxyShim({ port: site.port, host: site.host, relayed, far })}<script>${pageScript(preview, site, relayed)}</script>`,
-  )
+export function previewHtml(preview: PreviewSite, site: Site, relayed: boolean, far: boolean): PageEdit {
+  const links = localLinks(site)
+  return {
+    script: `${buildLocalProxyShim({ port: site.port, host: site.host, relayed, far })}<script>${pageScript(preview, site, relayed)}</script>`,
+    change: (html) => html.replace(POLICY_META, "").replace(links, `$1${preview.own}`),
+  }
 }
 
-export function sealedHtml(html: string, grant: string, prefix: string, site: Site): string {
-  const text = html
-    .replace(POLICY_META, "")
-    .replace(ROOTED_LINK, `$1${prefix}`)
-    .replace(localLinks(site), `$1${prefix}`)
+export function sealedHtml(grant: string, prefix: string, site: Site): PageEdit {
+  const links = localLinks(site)
   const link = `<script>(function(){${linkScript("location.origin")}})();</script>`
-  return injectHtmlShim(
-    text,
-    `${buildLocalProxyShim({ grant, port: site.port, host: site.host, relayed: false })}${link}`,
-  )
+  return {
+    script: `${buildLocalProxyShim({ grant, port: site.port, host: site.host, relayed: false })}${link}`,
+    change: (html) => html.replace(POLICY_META, "").replace(ROOTED_LINK, `$1${prefix}`).replace(links, `$1${prefix}`),
+  }
 }

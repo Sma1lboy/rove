@@ -18,6 +18,9 @@ export const STRIPPED_RES_HEADERS = new Set([
   "surrogate-control",
 ])
 
+export const isUnpacked = ({ headers }: Response): boolean =>
+  /^(?:x-gzip|gzip|deflate|br|zstd)$/i.test(headers.get("content-encoding")?.trim() ?? "")
+
 export function forThisBrowserOnly(cacheControl: string | null): string {
   const kept = (cacheControl ?? "").split(",").map((part) => part.trim())
   return ["private", ...kept.filter((part) => part && !SHARED_CACHE.test(part))].join(", ")
