@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { check, shoot, visit } from "../docs/stand.ts"
 import { phoneBack } from "../phone-back.ts"
 import { WORD } from "./samples.ts"
+import { leaveBox } from "../cross/page.ts"
 
 export const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true })
 const field = (page: Page) => page.locator('input[aria-label="Search text in files"]').filter({ visible: true })
@@ -21,7 +22,7 @@ export const search = async (page: Page) => {
 }
 
 export async function quick(page: Page, phone: boolean, typed: string): Promise<void> {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await leaveBox(page)
   if (phone) {
     await files(page, phone)
     await button(page, "Open a file").click()
