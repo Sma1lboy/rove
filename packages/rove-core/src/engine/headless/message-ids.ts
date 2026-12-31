@@ -4,7 +4,7 @@ import type { LiveReact } from "./live.ts"
 
 const FROM_ROVE = /^\s*(?:\/|\[(?:ROVE|Rove)\b)/
 
-const fromOwner = (text: string): boolean =>
+export const fromOwner = (text: string): boolean =>
   !FROM_ROVE.test(text) && !text.startsWith(BOT_WAKE) && !text.includes(BOT_CHECKIN)
 
 export interface MessageIds {

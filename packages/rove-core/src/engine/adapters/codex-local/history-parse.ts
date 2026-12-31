@@ -133,7 +133,7 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
       if (block?.type === "tool_call") calls.set(block.callId, (updatedMessages ?? prev.messages).length)
       if (block?.type === "tool_result" && completed.has(block.callId)) {
         if (msg.blocks.length > 1) writableMessages().push({ ...msg, blocks: msg.blocks.slice(1) })
-      } else writableMessages().push(msg)
+      } else writableMessages().push(...untagged(msg))
       continue
     }
 
@@ -249,13 +249,13 @@ function normalizeCodexResponseItem(
     const blocks = normalizeCodexContent(payload.content)
     if (role === "user" && isSyntheticCodexUserRow(blocks)) return undefined
     if (role !== "assistant")
-      return untagged({
+      return {
         role: role as "user" | "system",
         blocks,
         timestamp,
         sessionId,
         ...turnRef(payload, role, blocks),
-      })
+      }
     const shown = withoutCitationBlocks(blocks)
     return shown.length > 0 || blocks.length === 0 ? { role, blocks: shown, timestamp, sessionId } : undefined
   }
