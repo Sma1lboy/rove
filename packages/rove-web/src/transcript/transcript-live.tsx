@@ -233,7 +233,7 @@ export function useLiveChat(o: {
   const finished = useRef({ chat: "", at: -1 })
   const here = liveKey(task.id, engineTab ?? "")
   if (finished.current.chat !== here) finished.current = { chat: here, at: -1 }
-  if (!live) finished.current.at = entries.at(-1)?.index ?? -1
+  if (screen && !live) finished.current.at = entries.at(-1)?.index ?? -1
   const done = finished.current.at
   const whole = useMemo(() => {
     if (!screen || !live) return null
