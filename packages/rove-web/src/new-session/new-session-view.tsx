@@ -314,7 +314,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             <ComposerMore busy={busy} onLater={canSchedule && !lacks ? (at) => void start(at) : undefined} />
           </AdvancedOptions>
         </div>
-        <div className={C.CARD} {...(busy ? {} : targets?.drop)}>
+        <div className={C.CARD} data-keep-clear="" {...(busy ? {} : targets?.drop)}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
           <div className="contents" inert={busy}>
             <AttachmentThumbs

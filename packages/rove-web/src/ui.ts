@@ -76,7 +76,7 @@ export interface ToastAction {
   readonly run: () => void
   readonly taskId?: string
   readonly tabId?: string
-  readonly notice?: true
+  readonly notice?: { readonly name: string; readonly state: string; readonly ask?: string }
 }
 
 export const menu = watchOverlayStore(createStore<MenuState | null>(null))

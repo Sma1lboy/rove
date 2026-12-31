@@ -15,12 +15,15 @@ function ToneIcon({ tone }: { readonly tone: ToastTone }) {
 
 const DRIVER: ToastDriver = {
   push: (item, duration, onGone) =>
-    showToast(item, {
-      duration,
-      icon: <ToneIcon tone={item.tone} />,
-      dismissLabel: t("dialog.close"),
-      onGone: () => onGone(item.id),
-    }),
+    showToast(
+      { ...item, about: item.action?.notice },
+      {
+        duration,
+        icon: <ToneIcon tone={item.tone} />,
+        dismissLabel: t("dialog.close"),
+        onGone: () => onGone(item.id),
+      },
+    ),
   dismiss: dismissToast,
 }
 

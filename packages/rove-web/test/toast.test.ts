@@ -81,3 +81,24 @@ test("a notice about one file is dropped alone, even beside another file of the 
   dismissToastsAbout("file:one/notes.md")
   expect(toasts.get().map(({ about, text }) => about ?? text)).toEqual(["file:two/notes.md", "something else"])
 })
+
+test("a toast on a message box moves to the nearest place that leaves box and controls free", () => {
+  const box = [31, 260] as const
+  const controls = [
+    [38, 74],
+    [270, 306],
+  ] as const
+  expect(clearOf(16, 64, 900, controls, [box])).toBe(310)
+  expect(clearOf(16, 64, 900, controls, [])).toBe(78)
+})
+
+test("with no free place a toast covers what is beside a message box, and never the box", () => {
+  const buttons = [
+    [0, 50],
+    [310, 330],
+  ] as const
+  const box = [60, 300] as const
+  const at = clearOf(16, 56, 380, buttons, [box])
+  expect(at >= box[1] || at + 56 <= box[0]).toBe(true)
+  expect(at + 56).toBeLessThanOrEqual(380)
+})
