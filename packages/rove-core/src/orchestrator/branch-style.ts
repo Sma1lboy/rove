@@ -1,3 +1,5 @@
+import { isPlaceholderDerivedBranch } from "./title.ts"
+
 const TYPE_PREFIXES = new Set([
   "feat",
   "feature",
@@ -94,6 +96,18 @@ export function isDerivedBranch(branch: string, title: string, taskId: string): 
   const [first = "", ...rest] = slugTokens(title)
   const slugs = [identity, capSlug([first, ...rest]), TYPE_PREFIXES.has(first) ? capSlug(rest) : ""]
   return names.some((name) => name !== "" && slugs.includes(name)) || /^\d+(?:-\d+)*$/.test(last)
+}
+
+interface NamedTask {
+  readonly id: string
+  readonly branch: string
+  readonly title: string
+  readonly label: string
+}
+
+export function chosenBranch(task: NamedTask | undefined): string {
+  if (!task?.branch || isPlaceholderDerivedBranch(task.branch, task.id)) return ""
+  return isDerivedBranch(task.branch, task.title || task.label, task.id) ? "" : task.branch
 }
 
 export function uniqueBranchName(base: string, taken: ReadonlySet<string>, taskId: string): string {

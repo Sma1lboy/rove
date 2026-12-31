@@ -1,4 +1,5 @@
 import type { ModPaneView } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
+import { chosenBranch } from "@sma1lboy/rove-core/orchestrator/branch-style.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -6,9 +7,13 @@ import { createStore } from "../store.ts"
 import type { MenuItem } from "../ui.ts"
 import { railHideItem } from "./rail-hidden.ts"
 
-export function sessionLine2(task: Pick<TaskRow, "branch" | "changes">): { branch: string; behind: string | null } {
+type Named = Pick<TaskRow, "id" | "title" | "label" | "branch" | "changes">
+
+export function sessionLine2(task: Named): { branch: string; behind: string | null } {
+  const branch = chosenBranch(task)
+  if (!branch) return { branch, behind: null }
   const behind = task.changes && "behind" in task.changes ? (task.changes.behind ?? 0) : 0
-  return { branch: task.branch, behind: behind > 0 ? `↓${behind}` : null }
+  return { branch, behind: behind > 0 ? `↓${behind}` : null }
 }
 
 export const modPane = createStore<string | null>(null)
