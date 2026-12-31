@@ -27,7 +27,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import run.rove.mobile.R
+import run.rove.mobile.data.NotificationPrefs
 import run.rove.mobile.data.wireJson
+import run.rove.mobile.widget.SessionsSnapshot
 import run.rove.mobile.widget.RoveWidgets
 import kotlin.concurrent.thread
 
@@ -36,6 +38,8 @@ data class PageOpen(val event: String, val id: String) {
     companion object {
         const val EXTRA_TASK = "open_task"
         const val EXTRA_WIDGET = "open_widget"
+        /** The computer a notification came from, as `KeptModWidget.key`. */
+        const val EXTRA_COMPUTER = "open_computer"
     }
 }
 
@@ -46,6 +50,10 @@ class PageHost(
     private val computer: () -> ShellComputer,
     /** Asks for the microphone if need be, then says whether the app may use it. */
     private val allowMic: ((Boolean) -> Unit) -> Unit,
+    /** Shows Android's question about notifications, then calls back. */
+    private val askNotices: (() -> Unit) -> Unit,
+    /** The `shell`, `haptic` and `theme` words of rove-web's app channels. */
+    private val onShell: (String, String) -> Unit,
     private val onBack: (Boolean) -> Unit,
     private val onEdges: (Pair<Int, Int>?) -> Unit,
     /** The page has its sessions, so it can open one by name. */
@@ -58,6 +66,8 @@ class PageHost(
     private val context: Context = web.context
     private val mic = PageMic()
     private val pdf = PdfPages(context)
+    private val notices = PageNotices(context)
+    private var asking = false
     private var widgets: Set<String>? = null
 
     fun attach() {
@@ -93,6 +103,11 @@ class PageHost(
                 })
             }
             "micOff" -> mic.stop()
+            "shell", "haptic", "theme" -> onShell(ask.ask, ask.body)
+            "notices" -> send(JsonPrimitive(notices.state()))
+            "noticesAsk" -> askOnce { send(JsonPrimitive(notices.state())) }
+            "notice" -> notices.post(ask.body, computer())
+            "noticeClose" -> notices.close(ask.body)
             "back" -> onBack(ask.body == "true")
             "edges" -> {
                 val colors = ask.body.split('|').mapNotNull(::parseCssColor)
@@ -109,6 +124,8 @@ class PageHost(
             "sessions" -> {
                 RoveWidgets.reportSessions(context, ask.body, computer())
                 onReady()
+                // The moment the answer matters: an agent is at work and the person may put the phone down.
+                if (notices.unasked && (SessionsSnapshot.parse(ask.body, "", "", 0)?.count(SessionsSnapshot.RUNNING) ?: 0) > 0) askOnce {}
             }
             "widgets" -> {
                 val now = RoveWidgets.reportMods(context, ask.body, computer()) ?: return
@@ -118,6 +135,20 @@ class PageHost(
             }
         }
     }
+
+    /** While Android still shows its question; after that the answer is in the system's settings. */
+    private fun askOnce(then: () -> Unit) {
+        if (asking || notices.state() != "default") return then()
+        asking = true
+        askNotices {
+            asking = false
+            NotificationPrefs.markAsked(context)
+            web.evaluateJavascript("window.__roveNotices?.()", null)
+            then()
+        }
+    }
+
+    fun clearNotices() = notices.clear()
 
     private companion object {
         /** The picture or PDF on the clipboard, as the page's `ClipboardItem` wants it; null when there is none. */

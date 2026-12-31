@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Message
 import android.view.View
 import android.view.ViewGroup
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.CancellationException
@@ -101,6 +103,17 @@ fun WebShellView(
         val answer = pendingMic
         pendingMic = null
         answer?.invoke(granted)
+    }
+    var pendingNotices by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val noticesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val answer = pendingNotices
+        pendingNotices = null
+        answer?.invoke()
+    }
+    fun askNotices(answer: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 33 || pendingNotices != null) return answer()
+        pendingNotices = answer
+        noticesLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     fun allowMic(answer: (Boolean) -> Unit) {
         pendingMic?.invoke(false)
@@ -166,7 +179,18 @@ fun WebShellView(
             WebView.setWebContentsDebuggingEnabled(true)
         }
         val view = WebView(context)
-        val host = PageHost(view, scope, { currentComputer }, ::allowMic, onBack = { pageCanGoBack = it }, onEdges = { currentOnEdges(it?.run { Color(first) to Color(second) }) }, onReady = { open.ready(view) }, extras)
+        fun shellWord(ask: String, body: String) {
+            when (ask) {
+                "haptic" -> performShellHaptic(view, body)
+                "theme" -> parseCssColor(body)?.let { argb ->
+                    pageArgb = argb
+                    view.setBackgroundColor(argb)
+                    currentOnPageColor(Color(argb))
+                }
+                else -> if (body == "computers") currentOnSwitch() else if (body.startsWith("host:")) currentOnHost(body.removePrefix("host:"))
+            }
+        }
+        val host = PageHost(view, scope, { currentComputer }, ::allowMic, ::askNotices, ::shellWord, onBack = { pageCanGoBack = it }, onEdges = { currentOnEdges(it?.run { Color(first) to Color(second) }) }, onReady = { open.ready(view) }, extras)
         host.attach()
         view.apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -197,30 +221,14 @@ fun WebShellView(
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 WebViewCompat.addDocumentStartJavaScript(this, startScript, setOf("*"))
             }
-            addJavascriptInterface(object {
-                @JavascriptInterface
-                fun postShell(body: String) {
-                    post {
-                        if (body == "computers") currentOnSwitch()
-                        else if (body.startsWith("host:")) currentOnHost(body.removePrefix("host:"))
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                addJavascriptInterface(object {
+                    @JavascriptInterface
+                    fun post(ask: String, body: String) {
+                        wv.post { shellWord(ask, body) }
                     }
-                }
-
-                @JavascriptInterface
-                fun postHaptic(kind: String) {
-                    post { performShellHaptic(wv, kind) }
-                }
-
-                @JavascriptInterface
-                fun postThemeColor(cssColor: String) {
-                    val argb = parseCssColor(cssColor) ?: return
-                    post {
-                        pageArgb = argb
-                        setBackgroundColor(argb)
-                        currentOnPageColor(Color(argb))
-                    }
-                }
-            }, "_roveShell")
+                }, "_roveShell")
+            }
 
             setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                 scope.launch {
@@ -414,6 +422,11 @@ fun WebShellView(
             webView.stopLoading()
             webView.destroy()
         }
+    }
+
+    LifecycleResumeEffect(host) {
+        host.clearNotices()
+        onPauseOrDispose {}
     }
 
     // Off while the page has nowhere to go back to: the gesture is then the system's, with its preview of the Home screen.

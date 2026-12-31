@@ -69,4 +69,8 @@
     <string name="shell_file_saved">Saved %1$s to Downloads</string>
     <string name="shell_pdf_locked">This PDF has a password. Tap Open to read it in another app.</string>
     <string name="shell_pdf_broken">This PDF could not be read.</string>
+    <string name="shell_notices_needs">Needs you</string>
+    <string name="shell_notices_needs_about">A session is waiting for your answer, or failed.</string>
+    <string name="shell_notices_done">Finished</string>
+    <string name="shell_notices_done_about">A session finished its turn.</string>
 </resources>
