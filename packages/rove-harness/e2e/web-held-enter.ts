@@ -39,7 +39,7 @@ async function go({ page, phone }: Scene, session: string, view?: string): Promi
     await one.filter({ visible: true }).first().click()
   }
   await tap(session)
-  if (phone && view) await page.getByRole("button", { name: "Views: Terminal" }).filter({ visible: true }).first().click()
+  if (phone && view) await page.getByRole("button", { name: /^Views: / }).filter({ visible: true }).first().click()
   if (view) await tap(view)
 }
 
