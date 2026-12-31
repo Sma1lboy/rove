@@ -12,5 +12,7 @@ for (const [id, s] of Object.entries(marks.shots) as [string, any][]) {
     const frame = frames.findLast(([at]) => at <= Number(t)) ?? frames[0]!
     small(`${dir}/${id}/${frame[1]}`, `${out}/${marks.take}-${id}-${t.padStart(6, "0")}.jpg`, 1280)
   }
+  for (const name of Object.keys(s.events).filter((one) => one.startsWith("screen-"))) small(`${dir}/${id}/${name}.png`, `${out}/${marks.take}-${id}-${name}.jpg`, 1920)
+  if (s.rates?.length) console.log(`  slow ${JSON.stringify(s.rates)}; events ${JSON.stringify(s.events)}`)
   for (const [name, plate] of Object.entries(s.plates) as [string, any][]) small(`${dir}/${id}/${plate.file}`, `${out}/${marks.take}-${id}-plate-${name}.jpg`, 1920)
 }

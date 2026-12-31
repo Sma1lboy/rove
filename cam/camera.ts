@@ -10,7 +10,7 @@ type Locator = { isVisible(): Promise<boolean>; boundingBox(o?: { timeout: numbe
 type Target = Locator | string | { x: number; y: number }
 type State = (() => Promise<boolean>) | { text: string } | { gone: string } | { visible: Locator }
 type Shot = {
-  ok: boolean; error?: string; duration: number
+  ok: boolean; error?: string; duration: number; began: number; rates: number[][]
   events: Record<string, number>; views: number[][]; marks: Record<string, { t: number; x: number; y: number; w: number; h: number; text: string }[]>
   pointer: number[][]; cursor: [number, string][]; clicks: { down: number; up: number; x: number; y: number; mark?: string }[]
   keys: [number, string][]; plates: Record<string, { file: string; t: number; scale: number; rect: Rect }>
@@ -26,7 +26,8 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 export async function openCamera(o: { url?: string; cdp?: string; out: string; take: string; lang?: "zh" | "en"; layout?: [number, number]; seed?: number; pace?: number }) {
   const { chromium } = await import(process.env.PLAYWRIGHT ?? "@playwright/test")
-  const layout = o.layout ?? [1280, 720], pace = o.pace ?? 1
+  const layout = o.layout ?? [1280, 720]
+  let pace = o.pace ?? 1
   let seed = o.seed ?? 1
   const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
   const between = (a: number, b: number) => a + (b - a) * random()
@@ -93,9 +94,10 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     const kind = css === "pointer" ? "pointer" : css === "text" ? "text" : "default"
     if (shot && shot.cursor.at(-1)?.[1] !== kind) shot.cursor.push([now(), kind])
   }
-  const put = async (x: number, y: number) => {
+  // over another program's window the page must not feel the pointer: there it only goes into the marks
+  const put = async (x: number, y: number, ghost = false) => {
     pointer.x = x; pointer.y = y
-    await page.mouse.move(x, y)
+    if (!ghost) await page.mouse.move(x, y)
     shot?.pointer.push([now(), round(x), round(y)])
   }
   const remark = async () => {
@@ -119,8 +121,9 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       mkdirSync(shotDir, { recursive: true })
       frames = []; writes = []; lastKept = 0
       for (const name of Object.keys(named)) delete named[name]
-      const s: Shot = { ok: true, duration: 0, events: { start: 0 }, views: [], marks: {}, pointer: [], cursor: [], clicks: [], keys: [], plates: {} }
+      const s: Shot = { ok: true, duration: 0, began: 0, rates: [], events: { start: 0 }, views: [], marks: {}, pointer: [], cursor: [], clicks: [], keys: [], plates: {} }
       t0 = Date.now() / 1000
+      s.began = t0
       if (lastFrame) keep(lastFrame.data, 0)
       s.views.push([0, ...lensNow]); s.pointer.push([0, round(pointer.x), round(pointer.y)])
       shot = s
@@ -181,7 +184,7 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       return { x: box.x + box.width * between(0.38, 0.62), y: box.y + box.height * between(0.4, 0.62) }
     },
     /** The pointer travels like a hand: off fast, slowing into the target, on a slightly bent path. */
-    async move(target: Target, { time }: { time?: number } = {}) {
+    async move(target: Target, { time, ghost }: { time?: number; ghost?: boolean } = {}) {
       const to = await cam.place(target), from = { ...pointer }
       const dist = Math.hypot(to.x - from.x, to.y - from.y)
       if (dist < 2) return
@@ -192,23 +195,23 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       for (;;) {
         const u = clamp((performance.now() - began) / 1000 / length, 0, 1), v = u ** 0.7
         const s = 10 * v ** 3 - 15 * v ** 4 + 6 * v ** 5, side = Math.sin(Math.PI * s) * bow
-        await put(from.x + (to.x - from.x) * s + nx * side, from.y + (to.y - from.y) * s + ny * side)
-        if (++n % 12 === 0) await shape()
+        await put(from.x + (to.x - from.x) * s + nx * side, from.y + (to.y - from.y) * s + ny * side, ghost)
+        if (++n % 12 === 0 && !ghost) await shape()
         if (u >= 1) break
         await sleep(6)
       }
-      await shape()
+      if (ghost) { if (shot && shot.cursor.at(-1)?.[1] !== "default") shot.cursor.push([now(), "default"]) } else await shape()
     },
-    async click(target: Target, { mark }: { mark?: string } = {}) {
-      await cam.move(target)
+    /** `act` presses something the page cannot reach (another program's button) in place of the mouse. */
+    async click(target: Target, { mark, act }: { mark?: string; act?: () => unknown } = {}) {
+      await cam.move(target, { ghost: !!act })
       await sleep(between(110, 200) * pace)
       const down = now()
-      await page.mouse.down()
-      await sleep(between(70, 105))
-      await page.mouse.up()
+      if (act) await act()
+      else { await page.mouse.down(); await sleep(between(70, 105) * pace); await page.mouse.up() }
       shot?.clicks.push({ down, up: now(), x: round(pointer.x), y: round(pointer.y), ...(mark ? { mark } : {}) })
       await sleep(30)
-      await shape()
+      if (!act) await shape()
     },
     /** Types into the field that has the focus, word by word: Chinese words arrive whole, as from an input method; Latin letters and digits one by one.
      *  The rhythm is a person's (refs/REFERENCE.md §5: gaps of 80 to 540 ms, uneven): a word takes the time to spell and pick it, digits are slower than letters, a comma is a breath. */
@@ -236,7 +239,10 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       if (!shot) throw new Error("a plate belongs to a shot")
       const t = now(), back = lensNow, away = back[2] !== layout[0]
       if (away) { blind = Infinity; await setLens([0, 0, layout[0]]); await sleep(120) }
-      const { data } = (await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: rect[0], y: rect[1], width: rect[2], height: rect[3], scale: scale / DSF }, captureBeyondViewport: false })) as { data: string }
+      const still = async () => ((await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: rect[0], y: rect[1], width: rect[2], height: rect[3], scale: scale / DSF }, captureBeyondViewport: false })) as { data: string }).data
+      // in an app's window the first still at a new size can come half drawn: the second is whole
+      let data = await still()
+      if (o.cdp) { const first = data.length; data = await still(); console.log(`plate ${name}: ${first} then ${data.length} characters`) }
       if (away) { await setLens(back); await sleep(120); if (lastFrame) keep(lastFrame.data, now()); blind = Date.now() / 1000 }
       const file = `plate-${name}.png`
       await Bun.write(join(shotDir, file), Buffer.from(data, "base64"))
@@ -244,10 +250,18 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     },
     /** A short pause a person makes: reading, deciding. Never a wait for the page. */
     beat(ms: number) { return sleep(Math.min(ms, 1500) * pace) },
+    /** Slows the page's own motion `rate` times, and the hand with it, so that a slow computer still films every step: the film plays the part `rate` times faster.
+     *  Only what the page animates through the browser (styles, Web Animations); what waits for the computer takes as long as it takes. */
+    async slow(rate: number) {
+      await cdp.send("Animation.enable").catch(() => {})
+      await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / rate })
+      pace = (o.pace ?? 1) * rate
+      shot?.rates.push([now(), rate])
+    },
     /** Gives an app's window its own look back (the lens shows in the window itself), for a picture taken of the screen. */
     rest() { return cdp.send("Emulation.clearDeviceMetricsOverride") },
     // closing a browser reached over cdp only lets go of it
-    async close() { await cdp.send("Page.stopScreencast").catch(() => {}); if (o.cdp) await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {}); await browser.close() },
+    async close() { await cdp.send("Page.stopScreencast").catch(() => {}); if (o.cdp) { await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 }).catch(() => {}); await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {}) } await browser.close() },
   }
   if (o.url) await page.goto(o.url)
   await page.waitForLoadState("networkidle").catch(() => {})
