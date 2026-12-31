@@ -48,6 +48,13 @@ describe("readPreviewFile", () => {
     expect(await refused("")).toBe("BAD_ARGS")
   })
 
+  it("tells a page that a script in .git is not its own, also through a link", async () => {
+    mkdirSync(join(tree, ".git"))
+    writeFileSync(join(tree, ".git", "x.js"), "go()")
+    symlinkSync(join(tree, ".git"), join(tree, "history"))
+    for (const path of [".git/x.js", "history/x.js"]) expect((await readPreviewFile(tree, path)).outside).toBe(true)
+  })
+
   it("reads the css, js and fonts a page uses, typed by the real file", async () => {
     writeFileSync(join(tree, "docs", "app.js"), "go()")
     expect((await readPreviewFile(tree, "docs/app.js")).mime).toBe("text/javascript")

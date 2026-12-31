@@ -1,5 +1,8 @@
-import { F } from "../../verbs/flags.ts"
-import type { VerbContext, VerbSpec } from "../../verbs/types.ts"
+import { join } from "node:path"
+import { validPath } from "@sma1lboy/rove-daemon/daemon/contracts/panel-target.ts"
+import { F, VerbArgs } from "../../verbs/flags.ts"
+import { ApiError, type VerbContext, type VerbSpec } from "../../verbs/types.ts"
+import { REVIEW_VERBS } from "../../verbs/verbs-review.ts"
 import { requireTargetTaskId, simpleRpc } from "../handler-helpers.ts"
 
 const VIEWER_SHAPE =
@@ -21,12 +24,35 @@ export async function showPanel(
   return simpleRpc(ctx, "panel.show", { taskId: await requireTargetTaskId(ctx), ...target })
 }
 
+const READ_FILE = REVIEW_VERBS.find(({ name }) => name === "worktree-file") as VerbSpec
+
+function insideWorktree(typed: string): string {
+  try {
+    return validPath(typed)
+  } catch (err) {
+    throw new ApiError((err as Error).message, "BAD_FLAG")
+  }
+}
+
+async function pageAt(ctx: VerbContext, taskId: string, typed: string): Promise<string> {
+  const path = insideWorktree(typed)
+  const named = /\.html?$/i.test(path)
+  const page = named ? path : join(path, "index.html")
+  const args = new VerbArgs(READ_FILE, new Map(Object.entries({ "task-id": taskId, path: page })), ctx.caller)
+  const { outside } = await (READ_FILE.handler({ ...ctx, args }) as Promise<{ outside?: true }>).catch((err) => {
+    if (named || !(err instanceof ApiError) || err.code !== "NOT_FOUND") throw err
+    throw new ApiError(`${path} is not an HTML file, nor a folder with an index.html`, "NOT_FOUND")
+  })
+  if (outside) throw new ApiError(`${page} leads out of the task's worktree, or into .git`, "OUTSIDE_WORKTREE")
+  return page
+}
+
 export const PANEL_SHOW_VERB: VerbSpec = {
   name: "panel-show",
   brief: "Bring up the web side panel on a view of a task.",
   group: "drive",
   summary:
-    'Bring up the web side panel on a view of a task: the Browser (--url), a file in the Files view or the Diff view (--path). A web page on that task opens it once (no focus steal, no task switch; a view the person closed stays closed). With no such page it is kept, across daemon restarts too, and opens when the person looks at the task. A TUI or phone has no panel. Task defaults to $ROVE_TASK_ID, then the active task. Returns { note (what happened, in plain words), shown (pages that open it now), remembered (web pages connected, on any task), viewers (as `viewers`, for the task, `panelOpen` as it is after this command), url? { reachable, frameable, via?, iframeBlocked?, reason? } }. `url.via: "proxy"` = remote viewer reaches localhost via the bridge proxy; `url.via: "native"` = Rove Desktop renders natively without iframe limits.',
+    'Bring up the web side panel on a view of a task: the Browser (--url, or --path for a plain HTML file that needs no server), a file in the Files view or the Diff view (--path). A web page on that task opens it once (no focus steal, no task switch; a view the person closed stays closed). With no such page it is kept, across daemon restarts too, and opens when the person looks at the task. A TUI or phone has no panel. Task defaults to $ROVE_TASK_ID, then the active task. Returns { note (what happened, in plain words), shown (pages that open it now), remembered (web pages connected, on any task), viewers (as `viewers`, for the task, `panelOpen` as it is after this command), url? { reachable, frameable, via?, iframeBlocked?, reason? } }. `url.via: "proxy"` = remote viewer reaches localhost via the bridge proxy; `url.via: "native"` = Rove Desktop renders natively without iframe limits.',
   flags: [
     F.taskId(false),
     {
@@ -46,9 +72,14 @@ export const PANEL_SHOW_VERB: VerbSpec = {
       name: "path",
       type: "string",
       placeholder: "FILE",
-      description: "Files / Diff view: a file relative to the task's worktree (no `..`).",
+      description:
+        "A file relative to the task's worktree (no `..`). Browser view: an HTML file, or a folder with an index.html; it runs sandboxed, with the CSS, scripts, pictures and fonts beside it, no network, and is read again when it changes.",
     },
   ],
-  handler: (ctx) =>
-    showPanel(ctx, { view: ctx.args.str("view"), url: ctx.args.str("url"), path: ctx.args.str("path") }),
+  handler: async (ctx) => {
+    const [view, url, path] = [ctx.args.str("view"), ctx.args.str("url"), ctx.args.str("path")]
+    if (view !== "browser" || path === undefined) return showPanel(ctx, { view, url, path })
+    if (url !== undefined) throw new ApiError("the Browser view takes --url or --path, not both", "BAD_FLAG")
+    return showPanel(ctx, { view: "files", path: await pageAt(ctx, await requireTargetTaskId(ctx), path) })
+  },
 }
