@@ -8,7 +8,7 @@ const site = await openWebSite(process.env.ROVE_GRIPS_URL)
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
   step()
-  console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : ` ${JSON.stringify(detail).slice(0, 400)}`}`)
+  console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : ` ${JSON.stringify(detail).slice(0, 900)}`}`)
   if (!ok) failures.push(what)
 }
 const row = (page: Page, id: string) => page.locator(`[data-rail-body] [data-row='${id}']`)
@@ -81,12 +81,99 @@ const between = (page: Page) =>
     return { left: takes(left.right - 1), bar: takes(left.right - 2), right: takes(right.left + 1), width: left.width, x: left.right + 4, y }
   })
 
+const RAIL_LINE = ".app > [data-grip]"
+const BLOCK_LINE = "[data-block-divider='row']"
+const LEVEL_LINE = "[data-block-divider='col']"
+const PIN_LINE = "[data-pinned-space] [data-grip]"
+
+const drawn = (page: Page, sel: string) =>
+  page.evaluate((sel) => {
+    const grip = document.querySelector<HTMLElement>(sel)
+    if (!grip) return null
+    const at = grip.getBoundingClientRect()
+    const line = getComputedStyle(grip, "::after")
+    const px = (value: string) => Math.round(Number.parseFloat(value) * 10) / 10
+    const upright = getComputedStyle(grip).cursor === "col-resize"
+    const [left, top, width, height] = [px(line.left), px(line.top), px(line.width), px(line.height)]
+    const box = { left: at.left + left, top: at.top + top, width, height }
+    const cards = [...document.querySelectorAll("[data-block-body]:not([aria-hidden]), [data-block-head], nav[data-tp-region='rail'], main > [data-group-chat], [data-pinned-space]")]
+      .map((one) => one.getBoundingClientRect())
+      .filter((one) => one.width > 0)
+    const near = (value: number, all: number[]) => Math.min(...all.map((one) => value - one).filter((one) => one >= 0))
+    const [start, end] = upright ? [box.left, box.left + width] : [box.top, box.top + height]
+    return {
+      before: near(start, cards.map((one) => (upright ? one.right : one.bottom))),
+      after: near(-end, cards.map((one) => -(upright ? one.left : one.top))),
+      ends: upright ? [box.top, box.top + height] : [box.left, box.left + width],
+      look: [upright ? width : height, line.backgroundColor, line.opacity, line.borderRadius, line.transitionDuration, line.transitionDelay].join(" "),
+    }
+  }, sel)
+
+async function lit(page: Page, sel: string) {
+  const box = await page.locator(sel).first().boundingBox()
+  if (!box) throw new Error(`no ${sel}`)
+  const level = box.width > box.height
+  const [x, y] = [box.x + (level ? 300 : box.width / 2), box.y + (level ? box.height / 2 : box.height - 200)]
+  await page.mouse.move(x, y)
+  await page.waitForTimeout(250)
+  const hover = await drawn(page, sel)
+  await page.mouse.down()
+  await page.mouse.move(x + (level ? 0 : 5), y + (level ? 5 : 0), { steps: 3 })
+  await page.waitForTimeout(250)
+  const held = await drawn(page, sel)
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+  await page.mouse.move(x + 200, y)
+  await page.locator(sel).first().focus()
+  await page.keyboard.press("Shift")
+  await page.waitForTimeout(250)
+  const focus = await drawn(page, sel)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await settled(page)
+  return { hover, held, focus }
+}
+type Lit = Awaited<ReturnType<typeof lit>>
+const looks = (one: Lit) => [one.hover?.look, one.held?.look, one.focus?.look].join(" | ")
+const centred = (one: Lit) => Math.abs((one.hover?.before ?? 0) - (one.hover?.after ?? 99)) <= 0.5
+
 async function drag(page: Page, fromX: number, y: number, by: number, steps: number) {
   await page.mouse.move(fromX, y)
   await page.mouse.down()
   await page.mouse.move(fromX + by, y, { steps })
   await page.mouse.up()
   return settled(page)
+}
+
+async function family(browser: Browser) {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
+  await context.addInitScript(
+    ([session]) => {
+      if (window === window.top)
+        localStorage.setItem("rove.web.pinnedSpaces", JSON.stringify({ [session]: { space: "local.release-board/board", height: 200 } }))
+    },
+    [SESSION] as const,
+  )
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  await page.goto(`${site.origin}/demo.html?bots`)
+  await row(page, SESSION).click()
+  await page.locator(PIN_LINE).waitFor()
+  await page.locator("[data-block-launch='files']").first().click()
+  await page.locator("[data-blocks='2']").waitFor()
+  await settled(page)
+  const rail = await lit(page, RAIL_LINE)
+  const block = await lit(page, BLOCK_LINE)
+  const pin = await lit(page, PIN_LINE)
+  check("under a pinned space the sidebar's line is still as long as the one between the blocks", JSON.stringify(rail.hover?.ends) === JSON.stringify(block.hover?.ends), { rail, block })
+  await page.locator("[data-block-add]").first().click()
+  await page.getByRole("menuitem", { name: "New web page", exact: true }).click()
+  await page.locator("[data-block-tab^='page:']").first().click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Split down", exact: true }).click()
+  await page.locator(LEVEL_LINE).waitFor()
+  await settled(page)
+  const level = await lit(page, LEVEL_LINE)
+  check("the level line between blocks and the pinned space's look like the upright ones", [pin, level].every((one) => looks(one) === looks(block) && centred(one)), { pin, level, block })
+  await context.close()
 }
 
 async function look(browser: Browser, width: number, scale: number) {
@@ -125,6 +212,11 @@ async function look(browser: Browser, width: number, scale: number) {
     check(`${name}: Escape puts a dragged divider back`, back?.width === seam.width, { was: seam.width, now: back?.width })
   }
 
+  const rail = await lit(page, RAIL_LINE)
+  const block = await lit(page, BLOCK_LINE)
+  check(`${name}: the sidebar's line and the one between blocks look the same under the pointer, held and focused`, looks(rail) === looks(block), { rail, block })
+  check(`${name}: and lie in the middle of their gaps, as long as each other`, centred(rail) && centred(block) && rail.hover?.before === block.hover?.before && [rail.hover, rail.held, rail.focus].every((one) => JSON.stringify(one?.ends) === JSON.stringify(block.hover?.ends)), { rail, block })
+
   const start = await settled(page)
   check(`${name}: a slow drag from the edge of the block beside it resizes the sidebar`, (await drag(page, start + 8, 400, 60, 15)) === start + 60, await railWidth(page))
   check(`${name}: and so does one quick jump back`, (await drag(page, start + 68, 400, -60, 1)) === start, await railWidth(page))
@@ -161,9 +253,13 @@ async function look(browser: Browser, width: number, scale: number) {
   await page.getByRole("button", { name: "Launch archive" }).first().click()
   await page.locator("main > [data-group-chat]").waitFor()
   await reach(page, `${name}, a group chat`, 8)
+  const group = await lit(page, RAIL_LINE)
+  check(`${name}, a group chat: the sidebar's line is the same one`, looks(group) === looks(block) && centred(group) && JSON.stringify(group.hover?.ends) === JSON.stringify(rail.hover?.ends), group)
   await page.getByRole("button", { name: "Kanban", exact: true }).first().click()
   await page.locator("main > .page").first().waitFor()
   await reach(page, `${name}, a full page`, 0)
+  const whole = await lit(page, RAIL_LINE)
+  check(`${name}, a full page: the line lies on the border and looks the same`, looks(whole) === looks(block) && whole.hover?.ends[0] === 0, whole)
   await context.close()
 }
 
@@ -172,6 +268,7 @@ const browser = await engine.launch(
   classic ? { args: ["--disable-features=OverlayScrollbar"], ignoreDefaultArgs: ["--hide-scrollbars"] } : {},
 )
 try {
+  await family(browser)
   await look(browser, 1100, 1)
   await look(browser, 1440, 1.25)
   await look(browser, 1920, 1.5)

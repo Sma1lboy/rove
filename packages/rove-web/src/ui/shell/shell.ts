@@ -34,7 +34,7 @@ export const appClass = (o: {
   ].join(" ")
 
 export const RAIL_GRIP =
-  "col-[1/2] row-1 has-[~main[data-session-blocks]:not([aria-hidden])]:[--grip-out:11px] has-[~main>[data-group-chat]]:[--grip-out:11px]"
+  "col-[1/2] row-1 has-[~main[data-session-blocks]:not([aria-hidden])]:[--grip-gap:8px] has-[~main[data-session-blocks]:not([aria-hidden])]:[--grip-in:3px] has-[~main>[data-group-chat]]:[--grip-gap:8px] has-[~main>[data-group-chat]]:[--grip-in:3px]"
 
 export const RAIL_PEEK_EDGE = "absolute inset-y-0 left-0 z-7 col-1 row-1 w-2.5"
 

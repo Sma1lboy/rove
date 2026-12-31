@@ -12,7 +12,8 @@ export const SPACE_LINE =
 export const SPACE_UNSAVED =
   "pointer-events-none absolute inset-x-0 bottom-2 z-1 mx-auto my-0 w-fit max-w-[calc(100%-1rem)] rounded-control border-hairline border-border bg-popover px-3 py-1 font-sans text-meta text-warning shadow-popover animate-rise-in motion-reduce:animate-fade-in"
 export const PIN_REST_PX = 352
-export const PIN_DOCK = "relative flex flex-none flex-col pb-1.5 max-h-[calc(100%-22rem)]"
+export const PIN_GAP_PX = 6
+export const PIN_DOCK = "relative flex flex-none flex-col mb-1.5 max-h-[calc(100%-22rem-6px)]"
 export const PIN_BAR = "flex h-8 flex-none items-center gap-1 px-2 pb-1 font-sans text-meta"
 export const PIN_NAME = "flex w-auto min-w-0 max-w-2/5 items-center gap-2 text-muted-foreground"
 export const PIN_BOX = "h-[45dvh] min-h-0 flex-initial [anchor-name:--rove-pinned-space]"
