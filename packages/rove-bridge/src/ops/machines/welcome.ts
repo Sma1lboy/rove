@@ -25,6 +25,7 @@ import type { OpTable } from "../types.ts"
 
 const APPLE_TOOLS_APP = "/System/Library/CoreServices/Install Command Line Developer Tools.app"
 const APPLE_TOOLS_MS = 10_000
+const APPLE_WINDOW_MS = 2_000
 
 interface EngineChip {
   readonly id: string
@@ -60,6 +61,7 @@ export const welcomeDeps = {
   },
   signedIn: async (id: VendorId): Promise<boolean> => engineLogin(await detectEngineStatus(id)) === "yes",
   appleGitMissing: (): boolean => appleGitMissing(),
+  sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
   run: (command: string, args: readonly string[]): Promise<number | null> =>
     probe(command, args, APPLE_TOOLS_MS).then(({ code }) => code),
   async engines(): Promise<{
@@ -145,6 +147,7 @@ export const welcomeOps: OpTable = {
     async run() {
       if (!welcomeDeps.appleGitMissing()) return { asked: false }
       await welcomeDeps.run("/usr/bin/xcode-select", ["--install"])
+      await welcomeDeps.sleep(APPLE_WINDOW_MS)
       await welcomeDeps.run("/usr/bin/open", [APPLE_TOOLS_APP])
       return { asked: true }
     },

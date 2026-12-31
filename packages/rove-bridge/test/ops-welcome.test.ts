@@ -56,6 +56,7 @@ describe("welcome.env", () => {
     const ran: string[] = []
     welcomeDeps.gitReady = () => false
     welcomeDeps.appleGitMissing = () => true
+    welcomeDeps.sleep = async () => {}
     welcomeDeps.run = async (command, args) => {
       ran.push([command, ...args].join(" "))
       return 0
