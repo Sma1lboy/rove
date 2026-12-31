@@ -95,6 +95,7 @@ export interface EngineRegistryEntry {
   readonly defaultCommand: readonly string[]
   readonly install?: EngineInstall
   readonly loginCommand?: string
+  readonly afterSignIn?: () => void
   readonly updateCommand?: string
   readonly setupScreen?: RegExp
   readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>

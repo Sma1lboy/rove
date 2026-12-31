@@ -7,16 +7,16 @@ import { CelestialPlate } from "../celestial/plate.tsx"
 import { CONNECTORS, useConnectors } from "../connectors/connectors-status.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
-import { once } from "../lib/press/once.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { startShell } from "../new-session/new-session-shell.ts"
+import { installSkill } from "../mods/skill-status.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, startNewTask, toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "../ui/pages/first-run.ts"
 import { MACHINE_LIST } from "../ui/pages/settings.ts"
 import { CK_GLYPH } from "../ui/review/checks.ts"
+import { signInTo } from "./first-run/sign-in.ts"
 import { openConnectors } from "./layout.ts"
 import { openSettings } from "./open-actions.ts"
 import { tc } from "./tui-copy.ts"
@@ -32,11 +32,12 @@ interface WelcomeEnv {
   readonly signedOut: readonly (EngineChip & { readonly signIn?: string })[]
   readonly git: boolean
   readonly appleGit?: boolean
+  readonly connected?: boolean
   readonly start: { readonly repo: string } | null
 }
 
 interface Check {
-  readonly id: "engine" | "login" | "git"
+  readonly id: "engine" | "login" | "connect" | "git"
   readonly ok: boolean
   readonly label: string
   readonly fix: string
@@ -52,9 +53,17 @@ const CONNECTOR_ICON = {
   daytona: "cloud",
 } as const
 
-const programName = (line: string): string => line.replace(/^'|'$/g, "").split("/").pop() || line
+const programName = (line: string): string => line.replaceAll("'", "").split("/").pop() || line
 
-function checksFor(env: WelcomeEnv, model: AppModel, fixing?: (on: boolean) => void): Check[] {
+type Fixing = (id: Check["id"], fix: () => Promise<unknown>) => void
+
+async function connectAgents(model: AppModel): Promise<void> {
+  /* act-ok: 3 the button is busy */
+  await model.client.request("engines.hooks.install")
+  await installSkill(model.client)
+}
+
+function checksFor(env: WelcomeEnv, model: AppModel, fixing: Fixing): Check[] {
   const names = (list: readonly EngineChip[]) => list.map((e) => e.name).join(", ")
   const installed = env.engines.length + env.signedOut.length > 0
   const login = env.signedOut[0]
@@ -82,14 +91,19 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing?: (on: boolean) => v
       ...(isTouch() && login
         ? { instead: t("firstRun.loginFixTouch", { command: programName(login.signIn ?? login.id) }) }
         : {}),
-      run: () => {
-        fixing?.(true)
-        void startShell((op, args) => model.client.request(op, args), null, login?.signIn ?? login?.id ?? "")
-          .then((id) => id && model.selectWhenListed(id))
-          .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error"))
-          .finally(() => fixing?.(false))
-      },
+      run: () => login && fixing("login", () => signInTo(model, login)),
     },
+    ...(env.connected === undefined
+      ? []
+      : [
+          {
+            id: "connect" as const,
+            ok: env.connected,
+            label: t(env.connected ? "firstRun.connected" : "firstRun.connectMissing"),
+            fix: t("firstRun.connect"),
+            run: () => fixing("connect", () => connectAgents(model)),
+          },
+        ]),
     ...(env.appleGit
       ? [
           {
@@ -98,12 +112,7 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing?: (on: boolean) => v
             label: t("firstRun.gitMissing"),
             fix: t("firstRun.gitFix"),
             ...(isTouch() ? { instead: t("firstRun.gitFixTouch") } : {}),
-            run: () =>
-              void once(
-                "welcome.installAppleTools",
-                t("firstRun.gitFix"),
-                () => model.client.request("welcome.installAppleTools"), // act-ok: 3 once shows the wait
-              ).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error")),
+            run: () => fixing("git", () => model.client.request("welcome.installAppleTools")), // act-ok: 3 the button is busy
           },
         ]
       : []),
@@ -117,7 +126,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
   const [stale, setStale] = useState(env !== null)
   const [failed, setFailed] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [fixing, setFixing] = useState(false)
+  const [fixing, setFixing] = useState<Check["id"] | null>(null)
   const dialogOpen = useStore(dialog) !== null
   const onPage = useStore(page) !== null
   const connectors = useConnectors(model, `${dialogOpen} ${onPage}`)
@@ -145,9 +154,18 @@ export function WelcomePane({ model }: { model: AppModel }) {
     }
   }, [model, dialogOpen, attempt])
 
-  const checks = env === null ? [] : checksFor(env, model, setFixing)
+  const fix: Fixing = (id, run) => {
+    setFixing(id)
+    void run()
+      .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error"))
+      .finally(() => {
+        setFixing(null)
+        setAttempt((n) => n + 1)
+      })
+  }
+  const checks = env === null ? [] : checksFor(env, model, fix)
   const next = checks.find((c) => !c.ok)
-  const shows = (check: Check) => check === next || check.id === "git"
+  const shows = (check: Check) => !check.ok && (check === next || check.id === "git" || check.id === "connect")
 
   return (
     <div className={FIRST_RUN} data-field="welcome">
@@ -201,7 +219,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                     )}
                   </span>
                   {shows(check) && !check.instead && (
-                    <Button hit="tight" className="flex-none" busy={check.id === "login" && fixing} onClick={check.run}>
+                    <Button hit="tight" className="flex-none" busy={fixing === check.id} onClick={check.run}>
                       {check.fix}
                     </Button>
                   )}
