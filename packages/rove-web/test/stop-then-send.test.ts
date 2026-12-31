@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { t } from "../src/i18n/index.ts"
+import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { noteCompositionEnd, noteCompositionStart, resetCompositionEnd } from "../src/terminal/composer/ime.ts"
@@ -9,7 +9,7 @@ import { liveKey } from "../src/transcript/headless-live.ts"
 import { deliver, outbox, stops } from "../src/transcript/outbox-store.ts"
 import { screenFacts } from "../src/transcript/screen-chat.ts"
 import { toasts } from "../src/ui.ts"
-import { sends } from "../src/unsent/log.ts"
+import { dropSend, sends } from "../src/unsent/log.ts"
 
 const [taskId, tabId] = ["halt", "tab-1"]
 const box = draftKey(taskId, tabId)
@@ -78,18 +78,74 @@ test("Stop, a new message, the stopped one coming back and a half-typed draft al
   expect(stops.get()).toEqual({})
 })
 
-test("the line drops while Stop takes the words out of the engine's box: they are offered to be sent again", async () => {
-  const ui = fixture()
+const dropAt = (ui: ReturnType<typeof fixture>, op: string, nth: number) => {
   const request = ui.model.client.request
-  ui.model.client.request = (async (op: string, args: Record<string, unknown>) => {
-    if (op === "term.input" && ui.log.length === 1) throw new Error("connection lost")
-    return await request(op, args)
+  let seen = 0
+  ui.model.client.request = (async (asked: string, args: Record<string, unknown>) => {
+    const answer = await request(asked, args)
+    if (asked === op && ++seen === nth) throw new BridgeRequestError("NOT_CONNECTED", "lost", { sent: true })
+    return answer
   }) as never
+  ui.model.client.onOpen = ((back: () => void) => {
+    queueMicrotask(back)
+    return () => {}
+  }) as never
+}
+
+test.each([
+  ["the interrupt", "tab.interrupt", 1, ["stopped words", "stopped words", "stopped words", ""], 2],
+  [
+    "the first Esc, with the words still in the engine's box",
+    "term.input",
+    1,
+    ["stopped words", "stopped words", "stopped words", ""],
+    3,
+  ],
+  ["the first Esc, with the box empty afterwards", "term.input", 1, ["stopped words", ""], 1],
+  ["the second Esc, with the box empty afterwards", "term.input", 2, ["stopped words", "stopped words", ""], 2],
+] as const)(
+  "the line drops at %s: the words come back to the message box, and only there",
+  async (_when, op, nth, drafts, escs) => {
+    const ui = fixture()
+    dropAt(ui, op, nth)
+    engine(true)
+    const script = drafts.map((draft) => () => engine(false, draft))
+    await stopTurn(ui.model, taskId, tabId, "stopped  words", steps(script))
+    expect(getDraft(box)).toBe("stopped  words")
+    expect(ui.log).toEqual(Array(escs).fill("ESC"))
+    expect(outbox.get()[key] ?? []).toEqual([])
+    expect(sends.get()).toEqual([])
+  },
+)
+
+test("a line that drops during Stop and an engine that has gone on since: nothing more is pressed, and the words are in doubt", async () => {
+  const ui = fixture()
+  dropAt(ui, "term.input", 1)
   engine(true)
-  await stopTurn(ui.model, taskId, tabId, "stopped  words", steps([() => engine(false, "stopped words")]))
-  expect(outbox.get()[key]).toMatchObject([{ text: "stopped  words", failed: t("chatbar.notArrived") }])
+  await stopTurn(
+    ui.model,
+    taskId,
+    tabId,
+    "stopped  words",
+    steps([() => engine(false, "stopped words"), () => engine(true)]),
+  )
+  expect(ui.log).toEqual(["ESC"])
+  expect(outbox.get()[key]).toMatchObject([{ text: "stopped  words", failed: { unconfirmed: true } }])
   expect(getDraft(box)).toBe("")
   expect(sends.get()).toEqual([])
+})
+
+test("the page closes while Stop takes the words out: the next page shows them in doubt, not as never arrived", async () => {
+  const ui = fixture()
+  dropAt(ui, "term.input", 1)
+  ui.model.client.onOpen = (() => () => {}) as never
+  engine(true)
+  void stopTurn(ui.model, taskId, tabId, "stopped  words", steps([() => engine(false, "stopped words")]))
+  while (sends.get().length === 0) await Promise.resolve()
+  expect(sends.get()).toMatchObject([{ op: "tab.send", args: { prompt: "stopped  words" } }])
+  expect(sends.get()[0]?.failed).toBeUndefined()
+  dropSend(sends.get()[0]?.once as string)
+  stops.set({})
 })
 
 test("words being chosen in an input method are left alone, and the waiting message does not wait for them", async () => {

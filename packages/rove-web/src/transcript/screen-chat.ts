@@ -19,6 +19,7 @@ import { liveHandle } from "../terminal/term-pool.ts"
 import { liveKey } from "./headless-live.ts"
 import { HOLD_MS, createBusyHold } from "./live/busy-hold.ts"
 import { useEngineStarting } from "./live/engine-start.ts"
+import { counted } from "./live/step-brief.ts"
 import { type Pace, nextPace } from "./live/typing-pace.ts"
 import { type WatchedScreen, watchScreen } from "./live/watched-screen.ts"
 import { outbox } from "./outbox-store.ts"
@@ -69,10 +70,15 @@ export interface NoteDetail {
 function noteCount(text: string): number {
   let count = 0
   for (const clause of text.split(/[,·]/)) {
-    if (/thought for|failed/i.test(clause) || clause.trim() === "") continue
+    if (/^\s*th(?:ought|inking)\b|failed/i.test(clause) || clause.trim() === "") continue
     count += Number(clause.match(/\d+/)?.[0] ?? 1)
   }
   return count
+}
+
+export function countingText(block: ScreenBlock): string | undefined {
+  if (block.kind === "note") return block.text
+  return block.kind === "tool" && block.name === "" && counted(block.arg) ? block.arg : undefined
 }
 
 export function noteDetails(
@@ -98,17 +104,19 @@ export function noteDetails(
     const tools = between.flatMap((entry) => entry.tools)
     const thought = [...thoughts].filter(([index]) => index > lo && index < hi).map(([, t]) => t.text)
     const notes = []
-    for (let i = b + 1; i < end; i++) if (blocks[i]?.kind === "note") notes.push(i)
+    for (let i = b + 1; i < end; i++) if (countingText(blocks[i] as ScreenBlock) !== undefined) notes.push(i)
     let at = 0
     for (let i = b + 1; i < end; i++) {
       const block = blocks[i] as ScreenBlock
-      if (block.kind === "tool") at++
-      if (block.kind !== "note") continue
+      const text = countingText(block)
+      if (block.kind === "tool" && text === undefined) at++
+      if (text === undefined) continue
       const last = i === notes.at(-1)
-      const later = blocks.slice(i + 1, end).filter((next) => next.kind === "tool").length
-      const take = last ? Math.max(0, tools.length - at - later) : noteCount(block.text)
+      const later = blocks.slice(i + 1, end).filter((next) => next.kind === "tool" && !countingText(next)).length
+      const rest = Math.max(0, tools.length - at - later)
+      const take = last ? (counted(text)?.steps ?? rest) : noteCount(text)
       out.set(i, {
-        thoughts: i === notes[0] && /thought/i.test(block.text) ? thought : [],
+        thoughts: i === notes[0] && /th(?:ought|inking)/i.test(text) ? thought : [],
         tools: tools.slice(at, at + take),
       })
       at += take

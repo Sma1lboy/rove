@@ -1,7 +1,8 @@
+import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { t } from "../../i18n/index.ts"
 import { commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
 import { shellCommandsInCodexExecScript } from "../tool-results.ts"
-import { askedQuestions } from "../transcript-data.ts"
+import { type ToolLine, askedQuestions } from "../transcript-data.ts"
 
 type Kind =
   | "edit"
@@ -71,9 +72,10 @@ const KEYWORDS = new Set([
   "nohup",
   "time",
   "exec",
+  "coproc",
 ])
 const SETUP = new Set(
-  "cd pwd echo printf true false set export unset source . test [ [[ mkdir touch chmod for done fi esac case sleep which command type kill wait exit return local } date cmp id uname whoami basename dirname sort uniq cut tr column xargs shasum".split(
+  "cd pwd echo printf true false set export unset source . test [ [[ mkdir touch chmod for done fi esac case sleep which command type kill wait exit return local } date cmp id uname whoami basename dirname sort uniq cut tr column xargs shasum seq read shift break continue trap let declare typeset readonly select function in umask shopt pushd popd".split(
     " ",
   ),
 )
@@ -93,6 +95,8 @@ const SCRIPTS: Readonly<Record<string, string>> = {
 const SHELL = /^(?:ba|z|da)?sh$/
 const MANAGERS = new Set(["bun", "npm", "pnpm", "yarn", "pip", "pip3", "uv", "brew", "cargo", "go", "make", "swift"])
 const TESTERS = new Set(["vitest", "jest", "pytest", "playwright"])
+
+const SCRIPTED = /\n|(?:^|[;&|(]\s*)(?:for|while|until|if|case|select|function)\s/
 
 const loose = (args: readonly string[]): string[] =>
   args.filter((word, i) => !/^[-<>&\d]/.test(word) && !word.includes("$") && !VALUED.test(args[i - 1] ?? ""))
@@ -133,6 +137,7 @@ function segmentActs(given: readonly string[], titleOf: TitleOf, depth: number):
   if (FINDERS.has(program)) {
     const named = args[args.findIndex((word) => /^-(?:i?name|e)$/.test(word)) + 1]
     const pattern = args.some((word) => /^-(?:i?name|e)$/.test(word)) ? named : program === "find" ? "" : plain[0]
+    if (pattern && !/[\p{L}\p{N}]/u.test(pattern)) return []
     return [{ kind: "find", what: pattern ? quote(pattern) : base(plain[0] ?? "") }]
   }
   if (program === "git") return [{ kind: "git", what: plain[0] ?? "" }]
@@ -277,8 +282,12 @@ export function stepBrief(
   }
   const own = ownFileBrief(tool, running)
   if (own) return { name: own.name, summary: own.summary, line: own.summary }
-  const brief = briefOf(toolActs(tool.name, tool.input, titleOf))
-  const said = (tool.input as { description?: unknown } | null)?.description
+  const { command, description: said } = (tool.input ?? {}) as { command?: unknown; description?: unknown }
+  const brief =
+    briefOf(toolActs(tool.name, tool.input, titleOf)) ??
+    (typeof command === "string" && command.trim() !== ""
+      ? briefOf([{ kind: "run", what: SCRIPTED.test(command) ? t("step.someScript") : clip(command) }])
+      : null)
   if (brief && brief.name !== "Rove" && /^(?:bash|powershell)$/i.test(tool.name) && typeof said === "string" && said)
     return { name: brief.name, summary: clip(said), line: clip(said) }
   if (brief) return brief
@@ -299,4 +308,94 @@ export function labelTool(
         ? { query: rest }
         : undefined
   return input || !rest ? { callId, name, summary: rest, input } : { callId, name: label, summary: "", input }
+}
+
+const ON_SCREEN: Readonly<Record<string, readonly [name: string, field: string]>> = {
+  update: ["Edit", "file_path"],
+  search: ["Grep", "pattern"],
+  fetch: ["WebFetch", "url"],
+  "web search": ["WebSearch", "query"],
+  task: ["Task", "description"],
+  agent: ["Task", "description"],
+  explore: ["Task", "description"],
+  skill: ["Skill", "skill"],
+}
+
+function screenTool(name: string, arg: string): ReturnType<typeof labelTool> {
+  const known = ON_SCREEN[name.toLowerCase()]
+  const said = arg.match(/^(?:\w+: )?"(.*?)"/)?.[1] ?? arg
+  if (known) return { callId: "", name: known[0], summary: arg, input: { [known[1]]: said } }
+  const tool = labelTool(`${name} ${arg}`)
+  return tool.input ? tool : { ...tool, name: name.replace(" - ", " ") }
+}
+
+const COUNTED: readonly (readonly [says: RegExp, kind: Kind])[] = [
+  [/^search(?:ing|ed) the web\b|^fetch(?:ing|ed)\b/, "web"],
+  [/^search(?:ing|ed)\b/, "find"],
+  [/^read(?:ing)?\b/, "read"],
+  [/^list(?:ing|ed)\b/, "list"],
+  [/^r[au]n(?:ning)?\b/, "run"],
+  [/^(?:edit(?:ing|ed)|writ(?:ing|ten)|wrote|updat(?:ing|ed)|creat(?:ing|ed))\b/, "edit"],
+]
+const THOUGHT = /^(?:thinking|thought)(?: for \d.*)?$/
+const THINGS = ["files", "patterns", "directory", "directories", "commands", "urls", "pages", "times"]
+const FAILED = /^(\d+) failed$/
+
+interface Counted {
+  readonly running: boolean
+  readonly failed: number
+  readonly steps: number
+  readonly acts: readonly Act[]
+}
+
+export function counted(text: string): Counted | null {
+  const said = text
+    .toLowerCase()
+    .replace(/\s*\([^)]*\)?$/, "")
+    .replace(/\s*(?:…|\.\.\.)$/, "")
+  const acts: Act[] = []
+  let failed = 0
+  let steps = 0
+  let thought = false
+  for (const clause of said.split(/,\s*(?:and )?|\s·\s/)) {
+    const bad = clause.match(FAILED)?.[1]
+    if (bad) failed += Number(bad)
+    else if (THOUGHT.test(clause)) thought = true
+    else {
+      const [, number, thing = ""] = clause.match(/ (\d+)(?: (?:shell |bash )?(\w+))?$/) ?? []
+      if (!number || !THINGS.some((known) => known.startsWith(thing))) return null
+      const kind = COUNTED.find(([says]) => says.test(clause))?.[1]
+      const what = kind === "run" ? t("step.someScript") : /^(?:web|list)$/.test(kind ?? "") ? "" : t("step.files")
+      steps += Number(number)
+      if (kind) acts.push(...Array.from({ length: Math.min(Number(number), 99) }, () => ({ kind, what })))
+    }
+  }
+  if (acts.length === 0 && !thought) return null
+  return { running: /^\w+ing\b/.test(said), failed, steps, acts }
+}
+
+export function countedBrief(line: Counted, tools: readonly ToolLine[], titleOf: TitleOf): StepBrief {
+  const [only] = tools
+  const saved =
+    only && tools.length === 1
+      ? stepBrief(only, titleOf, line.running)
+      : briefOf(tools.flatMap((tool) => toolActs(tool.name, tool.input, titleOf)))
+  if (saved && line.acts.some(({ kind }) => kind === "run" || t(`step.${kind}`) === saved.name)) return saved
+  const name = t("transcript.thinking")
+  return briefOf(line.acts) ?? { name, summary: "", line: name }
+}
+
+export function screenBrief(
+  block: Pick<Extract<ScreenBlock, { kind: "tool" }>, "name" | "arg" | "state">,
+  titleOf: TitleOf,
+  saved?: ToolLine,
+): StepBrief {
+  const running = block.state === "running"
+  if (!block.name) {
+    const line = counted(block.arg)
+    return line ? countedBrief(line, saved ? [saved] : [], titleOf) : { name: "", summary: block.arg, line: block.arg }
+  }
+  const brief = stepBrief(screenTool(block.name, block.arg), titleOf, running)
+  const known = running && saved ? stepBrief(saved, titleOf, true) : undefined
+  return known?.name === brief.name ? known : brief
 }

@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { cutTip } from "@sma1lboy/rove-ui/tooltip.ts"
 import { useEffect, useState } from "react"
 import { CelestialPlate } from "../celestial/plate.tsx"
 import { CONNECTORS, useConnectors } from "../connectors/connectors-status.ts"
@@ -211,7 +212,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                   </span>
                   <span
                     className={`min-w-0 flex-1 ${check.ok ? "truncate text-subtle" : "text-ink"}`}
-                    title={check.label}
+                    {...cutTip(check.label)}
                   >
                     {check.label}
                     {shows(check) && check.instead && (

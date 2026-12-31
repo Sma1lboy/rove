@@ -23,13 +23,13 @@ export const queuedInGroup = (id: string, { text, files, quote, thread }: GroupQ
 const detail = (err: unknown) => (err instanceof BridgeRequestError ? err.detail : undefined)
 const doubtful = (err: unknown, args: Send["args"]): boolean =>
   detail(err)?.spent === true || (unconfirmed(err) && args.followUp !== true)
-const cutMidway = (err: unknown): boolean => detail(err)?.sent === true
+export const cutMidway = (err: unknown): boolean => detail(err)?.sent === true
 const settled = (reply: unknown): boolean => {
   const { cancelled, ok, reason } = (reply ?? {}) as { cancelled?: boolean; ok?: boolean; reason?: string }
   return cancelled === true || ok === true || reason === "sending"
 }
 
-const lineBack = (model: AppModel) =>
+export const lineBack = (model: AppModel) =>
   new Promise<void>((done) => {
     const off = model.client.onOpen(() => {
       done()
