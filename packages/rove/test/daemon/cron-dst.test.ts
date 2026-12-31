@@ -2,7 +2,7 @@ const savedTz = process.env.TZ
 process.env.TZ = "America/New_York"
 
 import { latestCronAtOrBefore, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 
 afterAll(() => {
   if (savedTz === undefined) Reflect.deleteProperty(process.env, "TZ")
@@ -71,9 +71,23 @@ describe("DST spring-forward", () => {
 })
 
 describe("scan cost", () => {
-  it("a valid-but-never-matching expression fails fast", () => {
-    const started = Date.now()
-    expect(() => nextCronAfter("0 0 30 2 *", Date.now())).toThrow(/never matches/)
-    expect(Date.now() - started).toBeLessThan(50)
+  it("a valid-but-never-matching expression is looked up day by day, not minute by minute", () => {
+    let dates = 0
+    const now = Date.now()
+    vi.stubGlobal(
+      "Date",
+      class extends Date {
+        constructor(...parts: [number]) {
+          super(...parts)
+          dates++
+        }
+      },
+    )
+    try {
+      expect(() => nextCronAfter("0 0 30 2 *", now)).toThrow(/never matches/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(dates).toBeLessThan(10 * 366 * 4)
   })
 })

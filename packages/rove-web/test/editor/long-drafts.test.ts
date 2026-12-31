@@ -1,4 +1,4 @@
-import { afterEach, expect, setSystemTime, test } from "bun:test"
+import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test"
 import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
 import type { Drafts } from "../../src/editor/text-drafts.ts"
 import { browser } from "../fixtures/draft-shelf.ts"
@@ -256,9 +256,15 @@ test("a long storage that does not answer is not waited for, and its texts are k
   await keep(page(), long("one"))
   is.silent = true
   const next = page()
-  const asked = performance.now()
-  expect(await textIn(next)).toEqual({ text: undefined, note: "unchecked" })
-  expect(performance.now() - asked).toBeLessThan(4000)
+  const waits: (number | undefined)[] = []
+  const wait = setTimeout
+  const timers = spyOn(globalThis, "setTimeout").mockImplementation(((done: () => void, ms?: number) => {
+    waits.push(ms)
+    return wait(done)
+  }) as typeof setTimeout)
+  const opened = await textIn(next).finally(() => timers.mockRestore())
+  expect(opened).toEqual({ text: undefined, note: "unchecked" })
+  expect(waits.reduce<number>((sum, ms) => sum + (ms ?? 0), 0)).toBeLessThan(4000)
   next.set("k", draft(long("two")))
   next.flush()
   await until(() => isUnstored(next))
