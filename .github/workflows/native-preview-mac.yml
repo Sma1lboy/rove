@@ -1,0 +1,179 @@
+name: Native preview macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Also publish the dmgs as a GitHub prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-preview-mac
+
+env:
+  SOURCE_SHA: 113f23ace32f1fe6ea9ea6bde4c7aa81beb25531
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/rove-native/go.mod
+          cache: false
+      - name: Build both apps, unsigned
+        run: |
+          for arch in arm64 x64; do
+            ARCH=$arch packages/rove-native/internal/desktop/packaging/build-macos-app.sh "$RUNNER_TEMP/out/$arch"
+            mkdir -p "$RUNNER_TEMP/apps/$arch"
+            ditto "$RUNNER_TEMP/out/$arch/Rove Native Preview.app" "$RUNNER_TEMP/apps/$arch/Rove Native Preview.app"
+          done
+      - name: Pack
+        id: pack
+        run: |
+          ditto -c -k --keepParent "$RUNNER_TEMP/apps" "$RUNNER_TEMP/apps.zip"
+          echo "sha256=$(shasum -a 256 "$RUNNER_TEMP/apps.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-preview-unsigned
+          path: ${{ runner.temp }}/apps.zip
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: macos-26
+    environment: release-mac
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-preview-unsigned
+          path: ${{ runner.temp }}/in
+
+      - name: Check and unpack the build
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        run: |
+          echo "$EXPECTED  $RUNNER_TEMP/in/apps.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/in/apps.zip" "$RUNNER_TEMP/unpacked"
+          [ -z "$(find "$RUNNER_TEMP/unpacked" -type l)" ]
+          for arch in arm64 x64; do
+            plist="$RUNNER_TEMP/unpacked/apps/$arch/Rove Native Preview.app/Contents/Info.plist"
+            [ "$(plutil -extract CFBundleIdentifier raw "$plist")" = run.rove.native.preview ]
+          done
+
+      - name: Load the certificate and API key
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw=$(uuidgen)
+          echo "SIGNING_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf %s "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MAC_CERT_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf %s "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+
+      - name: Sign, notarize, make the dmgs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          key="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          identity=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
+          [ -n "$identity" ]
+          cat > "$RUNNER_TEMP/entitlements.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.security.device.audio-input</key>
+            <true/>
+            <key>com.apple.security.device.camera</key>
+            <true/>
+            <key>com.apple.security.automation.apple-events</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+          notarize() {
+            xcrun notarytool submit "$1" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
+          }
+          sign() {
+            codesign --force --sign "$identity" --timestamp --options runtime "$@"
+          }
+          mkdir -p "$RUNNER_TEMP/dmg"
+          for arch in arm64 x64; do
+            app="$RUNNER_TEMP/unpacked/apps/$arch/Rove Native Preview.app"
+            res="$app/Contents/Resources"
+            sign "$res/libghostty-vt.dylib" "$res/rove-disclaim" "$res/rove-snapshot"
+            sign --entitlements "$RUNNER_TEMP/entitlements.plist" "$app"
+            ditto -c -k --keepParent "$app" "$RUNNER_TEMP/$arch.zip"
+            notarize "$RUNNER_TEMP/$arch.zip"
+            xcrun stapler staple "$app"
+            spctl --assess --type execute --verbose "$app"
+
+            stage=$(mktemp -d)
+            ditto "$app" "$stage/Rove Native Preview.app"
+            ln -s /Applications "$stage/Applications"
+            dmg="$RUNNER_TEMP/dmg/Rove-Native-Preview-mac-$arch.dmg"
+            hdiutil create -volname "Rove Native Preview" -srcfolder "$stage" -ov -format UDZO "$dmg"
+            codesign --sign "$identity" --timestamp "$dmg"
+            notarize "$dmg"
+            xcrun stapler staple "$dmg"
+            spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-preview-dmg
+          path: ${{ runner.temp }}/dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Remove the keychain and key
+        if: always()
+        run: |
+          [ -z "${SIGNING_KEYCHAIN:-}" ] || security delete-keychain "$SIGNING_KEYCHAIN" || true
+          rm -rf ~/.appstoreconnect
+
+  prerelease:
+    needs: sign
+    if: inputs.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-preview-dmg
+          path: ${{ runner.temp }}/dmg
+      - name: Publish a new prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%Y%m%d)
+          gh release create "native-preview-$day-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP"/dmg/*.dmg \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title "Rove Native Preview $day" \
+            --notes "Preview of the native macOS client, built from $SOURCE_SHA. It installs beside Rove Desktop and does not update itself."

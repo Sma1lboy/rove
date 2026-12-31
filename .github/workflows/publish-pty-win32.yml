@@ -1,0 +1,42 @@
+# Publish @sma1lboy/rove-pty-win32, the Windows-only wrapper that pulls in
+# node-pty for @sma1lboy/rove. Manual only: run it after bumping the wrapper
+# to a new node-pty version (docs/RELEASING.md). A version already on npm is
+# skipped, so a rerun is harmless.
+
+name: Publish rove-pty-win32
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-pty-win32
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # npm provenance (OIDC)
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure npm auth
+        run: echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish unless this version is already on npm
+        working-directory: packages/rove-pty-win32
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "$name@$version is already on npm; nothing to publish"
+            exit 0
+          fi
+          npm publish --access public --provenance --ignore-scripts

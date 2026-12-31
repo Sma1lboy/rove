@@ -1,0 +1,70 @@
+# Published versions of Rove against builds stamped higher, in throwaway homes: who runs the daemon, and
+# that no session loses its process. The service walk installs login services, so it runs only here.
+
+name: Rove versions
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - ".github/workflows/rove-versions.yml"
+      - "packages/rove-harness/e2e/versions*"
+      - "packages/rove-harness/e2e/versions/**"
+      - "packages/rove-daemon/src/client/daemon-process.ts"
+      - "packages/rove-daemon/src/client/daemon-restart.ts"
+      - "packages/rove-daemon/src/client/take-over.ts"
+      - "packages/rove-daemon/src/client/follow.ts"
+      - "packages/rove-bridge/src/transport/follow.ts"
+      - "packages/rove-daemon/src/client/login-service.ts"
+      - "packages/rove-daemon/src/daemon/runtime/daemon-core.ts"
+      - "packages/rove/src/cli/daemon/front-end.ts"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rove-versions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, pack: "--linux", app: release/linux-unpacked/rove-desktop }
+          - { os: macos-26, pack: "--mac", app: release/mac-arm64/Rove.app/Contents/MacOS/Rove }
+          - { os: windows-latest, pack: "--win", app: release/win-unpacked/Rove.exe }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+        env:
+          ROVE_DESKTOP_ELECTRON: "1"
+      - run: bun run build
+      - name: Package Rove Desktop
+        working-directory: packages/rove-desktop
+        run: bun run build && bunx electron-builder ${{ matrix.pack }} --dir
+      - name: Versions
+        shell: bash
+        run: |
+          walk=(bun packages/rove-harness/e2e/versions.ts --app "packages/rove-desktop/${{ matrix.app }}")
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${walk[@]}"; else "${walk[@]}"; fi
+      - name: Login services
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo loginctl enable-linger "$USER"; sleep 2; fi
+          bun packages/rove-harness/e2e/versions-service.ts
