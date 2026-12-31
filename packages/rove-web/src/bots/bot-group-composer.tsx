@@ -15,6 +15,7 @@ import { ChatChip, QueueRows, SendOrStop, chatTool } from "@sma1lboy/rove-ui/cha
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
@@ -320,7 +321,7 @@ export function GroupComposer({
     if (item.files?.length) restore(item.files)
     if (item.quote && replyNow.current) toast(t("bots.queueEditReplyKept"), "error")
     else if (item.quote) quoteBack?.(item.quote)
-    field.current?.focus()
+    focusAfterPress(field.current, field.current?.form)
   }
   const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
   const resume = () => {

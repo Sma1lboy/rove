@@ -14,6 +14,7 @@ import { queuedIn, takeBack } from "../../unsent/take-back.ts"
 import { quoteOf, splitRefs } from "../attachments.tsx"
 import { liveKey } from "../headless-live.ts"
 import { useNoticeLabel } from "../notice-label.ts"
+import { edit } from "../outbox-store.ts"
 import { type Unsent, outbox, queueRead } from "../outbox.tsx"
 import { RefText } from "../refs/ref-text.tsx"
 import { refsAsText } from "../refs/session-refs.ts"
@@ -148,6 +149,9 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
     if (reply.cancelled === true || reply.reason === "not-found") {
       if (reply.reason === "not-found" && !hide) toast(t("chatbar.queueGone"), "error")
       hideQueued(id)
+      revision.current++
+      setQueue((now) => ({ ...now, items: now.items.filter((item) => item.id !== id) }))
+      edit(key, (all) => all.filter((item) => item.queueId !== id))
       if (hide) {
         await refresh()
         unhideQueued(id)
