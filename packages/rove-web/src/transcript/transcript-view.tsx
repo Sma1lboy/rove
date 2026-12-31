@@ -89,9 +89,6 @@ export function TranscriptView({
   const session = !tab && past?.taskId === task.id ? past.sessionId : undefined
   const loader = useTranscript(model, task.id, active, chatsAsBot(task), tab, session)
   useChatPending(task.id, loader.state.kind === "loading")
-  const loadedHere = useRef(loader.state.kind === "loading")
-  if (loader.state.kind === "loading") loadedHere.current = true
-  const arrived = loadedHere.current && loader.state.kind !== "loading"
   const { streaming } = loader
   const engineTab = useEngineTab(model, task.id)
   const wentBack = useSelector(model.tabs, (tabs) =>
@@ -106,14 +103,24 @@ export function TranscriptView({
   const fresh = chatsAsBot(task) || wentBack
   const nothingSaid = loader.state.kind === "terminal" && loader.state.said === false
   const waits = loader.state.kind === "terminal" && !fresh ? (loader.state.asks ?? loader.state.waits) : undefined
-  const opening = !waits && (task.rowStatus?.kind === "needs-input" || engineGone) ? undefined : opened
+  const exited = useSelector(model.tabs, (tabs) =>
+    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false && row.exit),
+  )
+  const opening = !waits && (task.rowStatus?.kind === "needs-input" || exited) ? undefined : opened
+  const loading = loader.state.kind === "loading"
+  const wordsFirst = loading && !fresh && opening !== undefined
   const first =
+    wordsFirst ||
     waits !== undefined ||
     (loader.state.kind === "terminal" &&
       !fresh &&
       (sending || opening !== undefined) &&
       screenChatParser(task.engine?.protocol) !== null)
-  const state = loader.state.kind === "terminal" && (fresh || first || nothingSaid) ? NEW_CHAT : loader.state
+  const state =
+    wordsFirst || (loader.state.kind === "terminal" && (fresh || first || nothingSaid)) ? NEW_CHAT : loader.state
+  const loadedHere = useRef(false)
+  if (loading) loadedHere.current = !wordsFirst
+  const arrived = loadedHere.current && !loading
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)

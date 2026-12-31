@@ -10,6 +10,7 @@ import type {
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "../model.ts"
+import { openingWords } from "../new-session/opening-session.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
 import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
@@ -285,8 +286,7 @@ export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[]
   const [, redraw] = useState(0)
   if (seen.current !== text) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    const more =
-      seen.current === "" ? appended(said.current, text, text.length) : appended(seen.current ?? text, text)
+    const more = seen.current === "" ? appended(said.current, text, text.length) : appended(seen.current ?? text, text)
     hidden.current = seen.current === null || still ? 0 : Math.min(text.length, hidden.current + more)
     pace.current = nextPace(pace.current, hidden.current, performance.now())
     seen.current = text
@@ -329,9 +329,10 @@ export function chatReadable(model: Sessions, taskId: string, picked: string | n
   const engine = model.tasks.get()?.tasks.find((row) => row.id === taskId)?.engine
   const key = liveKey(taskId, tab.id)
   const unsent = outbox.get()[key]?.length
+  const opening = !tab.exit && taskId in openingWords.get()
   if (engineStarting(key, tab)) openedStarting.add(key)
   else if (tab.engineAlive !== false || !tab.exit?.failure) openedStarting.delete(key)
-  if (tab.engineAlive === false && !openedStarting.has(key) && !unsent) return false
+  if (tab.engineAlive === false && !openedStarting.has(key) && !unsent && !opening) return false
   const asks = asksTerminal.get()[taskId]
   if (asks === "asks" || (asks === "unread" && !unsent)) return false
   return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
@@ -342,6 +343,7 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
   useStore(model.tasks)
   useStore(asksTerminal)
   useStore(outbox)
+  useStore(openingWords)
   const picked = useStore(model.selection).tabId
   const tab = chatTab(model, taskId ?? "", picked)
   useEngineStarting(liveKey(taskId ?? "", tab?.id ?? ""), tab)
