@@ -314,7 +314,7 @@ try {
 
     await tab(page, "sessions").click()
     await page.getByText("Verify refund webhook signatures").first().click()
-    await page.getByRole("button", { name: "Views: Terminal" }).click()
+    await page.getByRole("button", { name: /^Views: / }).filter({ visible: true }).first().click()
     await page.getByText("Chat", { exact: true }).last().click()
     await page.locator("form[data-composer]").filter({ visible: true }).first().waitFor()
     check((await keys(page).count()) === 1, "a chat waiting at its engine's menu has no key row")
