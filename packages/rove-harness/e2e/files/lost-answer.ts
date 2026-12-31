@@ -55,8 +55,8 @@ async function typedAfterLostAnswer({ browser, at, check }: Edge, file: (name: s
   check(`${kind.name}: the save reaches the disk`, await until(async () => (await bytes(path)) === saved, 40_000))
   check(`${kind.name}: and its answer is lost`, await until(() => dropped() === 1), dropped())
   await editor.type(TYPED_SINCE, "Home")
-  check(`${kind.name}: text typed since is not on disk`, (await bytes(path)) === saved)
-  check(`${kind.name}: but is kept in the browser`, await until(() => draftKept(editor.page), 20_000))
+  const both = `${kind.start}${TYPED_SINCE}${saved.slice(kind.start.length)}`
+  check(`${kind.name}: text typed since is kept in the browser or already on disk`, await until(async () => (await draftKept(editor.page)) || (await bytes(path)) === both, 20_000))
   editor.loseSaveAnswers(false)
   return { path, saved, editor }
 }

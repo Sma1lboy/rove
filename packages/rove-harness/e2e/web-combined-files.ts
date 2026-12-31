@@ -5,7 +5,7 @@ import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, searc
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { readable } from "./readable.ts"
-import { api, worktree } from "./tour/seed.ts"
+import { worktree } from "./tour/seed.ts"
 
 let work = ""
 let outside = ""
@@ -36,7 +36,7 @@ const numbersClear = (page: Page) =>
     return words.getBoundingClientRect().right <= text.getBoundingClientRect().left
   })
 
-async function quoteInView(page: Page, task: string): Promise<void> {
+async function quoteInView(page: Page): Promise<void> {
   await quick(page, false, `mix/big.ts:${BIG_LINE}`)
   check("desktop: a file opens on the line to quote", await lineShows(page, BIG_LINE, WORD, 25_000), await said(page))
   const line = panel(page).locator(`[data-row="${BIG_LINE - 1}"]`)
@@ -64,9 +64,9 @@ async function quoteInView(page: Page, task: string): Promise<void> {
   const inLine = !!box && !!note && Math.abs(box.y - note.y) <= 1 && Math.abs(box.height - note.height) <= 1
   check("desktop: Quote stands in one line with Note", inLine && box.x + box.width < note.x, { box, note })
   await quote.click()
-  const typed = () => JSON.stringify(api(home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  const typed = async () => (await page.locator("[data-composer] textarea").filter({ visible: true }).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value))).join("")
   const wanted = `${work}/mix/big.ts:${BIG_LINE}-${BIG_LINE + 1}`
-  check("desktop: the quote names the file in full and its lines", await until(async () => typed().includes(wanted)), typed().slice(-500))
+  check("desktop: the quote names the file in full and its lines", await until(async () => (await typed()).includes(wanted)), (await typed()).slice(-500))
 }
 
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
@@ -116,7 +116,7 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
     check(`${on}: a result deep in one long line opens on its words`, await lineShows(page, 1, WORD), await said(page))
     await shoot(page, `${on}-one-line`)
   })
-  if (!phone) await attempt(page, "desktop: a quote from the view", () => quoteInView(page, A))
+  if (!phone) await attempt(page, "desktop: a quote from the view", () => quoteInView(page))
 
   for (const [root, where] of [
     ["", "in the session"],
