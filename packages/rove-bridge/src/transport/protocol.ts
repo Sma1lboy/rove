@@ -442,7 +442,6 @@ export interface RoveAppAgent {
 }
 
 export const PAIR_CODE_LENGTH = 8
-
 export function normalizePairCode(typed: string): string | null {
   const code = typed
     .toUpperCase()
