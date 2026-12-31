@@ -10,10 +10,12 @@ import { api } from "./tour/seed.ts"
 
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
 const act = (page: Page, name: string) => conflict(page).getByRole("button", { name, exact: true }).click()
-const typedIn = (taskId: string) =>
-  JSON.stringify(api(home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
-const quoted = (taskId: string, name: string) =>
-  typedIn(taskId).split(`${name}:3>Shipthelimiterfirst.`).length - 1
+const boxes = async (page: Page) =>
+  (await page.locator("[data-composer] textarea").filter({ visible: true }).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value))).join("").replace(/\s/g, "")
+const typedIn = async (page: Page, taskId: string) =>
+  JSON.stringify(api(home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/","|\\n|\s/g, "") + (await boxes(page))
+const quoted = async (page: Page, taskId: string, name: string) =>
+  (await typedIn(page, taskId)).split(`${name}:3>Shipthelimiterfirst.`).length - 1
 const topLine = (page: Page) =>
   editor(page).evaluate((el) => {
     const top = (el.closest(".cm-scroller") as Element).getBoundingClientRect().top
@@ -117,12 +119,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
 
   await mode(one, "View")
   await quoteBlock(one, "Ship the limiter")
-  check("Quote in the rendered view reaches the message box", await until(async () => quoted(A, "plan.md") === 1), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
+  check("Quote in the rendered view reaches the message box", await until(async () => (await quoted(one, A, "plan.md")) === 1), (await typedIn(one, A)).slice(-900))
   await shoot(one, "docs-view-desktop")
   await mode(one, "Edit")
   await editor(one).getByText("Ship the limiter").click({ clickCount: 3 })
   await quoteButton(one).click()
-  check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") >= 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
+  check("Quote in the editor adds a second passage", await until(async () => (await quoted(one, A, "plan.md")) >= 2), (await typedIn(one, A)).slice(-900))
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
   await one.locator("[data-source-find] input[name='search']").click()
@@ -205,9 +207,7 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   await shoot(page, "docs-menu-phone")
   await page.getByText("Views", { exact: true }).filter({ visible: true }).click()
   await page.getByText("Terminal", { exact: true }).filter({ visible: true }).click()
-  const boxes = () => page.locator("[data-composer] textarea").filter({ visible: true }).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value).join("\n"))
-  const there = async () => (await boxes()).includes("roadmap.md:3\n> Ship the limiter first.") || quoted(A, "roadmap.md") === 1
-  check("phone: the quote waits where the person types", await until(there), { box: await boxes(), typed: typedIn(A).slice(-300) })
+  check("phone: the quote waits where the person types", await until(async () => (await quoted(page, A, "roadmap.md")) === 1), (await typedIn(page, A)).slice(-300))
   await Bun.sleep(400)
   await shoot(page, "docs-quoted-phone")
 }
@@ -217,7 +217,7 @@ async function narrow(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await open(page, "narrow.md")
   await quoteBlock(page, "Ship the limiter")
-  check("narrow window with a mouse: the quote reaches the session", await until(async () => quoted(A, "narrow.md") === 1), typedIn(A).slice(-300))
+  check("narrow window with a mouse: the quote reaches the session", await until(async () => (await quoted(page, A, "narrow.md")) === 1), (await typedIn(page, A)).slice(-300))
 }
 
 async function notes(context: BrowserContext, A: string, widths: readonly number[]): Promise<void> {
@@ -260,7 +260,7 @@ async function formatted(context: BrowserContext, A: string, small: boolean): Pr
   if (!small) {
     await rich(page).getByText("Ship the limiter").click({ clickCount: 3 })
     await quoteButton(page).click()
-    check("a quote from formatted text names its line in the file", await until(async () => typedIn(A).includes("formatted.md:8>")), typedIn(A).slice(-300))
+    check("a quote from formatted text names its line in the file", await until(async () => (await typedIn(page, A)).includes("formatted.md:8>")), (await typedIn(page, A)).slice(-300))
     await rich(page).getByText("next", { exact: true }).click({ modifiers: ["ControlOrMeta"] })
     await page.locator("[data-doc='next.md']").waitFor()
     check("a link to another document opens it", true)

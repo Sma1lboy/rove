@@ -106,6 +106,10 @@ async function opened(name: string, tab: Tab, phone = false) {
   const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const context = await browser.newContext({ viewport, hasTouch: phone })
   await context.addInitScript((id) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify([id])), TASK)
+  await context.addInitScript(() => {
+    const root = { kind: "leaf", id: "b1", tabs: ["chat:tab-1", "term:tab-1"], active: "term:tab-1" }
+    localStorage.setItem("rove.web.blocks", JSON.stringify({ "T-WORK": { root, focus: "b1", next: 2 } }))
+  })
   await context.addInitScript(answerFromStart, { "output.read": { $by: "taskId", [TASK]: HISTORY } })
   await context.addInitScript(record, [TERMINAL, CHAT] as const)
   const page = await context.newPage()

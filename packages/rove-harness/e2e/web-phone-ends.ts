@@ -65,6 +65,7 @@ export async function terminalEnd(browser: Browser, origin: string): Promise<str
     const page = await context.newPage()
     page.setDefaultTimeout(STEP_MS)
     await page.addInitScript(() => {
+      localStorage.setItem("rove.phoneChatFirst", "0")
       window.requestIdleCallback = () => 0
       window.cancelIdleCallback = () => {}
     })

@@ -59,6 +59,12 @@ async function desktop(origin: string): Promise<void> {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     await watched(context)
+    await context.addInitScript(() => {
+      const both = (...tabs: string[]) => ({ root: { kind: "leaf", id: "b1", tabs, active: "term:tab-1" }, focus: "b1", next: 2 })
+      const [chat, terminal] = ["chat:tab-1", "term:tab-1"]
+      const kept = { "T-LAND": both(chat, terminal), "T-WORK": both(chat, terminal), "T-IDLE": both(chat, terminal, "term:tab-3") }
+      if (localStorage.getItem("rove.web.blocks") === null) localStorage.setItem("rove.web.blocks", JSON.stringify(kept))
+    })
     const page = await context.newPage()
     page.setDefaultTimeout(12_000)
     await page.goto(`${origin}/demo.html?bots&long=200`)
