@@ -217,3 +217,18 @@ test("a file row waits a moment for its name, and shows without one when the nam
   await save(read("s", "/w/a/site.css"))
   expect(rows()).toEqual(["读README.md", "读site.css"])
 })
+
+test("a reply that is gone from the screen for one read comes back whole, with the steps after it", async () => {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query) => ({ matches: !query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }) as never,
+  )
+  const reply = "I will write a first page with placeholders, make up nothing about you and leave the menu page as it is. ".repeat(3).trim()
+  const said: ScreenRow = [{ text: "⏺", fg: "#ffffff" }, { text: ` ${reply}` }]
+  screen.rows = [asked("make me a home page"), said, line(""), call("ls", true), ...FOOT]
+  await open([user("make me a home page")])
+  expect(words(container)).toContain(reply)
+  await draw(call("ls", true))
+  await draw(asked("make me a home page"), said, line(""), call("ls", true))
+  expect(words(container)).toContain(reply)
+  expect(rows()).toHaveLength(1)
+})

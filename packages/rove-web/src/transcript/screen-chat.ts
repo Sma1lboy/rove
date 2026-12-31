@@ -174,14 +174,14 @@ export function replyText(blocks: readonly ScreenBlock[]): string {
 
 const ANCHOR_CHARS = [48, 24, 12]
 
-export function appended(prev: string, next: string): number {
+export function appended(prev: string, next: string, unknown = 0): number {
   if (prev === "") return next.length
   for (const size of ANCHOR_CHARS) {
     const anchor = prev.slice(-size)
     const at = next.lastIndexOf(anchor)
     if (at !== -1) return next.length - (at + anchor.length)
   }
-  return 0
+  return unknown
 }
 
 const CJK_CHARS = "\\u2E80-\\u9FFF\\u3000-\\u303F\\uFF00-\\uFFEF"
@@ -278,16 +278,19 @@ const FRESH_MS = 220
 export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[] {
   const text = replyText(blocks)
   const seen = useRef<string | null>(null)
+  const said = useRef("")
   const hidden = useRef(0)
   const pace = useRef<Pace | null>(null)
   const steps = useRef<{ at: number; chars: number }[]>([])
   const [, redraw] = useState(0)
   if (seen.current !== text) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    hidden.current =
-      seen.current === null || still ? 0 : Math.min(text.length, hidden.current + appended(seen.current, text))
+    const more =
+      seen.current === "" ? appended(said.current, text, text.length) : appended(seen.current ?? text, text)
+    hidden.current = seen.current === null || still ? 0 : Math.min(text.length, hidden.current + more)
     pace.current = nextPace(pace.current, hidden.current, performance.now())
     seen.current = text
+    if (text !== "") said.current = text
   }
   const moving = hidden.current > 0 || steps.current.length > 0
   useEffect(() => {
