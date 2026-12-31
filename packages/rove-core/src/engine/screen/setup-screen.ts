@@ -4,8 +4,14 @@ import { detectEngineStatus } from "../routing/engine-status.ts"
 
 export type EngineWait = "signIn" | "setup"
 
+const packed = (tail: readonly string[]): string => tail.join("").replace(/\s/g, "")
+
 export function onSetupScreen(vendor: VendorId, tail: readonly string[]): boolean {
-  return engineSpec(vendor).setupScreen?.test(tail.join("").replace(/\s/g, "")) === true
+  return engineSpec(vendor).setupScreen?.test(packed(tail)) === true
+}
+
+export function asksTrust(vendor: VendorId | undefined, tail: readonly string[]): boolean {
+  return vendor !== undefined && engineSpec(vendor).trustScreen?.test(packed(tail)) === true
 }
 
 export async function engineWait(
@@ -14,6 +20,7 @@ export async function engineWait(
   detect: (vendor: VendorId) => Promise<{ readonly account: { readonly kind: string } | null }> = detectEngineStatus,
 ): Promise<EngineWait | undefined> {
   if (!vendor || !terminal?.live || !onSetupScreen(vendor, terminal.tail)) return undefined
+  if (asksTrust(vendor, terminal.tail)) return "setup"
   const account = await detect(vendor).then(
     (status) => status.account,
     () => null,

@@ -47,6 +47,25 @@ describe("TranscriptFeed", () => {
     unsub()
   })
 
+  test("what the engine's screen shows of an unread conversation reaches the page", async () => {
+    const feed = new TranscriptFeed({
+      debounceMs: 0,
+      readOutput: async () => ({
+        source: "terminal",
+        terminal: { tail: ["❯"] },
+        waits: "setup",
+        asks: "trust",
+        said: false,
+      }),
+    })
+    const received: TranscriptUpdatePush[] = []
+    const unsub = feed.subscribe({ taskId: "T1" }, (u) => received.push(u))
+    feed.poke("T1")
+    await waitUntil(() => received.length > 0)
+    expect(received[0]).toMatchObject({ waits: "setup", asks: "trust", said: false })
+    unsub()
+  })
+
   test("pushes incremental messages on poke and skips no-op polls", async () => {
     let seq = 0
     const firstDone = Promise.withResolvers<void>()

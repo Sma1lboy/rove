@@ -113,6 +113,7 @@ test("with Open sessions in Chat on, a phone lands in Chat unless that session w
     followNarrowView(last, at, opensInChat(model, taskId, tabId))
     return narrowView.get()
   }
+  setPhoneChatFirst(model, false)
   openNarrowView("H", "tab-1")
   pickNarrowView("H", "tab-1", "terminal")
   expect(open("I", "tab-1")).toBe("terminal")

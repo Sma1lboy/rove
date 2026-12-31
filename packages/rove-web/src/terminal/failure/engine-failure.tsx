@@ -13,12 +13,13 @@ import { openNewSessionFrom } from "../../ui.ts"
 
 type ServerFailure = NonNullable<NonNullable<TabRow["exit"]>["failure"]>
 
-export type StartFailure = Omit<ServerFailure, "cause"> & { readonly cause: ServerFailure["cause"] | "setup" }
+export type StartFailure = Omit<ServerFailure, "cause"> & { readonly cause: ServerFailure["cause"] | "setup" | "trust" }
 
 const FIX_LABEL = {
   notInstalled: "engineFailure.install",
   signIn: "engineFailure.login",
   setup: "engineFailure.answer",
+  trust: "engineFailure.answer",
   outdated: "engineFailure.update",
 } as const
 

@@ -195,6 +195,7 @@ export function boundedTail(text: string, maxLines: number = TERMINAL_TAIL_LINES
 }
 
 export interface TerminalPeekPage {
+  readonly key?: string
   readonly pid: number | null
   readonly offset: number
   readonly text: string

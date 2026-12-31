@@ -84,6 +84,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     afterSignIn: skipClaudeFirstScreens,
     updateCommand: "claude update",
     setupScreen: /Let'sgetstarted\.|Selectloginmethod|Pastecodehereifprompted|Trustthisfolder\?/,
+    trustScreen: /Trustthisfolder\?/,
     startFailures: {
       signIn: /^(Not logged in|Invalid API key|Login expired|Please run \/login)\b/,
       outdated: /^It looks like your version of Claude Code \(.*\) needs an update/,

@@ -33,6 +33,7 @@ import {
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { engineTabId, streamKey } from "../terminal/term-contract.ts"
+import { noteTerminal } from "./live/asks-terminal.ts"
 import { withReactions } from "./reactions.ts"
 import {
   EMPTY,
@@ -156,6 +157,7 @@ function useTranscriptLoaders(
     markWarmed(key)
     keepReply(target, ready ? reply : null, key)
     refs.source.current = joinedPrefetch ? "prefetch" : "network"
+    if (!target.session) noteTerminal(target.taskId, reply)
     setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [], ...over(reply) })
   }, [read, target, model, key, refs, setState])
 
@@ -362,6 +364,7 @@ export function useTranscript(
       target,
       () => (latest.current.kind === "ready" ? latest.current.cursor : null),
       (event) => {
+        noteTerminal(target.taskId, event)
         if (event.reset && !event.olderCursor) setPaged(key, false)
         if (event.reset && event.source === "history" && event.history) setPages(key, keptFrom(event))
         else if (event.reset) setPages(key, null)

@@ -17,8 +17,9 @@ import { streamHeld } from "../terminal/stream/stream-hold.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
 import { liveKey } from "./headless-live.ts"
+import { asksTerminal, useAnswerSeen } from "./live/asks-terminal.ts"
 import { HOLD_MS, createBusyHold } from "./live/busy-hold.ts"
-import { useEngineStarting } from "./live/engine-start.ts"
+import { engineStarting, useEngineStarting } from "./live/engine-start.ts"
 import { counted } from "./live/step-brief.ts"
 import { type Pace, nextPace } from "./live/typing-pace.ts"
 import { type WatchedScreen, watchScreen } from "./live/watched-screen.ts"
@@ -305,19 +306,37 @@ export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[]
 
 const openedStarting = new Set<string>()
 
-export function useChatReadable(model: AppModel, taskId: string | undefined): boolean {
-  const tabs = useStore(model.tabs)[taskId ?? ""]
-  const picked = useStore(model.selection).tabId
-  const tab =
-    tabs?.find((row) => row.id === picked && row.kind === "engine") ?? tabs?.find((row) => row.kind === "engine")
-  const engine = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)?.engine
-  const key = liveKey(taskId ?? "", tab?.id ?? "")
-  const unsent = useStore(outbox)[key]
-  const starting = useEngineStarting(key, tab)
-  if (starting) openedStarting.add(key)
-  else if (tab?.engineAlive !== false || !tab.exit?.failure) openedStarting.delete(key)
-  if (!tab || (tab.engineAlive === false && !openedStarting.has(key) && !unsent?.length)) return false
+type Sessions = Pick<AppModel, "tabs" | "tasks">
+
+const chatTab = (model: Sessions, taskId: string, picked: string | null) => {
+  const engines = model.tabs.get()[taskId]?.filter((row) => row.kind === "engine")
+  return engines?.find((row) => row.id === picked) ?? engines?.[0]
+}
+
+export function chatReadable(model: Sessions, taskId: string, picked: string | null): boolean {
+  const tab = chatTab(model, taskId, picked)
+  if (!tab) return false
+  const engine = model.tasks.get()?.tasks.find((row) => row.id === taskId)?.engine
+  const key = liveKey(taskId, tab.id)
+  const unsent = outbox.get()[key]?.length
+  if (engineStarting(key, tab)) openedStarting.add(key)
+  else if (tab.engineAlive !== false || !tab.exit?.failure) openedStarting.delete(key)
+  if (tab.engineAlive === false && !openedStarting.has(key) && !unsent) return false
+  const asks = asksTerminal.get()[taskId]
+  if (asks === "asks" || (asks === "unread" && !unsent)) return false
   return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
+}
+
+export function useChatReadable(model: AppModel, taskId: string | undefined): boolean {
+  useStore(model.tabs)
+  useStore(model.tasks)
+  useStore(asksTerminal)
+  useStore(outbox)
+  const picked = useStore(model.selection).tabId
+  const tab = chatTab(model, taskId ?? "", picked)
+  useEngineStarting(liveKey(taskId ?? "", tab?.id ?? ""), tab)
+  useAnswerSeen(model, taskId)
+  return taskId !== undefined && chatReadable(model, taskId, picked)
 }
 
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {

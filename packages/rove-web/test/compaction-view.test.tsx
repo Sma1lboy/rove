@@ -239,7 +239,7 @@ test("every recently opened bot's conversation shows at once on a fresh page, no
 
 test("the first message of a new session is on screen while it is being sent, before the engine has written any history", () => {
   const session = { id: "NEW-SESSION", label: "New", repo: "/r", engine: { protocol: "codex" } } as unknown as TaskRow
-  rememberTranscript(session.id, { kind: "terminal", tail: ["engine start-up text"] })
+  rememberTranscript(session.id, { kind: "terminal", tail: ["engine start-up text"], said: true })
   const view = () => renderToStaticMarkup(<TranscriptView model={makeModel(session)} task={session} active />)
   try {
     expect(view()).toContain("engine start-up text")

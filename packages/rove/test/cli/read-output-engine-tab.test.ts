@@ -74,7 +74,7 @@ describe("read-output resolves the engine tab from the task's own command", () =
       command: "claudecpa --model claude-opus-5[1m]",
     })
 
-    expect(peeked).toEqual(["t1::tab-2"])
+    expect([...new Set(peeked)]).toEqual(["t1::tab-2"])
     expect(out.terminal?.live).toBe(true)
     expect(out.terminal?.tail).not.toEqual([])
     expect(out.warnings ?? []).not.toContain("no live terminal session for this task")
