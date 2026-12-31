@@ -21,7 +21,9 @@ macOS builds are signed and notarized. The Windows installer is unsigned, so Sma
 
 If Rove is not installed, the app shows an **Install Rove** button that runs the official installer (`curl -fsSL https://rove.run/install.sh | sh`, or `npm install -g bun @sma1lboy/rove` on Windows) and opens Rove when done. Use **Already installed? Choose where it is…** if `rove` lives in a custom path.
 
-With no sessions yet, an onboarding checklist lets you set up an engine, sign in, and pick a workspace in place.
+With no sessions yet, the first page lists what is ready and what is missing: a coding agent, its sign-in, its connection to Rove, and git. A button beside a missing item fixes it. **Set up an agent** opens **Settings → Engines** ([no agent yet?](ENGINES.md#if-you-have-no-agent-yet)).
+
+Then click **Start your first session** and choose a folder ([Start a session](WEB-NEW-SESSION.md)). After that you can [make a bot](BOTS.md).
 
 ## Other computers
 

@@ -1,6 +1,22 @@
 # Engines
 
-An **engine** is the coding agent a session runs, such as Claude Code, Codex or Antigravity. Rove starts the CLI you already have installed and signed in to.
+An **engine** is the coding agent a session runs, such as Claude Code, Codex or Antigravity. Rove runs that agent's own CLI, signed in with your account. It does not include an agent or an account.
+
+## If you have no agent yet
+
+Start with Claude Code or Codex. You need an account with its maker: Anthropic for Claude Code, OpenAI for Codex.
+
+**In Rove on the web or desktop:**
+
+1. Open **Settings → Engines** and click **Install** beside the agent. If you do not see it there, open **Not installed**. Claude Code and Codex need no Node.js. With no session yet, **Set up an agent** on the first page opens the same place.
+2. Go back to the first page and click **Sign in to Claude** (or the agent you installed).
+
+**In a terminal** on macOS or Linux, run the maker's installer, then start the agent once and sign in:
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash      # Claude Code, then run: claude
+curl -fsSL https://chatgpt.com/codex/install.sh | sh  # Codex, then run: codex
+```
 
 ![Built-in engines, catalog CLIs detected on PATH, and custom or mod engines supported by Rove](assets/sessions/engines.svg)
 

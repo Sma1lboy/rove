@@ -27,6 +27,8 @@ Rove is an agentic development environment (ADE) for your terminal. [Claude Code
 
 ## Quick start
 
+The easiest way is the [desktop app](./docs/DESKTOP.md#download). For a browser, run `rove --web` after installing. No coding agent yet? [Get one first](./docs/ENGINES.md#if-you-have-no-agent-yet). In a terminal:
+
 ```bash
 curl -fsSL https://rove.run/install.sh | sh
 export PATH="$HOME/.bun/bin:$PATH"
@@ -68,9 +70,9 @@ The terminal, the desktop app, a browser and your phone all talk to the same Rov
 
 | Where | How to open it |
 | --- | --- |
-| Terminal | `rove` |
-| Browser | `rove --web`, then open the link it prints ([Web](./docs/WEB.md)) |
 | Desktop app | [Download](./docs/DESKTOP.md#download) for macOS, Windows or Linux; it offers to install Rove if you don't have it |
+| Browser | `rove --web`, then open the link it prints ([Web](./docs/WEB.md)) |
+| Terminal | `rove` |
 | Phone | **Connectors → Other devices** in the web page shows a QR code; scan it with the [iOS](./docs/IOS.md) or [Android](./docs/ANDROID.md) app |
 | Chat apps | Message your agent from [WeChat](./docs/WEIXIN.md) or [Lark](./docs/LARK.md) |
 

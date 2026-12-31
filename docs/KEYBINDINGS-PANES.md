@@ -36,15 +36,15 @@ Right-click any workspace, session, or tab row for its context menu (`j`/`k` mov
 | `h` / `l` (or `←`/`→`) | Collapse / expand directory |
 | `enter` | Open in editor (changed files open diff if supported) |
 | `d` | Open read-only diff tab (file or directory) |
-| `shift+D` | Diff entire worktree in one tab (proposed) |
+| `shift+D` | Diff entire worktree in one tab |
 | `r` | Refresh file tab |
 | `b` | Toggle working-tree changes vs branch diff |
 | `o` | Open audio, video, or PDF in system app |
 | `a` | Insert `@path` mention into engine pane |
 | `[` / `]` | Switch file tabs |
-| `/` | Search file names and text (proposed) |
-| `.` | Toggle dotfiles on All tab (proposed) |
-| `t` | Toggle tree vs flat view on Changes (proposed) |
+| `/` | Search file names and text |
+| `.` | Toggle dotfiles on All tab |
+| `t` | Toggle tree vs flat view on Changes |
 
 ## Terminal scrollback
 
@@ -74,7 +74,7 @@ Open with `ctrl+a` `i` ([The TUI → Inbox](TUI-INBOX.md)):
 | `j` / `k` (or arrows) | Select item |
 | `enter` | Open target session/tab and clear item |
 | `d` | Clear ATTENTION item without opening |
-| `D` | Clear all ATTENTION items (proposed) |
+| `D` | Clear all ATTENTION items |
 | `esc` | Close |
 
 ## Diff review
@@ -89,7 +89,7 @@ In a read-only diff tab with the workspace focused ([The TUI → Diff review](RE
 | `x` | Delete note under cursor |
 | `s` | Send all unsent notes to engine |
 | `r` | Reload diff from disk |
-| `/` | Search the diff; `enter` / `shift+enter` next / previous match, `esc` back to the diff (web, proposed) |
+| `/` | Search the diff; `enter` / `shift+enter` next / previous match, `esc` back to the diff (web) |
 
 ## Workspace pages
 
@@ -98,11 +98,11 @@ Every page closes with `q`, `esc`, or `ctrl+c`:
 | Page | Keys |
 |---|---|
 | Kanban | `h`/`l` move; `tab` workspace; `enter` open; `n` new; `d` delete; `r` refresh |
-| Routines | `j`/`k` move; `n` new; `e` pause; `s` run; `d` delete; `r` refresh; `enter` open; `/` filter, `enter` keep, `esc` clear (proposed) |
+| Routines | `j`/`k` move; `n` new; `e` pause; `s` run; `d` delete; `r` refresh; `enter` open; `/` filter, `enter` keep, `esc` clear |
 | GitHub Issues | `j`/`k` move; `tab` workspace; `a` assigned to me; `r` refresh; `enter` start |
 | Worktrees | `j`/`k` select; `l` land; `d` remove ([Worktrees](WORKTREES.md)) |
 | Update | `j`/`k` select; `u` update; `r` release page; `enter` run |
-| Settings | `j`/`k` move; `h`/`l` sections; `/` search settings (proposed) |
+| Settings | `j`/`k` move; `h`/`l` sections; `/` search settings |
 | Settings → Engines | `j`/`k` move; `space` toggle; `enter` command; `r` rename; `d` default; `x` reset/remove |
 | Settings → Keybindings | `j`/`k` move; `enter` record; `backspace` reset; `x` unbind |
 

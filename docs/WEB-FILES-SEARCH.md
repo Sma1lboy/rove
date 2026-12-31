@@ -4,7 +4,7 @@ Find a word in every file of a session, and open the file at that line.
 
 ![Files panel with "wait" in the search box: nine matching lines in four files, grouped by file, with the word marked in each line](assets/clients/web-files-search.png)
 
-1. Open **Files**, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rove Desktop on macOS).
+1. Open **Files**, or press `ctrl+a` `shift+f` (`cmd+shift+f` in Rove Desktop on macOS).
 2. Type in the box at the top. Results appear while the search runs.
 3. Click a line, or use `↑`, `↓` and `enter`. `esc` clears the search.
 

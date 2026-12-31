@@ -4,7 +4,7 @@ Open **Files** (the folder icon at the top right of a session's chat, or the vie
 
 ![The Open a file box with "retry" typed, listing retry.ts and retry.test.ts with the matching letters marked](assets/clients/web-files-open.png)
 
-Press `ctrl+a` `g` (**PROPOSED**; `cmd+p` in Rove Desktop on macOS), or the button beside the search box. Type part of the name and press `enter`.
+Press `ctrl+a` `g` (`cmd+p` in Rove Desktop on macOS), or the button beside the search box. Type part of the name and press `enter`.
 
 | Type | What opens |
 |---|---|
