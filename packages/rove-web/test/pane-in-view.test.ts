@@ -28,7 +28,7 @@ afterEach(() => {
 
 const { BridgeClient } = await import("../src/bridge.ts")
 const { leafWith, newBlocks, place } = await import("../src/blocks/block-model.ts")
-const { leftOnChat } = await import("../src/blocks/block-legacy.ts")
+const { opensOnTerminal } = await import("../src/blocks/block-legacy.ts")
 const { seedBlocks } = await import("../src/blocks/block-seed.ts")
 const { blocksOf, setBlocks, tabShown } = await import("../src/blocks/block-state.ts")
 const { AppModel } = await import("../src/model.ts")
@@ -183,7 +183,7 @@ test("a session that would open on its chat opens on the terminal when its pane 
   const blocks = seedBlocks(
     [{ id: "chat:tab-1" }, { id: "term:tab-1", optional: true }],
     { columns: [], weights: {} } as never,
-    { terminalFirst: !leftOnChat("fresh"), picked: "tab-1" },
+    { terminalFirst: opensOnTerminal("fresh"), picked: "tab-1" },
   )
   expect(leafWith(blocks, "chat:tab-1")?.active).toBe("term:tab-1")
 })

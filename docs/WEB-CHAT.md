@@ -1,6 +1,6 @@
 # Chat view
 
-Click the **Chat** tab at the top of a session to read it as a conversation instead of a terminal. Bots always open this way.
+On a computer a session opens as a conversation, in its **Chat** tab. Its terminal is a tab of its own. On a phone, [a setting](WEB-PHONE-LAYOUT.md) picks which one opens.
 
 ![The Chat message box with a question card above it: PR 236 is green, merge it now, with Merge, Wait for review and Close it buttons](assets/clients/web-chat-box.png)
 
