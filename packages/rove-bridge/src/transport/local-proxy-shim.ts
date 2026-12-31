@@ -93,7 +93,7 @@ if(OrigWS){
         if(ws.readyState===3)return;
         ws.readyState=3;
         ch.port1.close();
-        var ce=typeof CloseEvent==="function"?new CloseEvent("close",{code:d.code||1000,reason:d.reason||"",wasClean:true}):new Event("close");
+        var ce=typeof CloseEvent==="function"?new CloseEvent("close",{code:d.code||1000,reason:d.reason||"",wasClean:d.code!==1006}):new Event("close");
         emit("close",ce);
       }
     };
@@ -113,6 +113,21 @@ if(OrigWS){
   RelayWS.CONNECTING=0;RelayWS.OPEN=1;RelayWS.CLOSING=2;RelayWS.CLOSED=3;
   RelayWS.prototype=OrigWS.prototype;
   window.WebSocket=RelayWS;
+}`
+
+const SHIM_SHARED_WORKER = `var OrigShared=window.SharedWorker;
+if(R&&OrigShared){
+  window.SharedWorker=function(url,options){
+    var source="";
+    if(/^blob:/.test(url))try{var x=new XMLHttpRequest();x.open("GET",url,false);x.send();source=x.responseText}catch(_){}
+    if(!/\\bWebSocket\\b/.test(source))return new OrigShared(url,options);
+    var worker=new EventTarget(),inside=new EventTarget(),line=new MessageChannel();
+    worker.port=line.port1;
+    new Function("self",source)(inside);
+    inside.dispatchEvent(new MessageEvent("connect",{ports:[line.port2]}));
+    return worker;
+  };
+  window.SharedWorker.prototype=OrigShared.prototype;
 }`
 
 const SHIM_HTTP_FALLBACK = `if((!R||FAR)&&!hasSw){
@@ -182,6 +197,7 @@ window.__rovePortProxy=1;
 var G=${grant},H=${host},P=${port},R=${relayed},FAR=${far},MAX=${maxFrame},PRE=G&&"/__port/"+G;
 ${SHIM_MATCH_HELPERS}
 ${SHIM_WEBSOCKET}
+${SHIM_SHARED_WORKER}
 ${SHIM_HTTP_FALLBACK}
 ${SHIM_NEW_TAB}
 })();`

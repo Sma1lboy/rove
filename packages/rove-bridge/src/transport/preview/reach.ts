@@ -37,6 +37,7 @@ export class Reach {
   }
 
   async socketUrls(place: number, path: string): Promise<readonly string[]> {
+    if (this.far?.down(place)) return []
     if (this.far && isFar(place)) return this.far.socketUrls(place, path)
     return (await this.originsOf(place)).map((origin) => `${origin.replace("http", "ws")}${path}`)
   }

@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test"
 import { type Site, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import type { BridgeClient } from "../src/bridge.ts"
-import { clearProxyTestState } from "../src/browser/local-proxy-client.ts"
+import { clearProxyTestState, handleProxyWsOpen, requestProxyGrant } from "../src/browser/local-proxy-client.ts"
 import { pathUnder, servePreview } from "../src/browser/preview/relay-serve.ts"
-import type { RelayStreamInit, RelayTransport } from "../src/relay/relay-transport.ts"
+import type { RelayProxySocket, RelayStreamInit, RelayTransport } from "../src/relay/relay-transport.ts"
 
 const worker = Object.getOwnPropertyDescriptor(navigator, "serviceWorker")
 afterEach(() => {
@@ -47,6 +47,58 @@ test("its requests carry Rove's grant, none of the headers Rove decides on, and 
   port1.close()
 })
 
+const markOf = (path: string) => new URL(path, "http://localhost").searchParams.get("_rove_wsm")
+
+function bridgeSocket(end: () => void = () => {}) {
+  const asked = Promise.withResolvers<{ path: string; sock: RelayProxySocket }>()
+  const openProxySocket = async (path: string) => {
+    const sock: RelayProxySocket = { onmessage: null, onclose: null, send() {}, close: end }
+    queueMicrotask(() => queueMicrotask(() => asked.resolve({ path, sock })))
+    return sock
+  }
+  return { asked: asked.promise, openProxySocket }
+}
+
+test("a page's socket opens, speaks and ends as the dev server's did, and a lost tunnel is no clean end", async () => {
+  Object.defineProperty(navigator, "serviceWorker", { value: {}, configurable: true })
+  const grant = { grant: "g".repeat(32), port: 5173, basePath: "/", outer: "https://label.example.net" }
+  const client = { request: async () => grant } as unknown as BridgeClient
+  await requestProxyGrant(client, siteOf("http://localhost:5173") as Site, true)
+  const hear = async (then: (sock: RelayProxySocket, mark: string) => void) => {
+    const { asked, openProxySocket } = bridgeSocket()
+    const { port1, port2 } = new MessageChannel()
+    const said: unknown[] = []
+    const over = new Promise<void>((done) => {
+      port1.onmessage = ({ data }) => {
+        said.push(data)
+        if (data.type === "close") done()
+      }
+    })
+    void handleProxyWsOpen({ grant: grant.grant, path: "/ws?a", protocols: ["x", "y"] }, port2, {
+      openProxySocket,
+    } as unknown as RelayTransport)
+    const { path, sock } = await asked
+    expect(path).toStartWith(`/__port/${grant.grant}/ws?a&_rove_wsp=x%2Cy&`)
+    then(sock, markOf(path) ?? "?")
+    await over
+    port1.close()
+    return said
+  }
+  const restarted = await hear((sock, mark) => {
+    sock.onmessage?.(`${mark}{"protocol":"y"}`)
+    sock.onmessage?.("hello")
+    sock.onmessage?.(`${mark}{"code":1012,"reason":"restart"}`)
+  })
+  expect(restarted).toEqual([
+    { type: "open", protocol: "y" },
+    { type: "message", text: "hello" },
+    { type: "close", code: 1012, reason: "restart" },
+  ])
+  const failed = [{ type: "error" }, { type: "close", code: 1006, reason: "" }]
+  expect(await hear((sock, mark) => sock.onmessage?.(`${mark}{"code":1006,"reason":""}`))).toEqual(failed)
+  expect(await hear((sock) => sock.onclose?.())).toEqual(failed)
+})
+
 test("closing the preview ends its streams and sockets", async () => {
   Object.defineProperty(navigator, "serviceWorker", { value: {}, configurable: true })
   const ended: string[] = []
@@ -56,6 +108,7 @@ test("closing the preview ends its streams and sockets", async () => {
     ended.push(what)
     if (ended.length === 2) done.resolve()
   }
+  const { asked, openProxySocket } = bridgeSocket(() => end("socket"))
   const transport = {
     fetchStream: (_: string, init: RelayStreamInit) => {
       streaming.resolve()
@@ -66,7 +119,7 @@ test("closing the preview ends its streams and sockets", async () => {
         })
       })
     },
-    openProxySocket: async () => ({ onmessage: null, onclose: null, send() {}, close: () => end("socket") }),
+    openProxySocket,
   } as unknown as RelayTransport
   const grant = { grant: "g".repeat(32), port: 5173, basePath: "/", outer: "https://label.example.net" }
   const { port, stop } = servePreview(
@@ -79,6 +132,8 @@ test("closing the preview ends its streams and sockets", async () => {
   port.postMessage({ type: "fetch", path: "/events", method: "GET", headers: {} }, [stream.port2])
   await streaming.promise
   port.postMessage({ type: "socket", path: "/ws", protocols: [] }, [socket.port2])
+  const { path, sock } = await asked
+  sock.onmessage?.(`${markOf(path)}{"protocol":""}`)
   await connected.promise
   stop()
   await done.promise

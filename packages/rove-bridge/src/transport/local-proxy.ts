@@ -7,13 +7,13 @@ import { LocalCookieJar, stripClientSetCookie } from "./local-proxy-cookies.ts"
 import { PROXY_PATH_PREFIX, parseProxyPath, rewriteLocation, rewriteReferer } from "./local-proxy-paths.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "./local-proxy-shim.ts"
 import { sseStream } from "./local-proxy-sse.ts"
-import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
+import { LocalProxySockets, type ProxyWsConn, type Upgrader } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
 import { type FarPorts, PortDown } from "./preview/far-ports.ts"
 import { STRIPPED_RES_HEADERS, forThisBrowserOnly, passOn } from "./preview/hand-on.ts"
 import { leadsAway, leavePage } from "./preview/leave.ts"
 import { hostAt, originAt, portAt, spotAt } from "./preview/place.ts"
-import { type PreviewSite, revisionCookie } from "./preview/preview-gate.ts"
+import { type PreviewSite, opensPage, revisionCookie } from "./preview/preview-gate.ts"
 import { framedBy, previewHtml, sealedHtml } from "./preview/preview-page.ts"
 import { type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
 import { Reach } from "./preview/reach.ts"
@@ -140,7 +140,6 @@ export class LocalPortProxy {
         this.revokeCredential(credential)
         return false
       },
-      refusesSocket: (place) => this.refusesSocket(place),
       http: (req, target) => this.handleHttp(req, target, { relayed: false }),
       now: this.now,
     })
@@ -152,13 +151,6 @@ export class LocalPortProxy {
 
   get far(): FarPorts | undefined {
     return this.opts.far
-  }
-
-  refusesSocket(place: number): Response | null {
-    const down = this.opts.far?.down(place)
-    if (!down) return null
-    void this.opts.far?.look(place)
-    return new Response(`the port is ${down}\n`, { status: 502 })
   }
 
   private isRovesPort(port: number): boolean {
@@ -391,12 +383,13 @@ export class LocalPortProxy {
     return passOn(req, upstream, resHeaders)
   }
 
-  prepareWebSocket(
+  acceptSocket(
     req: Request,
+    server: Upgrader,
     target: HttpTarget,
     opts: { readonly relayed: boolean },
-  ): { readonly data: ProxyWsConn; readonly headers?: Record<string, string> } {
-    return this.wsProxy.prepare(req, target, opts)
+  ): Promise<Response | undefined> {
+    return this.wsProxy.accept(req, server, target, opts)
   }
 
   openProxySocket(ws: ServerWebSocket<ProxyWsConn>): void {
@@ -407,7 +400,7 @@ export class LocalPortProxy {
     this.wsProxy.message(ws, message)
   }
 
-  closeProxySocket(ws: ServerWebSocket<ProxyWsConn>, code = 1000, reason = ""): void {
+  closeProxySocket(ws: ServerWebSocket<ProxyWsConn>, code: number, reason: string): void {
     this.wsProxy.close(ws, code, reason)
   }
 
@@ -455,8 +448,8 @@ export class LocalPortProxy {
   ): Promise<Response | { readonly failed: Response }> {
     const init: RequestInit = { ...asked, redirect: "manual", signal: req.signal }
     const { far } = this.opts
-    const plain = (body: string, status: number, type: string) => ({
-      failed: new Response(body, { status, headers: { "Content-Type": type, "Cache-Control": "no-store" } }),
+    const plain = (body: string, status: number, type: string, more = {}) => ({
+      failed: new Response(body, { status, headers: { "Content-Type": type, "Cache-Control": "no-store", ...more } }),
     })
     const giveUp = AbortSignal.any([req.signal, AbortSignal.timeout(HOLD_EVENTS_MS)])
     for (;;) {
@@ -475,7 +468,8 @@ export class LocalPortProxy {
           return plain(`${err.message}\n`, 502, "text/plain; charset=utf-8")
         }
         const why = errorMessage(err)
-        return plain(`Could not reach ${hostAt(place)}: ${why}\n`, 502, "text/plain; charset=utf-8")
+        const again = opensPage(req) ? { Refresh: "1" } : {}
+        return plain(`Could not reach ${hostAt(place)}: ${why}\n`, 502, "text/plain; charset=utf-8", again)
       }
     }
   }

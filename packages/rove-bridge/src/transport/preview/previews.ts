@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto"
 import { HERE_PATH, OPEN_PATH } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
 import type { Server, ServerWebSocket } from "bun"
 import type { LocalCookieJar } from "../local-proxy-cookies.ts"
-import type { LocalProxySockets, ProxyWsConn } from "../local-proxy-ws.ts"
+import type { LocalProxySockets, ProxyWsConn, Upgrader } from "../local-proxy-ws.ts"
 import { BridgeError } from "../protocol.ts"
 import { placeLabel, placeOfLabel, portAt } from "./place.ts"
 import {
@@ -44,7 +44,6 @@ interface PreviewDeps extends PreviewOptions {
   readonly sockets: LocalProxySockets
   readonly blocked: (place: number) => boolean
   readonly credentialValid: (credential: string) => boolean
-  readonly refusesSocket: (place: number) => Response | null
   readonly http: (req: Request, target: PreviewTarget) => Promise<Response>
   readonly now: () => number
 }
@@ -65,11 +64,6 @@ interface Ticket {
 }
 
 type AnyServer = Server<ProxyWsConn>
-
-interface Upgrader {
-  timeout(req: Request, seconds: number): void
-  upgrade(req: Request, options: { data: ProxyWsConn; headers?: Record<string, string> }): boolean
-}
 
 const inUse = (err: unknown): boolean =>
   typeof err === "object" && err !== null && "code" in err && err.code === "EADDRINUSE"
@@ -160,12 +154,7 @@ export class Previews {
     if (pathname === COOKIE_PATH) return this.pageCookies(req, preview, own, searchParams.get("path") ?? "/")
     const target = { place, credential: preview.credential, targetPath: `${pathname}${search}`, site }
     if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return this.deps.http(req, target)
-    const refused = this.deps.refusesSocket(place)
-    if (refused) return refused
-    const up = this.deps.sockets.prepare(req, target, { relayed: false })
-    return server.upgrade(req, { data: up.data, headers: up.headers })
-      ? undefined
-      : text("websocket upgrade failed", 400)
+    return this.deps.sockets.accept(req, server, target, { relayed: false })
   }
 
   private siteFor(rove: string, place: number): string {

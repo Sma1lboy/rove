@@ -148,6 +148,12 @@ preview-lan-shared.webkit	webkit	web webkit	40		ROVE_LAN_ONLY='one name' ROVE_WA
 preview-lan-relay.webkit	webkit	web webkit	40		ROVE_LAN_ONLY='relay' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-lan.ts
 preview-relay.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-relay.ts
 preview-relay.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-relay.ts
+preview-restart-plain.chromium	chromium	web			ROVE_RESTART_ONLY='plain' bun e2e/web-preview-restart.ts
+preview-restart-domain.chromium	chromium	web			ROVE_RESTART_ONLY='own domain' bun e2e/web-preview-restart.ts
+preview-restart-relay.chromium	chromium	web			ROVE_RESTART_ONLY='relay' bun e2e/web-preview-restart.ts
+preview-restart-plain.webkit	webkit	web webkit			ROVE_RESTART_ONLY='plain' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-restart.ts
+preview-restart-domain.webkit	webkit	web webkit			ROVE_RESTART_ONLY='own domain' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-restart.ts
+preview-restart-relay.webkit	webkit	web webkit			ROVE_RESTART_ONLY='relay' ROVE_WALK_BROWSER=webkit bun e2e/web-preview-restart.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
 browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
 browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts

@@ -50,6 +50,14 @@ Over the relay a browser reaches the computer through one tunnel that Rove's pag
 - The cost: such a first request waits until the bridge has the whole file. Cloudflare gives up after about 100 seconds. Later requests carry their range and are streamed.
 - Bun 1.3.14 does not end a request to the dev server when the viewer stops a download early, and reads a fast server without a pause. Bun 1.4.2 does both right. Measured with a bare `fetch` and `Bun.serve`; no way around it was found.
 
+## A dev server that goes away (2026-12-31)
+
+- A page's WebSocket is accepted only after the dev server has accepted it. Before, the bridge said yes first and dialed afterwards. So a page that opens a socket to see whether its server is back (Vite 6 and 7) was told yes at once and reloaded into an error. It was also told a subprotocol nobody had chosen, and messages sent early had to wait in a list of 64.
+- A close code is passed on as it came. A lost connection ends without one, as it does directly, because Vite 5 and Phoenix connect again only after such an end.
+- Over the relay the tunnel's own socket opens first and carries no reason when it ends. So the panel puts a random mark into the address, and the bridge starts its own two messages with it: the chosen subprotocol, and how the socket ended. The page's socket opens and ends on those. The deployed outer page and relay did not have to change; a panel from before this sends no mark and is served as before.
+- A preview's name on the relay path answers no WebSocket, so a worker there cannot open one. Vite 7 looks for its server from an inline shared worker. Such a worker, made from a `blob:` address and naming `WebSocket`, runs in the page instead. Other workers that open sockets still cannot over the relay.
+- "Could not reach" asks again every second (`Refresh`), only where a page was opened. Vite 5 asks over HTTP whether its server is back, takes our 502 for a yes and shows this message until the server is there.
+
 ## Sharing a site with rove.run
 
 Browsers count `*.preview.rove.run`, `rove.run`, `docs.rove.run` and `ui.rove.run` as one site. Rove's page is on `relay.sma1lboy.me`, another site, and is not affected.
