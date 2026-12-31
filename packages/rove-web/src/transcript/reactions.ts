@@ -1,4 +1,5 @@
-import { type BotReact, type BotReaction, landReactions, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
+import { type BotReaction, landReactions, readReactions } from "@sma1lboy/rove-core/cards/react.ts"
+import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { useMemo, useRef } from "react"
 import { botHidden } from "../bots/bots.ts"
 import { useSelector } from "../store.ts"
@@ -16,11 +17,16 @@ function asks(entry: Entry): "owner" | "other" | undefined {
 
 export function newestAsk(
   transcript: Transcript | undefined,
-): { readonly index: number; readonly open: boolean } | undefined {
+): { readonly index: number; readonly open: boolean; readonly at: number } | undefined {
   const entries = transcript?.entries ?? []
   const entry = entries.filter((one) => asks(one) !== undefined).at(-1)
-  return entry && asks(entry) === "owner" ? { index: entry.index, open: entry === entries.at(-1) } : undefined
+  return entry && asks(entry) === "owner"
+    ? { index: entry.index, open: entry === entries.at(-1), at: Date.parse(entry.at) }
+    : undefined
 }
+
+export const comingReaction = (reacts: HeadlessLive["reacts"], since: number): BotReaction | undefined =>
+  reacts?.filter((react) => !react.quote && react.at !== undefined && react.at >= since).at(-1)?.emoji
 
 const READ = new WeakMap<Entry, Entry>()
 const CHATS = new WeakMap<Transcript, Transcript>()
@@ -66,7 +72,7 @@ export function useReactions(
   const landed = useMemo(() => (on ? ownerReactions(transcript) : NONE), [on, transcript])
   const newest = useMemo(() => (on ? newestAsk(transcript) : undefined), [on, transcript])
   const coming = useSelector(headlessLive, (all) =>
-    on ? all[liveKey(taskId, tabId)]?.reacts?.filter((react: BotReact) => !react.quote).at(-1)?.emoji : undefined,
+    on && newest ? comingReaction(all[liveKey(taskId, tabId)]?.reacts, newest.at) : undefined,
   )
   const held = useRef<{ taskId: string; index: number; emoji: BotReaction } | null>(null)
   const was = held.current

@@ -14,6 +14,17 @@ import { ANSWER_AFTER_STOP, antigravityHistoryReader } from "../antigravity-loca
 import { antigravityCall } from "../antigravity-local/tool-call.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
+import {
+  type AcpHeadlessState,
+  ENGINE_NOTICE,
+  NEXT_STEP_MS,
+  type Question,
+  REST_MS,
+  endTurnAfter,
+  settleReply,
+  stepEnded,
+  stir,
+} from "./open-turn.ts"
 import { type AcpNewSessionResult, type AcpPromptResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
 
 export interface AcpHeadlessArgs {
@@ -57,44 +68,16 @@ export function parseAcpHeadlessArgs(argv: readonly string[]): AcpHeadlessArgs {
 const acpMode = (mode: HeadlessMode): string =>
   mode === "acceptEdits" ? "accept-edits" : mode === "bypassPermissions" ? "auto" : mode
 
-interface Question {
-  readonly question?: string
-  readonly options?: readonly unknown[]
-}
-
 function questionsOf(update: AcpSessionUpdate): readonly Question[] {
   const input = (update.rawInput ?? update.args) as { questions?: unknown } | undefined
   return Array.isArray(input?.questions) ? (input.questions as Question[]) : []
 }
 
-const ENGINE_NOTICE = /(?:^|\n)\s*⚠\uFE0F?\s*((?:Individual quota reached|Error)\b[^\n]*)\s*$/
-
 const optionLabel = (option: unknown): string =>
   typeof option === "string" ? option : String((option as { label?: unknown } | null)?.label ?? "")
 
-interface AcpHeadlessState {
-  readonly group: boolean
-  blocked?: string
-  mode: HeadlessMode
-  model: string | null
-  session: string
-  replaying: boolean
-  asked: readonly Question[]
-  readonly tools: Set<string>
-  readonly openTools: Set<string>
-  reply: string
-  step: unknown
-  midStep: boolean
-  unanswered: boolean
-  permission: Promise<unknown> | null
-}
-
-function settleReply(state: AcpHeadlessState, host: HeadlessHost): void {
-  if (state.reply.trim()) host.settle(state.reply)
-  state.reply = ""
-}
-
 function wrote(update: AcpSessionUpdate, state: AcpHeadlessState, host: HeadlessHost): void {
+  stir(state, host)
   state.midStep = true
   if (update.messageId === undefined || update.messageId === state.step) return
   state.step = update.messageId
@@ -103,6 +86,7 @@ function wrote(update: AcpSessionUpdate, state: AcpHeadlessState, host: Headless
 }
 
 function ranTool(id: string, state: AcpHeadlessState, host: HeadlessHost): void {
+  stir(state, host)
   if (!state.midStep && state.openTools.size === 0) state.unanswered = false
   settleReply(state, host)
   state.midStep = false
@@ -144,6 +128,8 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
           state.openTools.delete(id)
           host.tool(null)
         }
+      } else if (kind === "usage_update") {
+        stepEnded(update, state, host)
       } else if (kind === "current_mode_update" && state.group) {
         if (update.currentModeId !== "default" && !state.blocked) {
           state.blocked = `the agent switched to "${String(update.currentModeId)}", which a group reply may not run in`
@@ -172,6 +158,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
     onPermissionRequest: async (params) => {
       if (state.group) return { outcome: "cancelled" }
       if (state.mode === "bypassPermissions") return pickAutoApproveOption(params.options)
+      stir(state, host)
       const asked = host.ask({
         id: String(params.toolCall?.toolCallId ?? Date.now()),
         title: params.toolCall?.title ?? params.toolCall?.name ?? "Allow this?",
@@ -274,7 +261,7 @@ interface AcpPrompts {
   steer(text: string): Promise<boolean>
 }
 
-function acpPrompts(client: AcpClient, state: AcpHeadlessState): AcpPrompts {
+function acpPrompts(client: AcpClient, state: AcpHeadlessState, host: HeadlessHost): AcpPrompts {
   let running: Promise<AcpPromptResult> | null = null
   let steering: Promise<boolean> = Promise.resolve(true)
   const put = async (text: string): Promise<boolean> => {
@@ -284,14 +271,23 @@ function acpPrompts(client: AcpClient, state: AcpHeadlessState): AcpPrompts {
     }
     const before = running
     if (!before) return false
+    const waited = state.resting !== null || state.rested
+    if (state.resting) clearTimeout(state.resting)
+    state.resting = null
     const sent = client.prompt(state.session, text)
     running = sent
     const took = await Promise.race([before, sent]).then(
       () => true,
       () => false,
     )
-    if (took) state.unanswered = true
-    else if (running === sent) running = before
+    if (took) {
+      state.unanswered = true
+      state.joined = !waited
+      state.rested = false
+    } else {
+      if (running === sent) running = before
+      if (waited && !state.rested) endTurnAfter(state, host, REST_MS)
+    }
     return took
   }
   return {
@@ -344,6 +340,9 @@ async function runAcpHeadless(
     midStep: false,
     unanswered: false,
     permission: null,
+    resting: null,
+    rested: false,
+    joined: false,
   }
   const client = createAcpHeadlessClient(child, state, host)
   child.stderr.resume()
@@ -370,7 +369,7 @@ async function runAcpHeadless(
   }
 
   const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-  const prompts = acpPrompts(client, state)
+  const prompts = acpPrompts(client, state, host)
   const queue: string[] = []
   let active = false
   let closed = false
@@ -380,6 +379,7 @@ async function runAcpHeadless(
     state.reply = ""
     state.openTools.clear()
     state.unanswered = false
+    state.joined = false
     let failure: string | undefined
     let stopReason: string | undefined
     const one = async (promptText: string): Promise<void> => {
@@ -411,7 +411,12 @@ async function runAcpHeadless(
       failure = messageOf(err)
     }
     const owed = state.unanswered && stopReason === "cancelled"
-    host.turnEnd(failure ?? (stopReason === "refusal" ? "refused" : undefined))
+    if (state.resting) clearTimeout(state.resting)
+    state.resting = null
+    const error = failure ?? (stopReason === "refusal" ? "refused" : undefined)
+    if (!state.rested || error) host.turnEnd(error)
+    state.rested = false
+    host.update({ background: false })
     if (owed && queue.length === 0) queue.push(ANSWER_AFTER_STOP)
   }
   const pump = (): void => {
@@ -431,6 +436,18 @@ async function runAcpHeadless(
   }
   const send = (text: string): void => {
     if (closed) return
+    if (state.rested && text === "/clear") {
+      enqueue(text)
+      client.cancel(state.session)
+      return
+    }
+    if (state.rested && text.startsWith("/")) {
+      void prompts.steer(text).then((took) => {
+        if (took) endTurnAfter(state, host, text === "/compact" ? REST_MS : NEXT_STEP_MS)
+        else enqueue(text)
+      })
+      return
+    }
     if (steers && prompts.running() && !text.startsWith("/"))
       void prompts.steer(text).then((took) => took || enqueue(text))
     else enqueue(text)
@@ -464,6 +481,7 @@ async function runAcpHeadless(
     },
     close: () => {
       closed = true
+      if (state.resting) clearTimeout(state.resting)
       client.close()
       child.kill()
     },
