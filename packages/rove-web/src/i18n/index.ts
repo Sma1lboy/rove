@@ -19,6 +19,9 @@ const RETRY_MS = [1000, 3000]
 export const failedLocale = createStore<Locale | null>(null)
 const catalogVersion = createStore(seeded ? 1 : 0)
 
+export const browserLocale = (): Locale =>
+  globalThis.navigator?.language?.toLowerCase().startsWith("zh") ? "zh" : "en"
+
 function lastKnownLocale(): Locale {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem("rove.prefs") ?? "null")
@@ -29,7 +32,7 @@ function lastKnownLocale(): Locale {
       }
     }
   } catch {}
-  return globalThis.navigator?.language?.toLowerCase().startsWith("zh") ? "zh" : "en"
+  return browserLocale()
 }
 
 export const locale = createStore<Locale>(lastKnownLocale())

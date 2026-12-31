@@ -47,7 +47,7 @@ describe("prefs.get", () => {
       themes: { name: string; dark: State }[]
     }
     expect(r.prefs).toMatchObject({
-      locale: "en",
+      locale: "",
       themeLight: "claude",
       themeDark: "claude",
       themeMode: "dark",
@@ -96,7 +96,7 @@ describe("prefs.get", () => {
       locale: "fr",
     })
     const r = (await call(ops, "prefs.get")) as { prefs: State }
-    expect(r.prefs).toMatchObject({ glyphSet: "braille", tabStrip: "multipleOnly", locale: "en" })
+    expect(r.prefs).toMatchObject({ glyphSet: "braille", tabStrip: "multipleOnly", locale: "" })
   })
 
   test("railViews persists valid per-workspace overrides, normalizes stale entries, and rejects bad shapes", async () => {

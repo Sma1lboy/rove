@@ -94,7 +94,8 @@ async function first(at: Home, url: string): Promise<void> {
   }
   await chosen(at, null)
   const none = await visit("zh-CN", WIDE, url)
-  check("a Chinese browser where nobody chose a language ends in English", await none.ends("en"), await none.seen())
+  check("a Chinese browser where nobody chose a language stays in Chinese", await none.ends("zh"), await none.seen())
+  check("and never shows English or a key on the way", (await none.seen()).join() === "zh", await none.seen())
   await none.context.close()
 
   await chosen(at, "zh")
