@@ -126,6 +126,14 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
     const data = typeof payload.data === "string" ? payload.data : ""
     return { written: deps.ptys.write(requireString(payload, "key"), data) } satisfies PtyWriteResult
   },
+  "pty.writeIf": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    const key = requireString(payload, "key")
+    const seen = deps.ptys.peek(key, payload.offset as number)
+    if (seen.offset !== payload.offset || seen.inputAt !== payload.inputAt) return { written: false }
+    const written = deps.ptys.write(key, requireString(payload, "data"))
+    return { written, inputAt: deps.ptys.peek(key, seen.offset).inputAt } satisfies PtyWriteResult
+  },
   "pty.resize": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
     deps.ptys.resize(

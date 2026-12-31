@@ -277,6 +277,7 @@ export type DaemonRequestName =
   | "pty.evict"
   | "pty.openChecked"
   | "pty.write"
+  | "pty.writeIf"
   | "pty.resize"
   | "pty.colors"
   | "pty.kill"
@@ -343,6 +344,7 @@ export const PTY_WRITE_FAILED = "PtyWriteFailed"
 
 export interface PtyWriteResult {
   readonly written?: boolean
+  readonly inputAt?: number
 }
 
 export const INSIDE_WORKTREE = "inside-worktree"

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/screen-chat.ts"
+import { ownAnswerKeys } from "@sma1lboy/rove-core/engine/screen/question-card.ts"
 import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import captured from "./fixtures/claude-screens.json"
 
@@ -52,6 +53,24 @@ describe("real screens of Claude Code 2.1.358 with nothing to answer", () => {
     ])
     expect(menu).toBeNull()
   })
+})
+
+test("only the engine's own question card counts as a question", () => {
+  const questions = (Object.keys(captured) as Name[]).filter((name) => read(name).menu?.question)
+  expect(questions).toEqual([
+    "question",
+    "question multi",
+    "question submit",
+    "question tabs",
+    "question tabs narrow",
+    "question review",
+    "question long",
+  ])
+})
+
+test("own words go to the card's text row in one write", () => {
+  const { menu } = read("question tabs")
+  expect(menu && ownAnswerKeys(menu, "Zig\nand C")).toBe("\x1b[B\x1b[B\x1b[200~Zig\nand C\x1b[201~\r")
 })
 
 describe("real screens of Claude Code 2.1.358 that wait for a choice", () => {

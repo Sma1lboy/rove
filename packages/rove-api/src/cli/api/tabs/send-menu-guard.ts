@@ -1,4 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { questionHint } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import { AT_MENU } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import { ApiError } from "../verbs/types.ts"
@@ -59,7 +60,7 @@ export function awaitingChoiceError(taskId: string, tabs: readonly string[], opt
       taskId,
       ...(tabs.length > 0 ? { tabIds: tabs } : {}),
       ...(option ? { needs: option } : {}),
-      hint: "answer the menu with keys in the task's terminal (the TUI, or the web page's keys), then send again; read the menu with read-output --source terminal",
+      hint: `answer the menu with keys in the task's terminal (the TUI, or the web page's keys), then send again; read the menu with read-output --source terminal. ${questionHint(taskId, tabs.length === 1 ? tabs[0] : undefined)}`,
       nextCommandArgs: ["api", "read-output", "--task-id", taskId, "--source", "terminal"],
     },
   )
