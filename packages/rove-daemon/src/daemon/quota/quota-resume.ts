@@ -96,16 +96,20 @@ export interface QuotaResumeDeps {
   readonly runtime: DaemonRuntimeAdapter
   readonly claims: InflightClaims
   readonly socketPath?: string
-  readonly inbox?: Pick<AttentionInboxStore, "record" | "recordInterrupted" | "snapshot">
+  readonly inbox?: Pick<AttentionInboxStore, "record" | "recordInterrupted" | "snapshot" | "held">
   readonly mods?: () => Pick<ModRuntime, "handleUiReport"> | null
   readonly runnability?: Pick<DispatchRunnability, "check">
-  readonly onMenu?: (task: DaemonTask, tabId: string | undefined, note: string | undefined) => Promise<void>
+  readonly onMenu?: (task: DaemonTask, tabId: string | undefined, menu: MenuEnding) => Promise<void>
   readonly now?: () => number
 }
 
-type Ending =
-  | { readonly kind: "delivered" | "moved-on" | "ended" | "stranded" }
-  | { readonly kind: "menu"; readonly note?: string }
+interface MenuEnding {
+  readonly kind: "menu"
+  readonly note?: string
+  readonly justOpened: boolean
+}
+
+type Ending = { readonly kind: "delivered" | "moved-on" | "ended" | "stranded" } | MenuEnding
 
 function waitingTab(deps: QuotaResumeDeps, task: DaemonTask): string | undefined {
   if (task.quotaResume?.tabId) return task.quotaResume.tabId
@@ -134,19 +138,21 @@ async function continueWaiting(
       ? runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId, once: `quota-${limitedAt}` }, text)
       : runtime.deliverPromptToLiveEngineDetailed(target, text)
   let result = await send()
+  let justOpened = false
   if (result.outcome === "no-engine" || result.outcome === "no-session") {
     if (!tabId || task.status === "done" || task.status === "canceled") return { kind: "ended" }
     const blocked = await reopenToSend(runtime, deps.socketPath, task.id, tabId, Date.parse(limitedAt))
+    justOpened = true
     if (!stillWaiting()) return { kind: "moved-on" }
     if (blocked?.reason === "closed" || blocked?.reason === "archived") return { kind: "ended" }
-    if (blocked?.reason === "menu") return { kind: "menu", note: blocked.detail }
+    if (blocked?.reason === "menu") return { kind: "menu", note: blocked.detail, justOpened }
     if (blocked) return { kind: "stranded" }
     result = await send()
   }
   if (result.outcome === "delivered") return { kind: "delivered" }
   if (result.outcome === "busy") return { kind: "moved-on" }
   if (result.outcome === "awaiting-permission")
-    return { kind: "menu", note: result.error ?? ("needs" in result ? result.needs : undefined) }
+    return { kind: "menu", note: result.error ?? ("needs" in result ? result.needs : undefined), justOpened }
   return { kind: "stranded" }
 }
 
@@ -193,7 +199,7 @@ export async function resumeQuotaTask(deps: QuotaResumeDeps, task: DaemonTask): 
     delivered = ending.kind === "delivered"
     if (ending.kind === "menu") {
       await settle(task.quotaResume ?? null)
-      await deps.onMenu?.(task, tabId, ending.note)
+      await deps.onMenu?.(task, tabId, ending)
       return declined("awaiting-permission")
     }
     if (ending.kind === "stranded" && stillWaiting()) await strand()
@@ -213,9 +219,10 @@ export function startQuotaResumeRunner(
 ): ReturnType<typeof startTicker> {
   const { orch, runtime, inbox, now = Date.now } = deps
   const told = new Map<string, string | undefined>()
-  const onMenu: QuotaResumeDeps["onMenu"] = async (task, tabId, note) => {
+  const onMenu: QuotaResumeDeps["onMenu"] = async (task, tabId, { note, justOpened }) => {
     if (!inbox || told.get(task.id) === task.quotaResume?.resumeAt) return
-    told.set(task.id, task.quotaResume?.resumeAt)
+    if (!justOpened) told.set(task.id, task.quotaResume?.resumeAt)
+    if (tabId && inbox.held(task.id, tabId)?.state === "permission_needed") return
     await inbox.record(task.id, "awaiting-input", { waiting: "input", ...(note ? { note } : {}) }, tabId ?? null)
   }
   const all = { ...deps, claims: deps.claims ?? new InflightClaims(), onMenu }

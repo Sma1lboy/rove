@@ -199,12 +199,39 @@ describe("startQuotaResumeRunner", () => {
     const deliver = vi.fn(async () => (answered ? { outcome: "delivered", tabId: "tab-2" } : menu))
     const record = vi.fn(async () => {})
     const runtime = { deliverPromptToLiveEngineTabDetailed: deliver } as unknown as DaemonRuntimeAdapter
-    const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW, inbox: { record } as never }, 5)
+    const stop = startQuotaResumeRunner(
+      { orch, runtime, now: () => NOW, inbox: { record, held: () => undefined } as never },
+      5,
+    )
     try {
       await vi.waitFor(() => expect(deliver.mock.calls.length).toBeGreaterThan(2))
       expect(record.mock.calls).toEqual([["t1", "awaiting-input", { waiting: "input", note: menu.error }, "tab-2"]])
       answered = true
       await vi.waitFor(() => expect(now().quotaResume).toBeUndefined())
+    } finally {
+      stop()
+    }
+  })
+
+  it("says it again when the engine it just opened starts at a menu and its own start clears the Inbox", async () => {
+    const { orch, now } = limited()
+    let alive = false
+    let row: { state: string } | undefined
+    const record: ReturnType<typeof vi.fn> = vi.fn(async () => {
+      if (record.mock.calls.length > 1) row = { state: "permission_needed" }
+    })
+    const runtime = {
+      deliverPromptToLiveEngineTabDetailed: async () => (alive ? menu : { outcome: "no-session" }),
+      reopenTab: async () => {
+        alive = true
+        throw Object.assign(new Error(menu.error), { code: "AWAITING_PERMISSION", data: { needs: "Trust" } })
+      },
+    } as unknown as DaemonRuntimeAdapter
+    const inbox = { record, held: () => row } as never
+    const stop = startQuotaResumeRunner({ orch, runtime, now: () => NOW, inbox, socketPath: "/nowhere" }, 5)
+    try {
+      await vi.waitFor(() => expect(row).toBeDefined())
+      expect(now().quotaResume).toEqual(armed)
     } finally {
       stop()
     }
