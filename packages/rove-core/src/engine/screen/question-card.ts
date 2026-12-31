@@ -15,7 +15,8 @@ export const choicesOf = (menu: ScreenMenu): ScreenMenu["options"] =>
 
 export function cardName(menu: ScreenMenu): string {
   const options = menu.question ? choicesOf(menu) : menu.options
-  return JSON.stringify([menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)])
+  const parts = [menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)]
+  return JSON.stringify(parts).replace(/\s+/g, "")
 }
 
 export function ownAnswerKeys(menu: ScreenMenu, words: string): string {
