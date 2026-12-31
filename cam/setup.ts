@@ -115,14 +115,17 @@ if (has("06")) {
           const info = apple("get {name of every button of window 1, value of every static text of window 1}")
           const key = info.replace(/[0-9][0-9.]*/g, "").slice(0, 80)
           if (key !== last) { last = key; n++; await cam.event(`step${n}`); console.log(`step${n}: ${info.slice(0, 200)}`); if (n > 1) await screen(`step${n}`) }
-          if (n === 1 && !did.has("mark")) { did.add("mark"); await cam.mark("apple", part("window 1", "dialog")) }
+          // as a press of the mouse would: Apple's dialog comes to the front, and the app gets its window back when the dialog goes
+          if (n === 1 && !did.has("mark")) { did.add("mark"); sys(`tell process "${APPLE}" to set frontmost to true`); await cam.mark("apple", part("window 1", "dialog")) }
           const names = apple("get name of every button of window 1").split(", ")
           for (const name of ["安装", "同意"]) if (names.includes(name) && !did.has(name)) { did.add(name); await press(name, name === "安装" ? "asks" : "licence") }
           return names.includes("完成")
         } catch (error) { console.log("in Apple's dialog:", String(error).slice(0, 300)); return false }
       }, { timeout: 800 })
       await press("完成", "finished")
-      await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 60 })
+      await sleep(600)
+      console.log("in front after the dialog:", sys("get name of first process whose frontmost is true"))
+      await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 150 })
       await markRows()
       await cam.beat(1500)
       console.log("first page:", await said())

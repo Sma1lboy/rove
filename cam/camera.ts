@@ -13,7 +13,7 @@ type Shot = {
   ok: boolean; error?: string; duration: number; began: number; rates: number[][]
   events: Record<string, number>; views: number[][]; marks: Record<string, { t: number; x: number; y: number; w: number; h: number; text: string }[]>
   pointer: number[][]; cursor: [number, string][]; clicks: { down: number; up: number; x: number; y: number; mark?: string }[]
-  keys: [number, string][]; plates: Record<string, { file: string; t: number; scale: number; rect: Rect }>
+  keys: [number, string][]; plates: Record<string, { file: string; t: number; scale: number; rect: Rect; tiles?: { file: string; rect: Rect }[] }>
 }
 
 // DSF 2 films 3840×2160, DSF 3 films 5760×3240 (about a fifth fewer frames a second): for shots where the camera roams over the whole page
@@ -239,14 +239,21 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       if (!shot) throw new Error("a plate belongs to a shot")
       const t = now(), back = lensNow, away = back[2] !== layout[0]
       if (away) { blind = Infinity; await setLens([0, 0, layout[0]]); await sleep(120) }
-      const still = async () => ((await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: rect[0], y: rect[1], width: rect[2], height: rect[3], scale: scale / DSF }, captureBeyondViewport: false })) as { data: string }).data
-      // in an app's window a still at a new size can come half drawn (seen: the first, and once the second): taken again until two in a row weigh the same
-      let data = await still()
-      for (let i = 0; o.cdp && i < 6; i++) { const had = data.length; data = await still(); if (Math.abs(data.length - had) < had * 0.01) break; console.log(`plate ${name}: ${had} then ${data.length} characters, again`) }
+      // An app's window cannot draw a still larger than the surface it films on in one piece (parts of it stay undrawn): there it is taken in parts,
+      // each taken again until two in a row weigh the same, and put together afterwards (import.ts)
+      const cols = o.cdp ? Math.ceil((rect[2] * scale) / SURFACE[0]!) : 1, lines = o.cdp ? Math.ceil((rect[3] * scale) / SURFACE[1]!) : 1
+      const tiles: { file: string; rect: Rect }[] = []
+      for (let line = 0; line < lines; line++) for (let col = 0; col < cols; col++) {
+        const part: Rect = [rect[0] + (col * rect[2]) / cols, rect[1] + (line * rect[3]) / lines, rect[2] / cols, rect[3] / lines]
+        const still = async () => ((await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: part[0], y: part[1], width: part[2], height: part[3], scale: scale / DSF }, captureBeyondViewport: false })) as { data: string }).data
+        let data = await still()
+        for (let i = 0; o.cdp && i < 5; i++) { const had = data.length; data = await still(); if (Math.abs(data.length - had) < had * 0.01) break; console.log(`plate ${name} ${line}${col}: ${had} then ${data.length} characters, again`) }
+        const file = cols * lines === 1 ? `plate-${name}.png` : `plate-${name}-${line}${col}.png`
+        await Bun.write(join(shotDir, file), Buffer.from(data, "base64"))
+        tiles.push({ file, rect: part })
+      }
       if (away) { await setLens(back); await sleep(120); if (lastFrame) keep(lastFrame.data, now()); blind = Date.now() / 1000 }
-      const file = `plate-${name}.png`
-      await Bun.write(join(shotDir, file), Buffer.from(data, "base64"))
-      shot.plates[name] = { file, t, scale, rect }
+      shot.plates[name] = { file: `plate-${name}.png`, t, scale, rect, ...(tiles.length > 1 ? { tiles } : {}) }
     },
     /** A short pause a person makes: reading, deciding. Never a wait for the page. */
     beat(ms: number) { return sleep(Math.min(ms, 1500) * pace) },

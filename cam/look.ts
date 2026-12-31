@@ -14,5 +14,5 @@ for (const [id, s] of Object.entries(marks.shots) as [string, any][]) {
   }
   for (const name of Object.keys(s.events).filter((one) => one.startsWith("screen-"))) small(`${dir}/${id}/${name}.png`, `${out}/${marks.take}-${id}-${name}.jpg`, 1920)
   if (s.rates?.length) console.log(`  slow ${JSON.stringify(s.rates)}; events ${JSON.stringify(s.events)}`)
-  for (const [name, plate] of Object.entries(s.plates) as [string, any][]) small(`${dir}/${id}/${plate.file}`, `${out}/${marks.take}-${id}-plate-${name}.jpg`, 1920)
+  for (const [name, plate] of Object.entries(s.plates) as [string, any][]) for (const tile of plate.tiles ?? [plate]) small(`${dir}/${id}/${tile.file}`, `${out}/${marks.take}-${id}-${tile.file.replace(".png", "")}.jpg`, plate.tiles ? 960 : 1920)
 }
