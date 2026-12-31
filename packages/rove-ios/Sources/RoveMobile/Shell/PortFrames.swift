@@ -67,6 +67,16 @@ final class PortFrames: NSObject, WKScriptMessageHandler {
     }
 }
 
+extension WKUserContentController {
+    /// The `port` channel, only on a relay page. rove-web reads it as "this app draws the Browser panel's pages
+    /// itself" and leaves out what it cannot do to a page it does not hold: marking one up, and addresses on the
+    /// computer's network. A page served straight by the computer frames them itself, as it does in Safari.
+    func offer(_ ports: PortFrames, on url: URL) {
+        removeScriptMessageHandler(forName: "port")
+        if RelayShell.opens(url) { add(ports, name: "port") }
+    }
+}
+
 /// A page sheet, not a full-screen cover: that would take the page under it off screen and WebKit would suspend it.
 private final class PortSheet: UIViewController {
     private var onClose: () -> Void = {}
