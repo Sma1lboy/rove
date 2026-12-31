@@ -68,6 +68,11 @@ function capSlug(tokens: readonly string[]): string {
   return slug
 }
 
+const nameOf = (tokens: readonly string[], taskId: string): string => {
+  const slug = capSlug(tokens)
+  return /[a-z]/.test(slug) ? slug : identitySlug(taskId)
+}
+
 function identitySlug(taskId: string): string {
   return `task-${taskId.slice(-6).toLowerCase()}`
 }
@@ -77,9 +82,9 @@ export function deriveConventionBranch(title: string, style: BranchStyle, taskId
   if (style.kind === "typed") {
     const first = tokens[0]
     const prefix = first !== undefined && TYPE_PREFIXES.has(first) ? (tokens.shift() as string) : style.defaultPrefix
-    return `${prefix}/${capSlug(tokens) || identitySlug(taskId)}`
+    return `${prefix}/${nameOf(tokens, taskId)}`
   }
-  return capSlug(tokens) || identitySlug(taskId)
+  return nameOf(tokens, taskId)
 }
 
 export function isDerivedBranch(branch: string, title: string, taskId: string): boolean {
@@ -88,7 +93,7 @@ export function isDerivedBranch(branch: string, title: string, taskId: string): 
   const names = [last, last.replace(/-\d\d?$/, ""), last.replace(identity.slice(4), "")]
   const [first = "", ...rest] = slugTokens(title)
   const slugs = [identity, capSlug([first, ...rest]), TYPE_PREFIXES.has(first) ? capSlug(rest) : ""]
-  return names.some((name) => name !== "" && slugs.includes(name)) || /^\d+(?:-\d+)+$/.test(last)
+  return names.some((name) => name !== "" && slugs.includes(name)) || /^\d+(?:-\d+)*$/.test(last)
 }
 
 export function uniqueBranchName(base: string, taken: ReadonlySet<string>, taskId: string): string {

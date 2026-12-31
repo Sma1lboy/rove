@@ -21,6 +21,7 @@ import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
 import { ScreenTail } from "./live/screen-tail.tsx"
+import { answeredTurns } from "./live/turn.ts"
 import { firstSent } from "./outbox-store.ts"
 import { OpeningWords, outbox } from "./outbox.tsx"
 import { useReactions } from "./reactions.ts"
@@ -267,6 +268,7 @@ export function TranscriptView({
   const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind, fork })
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
+    const answered = answeredTurns(settled, live)
     return settled.map((entry, i) => (
       <CardOpen.Provider key={entry.index} value={i > lastUser}>
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
@@ -281,6 +283,7 @@ export function TranscriptView({
           ended={ended}
           live={live}
           tail={tails.get(entry.index) ?? 0}
+          answered={answered.has(entry.index)}
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}
