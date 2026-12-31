@@ -195,3 +195,38 @@ describe.skipIf(process.platform === "win32")("pty host handoff that fails after
     expect(await later.request("pty.handoff")).toMatchObject({ sessions: 1 })
   }, 40_000)
 })
+
+describe.skipIf(process.platform === "win32")("sessions that start or stop while the host is replaced", () => {
+  const evict = async (client: RoveDaemonClient, key: string) => {
+    const { sessions } = await client.request<{ sessions: { key: string; generation: string }[] }>("pty.list")
+    const expectedGeneration = sessions.find((s) => s.key === key)?.generation
+    return client.request("pty.evict", { key, expectedGeneration })
+  }
+
+  it("does not start a waiting session on the host that is about to go", async () => {
+    const client = await connect()
+    for (const key of ["f::first", "f::waiting"]) {
+      await open(client, key, LOOP)
+      await client.request("pty.detach", { key })
+      expect(await evict(client, key)).toEqual({ evicted: true })
+    }
+    await open(client, "f::first", LOOP)
+    writeFileSync(join(dir, "frozen.fail"), "slow")
+    const waiting = open(client, "f::waiting", LOOP).catch((err: Error) => err.name)
+    await client.request("pty.handoff")
+    expect(await waiting).toBe("HANDOFF_IN_PROGRESS")
+    const next = await connect()
+    const pid = await open(next, "f::waiting", LOOP)
+    expect(() => process.kill(pid, 0)).not.toThrow()
+  }, 40_000)
+
+  it("does not put a session away while it is being moved", async () => {
+    const client = await connect()
+    const pid = await open(client, "f::idle", LOOP)
+    await client.request("pty.detach", { key: "f::idle" })
+    const handoff = client.request("pty.handoff")
+    expect(await evict(client, "f::idle")).toEqual({ evicted: false, reason: "handing-off" })
+    expect(await handoff).toMatchObject({ sessions: 1 })
+    expect(() => process.kill(pid, 0)).not.toThrow()
+  }, 40_000)
+})

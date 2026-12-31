@@ -215,7 +215,7 @@ describe("Node PTY host boot", () => {
         spawned += 1
         const exit = Promise.withResolvers<{ code: number | null; signal: string | null }>()
         return {
-          pid: 4242,
+          pid: -4242,
           exited: exit.promise,
           write: () => {},
           resize: () => {},

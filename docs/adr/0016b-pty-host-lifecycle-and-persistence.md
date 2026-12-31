@@ -55,6 +55,8 @@
 30. `PtyLiveHold` (`pty-live-hold.ts`) polls the PTY host every `DEFAULT_POLL_MS` (15 s) and refreshes on GUI disconnect via `probeSoon` (deduped against in-flight probes) without ever spawning a host. An unreadable host (`null`) keeps the hold until a confirmed `false` fires `onRelease`.
 31. `handOffToSuccessor` (`handoff/handoff.ts`) keeps every successor's child object for the life of the host. Bun 1.3 closes the control pipe a second time, by number, when that object is collected; after a failed handoff the number already belongs to the new listener, a client or a session's terminal.
 32. A handoff record carries `programStatusEvent`. Claude Code stops marking its title once OSC 7501 is answered, so without it a working session read as at rest and got its queued message mid-turn. When the old host sends none, `handedStatus` (`handoff/handed-status.ts`) reads the last status in the scrollback after the last `7501;?` and marks it `guessed`: its time is unknown, and it can belong to an engine that ran there earlier.
+33. During a handoff the old host starts no session and puts none away. The candidate list is fixed when the handoff begins, so a session started later would end with the old host. An open can be admitted before the handoff and wait in `RestoreGate` or for an eviction, so `openPty` checks again right before it spawns and answers `HANDOFF_IN_PROGRESS`; `pty.evict` answers `handing-off`.
+34. A fake driver under a real `PtyHost` reports a negative pid. Closing the host signals the process group of a positive one. `node-pty-host-spawn.test.ts` used 4242, and on a CI runner that number belonged to another test's live session, which `pty-handoff.test.ts` then counted as lost in the handoff.
 
 ## Consequences
 
