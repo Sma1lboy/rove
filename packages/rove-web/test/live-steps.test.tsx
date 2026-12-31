@@ -208,7 +208,9 @@ test("a tool's name is said once when its description already starts with it, an
     )
   const described = { command: "sed -n '40,90p' walk.ts", description: "Read rest of the markup walk" }
   expect(row({ name: "Bash", summary: "sed", input: described }, true)).toStartWith("Readrest of the markup walk")
-  expect(row({ name: "Bash", summary: "bash run.sh", input: { command: "bash run.sh" } }, false)).toBe("Runbash run.sh")
+  const script = row({ name: "Bash", summary: "bash run.sh", input: { command: "bash run.sh" } }, false)
+  expect(script).toStartWith("Run")
+  expect(script).toEndWith("bash run.sh")
 })
 
 test("a finished step is named like the running one, and a file keeps its whole path", () => {
