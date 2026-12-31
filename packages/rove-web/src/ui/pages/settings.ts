@@ -103,6 +103,8 @@ export const ENG_MAKE_DEFAULT =
   "rounded-full bg-control px-3 py-0.5 text-meta leading-[inherit] font-medium whitespace-nowrap text-foreground opacity-0 transition-[opacity,background-color] duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:bg-selected motion-reduce:transition-none touch:opacity-100"
 
 export const ENG_PHONE_ROW = "relative flex min-h-13 items-center gap-3 px-4 py-2 [--rule-x:--spacing(14)]"
+export const engPhoneInstallClass = (under: boolean): string =>
+  `relative z-1 flex flex-none items-center gap-2 ${under ? "order-last basis-full flex-wrap pl-10" : ""}`
 export const ENG_PHONE_OPEN =
   "flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-0 after:content-[''] active:after:bg-accent focus-visible:outline-none focus-visible:after:bg-accent"
 export const ENG_PHONE_NAME = "truncate font-sans text-title text-foreground"

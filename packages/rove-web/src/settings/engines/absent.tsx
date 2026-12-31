@@ -18,6 +18,7 @@ import {
   engChevronClass,
   engCollapseClass,
   engNameClass,
+  engPhoneInstallClass,
 } from "../../ui/pages/settings.ts"
 import { ts } from "../settings-copy.ts"
 import type { EngineSetting } from "../settings-engine-detail.tsx"
@@ -32,15 +33,19 @@ function AbsentRow(props: {
   const { engine: e, model } = props
   const install = useEngineInstall(model, e.id, props.reload)
   return (
-    <div className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
+    <div className={props.narrow ? `${ENG_PHONE_ROW} flex-wrap` : ENG_ABSENT_ROW} data-engine-absent={e.id}>
       <EngineIcon icon={props.icon} seed={e.name} large />
-      <span className={ENG_TITLE}>
+      <span className={`${ENG_TITLE} flex-1`}>
         <span className={engNameClass(true)}>{e.name}</span>
         {e.install && !install.state ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
         <EngineInstallNote install={install} name={e.name} />
       </span>
       {e.install ? (
-        <div className={`${ENG_ACTIONS} ${ENG_ACTION_END} flex-none`}>
+        <div
+          className={
+            props.narrow ? engPhoneInstallClass(!!install.state?.command) : `${ENG_ACTIONS} ${ENG_ACTION_END} flex-none`
+          }
+        >
           <EngineInstallButtons model={model} install={install} name={e.name} />
         </div>
       ) : null}
