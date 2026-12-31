@@ -103,12 +103,17 @@ export function spawnHelperFix(paths: readonly string[]): DoctorFix {
 
 type HumanOnlyReason = "git" | "noEngine" | "noEngineLogin" | "windowsNode" | "staleBun"
 
-export function humanOnlyFix(reason: HumanOnlyReason, vars?: Record<string, string>): DoctorFix {
+export function humanOnlyFix(
+  reason: HumanOnlyReason,
+  vars?: Record<string, string>,
+  platform: NodeJS.Platform = process.platform,
+): DoctorFix {
+  const action = reason === "git" && platform === "darwin" ? "gitActionMac" : `${reason}Action`
   return {
     kind: "manual",
     id: reason,
     label: t(`doctor.fix.${reason}`),
-    action: t(`doctor.fix.${reason}Action`, vars),
+    action: t(`doctor.fix.${action}`, vars),
     why: t("doctor.fix.humanOnlyWhy"),
   }
 }
