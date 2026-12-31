@@ -214,6 +214,7 @@ attention-dismiss    --delivery(REQ)
 gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend --context
                      --look --replaces
 gate-answer          --gate(REQ) --option --text
+question-answer      --task-id(REQ) --tab --id --option --text
 gate-withdraw        --gate(REQ)
 workflow-run         --file(REQ) --args --repo
 workflow-status      --run

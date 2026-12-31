@@ -10,6 +10,7 @@ const { AREA_OPS } = (await import(opsOutsideTypecheck)) as { AREA_OPS: Record<s
 const HANDLE_WRITES = [
   "term.paste",
   "term.input",
+  "term.card",
   "term.revive",
   "task.create",
   "task.delete",
@@ -62,6 +63,8 @@ const EXPLAINED: Readonly<Record<string, string>> = {
   "terminal/composer/stop-turn.ts tab.send": "names the kept message, no request here",
   "terminal/composer/stop-turn.ts term.input": "stop-turn screen reclaim bytes, not a click",
   "terminal/input/keys-out.ts term.input": "queued terminal input bytes, not a click",
+  "transcript/live/card-press.ts term.card": "the card locks the pick; the same op reads the card's id",
+  "transcript/live/card-press.ts term.input": "the same press on an older bridge; the card locks the pick",
   "transcript/outbox-store.ts tab.send": "outbox bookkeeping and internal resend, not a click",
   "transcript/outbox-store.ts task.ensureWorktree": "outbox wake before delivery, internal",
   "transcript/outbox-store.ts term.revive": "outbox wake before delivery, internal",

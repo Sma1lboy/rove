@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import type { StringDecoder } from "node:string_decoder"
 import type { PtyPeekResult, PtySessionExit } from "../contracts/protocol.ts"
+import { typedByHand } from "../tasks/typed-by-hand.ts"
 import type { PtyExit } from "./pty-driver.ts"
 
 export interface PtySessionInfo {
@@ -171,6 +172,11 @@ export interface PtyRingView {
   readonly totalBytes: number
   readonly proc: { readonly pid: number } | null
   readonly exit?: PtySessionExit | null
+}
+
+export function noteInput(session: { inputAt?: number; handAt?: number }, data: string): void {
+  session.inputAt = Math.max(Date.now(), (session.inputAt ?? 0) + 1)
+  if (typedByHand(data)) session.handAt = session.inputAt
 }
 
 export function peekRing(session: PtyRingView | undefined, sinceOffset?: number): PtyPeekResult {
