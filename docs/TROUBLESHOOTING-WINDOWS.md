@@ -29,6 +29,25 @@ rove daemon stop
 rove update
 ```
 
+## Every command on a Windows machine ends with `Connection reset by … port 22`
+
+The machine is online and open connections keep working, but each new SSH connection is dropped while signing in. Windows locks an account after 10 wrong passwords by default, and a locked account cannot sign in with a key either. Check on that computer, in an elevated PowerShell:
+
+```powershell
+net user <name>    # "Account active: Locked"
+Get-WinEvent -FilterHashtable @{LogName='Security';Id=4740} -MaxEvents 3
+```
+
+It unlocks by itself after 10 minutes by default. To find what typed the passwords, read the caller process in the Security log's 4625 events.
+
+**Chrome or Edge is a common cause.** Since version 153 it tries an empty Windows password when it starts with a new `--user-data-dir` ([Chromium 562403601](https://issues.chromium.org/issues/562403601)), so scripts that take screenshots can lock the account. Before the first start, put a file named `Local State` in that folder:
+
+```json
+{"password_manager":{"os_password_blank":false,"os_password_last_changed":"9223372036854775807"}}
+```
+
+If the message also says `kex_exchange_identification`, Windows had too many connections opening at once. Rove tries those again by itself.
+
 ## The Windows screen looks scrambled, and stays that way
 
 Press `ctrl+a` `r` to force a full screen repaint after a terminal reflow or external output. No session or tab state is changed.
