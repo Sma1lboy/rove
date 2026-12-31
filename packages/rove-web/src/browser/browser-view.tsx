@@ -41,6 +41,7 @@ import { PickButton } from "./browser-pick.tsx"
 import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
 import { type BrowserTab, type FrameMove, browserUrl } from "./browser-tabs.ts"
 import {
+  atRest,
   canFrame,
   elideToBar,
   filePath,
@@ -142,11 +143,9 @@ export function BrowserView({
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const plainDraft =
-    path === null && !editing && draft === address
-      ? draft.replace(/^https?:\/\//, "").replace(/^([^/]+)\/$/, "$1")
-      : draft
-  const shownDraft = path === null || editing || !bar.current ? plainDraft : elideToBar(bar.current, draft, barWidth)
+  const plainDraft = editing || draft !== address ? draft : atRest(draft, path, root)
+  const shownDraft =
+    path === null || editing || !bar.current ? plainDraft : elideToBar(bar.current, plainDraft, barWidth)
 
   const parsedUrl = verdict && url ? new URL(url) : null
   const host = parsedUrl?.hostname ?? ""

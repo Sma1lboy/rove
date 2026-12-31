@@ -20,6 +20,7 @@ import { EngineWaits } from "../terminal/failure/engine-waits.tsx"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
+import { withoutStep } from "./live/one-row.ts"
 import { ScreenTail } from "./live/screen-tail.tsx"
 import { firstSent } from "./outbox-store.ts"
 import { OpeningWords, outbox } from "./outbox.tsx"
@@ -164,10 +165,12 @@ export function TranscriptView({
     onTool,
     screen,
     tails,
+    hidden,
   } = session ? STILL : now
   const settled = useMemo(
-    () => (from === null ? entries : entries.filter((entry) => entry.index < from)),
-    [entries, from],
+    () =>
+      from !== null ? entries.filter((entry) => entry.index < from) : hidden ? withoutStep(entries, hidden) : entries,
+    [entries, from, hidden],
   )
 
   const scrollTo = (index: number) => {

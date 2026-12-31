@@ -35,6 +35,8 @@ const KEY_MIN = 8
 const LOOK_BACK = 40
 const SHORT_BACK = 8
 
+const LINK_TARGET = /\]\([^()\s]*\)/g
+
 const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
 
 export function blockNotice(block: ScreenBlock): Notice | null {
@@ -47,15 +49,20 @@ function blockKey(block: ScreenBlock): string {
   if (block.kind !== "user" && block.kind !== "text") return ""
   const notice = blockNotice(block)
   if (notice) return letters(notice.details).slice(0, KEY_CHARS)
-  const first = block.parts.find((part) => part.kind === "para" || part.kind === "item")
-  return first && "inline" in first ? letters(first.inline.map((piece) => piece.text).join("")).slice(0, KEY_CHARS) : ""
+  let key = ""
+  for (const part of block.parts) {
+    key += letters(`${key && part.kind === "item" ? part.marker : ""}${partText(part)}`)
+    if (key.length >= KEY_MIN) break
+  }
+  return key.slice(0, KEY_CHARS)
 }
 
 function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
   const key = blockKey(block)
   if (key === "") return undefined
   const role = blockNotice(block) ? "system" : block.kind === "user" ? "user" : "assistant"
-  const text = (entry: Entry): string => letters(role === "system" ? (entry.notice?.details ?? "") : entry.text)
+  const text = (entry: Entry): string =>
+    letters(role === "system" ? (entry.notice?.details ?? "") : entry.text.replace(LINK_TARGET, "]"))
   const long = key.length >= KEY_MIN
   return entries
     .slice(long ? -LOOK_BACK : -SHORT_BACK)

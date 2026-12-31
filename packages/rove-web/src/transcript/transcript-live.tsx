@@ -24,7 +24,9 @@ import {
   unwritten,
   useHeadlessLive,
 } from "./headless-live.ts"
-import { labelTool, screenBrief, stepBrief } from "./live/step-brief.ts"
+import { useOneRow } from "./live/one-row.ts"
+import { labelTool, stepBrief } from "./live/step-brief.ts"
+import { useStepWords } from "./live/step-words.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
 import { Outbox, SentFollowUps } from "./outbox.tsx"
@@ -200,6 +202,7 @@ export function useLiveChat(o: {
   onTool: boolean
   screen: object | null
   tails: ReadonlyMap<number, number>
+  hidden?: string | undefined
 } {
   const { model, task, entries, transcript } = o
   const locale = useLocale()
@@ -218,15 +221,10 @@ export function useLiveChat(o: {
     o.active && transcript !== null && !headless && !updating,
   )
   const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
-  const tail = useMemo(
+  const whole = useMemo(
     () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
     [screen, live, entries, task.engine?.protocol],
   )
-  const steps = useMemo(
-    () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
-    [tail, transcript],
-  )
-  const details = useMemo(() => buildNoteDetails(steps, transcript), [steps, transcript])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
   const terminalBusy = readsScreen
@@ -235,7 +233,6 @@ export function useLiveChat(o: {
   const busy = headless ? (headless.working || compacting) && !headless.ask : terminalBusy
   const turn = useMemo(() => (busy ? runningTurn(entries) : null), [busy, entries])
   const open = turn ? runningTool(turn, transcript) : undefined
-  const last = turn?.tools.filter((tool) => tool !== open).at(-1)
   const labelsKey = useSelector(model.tasks, (rows) =>
     turn?.tools.length
       ? (rows?.tasks
@@ -249,18 +246,26 @@ export function useLiveChat(o: {
     (id: string) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label,
     [model, labelsKey, locale],
   )
+  const chat = liveKey(task.id, engineTab ?? "")
+  const { tail, hidden } = useOneRow({ chat, tail: whole, screen: screen?.blocks, entries, transcript, titleOf })
+  const steps = useMemo(
+    () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
+    [tail, transcript],
+  )
+  const details = useMemo(() => buildNoteDetails(steps, transcript), [steps, transcript])
+  const last = turn?.tools.filter((tool) => tool !== open).at(-1)
   const lineOf = useCallback(
     (tool: ToolLine | undefined, running: boolean) => tool && stepBrief(tool, titleOf, running),
     [titleOf],
   )
   const onScreen = tail?.blocks.at(-1)
   const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
-  const runningStep = useMemo(
-    () =>
-      lineOf(open, true) ??
-      (headless?.tool ? lineOf(labelTool(headless.tool), true) : drawn && screenBrief(drawn, titleOf)),
-    [lineOf, titleOf, open, headless?.tool, drawn],
+  const words = useStepWords(chat, { blocks: tail?.blocks ?? NO_BLOCKS, saved: open, steps, titleOf })
+  const openStep = useMemo(
+    () => lineOf(open, true) ?? (headless?.tool ? lineOf(labelTool(headless.tool), true) : undefined),
+    [lineOf, open, headless?.tool],
   )
+  const runningStep = drawn && !openStep?.asks ? (words.get((tail?.blocks.length ?? 0) - 1) ?? undefined) : openStep
   const runningLine = runningStep?.line
   const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
   const asks = runningStep?.asks === true
@@ -282,8 +287,8 @@ export function useLiveChat(o: {
       </ChatRow>
     ) : (
       <TurnStatus
-        key={liveKey(task.id, engineTab ?? "")}
-        live={liveKey(task.id, engineTab ?? "")}
+        key={chat}
+        live={chat}
         since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
         asks={asks}
         compacting={compacting}
@@ -340,6 +345,7 @@ export function useLiveChat(o: {
     compacting: false,
     screen: tail ? screen : null,
     from: tail?.from ?? null,
+    hidden,
     thread: (
       <>
         {screen?.error && !lastEntry?.interrupted && screen.error !== savedError && (
@@ -366,6 +372,7 @@ export function useLiveChat(o: {
             working={screen?.working}
             running={open}
             steps={steps}
+            words={words}
             skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab && // act-ok: 1 picked answer locks the question
