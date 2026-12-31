@@ -105,6 +105,22 @@ const MENUS: ReadonlyArray<readonly [string, string, string, readonly string[]]>
     ],
   ],
   [
+    "Codex's note that the conversation is open elsewhere",
+    "codex",
+    "This conversation is open in another app",
+    [
+      "› Reply with the single word READY and nothing else.",
+      "",
+      "■ You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to",
+      "purchase more credits or try again at Jan 5th, 2027 6:01 PM.",
+      "",
+      "  🔒   This conversation is open in another app                      r to retry",
+      "      Close it there and press R to continue here.",
+      "",
+      "   r retry   f fork   ←/esc command center   ⌃c/q exit   ⌃t transcript",
+    ],
+  ],
+  [
     "a Codex approval under an earlier message",
     "codex",
     "Yes, proceed (y)",
