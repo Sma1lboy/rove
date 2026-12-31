@@ -6,6 +6,16 @@ export interface TaskDeleteOptions {
   readonly cascade?: boolean
 }
 
+export interface LostWork {
+  readonly names: readonly string[]
+  readonly reason?: string
+}
+
+export interface RemovalNews {
+  readonly salvaged?: { readonly ref: string; readonly commit: string }
+  readonly lost?: LostWork
+}
+
 export interface CheckpointsLeft {
   readonly taskId: string
   readonly to: string

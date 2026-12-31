@@ -4,7 +4,12 @@ import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/ma
 import { type PrState, judgeWorktree, parseGhPrList } from "@sma1lboy/rove-core/orchestrator/worktree/staleness.ts"
 import { getRemoteRepoConfig, getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { WorktreeAuditRow, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
-import { auditWorktreeResidue, auditWorktreeSalvaged } from "@sma1lboy/rove-daemon/daemon/tasks/task-deletion-audit.ts"
+import type { RemovalNews } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import {
+  auditWorkLost,
+  auditWorktreeResidue,
+  auditWorktreeSalvaged,
+} from "@sma1lboy/rove-daemon/daemon/tasks/task-deletion-audit.ts"
 
 const TIMEOUT_MS = 4_000
 const manager = new GitWorktreeManager()
@@ -113,12 +118,19 @@ export async function listUnreadableWorktreesAdapter(repo: string): Promise<read
 export async function removeWorktreeAdapter(
   path: string,
   force: boolean,
+  tell?: (news: RemovalNews) => void,
 ): Promise<{ path: string; reason: string } | null> {
   let residue: { path: string; reason: string } | null = null
   await manager.remove(path, {
     force,
     onSalvage: (record) => {
-      if (record) auditWorktreeSalvaged(path, record.ref, record.commit, record.uncaptured)
+      if (!record) return
+      auditWorktreeSalvaged(path, record.ref, record.commit, record.uncaptured)
+      tell?.({ salvaged: record })
+    },
+    onLost: (lost) => {
+      auditWorkLost(path, lost)
+      tell?.({ lost })
     },
     onResidue: (r) => {
       residue = { path: r.path, reason: r.reason }

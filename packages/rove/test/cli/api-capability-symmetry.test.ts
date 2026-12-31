@@ -1,6 +1,7 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { describeLost } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { publishCliTabSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, recordingTearDown, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 import { mintEngineTab, tabsDaemon } from "./tabs-daemon-fake.ts"
 
@@ -98,13 +99,26 @@ describe("remove-worktree", () => {
     expect(client.requests.some((r) => r.name === "task.delete")).toBe(false)
   })
 
-  it("passes --force through so the removal path can salvage before discarding", async () => {
+  it("--force prints what no snapshot can hold before the removal is forced, and answers with it", async () => {
+    const lost = { names: ["db.bin"], reason: "No space left on device" }
+    const said: string[] = []
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((text) => said.push(String(text)) > 0)
     const client = new FakeClient({
       "task.get": () => ({ task: taskFixture({ worktreePath: "/wt/t1" }) }),
-      "worktree.remove": () => ({ removed: true }),
+      "worktree.remove": (payload) => {
+        const { force } = payload as { force: boolean }
+        if (!force) throw new Error(`DIRTY_WORKTREE: /wt/t1 has x; ${describeLost(lost)}`)
+        said.push("removed")
+        return { removed: true, lost }
+      },
     })
-    await invokeVerb("remove-worktree", ["--task-id", "t1", "--force"], { client, runtime: stubRuntime() })
-    expect(client.requests[1]?.payload).toEqual({ path: "/wt/t1", force: true })
+    const answer = await invokeVerb("remove-worktree", ["--task-id", "t1", "--force"], {
+      client,
+      runtime: stubRuntime(),
+    })
+    stderr.mockRestore()
+    expect(said).toEqual([expect.stringContaining("db.bin (No space left on device)"), "removed"])
+    expect(answer).toMatchObject({ removed: true, lost })
   })
 
   it("refuses the project's own checkout rather than deleting a user's repo", async () => {

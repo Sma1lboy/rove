@@ -1,5 +1,6 @@
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Task, TaskId, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
+import type { LostWork } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 
 export class IllegalTransitionError extends Error {
   constructor(
@@ -47,6 +48,18 @@ function namePaths(paths: readonly string[]): string {
   return more > 0 ? `${shown} (+${more} more)` : shown
 }
 
+export const LOST_FOR_GOOD = "no snapshot can hold these, forcing deletes them for good"
+
+export function describeLost({ names, reason }: LostWork): string {
+  return `${LOST_FOR_GOOD}: ${namePaths(names)}${reason ? ` (${reason})` : ""}`
+}
+
+export function describeFinding({ ignored, dirty, lost }: Omit<DirtyFinding, "repo">): string {
+  const pending = dirty.length > 0 || ignored.length > 0
+  const here = pending || !lost ? describeDirtyWorktreeWork(ignored, dirty) : "work that is only in this worktree"
+  return lost ? `${here}; ${describeLost(lost)}` : here
+}
+
 export function dirtyRefusalReason(err: unknown): string | null {
   const message = errorMessage(err)
   const at = message.indexOf(DIRTY_WORKTREE_CODE)
@@ -61,11 +74,12 @@ export class DirtyWorktreeError extends Error {
     public readonly dirty: readonly string[] = [],
     public readonly repo?: string,
     public readonly also: readonly DirtyFinding[] = [],
+    public readonly lost?: LostWork | null,
   ) {
     const where = repo ? ` (${repo})` : ""
-    const rest = also.map((f) => `; also ${f.repo}: ${describeDirtyWorktreeWork(f.ignored, f.dirty)}`).join("")
+    const rest = also.map((f) => `; also ${f.repo}: ${describeFinding(f)}`).join("")
     super(
-      `${DIRTY_WORKTREE_CODE}: task ${taskId} worktree${where} has ${describeDirtyWorktreeWork(ignored, dirty)}${rest}`,
+      `${DIRTY_WORKTREE_CODE}: task ${taskId} worktree${where} has ${describeFinding({ ignored, dirty, lost })}${rest}`,
     )
     this.name = "DirtyWorktreeError"
   }
@@ -75,6 +89,7 @@ export interface DirtyFinding {
   readonly repo: string
   readonly ignored: readonly string[] | "unknown"
   readonly dirty: readonly string[]
+  readonly lost?: LostWork | null
 }
 
 export class WorktreeRemoveFailedError extends Error {

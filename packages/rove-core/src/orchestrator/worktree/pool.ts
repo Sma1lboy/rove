@@ -133,7 +133,7 @@ async function isClaimable(exec: ExecHost, entry: PoolEntry, repo: string): Prom
   if (!(await exec.exists(entry.path))) return false
   const [head, status, common, repoCommon] = await Promise.all([
     gitOut(exec, entry.path, ["rev-parse", "--abbrev-ref", "HEAD"]),
-    gitOut(exec, entry.path, ["status", "--porcelain"]),
+    gitOut(exec, entry.path, ["status", "--porcelain", "--untracked-files=normal"]),
     gitOut(exec, entry.path, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
     gitOut(exec, repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
   ])

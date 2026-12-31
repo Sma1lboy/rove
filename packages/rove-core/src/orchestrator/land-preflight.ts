@@ -46,11 +46,15 @@ export async function landGit(
 }
 
 export async function isDirty(exec: ExecHost, dir: string): Promise<boolean> {
-  return isDirtyOutput((await landGit(exec, dir, ["status", "--porcelain"], { readOnly: true })).stdout)
+  return isDirtyOutput(
+    (await landGit(exec, dir, ["status", "--porcelain", "--untracked-files=normal"], { readOnly: true })).stdout,
+  )
 }
 
 async function dirtyIn(exec: ExecHost, dir: string): Promise<string[]> {
-  return parseDirtyPaths((await landGit(exec, dir, ["status", "--porcelain"], { readOnly: true })).stdout)
+  return parseDirtyPaths(
+    (await landGit(exec, dir, ["status", "--porcelain", "--untracked-files=normal"], { readOnly: true })).stdout,
+  )
 }
 
 async function mergedInto(exec: ExecHost, dir: string, landedOn: string, branch: string): Promise<boolean> {

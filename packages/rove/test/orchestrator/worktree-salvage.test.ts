@@ -201,7 +201,7 @@ test("two salvages in the same second both stay recoverable", async () => {
     const wt = path.join(tmpRoot, branch.replace("/", "_"))
     git(repo, "worktree", "add", "-q", wt, "-b", branch)
     fs.writeFileSync(path.join(wt, "only.txt"), `${content}\n`)
-    return ((await salvageWorktree(deps, exec, wt, now)) as SalvageRecord).ref
+    return ((await salvageWorktree(deps, exec, wt, { now })).record as SalvageRecord).ref
   }
 
   const refs = [await salvageOf("feat/login", "WORK-A"), await salvageOf("feat-login", "WORK-B")]

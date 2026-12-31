@@ -3,7 +3,7 @@ import { deletionTargets, gitRepoOf, taskRepos, taskWorktreePaths } from "@sma1l
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
-import type { CheckpointsLeft } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { CheckpointsLeft, LostWork } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import { folderOf, savesCheckpoints } from "./checkpoints.ts"
 import { canonPath } from "./core-helpers.ts"
 import { type DirtyFinding, DirtyWorktreeError, WorktreeRemoveFailedError } from "./errors.ts"
@@ -17,13 +17,15 @@ import {
 } from "./workspace/index.ts"
 import type { WorktreeResidue } from "./worktree/manager-remove.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
-import type { SalvageRecord } from "./worktree/salvage.ts"
+import type { SalvageOpts, SalvageRecord } from "./worktree/salvage.ts"
 
 export interface TaskDeletionOpts {
   readonly force?: boolean
   readonly deleteBranch?: boolean
   readonly cascade?: boolean
 }
+
+export type TellLost = (taskId: TaskId, lost: LostWork, worktreePath: string) => void
 
 type TellLeft = (left: CheckpointsLeft) => void
 
@@ -44,13 +46,14 @@ export class TaskDeletionCoordinator {
     private readonly onSalvage?: (taskId: TaskId, record: SalvageRecord, repo: string) => void,
     private readonly onResidue?: (taskId: TaskId, residue: WorktreeResidue) => void,
     private readonly onBranchKept?: (taskId: TaskId, kept: { branch: string; reason: string }) => void,
+    private readonly onLost?: TellLost,
   ) {}
 
   targets(id: TaskId | string, opts?: TaskDeletionOpts): string[] {
     return deletionTargets(this.store.list(), String(id), opts?.cascade)
   }
 
-  async prepare(id: TaskId | string, opts?: TaskDeletionOpts, tell?: TellLeft): Promise<boolean> {
+  async prepare(id: TaskId | string, opts?: TaskDeletionOpts, tell?: TellLeft, onLost?: TellLost): Promise<boolean> {
     const task = this.store.get(id)
     if (!task) return false
     if (isLeaving(task)) return true
@@ -58,10 +61,15 @@ export class TaskDeletionCoordinator {
       const target = this.store.get(targetId)
       return target && workspaceCapabilities(target).ownsDirectory ? taskWorktreePaths(target).map(canonPath) : []
     })
-    return this.withPathLocks([...new Set(keys)].sort(), () => this.prepareLocked(task.id, opts, tell))
+    return this.withPathLocks([...new Set(keys)].sort(), () => this.prepareLocked(task.id, opts, tell, onLost))
   }
 
-  private async prepareLocked(id: TaskId, opts?: TaskDeletionOpts, tell?: TellLeft): Promise<boolean> {
+  private async prepareLocked(
+    id: TaskId,
+    opts?: TaskDeletionOpts,
+    tell?: TellLeft,
+    onLost?: TellLost,
+  ): Promise<boolean> {
     const task = this.store.get(id)
     if (!task || isLeaving(task)) return task !== undefined
 
@@ -74,7 +82,7 @@ export class TaskDeletionCoordinator {
 
     const gated = new Set<string>()
     for (const target of doomed) {
-      if (force || !workspaceCapabilities(target).ownsDirectory || !target.worktreePath) continue
+      if (!workspaceCapabilities(target).ownsDirectory || !target.worktreePath) continue
       const primaryKey = canonPath(target.worktreePath)
       if (survivors.some((s) => s.worktreePath && canonPath(s.worktreePath) === primaryKey)) continue
       const repos = taskRepos(target).filter((r) => r.worktreePath)
@@ -84,6 +92,11 @@ export class TaskDeletionCoordinator {
         const key = canonPath(r.worktreePath)
         if (gated.has(key)) continue
         gated.add(key)
+        if (force) {
+          const lost = await this.lossIn(r.worktreePath)
+          if (lost) onLost?.(target.id, lost, r.worktreePath)
+          continue
+        }
         const own = r.worktreePath === target.worktreePath ? backend.dirtyPaths?.bind(backend) : undefined
         const finding = own
           ? await own(r.worktreePath).then((dirty) => (dirty.length ? { ignored: [], dirty } : null))
@@ -98,6 +111,7 @@ export class TaskDeletionCoordinator {
           head.dirty,
           repos.length > 1 ? head.repo : undefined,
           rest,
+          head.lost,
         )
     }
 
@@ -202,7 +216,17 @@ export class TaskDeletionCoordinator {
 
   private async probeDirty(path: string): Promise<Omit<DirtyFinding, "repo"> | null> {
     const { dirty, ignored } = await this.worktrees.pendingWork(path).catch(() => ({ dirty: [], ignored: [] }))
-    return dirty.length > 0 || ignored === "unknown" || ignored.length > 0 ? { ignored, dirty } : null
+    const pending = dirty.length > 0 || ignored.length > 0
+    const lost = await this.lossIn(path, { onlyCommits: !pending })
+    return pending || lost ? { ignored, dirty, lost } : null
+  }
+
+  private lossIn = async (path: string, opts?: SalvageOpts): Promise<LostWork | null> => {
+    try {
+      return await this.worktrees.lossOnRemoval(path, opts)
+    } catch {
+      return null
+    }
   }
 
   private async removeWorktree(
@@ -217,6 +241,10 @@ export class TaskDeletionCoordinator {
       onSalvage: (record) => {
         if (record) this.onSalvage?.(task.id, record, target.repo)
       },
+      onAnchor: (record) => {
+        if (record) this.onSalvage?.(task.id, record, target.repo)
+      },
+      onLost: (lost) => this.onLost?.(task.id, lost, target.path),
       onResidue: (residue) => this.onResidue?.(task.id, residue),
       onBranchKept: (kept) => this.onBranchKept?.(task.id, kept),
     })

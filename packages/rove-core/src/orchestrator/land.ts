@@ -39,6 +39,7 @@ interface LandWorktreeCleanup {
   readonly removed: boolean
   readonly reason?: string
   readonly residue?: WorktreeResidue
+  readonly salvaged?: SalvageRecord
 }
 
 export function assertOwnsBranch(task: Task): void {
@@ -109,11 +110,14 @@ async function removeLandedWorktree(
       await deps.tearDownSession(task.id)
     } catch {}
   }
-  let residue: WorktreeResidue | undefined
+  let left: Pick<LandWorktreeCleanup, "residue" | "salvaged"> = {}
   try {
     await deps.worktrees.remove(worktreePath, {
-      onResidue: (r) => {
-        residue = r
+      onResidue: (residue) => {
+        left = { ...left, residue }
+      },
+      onSalvage: (salvaged) => {
+        if (salvaged) left = { ...left, salvaged }
       },
     })
   } catch (err) {
@@ -125,10 +129,10 @@ async function removeLandedWorktree(
     return {
       removed: true,
       reason: `worktree removed, but clearing the task's worktree path failed: ${errText(err)}`,
-      ...(residue ? { residue } : {}),
+      ...left,
     }
   }
-  return { removed: true, ...(residue ? { residue } : {}) }
+  return { removed: true, ...left }
 }
 
 function errText(err: unknown): string {

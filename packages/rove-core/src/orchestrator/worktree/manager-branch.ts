@@ -1,4 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { anchorBranchTip } from "./branch-anchor.ts"
 import type { ExecCtx } from "./exec-deps.ts"
 import { GitCommandError, type GitRunOpts, type GitRunResult } from "./git.ts"
@@ -45,7 +46,14 @@ export async function deleteBranchAnchored(
   branch: string,
   opts: { readonly force: boolean; readonly onAnchor?: (record: SalvageRecord | null) => void },
 ): Promise<BranchDeleteOutcome> {
-  if (opts.force) opts.onAnchor?.(await anchorBranchTip(deps, exec, repo, branch))
+  if (opts.force) {
+    try {
+      const anchor = await anchorBranchTip(deps, exec, repo, branch)
+      opts.onAnchor?.(anchor)
+    } catch (err) {
+      return { deleted: false, reason: `its commits could not be saved first: ${errorMessage(err)}` }
+    }
+  }
   return await deleteBranchIn(deps, exec, repo, branch, opts.force)
 }
 

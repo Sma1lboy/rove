@@ -9,6 +9,7 @@ import type {
   TakeCheckpointOpts,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import type { LostWork } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import { DEFAULT_CLONE_DIRS } from "../../state/repos/worktree-clone.ts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
 import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"
@@ -41,9 +42,10 @@ import {
   listManaged,
   unreadableWorktreeNames,
 } from "./manager-list.ts"
-import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
+import { type RemoveDeps, type RemoveOpts, orphanLoss, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
+import { hiddenEdits } from "./remove/hidden-edits.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
 import { layOut } from "./rewind/lay-out.ts"
 import { cutOffIn } from "./rewind/put-back.ts"
@@ -55,7 +57,7 @@ import {
   ignoredKb,
   smallIgnoredPaths,
 } from "./salvage-ignored.ts"
-import type { SalvageRecord } from "./salvage.ts"
+import { type SalvageOpts, type SalvageRecord, salvageWorktree } from "./salvage.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
 export class GitWorktreeManager implements WorktreeManager {
@@ -176,18 +178,25 @@ export class GitWorktreeManager implements WorktreeManager {
   }
 
   async remove(worktreePath: string, opts?: RemoveOpts): Promise<void> {
-    await removeWorktree(
-      {
-        runGit: (exec, args, runOpts) => this.runGit(exec, args, runOpts),
-        execForPath: (p) => this.execDeps.execForPath(p),
-        findRepoFor: (exec, p) => this.findRepoFor(exec, p),
-        currentBranch: (p) => this.currentBranch(p),
-        pendingWork: (p) => this.pendingWork(p),
-        branchDeps: () => this.branchDeps(),
-      },
-      worktreePath,
-      opts,
-    )
+    await removeWorktree(this.removeDeps(), worktreePath, opts)
+  }
+
+  private removeDeps(): RemoveDeps {
+    return {
+      runGit: (exec, args, runOpts) => this.runGit(exec, args, runOpts),
+      execForPath: (p) => this.execDeps.execForPath(p),
+      findRepoFor: (exec, p) => this.findRepoFor(exec, p),
+      currentBranch: (p) => this.currentBranch(p),
+      pendingWork: (p) => this.pendingWork(p),
+      branchDeps: () => this.branchDeps(),
+    }
+  }
+
+  async lossOnRemoval(worktreePath: string, opts?: SalvageOpts): Promise<LostWork | null> {
+    const exec = this.execAt(worktreePath)
+    if (!(await exec.exists(worktreePath))) return null
+    if (!(await this.findRepoFor(exec, worktreePath))) return orphanLoss(this.removeDeps(), exec, worktreePath)
+    return (await salvageWorktree(this.checkpointDeps(), exec, worktreePath, { ...opts, trial: true })).lost
   }
 
   async deleteBranch(
@@ -263,7 +272,7 @@ export class GitWorktreeManager implements WorktreeManager {
   }
 
   async dirtyPaths(worktreePath: string): Promise<string[]> {
-    const out = await this.runGit(this.execAt(worktreePath), ["status", "--porcelain"], {
+    const out = await this.runGit(this.execAt(worktreePath), ["status", "--porcelain", "--untracked-files=normal"], {
       cwd: worktreePath,
       readOnly: true,
     })
@@ -272,13 +281,14 @@ export class GitWorktreeManager implements WorktreeManager {
 
   async pendingWork(worktreePath: string): Promise<PendingWork> {
     const exec = this.execAt(worktreePath)
-    const both = await this.runGit(exec, ["status", "--porcelain", "--ignored=matching"], {
+    const both = await this.runGit(exec, ["status", "--porcelain", "--untracked-files=normal", "--ignored=matching"], {
       cwd: worktreePath,
       allowFail: true,
       readOnly: true,
     }).catch(() => null)
     const seen = both?.exitCode === 0 ? splitIgnored(both.stdout) : null
-    const dirty = seen?.dirty ?? (await this.dirtyPaths(worktreePath))
+    const shown = seen?.dirty ?? (await this.dirtyPaths(worktreePath))
+    const dirty = shown.length > 0 ? shown : await hiddenEdits(exec, worktreePath)
     if (dirty.length > 0 || seen?.ignored.length === 0) return { dirty, ignored: [] }
     try {
       if (seen && (await this.onlyDiscardable(exec, worktreePath, seen.ignored))) return { dirty, ignored: [] }

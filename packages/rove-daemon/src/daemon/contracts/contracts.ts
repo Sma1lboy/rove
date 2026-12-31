@@ -6,6 +6,7 @@ import type { TaskRoutineLink } from "../automations/automation-contracts.ts"
 import type { CheckpointOrchestrator } from "./checkpoint-contracts.ts"
 import type {
   CheckpointsLeft,
+  LostWork,
   MigratedChildInput,
   SpawnChildInput,
   SpawnChildResult,
@@ -316,7 +317,12 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   setAutoFixCi(id: string, state: AutoFixState | null): Promise<void>
   setPrompt(id: string, prompt: string): Promise<void>
   deleteTask(id: string, options?: TaskDeleteOptions): Promise<void>
-  prepareTaskDeletion(id: string, options?: TaskDeleteOptions, tell?: (left: CheckpointsLeft) => void): Promise<boolean>
+  prepareTaskDeletion(
+    id: string,
+    options?: TaskDeleteOptions,
+    tell?: (left: CheckpointsLeft) => void,
+    onLost?: (taskId: string, lost: LostWork, worktreePath: string) => void,
+  ): Promise<boolean>
   spawnChildTask(input: SpawnChildInput): Promise<SpawnChildResult>
   createMigratedChild(input: MigratedChildInput): Promise<DaemonTask>
   setPtyAlias(id: string, alias: TaskPtyAlias | null): Promise<void>

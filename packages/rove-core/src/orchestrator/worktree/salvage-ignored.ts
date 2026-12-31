@@ -17,7 +17,7 @@ const DU_ARGV_BUDGET_BYTES = 96 * 1024
 export function parseDuKb(stdout: string): Map<string, number> {
   const sizes = new Map<string, number>()
   for (const line of stdout.split("\n")) {
-    const m = /^(\d+)\s+(.+)$/.exec(line.trim())
+    const m = /^\s*(\d+)\s(.+)$/.exec(line)
     if (m?.[1] && m[2]) sizes.set(m[2], Number.parseInt(m[1], 10))
   }
   return sizes
@@ -102,9 +102,10 @@ export async function smallIgnoredPaths(
   exec: ExecHost,
   worktreePath: string,
   regenerable: readonly string[] = [],
+  onLarge?: (path: string) => void,
 ): Promise<IgnoredWorkProbe> {
   try {
-    const status = await exec.run(["git", "status", "--porcelain", "-z", "--ignored"], {
+    const status = await exec.run(["git", "status", "--porcelain", "-z", "--untracked-files=normal", "--ignored"], {
       cwd: worktreePath,
       env: READ_ONLY_GIT_ENV,
     })
@@ -116,8 +117,9 @@ export async function smallIgnoredPaths(
 
     const sizes = await ignoredKb(exec, worktreePath, paths)
     return paths.filter((p) => {
-      const kb = sizes.get(p)
-      return kb !== undefined && kb <= MAX_IGNORED_ENTRY_KB
+      const large = (sizes.get(p) ?? 0) > MAX_IGNORED_ENTRY_KB
+      if (large) onLarge?.(p)
+      return !large
     })
   } catch {
     return "unknown"

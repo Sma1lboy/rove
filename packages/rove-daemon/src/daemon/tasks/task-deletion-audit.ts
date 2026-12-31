@@ -1,4 +1,4 @@
-import type { CheckpointsLeft } from "../contracts/child-contracts.ts"
+import type { CheckpointsLeft, LostWork } from "../contracts/child-contracts.ts"
 import type { DaemonTask } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 
@@ -68,12 +68,9 @@ export function auditDeletionFailed(taskId: string, task: DaemonTask | undefined
 
 function recoveryText(ref: string, commit: string, repo?: string, uncaptured: readonly string[] = []): string {
   const at = repo ? ` -C ${repo}` : ""
-  const gap =
-    uncaptured.length > 0
-      ? ` NOT captured (submodule / nested worktree — the snapshot holds only a commit pointer): ${uncaptured.join(", ")}.`
-      : ""
+  const gap = uncaptured.length > 0 ? ` NOT captured: ${uncaptured.join(", ")}.` : ""
   return (
-    `uncommitted work saved to ${ref} (${commit}).${gap} Recover with: ` +
+    `work saved to ${ref} (${commit}).${gap} Recover with: ` +
     `git${at} show ${ref}  |  git${at} restore --source=${ref} -- <path>  |  ` +
     `list all: git${at} for-each-ref refs/rove/salvage`
   )
@@ -96,6 +93,14 @@ export function auditWorktreeSalvaged(
   uncaptured: readonly string[] = [],
 ): void {
   logDaemonInfo(SUBSYSTEM, `salvaged worktree ${worktreePath} — ${recoveryText(ref, commit, undefined, uncaptured)}`)
+}
+
+export function auditWorkLost(worktreePath: string, { names, reason }: LostWork, taskId?: string): void {
+  const what = `${names.join(", ")}${reason ? ` (${reason})` : ""}`
+  logDaemonInfo(
+    SUBSYSTEM,
+    `removing ${worktreePath}${taskId ? ` of task ${taskId}` : ""} — NOT in any snapshot: ${what}`,
+  )
 }
 
 export function auditDeletionResidue(taskId: string, worktreePath: string, reason: string): void {
