@@ -67,4 +67,8 @@
     <string name="shell_file_saved">已把 %1$s 保存到「下载」</string>
     <string name="shell_pdf_locked">这个 PDF 有密码，点「打开」用别的应用查看。</string>
     <string name="shell_pdf_broken">读不出这个 PDF。</string>
+    <string name="shell_notices_needs">等你</string>
+    <string name="shell_notices_needs_about">会话在等你回答，或者出错了。</string>
+    <string name="shell_notices_done">已完成</string>
+    <string name="shell_notices_done_about">会话做完了这一轮。</string>
 </resources>

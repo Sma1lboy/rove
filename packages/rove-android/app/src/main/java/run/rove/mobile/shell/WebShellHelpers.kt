@@ -36,20 +36,25 @@ private const val TWO_FINGER_HOLD_MS = 800L
  * Injected at document start (bypassing CSP) so rove-web and relay-shell see the same shell and haptic
  * message channels they expect on iOS, plus a `<meta name="theme-color">` observer and viewport-fit=cover.
  * The top page only: the script also runs in frames, where a site open in the Browser panel would colour the system bars.
+ * It speaks through `_roveHost`, which `PageHost` answers for the computer's own page alone; `_roveShell`, an object every
+ * frame can call, let such a site rename the computer or open the Computers list, and is left to a WebView too old for the other.
  */
 internal val SHELL_SHIM_SCRIPT = """
 (function() {
   if (window.top !== window || window.__roveAndroidShell) return;
   window.__roveAndroidShell = true;
-  var bridge = window._roveShell;
-  if (bridge) {
+  var host = window._roveHost;
+  var old = window._roveShell;
+  var tell = host ? function(ask, body) { host.postMessage(JSON.stringify({ ask: ask, body: String(body) })); }
+    : old ? function(ask, body) { old.post(ask, String(body)); } : null;
+  if (tell) {
     window.webkit = window.webkit || {};
     window.webkit.messageHandlers = window.webkit.messageHandlers || {};
     window.webkit.messageHandlers.shell = {
-      postMessage: function(body) { bridge.postShell(String(body)); }
+      postMessage: function(body) { tell('shell', body); }
     };
     window.webkit.messageHandlers.haptic = {
-      postMessage: function(kind) { bridge.postHaptic(String(kind)); }
+      postMessage: function(kind) { tell('haptic', kind); }
     };
   }
   function initDom() {
@@ -63,7 +68,7 @@ internal val SHELL_SHIM_SCRIPT = """
       var t = document.querySelector('meta[name=theme-color]');
       // The sign-in page names no colour: its own background then, or the bars stay light around a dark page.
       var color = t && t.content || document.body && getComputedStyle(document.body).backgroundColor;
-      if (color && bridge) bridge.postThemeColor(color);
+      if (color && tell) tell('theme', color);
     }
     if (document.head) {
       new MutationObserver(postTheme).observe(document.head, { subtree: true, childList: true, attributes: true });
@@ -78,7 +83,7 @@ internal val SHELL_SHIM_SCRIPT = """
 })();
 """.trimIndent()
 
-private val PAGE_SCRIPTS = listOf("page", "back", "edges", "files", "held", "pdf")
+private val PAGE_SCRIPTS = listOf("page", "notify", "back", "edges", "files", "held", "pdf")
 
 /**
  * The shim above, then `assets/shell/page.js`, which adds what a WebView leaves out (`PageHost` answers it):
