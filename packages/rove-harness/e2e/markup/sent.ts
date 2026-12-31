@@ -33,7 +33,15 @@ export async function sentTo(home: string): Promise<Map<string, string>> {
 
 export async function freshFrom(home: string, before: ReadonlyMap<string, string>): Promise<Buffer[]> {
   const nth = (name: string) => Number(/-(\d{1,2})\.png$/.exec(name)?.[1] ?? 1)
-  const fresh = [...(await sentTo(home))].filter(([name]) => !before.has(name))
+  const since = async () => [...(await sentTo(home))].filter(([name]) => !before.has(name))
+  let fresh = await since()
+  for (let i = 0; i < 20; i++) {
+    await new Promise((done) => setTimeout(done, 700))
+    const now = await since()
+    const still = now.length > 0 && now.length === fresh.length
+    fresh = now
+    if (still) break
+  }
   fresh.sort(([a], [b]) => nth(a) - nth(b))
   return Promise.all(fresh.map(([, path]) => readFile(path)))
 }

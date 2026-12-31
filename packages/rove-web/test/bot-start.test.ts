@@ -28,6 +28,18 @@ test("a bot made with a purpose is sent it once and is not told to ask for it ag
   locale.set("en")
 })
 
+test("the Rove bot is asked for examples of someone without a terminal, with none of a programmer's words in them", () => {
+  for (const lang of ["en", "zh"] as const) {
+    locale.set(lang)
+    const hello = String(botRequest("rove").hello)
+    const examples = [...hello.matchAll(/“(.+?)[,，]?”|「(.+?)」/g)].map(([, en, zh]) => en ?? zh ?? "").slice(0, 3)
+    expect(examples).toHaveLength(3)
+    for (const example of examples) expect(example).not.toMatch(/[/`<>]|rove|worker|repo|仓库|path|路径/i)
+    expect(hello.length).toBeLessThanOrEqual(400)
+  }
+  locale.set("en")
+})
+
 test("every ready-made look is built from parts a new bot may have", () => {
   for (const look of [...Object.values(ROLES), OWNER_LOOK, ...roleLooks(20, [])]) expect(newLook(look)).toEqual(look)
 })

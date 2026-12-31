@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
+import { locale } from "../src/i18n/index.ts"
 import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/mods/rove-api-brief.ts"
+import { stepBrief } from "../src/transcript/live/step-brief.ts"
 import { ToolRow } from "../src/transcript/transcript-parts.tsx"
 
 const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
@@ -136,4 +138,63 @@ test("a rove call that failed keeps its name and its failure; the error shows on
   const made = row('rove api bot-create --name "Scout" --id scout', "BAD_ENGINE", true)
   expect(made).toContain("Making a bot called Scout")
   expect(made).not.toContain("Open Scout")
+})
+
+test("a row names the session by its title, also when the command holds its id in a variable", () => {
+  const said = (command: string) => brief(command)?.summary
+  const stop = 'id=T1\nrove api interrupt --task-id "$id"'
+  expect(said(stop)).toBe("Asking bot2 to stop for now")
+  expect(stepBrief({ name: "Bash", callId: "c1", input: { command: stop } }, titles, false)?.line).toBe(
+    "Asking bot2 to stop for now",
+  )
+  expect(said(`for s in T1; do rove api send --task-id \${s} --prompt "go on"; done`)).toBe("Passing word to bot2")
+})
+
+test("without a known title the row is a plain sentence, with no name in quotation marks", () => {
+  locale.set("zh")
+  const said = (command: string) => brief(command)?.summary
+  expect(said("rove api interrupt --task-id T9")).toBe("叫停这一轮")
+  expect(said("rove api send --task-id T9 --prompt hi")).toBe("带句话给一个会话")
+  expect(said("rove api send --task-id T1 --prompt hi")).toBe("带句话给「bot2」")
+  expect(said("for s in T1 T2; do rove api send --task-id $s --prompt hi; done")).toBe("带句话给一个会话")
+  locale.set("en")
+})
+
+test("a row of several commands says what was changed, else what came last", () => {
+  const asked = brief(
+    "rove api schema send\nrove api send --task-id T1 --prompt-file - <<'EOF'\nfirst\nEOF\nrove api list",
+  )
+  expect(asked).toEqual({ summary: "Passing word to bot2", full: "first" })
+  expect(
+    brief("cat <<'EOF' > n.md\nnotes\nEOF\nrove api send --task-id T1 --prompt-file - <<'EOF'\nsecond\nEOF")?.full,
+  ).toBe("second")
+  expect(brief("rove api schema send && rove api read-output --task-id T1")?.summary).toBe("Seeing what bot2 said")
+  expect(brief("rove api list; rove api gate-answer --gate g-1 --option a; rove api gates")?.summary).toBe(
+    "Answering the question from earlier",
+  )
+})
+
+test("an answer row leaves out (Recommended), in every language, for one answer and for several", () => {
+  const row = (output: string) =>
+    renderToStaticMarkup(
+      <ToolRow
+        tool={{
+          name: "AskUserQuestion",
+          callId: "c1",
+          summary: "",
+          input: { questions: [{ question: "Which?" }, { question: "When?" }] },
+        }}
+        failed={false}
+        output={output}
+        show={{ output: false }}
+      />,
+    )
+  const done = row('User has answered: "Which?"="Colourful (Recommended)", "When?"="今天（推荐）".')
+  expect(done).toContain("Colourful · 今天")
+  expect(done).not.toMatch(/Recommended|推荐/)
+  const half = row(
+    "The user replied in their own words instead of picking an option.\nAlready answered:\n- Which? → Colourful (Recommended)",
+  )
+  expect(half).toContain("Colourful")
+  expect(half).not.toContain("Recommended")
 })

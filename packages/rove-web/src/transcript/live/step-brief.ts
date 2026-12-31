@@ -1,6 +1,6 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { t } from "../../i18n/index.ts"
-import { commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
+import { changesSomething, commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
 import { shellCommandsInCodexExecScript } from "../tool-results.ts"
 import { type ToolLine, askedQuestions } from "../transcript-data.ts"
 
@@ -24,6 +24,7 @@ type Kind =
 interface Act {
   readonly kind: Kind
   readonly what: string
+  readonly changes?: boolean
 }
 
 export interface StepBrief {
@@ -111,7 +112,9 @@ function segmentActs(given: readonly string[], titleOf: TitleOf, depth: number):
   if (roveWords(given)) {
     const command = given.map((word) => `'${word.replaceAll("'", "")}'`).join(" ")
     const brief = roveApiBrief({ command }, titleOf)
-    return brief ? [{ kind: "rove", what: brief.summary }] : [{ kind: "run", what: "rove" }]
+    return brief
+      ? [{ kind: "rove", what: brief.summary, changes: changesSomething(given) }]
+      : [{ kind: "run", what: "rove" }]
   }
   let from = 0
   while (from < given.length && (KEYWORDS.has(given[from] as string) || /^[A-Za-z_]\w*=/.test(given[from] as string)))
@@ -161,7 +164,7 @@ function segmentActs(given: readonly string[], titleOf: TitleOf, depth: number):
 }
 
 function commandActs(given: string, titleOf: TitleOf, depth = 0): Act[] {
-  const command = given.replace(/\$\{[^}]*\}/g, "$X").replace(/\*\([A-Za-z.]+\)/g, "*")
+  const command = given.replace(/\$\{(?!\w+\})[^}]*\}/g, "$X").replace(/\*\([A-Za-z.]+\)/g, "*")
   if (command.includes("*** Begin Patch")) return patchActs(command)
   return commandSegments(command).flatMap((words) => segmentActs(words, titleOf, depth))
 }
@@ -216,7 +219,10 @@ function briefOf(acts: readonly Act[]): StepBrief | null {
   const told = kind === "git" && changed ? [changed] : acts.filter((act) => act.kind === kind && act.what)
   const whats = [...new Set(told.map((act) => act.what))]
   const first = whats[0] ?? ""
-  if (kind === "rove") return { name: "Rove", summary: first, line: first }
+  if (kind === "rove") {
+    const said = (told.find((act) => act.changes) ?? told.at(-1))?.what ?? ""
+    return { name: "Rove", summary: said, line: said }
+  }
   const summary = whats.length > 1 ? t("step.more", { first, n: whats.length - 1 }) : first
   const name = t(`step.${kind}`)
   return {

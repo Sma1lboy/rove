@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.9.360
+
+### Patch Changes
+
+- [#4524](https://github.com/Sma1lboy/rove/pull/4524) [`d27cf1b`](https://github.com/Sma1lboy/rove/commit/d27cf1b330f236889417cd9351deb518809ba6e9) **web** An address written as code in a chat, such as `http://localhost:8787/game/` or `localhost:5173/x`, is a link: a local one opens in Rove's Browser, on the phone too. A bot's chat on the phone has one … menu with New conversation, Browser and its spaces. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4527](https://github.com/Sma1lboy/rove/pull/4527) [`d816145`](https://github.com/Sma1lboy/rove/commit/d8161458706f6f0a19ea6dd179b3fa1781c17c72) **web** Clicking a file again the moment it says it did not open asks for it again — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4531](https://github.com/Sma1lboy/rove/pull/4531) [`7fb831e`](https://github.com/Sma1lboy/rove/commit/7fb831e3ab1392816b3e625e1c11b63d8360db68) **web** Clicking into a space or a page right after typing keeps the keyboard there. Within half a second of the last key, the click used to be undone and what you typed next went to the message box — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4521](https://github.com/Sma1lboy/rove/pull/4521) [`bfd98f1`](https://github.com/Sma1lboy/rove/commit/bfd98f18d862317d9755289393d35320a04404a2) **daemon · web** When Codex says that a conversation is open in another app, Rove no longer counts a message to it as sent; it tells you what the terminal shows. A Codex usage limit that ends on another day is read from Codex's own message, so the session goes on by itself then. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4536](https://github.com/Sma1lboy/rove/pull/4536) [`88d7f1c`](https://github.com/Sma1lboy/rove/commit/88d7f1c71c50784636ad59219dceceb622b2786c) **web** A long conversation reads the same page by page as in one piece. In Antigravity every command shows its own output, also while the page is open. A running Codex command is shown once when it ends. A picture stays with its Claude message, and what Claude writes for its own suggestions stays out of the chat. Search finds conversations whatever your ripgrep settings are. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4516](https://github.com/Sma1lboy/rove/pull/4516) [`dbf3578`](https://github.com/Sma1lboy/rove/commit/dbf3578efacaed5ee30308239808ead8d4272019) **web · tui** In the docs, Quick start now begins with the desktop app and the browser, before the terminal. It says how to get a coding agent if you have none, and that a plain folder works. The steps to make a first bot and the Desktop page now match the screen. The keyboard pages no longer mark working keys as "proposed". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4525](https://github.com/Sma1lboy/rove/pull/4525) [`f211044`](https://github.com/Sma1lboy/rove/commit/f2110441e310801c6fc054ed7971695741988229) **web** A file opened while a session is still loading gets the same width beside the file list as one opened later, so Forward and Edit stay in its toolbar — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4541](https://github.com/Sma1lboy/rove/pull/4541) [`f57757d`](https://github.com/Sma1lboy/rove/commit/f57757db56ab7b09bbd18de1549c8b0736470b76) **web** A step that is still running reads as short and plain as a finished one, instead of Claude's raw terminal line with its command and output. The first page and the wait after sending no longer speak of worktrees, and a row of the first page no longer repeats itself in a tooltip. Commands over several lines, failed steps and steps that wait for your approval say so in your language, and Claude's own tips are left out. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4537](https://github.com/Sma1lboy/rove/pull/4537) [`3fea084`](https://github.com/Sma1lboy/rove/commit/3fea0844c2de1310e0b806ae71aa25d3060455fe) **web** An Inbox row no longer shows a branch name that Rove made up, and Claude's own last option on a question card, "Type something else", is in the language of the page — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4519](https://github.com/Sma1lboy/rove/pull/4519) [`a89c9d3`](https://github.com/Sma1lboy/rove/commit/a89c9d372e23318fe360e1ff4625832f0652329b) **daemon · web** A session that waits for its usage limit now goes on when the limit resets even if its engine is gone by then, for example after a restart: Rove reopens the conversation and sends one message. A session you quit, closed, archived or marked done stays closed. When Rove cannot be sure the session went on, it stays in the Inbox with **Continue** instead of being forgotten. If Claude Code goes on by itself at the reset, Rove sends nothing. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4542](https://github.com/Sma1lboy/rove/pull/4542) [`6073553`](https://github.com/Sma1lboy/rove/commit/607355377c2b9640ba0eca055b4b75fad9aeafb4) **web** On a computer the message box has the keyboard again after Stop. Edit, Remove and Send no longer show a waiting message's words twice while its row closes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4538](https://github.com/Sma1lboy/rove/pull/4538) [`67c0f8f`](https://github.com/Sma1lboy/rove/commit/67c0f8f6d5e70d65ae5dedca03003fc98ac22789) **web** `rove api web nav <url>` now also works without Rove Desktop: the page opens in Rove Web's Browser panel, so an agent no longer fails first. A page, file or diff shown for a session nobody is looking at is kept and opens when you come to that session, and the answer to `panel-show` says so and gives the panel's state after it acted — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4549](https://github.com/Sma1lboy/rove/pull/4549) [`6d78ac9`](https://github.com/Sma1lboy/rove/commit/6d78ac90f107f34fff3c9da0b041abb84450ba1f) **tui · web · cli** Removing a session leaves the project's other worktrees alone — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4539](https://github.com/Sma1lboy/rove/pull/4539) [`8d0bd86`](https://github.com/Sma1lboy/rove/commit/8d0bd86a93a6a9e91b662025be5de30a99fe4a17) **web · cli** `rove api panel-show --view browser --path` shows a plain HTML file, or a folder with an `index.html`, of the session without a server, so agents that each start one on the same port no longer show each other's page — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4522](https://github.com/Sma1lboy/rove/pull/4522) [`d69d64e`](https://github.com/Sma1lboy/rove/commit/d69d64e2437dcc4a0e82f0f98b8dcf666bdea666) **web** Clicking a terminal pane in the sidebar now shows it, also when the chat was in front or the terminal was not open, and splitting a terminal brings the new pane into view. Bots, which have no terminal, no longer list panes or offer to split. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4544](https://github.com/Sma1lboy/rove/pull/4544) [`371ea2e`](https://github.com/Sma1lboy/rove/commit/371ea2e243d128995c23835b4d2350dc84dcb62f) **web** On a phone, a session opens in Chat. To land in the terminal instead, turn **Open sessions in Chat** off in Settings. A session you switched to the terminal stays there. A session with nothing said yet shows an empty conversation instead of terminal text, and one whose engine asks to trust the folder opens on that question, on a computer too. The wave of dots of a new session plays when you send the first message again, never later. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4520](https://github.com/Sma1lboy/rove/pull/4520) [`1b581db`](https://github.com/Sma1lboy/rove/commit/1b581dbd0f5adda7cfe073eee22f4e2438d318d0) **web** Pages in the Browser arrive the way the dev server sends them: files that are always compressed load, pages that are not in UTF-8 are readable, a page sent in parts shows its first part at once, and an app's own requests no longer get Rove's script in the answer. On your own network, uploads can be up to 100 MB. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4518](https://github.com/Sma1lboy/rove/pull/4518) [`2470283`](https://github.com/Sma1lboy/rove/commit/24702835cc984211a6f7b77a079a3198be543c82) **web** A page in the Browser comes back by itself after its dev server restarts. Before, a Vite 6 or 7 page could stop at "Could not reach", and other pages never noticed that their live connection was gone. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4543](https://github.com/Sma1lboy/rove/pull/4543) [`6d70014`](https://github.com/Sma1lboy/rove/commit/6d700140ff467811261666bea6a88865810891c2) **web** "Type something else" on a question card of Claude Code opens a text field and sends your words as the answer; before, pressing it did nothing you could see. The same for "Tell Claude what to change" on a plan. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4529](https://github.com/Sma1lboy/rove/pull/4529) [`731ecdc`](https://github.com/Sma1lboy/rove/commit/731ecdcc28797a6170b6199cd9f7f1d18a750962) **web · tui · cli** A worktree with clean submodules can be removed. Changes, stashes and commits no remote has in a submodule are named, and the forced step is offered. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4529](https://github.com/Sma1lboy/rove/pull/4529) [`731ecdc`](https://github.com/Sma1lboy/rove/commit/731ecdcc28797a6170b6199cd9f7f1d18a750962) **web · tui · cli** Before a worktree is removed, commits no branch, tag or remote holds are saved to a salvage ref, and a forced removal names whatever a snapshot cannot hold. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4550](https://github.com/Sma1lboy/rove/pull/4550) [`2dd02f5`](https://github.com/Sma1lboy/rove/commit/2dd02f51a7af372b3df51803bff6990c16f26a27) **tui** Closing Rove while its welcome is still open no longer greets you next time with "Sidebar rows now take two lines", a change you never saw. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4535](https://github.com/Sma1lboy/rove/pull/4535) [`ba3e496`](https://github.com/Sma1lboy/rove/commit/ba3e4966ff4b0618f01a2d2eb0e597d52655560a) **web** A session opens on its Chat in every browser, also one that was started elsewhere, so a question shows its card with buttons and not the raw terminal. A tab or layout you picked in this browser stays. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4540](https://github.com/Sma1lboy/rove/pull/4540) [`6049a63`](https://github.com/Sma1lboy/rove/commit/6049a63df8220b09718f53052f29ea20e28c7c27) **web** When the line drops while you stop a turn, Stop finishes its work once the line is back: your words are in the message box, and no longer in the agent's input box as well. If Rove cannot tell where they are, it says so instead of "did not reach the agent". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4534](https://github.com/Sma1lboy/rove/pull/4534) [`f1fc5ef`](https://github.com/Sma1lboy/rove/commit/f1fc5ef6e63eb254c455d0928b63e0f6f3f583f7) **web** Your words no longer get lost when the line drops while a waiting message is taken back, edited or stopped, or when the page closes at that moment: they are in the message box, or shown as not delivered. Send takes the text as it is when you press it, and what you type while a picture uploads stays in the box. A very long message, and one with many answers after it, is recognised as arrived. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.359
 
 ### Patch Changes

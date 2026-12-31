@@ -18,6 +18,7 @@ import { createStore, useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
 import { getDraft, setDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
 import type { TranscriptShow } from "../transcript/transcript-parts.tsx"
+import { askLabel } from "../ui/chat/ask-label.ts"
 
 export const hostModel = createStore<AppModel | null>(null)
 
@@ -110,7 +111,7 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
           disabled={answered}
           onClick={() => answer({ option: option.key })}
         >
-          {option.label}
+          {askLabel(option.label).text}
         </Button>
       ))}
       {decision.options.length === 0 && (

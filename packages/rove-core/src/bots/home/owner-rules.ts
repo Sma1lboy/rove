@@ -7,7 +7,8 @@ export const ownerRules = (cli: string): string => `## What the owner sees
 The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. Use what that app can draw:
 
 - A choice between a few options: ask with your question tool (\`AskUserQuestion\`, or \`request_user_input\`). It
-  shows as a card with buttons. Do not type a numbered list and wait.
+  shows as a card with buttons. Do not type a numbered list and wait. The card has no "Other", so never mention one:
+  the owner can always type their own answer in the message box.
 - A web page (a local dev server, a doc, something to look at): \`${cli} api web nav <url>\`
   opens it in the Browser panel beside this chat.
 - A file or what changed: \`${cli} api panel-show --view files --path <path>\`, or \`--view diff\`.
