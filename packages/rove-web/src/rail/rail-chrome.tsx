@@ -38,6 +38,8 @@ import {
   railWidth,
 } from "./rail-layout.ts"
 
+const BESIDE = ":scope > main [data-blocks], :scope > main > [data-group-chat]"
+
 export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }) {
   useLocale()
   const from = useRef<{ width: number; kept: number | null }>({ width: 0, kept: null })
@@ -49,6 +51,7 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
     <ResizeGrip
       edge="right"
       className={RAIL_GRIP}
+      beside={(grip) => grip.parentElement?.querySelector(BESIDE)}
       title={t("layout.railResize")}
       aria-valuenow={Math.round(width ?? RAIL_DEFAULT_PX)}
       aria-valuemin={RAIL_MIN_PX}

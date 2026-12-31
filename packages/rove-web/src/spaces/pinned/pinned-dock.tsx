@@ -1,14 +1,23 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { ResizeGrip } from "@sma1lboy/rove-ui/resize-grip.tsx"
+import { ResizeGrip, gapAfter } from "@sma1lboy/rove-ui/resize-grip.tsx"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { openSpace } from "../../shell/layout.ts"
 import { useStore } from "../../store.ts"
 import { dragLayout, slideLayout } from "../../ui.ts"
-import { PIN_BAR, PIN_BOX, PIN_DOCK, PIN_NAME, PIN_REST_PX, PIN_SHUT, PIN_SLIDE } from "../../ui/pages/spaces.ts"
+import {
+  PIN_BAR,
+  PIN_BOX,
+  PIN_DOCK,
+  PIN_GAP_PX,
+  PIN_NAME,
+  PIN_REST_PX,
+  PIN_SHUT,
+  PIN_SLIDE,
+} from "../../ui/pages/spaces.ts"
 import { SpaceIcon } from "../space-icon.tsx"
 import { spacesOf } from "../space-list.ts"
 import { type Pin, pins, setPin, showPin } from "./pins.ts"
@@ -83,6 +92,7 @@ function Dock({ session, pin, title, icon }: { session: string; pin: Pin; title:
       {open && (
         <ResizeGrip
           edge="bottom"
+          style={gapAfter(PIN_GAP_PX)}
           title={t("spaces.pin.resize")}
           aria-valuenow={height}
           aria-valuemin={LEAST_PX}

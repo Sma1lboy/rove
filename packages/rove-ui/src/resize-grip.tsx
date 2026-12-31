@@ -4,28 +4,45 @@ import { cn } from "./cn"
 
 const NUDGE_PX = 16
 const LINE =
-  "after:absolute after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120 after:content-[''] hover:after:opacity-100 active:after:bg-primary active:after:opacity-100 focus-visible:after:bg-ring focus-visible:after:opacity-100 motion-reduce:after:transition-none"
+  "after:absolute after:rounded-full after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120 after:content-[''] hover:after:opacity-100 active:after:bg-primary active:after:opacity-100 focus-visible:after:bg-ring focus-visible:after:opacity-100 motion-reduce:after:transition-none"
+
+const UPRIGHT =
+  "w-[calc(var(--grip-in,6px)+var(--grip-gap,0px)+3px)] cursor-col-resize after:top-[var(--grip-top,0px)] after:bottom-[var(--grip-bottom,0px)] after:w-0.5"
+const LEVEL =
+  "h-[calc(var(--grip-in,6px)+var(--grip-gap,0px)+3px)] cursor-row-resize after:inset-x-[var(--grip-top,0px)] after:h-0.5"
 
 const EDGE = {
-  left: "inset-y-0 left-[calc(-1*var(--grip-out))] w-[calc(--spacing(1.5)+var(--grip-out))] cursor-col-resize [--grip-out:3px] after:inset-y-0 after:left-(--grip-out) after:w-0.5 after:-translate-x-1/2",
-  right:
-    "inset-y-0 right-[calc(-1*var(--grip-out))] w-[calc(--spacing(1.5)+var(--grip-out))] cursor-col-resize [--grip-out:3px] after:inset-y-0 after:right-(--grip-out) after:w-0.5 after:translate-x-1/2",
-  bottom:
-    "inset-x-0 bottom-[calc(-1*var(--grip-out))] h-[calc(--spacing(1.5)+var(--grip-out))] cursor-row-resize [--grip-out:3px] after:inset-x-0 after:bottom-(--grip-out) after:h-0.5 after:translate-y-1/2",
-  column:
-    "cursor-col-resize after:inset-y-3 after:left-(--grip-line) after:w-0.5 after:-translate-x-1/2 after:rounded-full",
-  row: "cursor-row-resize after:inset-x-3 after:top-(--grip-line) after:h-0.5 after:-translate-y-1/2 after:rounded-full",
+  left: `inset-y-0 left-[calc(-3px-var(--grip-gap,0px))] ${UPRIGHT} after:left-[calc(2px+var(--grip-gap,0px)/2)]`,
+  right: `inset-y-0 right-[calc(-3px-var(--grip-gap,0px))] ${UPRIGHT} after:right-[calc(2px+var(--grip-gap,0px)/2)]`,
+  bottom: `inset-x-0 bottom-[calc(-3px-var(--grip-gap,0px))] ${LEVEL} after:bottom-[calc(2px+var(--grip-gap,0px)/2)]`,
+  column: `${UPRIGHT} after:right-[calc(2px+var(--grip-gap,0px)/2)]`,
+  row: `${LEVEL} after:bottom-[calc(2px+var(--grip-gap,0px)/2)]`,
 } as const
 
-const BEFORE_PX = 1
-const AFTER_PX = 3
+const ENDS_PX = 12
+const BORDER_PX = 1
+
+const ends = (top = 0, bottom = 0) => ({
+  "--grip-top": `${top + ENDS_PX}px`,
+  "--grip-bottom": `${bottom + ENDS_PX}px`,
+})
+
+export const gapAfter = (px: number): CSSProperties =>
+  ({ "--grip-gap": `${px}px`, "--grip-in": `${BORDER_PX}px`, ...ends() }) as CSSProperties
 
 export function gapGrip(edge: "column" | "row", gap: { x: number; y: number; w: number; h: number }): CSSProperties {
-  const across = (edge === "column" ? gap.w : gap.h) + BEFORE_PX + AFTER_PX
-  const line = { "--grip-line": `${BEFORE_PX + (edge === "column" ? gap.w : gap.h) / 2}px` }
   return edge === "column"
-    ? { ...line, left: gap.x - BEFORE_PX, top: gap.y, width: across, height: gap.h }
-    : { ...line, left: gap.x, top: gap.y - BEFORE_PX, width: gap.w, height: across }
+    ? { ...gapAfter(gap.w), left: gap.x - BORDER_PX, top: gap.y, height: gap.h }
+    : { ...gapAfter(gap.h), left: gap.x, top: gap.y - BORDER_PX, width: gap.w }
+}
+
+function runBeside(grip: HTMLElement, beside: Element | null | undefined): void {
+  const own = grip.getBoundingClientRect()
+  const at = beside?.getBoundingClientRect()
+  const line = at && ends(at.top - own.top, own.bottom - at.bottom)
+  for (const name of ["--grip-top", "--grip-bottom"] as const)
+    if (line) grip.style.setProperty(name, line[name])
+    else grip.style.removeProperty(name)
 }
 
 export function ResizeGrip({
@@ -38,6 +55,9 @@ export function ResizeGrip({
   onPointerDown,
   onMouseDown,
   onKeyDown,
+  onPointerEnter,
+  onFocus,
+  beside,
   title,
   ...rest
 }: {
@@ -46,6 +66,7 @@ export function ResizeGrip({
   onResize?: (moved: number) => void
   onResizeEnd?: (how: "drop" | "cancel" | "press") => void
   onNudge?: (moved: number) => void
+  beside?: (grip: HTMLElement) => Element | null | undefined
 } & HTMLAttributes<HTMLDivElement>) {
   const down = edge === "bottom" || edge === "row"
   const stop = useRef<(() => void) | undefined>(undefined)
@@ -59,6 +80,14 @@ export function ResizeGrip({
       tabIndex={onNudge ? 0 : undefined}
       title={title}
       className={cn("absolute z-5 touch-none outline-none", LINE, EDGE[edge], className)}
+      onPointerEnter={(e) => {
+        onPointerEnter?.(e)
+        if (beside) runBeside(e.currentTarget, beside(e.currentTarget))
+      }}
+      onFocus={(e) => {
+        onFocus?.(e)
+        if (beside) runBeside(e.currentTarget, beside(e.currentTarget))
+      }}
       onPointerDown={(e) => {
         onPointerDown?.(e)
         if (!onResize || e.button !== 0 || e.defaultPrevented) return
