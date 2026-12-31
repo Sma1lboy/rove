@@ -2,7 +2,7 @@
 
 Web 手机版（`packages/rove-web`，390 宽）是功能和布局的参照，这份表记它和 iOS app（`packages/rove-ios`）的差距，由「rove · iOS 界面对齐」routine 每轮更新。另外两份对照的范围不同：[`packages/rove-ios/docs/PARITY.md`](../packages/rove-ios/docs/PARITY.md) 是原生页面 ↔ TUI，[`web/PARITY.md`](web/PARITY.md) 是 web ↔ TUI。
 
-上次盘点：2026-12-28，第 17 轮，main `de00ecc4c9`。
+上次盘点：2026-12-31，第 18 轮，main `1b581dbd0f`。
 
 ## 这轮起对照的对象变了
 
@@ -42,6 +42,8 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 
 12-24 以来（第 17 轮）：会话标题栏有了 Share 按钮，Watch 和 Work together 的链接在一个面板里（#4358、#4366）；空间的地址能在手机上打开它所在的那台电脑（#4059），空间能放在会话的 Chat 上面（#4364），能从侧栏隐藏（#4375）；Chat 和 Markdown 画 LaTeX 公式（#4365），代理回复逐字平滑出现（#4201），能在 bot 的聊天里 @ 别的 bot 和会话（#4303）；中继下录音和视频边下边播（#3903）；别的电脑上的 localhost 页面能在 Browser 面板里打开（#4326、#4327）；手机可以设成默认进 Chat（#4129）；提问卡片能跳过（#4210）；所有地方共用一个引擎菜单，会话运行中也能换模型（#4163）；附件显示上传进度、断线后续传（#4317、#4256）；bot 的脸换成毛绒形象（#4106）；同一网络里浏览器和电脑直连（#4246）。碰到外壳的是录音和视频、分享链接、空间地址、直连，见下表。这轮在 app 里打开过首页、Files、视频、录音、Share 面板和一个空间；没有重跑 tour，LaTeX、bot 聊天、提问卡片和上传进度没在 app 里看。
 
+12-28 以来（第 18 轮，150 个提交）：Browser 面板改得最多。localhost 和电脑所在网络的地址不用再点确认就打开（#4480），页面跳去别的网站时标签页跟着走（#4485），开发服务器重启后页面自己回来（#4518），视频能拖进度（#4495）；在页面上标注后 Add to chat 发的是画过的那一段，不再要求共享标签页（#4441、#4497），标注时页面能滚动（#4377）。别的：bot 能用表情回应（#4453、#4478），发给正在干活的 bot 的消息在它下一步送到（#4425），分享链接在聊天里是一张卡片（#4445），New session、聊天和群聊共用一个输入框（#4448），选模型或推理强度立刻生效（#4466），少了一批二次确认和重复的提示（#4467 到 #4475），首次打开时能在 Rove 里装引擎（#4503、#4505），页面语言跟着读者（#4507）。电脑上的会话改成能拖的分块（#4429），手机上没有。碰到外壳的是 Browser 面板的标注和局域网地址，见下表。这轮在 app 里打开过首页、Bots、Browser 面板（局域网配对和中继各一次），画过一笔并 Add to chat；没有重跑 tour，Inbox、More、表情回应、分享卡片没在 app 里看。
+
 ## 外壳能力
 
 状态：**已接上**、**有 PR**、**缺**（外壳能做）、**缺后端**、**不做**、**没验证**。
@@ -60,9 +62,9 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 | 长按图片 | `<img>` | 已接上（#4051）：以前没反应，代理给的截图存不下来。现在有分享、存到照片、拷贝；要一项只能添加照片的新权限 |
 | 长按链接 | `<a href>` | 已接上（#4051）：以前没反应。现在有打开、拷贝链接、分享。会话行自己的长按菜单不受影响 |
 | 点状态栏回到顶部 | 页面里各自滚动的列表 | 已接上（#4051）：以前没反应。现在列表、文档和 PDF 都会回到顶部 |
-| 中继下边下边播 | `media.tsx`、`sw-media.js` 的 service worker | **有 PR** [#4397](https://github.com/Sma1lboy/rove/pull/4397)：外壳没有 service worker，录音和视频要整个下完才能播，超过 200 MB 打不开。PR 用 `rove-media:` 通道，从页面自己的加密通道里按 256 KB 一块读 |
-| 别人分享的会话或空间的链接 | `window.open`、`<a>`，地址带自己的凭证 | **有 PR** [#4397](https://github.com/Sma1lboy/rove/pull/4397)：PR 之后盖一层 Safari 页，用 Safari 自己的存储，不动 app 的登录 |
-| 另一台电脑上的空间地址 | `linked-computer.ts` 的 `?space=…&on=…` | **有 PR** [#4397](https://github.com/Sma1lboy/rove/pull/4397)：页面自己换了电脑，电脑列表却把原来那台改成了新电脑的名字。PR 让外壳切到那台电脑再打开 |
+| 中继下边下边播 | `media.tsx`、`sw-media.js` 的 service worker | 已接上（#4397）：外壳没有 service worker，录音和视频要整个下完才能播，超过 200 MB 打不开。现在用 `rove-media:` 通道，从页面自己的加密通道里按 256 KB 一块读 |
+| 别人分享的会话或空间的链接 | `window.open`、`<a>`，地址带自己的凭证 | 已接上（#4397）：现在盖一层 Safari 页，用 Safari 自己的存储，不动 app 的登录 |
+| 另一台电脑上的空间地址 | `linked-computer.ts` 的 `?space=…&on=…` | 已接上（#4397）：页面自己换了电脑，电脑列表却把原来那台改成了新电脑的名字。现在外壳切到那台电脑再打开 |
 | 同一网络直连（域名打开时） | `relay/direct/follow.ts` | **缺 web 入口**：web 在 app 里不启用它（`followDirect` 遇到 `appShell()` 就返回） |
 | 附件选图、拍照 | `native-attach.ts` → `messageHandlers.attach` | 已接上：原生面板，有最近照片、相机和文件 |
 | 引擎图标选图 | `settings-engines.tsx` 的 `<input type=file>` | 没验证：WebKit 自带选择器，要点按才弹 |
@@ -71,6 +73,9 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 | 终端粘贴图片 | `navigator.clipboard.read` | 已接上（#3659）：局域网页面读得到 iOS 剪贴板里的图片。中继页用 WebKit 自己的，没验证 |
 | Browser 面板经中继开 localhost | `local-proxy-client.ts` 的 service worker | 已接上（#3659）：`WKWebView` 没有 service worker，外壳在面板位置盖一个原生网页视图，请求走页面自己的加密通道。图片、POST、重定向、流式响应、WebSocket、Vite 热更新、圈选元素都试过；在里面打字没试 |
 | Browser 面板开不让嵌套的网站 | `browser-url.ts` 的 `refuses` | 已接上（#3757）：页面只给「在外部打开」，点了在 app 上盖一层 Safari 页。要像 Rove Desktop 那样画在面板里，还差 web 那边给一个入口 |
+| Browser 面板里标注页面再 Add to chat | `browser-annotate.tsx`、`markup/`；按钮只在 `inIosApp()` 为假时出现 | 直连配对（局域网、Tailscale、隧道）：**有 PR** [#4528](https://github.com/Sma1lboy/rove/pull/4528)。web 靠外壳的 `port` 通道判断「在 app 里」，外壳以前每个页面都给这个通道，所以直连时铅笔也没了；PR 之后只在中继页给。中继：**缺 web 入口**，页面画在外壳自己的网页视图里，web 的页面代理进不去 |
+| Browser 面板开电脑所在网络的地址（`192.168.x.x:3000`） | `browser-view.tsx` 的 `lan`，同样看 `inIosApp()` | 直连配对：**有 PR** [#4528](https://github.com/Sma1lboy/rove/pull/4528)，以前显示「Only https pages open here」。中继：**缺 web 入口**，而且 `rove.proxyRegisterGrant` 对这类地址报的端口是 0，外壳不知道该画哪台主机 |
+| Browser 面板的地址栏跟着页面里的跳转走 | `frame-link.ts` 的 `watchOwn`、`page-keeper.ts` | 直连配对：和 Safari 一样。中继：**没验证**，读代码看是不跟的（`watchOwn` 要读 iframe 的文档，外壳那个 iframe 是空的） |
 | 定位卡片 | `cards/location-card.tsx` | **缺**：app 没有声明定位权限。加一项系统权限会影响审核，先问他 |
 | 通知 | `web-push.ts`（Web Push + service worker） | **缺后端**：`WKWebView` 没有 Web Push，bridge 没有 APNs 通道 |
 | 换电脑、电脑名 | `rail-phone.tsx`、`relay-shell.ts` → `messageHandlers.shell` | 已接上：`computers` 打开原生电脑列表，`host:<名字>` 给列表命名 |
@@ -86,16 +91,31 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 
 ## 下一轮的顺序
 
-1. [#4397](https://github.com/Sma1lboy/rove/pull/4397) 合入后把表里三行改成已接上。
-2. 通知是现在最大的缺口：web 手机版在 Safari 里装到主屏能收 Web Push，而且 #3815 起默认打开，app 一条都收不到。要么 bridge 加 APNs，要么接受只有 app 在前台时的本地通知。仍要他定方向。
-3. 真机上点一遍：扫码、按住说话（局域网和中继各一次）、在 localhost 页面里打字、引擎图标选图、点一个 GitHub 链接（装了 GitHub app 时应进 app）、存一张图片、横屏看 PDF、经中继放一段视频（锁屏、画中画、静音键）。
-4. web 侧要看一眼：手机首页侧栏顶上的 Bots 分组行（`rail-phone.tsx` 里点它打开 Bots 页）和底部标签栏的 Bots 做同一件事，没有 bot 时只剩一行标题。
-5. web 侧：直连在 app 里是关着的，要不要开由 web 定。终端里的 localhost 链接打开手机自己的端口，这个缺陷 #4136 已经修好。
-6. web 侧的小问题：Files 开着一个文件标签时在 Views 里选 Browser，看到的还是那个文件；PDF 页的 Open 链接触摸区横向超出 6px，在那里不能滑动返回；设置的通知一节在 app 里还让人「添加到主屏幕」。
+1. 中继是多数人用 app 的路，Browser 面板在这条路上还缺铅笔、局域网地址和地址栏跟随。根因是 `WKWebView` 没有 service worker，外壳只好自己画页面。第 18 轮在托管模拟器上试了 App-Bound Domains（见下一节）：列进 `WKAppBoundDomains` 的域名上，app 的页面、同站的 iframe 和外壳自带的中继加载页都能注册 service worker。照这个做，托管中继上 app 能走和 Safari 同一条路，不用 web 加入口。它会改 `Info.plist`，也改每个中继用户打开页面的方式，先要他点头。
+2. 通知仍是最大的缺口：web 手机版在 Safari 里装到主屏能收 Web Push，app 一条都收不到，App-Bound Domains 也不带来 Push（`PushManager` 仍然没有）。要么中继加一个转发到 APNs 的口子（要他建 APNs 密钥、放进中继、给 app 开推送能力），要么像 Android 那样只在 app 还活着时发本地通知（离开 app 约半分钟内有效）。仍要他定方向。
+3. [#4528](https://github.com/Sma1lboy/rove/pull/4528) 合入后把表里两行改成已接上。
+4. 真机上点一遍：扫码、按住说话（局域网和中继各一次）、在 localhost 页面里打字、用手指在页面上标注、引擎图标选图、点一个 GitHub 链接（装了 GitHub app 时应进 app）、存一张图片、横屏看 PDF、经中继放一段视频（锁屏、画中画、静音键）。
+5. web 侧要看一眼：`inIosApp()` 现在等于「中继下的 app」，`browser-view.tsx` 里两处用它关功能，直连在 app 里也是关着的（`followDirect` 遇到 `appShell()` 就返回）；设置的通知一节在 app 里还让人「添加到主屏幕」；没有自己底色的页面（纯文字的开发页）在深色主题的 Browser 面板里是黑字压黑底，Safari 里没对照过。
+6. web 侧的小问题：手机首页侧栏顶上的 Bots 分组行和底部标签栏的 Bots 做同一件事；首页右下角的搜索按钮盖住最后一行的状态点；Files 开着一个文件标签时在 Views 里选 Browser，看到的还是那个文件；PDF 页的 Open 链接触摸区横向超出 6px，在那里不能滑动返回。
+
+## App-Bound Domains 的试验（第 18 轮）
+
+托管模拟器，iOS 26，运行 [52955225903](https://github.com/Sma1lboy/rove/actions/runs/52955225903)，脚本是 `probe/ios-r18` 分支的 `e2e/r18/sw-spike.sh`。一台 https 小服务器挂在 `app.rovetest.dev` 和 `frames.rovetest.dev`，页面注册一个 service worker，让它回答 `/__port/x`。
+
+| | 现在的 app | `WKAppBoundDomains: [rovetest.dev]` 加 `limitsNavigationsToAppBoundDomains` |
+|---|---|---|
+| 页面里有 `navigator.serviceWorker` | 没有 | 有 |
+| 页面自己注册后取 `/__port/x` | 注册不了 | 「from the worker」 |
+| 另一个子域名的 iframe 里注册后取 | 注册不了 | 「from the worker」 |
+| 外壳用 `loadSimulatedRequest` 给的中继加载页里注册后取 | 外壳的假 `serviceWorker` 应了注册，请求落到网络 | 「from the worker」 |
+| `PushManager`、`Notification` | 没有 | 没有 |
+
+没试的：真的中继和预览域名（bridge 要求预览域名和中继不在同一个域名下，两个都得列进去，跨站 iframe 没试）；列进去以后原来存的配对还在不在；自建中继和局域网的电脑要留在现在这条路上，两种电脑之间切换得换一个网页视图；`rove-media:` 和外壳别的脚本在这种页面上照不照常（探针自己的脚本能跑）；最多只能列 10 个域名。
 
 ## 验证手法里的坑
 
-- **这台 Mac 上不开 iOS 模拟器**（owner 的规矩；第 17 轮开了一台，当时本机负载到了 160 以上）。本机只编译，走 `/tmp/heavy.sh`。运行和截图放 GitHub Actions：推一条 `probe/…` 分支，改那条分支上的 `ios.yml`，`gh workflow run ios.yml --ref <分支>`，图片当产物上传。第 17 轮的整套脚本在 [`probe/ios-r17` 分支的 `e2e/r17`](https://github.com/Sma1lboy/rove/tree/probe/ios-r17/packages/rove-harness/e2e/r17)：本机 https 中继、三台假电脑、在 app 页面里执行脚本的探针、新旧两版各走一遍。下面几条讲本机模拟器的，在那里也用得上。
+- **这台 Mac 上不开 iOS 模拟器**（owner 的规矩；第 17 轮开了一台，当时本机负载到了 160 以上）。本机只编译，走 `/tmp/heavy.sh`。运行和截图放 GitHub Actions：推一条 `probe/…` 分支，改那条分支上的 `ios.yml`，`gh workflow run ios.yml --ref <分支>`，图片当产物上传，一轮 15 到 25 分钟。第 18 轮的整套脚本在 [`probe/ios-r18` 分支的 `e2e/r18`](https://github.com/Sma1lboy/rove/tree/probe/ios-r18/packages/rove-harness/e2e/r18)（第 17 轮那条分支已经不在了）：本机 https 中继、局域网和中继各一台假电脑、在 app 页面里执行脚本的探针、新旧两版各走一遍。下面几条讲本机模拟器的，在那里也用得上。
+- 探针走查里的几个坑：要让 Browser 面板一打开就停在某个地址，往 `localStorage` 写 `rove.web.panels` 和 `rove.web.phoneView` 再重启 app（照 `web-markup.ts`），但页面还开着时会把自己的状态写回去，先 `removeItem` 再写；更稳的是给 `input.browser-url` 赋值后发一个 Enter。底部标签栏带角标时按钮的文字是「Inbox7」，按文字找不到。要在面板里那个跨源的页面里动手，给探针加一条 `forMainFrameOnly: false` 的用户脚本，父页面 `postMessage` 叫它做事；在里面画线用 `PointerEvent`，和 `web-markup.ts` 在 WebKit 里的做法一样。
 - 只查 `WKWebView` 的行为时不用模拟器：`swiftc` 编一个 macOS 命令行程序，把外壳的 Swift 文件和页面脚本直接带进去，几秒一轮。macOS 上 `navigator.serviceWorker` 存在，要先 `delete Navigator.prototype.serviceWorker`。
 - iframe 的 `load` 事件不经过 `window`，要在 `document` 上用捕获阶段听。
 - 模拟器和构建产物放外置盘：`xcrun simctl --set /Users/jacksonc/i/.simulators …`，`xcodebuild -destination 'generic/platform=iOS Simulator' -derivedDataPath /Users/jacksonc/i/.xcode-derived/rove-ios-r9`。xcodebuild 看不到这个设备集，构建完用 `simctl install`/`launch`。不带 `-derivedDataPath` 会报 `You don't have permission to save the file "repositories"`。
