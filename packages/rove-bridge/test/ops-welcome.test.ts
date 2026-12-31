@@ -5,7 +5,8 @@ import { fakeApi } from "./task-ops-harness.ts"
 const real = { ...welcomeDeps }
 beforeEach(() => {
   welcomeDeps.cwd = () => "/work/app"
-  welcomeDeps.gitOnPath = () => true
+  welcomeDeps.gitReady = () => true
+  welcomeDeps.connected = () => true
   welcomeDeps.engines = async () => ({ usable: ["codex", "claude"], signedOut: [] })
   welcomeDeps.repoOf = (dir) => (dir === "/work/app" ? "/work/app" : null)
   welcomeDeps.branchOf = () => "feat/x"
@@ -25,6 +26,7 @@ describe("welcome.env", () => {
       ],
       signedOut: [],
       git: true,
+      connected: true,
       start: { repo: "/work/app", label: "app", baseRef: "feat/x", engine: "claude" },
       project: "/work/app",
     })
@@ -36,11 +38,34 @@ describe("welcome.env", () => {
     welcomeDeps.repoOf = () => "/work/app"
     welcomeDeps.cwd = () => null
     expect(await probe()).toMatchObject({ git: true, start: null })
-    welcomeDeps.gitOnPath = () => false
+    welcomeDeps.gitReady = () => false
     expect(await probe()).toMatchObject({ git: false, start: null })
-    welcomeDeps.gitOnPath = () => true
+    welcomeDeps.gitReady = () => true
     welcomeDeps.engines = async () => ({ usable: [], signedOut: ["claude"] })
     expect(await probe()).toMatchObject({ engines: [], signedOut: [{ id: "claude" }], start: null })
+  })
+
+  test("the page asks to connect agents only when one is installed", async () => {
+    welcomeDeps.connected = () => false
+    expect(await probe()).toMatchObject({ connected: false })
+    welcomeDeps.engines = async () => ({ usable: [], signedOut: [] })
+    expect(await probe()).not.toHaveProperty("connected")
+  })
+
+  test("a new Mac's git stub shows as Apple's tools to install, and only the press asks Apple for them", async () => {
+    const ran: string[] = []
+    welcomeDeps.gitReady = () => false
+    welcomeDeps.appleGitMissing = () => true
+    welcomeDeps.sleep = async () => {}
+    welcomeDeps.run = async (command, args) => {
+      ran.push([command, ...args].join(" "))
+      return 0
+    }
+    expect(await probe()).toMatchObject({ git: false, appleGit: true, start: null })
+    expect(ran).toEqual([])
+    await welcomeOps["welcome.installAppleTools"]?.run({}, { api: fakeApi().api })
+    expect(ran[0]).toBe("/usr/bin/xcode-select --install")
+    expect(ran[1]).toContain("/usr/bin/open")
   })
 
   test("an engine whose login Rove cannot read is marked, so the welcome does not call it signed in", async () => {
@@ -70,8 +95,8 @@ describe("welcome.env", () => {
       programs: { claude: "/Users/a b/bin/claude" },
     })
     expect((await probe()).signedOut).toEqual([
-      { id: "claude", name: "Claude", signIn: "'/Users/a b/bin/claude'" },
-      { id: "codex", name: "Codex", signIn: "codex" },
+      { id: "claude", name: "Claude", signIn: "'/Users/a b/bin/claude' auth login" },
+      { id: "codex", name: "Codex", signIn: "codex login" },
     ])
   })
 })

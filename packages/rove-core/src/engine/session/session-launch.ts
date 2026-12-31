@@ -13,6 +13,7 @@ import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.j
 import { ENGINE_STOP_CODES } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty/pty-shell-session.ts"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { quietGitLine } from "../../lib/node/process/apple-git.ts"
 import { readFieldNotes } from "../../state/issues/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../../state/repos/repo-init.ts"
 import { protocolSpec, sessionProtocol } from "../core/engine-presets.ts"
@@ -372,7 +373,7 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const identity = `${INSTALLER_PATH_LINE}export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${NESTED_ENGINE_ENV_RESET}${imageExports.join("")}${profileExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
   return {
     key: engineSessionKey(input.task.id, input.tabId),
-    command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],
+    command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + quietGitLine() + script],
     ...(pasteFirstMessage ? { firstMessage: pasteFirstMessage } : {}),
     ...(markerPath ? { initMarkerPath: markerPath, initTimeoutMs } : {}),
     ...(input.envPolicy ? { envPolicy: input.envPolicy } : {}),

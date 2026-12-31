@@ -53,6 +53,7 @@ const EXPLAINED: Readonly<Record<string, string>> = {
   "rail/row-actions.tsx bots.roleSave": "menu label key; the save runs in bot-roles",
   "review/review-tray.tsx review.send": "button label key; send runs in preview-controls",
   "settings/settings-search.ts dev.reset": "search item id, not a call",
+  "shell/first-run/sign-in.ts welcome.signedIn": "asks again until the sign-in is done, not a click",
   "shell/workspace-view.tsx term.input": "terminal key row bytes, not a click",
   "spaces/kept-writes.ts space.write": "kept write queue flush, not a click",
   "spaces/open-space.tsx space.report": "load report, automatic",

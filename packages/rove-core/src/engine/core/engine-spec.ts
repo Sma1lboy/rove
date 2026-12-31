@@ -12,6 +12,7 @@ import { ACP_ENGINE_SPEC, ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
 import { BOB_SCREEN_MANIFEST } from "../adapters/bob-local/screen.ts"
 import { trustBobWorktree } from "../adapters/bob-local/trust.ts"
 import { claudeCapabilities, claudeIdentity } from "../adapters/claude-code-local/capabilities.ts"
+import { skipClaudeFirstScreens } from "../adapters/claude-code-local/onboarding.ts"
 import {
   CLAUDE_SKIP_PROMPT_SETTINGS,
   claudeRemoteNotes,
@@ -80,6 +81,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       npm: "@anthropic-ai/claude-code",
     },
     loginCommand: "claude auth login",
+    afterSignIn: skipClaudeFirstScreens,
     updateCommand: "claude update",
     setupScreen: /Let'sgetstarted\.|Selectloginmethod|Pastecodehereifprompted|Trustthisfolder\?/,
     startFailures: {

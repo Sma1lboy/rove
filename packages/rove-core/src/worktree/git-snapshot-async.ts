@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process"
 import { recordSpawn } from "../lib/node/process/spawn-profile"
-import { type GitAnswer, branchOf, branchesOf, isUnborn, pathProblem, repoProblem } from "./git-snapshot"
+import { GIT_MISSING, type GitAnswer, branchOf, branchesOf, isUnborn, pathProblem, repoProblem } from "./git-snapshot"
 
 function git(repo: string, args: readonly string[]): Promise<GitAnswer> {
   recordSpawn("bridge.gitSnapshot", ["git", ...args], repo)
@@ -10,7 +10,7 @@ function git(repo: string, args: readonly string[]): Promise<GitAnswer> {
       resolve({
         status: error ? (typeof code === "number" ? code : 1) : 0,
         stdout: stdout ?? "",
-        missing: code === "ENOENT",
+        missing: code === "ENOENT" || code === GIT_MISSING,
         spawned: true,
       })
     })

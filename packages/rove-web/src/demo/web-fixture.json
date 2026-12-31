@@ -5277,6 +5277,7 @@
       }
     ],
     "git": true,
+    "connected": false,
     "start": {
       "repo": "/work/payments-api"
     }

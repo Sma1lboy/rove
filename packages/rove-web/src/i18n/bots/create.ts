@@ -93,7 +93,7 @@ export const zh: typeof en = {
   whatItDoes: "它做什么",
   sampleChat: "示例对话",
   example: "示例",
-  setUp: "设置{name}",
+  setUp: "设置 {name}",
   setUpNote: "创建前可以再改。",
   moreOnSite: "rove.run 上还有更多 Bot",
   clearSearch: "清除搜索",

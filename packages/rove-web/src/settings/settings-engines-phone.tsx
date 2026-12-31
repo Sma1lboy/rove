@@ -18,6 +18,7 @@ import {
   ENG_SUB,
   ENG_TITLE,
   engDotClass,
+  engPhoneInstallClass,
   engStatusClass,
 } from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
@@ -75,7 +76,7 @@ function EngineRow(props: {
   const install = useEngineInstall(props.model, e.id, props.reload)
   const tone = TONE[health(e).tone]
   return (
-    <div className={`${ENG_PHONE_ROW} ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
+    <div className={`${ENG_PHONE_ROW} flex-wrap ${SETTINGS_FLASH}`} data-setting-id={`engines.item:${e.id}`}>
       <Button variant="row" className={ENG_PHONE_OPEN} aria-haspopup="dialog" onClick={props.onOpen}>
         <EngineIcon icon={props.icon} seed={e.name} large />
         <span className={ENG_TITLE}>
@@ -102,7 +103,7 @@ function EngineRow(props: {
         </span>
       )}
       {installable(e) && (
-        <span className={`${ENG_PHONE_TRAIL} gap-2`}>
+        <span className={engPhoneInstallClass(!!install.state?.command)}>
           <EngineInstallButtons model={props.model} install={install} name={e.name} />
         </span>
       )}

@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path"
 
 let resolved: string | undefined
 
-function firstGitOnPath(path: string): string | null {
+export function firstGitOnPath(path: string): string | null {
   for (const dir of path.split(delimiter)) {
     if (!dir) continue
     const candidate = join(dir, "git")

@@ -11,6 +11,7 @@ import {
   summarizeEngines,
 } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { gitReady } from "@sma1lboy/rove-core/lib/node/process/apple-git.ts"
 import { displayWidth, padEndCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { ReactNode } from "react"
@@ -35,7 +36,7 @@ export async function probeWelcomeEnv(): Promise<WelcomeEnv> {
     .then(detectEngineStatuses)
     .then(summarizeEngines)
     .catch(() => ({ usable: [], signedOut: [] }))
-  const git = globalThis.Bun?.which ? globalThis.Bun.which("git") !== null : true
+  const git = gitReady()
   return { engines: usable, signedOut, git }
 }
 

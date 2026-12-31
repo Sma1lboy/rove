@@ -35,11 +35,16 @@ type Request = <T>(op: string, args?: Record<string, unknown>) => Promise<T>
 
 export type ShellPlace = null | string | { readonly repos: StartInput["repos"]; readonly branch: string }
 
-export async function startShell(request: Request, place: ShellPlace, command: string): Promise<string | undefined> {
+export async function startShell(
+  request: Request,
+  place: ShellPlace,
+  command: string,
+  named?: string,
+): Promise<string | undefined> {
   const line = command.trim()
   if (/[\r\n]/.test(line)) throw new Error(t("newSession.shellOneLine"))
   const run = line ? { type: line } : {}
-  const title = line ? deriveTitleFromPrompt(line) : t("newSession.shell")
+  const title = named ? named : line ? deriveTitleFromPrompt(line) : t("newSession.shell")
   if (place !== null && typeof place === "object") {
     const args = spawnArgs({ repos: place.repos, branch: place.branch, engine: "", prompt: "" })
     /* act-ok: 3 starting shell shows busy */
