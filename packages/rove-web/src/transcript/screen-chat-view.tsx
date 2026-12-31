@@ -322,7 +322,9 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
           </Button>
         )}
       </div>
-      {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
+      {menu.body.length > 0 && (
+        <p className={s.LIVE_MENU_BODY}>{menu.body.map((line) => askLabel(line).text).join("\n")}</p>
+      )}
       {menu.options.map((option, i) => {
         const label = option.label === "Type something else" && i === own ? t("transcript.ownWords") : option.label
         if (i === own && writing === menu.title) {

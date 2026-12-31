@@ -7,8 +7,8 @@ export function flag(command: string, name: string): string | undefined {
   return m ? (m[1] ?? m[2] ?? m[3]) : undefined
 }
 
-export function heredoc(command: string): string | undefined {
-  return command.match(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\s*$/m)?.[2]
+export function heredoc(command: string, at = 0): string | undefined {
+  return [...command.matchAll(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\s*$/gm)][at]?.[2]
 }
 
 const base = (path: string): string => path.replace(/\/+$/, "").split("/").pop() ?? path
@@ -24,8 +24,27 @@ const webHost = (url: string | undefined): string => {
 
 const HEREDOC_BODY = /(<<-?\s*['"]?(\w+)['"]?[^\n]*)(?=\n)[\s\S]*?(?:\n\s*\2\s*(?=\n|$)|$)/g
 const RUNNERS = new Set(["bun", "bunx", "node", "npx", "tsx", "deno"])
-const PREFIXES = new Set(["env", "exec", "command", "time", "nohup"])
+const PREFIXES = new Set(["env", "exec", "command", "time", "nohup", "do", "then", "else", "if", "!"])
+const CHANGES =
+  /^(?:send|dispatch|add|interrupt|delete|archive|unarchive|land|publish|resume-quota|workflow-run)$|-(?:start|stop|close|delete|answer|raise|create|resume|run-now)$/
 const ROVE = /(?:^|\/)rove(?:\.(?:ts|js|mjs))?$/
+
+function withValues(segments: readonly string[][]): string[][] {
+  const values = new Map<string, string>()
+  const filled = (word: string) =>
+    word.replace(/\$(?:\{(\w+)\}|(\w+))/g, (whole, braced, bare) => values.get(braced ?? bare) ?? whole)
+  return segments.map((words) => {
+    const now = words.map(filled)
+    const [first, name = "", , ...given] = now
+    if (first === "for") given.length === 1 ? values.set(name, given[0] as string) : values.delete(name)
+    for (const word of now) {
+      const set = word.match(/^(\w+)=(.*)$/)
+      if (!set) break
+      values.set(set[1] as string, set[2] as string)
+    }
+    return now
+  })
+}
 
 export function commandSegments(command: string): string[][] {
   const text = command.replace(HEREDOC_BODY, "$1")
@@ -57,7 +76,7 @@ export function commandSegments(command: string): string[][] {
   }
   end()
   if (words.length > 0) out.push(words)
-  return out
+  return withValues(out)
 }
 
 export function roveWords(words: readonly string[]): readonly string[] | null {
@@ -73,6 +92,7 @@ export function roveWords(words: readonly string[]): readonly string[] | null {
 interface Call {
   readonly path: readonly string[]
   readonly args: readonly string[]
+  readonly heredoc?: number
 }
 
 const VERBED = new Set([
@@ -90,19 +110,31 @@ const VERBED = new Set([
 ])
 const TOP = new Set(["doctor", "update", "config", "reset", "export", "web", "completions", "feedback"])
 
+function callIn(words: readonly string[]): Call | null {
+  const rest = roveWords(words)
+  if (!rest) return null
+  const [sub, a, b] = rest
+  if (sub === "api" && a && !a.startsWith("-"))
+    return { path: ["api", a === "spawn-task" ? "add" : a], args: rest.slice(2) }
+  if (sub === "inbox" && a === "token" && b) return { path: ["inbox", "token", b], args: rest.slice(3) }
+  if ((sub === "inbox" || VERBED.has(sub ?? "")) && a && !a.startsWith("-"))
+    return { path: [sub as string, a], args: rest.slice(2) }
+  return TOP.has(sub ?? "") ? { path: [sub as string], args: rest.slice(1) } : null
+}
+
+export const changesSomething = (words: readonly string[]): boolean => {
+  const call = callIn(words)
+  return call?.path[0] === "api" && CHANGES.test(call.path[1] as string)
+}
+
 export function roveCall(command: string): Call | null {
-  for (const words of commandSegments(command)) {
-    const rest = roveWords(words)
-    if (!rest) continue
-    const [sub, a, b] = rest
-    if (sub === "api" && a && !a.startsWith("-"))
-      return { path: ["api", a === "spawn-task" ? "add" : a], args: rest.slice(2) }
-    if (sub === "inbox" && a === "token" && b) return { path: ["inbox", "token", b], args: rest.slice(3) }
-    if ((sub === "inbox" || VERBED.has(sub ?? "")) && a && !a.startsWith("-"))
-      return { path: [sub as string, a], args: rest.slice(2) }
-    if (TOP.has(sub ?? "")) return { path: [sub as string], args: rest.slice(1) }
-  }
-  return null
+  const segments = commandSegments(command)
+  const at = segments.findIndex(changesSomething)
+  const chosen = at < 0 ? segments.map((words) => callIn(words) !== null).lastIndexOf(true) : at
+  const call = segments[chosen] && callIn(segments[chosen])
+  if (!call) return null
+  const texts = segments.slice(0, chosen).flat()
+  return { ...call, heredoc: texts.filter((word) => word.startsWith("<<")).length }
 }
 
 function reader(args: readonly string[]) {
@@ -239,13 +271,15 @@ export function roveApiBrief(
   const api = call.path[0] === "api"
   const verb = call.path[1] as string
   const cli = api ? null : cliKey(call.path, a)
-  const which = api ? apiKey(verb, a) : cli?.key
-  if (!which) return null
   const id = a.get("task-id")
+  const who = id && titleOf(id)
+  const named = api ? apiKey(verb, a) : cli?.key
+  if (!named) return null
+  const which = api && !who && `${named}Nameless` in apiEn ? `${named}Nameless` : named
   const agents = (a.get("agents") ?? "").split(",").reduce((n, part) => n + (Number(part.split(":")[1]) || 1), 0)
   const name = a.get("name") ?? (call.path[0] === "bot" ? a.loose([])[0] : undefined) ?? ""
   const vars = {
-    who: (id && titleOf(id)) || t("rove.someone"),
+    who: who || t("rove.someone"),
     title: a.get("title") ?? "",
     question: a.get("question") ?? "",
     host: webHost(verb === "web" ? webUrlArg(a) : a.get("url")),
@@ -259,10 +293,11 @@ export function roveApiBrief(
     bot: cli?.bot ?? "",
   }
   const text =
-    a.get("prompt") ?? (verb === "send" || verb === "add" || verb === "dispatch" ? heredoc(command) : undefined)
+    a.get("prompt") ??
+    (verb === "send" || verb === "add" || verb === "dispatch" ? heredoc(command, call.heredoc) : undefined)
   const key = api ? `rove.api.${which}` : which.startsWith("api.") ? `rove.${which}` : `rove.cli.${which}`
   return {
-    summary: t(key, vars),
+    summary: who ? t(key, vars) : t(key, vars).replace(`「${vars.who}」`, ""),
     ...(api && text ? { full: text.replace(/\\n/g, "\n") } : {}),
     ...(api && verb === "panel-show" ? { panel: true } : {}),
     ...(key === "rove.api.botCreate" ? { bot: { name, ...(a.get("id") ? { id: a.get("id") as string } : {}) } } : {}),
