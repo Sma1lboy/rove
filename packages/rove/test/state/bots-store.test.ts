@@ -63,6 +63,15 @@ describe("bot store", () => {
     expect(listBots(h).map((b) => b.id)).toEqual(["rove-butler"])
   })
 
+  it("a new bot finds every file its rules tell it to look into first", () => {
+    const h = home()
+    const dir = botHome(createBot({ name: "Star" }, h).id, h)
+    const [check = ""] = readFileSync(join(dir, "AGENTS.md"), "utf8").match(/^Check first:[\s\S]*?\n\n/m) ?? []
+    const named = [...check.matchAll(/`([\w.]+\.(?:json|md))`/g)].map(([, file = ""]) => file)
+    expect(named).toContain("chats.json")
+    expect(named.filter((file) => !existsSync(join(dir, file)))).toEqual([])
+  })
+
   it("has a new bot ask about its purpose without opening its file or giving the path", () => {
     const h = home()
     const bot = createBot({ name: "Desk" }, h)

@@ -379,6 +379,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
     writeNew(join(dir, "CLAUDE.md"), CLAUDE_MD)
     writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? withSoulFloor(input.soul) : soulMd(name, input.prompt?.trim()))
     writeNew(join(dir, "MEMORY.md"), "")
+    writeNew(join(dir, "chats.json"), "[]\n")
     installBotSkill(id, homeDir, input.cli)
     const record: BotRecord = {
       id,
