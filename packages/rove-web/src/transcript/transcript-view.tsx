@@ -101,9 +101,9 @@ export function TranscriptView({
   const engineGone = useSelector(model.tabs, (tabs) =>
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
   )
-  const opening = task.rowStatus?.kind === "needs-input" || engineGone ? undefined : opened
   const fresh = chatsAsBot(task) || wentBack
   const waits = loader.state.kind === "terminal" && !fresh ? loader.state.waits : undefined
+  const opening = !waits && (task.rowStatus?.kind === "needs-input" || engineGone) ? undefined : opened
   const first =
     waits !== undefined ||
     (loader.state.kind === "terminal" &&
