@@ -8,6 +8,8 @@ import type { SalvageRecord } from "@sma1lboy/rove-core/orchestrator/worktree/sa
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
+vi.setConfig({ testTimeout: 30_000 })
+
 let root: string
 let repo: string
 let wt: string

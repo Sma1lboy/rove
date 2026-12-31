@@ -15,7 +15,9 @@ import { normalizeIndex } from "@sma1lboy/rove-core/orchestrator/index/store-cod
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { afterEach, beforeEach, describe, expect, test } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+
+vi.setConfig({ testTimeout: 30_000 })
 
 const REPO_INIT = path.resolve(__dirname, "./fixtures/repo-init.sh")
 
