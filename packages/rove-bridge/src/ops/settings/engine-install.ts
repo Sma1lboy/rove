@@ -10,7 +10,7 @@ import { text } from "../args.ts"
 import type { OpTable } from "../types.ts"
 
 const LIMIT_MS = 15 * 60_000
-const KEPT_LINES = 6
+const KEPT_LINES = 3
 const LINE_MAX = 300
 
 export interface EngineInstallDeps {
@@ -38,7 +38,7 @@ export function runInstaller(command: string, onLine: (line: string) => void): P
     const read = (chunk: string) => {
       for (const raw of stripVTControlCharacters(chunk).split(/[\r\n]+/)) {
         const line = raw.trim().slice(0, LINE_MAX)
-        if (line) onLine(line)
+        if (/\p{L}/u.test(line)) onLine(line)
       }
     }
     child.stdout.setEncoding("utf8").on("data", read)
