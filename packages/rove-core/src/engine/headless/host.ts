@@ -42,6 +42,7 @@ import {
 } from "./host-runtime.ts"
 import { headlessModePath, isBotHome, restoreKeptMode } from "./kept-mode.ts"
 import { type HeadlessHost, type HeadlessSession, headlessControlPath, headlessLivePath } from "./live.ts"
+import { messageIds } from "./message-ids.ts"
 
 const CONTROL_MS = 50
 
@@ -243,7 +244,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const seat = hostSeat()
   const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
   if (seat && group && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
+  const ids = seat && !group ? messageIds() : undefined
   const bridge = createHeadlessHostBridge({
+    ids,
     engine,
     cwd,
     reacts: seat !== null,
@@ -316,6 +319,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     if (hard) shutdown(0)
   }
   turn.submit = createSubmitter({
+    ids,
     cwd,
     live,
     turn,
@@ -340,7 +344,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   stopControl = controlPath ? watchControl(controlPath, control) : () => {}
   const { steer } = session
   if (steer && !group) {
-    turn.steer = (text, id) => (turn.opening ?? Promise.resolve()).then(() => steer(text, id))
+    turn.steer = (text, id) =>
+      (turn.opening ?? Promise.resolve()).then(() => steer(ids?.give(text, text, false, id) ?? text, id))
     turn.unsteer = session.unsteer
     turn.steersInto = session.steersInto ?? "step"
     live.set({ takesMidTurn: turn.steersInto })

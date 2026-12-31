@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import { postedReactions, turnMessages } from "../src/bots/bot-group-messages.ts"
-import { comingReaction, newestAsk, ownerReactions, withReactions } from "../src/transcript/reactions.ts"
+import { comingReactions, ownerReactions, withReactions } from "../src/transcript/reactions.ts"
 import { EMPTY, type RawMessage, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 
 const said = (role: string, text: string): RawMessage =>
@@ -118,19 +118,13 @@ describe("a bot's [react] line becomes an emoji on the owner's message", () => {
     expect(shown).toEqual(["that tip worked, thanks", "read me line two of notes.txt", "Line two: buy coffee beans."])
   })
 
-  it("the emoji may show while the reply is still being written only on a message nothing has followed", () => {
-    const asked = addPage(EMPTY, [said("assistant", "morning"), said("user", "we shipped")], 0)
-    expect(newestAsk(asked)).toMatchObject({ index: 1, open: true })
-    expect(newestAsk(addPage(asked, [said("assistant", "Congrats")], 2))).toMatchObject({ index: 1, open: false })
-  })
-
-  it("an emoji given before a message was written is not shown on it while its own answer is coming", () => {
-    const sent = newestAsk(addPage(EMPTY, [said("user", "never mind that one")], 0))?.at ?? 0
-    const earlier = { emoji: "👌", at: sent - 90_000 } as const
-    expect(comingReaction([earlier], sent)).toBeUndefined()
-    expect(comingReaction([{ emoji: "👌" }], sent)).toBeUndefined()
-    expect(comingReaction([earlier, { emoji: "👍", at: sent + 2000 }], sent)).toBe("👍")
-    expect(comingReaction([{ emoji: "👍", at: sent + 2000, quote: "older words" }], sent)).toBeUndefined()
+  it("while the reply is still coming, an emoji shows on the message it names and nowhere else", () => {
+    const asked = (text: string, tag: string) => ({ ...said("user", text), tag }) as RawMessage
+    const chat = addPage(EMPTY, [asked("we shipped", "k3f"), asked("and the port?", "b7c")], 0)
+    const on = (...reacts: Parameters<typeof comingReactions>[1] & object) => [...comingReactions(chat, reacts)]
+    expect(on({ emoji: "🎉", to: "k3f" })).toEqual([[0, "🎉"]])
+    expect(on({ emoji: "🎉", to: "z9z" }, { emoji: "👌" })).toEqual([])
+    expect(on({ emoji: "🎉", to: "k3f" }, { emoji: "", to: "k3f" })).toEqual([[0, ""]])
   })
 })
 

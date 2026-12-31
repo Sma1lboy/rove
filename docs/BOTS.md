@@ -52,7 +52,7 @@ A bot puts an emoji on your message where a person would. It decides by itself:
 - **Usually one:** a short message with a decision or go-ahead (👌 👍), thanks or praise (❤️), a joke (😂), good news (🎉), or bad news or a bad mood (😢 💪). Words may follow or not.
 - **Usually none:** a plain question, something to look up, a bug report, a long brief, an added detail. A question is always answered in words.
 
-The ten it uses are 👌 👍 ❤️ 😂 🎉 👀 🤔 🙏 😢 💪. There is nothing to set up. You cannot react back.
+The ten it uses are 👌 👍 ❤️ 😂 🎉 👀 🤔 🙏 😢 💪. When you sent several messages in a row, the emoji goes on the one it is about; the bot can change it or take it back. There is nothing to set up. You cannot react back.
 
 ## Reuse a purpose as your own role
 

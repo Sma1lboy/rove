@@ -4,6 +4,7 @@ import { isJsonlLineWithinBound } from "../../history/file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../../history/history-cache"
 import type { JsonlFold } from "../../history/history-window.ts"
 import { STOP } from "../../history/transcript-tail.ts"
+import { untagged } from "../../history/untag.ts"
 import { normalizeClaudeContent } from "./normalize"
 import {
   claudeImageSources,
@@ -78,7 +79,8 @@ function parseLines(
       if (prev?.role === "user" && !inline) out[out.length - 1] = { ...prev, blocks: [...prev.blocks, ...images] }
       continue
     }
-    const extracted = extractMessage(parsed, sessionId)
+    const found = extractMessage(parsed, sessionId)
+    const extracted = found && untagged(found)
     const msg = scheduled && extracted ? { ...extracted, scheduled: true as const } : extracted
     if (msg) scheduled = false
     const last = parsed.type === "attachment" ? (out.at(-1) ?? earlier) : undefined

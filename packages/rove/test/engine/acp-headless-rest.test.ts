@@ -142,7 +142,7 @@ it("each reply in one open turn leaves only its own words and its own emoji", as
   expect(bot.live().reacts).toMatchObject([{ emoji: "🎉" }])
   bot.write("quiet")
   await until(() => expect(bot.live().settled).toBe(""))
-  expect([bot.live().text, bot.live().reacts]).toEqual(["", undefined])
+  expect(bot.live().text).toBe("")
 }, 15_000)
 
 it("a message that joins while a reply is still coming is waited for, and its clock is its own", async () => {
@@ -154,7 +154,7 @@ it("a message that joins while a reply is still coming is waited for, and its cl
   const asked = Date.now()
   bot.write("slow")
   await until(() => expect(bot.live().settled).toBe("Once upon a time."))
-  expect(bot.live().reacts).toBeUndefined()
+  expect(bot.live().reacts).toMatchObject([{ emoji: "👍" }])
   expect(bot.live().progress?.startedAt).toBeGreaterThanOrEqual(asked)
   await pause(1700)
   expect(bot.live().working).toBe(true)

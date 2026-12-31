@@ -81,8 +81,11 @@ describe("a reaction in a group", () => {
 
   it("keeps an emoji given before the work when a later message carries the answer", () => {
     const answer = keepReactions("[react 👌]\nI'll fix it.", "Fixed.")
-    expect(readReactions(answer)).toEqual({ reacts: [{ emoji: "👌" }], text: "Fixed." })
-    expect(readReactions(keepReactions("[react 👌]", "(done)"))).toEqual({ reacts: [{ emoji: "👌" }], text: "(done)" })
+    expect(readReactions(answer)).toMatchObject({ reacts: [{ emoji: "👌" }], text: "Fixed." })
+    expect(readReactions(keepReactions("[react 👌]", "(done)"))).toMatchObject({
+      reacts: [{ emoji: "👌" }],
+      text: "(done)",
+    })
     expect(keepReactions("Looking.", "Fixed.")).toBe("Fixed.")
   })
 

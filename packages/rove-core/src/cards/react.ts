@@ -2,50 +2,104 @@ export const BOT_REACTIONS = ["👌", "👍", "❤️", "😂", "🎉", "👀", 
 export type BotReaction = (typeof BOT_REACTIONS)[number]
 
 export interface BotReact {
-  readonly emoji: BotReaction
+  readonly emoji: BotReaction | ""
   readonly quote?: string
+  readonly to?: string
 }
 
-const MARK = "[react"
-const CLOSED = /^\s*\[react\b([^\]\n]*)\](?!\()[ \t]*(?:\r?\n)*/
-const UNCLOSED = /^\s*\[react\b[ \t]*[^\s\]"“”]*[ \t]*/
-const BODY = /^[ \t]*([^\s"“”]+)(?:[ \t]+["“]([^\n]*?)["”])?[ \t]*$/
+const ID = "[a-z][0-9][a-z]"
+const TAG = new RegExp(`^\\s*<rove-message id="(${ID})"\\s*/>[ \\t]*\\r?\\n?`)
+const LETTERS = "abcdefghjkmnpqrstuvwxyz"
+const DIGITS = "23456789"
+const pick = (from: string): string => from[Math.floor(Math.random() * from.length)] as string
+
+export const newMessageId = (): string => pick(LETTERS) + pick(DIGITS) + pick(LETTERS)
+export const tagMessage = (id: string, text: string): string => `<rove-message id="${id}"/>\n${text}`
+export const messageTag = (text: string): string | undefined => TAG.exec(text)?.[1]
+export const withoutTags = (text: string): string =>
+  text.replace(new RegExp(`<rove-message id="${ID}"\\s*/>\\n?`, "g"), "")
+export const withoutTag = (text: string): string => text.replace(TAG, "")
+
+const STARTS = ["[react", "<rove-message"]
+const LINE = /^[ \t]*(?:\[react\b([^\]\n]*)\](?!\()|<rove-message\b[^>\n]*>)[ \t]*/
+const OPEN = new RegExp(
+  `^[ \\t]*(?:\\[react\\b(?![^\\n]*\\]\\()([ \\t]*[^\\s\\]"“”]*)[ \\t]*(?:${ID}(?![a-z0-9])[ \\t]*)?|<rove-message\\b[ \\t]*(?:id="?${ID}"?)?[ \\t]*)`,
+)
+const FENCE = /^[ \t]*(```|~~~)/
+const BODY = /^[ \t]*([^\s"“”]+)(?:[ \t]+["“]([^\n]*?)["”]|[ \t]+(?:id=|#)?([^\s"“”]+))?[ \t]*$/
+const EMOJI = /^\s*(?:none(?=\s|$)|\p{Extended_Pictographic})/u
+const TAKE_BACK = "none"
 const bare = (emoji: string): string => emoji.replaceAll("\uFE0F", "")
 
-export function readReactions(text: string): { readonly reacts: readonly BotReact[]; readonly text: string } {
+function reactOf(body: string): BotReact | null {
+  const [, word = "", quoted, plain] = BODY.exec(body) ?? []
+  const emoji = word === TAKE_BACK ? "" : BOT_REACTIONS.find((known) => bare(known) === bare(word))
+  if (emoji === undefined) return null
+  const to = plain ?? (quoted && new RegExp(`^${ID}$`, "i").test(quoted.trim()) ? quoted.trim() : undefined)
+  if (to) return { emoji, to: to.toLowerCase() }
+  const quote = quoted?.trim()
+  return quote ? { emoji, quote } : { emoji }
+}
+
+const isMark = (body: string | undefined, top: boolean): boolean => body === undefined || top || EMOJI.test(body)
+
+const undecided = (line: string): boolean => {
+  const head = line.trimStart()
+  if (/[\]>]/.test(head)) return false
+  return STARTS.some((start) => start.startsWith(head) || head.startsWith(start))
+}
+
+export interface ReplyRead {
+  readonly reacts: readonly BotReact[]
+  readonly text: string
+  readonly marks: readonly string[]
+}
+
+export function readReactions(source: string, streaming = false): ReplyRead {
   const reacts: BotReact[] = []
-  let rest = text
-  for (let hit = CLOSED.exec(rest); hit; hit = CLOSED.exec(rest)) {
-    const body = BODY.exec(hit[1] ?? "")
-    const emoji = BOT_REACTIONS.find((known) => bare(known) === bare(body?.[1] ?? ""))
-    const quote = body?.[2]?.trim()
-    if (emoji) reacts.push(quote ? { emoji, quote } : { emoji })
-    rest = rest.slice(hit[0].length)
+  const marks: string[] = []
+  if (!streaming && !STARTS.some((start) => source.includes(start))) return { reacts, text: source, marks }
+  let text = ""
+  let fence = ""
+  for (const line of source.split(/(?<=\n)/)) {
+    const mark = FENCE.exec(line)?.[1] ?? ""
+    if (mark && (!fence || fence === mark)) fence = fence ? "" : mark
+    if (fence || mark) {
+      text += line
+      continue
+    }
+    const top = text.trim() === ""
+    let rest = line
+    for (let hit = LINE.exec(rest); hit && isMark(hit[1], top); hit = LINE.exec(rest)) {
+      rest = rest.slice(hit[0].length)
+      if (hit[1] === undefined) continue
+      marks.push(hit[0].trim())
+      const react = reactOf(hit[1])
+      if (react) reacts.push(react)
+    }
+    if (streaming && !line.endsWith("\n") && undecided(rest)) rest = ""
+    else {
+      const open = LINE.test(rest) ? null : OPEN.exec(rest)
+      if (open && isMark(open[1], top)) rest = rest.slice(open[0].length)
+    }
+    const cut = rest.length < line.length
+    if (cut && top) text = ""
+    const blank = rest.trim() === ""
+    if (!(blank && (cut || (top && marks.length > 0)))) text += rest
   }
-  const cut = /^\s*\[react\b(?![^\n]*\]\()/.test(rest) ? UNCLOSED.exec(rest) : null
-  return { reacts, text: cut ? rest.slice(cut[0].length) : rest }
+  return { reacts, text: streaming && text.trim() === "" ? "" : text, marks }
 }
 
 export const withoutReactions = (text: string): string => readReactions(text).text
 
 export function keepReactions(earlier: string, text: string): string {
-  const lines = earlier.slice(0, earlier.length - withoutReactions(earlier).length).trim()
-  return lines ? `${lines}\n${text}` : text
+  const { marks } = readReactions(earlier)
+  return marks.length > 0 ? `${marks.join("\n")}\n${text}` : text
 }
 
 export function reactsOnly(text: string): boolean {
   const read = readReactions(text)
-  return read.text !== text && read.text.trim() === ""
-}
-
-export function reactionComing(streamed: string): boolean {
-  let rest = streamed
-  for (let hit = CLOSED.exec(rest); hit; hit = CLOSED.exec(rest)) rest = rest.slice(hit[0].length)
-  const head = rest.trimStart()
-  if (head === "") return true
-  if (head.includes("\n")) return false
-  if (head.length < MARK.length) return MARK.startsWith(head)
-  return /^\[react\b/.test(head) && !head.includes("]")
+  return read.marks.length > 0 && read.text.trim() === ""
 }
 
 export interface ReactionGate {
@@ -55,21 +109,26 @@ export interface ReactionGate {
 }
 
 export function reactionGate(): ReactionGate {
-  let held = ""
-  let open = false
+  let heard = ""
+  let shown = 0
+  let read = readReactions("")
+  const more = (streaming: boolean): string => {
+    read = readReactions(heard, streaming)
+    const fresh = read.text.slice(shown)
+    shown = Math.max(shown, read.text.length)
+    return fresh
+  }
   return {
     push(delta) {
-      if (open) return delta
-      held += delta
-      if (reactionComing(held)) return ""
-      open = true
-      return withoutReactions(held)
+      heard += delta
+      return more(true)
     },
-    reacts: () => readReactions(held).reacts,
+    reacts: () => read.reacts,
     end() {
-      const rest = open ? "" : withoutReactions(held)
-      held = ""
-      open = false
+      const rest = more(false)
+      heard = ""
+      shown = 0
+      read = readReactions("")
       return rest
     },
   }
@@ -79,21 +138,34 @@ export interface ReactEntry {
   readonly index: number
   readonly asks?: "owner" | "other"
   readonly text?: string
+  readonly tag?: string
+  readonly said?: boolean
   readonly reacts?: readonly BotReact[]
 }
 
 export function landReactions(entries: readonly ReactEntry[]): Map<number, BotReaction> {
   const landed = new Map<number, BotReaction>()
-  const owners: { index: number; text: string }[] = []
-  let newest: number | undefined
+  const owners: { index: number; text: string; tag?: string }[] = []
+  let started: number | undefined
+  let answered = true
   for (const entry of entries) {
-    if (entry.asks === "owner") owners.push({ index: entry.index, text: (entry.text ?? "").toLowerCase() })
-    if (entry.asks) newest = entry.asks === "owner" ? entry.index : undefined
+    if (entry.asks === "owner")
+      owners.push({ index: entry.index, text: (entry.text ?? "").toLowerCase(), tag: entry.tag })
+    if (entry.asks === "other") started = undefined
+    else if (entry.asks && (answered || started === undefined || !entry.tag)) started = entry.index
+    if (entry.asks) answered = false
     for (const react of entry.reacts ?? []) {
       const quote = react.quote?.toLowerCase()
-      const to = quote ? owners.filter((owner) => owner.text.includes(quote)).at(-1)?.index : newest
-      if (to !== undefined) landed.set(to, react.emoji)
+      const to = react.to
+        ? owners.filter((owner) => owner.tag === react.to).at(-1)?.index
+        : quote
+          ? owners.filter((owner) => owner.text.includes(quote)).at(-1)?.index
+          : started
+      if (to === undefined) continue
+      if (react.emoji) landed.set(to, react.emoji)
+      else landed.delete(to)
     }
+    if (entry.said || entry.reacts?.length) answered = true
   }
   return landed
 }

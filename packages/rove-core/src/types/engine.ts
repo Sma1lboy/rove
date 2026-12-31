@@ -75,6 +75,7 @@ export interface Message {
   readonly scheduled?: true
   readonly fileNews?: FileNews
   readonly ref?: string
+  readonly tag?: string
   readonly reacts?: readonly BotReact[]
   readonly usage?: {
     readonly input_tokens: number
