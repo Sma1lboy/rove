@@ -1,5 +1,16 @@
 import type { TaskPanel } from "../panels/panel-model.ts"
-import { type Blocks, activate, focusLeaf, mainLeaf, newBlocks, place, placeBeside, setWeights } from "./block-model.ts"
+import {
+  type Blocks,
+  LIST_SHARE,
+  WIDE_SHARE,
+  activate,
+  focusLeaf,
+  mainLeaf,
+  newBlocks,
+  place,
+  placeBeside,
+  setWeights,
+} from "./block-model.ts"
 
 export interface SeedItem {
   readonly id: string
@@ -67,7 +78,13 @@ export function seedBlocks(
       (panel.columns.every((col) => col.kind === "bot") ? BOT_PX : undefined)
     const share =
       wide && o.width ? Math.min(0.7, Math.max(0.2, wide / o.width)) : columns.length / (columns.length + MAIN_SHARE)
-    blocks = setWeights(blocks, [], [1 - share, ...columns.map((column) => (share * column.weight) / sum)])
+    const pages = columns.map((column) => column.active !== undefined)
+    const untouched = !wide && Object.keys(panel.weights).length === 0
+    const besidePage = untouched && columns.length === 2 && pages.filter(Boolean).length === 1
+    const weights = besidePage
+      ? [WIDE_SHARE, ...pages.map((page) => (page ? WIDE_SHARE : LIST_SHARE))]
+      : [1 - share, ...columns.map((column) => (share * column.weight) / sum)]
+    blocks = setWeights(blocks, [], weights)
   }
   return focusLeaf(blocks, main.id)
 }
