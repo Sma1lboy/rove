@@ -99,7 +99,7 @@ export const OpeningWords = (props: {
 
 export const OpeningChat = (props: { model: AppModel; taskId: string; text: string }) => (
   <div className={s.CHAT} data-tp-part="transcript">
-    <div className={s.CHAT_THREAD}>
+    <div className={s.CHAT_THREAD_WIDE}>
       <div className={s.CHAT_THREAD_ROWS}>
         <OpeningWords {...props} />
       </div>
