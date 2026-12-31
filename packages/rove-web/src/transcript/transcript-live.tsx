@@ -188,6 +188,7 @@ export function useLiveChat(o: {
   active: boolean
   entries: readonly Entry[]
   transcript: Transcript | null
+  begins?: boolean | undefined
   refresh?: () => Promise<void>
   tab?: string
 }): {
@@ -267,32 +268,33 @@ export function useLiveChat(o: {
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
   const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
-  const newborn =
+  const unsaid =
     chatsAsBot(task) &&
     !writing &&
     !compacting &&
     entries.every((entry) => entry.role !== "user" && !(entry.role === "assistant" && entry.text))
-  const status = !busy ? (
-    false
-  ) : newborn ? (
-    <ChatRow as="output" lead="running" data-tp-part="live-status">
-      <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("bots.gettingReady")}</span>
-    </ChatRow>
-  ) : (
-    <TurnStatus
-      key={liveKey(task.id, engineTab ?? "")}
-      live={liveKey(task.id, engineTab ?? "")}
-      since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
-      asks={asks}
-      compacting={compacting}
-      running={runningLine}
-      last={lastStep?.line}
-      file={(runningStep ?? lastStep)?.file}
-      writing={writing}
-      plan={plan ? planText(plan) : undefined}
-      sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}
-    />
-  )
+  const status =
+    !busy || (unsaid && o.begins === undefined) ? (
+      false
+    ) : unsaid && o.begins ? (
+      <ChatRow as="output" lead="running" data-tp-part="live-status">
+        <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("bots.gettingReady")}</span>
+      </ChatRow>
+    ) : (
+      <TurnStatus
+        key={liveKey(task.id, engineTab ?? "")}
+        live={liveKey(task.id, engineTab ?? "")}
+        since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
+        asks={asks}
+        compacting={compacting}
+        running={runningLine}
+        last={lastStep?.line}
+        file={(runningStep ?? lastStep)?.file}
+        writing={writing}
+        plan={plan ? planText(plan) : undefined}
+        sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}
+      />
+    )
   const said = headless !== null && busy
   useEffect(() => {
     if (said ? step === null : !(task.id in doing.get())) return

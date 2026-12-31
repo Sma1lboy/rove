@@ -32,7 +32,7 @@ afterAll(() => {
 })
 
 const { BotPanel } = await import("../src/bots/bot-panel.tsx")
-const { doing, headlessLive, liveKey } = await import("../src/transcript/headless-live.ts")
+const { doing, headlessLive, liveKey, turnProgress } = await import("../src/transcript/headless-live.ts")
 const { locale } = await import("../src/i18n/index.ts")
 const { useLiveChat } = await import("../src/transcript/transcript-live.tsx")
 const { rememberTranscript } = await import("../src/lib/transcript-cache.ts")
@@ -280,12 +280,12 @@ test("a new bot says it is getting ready, without a clock, until something was s
   } as unknown as TaskRow
   const at = new Date().toISOString()
   const said = (role: string, text: string) => ({ index: 0, role, at, text, tools: [] })
-  const statusOf = (task: TaskRow, entries: readonly object[], text = "") => {
+  const statusOf = (task: TaskRow, entries: readonly object[], text = "", begins: boolean | "loading" = true) => {
     const live = { working: true, text, settled: "", ask: null, error: null, tool: null, compacting: false }
     headlessLive.set({ [liveKey(task.id, "tab-1")]: live as never })
     function Probe() {
-      return useLiveChat({ model: makeModel(task), task, active: true, entries: entries as never, transcript: null })
-        .status
+      const read = { entries: entries as never, transcript: null, begins: begins === "loading" ? undefined : begins }
+      return useLiveChat({ model: makeModel(task), task, active: true, ...read }).status
     }
     return renderToStaticMarkup(<Probe />)
   }
@@ -297,8 +297,18 @@ test("a new bot says it is getting ready, without a clock, until something was s
     for (const entries of [[said("user", "hi")], [said("assistant", "Hello, I am Star.")]])
       expect(statusOf(bot, entries)).not.toContain("Getting ready")
     expect(statusOf(bot, [], "Hello")).not.toContain("Getting ready")
+    const step = { callId: "c1", name: "Bash", summary: "ls", input: { command: "ls" } }
+    const atWork = [{ index: 400, role: "assistant", at, text: "", tools: [step] }]
+    const began = Date.now() - 90_000
+    const progress = { startedAt: began, movedAt: Date.now(), phase: "tool" }
+    turnProgress.set({ [liveKey(bot.id, "tab-1")]: { progress, skew: 0 } as never })
+    expect(statusOf(bot, atWork)).toContain("Getting ready")
+    expect(statusOf(bot, atWork, "", false)).not.toContain("Getting ready")
+    expect(statusOf(bot, atWork, "", false)).toContain("turn-time")
+    expect(statusOf(bot, [], "", "loading")).toBe("")
     expect(statusOf({ ...bot, connector: undefined } as TaskRow, [])).not.toContain("Getting ready")
   } finally {
+    turnProgress.set({})
     headlessLive.set({})
   }
 })
