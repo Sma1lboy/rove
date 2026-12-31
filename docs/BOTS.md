@@ -45,16 +45,7 @@ Use its Chat tab, or a shell:
 rove api send --task-id "$(rove bot open scout)" --prompt "what is waiting on me today?"
 ```
 
-`rove bot open` prints the bot's session id.
-
-## Reactions
-
-A bot puts an emoji on your message where a person would. It decides by itself:
-
-- **Usually one:** a short message with a decision or go-ahead (👌 👍), thanks or praise (❤️), a joke (😂), good news (🎉), or bad news or a bad mood (😢 💪). Words may follow or not.
-- **Usually none:** a plain question, something to look up, a bug report, a long brief, an added detail. A question is always answered in words.
-
-The ten it uses are 👌 👍 ❤️ 😂 🎉 👀 🤔 🙏 😢 💪. When you sent several messages in a row, the emoji goes on the one it is about; the bot can change it or take it back. There is nothing to set up. You cannot react back.
+`rove bot open` prints the bot's session id. Every other command is in [Bot commands](BOTS-CLI.md).
 
 ## Reuse a purpose as your own role
 
@@ -68,38 +59,13 @@ In any bot's chat, say what you want: "make me a bot that sums up my GitHub noti
 
 A bot cannot create another bot without that approval, and each approval makes one bot. Ask for a team the same way ("在 Rove 里起这几个 bot", with a post or repository that describes the roles) and you get one **Create it** card per role.
 
-## Commands
-
-```bash
-rove bot create NAME [--prompt TEXT | --soul-file PATH] [--hello TEXT] [--id ID]
-                     [--engine ENGINE] [--model MODEL] [--effort LEVEL] [--look JSON] [--no-hello] [--json]
-rove bot install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
-rove bot list [--json]
-rove bot show ID [--json]
-rove bot open ID [--json]
-rove bot set ID --description TEXT [--json]
-rove bot set ID [--model MODEL] [--effort LEVEL] [--json]
-rove bot pause ID | resume ID
-rove bot due ID [--json]
-```
-
-- `ID` defaults to a lowercase ASCII slug of `NAME`. `--engine` takes `claude`, `codex`, or `antigravity`.
-- `--hello "…"` gives the bot a first thing to do; `--no-hello` waits for your first message.
-- `install` creates a bot from a [bot package](BOTS-PACKAGES.md).
-- `list` shows, in this order: id, name, `active` or `paused`, session id, state, how long ago the chat last moved, and the [description](BOTS-MANAGE.md#description). State is `idle`, `working`, `waiting` (it needs you, or a session it started does), `paused` or `error`, and `-` when the daemon is not running. A narrow terminal cuts the description. Scripts should read `--json`.
-- `set --description` writes the description yourself; an empty text gives it back to the bot.
-- `set --model` is not checked against a list. A model the engine cannot use fails on the bot's next turn.
-- `set --effort` takes one of the engine's [levels](ENGINES-EFFORT.md#effort-levels). A running Codex bot uses it from its next turn, a Claude bot from its next start. Antigravity bots have no effort setting.
-- `pause` marks the bot paused in `list`; messages you send directly still go through.
-- `due` says whether to bring up [unfinished things](BOTS-CHECKINS.md#things-you-left-unfinished) now, and exits 3 when not. Rove runs it before it wakes the bot.
-- Scripts can use `rove api bot-create` ([Create](API-CREATE.md)) or a [Webhooks channel bound to the bot](ROUTINES-INBOX-BOTS.md).
-
 ## In this section
 
 - [Group chats](BOTS-GROUPS.md)
 - [Who replies in a group](BOTS-GROUPS-REPLIES.md)
 - [What a bot sees and does in a group](BOTS-GROUPS-TOOLS.md)
 - [Board and hand-off](BOTS-GROUPS-BOARD.md)
+- [Reactions](BOTS-REACTIONS.md)
 - [Cards in the chat](BOTS-CARDS.md)
 - [Bot packages](BOTS-PACKAGES.md)
 - [Headless engines and endpoints](BOTS-ENGINES.md)
@@ -111,6 +77,7 @@ rove bot due ID [--json]
 - [Bot faces](BOTS-FACES.md)
 - [Check-ins and home files](BOTS-CHECKINS.md)
 - [Rename, hide, or delete a bot](BOTS-MANAGE.md)
+- [Bot commands](BOTS-CLI.md)
 
 ## See also
 
