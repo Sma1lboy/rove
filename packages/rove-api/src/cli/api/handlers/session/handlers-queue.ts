@@ -47,7 +47,7 @@ export function assertQueueFlags(ctx: VerbContext): void {
     )
 }
 
-const targetTab = (task: SerializedTask, tab: string | undefined): string | undefined =>
+export const targetTab = (task: SerializedTask, tab: string | undefined): string | undefined =>
   tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
 
 export function noteTarget(task: SerializedTask, tab: string | undefined): NoteTarget {

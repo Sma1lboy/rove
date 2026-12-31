@@ -1,0 +1,19 @@
+import type { ScreenMenu, ScreenRow } from "../../types/screen-chat.ts"
+import { ownWordsAt } from "../adapters/claude-code-local/screen-chat-menu.ts"
+import { encodePaste } from "../session/paste-readiness.ts"
+import { screenChatParser } from "./screen-chat.ts"
+
+export const menuOnScreen = (protocol: string | undefined, rows: readonly ScreenRow[]): ScreenMenu | null =>
+  screenChatParser(protocol)?.(rows).menu ?? null
+
+export const isReview = (menu: ScreenMenu): boolean => menu.tabs?.at(-1)?.current === true
+
+export const takesSeveral = (menu: ScreenMenu): boolean => menu.options[0]?.checked !== undefined
+
+export const choicesOf = (menu: ScreenMenu): ScreenMenu["options"] =>
+  menu.options.slice(0, isReview(menu) ? 1 : ownWordsAt(menu.options))
+
+export function ownAnswerKeys(menu: ScreenMenu, words: string): string {
+  const arrows = menu.options[ownWordsAt(menu.options)]?.keys.slice(0, -1) ?? ""
+  return `${arrows}${encodePaste(words, true)}\r`
+}

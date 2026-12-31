@@ -227,6 +227,7 @@ export const REQUEST_FILES: Readonly<Record<DaemonRequestName, RequestFiles>> = 
   "pty.evict": "terminal",
   "pty.openChecked": "terminal",
   "pty.write": "terminal",
+  "pty.writeIf": "terminal",
   "pty.resize": "terminal",
   "pty.colors": "terminal",
   "pty.kill": "terminal",

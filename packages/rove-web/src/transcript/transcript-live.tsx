@@ -24,6 +24,7 @@ import {
   unwritten,
   useHeadlessLive,
 } from "./headless-live.ts"
+import { CardGone, useCardPress } from "./live/card-press.ts"
 import { useOneRow } from "./live/one-row.ts"
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { useStepWords } from "./live/step-words.ts"
@@ -220,6 +221,12 @@ export function useLiveChat(o: {
     task.engine?.protocol,
     o.active && transcript !== null && !headless && !updating,
   )
+  const pressCard = useCardPress({
+    client: model.client,
+    stream: engineTab ? streamKey(task.id, engineTab) : null,
+    protocol: task.engine?.protocol,
+    menu: screen?.menu ?? null,
+  })
   const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
   const whole = useMemo(
     () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
@@ -375,9 +382,9 @@ export function useLiveChat(o: {
             words={words}
             skip={"\x1b"}
             onAnswer={(keys) =>
-              engineTab && // act-ok: 1 picked answer locks the question
-              model.client.request("term.input", { stream: streamKey(task.id, engineTab), data: keys }).catch((e) => {
-                toast(requestErrorText(e), "error")
+              // act-ok: 1 picked answer locks the question
+              pressCard(keys).catch((e) => {
+                if (!(e instanceof CardGone)) toast(requestErrorText(e), "error")
                 throw e
               })
             }

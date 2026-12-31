@@ -285,6 +285,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
   const [said, setSaid] = useState<Readonly<Record<string, string>>>({})
   const own = ownAnswerAt(menu)
   const card = useSteadyCard(menu.tabs?.map((tab) => tab.label).join("\n"), id)
+  const press = (keys: string) => void Promise.resolve(onAnswer(keys)).catch(() => {})
   const single = (keys: string) => {
     if (picked !== null) return
     setPicked(keys)
@@ -307,7 +308,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
           className={s.LIVE_MENU_TABS}
           tabs={menu.tabs.map((tab, i) => ({ id: String(i), label: tab.done ? `✓ ${tab.label}` : tab.label }))}
           value={String(menu.tabs.findIndex((tab) => tab.current))}
-          onChange={(id) => onAnswer(menu.tabs?.[Number(id)]?.keys ?? "")}
+          onChange={(id) => press(menu.tabs?.[Number(id)]?.keys ?? "")}
         />
       )}
       <div className={s.LIVE_MENU_HEAD}>
@@ -368,7 +369,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
             aria-busy={chosen || undefined}
             onClick={() => {
               if (i === own) return setWriting(menu.title)
-              return one ? single(option.keys) : onAnswer(option.keys)
+              return one ? single(option.keys) : press(option.keys)
             }}
           >
             <span className={s.LIVE_MENU_BADGE} aria-hidden="true">

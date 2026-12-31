@@ -54,6 +54,7 @@ export const OPS = [
   "tab.close",
   "term.attach",
   "term.input",
+  "term.card",
   "term.paste",
   "term.resize",
   "term.colors",
@@ -441,7 +442,6 @@ export interface RoveAppAgent {
 }
 
 export const PAIR_CODE_LENGTH = 8
-
 export function normalizePairCode(typed: string): string | null {
   const code = typed
     .toUpperCase()
