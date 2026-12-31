@@ -226,6 +226,7 @@ export function RepoChip(props: {
     <ChipPopover
       field="repo"
       yields="keep"
+      noTip
       title={!remote && pickedCount > 1 ? t("newSession.repoCount", { count: pickedCount }) : t("newSession.repo")}
       label={
         <>
