@@ -338,7 +338,11 @@ export function TranscriptView({
         </p>
       </div>
     ) : state.kind === "terminal" ? (
-      <ScreenTail key={task.id} tail={state.tail} starts={state.said === undefined && !engineGone} />
+      <ScreenTail
+        key={task.id}
+        tail={state.tail}
+        starts={state.said === undefined && !engineGone && kind !== "needs-input"}
+      />
     ) : null
 
   const toLatest = () => {
