@@ -1,5 +1,12 @@
 # rove-web
 
+## 0.0.52
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @sma1lboy/rove-client@0.0.51
+
 ## 0.0.51
 
 ### Patch Changes
