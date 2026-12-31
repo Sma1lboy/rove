@@ -302,3 +302,32 @@ test("a new bot says it is getting ready, without a clock, until something was s
     headlessLive.set({})
   }
 })
+
+test("a bot's words have their time above them from the start, as the saved ones do", () => {
+  const bot = {
+    id: "BOT-TIME",
+    label: "Star",
+    repo: "/b",
+    connector: "bot",
+    engine: { protocol: "claude" },
+  } as unknown as TaskRow
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  const said = (at: string) => ({ index: 0, role: "assistant", at, text: "Earlier", tools: [] })
+  const threadOf = (task: TaskRow, entries: readonly object[]) => {
+    const live = { working: true, text: "Hello, I am Star.", settled: "", ask: null, error: null, tool: null }
+    headlessLive.set({ [liveKey(task.id, "tab-1")]: { ...live, compacting: false } as never })
+    const Probe = () =>
+      useLiveChat({ model: makeModel(task), task, active: true, entries: entries as never, transcript: null }).thread
+    return renderToStaticMarkup(<Probe />)
+  }
+  const times = (html: string) => html.match(/Today \d/g)?.length ?? 0
+  try {
+    expect(times(threadOf(bot, []))).toBe(1)
+    expect(threadOf(bot, []).indexOf("Today")).toBeLessThan(threadOf(bot, []).indexOf("live-text"))
+    expect(times(threadOf(bot, [said(ago(600))]))).toBe(1)
+    expect(times(threadOf(bot, [said(ago(1))]))).toBe(0)
+    expect(times(threadOf({ ...bot, connector: undefined } as TaskRow, []))).toBe(0)
+  } finally {
+    headlessLive.set({})
+  }
+})

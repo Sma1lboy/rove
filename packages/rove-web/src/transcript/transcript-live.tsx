@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { useCallback, useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
-import { t, useLocale } from "../i18n/index.ts"
+import { locale, t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { useSelector } from "../store.ts"
@@ -30,7 +30,8 @@ import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./li
 import { Outbox, SentFollowUps } from "./outbox.tsx"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
-import type { Entry, ToolLine, Transcript } from "./transcript-data.ts"
+import { type Entry, type ToolLine, type Transcript, dayBreak } from "./transcript-data.ts"
+import { dayLabel } from "./transcript-follow.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 
 const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
@@ -94,6 +95,8 @@ function buildHeadlessResult(o: {
       : null
   const settledText = unsettled(headless, entries)
   const liveText = unwritten(headless, entries, turnProgress.get()[liveKey(task.id, engineTab)]?.progress?.startedAt)
+  const at = new Date(turnProgress.get()[liveKey(task.id, engineTab)]?.progress?.startedAt ?? Date.now()).toISOString()
+  const day = chatsAsBot(task) && dayBreak(entries.at(-1), { role: "assistant", at })
   const texts = [
     ...(settledText !== "" ? [{ key: "unsettled", text: settledText }] : []),
     ...(liveText !== "" ? [{ key: "live", text: liveText }] : []),
@@ -115,6 +118,7 @@ function buildHeadlessResult(o: {
           idle={!headless.working && !compacting && !headless.ask}
           ask={headless.ask?.id}
         />
+        {day && texts.length > 0 && <p className={s.CHAT_DAY}>{dayLabel(at, locale.get())}</p>}
         {texts.map((item) => (
           <article
             key={item.key}
