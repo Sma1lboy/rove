@@ -6,19 +6,21 @@ import { ChatRow, RowText } from "../../ui/chat/transcript-row.tsx"
 import * as s from "../../ui/chat/transcript.ts"
 import { turnProgress } from "../headless-live.ts"
 import { runFor } from "../transcript-parts.tsx"
-import { QUIET_MS, type TurnFacts, planText, turnText } from "./turn.ts"
+import { QUIET_MS, type TurnFacts, planText, turnText, waitedText } from "./turn.ts"
 
 export function TurnStatus({
   live,
   since,
   plan,
   sign,
+  asks,
   ...facts
 }: TurnFacts & {
   live: string
   since?: number
   plan?: string
   sign?: string
+  asks?: boolean | undefined
 }) {
   const held = useSelector(turnProgress, (all) => all[live])
   const [now, setNow] = useState(Date.now)
@@ -33,6 +35,14 @@ export function TurnStatus({
   const started = progress?.startedAt ?? since
   const still = progress ? there - progress.movedAt : sign === undefined ? 0 : now - seen.current.at
   const ran = started === undefined ? null : runFor(there - started)
+  if (asks) {
+    const waited = since === undefined ? "" : waitedText(now - since)
+    return (
+      <ChatRow lead="ok" data-tp-part="live-status">
+        <span className={s.LIVE_STATUS_TEXT}>{[facts.running, waited].filter(Boolean).join(" · ")}</span>
+      </ChatRow>
+    )
+  }
   const steps = progress?.plan ? planText(progress.plan) : plan
   const text = turnText(facts, progress?.phase)
   return (
