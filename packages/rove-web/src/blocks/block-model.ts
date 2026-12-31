@@ -34,8 +34,8 @@ const LISTS: ReadonlySet<string> = new Set(["files", "quota"])
 export const BLOCK_MIN_H = 150
 export const BLOCK_GAP = 8
 export const SIDE_SHARE = 0.46
-const WIDE_SHARE = 0.4
-const LIST_SHARE = 0.2
+export const WIDE_SHARE = 0.4
+export const LIST_SHARE = 0.2
 const isPage = (tab: string): boolean => tab.startsWith("page:")
 
 const leaf = (id: string, tabs: readonly string[] = [], active: string | null = tabs[0] ?? null): Leaf => ({

@@ -203,6 +203,18 @@ test("a session seen for the first time keeps the columns the old side panel had
   expect(Math.round((boxes[2]?.w ?? 0) / (boxes[1]?.w ?? 1))).toBe(2)
 })
 
+test("a file opened before the layout is there gets the width it gets afterwards", () => {
+  const early = (kinds: readonly object[], width?: number) => {
+    const panel = { columns: kinds, weights: {}, ...(width ? { width } : {}) } as unknown as TaskPanel
+    const items = [{ id: "chat:tab-1" }, { id: "files" }, { id: "page:t1" }]
+    return splitAt(seedBlocks(items, panel, { terminalFirst: false, width: 1000 }).root, [])?.weights
+  }
+  const [files, page] = [{ kind: "files" }, { kind: "browser", active: "t1", tabs: [{ id: "t1" }] }]
+  expect(early([files, page])).toEqual([0.4, 0.2, 0.4])
+  expect(early([page, files])).toEqual([0.4, 0.4, 0.2])
+  expect(early([files, page], 500)).toEqual([0.5, 0.25, 0.25])
+})
+
 test("a session whose owner preferred the terminal opens on the terminal", () => {
   const blocks = seedBlocks([{ id: "chat:tab-1" }, { id: "term:tab-1", optional: true }], NO_PANEL, {
     terminalFirst: true,
