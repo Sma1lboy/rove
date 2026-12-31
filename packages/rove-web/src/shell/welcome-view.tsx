@@ -219,15 +219,12 @@ export function WelcomePane({ model }: { model: AppModel }) {
                   <span className={`mono ${CK_GLYPH} ${check.ok ? "text-success" : "text-warning"}`} aria-hidden>
                     <Mark is={check.ok ? "check" : "x"} />
                   </span>
-                  <span
-                    className={`min-w-0 flex-1 ${check.ok ? "truncate text-subtle" : "text-ink"}`}
-                    {...cutTip(check.label)}
-                  >
-                    {check.label}
+                  <span className={`min-w-0 flex-1 ${check.ok ? "text-subtle" : "text-ink"}`}>
+                    <span className={check.ok ? "block truncate" : "block"} {...cutTip(check.label)}>
+                      {check.label}
+                    </span>
                     {check.why && (
-                      <span className={`block whitespace-normal ${check.ok ? "" : "text-muted-foreground"}`}>
-                        {check.why}
-                      </span>
+                      <span className={`block ${check.ok ? "" : "text-muted-foreground"}`}>{check.why}</span>
                     )}
                     {shows(check) && check.instead && (
                       <span className="block text-muted-foreground">{check.instead}</span>
