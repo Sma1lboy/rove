@@ -266,3 +266,57 @@ test("a squash landing keeps the branch's own commits and the detached ones, and
   expect(lasting(loose).trim()).toBe(landed.worktree?.salvaged?.ref)
   expect(lasting(first)).toContain("refs/rove/salvage/")
 })
+
+const submodule = () => {
+  const lib = path.join(root, "lib")
+  git(root, "clone", "-q", repo, lib)
+  git(wt, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "vendor/lib")
+  git(wt, "commit", "-qm", "submodule")
+  const sub = path.join(wt, "vendor/lib")
+  git(sub, "config", "user.email", "t@example.com")
+  git(sub, "config", "user.name", "T")
+  return sub
+}
+
+test("a worktree with a clean submodule is removed without forcing", async () => {
+  submodule()
+  await remove()
+  expect(git(repo, "worktree", "list")).not.toContain(wt)
+})
+
+const inSubmodule: Record<string, [RegExp, (sub: string) => unknown]> = {
+  "a changed file": [/new\.txt/, (sub) => put("new.txt", "x", sub)],
+  "an ignored file": [/\.env/, (sub) => put(".env", "x", sub)],
+  "a commit on a branch": [/commit \w+ n/, (sub) => commit("n", "x", sub)],
+  "a commit on a detached HEAD": [
+    /commit \w+ n/,
+    (sub) => {
+      git(sub, "checkout", "-q", "--detach")
+      commit("n", "x", sub)
+    },
+  ],
+  "a commit left on no branch": [
+    /commit \w+ n/,
+    (sub) => {
+      git(sub, "checkout", "-q", "--detach")
+      commit("n", "x", sub)
+      git(sub, "checkout", "-q", "main")
+    },
+  ],
+  "a stash": [
+    /stash/,
+    (sub) => {
+      put("a.txt", "x", sub)
+      git(sub, "stash")
+    },
+  ],
+}
+for (const [what, [named, make]] of Object.entries(inSubmodule))
+  test(`a submodule with ${what} is refused by name, and forcing names it before it goes`, async () => {
+    make(submodule())
+    run(wt, "commit", "-qam", "bump")
+    await expect(remove()).rejects.toThrow(/DIRTY_WORKTREE.*vendor\/lib \(/)
+    const { lost } = await remove(true)
+    expect(lost.join()).toMatch(/vendor\/lib \(/)
+    expect(lost.join()).toMatch(named)
+  })

@@ -52,12 +52,17 @@ export async function setAside(
   git: Git,
   exec: ExecHost,
   worktreePath: string,
-  work: { readonly force: true } | { readonly check: (at: string) => Promise<Error | null> },
+  work: { readonly force: true } | { readonly check: (at: string) => Promise<Error | null>; readonly inner?: boolean },
 ): Promise<boolean> {
   const checking = checkingPath(worktreePath)
   const deleted = deletedPath(worktreePath)
   if (exec.isRemote || (await exec.exists(checking)) || (await wipe(exec, deleted)) !== null) return false
   if ("force" in work) return renamed(worktreePath, deleted)
+  if (work.inner) {
+    const refused = await work.check(worktreePath)
+    if (refused) throw refused
+    return renamed(worktreePath, deleted)
+  }
   if ((await git(["worktree", "move", worktreePath, checking])).exitCode !== 0) return false
   let refusal: Error | null
   try {

@@ -45,6 +45,8 @@ What is not captured, or everything if the snapshot cannot be made (a full disk,
 
 Commits that no branch, tag, remote or stash holds (made on a detached HEAD, or in a rebase, cherry-pick, merge or bisect that is still open) go into the same kind of ref on every removal, forced or not. If that ref cannot be written, an unforced removal is refused. A stash belongs to the repository and stays.
 
+Submodules that hold nothing of their own do not stand in the way of a removal. Changes, a stash, or commits no remote has in a submodule refuse it, and the refusal names the submodule: a snapshot of the worktree cannot hold them.
+
 A locked worktree is never removed: run `git worktree unlock` first.
 
 List and restore salvage snapshots from the owning repo:

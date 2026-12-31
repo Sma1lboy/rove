@@ -10,6 +10,7 @@ import { addAll } from "./add-all.ts"
 import { FALLBACK_IDENTITY, NO_IDENTITY } from "./checkpoint.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { hiddenEdits } from "./remove/hidden-edits.ts"
+import { type InnerRepo, innerRepos } from "./remove/inner-repos.ts"
 import { type Git, commitNames, lines, looseCommits, must } from "./remove/loose-commits.ts"
 import { chunks } from "./rewind/git-read.ts"
 import { smallIgnoredPaths } from "./salvage-ignored.ts"
@@ -33,16 +34,6 @@ export interface SalvageOpts {
   readonly now?: Date
   readonly onlyCommits?: boolean
   readonly trial?: boolean
-}
-
-async function gitlinkPaths(git: (args: readonly string[]) => Promise<GitRunResult>, tree: string): Promise<string[]> {
-  const out = await git(["ls-tree", "-r", tree])
-  if (out.exitCode !== 0) return []
-  return out.stdout
-    .split("\n")
-    .filter((line) => line.startsWith("160000 "))
-    .map((line) => line.slice(line.indexOf("\t") + 1))
-    .filter((p) => p.length > 0)
 }
 
 function branchRefSlug(branch: string | null): string {
@@ -94,11 +85,14 @@ export async function salvageWorktree(
     if (probe === "unknown") large.push("ignored files that could not be listed")
     const loose = await looseCommits(git, exec, worktreePath)
     found = [...dirty, ...ignored, ...large, ...(await commitNames(git, loose))]
-    if (found.length === large.length) return { record: null, lost: large.length > 0 ? { names: large } : null }
+    if (found.length === large.length) {
+      const names = [...large, ...workIn(await innerRepos(deps, exec, worktreePath))]
+      return { record: null, lost: names.length > 0 ? { names } : null }
+    }
 
     const head = (await git(["rev-parse", "--verify", "--quiet", "HEAD"])).stdout.trim()
     const branch = (await git(["symbolic-ref", "--quiet", "--short", "HEAD"])).stdout.trim()
-    const { tree, missing, reason } = await snapshotTree(deps, exec, worktreePath, head, ignored)
+    const { tree, missing, inner, reason } = await snapshotTree(deps, exec, worktreePath, head, ignored)
     const tips = loose.length > 0 ? lines(await must(git, ["merge-base", "--independent", ...loose])) : []
     const parents = [...new Set([head, ...tips])].filter(Boolean).flatMap((id) => ["-p", id])
     const args = ["commit-tree", tree, ...parents, "-m", `rove salvage: removed worktree ${worktreePath}`]
@@ -106,8 +100,9 @@ export async function salvageWorktree(
     const commit = (await must(git, args, noIdentity ? FALLBACK_IDENTITY : undefined)).trim()
     await must(git, ["rev-list", "--objects", "--quiet", commit, ...(head ? ["--not", head] : [])])
 
-    const uncaptured = [...missing, ...large]
-    const lost = uncaptured.length > 0 ? { names: uncaptured, ...(reason ? { reason } : {}) } : null
+    const names = [...missing, ...large, ...workIn(inner)]
+    const uncaptured = [...missing, ...large, ...inner.filter((r) => r.work.length > 0).map((r) => r.path)]
+    const lost = names.length > 0 ? { names, ...(reason ? { reason } : {}) } : null
     if (opts.trial) return { record: null, lost }
     const ref = await createSalvageRef(git, salvageRef(branch || null, opts.now ?? new Date()), commit)
     return { record: { ref, commit, uncaptured }, lost }
@@ -116,13 +111,23 @@ export async function salvageWorktree(
   }
 }
 
+const workIn = (inner: readonly InnerRepo[]): string[] =>
+  inner.filter(({ work }) => work.length > 0).map((repo) => `${repo.path} (${repo.work.join(", ")})`)
+
+interface Written {
+  readonly tree: string
+  readonly missing: readonly string[]
+  readonly inner: readonly InnerRepo[]
+  readonly reason?: string
+}
+
 async function snapshotTree(
   deps: SalvageDeps,
   exec: ExecHost,
   cwd: string,
   head: string,
   ignored: readonly string[],
-): Promise<{ readonly tree: string; readonly missing: readonly string[]; readonly reason?: string }> {
+): Promise<Written> {
   const index = await must(
     (args) => deps.runGit(exec, args, { cwd }),
     ["rev-parse", "--git-path", `rove-salvage-index-${randomUUID()}`],
@@ -151,14 +156,12 @@ async function snapshotTree(
     for (const some of chunks(ignored))
       left.push(await must(git, ["ls-files", "-o", "-z", "--", ...some.map((name) => `:(top,literal)${name}`)]))
     const names = left.flatMap((out) => out.split("\0")).filter(Boolean)
-    for (const name of await gitlinkPaths(git, tree))
-      if (await exec.exists(path.join(cwd, name, ".git"))) names.push(name)
     const missing = [...added.flatMap((a) => a.skipped), ...names.map((n) => n.replace(/\/$/, ""))]
     const reason = added
       .find(({ out }) => out.exitCode !== 0)
       ?.out.stderr.trim()
       .split("\n")[0]
-    return { tree, missing: [...new Set(missing)], reason }
+    return { tree, missing: [...new Set(missing)], inner: await innerRepos(deps, exec, cwd, file), reason }
   } finally {
     await exec.run(["rm", "-f", file, `${file}.lock`], { cwd }).catch(() => undefined)
   }

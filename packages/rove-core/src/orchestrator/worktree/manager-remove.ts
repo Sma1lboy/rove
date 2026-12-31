@@ -6,6 +6,7 @@ import { WORKTREE_REMOVE_CONCURRENCY, createLimiter } from "./concurrency.ts"
 import { GitCommandError, type GitRunOpts, type GitRunResult } from "./git.ts"
 import { type BranchDeps, deleteBranchAnchored } from "./manager-branch.ts"
 import { canonicalize, isUnderManagedWorktreesRoot, requireAbsolute } from "./paths.ts"
+import { innerRepos } from "./remove/inner-repos.ts"
 import { LASTING_REFS, looseCommits, unheld } from "./remove/loose-commits.ts"
 import { putBackUnchecked, setAside, wipeDeleted } from "./remove/set-aside.ts"
 import type { PendingWork } from "./salvage-ignored.ts"
@@ -177,7 +178,10 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
     if (refused) throw refused
     if (record) opts?.onSalvage?.(record)
   }
+  const inner = !force && (await innerRepos(deps, exec, worktreePath)).length > 0
   const checkAgain = async (at: string) => {
+    const { lost } = inner ? await salvage({ onlyCommits: true, trial: true }) : { lost: null }
+    if (lost) return refusal(worktreePath, { dirty: [], ignored: [] }, lost)
     const refused = refusal(worktreePath, await deps.pendingWork(at))
     if (refused || (await looseCommits(gitIn(at), exec, at)).length === 0) return refused
     return new Error(`${worktreePath} got new commits while it was being removed`)
@@ -187,9 +191,12 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
   if (teardown.kind === "failed") console.error(`[rove] teardown.sh in ${worktreePath} failed (${teardown.reason})`)
 
   const aside =
-    registered.linked && (await setAside(gitIn(repo), exec, worktreePath, force ? { force } : { check: checkAgain }))
+    registered.linked &&
+    (await setAside(gitIn(repo), exec, worktreePath, force ? { force } : { check: checkAgain, inner }))
   if (!aside) {
-    const args = force ? ["worktree", "remove", "--force", worktreePath] : ["worktree", "remove", worktreePath]
+    const refused = inner ? await checkAgain(worktreePath) : null
+    if (refused) throw refused
+    const args = force || inner ? ["worktree", "remove", "--force", worktreePath] : ["worktree", "remove", worktreePath]
     const result = await deps.runGit(exec, args, { cwd: repo, allowFail: true })
     if (result.exitCode !== 0) {
       if (await registeredWorktree(deps, exec, repo, worktreePath)) {
