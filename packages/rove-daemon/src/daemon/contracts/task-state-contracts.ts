@@ -14,6 +14,8 @@ export interface TaskScheduledStart {
 export interface TaskQuotaResumeState {
   readonly resumeAt: string
   readonly requestedAt: string
+  readonly tabId?: string
+  readonly sendingAt?: string
 }
 
 export interface TaskWorkerReport {

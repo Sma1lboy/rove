@@ -33,6 +33,8 @@ export const en = {
     reset: "Reset",
     interruptedExit: "The engine quit unexpectedly at {time}, before this turn finished",
     interruptedRestart: "A restart cut this turn off, last active at {time}",
+    interruptedLimit:
+      "This session waited for its usage limit, and Rove could not confirm that it went on. Check it, then press Continue.",
     interruptedFailed: "Could not continue {count}: {message}",
     interruptedMenu: "Not continued. Answer the “{option}” menu in the terminal first.",
     interruptedNotReady: "Not continued. Check the terminal: the engine is not ready.",
@@ -255,6 +257,7 @@ export const zh: typeof en = {
     reset: "重置",
     interruptedExit: "引擎在 {time} 意外退出，这一轮没做完",
     interruptedRestart: "重启打断了这一轮，最后活动在 {time}",
+    interruptedLimit: "这个会话在等用量恢复，Rove 没能确认它已经继续。先看一眼，再点「继续」。",
     interruptedFailed: "{count} 个没能继续：{message}",
     interruptedMenu: "没有继续。先在终端里处理「{option}」菜单。",
     interruptedNotReady: "没有继续。引擎还没准备好，先看看终端。",

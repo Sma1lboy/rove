@@ -270,7 +270,10 @@ export class TaskEditor {
     const task = this.requireTask(id)
     if ((task.archived ?? false) === archived) return
     if (archived) await holdProjectPlace(this.store, task)
-    await this.store.update(task.id, { archived: archived || undefined })
+    await this.store.update(task.id, {
+      archived: archived || undefined,
+      ...(archived ? { quotaResume: undefined } : {}),
+    })
     if (archived) await closeSandboxOwnedBy(task.id)
   }
 
@@ -370,7 +373,9 @@ export class TaskEditor {
 
   async setQuotaResume(id: TaskId | string, state: TaskQuotaResumeState | null): Promise<void> {
     const task = this.requireTask(id)
-    if ((task.quotaResume?.resumeAt ?? null) === (state?.resumeAt ?? null)) return
+    const held = task.quotaResume
+    if (held?.resumeAt === state?.resumeAt && held?.tabId === state?.tabId && held?.sendingAt === state?.sendingAt)
+      return
     await this.store.update(task.id, { quotaResume: state ?? undefined })
   }
 

@@ -225,6 +225,14 @@ describe("setQuotaResume", () => {
     expect(orch.getTask(t.id)?.quotaResume).toBeUndefined()
     await orch.setQuotaResume(t.id, null)
   })
+
+  it("is dropped when the session is archived, so nothing starts it again", async () => {
+    const t = await makeTask()
+    await orch.setQuotaResume(t.id, schedule)
+    await orch.setArchived(t.id, true)
+    await orch.setArchived(t.id, false)
+    expect(orch.getTask(t.id)?.quotaResume).toBeUndefined()
+  })
 })
 
 describe("moveTask", () => {

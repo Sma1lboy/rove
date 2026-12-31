@@ -221,7 +221,12 @@ function coerceQuotaResume(value: unknown): TaskQuotaResumeState | undefined {
   const v = value as Record<string, unknown>
   if (typeof v.resumeAt !== "string" || v.resumeAt.length === 0) return undefined
   if (typeof v.requestedAt !== "string" || v.requestedAt.length === 0) return undefined
-  return { resumeAt: v.resumeAt, requestedAt: v.requestedAt }
+  return {
+    resumeAt: v.resumeAt,
+    requestedAt: v.requestedAt,
+    ...(typeof v.tabId === "string" && v.tabId ? { tabId: v.tabId } : {}),
+    ...(typeof v.sendingAt === "string" && v.sendingAt ? { sendingAt: v.sendingAt } : {}),
+  }
 }
 
 function coerceScheduledStart(value: unknown): TaskScheduledStart | undefined {

@@ -59,7 +59,6 @@ vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", () => (
 }))
 
 import {
-  deliverPromptToLiveEngineAdapter,
   deliverPromptToLiveEngineDetailedAdapter,
   deliverPromptToLiveEngineTabDetailedAdapter,
   ensureTaskSessionAdapter,
@@ -258,7 +257,7 @@ describe("daemon session adapter", () => {
     expect(mocks.ensureEngine).toHaveBeenCalledOnce()
   })
 
-  it("tells the queue, a routine and quota resume that the engine is at a menu, so none retries it as a lost session", async () => {
+  it("tells the queue and a routine that the engine is at a menu, so none retries it as a lost session", async () => {
     mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
     mocks.deliver.mockRejectedValue(Object.assign(new Error("a menu is open"), { code: "AWAITING_PERMISSION" }))
     const target = { id: "task-3", vendor: "claude" as const, worktreePath: "/worktrees/story" }
@@ -266,7 +265,6 @@ describe("daemon session adapter", () => {
       const atMenu = { outcome: "awaiting-permission", error: "a menu is open" }
       expect(await deliverPromptToLiveEngineTabDetailedAdapter({ ...target, tabId: "tab-1" }, "go")).toEqual(atMenu)
       expect(await deliverPromptToLiveEngineDetailedAdapter(target, "go")).toEqual(atMenu)
-      await expect(deliverPromptToLiveEngineAdapter(target, "go")).rejects.toThrow("a menu is open")
     } finally {
       mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true }])
       mocks.deliver.mockResolvedValue({ bytes: 1 })
@@ -281,8 +279,7 @@ describe("daemon session adapter", () => {
       const gone = { outcome: "no-engine", tabId: "tab-1" }
       expect(await deliverPromptToLiveEngineTabDetailedAdapter({ ...target, tabId: "tab-1" }, "go")).toEqual(gone)
       expect(await deliverPromptToLiveEngineDetailedAdapter(target, "go")).toEqual(gone)
-      expect(await deliverPromptToLiveEngineAdapter(target, "go")).toBe(false)
-      for (const [, , , opts] of mocks.deliver.mock.calls.slice(-3) as unknown as unknown[][])
+      for (const [, , , opts] of mocks.deliver.mock.calls.slice(-2) as unknown as unknown[][])
         expect(opts).toMatchObject({ engineBin: expect.arrayContaining(["claude"]) })
     } finally {
       mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true }])
@@ -366,19 +363,6 @@ describe("daemon session adapter", () => {
         "clean up the stale branches",
       ),
     ).resolves.toEqual({ outcome: "no-engine", tabId: "tab-1" })
-    expect(mocks.deliver).not.toHaveBeenCalled()
-  })
-
-  it("the quota-resume runner refuses the same tab", async () => {
-    mocks.listSessions.mockResolvedValueOnce([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
-    mocks.enginePresence.mockResolvedValueOnce({ kind: "none" })
-
-    await expect(
-      deliverPromptToLiveEngineAdapter(
-        { id: "task-3", vendor: "claude", worktreePath: "/worktrees/story" },
-        "continue",
-      ),
-    ).resolves.toBe(false)
     expect(mocks.deliver).not.toHaveBeenCalled()
   })
 

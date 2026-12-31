@@ -24,6 +24,8 @@ export const MAX_EPISODES = 500
 
 const MOVED_ON: ReadonlySet<EngineActivityKind> = new Set(["session-start", "session-end", "turn-interrupted"])
 
+const CUT_STATE = { engine_exit: "dead", restart: "restored", limit: "rate_limited" } as const
+
 export const RESUME_CLAIM_MS = 3 * 60_000
 
 const markKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
@@ -200,7 +202,7 @@ export class AttentionInboxStore {
       const next = new Map(this.items)
       const prior = next.get(key)
       next.delete(key)
-      const state = interrupted.reason === "engine_exit" ? "dead" : "restored"
+      const state = CUT_STATE[interrupted.reason]
       next.set(key, { taskId, tabId, state, detail: { ...prior?.detail, interrupted }, unread: true, at })
       await this.commit(next)
     })

@@ -165,7 +165,14 @@ function gateMachineHub(
 
 type CollectorInbox = Pick<
   import("../stores/attention-inbox").AttentionInboxStore,
-  "record" | "deleteEpisode" | "claimStatus" | "takenBeforeBoot" | "settledBeforeBoot" | "held"
+  | "record"
+  | "recordInterrupted"
+  | "snapshot"
+  | "deleteEpisode"
+  | "claimStatus"
+  | "takenBeforeBoot"
+  | "settledBeforeBoot"
+  | "held"
 >
 
 function startActivityCollectors(
@@ -404,14 +411,16 @@ function startAutomationAndPrCollectors(
       options.onPrSettled,
     ),
     startQuotaResumeRunner(
-      orch,
-      runtime,
+      {
+        orch,
+        runtime,
+        inbox,
+        socketPath,
+        mods: automations?.mods,
+        runnability: automations?.runnability,
+        claims: automations?.deliveryDeps.deliveries.claims,
+      },
       options.quotaResumeTickMs ?? DEFAULT_QUOTA_RESUME_TICK_MS,
-      undefined,
-      automations?.mods,
-      automations?.runnability,
-      automations?.deliveryDeps.deliveries.claims,
-      inbox,
     ),
     automations
       ? startScheduledStartRunner(

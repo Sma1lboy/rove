@@ -17,12 +17,8 @@ export function afterReopening(
   }
   const waits: Pick<
     DaemonRuntimeAdapter,
-    "deliverPromptToLiveEngine" | "deliverPromptToLiveEngineDetailed" | "deliverPromptToLiveEngineTabDetailed"
+    "deliverPromptToLiveEngineDetailed" | "deliverPromptToLiveEngineTabDetailed"
   > = {
-    deliverPromptToLiveEngine: async (task, prompt) => {
-      await reopened(task.id)
-      return runtime.deliverPromptToLiveEngine(task, prompt)
-    },
     deliverPromptToLiveEngineDetailed: async (task, prompt) => {
       await reopened(task.id)
       return runtime.deliverPromptToLiveEngineDetailed(task, prompt)

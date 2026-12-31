@@ -184,6 +184,7 @@ function triggerQuotaWallRecovery(
         undefined,
         () => ctx.mods ?? null,
         detail?.note,
+        explicitId ? tabId : undefined,
       ).catch((err) => logDaemonError("quota-resume", err))
     }
     if (explicitId && !alreadyWalled) await tellDispatcherQuotaWall(ctx, taskId, failure)

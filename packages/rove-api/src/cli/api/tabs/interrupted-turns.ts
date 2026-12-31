@@ -144,7 +144,7 @@ export const INTERRUPTED_LIST_VERB: VerbSpec = {
   brief: "List turns that a crash or restart cut off.",
   group: "drive",
   summary:
-    "List the turns that were cut off before they finished because the engine died or the machine or Rove's terminal host went down. A turn the user stopped, a clean quit, an archived or deleted task and a daemon restart that left the terminals running are not listed. Returns { count, interrupted }; each entry has taskId, tabId, reason (engine_exit or restart), startedAt, stoppedAt (for a restart, the last time the session was seen working) resumingAt while a continue is in progress, and needs when the last continue was held back because the engine was at a menu or not ready (the highlighted option, or empty).",
+    "List the turns that were cut off before they finished because the engine died or the machine or Rove's terminal host went down. A turn the user stopped, a clean quit, an archived or deleted task and a daemon restart that left the terminals running are not listed. Returns { count, interrupted }; each entry has taskId, tabId, reason (engine_exit, restart, or limit: the session waited for its usage limit and Rove could not continue it), startedAt, stoppedAt (for a restart, the last time the session was seen working) resumingAt while a continue is in progress, and needs when the last continue was held back because the engine was at a menu or not ready (the highlighted option, or empty).",
   flags: [],
   async handler(ctx) {
     const interrupted = (await cutOffTurns(daemonOf(ctx))).map(({ key: _key, at: _at, ...cut }) => cut)

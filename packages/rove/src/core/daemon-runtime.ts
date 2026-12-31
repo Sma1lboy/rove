@@ -85,7 +85,6 @@ import { startAttachmentSweep } from "../state/attachment-sweep.ts"
 import { resolveBaseRefCached } from "./base-ref-cache.ts"
 import { driftCached } from "./behind-cache.ts"
 import {
-  deliverPromptToLiveEngineAdapter,
   deliverPromptToLiveEngineDetailedAdapter,
   deliverPromptToLiveEngineTabDetailedAdapter,
   ensureTaskSessionAdapter,
@@ -153,7 +152,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       client.close()
     }
   },
-  async reopenTab(socketPath, taskId, tabId) {
+  async reopenTab(socketPath, taskId, tabId, since) {
     if (botOfTask(taskId)?.paused) return "closed"
     const [{ defaultApiRuntime }, { wakeExitedTab }] = await Promise.all([
       import("@sma1lboy/rove-api/cli/api-cmd.ts"),
@@ -162,7 +161,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const client = new RoveDaemonClient(socketPath)
     try {
       const { task } = await client.request<{ task: SerializedTask }>("task.get", { taskId })
-      return await wakeExitedTab(client, defaultApiRuntime, task, tabId, true)
+      return await wakeExitedTab(client, defaultApiRuntime, task, tabId, true, since)
     } finally {
       client.close()
     }
@@ -460,7 +459,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   quotaUsage: collectQuotaUsage,
   quotaOverlay: () => magpieQuotaOverlay(),
   vendorsWithQuotaProbe,
-  deliverPromptToLiveEngine: deliverPromptToLiveEngineAdapter,
   deliverPromptToLiveEngineDetailed: deliverPromptToLiveEngineDetailedAdapter,
   deliverPromptToLiveEngineTabDetailed: deliverPromptToLiveEngineTabDetailedAdapter,
   wantsDocNote: wantsDocNoteAdapter,

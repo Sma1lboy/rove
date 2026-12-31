@@ -10,13 +10,13 @@ import {
   type GateStatus,
   type GateWait,
 } from "../../contracts/gate-contracts.ts"
-import { refusedAtMenu } from "../../contracts/protocol.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { workOf } from "../../spaces/space-jobs.ts"
 import { type GateAnswerDelivery, armGateAnswerDelivery, countGateRaiseAsReport } from "../../stores/gate-deliveries.ts"
 import { formatGateAnswer, takeUndeliveredGateAnswers } from "../../stores/gate-handoff.ts"
 import type { GateSendEnd } from "../../stores/gates-store.ts"
+import { reopenToSend, waitDetail } from "../../tasks/reopen-tab.ts"
 import { optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import { heldBack } from "../session/handlers-queue.ts"
@@ -58,26 +58,6 @@ function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate, explicit = tru
 
 const RETRY_MS = 5_000
 const SETTLE_MS = 300
-const WAIT_DETAIL_MAX = 240
-
-const detailOf = (value: unknown): { detail?: string } =>
-  typeof value === "string" && value.trim() ? { detail: value.trim().slice(0, WAIT_DETAIL_MAX) } : {}
-
-async function reopened(ctx: DaemonHandlerContext, taskId: string, tabId: string): Promise<GateWait | undefined> {
-  if (!ctx.runtime.reopenTab) return { reason: "failed" }
-  try {
-    const result = await ctx.runtime.reopenTab(ctx.daemon.socketPath, taskId, tabId)
-    return result === "reopened" || result === "alive" ? undefined : { reason: result }
-  } catch (err) {
-    if (err instanceof Error && "code" in err) {
-      if (err.code === "TAB_NOT_FOUND") return { reason: "closed" }
-      if (err.code === "TASK_ARCHIVED") return { reason: "archived" }
-    }
-    if (refusedAtMenu(err)) return { reason: "menu", ...detailOf((err as { data?: { needs?: unknown } }).data?.needs) }
-    logDaemonError("gate-answer-reopen", err)
-    return { reason: "failed", ...detailOf(err instanceof Error ? err.message : String(err)) }
-  }
-}
 
 async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate, explicit: boolean): Promise<boolean> {
   let ids = [id]
@@ -117,7 +97,7 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate, explicit
         wait = { reason: "stopped" }
         return false
       }
-      wait = await reopened(ctx, task.id, tabId)
+      wait = await reopenToSend(ctx.runtime, ctx.daemon.socketPath, task.id, tabId)
       if (ctx.orch.getTask(task.id)?.archived) wait = { reason: "archived" }
       if (wait) return false
       end = "unsure"
@@ -130,7 +110,7 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate, explicit
     } else if (result.outcome === "awaiting-permission") {
       wait = {
         reason: "menu",
-        ...detailOf(result.needs ?? (gate.wait?.reason === "menu" ? gate.wait.detail : undefined)),
+        ...waitDetail(result.needs ?? (gate.wait?.reason === "menu" ? gate.wait.detail : undefined)),
       }
     } else if (result.outcome === "busy" || result.outcome === "draft") {
       wait = { reason: result.outcome }

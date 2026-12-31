@@ -83,6 +83,7 @@ export interface DaemonRuntimeAdapter {
     socketPath: string,
     taskId: string,
     tabId: string,
+    since?: number,
   ): Promise<"reopened" | "alive" | "closed" | "archived" | "failed">
   deliverToBot?(
     socketPath: string,
@@ -193,16 +194,6 @@ export interface DaemonRuntimeAdapter {
   quotaUsage(vendor: VendorId): Promise<EngineQuotaUsage | null>
   quotaOverlay?(): Promise<ReadonlyMap<string, EngineQuotaOverlay>>
   vendorsWithQuotaProbe(): readonly VendorId[]
-  deliverPromptToLiveEngine(
-    task: {
-      readonly id: string
-      readonly vendor?: VendorId
-      readonly command?: string
-      readonly worktreePath: string
-      readonly scope?: PtyScope
-    },
-    prompt: string,
-  ): Promise<boolean>
   deliverPromptToLiveEngineDetailed(
     task: {
       readonly standing?: boolean
