@@ -228,7 +228,7 @@ export class Orchestrator {
       if (await this.worktreeCoordinator.standsAt(task)) {
         return task.extraRepos?.length ? this.worktreeCoordinator.ensure(task, opts?.onProgress) : task.worktreePath
       }
-      await this.worktrees.pruneWorktrees(gitRepoOf(task))
+      await this.worktrees.forgetMissing(gitRepoOf(task), task.worktreePath)
       return this.worktreeCoordinator.ensure(this.worktreeCoordinator.toRemake(task), opts?.onProgress)
     }
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
