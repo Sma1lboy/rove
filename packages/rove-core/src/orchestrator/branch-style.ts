@@ -82,6 +82,15 @@ export function deriveConventionBranch(title: string, style: BranchStyle, taskId
   return capSlug(tokens) || identitySlug(taskId)
 }
 
+export function isDerivedBranch(branch: string, title: string, taskId: string): boolean {
+  const last = branch.slice(branch.lastIndexOf("/") + 1)
+  const identity = identitySlug(taskId)
+  const names = [last, last.replace(/-\d\d?$/, ""), last.replace(identity.slice(4), "")]
+  const [first = "", ...rest] = slugTokens(title)
+  const slugs = [identity, capSlug([first, ...rest]), TYPE_PREFIXES.has(first) ? capSlug(rest) : ""]
+  return names.some((name) => name !== "" && slugs.includes(name)) || /^\d+(?:-\d+)+$/.test(last)
+}
+
 export function uniqueBranchName(base: string, taken: ReadonlySet<string>, taskId: string): string {
   const dirs = new Set<string>()
   for (const name of taken) {

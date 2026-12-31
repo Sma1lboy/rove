@@ -201,10 +201,12 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
                 <span />
               )}
               <span className={INBOX_LABEL}>{card.label}</span>
-              <span className={INBOX_SUB}>
-                {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} still />}
-                {[card.project, card.subtitle].filter(Boolean).join(" · ")}
-              </span>
+              {(card.bot || card.project || card.subtitle) && (
+                <span className={INBOX_SUB}>
+                  {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} still />}
+                  {[card.project, card.subtitle].filter(Boolean).join(" · ")}
+                </span>
+              )}
             </span>
             {badge && !done && <span className={`${INBOX_BADGE} ${TONE_CLASS[badge.tone]}`}>{t(badge.stateKey)}</span>}
             <span className={`${INBOX_AGE} ${peeking ? "invisible" : acts ? INBOX_AGE_YIELDS : ""}`}>
