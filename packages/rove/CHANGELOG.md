@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.9.359
+
+### Patch Changes
+
+- [#4505](https://github.com/Sma1lboy/rove/pull/4505) [`b727226`](https://github.com/Sma1lboy/rove/commit/b7272263daf4d18783fd4f99b6a11b90cae4a015) **web** On a new Mac, Rove notices that git is missing and offers to install Apple's developer tools on the first page. Opening Rove no longer makes macOS ask for them in a window behind Rove. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4503](https://github.com/Sma1lboy/rove/pull/4503) [`a5d89f1`](https://github.com/Sma1lboy/rove/commit/a5d89f195c449264aa3d4e6b62e8532577e2157b) **web** A session whose Claude waits at its own first screens says so in the chat, **Sign in** or **Answer in the terminal**, instead of showing a garbled copy of the terminal. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4504](https://github.com/Sma1lboy/rove/pull/4504) [`c3d5f8d`](https://github.com/Sma1lboy/rove/commit/c3d5f8d28f9a6e065e109d8d724478fca565f699) **web** The row under a waiting question says **Question · waiting 19 min** instead of the engine's tool name, and messages from sessions and background commands show their state in your language, with the command's description inside the row. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4499](https://github.com/Sma1lboy/rove/pull/4499) [`774a65f`](https://github.com/Sma1lboy/rove/commit/774a65f02703ccce2c20a407c8488dfab08202ea) **web** The first page of Rove Desktop says in two plain sentences that Rove is not on the computer yet, in Chinese on a Chinese system. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4514](https://github.com/Sma1lboy/rove/pull/4514) [`41ecf20`](https://github.com/Sma1lboy/rove/commit/41ecf20f1461904a3717bd401e6a5ec75fc5040f) **web** When you send a bot several messages in a row, its emoji lands on the one it is about. A bot can also change its emoji or take it back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4507](https://github.com/Sma1lboy/rove/pull/4507) [`0567fc1`](https://github.com/Sma1lboy/rove/commit/0567fc1119ecf3be84b5f33281f15debbe60d59f) **web** Rove opens in the language of your browser or computer until you pick one in Settings. It used to switch to English as soon as it connected. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4505](https://github.com/Sma1lboy/rove/pull/4505) [`b727226`](https://github.com/Sma1lboy/rove/commit/b7272263daf4d18783fd4f99b6a11b90cae4a015) **web** Signing in to an agent from the first page brings you back to its list, with the tick, once you are signed in; the terminal it used is called "Sign in to Claude" and goes away. Claude then starts on your first message, without its theme screen. The list also has a line that connects your agents to Rove (the skill and the hooks) with one button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4506](https://github.com/Sma1lboy/rove/pull/4506) [`1ff8792`](https://github.com/Sma1lboy/rove/commit/1ff8792a5f334203e899d4884ccba94f0a35172f) **web · tui · cli** With no engine installed, Settings says so instead of "0 of 0 installed, All up to date". On a Mac without git, the welcome screen and `rove doctor` name Apple's tools: `xcode-select --install`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4508](https://github.com/Sma1lboy/rove/pull/4508) [`204d93e`](https://github.com/Sma1lboy/rove/commit/204d93eb25b4d72286dd5d9f389f585d668271ac) **cli · daemon** Moving running sessions to an updated Rove (`rove pty-host handoff`) no longer ends a session that was just starting again when the move began. Rove also no longer puts an idle session away in the middle of the move, which made the move fail. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4503](https://github.com/Sma1lboy/rove/pull/4503) [`a5d89f1`](https://github.com/Sma1lboy/rove/commit/a5d89f195c449264aa3d4e6b62e8532577e2157b) **web** You can install Claude Code and the other agents from inside Rove on a computer that has neither them nor Node.js. **Install** now works in Settings → Engines for the default engine too, on the card of a session whose engine is missing, and under a new session when no agent is installed. Rove runs the vendor's own installer, finds the program without a restart, and the session starts with your message still in the box. Before, the card's **Install** and **Sign in** did nothing in a session outside a workspace, and every install needed npm. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4515](https://github.com/Sma1lboy/rove/pull/4515) [`f449f33`](https://github.com/Sma1lboy/rove/commit/f449f33ab53ad66118867f9cef8ceadf52602ffc) **web** Two messages sent to a bot in quick succession stay two messages in the chat, each with its own emoji. The second one no longer starts with its hidden id — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4510](https://github.com/Sma1lboy/rove/pull/4510) [`138d9c6`](https://github.com/Sma1lboy/rove/commit/138d9c6e20dfdc37c57ccab5fe869f011bd8f552) **web** A bot's earlier answer no longer appears a second time under your next message, and an emoji it gave an earlier message no longer shows on the new one. An Antigravity bot is shown as done once its reply is written, even while a command it started keeps running, and the time beside its status counts from the message it is answering. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4511](https://github.com/Sma1lboy/rove/pull/4511) [`7768789`](https://github.com/Sma1lboy/rove/commit/7768789468dcd569cc82f169ffd06aec98fe5cfe) **web** The line you drag at the sidebar's edge now looks and works like the one between two blocks: it lies in the middle of the gap, with the same length, round ends and colours. The line under a pinned space matches them too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4517](https://github.com/Sma1lboy/rove/pull/4517) [`9e1aa63`](https://github.com/Sma1lboy/rove/commit/9e1aa63d8070bf5fc63f9f498cb4f0beffa2d00c) **web** A file edited while the connection drops no longer says "This file changed on disk while you were editing" about your own last save — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4505](https://github.com/Sma1lboy/rove/pull/4505) [`b727226`](https://github.com/Sma1lboy/rove/commit/b7272263daf4d18783fd4f99b6a11b90cae4a015) **web** On a phone, when an agent's install fails in Settings, the installer's message uses the full row and its buttons sit below it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4502](https://github.com/Sma1lboy/rove/pull/4502) [`96a3574`](https://github.com/Sma1lboy/rove/commit/96a357420855e5af8f0a31f8adf0db04e3d5f028) **web** On Linux, in a browser built on WebKit such as GNOME Web, a video of up to 8 MB in a page in the Browser panel no longer stops when you jump close to its end. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4500](https://github.com/Sma1lboy/rove/pull/4500) [`eddde9e`](https://github.com/Sma1lboy/rove/commit/eddde9e06727416c43414c6cba98dfe74b86cfff) **web · tui · daemon** After the daemon restarts, saved row labels show in the sidebar again right away, without waiting for a label to be set or cleared. Recorded sends between sessions come back the same way. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4509](https://github.com/Sma1lboy/rove/pull/4509) [`0acd976`](https://github.com/Sma1lboy/rove/commit/0acd9766a68938a3b9d4b2b827fdc36720cfa843) **web** The sidebar's edge is easy to grab again: the whole gap between the sidebar and the session resizes or folds it, and the line shows as soon as the pointer is on it. Escape puts a dragged line between two blocks back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4504](https://github.com/Sma1lboy/rove/pull/4504) [`c3d5f8d`](https://github.com/Sma1lboy/rove/commit/c3d5f8d28f9a6e065e109d8d724478fca565f699) **web · cli** A session stopped before Claude's first start had finished opens again on the next message, instead of failing each time with "No conversation found". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4512](https://github.com/Sma1lboy/rove/pull/4512) [`398ce61`](https://github.com/Sma1lboy/rove/commit/398ce6100da4ba688132e00f3297849d635525ba) **cli** When a Windows computer keeps dropping SSH connections while signing in, `rx` and `rove machine exec` now say that the account there may be locked, instead of only `Connection reset`. The Windows troubleshooting page explains how to check, and how to stop Chrome or Edge scripts from locking it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.358
 
 ### Patch Changes

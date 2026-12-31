@@ -1,5 +1,15 @@
 # rove-lark
 
+## 0.0.55
+
+### Patch Changes
+
+- Updated dependencies [[`b727226`](https://github.com/Sma1lboy/rove/commit/b7272263daf4d18783fd4f99b6a11b90cae4a015), [`a5d89f1`](https://github.com/Sma1lboy/rove/commit/a5d89f195c449264aa3d4e6b62e8532577e2157b), [`c3d5f8d`](https://github.com/Sma1lboy/rove/commit/c3d5f8d28f9a6e065e109d8d724478fca565f699), [`774a65f`](https://github.com/Sma1lboy/rove/commit/774a65f02703ccce2c20a407c8488dfab08202ea), [`41ecf20`](https://github.com/Sma1lboy/rove/commit/41ecf20f1461904a3717bd401e6a5ec75fc5040f), [`0567fc1`](https://github.com/Sma1lboy/rove/commit/0567fc1119ecf3be84b5f33281f15debbe60d59f), [`b727226`](https://github.com/Sma1lboy/rove/commit/b7272263daf4d18783fd4f99b6a11b90cae4a015), [`1ff8792`](https://github.com/Sma1lboy/rove/commit/1ff8792a5f334203e899d4884ccba94f0a35172f), [`204d93e`](https://github.com/Sma1lboy/rove/commit/204d93eb25b4d72286dd5d9f389f585d668271ac), [`a5d89f1`](https://github.com/Sma1lboy/rove/commit/a5d89f195c449264aa3d4e6b62e8532577e2157b), [`f449f33`](https://github.com/Sma1lboy/rove/commit/f449f33ab53ad66118867f9cef8ceadf52602ffc), [`138d9c6`](https://github.com/Sma1lboy/rove/commit/138d9c6e20dfdc37c57ccab5fe869f011bd8f552), [`7768789`](https://github.com/Sma1lboy/rove/commit/7768789468dcd569cc82f169ffd06aec98fe5cfe), [`9e1aa63`](https://github.com/Sma1lboy/rove/commit/9e1aa63d8070bf5fc63f9f498cb4f0beffa2d00c), [`b727226`](https://github.com/Sma1lboy/rove/commit/b7272263daf4d18783fd4f99b6a11b90cae4a015), [`96a3574`](https://github.com/Sma1lboy/rove/commit/96a357420855e5af8f0a31f8adf0db04e3d5f028), [`eddde9e`](https://github.com/Sma1lboy/rove/commit/eddde9e06727416c43414c6cba98dfe74b86cfff), [`0acd976`](https://github.com/Sma1lboy/rove/commit/0acd9766a68938a3b9d4b2b827fdc36720cfa843), [`c3d5f8d`](https://github.com/Sma1lboy/rove/commit/c3d5f8d28f9a6e065e109d8d724478fca565f699), [`398ce61`](https://github.com/Sma1lboy/rove/commit/398ce6100da4ba688132e00f3297849d635525ba)]:
+  - @sma1lboy/rove@0.9.359
+  - @sma1lboy/rove-core@0.0.50
+  - @sma1lboy/rove-daemon@0.7.28
+  - @sma1lboy/rove-api@0.0.50
+
 ## 0.0.54
 
 ### Patch Changes
