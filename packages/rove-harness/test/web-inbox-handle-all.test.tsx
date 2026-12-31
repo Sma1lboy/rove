@@ -138,3 +138,20 @@ describe.each(["phone", "desktop"] as const)("Handle all on the %s", (where) => 
     expect(rows()).toBe(1)
   })
 })
+
+test("a row names a branch somebody chose, and leaves out one that Rove made up", async () => {
+  const { model } = inbox("names")
+  const task = (id: string, branch: string, title: string) => ({ id, label: title, title, branch, repo: "/w/a", kind: "task" })
+  const tasks = [
+    task("01HXF8V068", "task-f8v068", "修复登录"),
+    task("01HXAAAAAA", "10-30-21-00", "提醒我开会"),
+    task("01HXBBBBBB", "refund-signatures", "核对退款"),
+  ]
+  const attention = tasks.map(({ id }, at) => ({ episodeKey: id, taskId: id, tabId: null, state: "turn_failed", at: at + 1 }))
+  model.tasks.set({ tasks, gates: [], attention } as never)
+  await show(model, pages.desktop.page)
+  const lines = [...document.querySelectorAll(pages.desktop.rows)].map((row) => row.textContent)
+  expect(lines).toHaveLength(3)
+  expect(lines.join("\n")).not.toMatch(/f8v068|10-30/)
+  expect(lines.find((line) => line?.includes("核对退款"))).toContain("a · refund-signatures")
+})
