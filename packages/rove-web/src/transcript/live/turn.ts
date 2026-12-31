@@ -34,11 +34,15 @@ export function foldedSteps(count: number, tail: number): number {
   return count - tail > 1 ? count - tail : 0
 }
 
+export const toolEnded =
+  (transcript: Transcript) =>
+  ({ callId: id }: ToolLine): boolean =>
+    transcript.outputs.has(id) || transcript.ended.has(id) || transcript.failed.has(id)
+
 const PARALLEL = 6
 export function runningTool(turn: RunningTurn, transcript: Transcript | null): ToolLine | undefined {
   if (!transcript) return undefined
-  const done = ({ callId: id }: ToolLine) =>
-    transcript.outputs.has(id) || transcript.ended.has(id) || transcript.failed.has(id)
+  const done = toolEnded(transcript)
   return turn.tools
     .slice(-PARALLEL)
     .filter((tool) => !done(tool))
