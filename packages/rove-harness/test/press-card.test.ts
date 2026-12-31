@@ -68,6 +68,15 @@ test("an emoji is as wide for the server as for the page, so both read the same 
   expect(cardName({ ...spaced, title: spaced.title.replace(", ", ",  ") })).toBe(cardName(spaced))
 })
 
+test("a joined emoji that one terminal draws whole and the other cuts is the same card, other words are not", async () => {
+  const menu = menuOnScreen("claude", (await hostedScreenRows(new Terminal(new QuestionScreen([COLOUR])), KEY)) ?? [])
+  const name = (title: string) => cardName({ ...(menu as ScreenMenu), title })
+  const whole = name("👨\u200d👩\u200d👧 家庭装果汁 ❤️ 1️⃣ 🇯🇵 👍🏽")
+  expect(name("👨\u200d 家庭装果汁 ❤ 1 👍")).toBe(whole)
+  expect(name("👨\u200d👩\u200d👧 家庭装果汁 ❤️ 2️⃣ 🇯🇵 👍🏽")).not.toBe(whole)
+  expect(name("a + b?")).not.toBe(name("a - b?"))
+})
+
 test("ticks follow one another at once, and each lands on its own row wherever the cursor is", async () => {
   const card = new QuestionScreen([PETS])
   const terminal = new Terminal(card)

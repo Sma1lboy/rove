@@ -13,10 +13,12 @@ export const takesSeveral = (menu: ScreenMenu): boolean => menu.options[0]?.chec
 export const choicesOf = (menu: ScreenMenu): ScreenMenu["options"] =>
   menu.options.slice(0, isReview(menu) ? 1 : ownWordsAt(menu.options))
 
+const DRAWN_APART = /[\s\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\p{M}\p{Cf}]/gu
+
 export function cardName(menu: ScreenMenu): string {
   const options = menu.question ? choicesOf(menu) : menu.options
   const parts = [menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)]
-  return JSON.stringify(parts).replace(/\s+/g, "")
+  return JSON.stringify(parts).replace(DRAWN_APART, "")
 }
 
 export function ownAnswerKeys(menu: ScreenMenu, words: string): string {
