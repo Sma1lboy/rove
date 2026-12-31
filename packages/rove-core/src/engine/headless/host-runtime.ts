@@ -16,6 +16,7 @@ import {
   type HeadlessHost,
   type HeadlessLive,
   type HeadlessMode,
+  type LiveReact,
   deferredGate,
   outputTail,
   plainTitle,
@@ -279,6 +280,8 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       live.set({ checkin: false, nudge: false })
     }
     turnStart()
+    const { progress } = live.get()
+    live.set({ reacts: undefined, ...(progress && { progress: { ...progress, startedAt: item.at ?? Date.now() } }) })
   }
   const yieldToWaiting = (): void => {
     if (pending.waiting().some((item) => !item.hold && !SLASH_COMMAND.test(item.text))) defer()
@@ -323,12 +326,15 @@ function buildHostCallbacks(
 ): HeadlessHost {
   const { engine, cwd, io, live, turn, report } = ctx
   const gate = ctx.reacts ? reactionGate() : null
-  let reacted: readonly BotReact[] = []
+  let inReply = 0
+  let reacted = false
   let said = false
   const react = (now: readonly BotReact[]): void => {
-    if (turn.checkin || now.length === 0) return
-    const all = [...reacted, ...now]
-    if (all.length !== live.get().reacts?.length) live.set({ reacts: all })
+    const fresh: LiveReact[] = now.slice(inReply).map((one) => ({ ...one, at: Date.now() }))
+    if (turn.checkin || fresh.length === 0) return
+    inReply = now.length
+    reacted = true
+    live.set({ reacts: [...(live.get().reacts ?? []), ...fresh] })
   }
   const moved = (phase?: TurnPhase): void => {
     const was = live.get().progress
@@ -385,7 +391,7 @@ function buildHostCallbacks(
         if (turn.checkin) return
         io.prose.end()
         react(read.reacts)
-        reacted = [...reacted, ...read.reacts]
+        inReply = 0
         said ||= saysQuiet(text)
         live.set({ settled: "", text: "" })
         return
@@ -399,9 +405,9 @@ function buildHostCallbacks(
       io.prose.end()
       moved("preparing")
       react(read.reacts)
-      reacted = [...reacted, ...read.reacts]
+      inReply = 0
       said ||= read.text.trim() !== ""
-      live.set({ settled: withoutQuietLine(read.text), text: "" })
+      live.set({ settled: withoutQuietLine(read.text), settledAt: Date.now(), text: "" })
     },
     tool: (label, toolId) => {
       if (label) {
@@ -433,8 +439,9 @@ function buildHostCallbacks(
     turnStart: actions.turnStart,
     turnEnd: (error) => {
       gate?.end()
-      const onlyReacted = reacted.length > 0 && !said
-      reacted = []
+      const onlyReacted = reacted && !said
+      inReply = 0
+      reacted = false
       said = false
       forgetSent(live)
       if (engine === "codex") asks.answerAll(ASK_REPLIED)

@@ -3,7 +3,7 @@ import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import type { TurnProgress } from "@sma1lboy/rove-core/engine/headless/turn-progress.ts"
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect } from "react"
-import { BOT_QUIET, saysQuiet } from "../bots/bots.ts"
+import { BOT_QUIET, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
@@ -142,6 +142,8 @@ export function unsettled(live: HeadlessLive, entries: readonly Entry[]): string
   if (liveQuiet(live.settled)) return ""
   const said = squash(live.settled)
   if (said === "" || (live.error && squash(live.error) === said)) return ""
+  const newest = Date.parse(entries.at(-1)?.at ?? "")
+  if (live.settledAt !== undefined && newest > live.settledAt) return ""
   const kept = entries.slice(-RECENT).some((entry) => entry.role === "assistant" && squash(entry.text).includes(said))
   return kept ? "" : live.settled
 }
@@ -152,11 +154,14 @@ export function unwritten(
   startedAt = 0,
 ): string {
   if (liveQuiet(live.text, live.working)) return ""
-  const last = entries.at(-1)
-  const said = squash(live.text)
-  if (said === "" || last?.role !== "assistant" || Date.parse(last.at) < startedAt) return live.text
+  const text = withoutQuietLine(live.text)
+  const last = entries.filter((entry) => entry.role === "assistant" && entry.text !== "").at(-1)
+  const said = squash(text)
+  const wholeSeconds = Math.floor(startedAt / 1000) * 1000
+  if (said === "" || !last || Date.parse(last.at) < wholeSeconds) return text
+  if (last !== entries.at(-1)) return squash(last.text) === said ? "" : text
   const all = squash(last.text)
   const before = squash(live.settled)
   const from = before === "" ? -1 : all.lastIndexOf(before)
-  return all.startsWith(said, from < 0 ? 0 : from + before.length) ? "" : live.text
+  return all.startsWith(said, from < 0 ? 0 : from + before.length) ? "" : text
 }

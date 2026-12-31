@@ -62,6 +62,10 @@ export interface HeadlessTaken {
   readonly refused?: true
 }
 
+export interface LiveReact extends BotReact {
+  readonly at?: number
+}
+
 export interface HeadlessLive {
   readonly pid: number
   readonly build?: string
@@ -85,13 +89,15 @@ export interface HeadlessLive {
   readonly defersCards?: boolean
   readonly took?: readonly HeadlessTaken[]
   readonly compacting?: boolean
+  readonly background?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
   readonly lockedModes?: readonly HeadlessMode[]
   readonly modeError?: HeadlessModeError | null
   readonly text: string
   readonly settled: string
-  readonly reacts?: readonly BotReact[]
+  readonly settledAt?: number
+  readonly reacts?: readonly LiveReact[]
   readonly tool: string | null
   readonly toolId?: string
   readonly output?: string
@@ -194,6 +200,7 @@ export function canRenewHost(live: Omit<HeadlessLive, "pid">): boolean {
     live.draft ||
     live.ask ||
     live.compacting ||
+    live.background ||
     live.followUpsWaiting?.length
   )
 }
@@ -221,6 +228,8 @@ export interface HeadlessHost {
     readonly models?: readonly HeadlessModel[]
     readonly modelError?: string | null
     readonly typing?: boolean
+    readonly background?: boolean
+    readonly reacts?: undefined
   }): void
   turnStart(): void
   turnEnd(error?: string): void

@@ -64,10 +64,26 @@ test("a reply still being written leaves in the frame its saved copy arrives, an
   const saved = entry(5, "assistant", "Here is the plan: first, second.")
   expect(unwritten(live, [asked])).toBe(live.text)
   expect(unwritten(live, [asked, saved])).toBe("")
-  expect(unwritten(live, [saved, entry(6, "user", "again")])).toBe(live.text)
+  const again = [{ ...saved, at: "2026-12-29T10:00:05Z" }, entry(6, "user", "again")]
+  const since = Date.parse("2026-12-29T10:00:40.300Z")
+  expect(unwritten({ ...live, text: saved.text }, again, since)).toBe(saved.text)
+  const sameSecond = [asked, { ...saved, at: "2026-12-29T10:00:40Z" }]
+  expect(unwritten(live, sameSecond, since)).toBe("")
   const next = { working: true, settled: saved.text, text: "Here is" }
   expect(unwritten(next, [asked, saved])).toBe("Here is")
   expect(unwritten(next, [asked, saved, entry(6, "assistant", "Here is more.")])).toBe("")
   expect(unwritten(next, [asked, entry(5, "assistant", `${saved.text}\n\nHere is more.`)])).toBe("")
   expect(unwritten({ working: true, settled: "", text: "[qui" }, [asked])).toBe("")
+})
+
+test("an answer that already stands above a newer message is never drawn again below it", () => {
+  const at = (second: string) => `2026-12-29T10:0${second}Z`
+  const answer = { ...entry(5, "assistant", "Found it:\n\n- the button ships with the game."), at: at("1:00") }
+  const chat = [answer, { ...entry(6, "user", "never mind that one"), at: at("1:35") }]
+  const live = { working: true, settled: "", text: answer.text } as Parameters<typeof unsettled>[0]
+  expect(unwritten(live, chat, Date.parse(at("0:50")))).toBe("")
+  expect(unwritten({ ...live, text: `${answer.text}\n[quiet]` }, chat, Date.parse(at("0:50")))).toBe("")
+  const settled = { ...live, text: "", settled: "Words the record spells another way." }
+  expect(unsettled({ ...settled, settledAt: Date.parse(at("1:01")) }, chat)).toBe("")
+  expect(unsettled({ ...settled, settledAt: Date.parse(at("1:36")) }, chat)).toBe(settled.settled)
 })

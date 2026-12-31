@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import { postedReactions, turnMessages } from "../src/bots/bot-group-messages.ts"
-import { newestAsk, ownerReactions, withReactions } from "../src/transcript/reactions.ts"
+import { comingReaction, newestAsk, ownerReactions, withReactions } from "../src/transcript/reactions.ts"
 import { EMPTY, type RawMessage, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 
 const said = (role: string, text: string): RawMessage =>
@@ -120,8 +120,17 @@ describe("a bot's [react] line becomes an emoji on the owner's message", () => {
 
   it("the emoji may show while the reply is still being written only on a message nothing has followed", () => {
     const asked = addPage(EMPTY, [said("assistant", "morning"), said("user", "we shipped")], 0)
-    expect(newestAsk(asked)).toEqual({ index: 1, open: true })
-    expect(newestAsk(addPage(asked, [said("assistant", "Congrats")], 2))).toEqual({ index: 1, open: false })
+    expect(newestAsk(asked)).toMatchObject({ index: 1, open: true })
+    expect(newestAsk(addPage(asked, [said("assistant", "Congrats")], 2))).toMatchObject({ index: 1, open: false })
+  })
+
+  it("an emoji given before a message was written is not shown on it while its own answer is coming", () => {
+    const sent = newestAsk(addPage(EMPTY, [said("user", "never mind that one")], 0))?.at ?? 0
+    const earlier = { emoji: "👌", at: sent - 90_000 } as const
+    expect(comingReaction([earlier], sent)).toBeUndefined()
+    expect(comingReaction([{ emoji: "👌" }], sent)).toBeUndefined()
+    expect(comingReaction([earlier, { emoji: "👍", at: sent + 2000 }], sent)).toBe("👍")
+    expect(comingReaction([{ emoji: "👍", at: sent + 2000, quote: "older words" }], sent)).toBeUndefined()
   })
 })
 
