@@ -1,3 +1,4 @@
+import { cardName } from "@sma1lboy/rove-core/engine/screen/question-card.ts"
 import type { ScreenMenu } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useCallback, useEffect, useRef } from "react"
 import { type BridgeClient, BridgeRequestError } from "../../bridge.ts"
@@ -6,6 +7,7 @@ const AGAIN_MS = 400
 
 interface CardReply {
   readonly id: string | null
+  readonly name?: string
   readonly pressed?: boolean
 }
 
@@ -21,6 +23,7 @@ export function useCardPress(o: {
   const shown = menu && JSON.stringify(menu)
   const card = useRef({
     id: null as string | null,
+    name: undefined as string | undefined,
     open: false,
     unguarded: false,
     mine: Promise.resolve(),
@@ -37,10 +40,11 @@ export function useCardPress(o: {
           .request<CardReply>("term.card", { stream, protocol, ...(known ? { id: known } : {}) })
           .catch((err: unknown) => {
             now.unguarded = err instanceof BridgeRequestError && err.code === "UNKNOWN_OP"
-            return { id: null }
+            return { id: null, name: undefined }
           })
         if (turn !== now.turn) return
         now.id = reply.id
+        now.name = reply.name
         if (reply.id !== null || now.unguarded) return
         await new Promise((resolve) => setTimeout(resolve, AGAIN_MS))
       }
@@ -66,11 +70,12 @@ export function useCardPress(o: {
         try {
           if (now.unguarded) return void (await client.request("term.input", { stream, data: keys }))
           const { id } = now
-          if (id === null) throw new CardGone()
+          if (id === null || !menu || now.name !== cardName(menu)) throw new CardGone()
           now.id = null
           const at = option === -1 ? {} : { option }
           const reply = await client.request<CardReply>("term.card", { stream, protocol, id, keys, ...at })
           now.id = reply.id
+          now.name = reply.name
           if (!reply.pressed) throw new CardGone()
         } finally {
           now.flying--

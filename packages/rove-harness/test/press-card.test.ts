@@ -48,6 +48,15 @@ test("a press is refused while the screen still shows a card somebody has just a
   expect(Date.now() - at).toBeGreaterThan(800)
 })
 
+test("the same question after a restart nobody typed in is another card", async () => {
+  const terminal = new Terminal(new QuestionScreen([COLOUR]))
+  const id = await read(terminal)
+  terminal.pid++
+  terminal.show(new QuestionScreen([COLOUR]))
+  expect((await press(terminal, id, "\r", 0)).pressed).toBe(false)
+  expect(terminal.typed).toEqual([])
+})
+
 test("ticks follow one another at once, and each lands on its own row wherever the cursor is", async () => {
   const card = new QuestionScreen([PETS])
   const terminal = new Terminal(card)

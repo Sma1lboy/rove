@@ -193,14 +193,16 @@ export interface SeenScreen {
   readonly offset: number
   readonly inputAt?: number
   readonly handAt?: number
+  readonly run?: string
 }
 
 export const hostedScreenSeen = (rpc: HostedSessionRpc, key: string): Promise<SeenScreen | null> =>
-  readHostedTerminal(rpc, key, (terminal, { offset, inputAt, handAt }) => ({
+  readHostedTerminal(rpc, key, (terminal, { offset, inputAt, handAt, pid, launchedAt = 0 }) => ({
     rows: screenRows(terminal),
     offset,
     inputAt,
     handAt,
+    run: `${pid ?? 0}.${launchedAt}`,
   }))
 
 export const hostedScreen = (rpc: HostedSessionRpc, key: string): Promise<string | null> =>

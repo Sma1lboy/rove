@@ -13,6 +13,11 @@ export const takesSeveral = (menu: ScreenMenu): boolean => menu.options[0]?.chec
 export const choicesOf = (menu: ScreenMenu): ScreenMenu["options"] =>
   menu.options.slice(0, isReview(menu) ? 1 : ownWordsAt(menu.options))
 
+export function cardName(menu: ScreenMenu): string {
+  const options = menu.question ? choicesOf(menu) : menu.options
+  return JSON.stringify([menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)])
+}
+
 export function ownAnswerKeys(menu: ScreenMenu, words: string): string {
   const arrows = menu.options[ownWordsAt(menu.options)]?.keys.slice(0, -1) ?? ""
   return `${arrows}${encodePaste(words, true)}\r`
