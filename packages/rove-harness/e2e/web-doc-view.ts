@@ -87,8 +87,15 @@ async function staysPut(page: Page, root: string, file: string, at: string): Pro
 
 async function openIndex(page: Page, phone: boolean, index: string): Promise<void> {
   if (phone) await toFiles(page)
+  const shows = page.locator(`[data-doc='${index}'] ${DOC}`).getByText("far down")
+  const opens = () => shows.waitFor({ timeout: 5000 }).then(() => true, () => false)
   await list(page).getByRole("button", { name: index }).click()
-  await page.locator(`[data-doc='${index}'] ${DOC}`).getByText("far down").waitFor()
+  if (!(await opens())) {
+    console.log("  the list was sorted again under the pointer; pressed once more")
+    if (phone) await toFiles(page)
+    await list(page).getByRole("button", { name: index }).click()
+    await shows.waitFor()
+  }
   await Bun.sleep(1200)
 }
 
