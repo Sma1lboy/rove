@@ -49,7 +49,11 @@ export const hand = (phone: boolean) => {
       await files(page)
       await button(page, "Open a file").click()
     } else {
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      for (let i = 0; i < 10; i++) {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await page.waitForTimeout(200)
+        if (await page.evaluate(() => document.activeElement === document.body)) break
+      }
       await page.keyboard.press("Control+a")
       await page.keyboard.press("g")
     }
