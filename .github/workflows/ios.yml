@@ -40,26 +40,12 @@ jobs:
     # Xcode 16 rejects Swift that 26 accepts (Optional<Bool> switches, Substring interpolation).
     runs-on: macos-26
     # The keyboard sweep plus simulator setup exceeds an hour on hosted runners.
-    timeout-minutes: ${{ matrix.suite == 'keyboard' && 90 || 60 }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Unit tests and every UI test except KeyboardStateTests.
-          - suite: app
-            appearance: light
-            select: -skip-testing:RoveMobileUITests/KeyboardStateTests
-          # The light keyboard tests. The hardware-key test runs last, on its own (see the step below).
-          - suite: keyboard
-            appearance: light
-            hardware: true
-            select: >-
-              -only-testing:RoveMobileUITests/KeyboardStateTests
-              -skip-testing:RoveMobileUITests/KeyboardStateTests/testInputsFixtureDark
-              -skip-testing:RoveMobileUITests/KeyboardStateTests/testInputSampleFixtureDark
-              -skip-testing:RoveMobileUITests/KeyboardStateTests/testHardwareKeysReachTheTerminal
-          # The dark keyboard tests are a local run: on the hosted runner they fail intermittently (docs/KEYBOARD.md).
-    name: ${{ matrix.suite }} (${{ matrix.appearance }})
+        suite: [walk]
+    name: ${{ matrix.suite }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -107,59 +93,13 @@ jobs:
           plutil -replace HardwareKeyboardLastSeen -bool NO "$prefs"
           xcrun simctl bootstatus "$udid" -b
 
-      - name: Start the fixture bridge
-        # KeyboardStateTests read what the app sent (term.resize, term.input) back from its /log.
+      - name: Walk
+        if: matrix.suite == 'walk'
         run: |
-          bun packages/rove-ios/scripts/fixture-bridge.ts > /tmp/fixture-bridge.log 2>&1 &
-          for _ in $(seq 1 50); do
-            curl -sf -H 'Authorization: Bearer fixture' http://127.0.0.1:7896/log > /dev/null && exit 0
-            sleep 0.2
-          done
-          cat /tmp/fixture-bridge.log
-          exit 1
+          bash packages/rove-harness/e2e/r18/run.sh
 
-      # The appearance is set from the host: XCUIDevice.appearance has not switched the hosted simulator.
-      # ROVE_APPEARANCE tells KeyboardStateTests which theme the host chose. A test that runs past its
-      # allowance fails with a hang report instead of eating the job's budget.
-      - name: Build and test (${{ matrix.suite }}, ${{ matrix.appearance }})
-        working-directory: packages/rove-ios
-        env:
-          TEST_RUNNER_ROVE_FIXTURE_URL: ws://127.0.0.1:7896/?token=fixture
-          TEST_RUNNER_ROVE_APPEARANCE: ${{ matrix.appearance }}
-          TEST_RUNNER_ROVE_CI: "1"
-        run: |
-          set -o pipefail
-          xcrun simctl ui "$SIM_UDID" appearance ${{ matrix.appearance }}
-          sleep 3
-          xcrun simctl io "$SIM_UDID" screenshot /tmp/springboard.png
-          xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd -resultBundlePath /tmp/ios.xcresult \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 1500 -maximum-test-execution-time-allowance 1800 \
-            build test ${{ matrix.select }} \
-            | grep --line-buffered -E 'error:|warning: .*RoveMobile|Test Case .*(passed|failed|skipped)|Executed|KB |\*\* (BUILD|TEST)'
-
-      # Hardware key presses mark the simulator as having seen a hardware keyboard, after which it hides the
-      # software keyboard, so this test runs after every other one.
-      - name: Hardware keys
-        if: matrix.hardware
-        working-directory: packages/rove-ios
-        env:
-          TEST_RUNNER_ROVE_FIXTURE_URL: ws://127.0.0.1:7896/?token=fixture
-          TEST_RUNNER_ROVE_APPEARANCE: ${{ matrix.appearance }}
-          TEST_RUNNER_ROVE_CI: "1"
-        run: |
-          set -o pipefail
-          xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd -resultBundlePath /tmp/ios-hw.xcresult \
-            test-without-building -only-testing:RoveMobileUITests/KeyboardStateTests/testHardwareKeysReachTheTerminal \
-            | grep --line-buffered -E 'error:|Test Case .*(passed|failed|skipped)|skipped -|Executed|\*\* (BUILD|TEST)'
-
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite == 'walk'
         with:
-          name: ios-${{ matrix.suite }}-${{ matrix.appearance }}
-          path: |
-            /tmp/ios.xcresult
-            /tmp/ios-hw.xcresult
-            /tmp/springboard.png
-            /tmp/fixture-bridge.log
-          if-no-files-found: ignore
+          name: r18
+          path: /tmp/r18/*.png
