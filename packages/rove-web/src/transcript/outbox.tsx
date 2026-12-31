@@ -95,11 +95,11 @@ export function OpeningWords(props: { model: AppModel; taskId: string; text: str
   )
 }
 
-export const OpeningChat = (props: { model: AppModel; taskId: string; text: string }) => (
+export const OpeningChat = (props: { model: AppModel; taskId: string; text: string; underTabs?: boolean }) => (
   <div className={s.CHAT} data-tp-part="transcript">
-    <div className={s.CHAT_THREAD_WIDE}>
+    <div className={props.underTabs ? s.CHAT_THREAD : s.CHAT_THREAD_WIDE}>
       <div className={s.CHAT_THREAD_ROWS}>
-        <OpeningWords {...props} />
+        <OpeningWords model={props.model} taskId={props.taskId} text={props.text} />
       </div>
     </div>
   </div>

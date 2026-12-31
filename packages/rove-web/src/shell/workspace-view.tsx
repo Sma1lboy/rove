@@ -372,7 +372,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
             </div>
           )}
           {task && words !== undefined && opening.pending && !panelOn && !chatOn && (
-            <OpeningChat model={model} taskId={task.id} text={words} />
+            <OpeningChat model={model} taskId={task.id} text={words} underTabs={narrow} />
           )}
           {task && words === undefined && opening.shown && !panelOn && !chatOn && (
             <div className={PANE_COVER}>
