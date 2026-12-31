@@ -10,6 +10,7 @@ import type { RowStatusStore } from "../../stores/row-status-store.ts"
 import { parseViewerInfo } from "../../stores/viewers.ts"
 import { objectPayload, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import { showKeptPanels } from "../session/handlers-panel.ts"
 import { runnerDepsOf } from "../work/handlers-automations.ts"
 
 function storeOf(ctx: DaemonHandlerContext): RowStatusStore {
@@ -30,7 +31,9 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
       const taskId = payload.taskId === null ? null : requireString(payload, "taskId")
       const tabId = optionalString(payload, "tabId") ?? null
       const viewer = optionalString(payload, "viewer") ?? ""
-      storeOf(ctx).setViewing(ctx.clientId, viewer, taskId, tabId, parseViewerInfo(payload, viewer))
+      const info = parseViewerInfo(payload, viewer)
+      storeOf(ctx).setViewing(ctx.clientId, viewer, taskId, tabId, info)
+      if (taskId && info.panel) showKeptPanels(ctx, taskId)
       return { ok: true }
     },
   },

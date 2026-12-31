@@ -80,7 +80,7 @@ export async function requestDesktopBrowser(
               `rove-desktop is not running (no browser IPC socket at ${socketPath})`,
               "DESKTOP_UNAVAILABLE",
               {
-                hint: "start Rove Desktop to use `rove api web`, or use `rove api panel-show --view browser --url <url>` in browser-only Rove Web",
+                hint: "only `rove api web nav <url>` works without Rove Desktop, and without --id or --background: it opens the page in Rove Web's Browser panel",
               },
             ),
           ),

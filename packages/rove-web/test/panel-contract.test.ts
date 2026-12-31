@@ -13,6 +13,15 @@ describe("what the page reports about its panel", () => {
     expect(panelFields({ narrow: false, panelOpen: false }).panelOpen).toBe(false)
   })
 
+  test("the views the person closed are named, so an agent is not told that they open", () => {
+    expect(panelFields({ narrow: false, panelOpen: false, closed: ["browser"] })).toEqual({
+      panel: true,
+      panelOpen: false,
+      narrow: false,
+      panelClosed: ["browser"],
+    })
+  })
+
   test("a narrow page has no panel to open, whatever the desktop layout was left at", () => {
     expect(panelFields({ narrow: true, panelOpen: true })).toEqual({
       panel: false,

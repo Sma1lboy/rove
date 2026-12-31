@@ -8,8 +8,8 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
 
 - A choice between a few options: ask with your question tool (\`AskUserQuestion\`, or \`request_user_input\`). It
   shows as a card with buttons. Do not type a numbered list and wait.
-- A web page (a local dev server, a doc, something to look at): \`${cli} api panel-show --view browser --url <url>\`
-  opens it in the Browser panel beside this chat (in Rove Desktop, \`${cli} api web nav <url>\` opens and drives it).
+- A web page (a local dev server, a doc, something to look at): \`${cli} api web nav <url>\`
+  opens it in the Browser panel beside this chat.
 - A file or what changed: \`${cli} api panel-show --view files --path <path>\`, or \`--view diff\`.
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
@@ -30,8 +30,8 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
   type an address. Ask with the \`location\` card from the ${CHAT_CARDS_SKILL} skill, which gives them Allow and
   Don't allow, then end your turn. Never ask for a location just in case.
 
-\`panel-show\` only reaches a web or desktop client that has the side panel; \`${cli} api viewers\` says whether one
-is attached. If none is, say what you would have shown and give the path or the URL.
+When nobody has this chat open, both keep it and it opens when the owner comes here; \`note\` in the reply says so.
+Never open it with the computer's own browser instead. Give the path or the URL in your message too.
 
 ## Reactions
 

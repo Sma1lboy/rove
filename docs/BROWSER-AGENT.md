@@ -1,6 +1,6 @@
 # Let an agent drive the browser
 
-Rove Desktop only.
+`rove api web nav <url>` shows a page to you in Rove Desktop and in Rove Web. Everything else here is Rove Desktop only.
 
 **An agent driving a tab uses your logins on that site.** Hand over a tab only when you want the agent to act there.
 

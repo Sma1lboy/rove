@@ -115,6 +115,7 @@ describe("a file replaced by writing a temporary one and renaming it", () => {
     writeFileSync(path, "1")
     const { got, tell, count } = heard<{ reload?: true; path?: string }>()
     const ctx = {
+      daemon: { homeDir: folder() },
       orch: { getTask: () => ({ id: "t1", repo: "/repo", worktreePath: dir }) },
       bus: { publish: (_channel: string, payload: { reload?: true }) => payload.reload && tell(payload) },
     } as never

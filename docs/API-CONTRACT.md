@@ -174,7 +174,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `GITHUB_APPLY_FORWARDED_ONLY` | `github-apply` called directly |
 | `MACHINE_UPDATE_FAILED` | Remote `rove update` or restart failed |
 | `MACHINE_UPDATE_FORWARDED` | `machine-update` refused from remote hub |
-| `DESKTOP_UNAVAILABLE` | `rove-desktop` browser IPC socket unavailable |
+| `DESKTOP_UNAVAILABLE` | `rove-desktop` browser IPC socket unavailable; only `web nav <url>` works without it |
 | `BROWSER_ERROR` | Desktop browser IPC or CDP command failed |
 | `BROWSER_TIMEOUT` | Desktop browser command exceeded `--timeout` |
 | `TERMINAL_NOT_FOUND` | `theme-import` found no readable terminal config |
