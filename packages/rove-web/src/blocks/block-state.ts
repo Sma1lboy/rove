@@ -118,15 +118,12 @@ export const engineIn = (now: Blocks | undefined, tabId?: string): boolean =>
 
 export const engineShown = (taskId: string, tabId?: string): boolean => engineIn(all.get()[taskId], tabId)
 
-export function showSessionTab(
-  taskId: string,
-  o: { readonly tabId?: string; readonly chat?: boolean; readonly hold?: boolean } = {},
-): void {
+export function showSessionTab(taskId: string, o: { readonly tabId?: string; readonly chat?: boolean } = {}): void {
   editBlocks(taskId, (now) => {
     const open = sessionTabs(now, o.tabId, o.chat === true)
     const seen = open.find((id) => visible(now, id))
-    if (open.length === 0 || (seen && !o.hold)) return now
-    return activate(now, seen ?? open.find((id) => leafWith(now, id)?.active === id) ?? (open[0] as string))
+    if (open.length === 0 || seen) return now
+    return activate(now, open.find((id) => leafWith(now, id)?.active === id) ?? (open[0] as string))
   })
 }
 

@@ -44,3 +44,7 @@ export const leftOnChat = (taskId: string): boolean => onChat().has(taskId)
 export function openOnChat(taskId: string): void {
   onChat().add(taskId)
 }
+
+export function openOnTerminal(taskId: string): void {
+  onChat().delete(taskId)
+}

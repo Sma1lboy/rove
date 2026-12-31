@@ -1,4 +1,5 @@
 import type { TabRow } from "rove-bridge/protocol"
+import { chatsAsBot } from "../bots/bots.ts"
 import { isSplit, leafNames, leavesOf } from "../split/split-model.ts"
 import { type NavRow, tabLabel } from "./rail.ts"
 
@@ -9,7 +10,7 @@ export function withPanes(
   tabs: Readonly<Record<string, readonly TabRow[]>>,
 ): readonly NavRow[] {
   return rows.flatMap((row): NavRow[] => {
-    if (row.kind !== "task") return [row]
+    if (row.kind !== "task" || chatsAsBot(row.task)) return [row]
     const panes = (tabs[row.task.id] ?? []).flatMap((tab): NavRow[] => {
       const split = tab.split
       if (!split || !isSplit(split)) return []

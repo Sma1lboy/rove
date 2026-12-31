@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react"
+import { showEngineTerminal } from "../blocks/block-terminal.ts"
 import type { AppModel } from "../model.ts"
 import { activeLeafOf, activeLeaves, focusLeaf } from "../split/split-actions.tsx"
 import { useStore } from "../store.ts"
@@ -12,8 +13,9 @@ import type { NavRow } from "./rail.ts"
 export type PaneRow = Extract<NavRow, { kind: "pane" }>
 
 export function openPane(model: AppModel, { task, tab, leaf }: PaneRow): void {
-  if (tab.split) focusLeaf(task.id, tab, tab.split, leaf)
   model.select(task.id, tab.id)
+  showEngineTerminal(task.id, tab.id)
+  if (tab.split) focusLeaf(task.id, tab, tab.split, leaf)
 }
 
 export function PaneRowView(props: {
