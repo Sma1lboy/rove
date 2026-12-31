@@ -95,6 +95,44 @@ test("a reload that first sees someone else's change forgets the sent text for t
   two.close()
 })
 
+test("a second save that fails after a lost reply does not turn the first into someone else's change", async () => {
+  for (const reloads of [false, true]) {
+    const { file, open } = setup("one", `twice ${reloads}`)
+    const first = await open()
+    file.lose = true
+    first.doc.edit("one two")
+    await first.doc.save()
+    file.lose = false
+    file.away = true
+    first.doc.edit("one two three")
+    await first.doc.save()
+    if (reloads) await first.shut()
+    file.away = false
+    const page = reloads ? await open() : first
+    await page.doc.refresh()
+    await until(() => page.now().phase === "ready")
+    expect(page.now().conflict).toBeUndefined()
+    await page.doc.save()
+    expect(file.text).toBe("one two three")
+    page.close()
+  }
+})
+
+test("a save after a lost reply still asks about a change by someone else", async () => {
+  const { file, open } = setup("one", "between")
+  const { doc, now, close } = await open()
+  file.lose = true
+  doc.edit("one two")
+  await doc.save()
+  file.lose = false
+  file.text = "theirs"
+  doc.edit("one two three")
+  await doc.save()
+  expect(now().conflict?.disk?.text).toBe("theirs")
+  expect(file.text).toBe("theirs")
+  close()
+})
+
 test("a draft equal to what is on disk is saved, whatever was sent before it", async () => {
   const { disks, open } = setup("two", "equal")
   const stored = { text: "two", base: "rev:one", held: false, sent: "never arrived", at: 1, over: [] }
