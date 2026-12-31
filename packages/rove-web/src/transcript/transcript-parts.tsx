@@ -89,7 +89,7 @@ interface MadeBots {
 }
 const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
 
-const LiveOutputKey = createContext<string | null>(null)
+export const LiveOutputKey = createContext<string | null>(null)
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now)
@@ -241,6 +241,8 @@ type SharedRunning = { toolId?: string; output?: string; ask?: { id: string } | 
 function LiveToolRow(props: ToolRowProps) {
   const key = useContext(LiveOutputKey)
   const shared = useSelector(headlessLive, (all) => (key ? (all[key] ?? null) : null))
+  const card = shared?.ask?.question ? shared.ask.id : ""
+  if (props.tool.callId && card.startsWith(`${props.tool.callId}:`)) return null
   return <ToolRowBody {...props} shared={shared} />
 }
 

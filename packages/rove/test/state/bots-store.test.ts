@@ -63,7 +63,16 @@ describe("bot store", () => {
     expect(listBots(h).map((b) => b.id)).toEqual(["rove-butler"])
   })
 
-  it("has a new bot ask about its purpose without saying where the file is open or giving its path", () => {
+  it("a new bot finds every file its rules tell it to look into first", () => {
+    const h = home()
+    const dir = botHome(createBot({ name: "Star" }, h).id, h)
+    const [check = ""] = readFileSync(join(dir, "AGENTS.md"), "utf8").match(/^Check first:[\s\S]*?\n\n/m) ?? []
+    const named = [...check.matchAll(/`([\w.]+\.(?:json|md))`/g)].map(([, file = ""]) => file)
+    expect(named).toContain("chats.json")
+    expect(named.filter((file) => !existsSync(join(dir, file)))).toEqual([])
+  })
+
+  it("has a new bot ask about its purpose without opening its file or giving the path", () => {
     const h = home()
     const bot = createBot({ name: "Desk" }, h)
     const rules = readFileSync(join(botHome(bot.id, h), "AGENTS.md"), "utf8")
@@ -72,8 +81,8 @@ describe("bot store", () => {
       .replace(/\s+/g, " ")
     expect(step).toContain('"Looks right"')
     expect(step).not.toContain("beside the chat")
-    expect(step).toContain("Do not say where the file is open")
-    expect(step).toContain("or give its path")
+    expect(step).toContain("Do not open the file or give its path")
+    expect(step).not.toContain("panel-show")
   })
 
   it("brings an old bot's AGENTS.md up to date and keeps what was there", () => {

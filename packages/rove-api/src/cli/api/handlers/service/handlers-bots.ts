@@ -47,7 +47,7 @@ const WAKE =
 const WAKE_BRIEFED =
   "You were just created, and SOUL.md already says what you are for. Read it. Greet me in one short sentence, say in one or two lines what you will do for me, and ask me only for what you still need before you can start."
 const WAKE_ROVE =
-  "You were just created. Greet me in one short sentence, then name three things I can ask you right now."
+  "You were just created. Greet me in one short sentence, then give me three examples of what I can ask you right now, in the words of somebody who never opens a terminal, like “Make me a small web page”, “How far are my sessions?”, “Send me a summary every morning”. No paths, no commands, no “worker” or “repository”."
 
 const PACKAGE_MAX = 64_000
 const PROMPT_MAX = 8000

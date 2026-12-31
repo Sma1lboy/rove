@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web nav <url>`) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 249 — bump in lockstep with ROVE_SKILL_VERSION (packages/rove-core/src/lib/node/skill-install.ts). -->
+<!-- rove-skill-version: 251 — bump in lockstep with ROVE_SKILL_VERSION (packages/rove-core/src/lib/node/skill-install.ts). -->
 
 # Rove shell control
 
@@ -163,7 +163,7 @@ scope change. No receipts, progress or thanks. Leave a progress line with `updat
 
 ## When you finish a piece of work
 
-One outcome signal, by where the prompt came from:
+One outcome signal, by where the prompt came from. First what is done, in the asker's words.
 
 - It ended with `[ROVE] … rove api report --delivery d-<n>`: make `report` your last step and
   send nothing else. Put the conclusion in the first line of the summary; that line is what the

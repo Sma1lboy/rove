@@ -65,19 +65,27 @@ function noticeTitle(name: string, tabs: readonly TabRow[] | undefined, tabId: s
   return `${name} · ${tabLabel(source)}`
 }
 
-export function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, state: string, tabId?: string) {
+export function showNotice(
+  model: AppModel,
+  task: TaskRow,
+  kind: NotificationKind,
+  state: string,
+  tabId?: string,
+  ask?: string,
+) {
   const key = task.id
   const selected = model.selection.get()
   const otherTab = tabId && selected.taskId === key && selected.tabId && selected.tabId !== tabId
   if (model.isOpen(key) && !otherTab) return
   if (newSession.get() && showsFailureOf(key)) return
   dismissTaskToasts(key, tabId, true)
-  toast(`${noticeTitle(task.label, model.tabs.get()[key], tabId)} · ${state}`, TONE[kind], {
+  const name = noticeTitle(task.label, model.tabs.get()[key], tabId)
+  toast(`${name} · ${state}`, TONE[kind], {
     label: t("workspace.openTask"),
     run: () => openNotice(model, key, tabId),
     taskId: key,
     tabId,
-    notice: true,
+    notice: { name, state, ...(ask ? { ask } : {}) },
   })
 }
 
@@ -124,6 +132,7 @@ export function useCrossTaskNotices(model: AppModel): void {
             kind,
             state,
             ask?.tabId ?? (chatsAsBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
+            payload.gates?.find((gate) => gate.id === ask?.gateId)?.question,
           )
         }
         const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)

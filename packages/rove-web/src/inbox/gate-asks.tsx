@@ -335,6 +335,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
     <div
       className={BOT_ASK}
       data-tp-part="gate-ask"
+      data-keep-clear=""
       onKeyDown={(e) => {
         if (!steps.skip || !plainEscape(e.nativeEvent) || overlayOpen()) return
         e.preventDefault()

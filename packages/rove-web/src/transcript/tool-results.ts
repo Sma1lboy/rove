@@ -1,3 +1,5 @@
+import { askLabel } from "../ui/chat/ask-label.ts"
+
 export function shellCommandsInCodexExecScript(code: string): string | null {
   if (!/\btools\.\w+\(/.test(code)) return null
   const quoted = [
@@ -17,7 +19,9 @@ export function shellCommandsInCodexExecScript(code: string): string | null {
 }
 
 export function askedAnswers(output: string | undefined): string[] {
-  return output ? [...output.matchAll(/"(?:[^"\\]|\\.)*"="((?:[^"\\]|\\.)*)"/g)].map(([, answer = ""]) => answer) : []
+  return output
+    ? [...output.matchAll(/"(?:[^"\\]|\\.)*"="((?:[^"\\]|\\.)*)"/g)].map(([, answer = ""]) => askLabel(answer).text)
+    : []
 }
 
 export type AskLeft = "said" | "held" | "skipped" | "approvalHeld"
@@ -36,7 +40,7 @@ export function askLeft(output: string | undefined): { kind: AskLeft; picked: Re
   const picked = new Map(
     given.split("\n").flatMap((line): [string, string][] => {
       const at = line.lastIndexOf(" → ")
-      return line.startsWith("- ") && at > 2 ? [[line.slice(2, at), line.slice(at + 3)]] : []
+      return line.startsWith("- ") && at > 2 ? [[line.slice(2, at), askLabel(line.slice(at + 3)).text]] : []
     }),
   )
   return { kind, picked }

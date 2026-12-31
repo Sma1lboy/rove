@@ -151,6 +151,7 @@ export function TranscriptView({
     active: active && !session,
     entries,
     transcript: first ? null : (ready?.transcript ?? null),
+    begins: state.kind === "loading" ? undefined : !ready?.older,
     refresh: loader.refresh,
     tab,
   })

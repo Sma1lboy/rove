@@ -6,6 +6,7 @@ import { OPS } from "../../rove-bridge/src/transport/protocol.ts"
 import { SAMPLES, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, address, browser, check, dir, home, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
+import { leaveBox } from "./cross/page.ts"
 
 const GUEST_MAY = ["hello", "output.read", "transcript.subscribe", "transcript.unsubscribe", "guest.ask"]
 const DEAD_RELAY = "http://127.0.0.1:9"
@@ -210,6 +211,7 @@ const isolation = (phone: boolean) => async (_: BrowserContext, A: string) => {
     const title = await page.title()
     if (phone) await page.getByRole("button", { name: "Open a file", exact: true }).filter({ visible: true }).first().click()
     else {
+      await leaveBox(page)
       await page.keyboard.press("Control+a")
       await page.keyboard.press("g")
     }

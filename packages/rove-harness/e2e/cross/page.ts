@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test"
 import { editor, until } from "../docs/stand.ts"
 
+export async function leaveBox(page: Page): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.waitForTimeout(250)
+    if (await page.evaluate(() => document.activeElement === document.body)) return
+  }
+}
+
 export const ENGINE = process.env.ROVE_WALK_BROWSER ?? "chromium"
 export const long = (word: string) => Array.from({ length: 400 }, (_, i) => (i === 199 ? `export const ${word} = 200` : `export const v${i + 1} = ${i + 1}`)).join("\n")
 export const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -49,7 +57,7 @@ export const hand = (phone: boolean) => {
       await files(page)
       await button(page, "Open a file").click()
     } else {
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await leaveBox(page)
       await page.keyboard.press("Control+a")
       await page.keyboard.press("g")
     }

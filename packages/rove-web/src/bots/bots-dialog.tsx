@@ -199,7 +199,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     }
     const others: PhoneRole[] = [
       ...(!hasRove
-        ? [{ key: "rove", name: "Rove", note: t("bots.roveHint"), face: face("rove"), onPick: () => pick("rove") }]
+        ? [{ key: "rove", name: "Rove", note: t("bots.tag_rove"), face: face("rove"), onPick: () => pick("rove") }]
         : []),
       ...ROLE_IDS.map((id) => ({
         key: id,
@@ -268,7 +268,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
             {roles.length > 0 && <h4 className={`${SECTION_HEAD} mx-2 mt-2`}>{t("bots.roleOther")}</h4>}
             {roles.length > 0 && own}
             {!hasRove &&
-              row("rove", "Rove", t("bots.roveHint"), <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />)}
+              row("rove", "Rove", t("bots.tag_rove"), <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />)}
             {ROLE_IDS.map((id) =>
               row(
                 id,
@@ -388,7 +388,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
             <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_START} followEyes />
             <p className={BOT_ROW_TEXT}>
               Rove
-              <span className={BOT_START_SUB}>{t("bots.roveHint")}</span>
+              <span className={BOT_START_SUB}>{t("bots.tag_rove")}</span>
             </p>
           </div>
         ) : (

@@ -238,7 +238,7 @@ export function ActionCard({
     if (!count && window.matchMedia("(pointer: fine)").matches) area.current?.focus()
   }, [count])
   return (
-    <div className={C.CARD}>
+    <div className={C.CARD} data-keep-clear="">
       <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retry} returnFocus={area} />
       <div className={C.PROMPT_BOX}>
         <textarea
