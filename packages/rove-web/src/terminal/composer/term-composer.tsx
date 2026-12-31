@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
@@ -52,7 +52,8 @@ import { DictationButton, useVoiceHosted } from "../../voice/dictation-button.ts
 import { type Heard, afterTake, learnFromSend } from "../../voice/learn.ts"
 import { voiceTouch } from "../../voice/this-browser.ts"
 import { startFailureOf } from "../failure/engine-failure.tsx"
-import { type TermHandle, streamKey } from "../term-contract.ts"
+import type { TermHandle } from "../term-contract.ts"
+import { type HeldMessage, engineInTerminal, usePendingCaret } from "./composer-parts.ts"
 import { useComposerTyping } from "./composer-typing.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
@@ -139,14 +140,7 @@ export function TermComposer({
   if (rescued && empty && activeComposer !== key) setRescued(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
-  const pendingCaret = useRef<{ readonly at: number; readonly focus: boolean } | null>(null)
-  useLayoutEffect(() => {
-    const to = pendingCaret.current
-    if (!to || !field.current) return
-    pendingCaret.current = null
-    if (to.focus) field.current.focus({ preventScroll: true })
-    field.current.setSelectionRange(to.at, to.at)
-  })
+  const pendingCaret = usePendingCaret(field)
   useEffect(
     () => () => {
       if (focusedComposer.get() === key) focusedComposer.set(null)
@@ -226,17 +220,7 @@ export function TermComposer({
       const prompt = withRefs(words, await ready(own)).trim()
       if (!prompt) return false
       askForPush(model.client)
-      const tab = terminal && model.tabs.get()[taskId]?.find((row) => row.id === tabId)
-      const direct =
-        terminal &&
-        tab?.kind === "engine" &&
-        tab.engineAlive &&
-        !tab.viewOf &&
-        terminal.stream === streamKey(taskId, tabId) &&
-        terminal.term.modes.bracketedPasteMode &&
-        turn !== "needs-input" &&
-        !payload?.gates?.some((gate) => gate.taskId === taskId && gate.status === "open")
-      const terminalEngine = direct ? (tab.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) : undefined
+      const terminalEngine = task && engineInTerminal(model, task, tabId, terminal)
       if (first) {
         await first(prompt)
         wipe()
@@ -292,14 +276,7 @@ export function TermComposer({
     }
   }
   if (!local || !task) return null
-  const editHeld = async (item: {
-    id: string
-    text: string
-    at?: number
-    waits?: string
-    ask?: string
-    followUp?: string
-  }) => {
+  const editHeld = async (item: HeldMessage) => {
     const aside = item.waits === "aside"
     if (aside) backInComposer(model, taskId, tabId, [item])
     else if (
