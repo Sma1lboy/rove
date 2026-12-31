@@ -208,7 +208,17 @@ test("a tool's name is said once when its description already starts with it, an
     )
   const described = { command: "sed -n '40,90p' walk.ts", description: "Read rest of the markup walk" }
   expect(row({ name: "Bash", summary: "sed", input: described }, true)).toStartWith("Readrest of the markup walk")
-  expect(row({ name: "Bash", summary: "bash run.sh", input: { command: "bash run.sh" } }, false)).toBe(
-    "Bashbash run.sh",
+  expect(row({ name: "Bash", summary: "bash run.sh", input: { command: "bash run.sh" } }, false)).toBe("Runbash run.sh")
+})
+
+test("a finished step is named like the running one, and a file keeps its whole path", () => {
+  const row = (tool: { name: string; summary: string; input: unknown }) =>
+    renderToStaticMarkup(<ToolRow tool={{ callId: "c", ...tool }} failed={false} show={{}} />).replace(/<[^>]+>/g, "")
+  locale.set("zh")
+  expect(row({ name: "Bash", summary: "sleep 15", input: { command: "sleep 15" } })).toBe("运行sleep 15")
+  expect(row({ name: "Read", summary: "site/index.html", input: { file_path: "site/index.html" } })).toBe(
+    "读site/index.html",
   )
+  expect(row({ name: "mcp__files__stat", summary: "a.txt", input: { of: "a.txt" } })).toContain("a.txt")
+  locale.set("en")
 })
