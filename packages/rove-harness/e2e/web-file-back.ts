@@ -179,7 +179,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           say(label === named, `the button is named "${label}", not "${named}"`)
         }
       }
-      const main = who === BOT ? "chat" : "terminal"
+      const main = "chat"
       for (const way of full ? (["button", "swipe", "system"] as const) : (["button"] as const)) {
         const on = `${who.name}, ${way}`
         await run(width, `${on}: a file linked in the chat`, async (page, say) => {

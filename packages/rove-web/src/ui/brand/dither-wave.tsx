@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import { prefsStore } from "../../settings/prefs.ts"
-import { whenPainted } from "../../terminal/term-painted.ts"
 import { reducedMotion } from "../../ui.ts"
 import { DITHER_WAVE } from "../shell/shell.ts"
 
@@ -8,8 +7,8 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 const CELL = 5
 const DOT = CELL - 2
 const MS = 1600
-const FRESH_MS = 15_000
-const PAINT_WAIT_MS = 20_000
+const START_MS = 5_000
+const PRESS_MS = 15_000
 const INV_BAND_WIDTH = 1 / 90
 const BAND_CUTOFF = 260
 const played = new Set<string>()
@@ -56,7 +55,7 @@ const HUE_LUT = (() => {
 
 function fresh(id: string, createdAt: string | undefined): boolean {
   const age = Date.now() - Date.parse(createdAt ?? "")
-  return prefsStore.get().prefs.sessionWave && !played.has(id) && age >= 0 && age < FRESH_MS
+  return prefsStore.get().prefs.sessionWave && !played.has(id) && age >= 0 && age < START_MS
 }
 
 function sweep(canvas: HTMLCanvasElement, origin: { x: number; y: number } | null): () => void {
@@ -141,19 +140,8 @@ export function DitherWave({ id, createdAt }: { id: string; createdAt?: string }
     played.add(id)
     const canvas = ref.current
     if (!canvas || reducedMotion()) return
-    const origin = press && Date.now() - press.at < FRESH_MS ? { x: press.x, y: press.y } : null
-    let stop = () => {}
-    let cap = 0
-    const off = whenPainted(id, () => {
-      window.clearTimeout(cap)
-      stop = sweep(canvas, origin)
-    })
-    cap = window.setTimeout(off, PAINT_WAIT_MS)
-    return () => {
-      off()
-      window.clearTimeout(cap)
-      stop()
-    }
+    const origin = press && Date.now() - press.at < PRESS_MS ? { x: press.x, y: press.y } : null
+    return sweep(canvas, origin)
   }, [go, id])
   return go ? <canvas ref={ref} className={DITHER_WAVE} /> : null
 }

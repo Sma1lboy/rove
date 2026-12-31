@@ -46,13 +46,15 @@ export function useSidebarRowsNotice(deps: {
   const depsRef = useRef(deps)
   depsRef.current = deps
   useEffect(() => {
-    if (asked.current || deps.blocked) return
-    asked.current = true
-    if (deps.kv.get(SIDEBAR_ROWS_KEY, undefined) !== undefined) return
+    if (asked.current) return
     if (fresh.current) {
-      deps.kv.set(SIDEBAR_ROWS_KEY, "twoLine")
+      asked.current = true
+      if (deps.kv.get(SIDEBAR_ROWS_KEY, undefined) === undefined) deps.kv.set(SIDEBAR_ROWS_KEY, "twoLine")
       return
     }
+    if (deps.blocked) return
+    asked.current = true
+    if (deps.kv.get(SIDEBAR_ROWS_KEY, undefined) !== undefined) return
     void DialogChoice.show<SidebarRowStyle>(deps.dialog, {
       title: t("tasks.rowsNotice.title"),
       message: t("tasks.rowsNotice.body", {

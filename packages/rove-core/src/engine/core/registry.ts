@@ -98,6 +98,7 @@ export interface EngineRegistryEntry {
   readonly afterSignIn?: () => void
   readonly updateCommand?: string
   readonly setupScreen?: RegExp
+  readonly trustScreen?: RegExp
   readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]

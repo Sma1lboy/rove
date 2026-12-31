@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react"
 import type { TabRow } from "rove-bridge/protocol"
 
-const START_MS = 10_000
+export interface ScreenSays {
+  readonly startedOver?: boolean
+  readonly waits?: "signIn" | "setup"
+  readonly asks?: "trust"
+  readonly said?: boolean
+}
+
+export const START_MS = 10_000
 const began = new Map<string, number>()
 
 type EngineTab = Pick<TabRow, "alive" | "engineAlive" | "exit">

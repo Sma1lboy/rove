@@ -2,6 +2,8 @@ import { chatsAsBot } from "../bots/bots.ts"
 import type { AppModel } from "../model.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { readSharded, writeSharded } from "../transcript/kept.ts"
+import { noteTerminal } from "../transcript/live/asks-terminal.ts"
+import type { ScreenSays } from "../transcript/live/engine-start.ts"
 import { EMPTY, type ReadReply, type Transcript, addPage } from "../transcript/transcript-data.ts"
 import { TRANSCRIPT_PAGE, type TranscriptTarget } from "../transcript/transcript-fetch.ts"
 import { type KeptPages, keptFrom, keptNewer, keptOlder, keptReply } from "../transcript/transcript-kept.ts"
@@ -10,12 +12,7 @@ import type { TranscriptPaintSource } from "./perf-marks.ts"
 export type TranscriptState =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly message: string; readonly gone?: boolean }
-  | {
-      readonly kind: "terminal"
-      readonly tail: readonly string[]
-      readonly startedOver?: boolean
-      readonly waits?: "signIn" | "setup"
-    }
+  | ({ readonly kind: "terminal"; readonly tail: readonly string[] } & ScreenSays)
   | {
       readonly kind: "ready"
       readonly transcript: Transcript
@@ -43,9 +40,11 @@ const inFlight = new Map<string, Promise<ReadReply>>()
 const warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
 let warmActive = 0
 
-export const over = (from: { readonly startedOver?: boolean; readonly waits?: "signIn" | "setup" }) => ({
+export const over = (from: ScreenSays) => ({
   ...(from.startedOver ? { startedOver: true } : {}),
   ...(from.waits ? { waits: from.waits } : {}),
+  ...(from.asks ? { asks: from.asks } : {}),
+  ...(from.said !== undefined ? { said: from.said } : {}),
 })
 const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) =>
   a.taskId === b.taskId && a.tab === b.tab && a.session === b.session
@@ -171,6 +170,7 @@ function runWarm(model: AppModel, taskId: string, botHint?: boolean): void {
   warmActive++
   const req = model.client.request<ReadReply>("output.read", { ...target, limit: TRANSCRIPT_PAGE }).then((reply) => {
     const ready = readyFrom(reply)
+    noteTerminal(taskId, reply)
     if (ready && !seen.has(key)) {
       pages.set(key, keptFrom(reply))
       rememberTranscript(key, ready)

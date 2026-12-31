@@ -71,7 +71,10 @@ export const TERM_PAINT: Scenario = {
     await run.step("light theme, no opening wave over the terminal, sessions open on their terminal", async () => {
       await setTheme(run, "light")
       await bridgeCall(w, "prefs.set", { key: "sessionWave", value: false })
-      await page.evaluate(() => localStorage.setItem("rove.web.phoneView", "{}"))
+      await page.evaluate(() => {
+        localStorage.setItem("rove.phoneChatFirst", "0")
+        localStorage.setItem("rove.web.phoneView", "{}")
+      })
     })
     await run.step(`cold start straight into ${A}`, async () => {
       const url = new URL(pageUrl(w))

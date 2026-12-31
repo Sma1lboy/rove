@@ -9,6 +9,7 @@ import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { OwnAnswer, ownAnswerAt, ownAnswerKeys } from "./live/own-answer.tsx"
+import { useSteadyCard } from "./live/steady-card.ts"
 import { counted, countedBrief, screenBrief, withoutName } from "./live/step-brief.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { InlineCode } from "./markdown/md-link.tsx"
@@ -277,6 +278,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
   const [writing, setWriting] = useState<string | null>(null)
   const [said, setSaid] = useState<Readonly<Record<string, string>>>({})
   const own = ownAnswerAt(menu)
+  const card = useSteadyCard(menu.tabs?.map((tab) => tab.label).join("\n"), id)
   const single = (keys: string) => {
     if (picked !== null) return
     setPicked(keys)
@@ -292,7 +294,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
     )
   }
   return (
-    <section className={s.LIVE_MENU} data-tp-part="live-menu">
+    <section ref={card} className={s.LIVE_MENU} data-tp-part="live-menu" data-keep-clear="">
       {menu.tabs && (
         <Tabs
           boxed
@@ -322,7 +324,9 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
           </Button>
         )}
       </div>
-      {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
+      {menu.body.length > 0 && (
+        <p className={s.LIVE_MENU_BODY}>{menu.body.map((line) => askLabel(line).text).join("\n")}</p>
+      )}
       {menu.options.map((option, i) => {
         const label = option.label === "Type something else" && i === own ? t("transcript.ownWords") : option.label
         if (i === own && writing === menu.title) {
@@ -347,6 +351,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
           <Button
             // biome-ignore lint/suspicious/noArrayIndexKey: a menu's options keep their order
             key={i}
+            data-menu-option=""
             variant="row"
             className={chosen ? `${s.LIVE_MENU_OPTION} bg-primary-soft` : s.LIVE_MENU_OPTION}
             role={one ? undefined : "checkbox"}

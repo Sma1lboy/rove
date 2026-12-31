@@ -5,14 +5,14 @@ import { DIRTY_WORKTREE_CODE, describeFinding, describeLost } from "../errors.ts
 import { WORKTREE_REMOVE_CONCURRENCY, createLimiter } from "./concurrency.ts"
 import { GitCommandError, type GitRunOpts, type GitRunResult } from "./git.ts"
 import { type BranchDeps, deleteBranchAnchored } from "./manager-branch.ts"
-import { canonicalize, isUnderManagedWorktreesRoot, requireAbsolute } from "./paths.ts"
+import { isUnderManagedWorktreesRoot, requireAbsolute } from "./paths.ts"
+import { forgetWorktree, worktreeEntry } from "./remove/forget.ts"
 import { innerRepos } from "./remove/inner-repos.ts"
-import { LASTING_REFS, looseCommits, unheld } from "./remove/loose-commits.ts"
-import { putBackUnchecked, setAside, wipeDeleted } from "./remove/set-aside.ts"
+import { type Git, looseCommits } from "./remove/loose-commits.ts"
+import { checkingPath, putBackUnchecked, setAside, wipeDeleted } from "./remove/set-aside.ts"
 import type { PendingWork } from "./salvage-ignored.ts"
-import { type SalvageOpts, type SalvageRecord, createSalvageRef, salvageRef, salvageWorktree } from "./salvage.ts"
+import { type SalvageOpts, type SalvageRecord, salvageWorktree } from "./salvage.ts"
 import { runRepoTeardown } from "./teardown.ts"
-import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
 export interface WorktreeResidue {
   readonly path: string
@@ -38,24 +38,6 @@ export interface RemoveDeps {
   currentBranch(worktreePath: string): Promise<string | null>
   pendingWork(worktreePath: string): Promise<PendingWork>
   branchDeps(): BranchDeps
-}
-
-async function registeredWorktree(
-  deps: RemoveDeps,
-  exec: ExecHost,
-  repo: string,
-  worktreePath: string,
-): Promise<{ readonly linked: boolean; readonly locked: boolean; readonly head?: string } | undefined> {
-  const out = await deps.runGit(exec, ["worktree", "list", "--porcelain"], {
-    cwd: repo,
-    allowFail: true,
-    readOnly: true,
-  })
-  if (out.exitCode !== 0) return undefined
-  const same = (a: string, b: string) => (exec.isRemote ? a === b : canonicalize(a) === canonicalize(b))
-  const all = parseWorktreeListPorcelain(out.stdout)
-  const at = all.findIndex((e) => e.path !== undefined && same(e.path, worktreePath))
-  return at < 0 ? undefined : { linked: at > 0, locked: all[at]?.locked === true, head: all[at]?.head }
 }
 
 async function deregisteredWorktreeResidue(exec: ExecHost, worktreePath: string): Promise<boolean> {
@@ -93,7 +75,10 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
   const exec = deps.execForPath(worktreePath)
   const force = opts?.force === true
 
-  const gitIn = (cwd: string) => (args: readonly string[]) => deps.runGit(exec, args, { cwd, allowFail: true })
+  const gitIn =
+    (cwd: string): Git =>
+    (args, env) =>
+      deps.runGit(exec, args, { cwd, allowFail: true, env })
   const branchOpts = { force, onAnchor: opts?.onAnchor }
   const tellLost = (lost: LostWork) => {
     if (opts?.onLost) opts.onLost(lost)
@@ -108,12 +93,8 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
   const goneRepo = gone ? (opts?.repo ?? (await deps.findRepoFor(exec, path.dirname(worktreePath)))) : null
   if (gone && !(goneRepo && !exec.isRemote && (await putBackUnchecked(gitIn(goneRepo), exec, worktreePath)))) {
     if (goneRepo) {
-      const head = (await registeredWorktree(deps, exec, goneRepo, worktreePath))?.head
-      if (head && !/^0+$/.test(head) && (await unheld(gitIn(goneRepo), [head], LASTING_REFS)).length > 0) {
-        const ref = await createSalvageRef(gitIn(goneRepo), salvageRef(path.basename(worktreePath), new Date()), head)
-        opts?.onSalvage?.({ ref, commit: head, uncaptured: [] })
-      }
-      await deps.runGit(exec, ["worktree", "prune"], { cwd: goneRepo, allowFail: true })
+      const record = await forgetWorktree(gitIn(goneRepo), exec, worktreePath)
+      if (record) opts?.onSalvage?.(record)
       if (opts?.deleteBranch === true && opts.branch) {
         const outcome = await deleteBranchAnchored(deps.branchDeps(), exec, goneRepo, opts.branch, branchOpts)
         if (!outcome.deleted) opts.onBranchKept?.({ branch: opts.branch, reason: outcome.reason })
@@ -124,7 +105,7 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
   }
 
   const repo = await deps.findRepoFor(exec, worktreePath)
-  const registered = repo === null ? undefined : await registeredWorktree(deps, exec, repo, worktreePath)
+  const registered = repo === null ? undefined : await worktreeEntry(gitIn(repo), exec, worktreePath)
   if (repo === null || !registered) {
     if (await deregisteredWorktreeResidue(exec, worktreePath)) {
       opts?.onResidue?.({ path: worktreePath, reason: "a previous removal deregistered the worktree" })
@@ -199,14 +180,14 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
     const args = force || inner ? ["worktree", "remove", "--force", worktreePath] : ["worktree", "remove", worktreePath]
     const result = await deps.runGit(exec, args, { cwd: repo, allowFail: true })
     if (result.exitCode !== 0) {
-      if (await registeredWorktree(deps, exec, repo, worktreePath)) {
+      if (await worktreeEntry(gitIn(repo), exec, worktreePath)) {
         throw new GitCommandError(args, repo, result)
       }
       opts?.onResidue?.({ path: worktreePath, reason: result.stderr.trim() || result.stdout.trim() || "unknown" })
     }
   }
 
-  await deps.runGit(exec, ["worktree", "prune"], { cwd: repo, allowFail: true })
+  for (const left of [worktreePath, checkingPath(worktreePath)]) await forgetWorktree(gitIn(repo), exec, left)
 
   if (branch) {
     const outcome = await deleteBranchAnchored(deps.branchDeps(), exec, repo, branch, branchOpts)

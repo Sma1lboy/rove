@@ -36,6 +36,7 @@ function lastKnownLocale(): Locale {
 }
 
 export const locale = createStore<Locale>(lastKnownLocale())
+export const wording = createStore<"setUp" | null>(null)
 
 async function loadCatalog(lang: Locale, attempt = 0): Promise<void> {
   if (lang === "zh") {
@@ -93,10 +94,15 @@ export function lookup(tree: unknown, key: string): string | undefined {
   return typeof node === "string" ? node : undefined
 }
 
+const worded = (key: string): string | undefined => {
+  const own = wording.get()
+  return own ? lookup(CATALOGS[locale.get()], `${own}.${key}`) : undefined
+}
+
 export function lookupTui(ns: CopyNamespace, key: string): string | undefined {
   const current = TUI_CATALOGS[locale.get()]?.[ns]
   const fallback = (TUI_CATALOGS.en ?? TUI_CATALOGS.zh)?.[ns] ?? Reflect.get(tuiBaseEn, ns)
-  return lookup(current, key) ?? lookup(fallback, key)
+  return worded(`${ns}.${key}`) ?? lookup(current, key) ?? lookup(fallback, key)
 }
 
 export function tuiCopy<N extends keyof TuiBase>(ns: N): TuiBase[N] {
@@ -113,7 +119,7 @@ export function t(key: string, params?: Params): string {
   const active = CATALOGS[locale.get()]
   const fallback = CATALOGS.en ?? CATALOGS.zh
   const one = params?.count === 1 ? `${key}One` : null
-  const text = (one && (lookup(active, one) ?? lookup(fallback, one))) || lookup(active, key)
+  const text = worded(key) || (one && (lookup(active, one) ?? lookup(fallback, one))) || lookup(active, key)
   return fill(text ?? lookup(fallback, key) ?? key, params)
 }
 
@@ -127,5 +133,6 @@ export function tFrom(catalogs: Record<Locale, unknown>, key: string, params?: P
 
 export function useLocale(): Locale {
   useStore(catalogVersion)
+  useStore(wording)
   return useStore(locale)
 }

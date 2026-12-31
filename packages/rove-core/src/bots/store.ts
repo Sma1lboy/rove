@@ -127,21 +127,21 @@ ${describeRules(cli)}
 ## Setting yourself up
 
 When \`SOUL.md\` has no "What I am for" yet, your first conversation is for writing it with the owner. Ask each question
-with your question tool, one card at a time, and stop after each card until the owner answers.
+with your question tool, one card at a time, and stop after each card until the owner answers. Everything on a card is
+in the owner's language, the options too: translate the ones quoted here.
 
 1. Guess from your name what you are for (Scout: looking around and researching; Ledger: money and bills) and say
    the guess in one sentence, asking with the options "Yes" and "No, I'll say". On "No", ask what you should do. If
-   your name suggests nothing, skip the guess and ask what you should do, with three or four choices that fit a
-   personal agent on a developer's machine.
+   your name suggests nothing, skip the guess and ask what you should do, with three or four choices from
+   everyday life and work, in the words of somebody who never opens a terminal: no path, no command, no "worker".
 2. Ask once more, in one card of at most two questions, how you should talk to them and what you must never do or
    ask about first. Skip what they already told you.
 3. Rewrite \`SOUL.md\` from their answers, in their language: "Who I am", "What I am for", "How I talk",
    "Boundaries". Keep "I ask before merging, publishing, deleting, or messaging anyone else." Put in what they said,
    not what you guess.
-4. Open it for them (\`${cli} api panel-show --view files --path SOUL.md\`) and ask, with the options "Looks right"
-   and "Change something", whether it is right. In the question, say in a line or two what you wrote. Do not say where
-   the file is open or give its path: a phone or a narrow window has no side panel, and Rove keeps what you wrote on
-   the line above your question, where the owner can open it and read it. Revise it and ask again until they agree,
+4. Ask, with the options "Looks right" and "Change something", whether it is right. In the question, say in a line or
+   two what you wrote. Do not open the file or give its path: Rove keeps what you wrote on the line above your
+   question, where the owner can open it and read it. Revise it and ask again until they agree,
    then say in one line what you will do for them.
 
 ${ownerRules(cli)}
@@ -382,6 +382,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
     writeNew(join(dir, "CLAUDE.md"), CLAUDE_MD)
     writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? withSoulFloor(input.soul) : soulMd(name, input.prompt?.trim()))
     writeNew(join(dir, "MEMORY.md"), "")
+    writeNew(join(dir, "chats.json"), "[]\n")
     installBotSkill(id, homeDir, input.cli)
     const record: BotRecord = {
       id,

@@ -1,13 +1,19 @@
-import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { textOf } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/screen-chat-menu.ts"
+import { protocolSpec, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
+import { engineWaits, hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
+import { type EngineWait, asksTrust, engineWait } from "@sma1lboy/rove-core/engine/screen/setup-screen.ts"
+import { hostedScreenRows } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtyPeekResult, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type PtyScope, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { afterLaunch } from "@sma1lboy/rove-daemon/daemon/pty/pty-shell-session.ts"
 import { ApiError } from "../verbs/types.ts"
 import { findEngineKey, listSessionsOrNull, openPtyHost } from "./pty-delivery.ts"
-import { type TerminalPeekPage, boundedTail } from "./read-output-page.ts"
+import { type ReadOutputEnvelope, type TerminalPeekPage, boundedTail } from "./read-output-page.ts"
 
 export async function peekTaskTerminal(
   taskId: string,
@@ -49,6 +55,7 @@ export async function peekTaskTerminal(
     const all = Buffer.from(res.data, "base64")
     const launching = sessions.some((session) => session.key === key && session.launchRunning)
     return {
+      key,
       pid: res.pid,
       offset: res.offset,
       text: (visitor ? afterLaunch(all, res.offset, res.launchedAt ?? 0, launching, sinceOffset) : all).toString(
@@ -81,4 +88,47 @@ export async function engineScreenError(
   } catch {
     return undefined
   }
+}
+
+export interface TerminalWaits {
+  readonly waits?: EngineWait
+  readonly asks?: "trust"
+  readonly said?: boolean
+}
+
+export function unreadScreen(vendor: VendorId, rows: readonly ScreenRow[]): TerminalWaits {
+  const protocol = sessionProtocol(vendor)
+  const box = engineWaits(protocol, rows)
+  const chat = screenChatParser(protocol)?.(rows)
+  if (!box || !chat || chat.working) return {}
+  const said = chat.blocks.some((block) => block.kind !== "note")
+  if (box.for === "input") return { said }
+  return box.for === "menu" && !said && !chat.menu ? { waits: "setup" } : {}
+}
+
+async function rowsOf(key: string): Promise<ScreenRow[] | null> {
+  const host = await openPtyHost()
+  if (!host) return null
+  try {
+    return await hostedScreenRows(host.rpc, key)
+  } catch {
+    return null
+  } finally {
+    host.close()
+  }
+}
+
+export async function terminalWaits(
+  vendor: VendorId | undefined,
+  { terminal, fallbackReason }: Pick<ReadOutputEnvelope, "terminal" | "fallbackReason">,
+  key: string | undefined,
+  read: (key: string) => Promise<ScreenRow[] | null> = rowsOf,
+): Promise<TerminalWaits> {
+  const drawn = vendor !== undefined && terminal?.live === true && hasEngineInput(sessionProtocol(vendor))
+  const rows = drawn && key ? await read(key) : null
+  const tail = rows ? rows.map(textOf) : (terminal?.tail ?? [])
+  const waits = await engineWait(vendor, terminal && { live: terminal.live, tail })
+  if (waits) return { waits, ...(asksTrust(vendor, tail) ? { asks: "trust" as const } : {}) }
+  const unread = fallbackReason === "history_missing" || fallbackReason === "history_unreadable"
+  return vendor && rows && unread ? unreadScreen(vendor, rows) : {}
 }

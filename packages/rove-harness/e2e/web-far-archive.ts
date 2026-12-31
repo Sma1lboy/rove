@@ -142,17 +142,11 @@ const undoButton = (page: Page) => page.getByRole("button", { name: "Undo", exac
 const arrived = async (said: string) =>
   (await readFile(`/srv/hub${join(home.home, "claude-got.jsonl")}`, "utf8").catch(() => "")).includes(said)
 
-async function say(page: Page, said: string, phone: boolean, ms: number): Promise<number | null> {
-  if (phone) {
-    const box = page.locator("textarea").filter({ visible: true }).last()
-    await box.waitFor()
-    await box.fill(said)
-    await box.press("Enter")
-  } else {
-    await page.locator("[data-stream]").filter({ visible: true }).first().click()
-    await page.keyboard.type(said)
-    await page.keyboard.press("Enter")
-  }
+async function say(page: Page, said: string, ms: number): Promise<number | null> {
+  const box = page.locator("textarea").filter({ visible: true }).last()
+  await box.waitFor()
+  await box.fill(said)
+  await box.press("Enter")
   const from = Date.now()
   const came = await until(() => arrived(said), ms)
   console.log(`· "${said}" ${came ? "reached" : "did not reach"} the agent in ${Date.now() - from} ms`)
@@ -169,7 +163,7 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   check(`${name}: a session on this computer starts`, here !== "", local.said)
   const page = await open(context, [id, other, here])
   await row(page, here).click()
-  check(`${name}: it takes a message while both computers are well`, (await say(page, `Said before ${name}`, phone, 30_000)) !== null, await words(page))
+  check(`${name}: it takes a message while both computers are well`, (await say(page, `Said before ${name}`, 30_000)) !== null, await words(page))
   if (phone) {
     await phoneBack(page)
     await row(page, id).waitFor()
@@ -183,7 +177,7 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
     await page.waitForTimeout(700)
     await shoot(page, `folded-${name}`)
     await row(page, here).click()
-    const took = await say(page, said, phone, SLOW_MS - (Date.now() - from))
+    const took = await say(page, said, SLOW_MS - (Date.now() - from))
     check(`${name}: another session opens and takes a message while that computer hangs`, took !== null, await words(page))
     if (took === null) late = until(() => arrived(said), 60_000).then((came) => console.log(`· ${name}: that message ${came ? "came" : "still missing"} ${Date.now() - from} ms after the freeze`))
     let worst = 0

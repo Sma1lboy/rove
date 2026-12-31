@@ -136,7 +136,11 @@ try {
     const far = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     await watched(far)
     const chats = live.slice(55, 77)
-    await far.addInitScript((ids) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify(ids)), chats)
+    await far.addInitScript((ids) => {
+      const root = { kind: "leaf", id: "b1", tabs: ["chat:tab-1", "term:tab-1"], active: "term:tab-1" }
+      if (localStorage.getItem("rove.web.blocks") === null)
+        localStorage.setItem("rove.web.blocks", JSON.stringify(Object.fromEntries(ids.map((id) => [id, { root, focus: "b1", next: 2 }]))))
+    }, live.slice(40, 55))
     if (lag > 0) {
       await far.routeWebSocket(/\/ws(\?|$)/, (ws) => {
         const server = ws.connectToServer()

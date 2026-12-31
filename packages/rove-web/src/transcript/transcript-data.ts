@@ -11,8 +11,9 @@ import {
   connectorReply,
 } from "../connectors/connector-reply.ts"
 import { t } from "../i18n/index.ts"
+import type { ScreenSays } from "./live/engine-start.ts"
 import { shellCommandsInCodexExecScript } from "./tool-results.ts"
-export interface ReadReply {
+export interface ReadReply extends ScreenSays {
   readonly source?: "history" | "terminal"
   readonly history?: {
     readonly messages?: readonly RawMessage[]
@@ -20,15 +21,13 @@ export interface ReadReply {
     readonly totalMessages?: number
     readonly limited?: boolean
   }
-  readonly terminal?: { readonly tail?: readonly string[] }
+  readonly terminal?: { readonly tail?: readonly string[]; readonly live?: boolean }
   readonly cursor?: string | null
   readonly olderCursor?: string | null
   readonly fallbackReason?: string | null
-  readonly startedOver?: boolean
-  readonly waits?: "signIn" | "setup"
 }
 
-export interface TranscriptUpdateEvent {
+export interface TranscriptUpdateEvent extends ScreenSays {
   readonly taskId: string
   readonly tab?: string
   readonly reset?: boolean
@@ -38,11 +37,9 @@ export interface TranscriptUpdateEvent {
     readonly firstIndex?: number
     readonly totalMessages?: number
   }
-  readonly terminal?: { readonly tail?: readonly string[] }
+  readonly terminal?: { readonly tail?: readonly string[]; readonly live?: boolean }
   readonly cursor: string | null
   readonly olderCursor?: string | null
-  readonly startedOver?: boolean
-  readonly waits?: "signIn" | "setup"
 }
 
 export function isTranscriptUpdateEvent(data: unknown): data is TranscriptUpdateEvent {
@@ -496,7 +493,7 @@ export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, decline
 
 const DAY_GAP_MS = 30 * 60_000
 
-export function dayBreak(prev: Entry | undefined, entry: Entry): boolean {
+export function dayBreak(prev: Entry | undefined, entry: Pick<Entry, "at" | "role">): boolean {
   const at = Date.parse(entry.at)
   if (entry.role === "system" || Number.isNaN(at)) return false
   return !prev || at - Date.parse(prev.at) > DAY_GAP_MS

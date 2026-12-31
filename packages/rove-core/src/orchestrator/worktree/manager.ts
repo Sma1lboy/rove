@@ -45,6 +45,7 @@ import {
 import { type RemoveDeps, type RemoveOpts, orphanLoss, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
+import { forgetWorktree } from "./remove/forget.ts"
 import { hiddenEdits } from "./remove/hidden-edits.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
 import { layOut } from "./rewind/lay-out.ts"
@@ -261,10 +262,14 @@ export class GitWorktreeManager implements WorktreeManager {
     return this.execAt(worktreePath).exists(worktreePath)
   }
 
-  async pruneWorktrees(repo: string): Promise<void> {
+  async forgetMissing(repo: string, worktreePath: string): Promise<void> {
     const ctx = this.ctxFor(repo)
     requireAbsolute("repo", ctx.dir)
-    await this.runGit(ctx.exec, ["worktree", "prune"], { cwd: ctx.dir, allowFail: true })
+    await forgetWorktree(
+      (args, env) => this.runGit(ctx.exec, args, { cwd: ctx.dir, allowFail: true, env }),
+      ctx.exec,
+      worktreePath,
+    )
   }
 
   async isDirty(worktreePath: string): Promise<boolean> {

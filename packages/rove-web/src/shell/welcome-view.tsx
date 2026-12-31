@@ -17,9 +17,9 @@ import { SectionPending } from "../ui/controls/stale.tsx"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "../ui/pages/first-run.ts"
 import { MACHINE_LIST } from "../ui/pages/settings.ts"
 import { CK_GLYPH } from "../ui/review/checks.ts"
+import { setUpAgent } from "./first-run/set-up-path.ts"
 import { signInTo } from "./first-run/sign-in.ts"
 import { openConnectors } from "./layout.ts"
-import { openSettings } from "./open-actions.ts"
 import { tc } from "./tui-copy.ts"
 
 interface EngineChip {
@@ -43,8 +43,11 @@ interface Check {
   readonly label: string
   readonly fix: string
   readonly run: () => void
+  readonly why?: string
   readonly instead?: string
 }
+
+const lackedGit = new WeakSet<AppModel>()
 
 const CONNECTOR_ICON = {
   github: "brand-github",
@@ -68,6 +71,7 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing: Fixing): Check[] {
   const names = (list: readonly EngineChip[]) => list.map((e) => e.name).join(", ")
   const installed = env.engines.length + env.signedOut.length > 0
   const login = env.signedOut[0]
+  if (env.appleGit) lackedGit.add(model)
   const signedIn = env.engines.filter((e) => e.login !== "unknown")
   const checks: Check[] = [
     {
@@ -77,7 +81,7 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing: Fixing): Check[] {
         ? t("firstRun.engineFound", { list: names([...env.engines, ...env.signedOut]) })
         : t("firstRun.engineMissing"),
       fix: t("firstRun.engineFix"),
-      run: () => openSettings(model, "engines"),
+      run: () => setUpAgent(model),
     },
     {
       id: "login",
@@ -94,23 +98,27 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing: Fixing): Check[] {
         : {}),
       run: () => login && fixing("login", () => signInTo(model, login)),
     },
-    ...(env.connected === undefined
+    ...(installed && env.connected === undefined
       ? []
       : [
           {
             id: "connect" as const,
-            ok: env.connected,
-            label: t(env.connected ? "firstRun.connected" : "firstRun.connectMissing"),
+            ok: env.connected === true,
+            label: t(
+              env.connected ? "firstRun.connected" : installed ? "firstRun.connectMissing" : "firstRun.connectWaiting",
+            ),
+            why: t("firstRun.connectWhy"),
             fix: t("firstRun.connect"),
             run: () => fixing("connect", () => connectAgents(model)),
           },
         ]),
-    ...(env.appleGit
+    ...(env.appleGit || (env.git && lackedGit.has(model))
       ? [
           {
             id: "git" as const,
-            ok: false,
-            label: t("firstRun.gitMissing"),
+            ok: env.git,
+            label: t(env.git ? "firstRun.gitFound" : "firstRun.gitMissing"),
+            why: t("firstRun.gitWhy"),
             fix: t("firstRun.gitFix"),
             ...(isTouch() ? { instead: t("firstRun.gitFixTouch") } : {}),
             run: () => fixing("git", () => model.client.request("welcome.installAppleTools")), // act-ok: 3 the button is busy
@@ -166,7 +174,8 @@ export function WelcomePane({ model }: { model: AppModel }) {
   }
   const checks = env === null ? [] : checksFor(env, model, fix)
   const next = checks.find((c) => !c.ok)
-  const shows = (check: Check) => !check.ok && (check === next || check.id === "git" || check.id === "connect")
+  const shows = (check: Check) =>
+    !check.ok && (check === next || check.id === "git" || (check.id === "connect" && env?.connected === false))
 
   return (
     <div className={FIRST_RUN} data-field="welcome">
@@ -210,11 +219,13 @@ export function WelcomePane({ model }: { model: AppModel }) {
                   <span className={`mono ${CK_GLYPH} ${check.ok ? "text-success" : "text-warning"}`} aria-hidden>
                     <Mark is={check.ok ? "check" : "x"} />
                   </span>
-                  <span
-                    className={`min-w-0 flex-1 ${check.ok ? "truncate text-subtle" : "text-ink"}`}
-                    {...cutTip(check.label)}
-                  >
-                    {check.label}
+                  <span className={`min-w-0 flex-1 ${check.ok ? "text-subtle" : "text-ink"}`}>
+                    <span className={check.ok ? "block truncate" : "block"} {...cutTip(check.label)}>
+                      {check.label}
+                    </span>
+                    {check.why && (
+                      <span className={`block ${check.ok ? "" : "text-muted-foreground"}`}>{check.why}</span>
+                    )}
                     {shows(check) && check.instead && (
                       <span className="block text-muted-foreground">{check.instead}</span>
                     )}

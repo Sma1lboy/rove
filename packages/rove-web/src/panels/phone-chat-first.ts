@@ -1,15 +1,17 @@
 import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
+import { useLayoutEffect } from "react"
 import type { AppModel } from "../model.ts"
-import { createStore } from "../store.ts"
-import { forgetTerminalPicks, isMain, narrowView, openNarrowView } from "./panel-layout.ts"
+import { createStore, useStore } from "../store.ts"
+import { chatReadable, useChatReadable } from "../transcript/screen-chat.ts"
+import { forgetPicks, isMain, narrowView, openNarrowView, settleNarrowView } from "./panel-layout.ts"
 
 const KEY = "rove.phoneChatFirst"
 
 function read(): boolean {
   try {
-    return localStorage.getItem(KEY) === "1"
+    return localStorage.getItem(KEY) !== "0"
   } catch {
-    return false
+    return true
   }
 }
 
@@ -22,17 +24,26 @@ export function opensInChat(model: Sessions, taskId: string | null, tabId: strin
   const task = model.tasks.get()?.tasks.find((row) => row.id === taskId)
   const tab = model.tabs.get()[taskId]?.find((row) => row.id === tabId)
   if (!task || task.connector || (tab && tab.kind !== "engine")) return false
-  const engine = tab?.engineProtocol ?? task.engine?.protocol ?? task.engine?.id
-  return screenChatParser(engine ?? undefined) !== null
+  if (tab) return chatReadable(model, taskId, tabId)
+  return screenChatParser(task.engine?.protocol ?? task.engine?.id ?? undefined) !== null
+}
+
+export function usePhoneHome(model: AppModel, taskId: string | undefined): void {
+  const readable = useChatReadable(model, taskId)
+  const on = useStore(phoneChatFirst)
+  const { taskId: at, tabId } = useStore(model.selection)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what Chat can read and the setting are the cues
+  useLayoutEffect(() => {
+    if (taskId && taskId === at && tabId) settleNarrowView(taskId, tabId, opensInChat(model, taskId, tabId))
+  }, [model, taskId, at, tabId, readable, on])
 }
 
 export function setPhoneChatFirst(model: Sessions, on: boolean): void {
   try {
-    if (on) localStorage.setItem(KEY, "1")
-    else localStorage.removeItem(KEY)
+    localStorage.setItem(KEY, on ? "1" : "0")
   } catch {}
   phoneChatFirst.set(on)
-  if (on) forgetTerminalPicks()
+  forgetPicks(on ? "terminal" : "chat")
   const { taskId, tabId } = model.selection.get()
   if (isMain(narrowView.get())) openNarrowView(taskId, tabId, opensInChat(model, taskId, tabId))
 }

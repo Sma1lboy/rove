@@ -200,3 +200,11 @@ test("a start that failed on the New session page, where the reason is already s
   expect(toasts.get().map((item) => item.text)).toEqual(["Fix login · Engine exited"])
   newSession.set(null)
 })
+
+test("a notice keeps the session's name, what it wants and what it asks apart, so the name can be cut", () => {
+  const model = { selection: createStore({}), tabs: createStore({}), isOpen: () => false } as never
+  const label = "Change the title of the first page to tonight's moon phase and say why"
+  showNotice(model, { id: "T2", label } as never, "needs_input", "Needs input", undefined, "Which colour?")
+  const notice = toasts.get().find((item) => item.action?.taskId === "T2")?.action?.notice
+  expect(notice).toEqual({ name: label, state: "Needs input", ask: "Which colour?" })
+})

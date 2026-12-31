@@ -31,6 +31,7 @@ import { en as rail } from "../rail.ts"
 import { en as review } from "../review.ts"
 import { en as runLog } from "../run-log.ts"
 import { en as settings } from "../settings.ts"
+import { en as setUp } from "../settings/set-up.ts"
 import { en as snapshot } from "../snapshot.ts"
 import { en as spaces } from "../spaces/space-page.ts"
 import { en as transcript } from "../transcript.ts"
@@ -70,6 +71,7 @@ export const en = Object.assign(
   browserImport,
   bots,
   chat,
+  setUp,
   snapshot,
   spaces,
 ) as typeof rail &
@@ -100,6 +102,7 @@ export const en = Object.assign(
   typeof browserImport &
   typeof bots &
   typeof chat &
+  typeof setUp &
   typeof snapshot &
   typeof spaces
 

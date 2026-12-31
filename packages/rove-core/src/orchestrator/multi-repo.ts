@@ -91,7 +91,7 @@ export async function materialiseExtras(opts: MaterialiseExtrasOpts): Promise<Ma
   const missing = await extrasToMaterialise(worktrees, task.extraRepos)
   try {
     for (const [index, extra] of missing.entries()) {
-      if (extra.worktreePath) await worktrees.pruneWorktrees(extra.repo)
+      if (extra.worktreePath) await worktrees.forgetMissing(extra.repo, extra.worktreePath)
       const names = await worktrees.listBranchNames(extra.repo)
       const branch =
         extra.branch ||

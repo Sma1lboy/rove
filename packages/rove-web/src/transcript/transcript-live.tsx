@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { useCallback, useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
-import { t, useLocale } from "../i18n/index.ts"
+import { locale, t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { useSelector } from "../store.ts"
@@ -30,7 +30,8 @@ import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./li
 import { Outbox, SentFollowUps } from "./outbox.tsx"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
-import type { Entry, ToolLine, Transcript } from "./transcript-data.ts"
+import { type Entry, type ToolLine, type Transcript, dayBreak } from "./transcript-data.ts"
+import { dayLabel } from "./transcript-follow.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 
 const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
@@ -94,6 +95,8 @@ function buildHeadlessResult(o: {
       : null
   const settledText = unsettled(headless, entries)
   const liveText = unwritten(headless, entries, turnProgress.get()[liveKey(task.id, engineTab)]?.progress?.startedAt)
+  const at = new Date(turnProgress.get()[liveKey(task.id, engineTab)]?.progress?.startedAt ?? Date.now()).toISOString()
+  const day = chatsAsBot(task) && dayBreak(entries.at(-1), { role: "assistant", at })
   const texts = [
     ...(settledText !== "" ? [{ key: "unsettled", text: settledText }] : []),
     ...(liveText !== "" ? [{ key: "live", text: liveText }] : []),
@@ -115,6 +118,7 @@ function buildHeadlessResult(o: {
           idle={!headless.working && !compacting && !headless.ask}
           ask={headless.ask?.id}
         />
+        {day && texts.length > 0 && <p className={s.CHAT_DAY}>{dayLabel(at, locale.get())}</p>}
         {texts.map((item) => (
           <article
             key={item.key}
@@ -184,6 +188,7 @@ export function useLiveChat(o: {
   active: boolean
   entries: readonly Entry[]
   transcript: Transcript | null
+  begins?: boolean | undefined
   refresh?: () => Promise<void>
   tab?: string
 }): {
@@ -263,21 +268,33 @@ export function useLiveChat(o: {
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
   const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
-  const status = busy && (
-    <TurnStatus
-      key={liveKey(task.id, engineTab ?? "")}
-      live={liveKey(task.id, engineTab ?? "")}
-      since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
-      asks={asks}
-      compacting={compacting}
-      running={runningLine}
-      last={lastStep?.line}
-      file={(runningStep ?? lastStep)?.file}
-      writing={writing}
-      plan={plan ? planText(plan) : undefined}
-      sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}
-    />
-  )
+  const unsaid =
+    chatsAsBot(task) &&
+    !writing &&
+    !compacting &&
+    entries.every((entry) => entry.role !== "user" && !(entry.role === "assistant" && entry.text))
+  const status =
+    !busy || (unsaid && o.begins === undefined) ? (
+      false
+    ) : unsaid && o.begins ? (
+      <ChatRow as="output" lead="running" data-tp-part="live-status">
+        <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("bots.gettingReady")}</span>
+      </ChatRow>
+    ) : (
+      <TurnStatus
+        key={liveKey(task.id, engineTab ?? "")}
+        live={liveKey(task.id, engineTab ?? "")}
+        since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
+        asks={asks}
+        compacting={compacting}
+        running={runningLine}
+        last={lastStep?.line}
+        file={(runningStep ?? lastStep)?.file}
+        writing={writing}
+        plan={plan ? planText(plan) : undefined}
+        sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}
+      />
+    )
   const said = headless !== null && busy
   useEffect(() => {
     if (said ? step === null : !(task.id in doing.get())) return

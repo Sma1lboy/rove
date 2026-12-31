@@ -2,11 +2,13 @@ import { execFile } from "node:child_process"
 import { promises as fs, statSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
+import { LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace.ts"
 import { ForkUnsupportedError } from "../errors.ts"
 import { CLONEFILEAT_PERL } from "../worktree/clone-ignored.ts"
 import { worktreePathFor } from "../worktree/paths.ts"
+import { forgetWorktree } from "../worktree/remove/forget.ts"
 import type { GitWorktreeBackend } from "./git-worktree.ts"
 import type { DisposeTarget, MaterializeSpec, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
 
@@ -129,7 +131,8 @@ export class CowCloneBackend implements WorkspaceBackend {
   private async discard(repo: string, target: string, branch: string): Promise<void> {
     await git(repo, ["worktree", "remove", "--force", target]).catch(() => {})
     await fs.rm(target, { recursive: true, force: true })
-    await git(repo, ["worktree", "prune"]).catch(() => {})
+    const host = new LocalExecHost()
+    await forgetWorktree((args, env) => host.run(["git", ...args], { cwd: repo, env }), host, target).catch(() => {})
     await git(repo, ["branch", "-D", branch]).catch(() => {})
   }
 
