@@ -78,3 +78,8 @@ describe("applyFixes", () => {
     expect(noEngineAction(["claude", "codex"])).not.toContain("install an engine CLI")
   })
 })
+
+it("missing git on a Mac names Apple's tools, elsewhere the package manager", () => {
+  expect(humanOnlyFix("git", undefined, "darwin")).toMatchObject({ action: expect.stringContaining("xcode-select") })
+  expect(humanOnlyFix("git", undefined, "linux")).toMatchObject({ action: expect.stringContaining("package manager") })
+})

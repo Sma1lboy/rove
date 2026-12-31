@@ -220,7 +220,7 @@ export function EngineSettingsSection(
           <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
             {t("settings.engines.integrations.title")}
           </text>
-          {props.integrations ? (
+          {hookTotal > 0 ? (
             <text fg={theme.textMuted} wrapMode="none">
               {t("settings.engines.integrations.summary", {
                 installed: String(hookCurrent),
@@ -242,7 +242,9 @@ export function EngineSettingsSection(
             label={
               installCount > 0
                 ? t("settings.engines.integrations.install", { count: String(installCount) })
-                : t("settings.engines.integrations.upToDate")
+                : props.integrations && hookTotal === 0
+                  ? t("settings.engines.integrations.noEngines")
+                  : t("settings.engines.integrations.upToDate")
             }
             onPress={() => {
               props.setLevel("body")
@@ -272,7 +274,7 @@ export function EngineSettingsSection(
           <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
             {t("settings.engines.skill.title")}
           </text>
-          {props.integrations ? (
+          {skillable.length > 0 ? (
             <text fg={theme.textMuted} wrapMode="none">
               {t("settings.engines.integrations.summary", {
                 installed: String(skillCurrent),
