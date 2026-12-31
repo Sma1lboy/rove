@@ -87,7 +87,7 @@ export class AppModel {
   private readonly bootPersist: { readonly schedule: () => void; readonly flush: () => void }
   private cancelIdleMods: (() => void) | null = null
   private cancelIdleRepos: (() => void) | null = null
-  viewingExtras: () => Readonly<Record<string, boolean>> = () => ({})
+  viewingExtras: () => Readonly<Record<string, unknown>> = () => ({})
 
   constructor(
     readonly client: BridgeClient,

@@ -59,6 +59,7 @@ export function viewingFields(
     local: peer.local,
     ...(panel !== undefined && peer.surface === "web" ? { panel } : {}),
     ...(panelOpen !== undefined ? { panelOpen } : {}),
+    ...(peer.surface === "web" && Array.isArray(args.panelClosed) ? { panelClosed: args.panelClosed } : {}),
     ...(narrow !== undefined ? { narrow } : {}),
     ...(nativeBrowser !== undefined ? { nativeBrowser } : {}),
     ...(localProxy !== undefined ? { localProxy } : {}),

@@ -1,9 +1,9 @@
 ---
 name: rove
-description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
+description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web nav <url>`) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 247 — bump in lockstep with ROVE_SKILL_VERSION (packages/rove-core/src/lib/node/skill-install.ts). -->
+<!-- rove-skill-version: 248 — bump in lockstep with ROVE_SKILL_VERSION (packages/rove-core/src/lib/node/skill-install.ts). -->
 
 # Rove shell control
 
@@ -38,9 +38,8 @@ session, and coordination goes through Rove, where the user can watch it.
   through the user, a side file or an MCP peer channel: nobody can watch or answer those.
 - Your engine's own subagents are fine for read-only research. Work that edits files, runs long,
   or needs the user's eye belongs in a task. A spawned task does not fan out again.
-- A localhost server, web page or UI change the user should see opens in Rove's side panel
-  (`rove api web nav <url>` in Rove Desktop, `rove api panel-show --view browser --url <url>`
-  elsewhere), not in a detached headless browser.
+- A localhost server, web page or UI change the user should see: `rove api web nav <url>`. That is
+  enough even when nobody is looking; never add `open`, `xdg-open`, `start` or a headless browser.
 
 ### Where does this work land?
 

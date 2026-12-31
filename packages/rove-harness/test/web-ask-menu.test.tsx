@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react"
 import { createRoot } from "react-dom/client"
+import { ensureLocale, locale } from "rove-web/src/i18n/index.ts"
 import { ScreenBlocks } from "rove-web/src/transcript/screen-chat-view.tsx"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
@@ -200,4 +201,25 @@ test("skipping a question sends once while it waits", async () => {
   await act(async () => skip().click())
   expect(calls).toEqual(["deny"])
   expect(skip().getAttribute("aria-disabled")).toBe("true")
+})
+
+test("Claude's own last option is in the page's language, a question's own options are not, and each sends what it did", async () => {
+  const calls: string[] = []
+  await ensureLocale("zh")
+  locale.set("zh")
+  try {
+    const options = ["Type something short", "Red", "Type something else", "Next"].map((label, i) => ({ label, keys: `k${i}` }))
+    await mount(menu("Which?", options), (key) => void calls.push(key))
+    const shown = [...container.querySelectorAll("button")].map((one) => [one.getAttribute("aria-label"), one.textContent])
+    expect(shown).toEqual([
+      ["Type something short", "AType something short"],
+      ["Red", "BRed"],
+      ["用自己的话回答", "C用自己的话回答"],
+      ["Next", "DNext"],
+    ])
+    await click("用自己的话回答")
+    expect(calls).toEqual(["k2"])
+  } finally {
+    locale.set("en")
+  }
 })

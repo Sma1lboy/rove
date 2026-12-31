@@ -1,4 +1,6 @@
 import { INBOX_SECTIONS, inboxSection } from "@sma1lboy/rove-client/lib/inbox.ts"
+import { isDerivedBranch } from "@sma1lboy/rove-core/orchestrator/branch-style.ts"
+import { isPlaceholderDerivedBranch } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { useEffect, useRef, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
 import { botOwners } from "../bots/bots.ts"
@@ -63,6 +65,11 @@ function identityOf(
   return { project, label: task.label, bot, task }
 }
 
+function chosenBranch(task: TaskRow | undefined): string {
+  if (!task?.branch || isPlaceholderDerivedBranch(task.branch, task.id)) return ""
+  return isDerivedBranch(task.branch, task.title || task.label, task.id) ? "" : task.branch
+}
+
 function buildAttentionCards(
   payload: ReturnType<AppModel["tasks"]["get"]>,
   tabs: ReturnType<AppModel["tabs"]["get"]>,
@@ -93,7 +100,7 @@ function buildAttentionCards(
         taskId: row.taskId,
         tabId: row.tabId,
         ...identityOf(task, row.label ?? row.taskId ?? "", bot, nameOf),
-        subtitle: gate?.question || tabTitle(row.taskId, row.tabId) || task?.branch || "",
+        subtitle: gate?.question || tabTitle(row.taskId, row.tabId) || chosenBranch(task),
         at: row.at,
         attention: row,
         owed,
@@ -128,7 +135,7 @@ function buildRecentCards(
       taskId: v.taskId,
       tabId: v.tabId,
       ...identityOf(tasks.get(v.taskId), v.taskId, owners.get(v.taskId), nameOf),
-      subtitle: tabTitle(v.taskId, v.tabId) || tasks.get(v.taskId)?.branch || "",
+      subtitle: tabTitle(v.taskId, v.tabId) || chosenBranch(tasks.get(v.taskId)),
       at: v.at,
     }))
 }

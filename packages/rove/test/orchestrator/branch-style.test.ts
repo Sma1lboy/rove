@@ -1,6 +1,7 @@
 import {
   deriveConventionBranch,
   inferBranchStyle,
+  isDerivedBranch,
   uniqueBranchName,
 } from "@sma1lboy/rove-core/orchestrator/branch-style.ts"
 import { describe, expect, it } from "vitest"
@@ -78,6 +79,31 @@ describe("deriveConventionBranch", () => {
       "the-very-long-feature-name-fixes",
     )
   })
+})
+
+describe("isDerivedBranch", () => {
+  const ID = "01HXABCDEF"
+  const styles = [{ kind: "bare" }, { kind: "typed", defaultPrefix: "feat" }] as const
+  it.each(["给退款 webhook 加签名校验", "修复登录", "10:30 到 21:00 提醒我", "fix the login page", "Fix", "Rove"])(
+    "knows every name Rove makes from %j",
+    (title) => {
+      for (const style of styles) {
+        const base = deriveConventionBranch(title, style, ID)
+        const full = new Set([base, ...Array.from({ length: 98 }, (_, i) => `${base}-${i + 2}`)])
+        for (const name of [base, uniqueBranchName(base, new Set([base]), ID), uniqueBranchName(base, full, ID)])
+          expect([name, isDerivedBranch(name, title, ID)]).toEqual([name, true])
+      }
+    },
+  )
+
+  it("knows a name made only of numbers after the title changed", () => {
+    expect(isDerivedBranch("10-30-21-00", "提醒", ID)).toBe(true)
+  })
+
+  it.each(["main", "refund-signatures", "fix/4711", "4711", "task-force", "jackson/login", "release-2026"])(
+    "leaves %s, which somebody chose",
+    (name) => expect(isDerivedBranch(name, "修复登录", ID)).toBe(false),
+  )
 })
 
 describe("uniqueBranchName", () => {

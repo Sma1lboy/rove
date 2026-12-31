@@ -6,7 +6,7 @@ import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { normalizeWebArgv } from "@sma1lboy/rove-api/cli/api/handlers/session/handlers-web.ts"
 import { defaultDesktopBrowserSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
+import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
 const dirs: string[] = []
 const servers: Server[] = []
@@ -256,7 +256,74 @@ describe("rove api web", () => {
       caught = err
     }
     expect(caught).toMatchObject({ code: "DESKTOP_UNAVAILABLE" })
-    expect((caught as { data?: { hint?: string } }).data?.hint).toContain("panel-show --view browser")
+    expect((caught as { data?: { hint?: string } }).data?.hint).toContain("`rove api web nav <url>`")
+  })
+
+  describe("without Rove Desktop", () => {
+    function noDesktop() {
+      const dir = mkdtempSync(join(tmpdir(), "rove-api-web-absent-"))
+      dirs.push(dir)
+      vi.stubEnv("ROVE_DESKTOP_BROWSER_SOCKET_PATH", join(dir, "absent.sock"))
+      vi.stubEnv("ROVE_TASK_ID", "t1")
+      const client = new FakeClient({
+        "panel.show": () => ({ shown: 1, note: "open in the side panel", remembered: 1, viewers: [] }),
+      })
+      return { client, deps: { client, runtime: stubRuntime() } }
+    }
+
+    it("nav shows the page in Rove Web as panel-show does, and says so", async () => {
+      const { client, deps } = noDesktop()
+      const shown = await invokeVerb("web", ["nav", "http://localhost:8765/index.html"], deps)
+      await invokeVerb("panel-show", ["--view", "browser", "--url", "http://localhost:8765/index.html"], deps)
+      expect(client.requests[0]).toEqual(client.requests[1])
+      expect(shown).toMatchObject({ shown: 1, remembered: 1, viewers: [] })
+      expect((shown as { note: string }).note).toBe(
+        "Rove Desktop is not running, so this went to Rove Web's Browser panel: open in the side panel. The other `web` commands work only in Rove Desktop.",
+      )
+    })
+
+    it("nav names the flags that do nothing there, and takes the session it is given", async () => {
+      const { client, deps } = noDesktop()
+      const argv = [
+        "nav",
+        "http://localhost:1/",
+        "--task-id",
+        "t9",
+        "--force",
+        "--wait-until",
+        "load",
+        "--timeout",
+        "900",
+      ]
+      const { note } = (await invokeVerb("web", argv, deps)) as { note: string }
+      expect(note).toMatch(/Not used there: --wait-until, --timeout, --force\.$/)
+      expect(client.requests[0]?.payload).toMatchObject({ taskId: "t9" })
+    })
+
+    it.each([
+      [["nav", "http://localhost:1/", "--background"]],
+      [["nav", "http://localhost:1/", "--id", "b-1"]],
+      [["nav", "back"]],
+      [["tab", "new", "http://localhost:1/"]],
+      [["snap"]],
+    ])("%j still needs it", async (argv) => {
+      const { client, deps } = noDesktop()
+      await expectApiError(() => invokeVerb("web", argv, deps), "DESKTOP_UNAVAILABLE")
+      expect(client.requests).toEqual([])
+    })
+  })
+
+  it("a page Rove Desktop could not open is its own error, not shown elsewhere", async () => {
+    const { socketPath } = await startFakeDesktopIpc(() => {
+      throw new Error("no such tab")
+    })
+    vi.stubEnv("ROVE_DESKTOP_BROWSER_SOCKET_PATH", socketPath)
+    const client = new FakeClient({})
+    await expectApiError(
+      () => invokeVerb("web", ["nav", "http://localhost:1/"], { client, runtime: stubRuntime() }),
+      "TAB_NOT_FOUND",
+    )
+    expect(client.requests).toEqual([])
   })
 
   it("validates required flags and JSON payloads before opening the socket", async () => {

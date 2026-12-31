@@ -81,7 +81,7 @@ describe("bot store", () => {
     const bot = createBot({ name: "Butler" }, h)
     const path = join(botHome(bot.id, h), "AGENTS.md")
     const fresh = readFileSync(path, "utf8")
-    expect(fresh).toContain("rove api panel-show --view browser")
+    expect(fresh).not.toContain("rove api panel-show --view browser")
     expect(fresh).toContain("rove api web nav <url>")
     expect(fresh).not.toContain("neither is what they mean")
     expect(fresh).toContain("rove lark status")

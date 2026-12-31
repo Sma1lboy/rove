@@ -4,7 +4,8 @@ import { portHome } from "../browser/preview/port-home.ts"
 import type { AppModel } from "../model.ts"
 import { isNarrow, onNarrowChange } from "../shell/layout.ts"
 import { newSession, page } from "../ui.ts"
-import { isPanelPush, panelFields } from "./panel-contract.ts"
+import { PANEL_VIEWS, isPanelPush, panelFields } from "./panel-contract.ts"
+import { isPanelDismissed, onDismissedChange } from "./panel-marks.ts"
 import {
   applyPanelPush,
   closeDesktopBrowserTab,
@@ -15,10 +16,14 @@ import {
 } from "./panel-state.ts"
 
 export function watchPanel(model: AppModel, client: BridgeClient): void {
-  model.viewingExtras = () => ({
-    ...panelFields({ narrow: isNarrow(), panelOpen: panelShown(model.selection.get().taskId) }),
-    ...(hasDesktopBrowser() ? { nativeBrowser: true } : {}),
-  })
+  model.viewingExtras = () => {
+    const { taskId } = model.selection.get()
+    const closed = PANEL_VIEWS.filter((view) => taskId !== null && isPanelDismissed(taskId, view))
+    return {
+      ...panelFields({ narrow: isNarrow(), panelOpen: panelShown(taskId), closed }),
+      ...(hasDesktopBrowser() ? { nativeBrowser: true } : {}),
+    }
+  }
   const syncContext = () => {
     const { taskId } = model.selection.get()
     const row = [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()].find((task) => task.id === taskId)
@@ -31,6 +36,7 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
   model.remote.subscribe(syncContext)
   const report = () => model.reportViewing()
   onPanelsChange(report)
+  onDismissedChange(report)
   newSession.subscribe(report)
   page.subscribe(report)
   onNarrowChange(report)

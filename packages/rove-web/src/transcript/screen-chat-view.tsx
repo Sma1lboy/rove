@@ -273,6 +273,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
     setPicked(null)
   }, [id])
   useEffect(() => () => clearTimeout(release.current), [])
+  const ownWords = menu.options.map((option) => option.label).lastIndexOf("Type something else")
   const single = (keys: string) => {
     if (picked !== null) return
     setPicked(keys)
@@ -320,7 +321,8 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
       </div>
       {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
       {menu.options.map((option, i) => {
-        const { text, best } = askLabel(option.label)
+        const label = i === ownWords ? t("transcript.ownWords") : option.label
+        const { text, best } = askLabel(label)
         const one = option.checked === undefined
         const chosen = one && picked === option.keys
         return (
@@ -331,7 +333,7 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
             className={chosen ? `${s.LIVE_MENU_OPTION} bg-primary-soft` : s.LIVE_MENU_OPTION}
             role={one ? undefined : "checkbox"}
             aria-checked={option.checked}
-            aria-label={option.label}
+            aria-label={label}
             aria-description={option.detail}
             aria-disabled={one && picked !== null && !chosen ? true : undefined}
             aria-busy={chosen || undefined}

@@ -1,12 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
+import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { refused } from "../../runtime/file-limit.ts"
 import { requestDesktopBrowser } from "../../runtime/web-ipc.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
 import { parseJsonFlag } from "../handler-helpers.ts"
+import { showPanel } from "./handlers-panel.ts"
 
 const WEB_ACTIONS = ["tab", "nav", "snap", "batch", "eval", "fetch", "handoff", "screenshot"] as const
 type WebAction = (typeof WEB_ACTIONS)[number]
@@ -214,6 +216,30 @@ async function handleWebScreenshot(
   return { ...rest, path: dest }
 }
 
+async function navInWeb(ctx: VerbContext, url: string, err: unknown): Promise<unknown> {
+  if (!(err instanceof ApiError) || err.code !== "DESKTOP_UNAVAILABLE") throw err
+  const session = ctx.client ? null : await openDaemonSession()
+  try {
+    const { note, ...shown } = await showPanel(session ? { ...ctx, client: session.client } : ctx, {
+      view: "browser",
+      url,
+    })
+    const ignored = ["wait-until", "timeout", "force"]
+      .filter((flag) => ctx.args.str(flag) !== undefined)
+      .map((flag) => `--${flag}`)
+    return {
+      note: [
+        `Rove Desktop is not running, so this went to Rove Web's Browser panel: ${note}.`,
+        "The other `web` commands work only in Rove Desktop.",
+        ...(ignored.length > 0 ? [`Not used there: ${ignored.join(", ")}.`] : []),
+      ].join(" "),
+      ...shown,
+    }
+  } finally {
+    session?.close()
+  }
+}
+
 async function handleWeb(ctx: VerbContext): Promise<unknown> {
   const action = ctx.args.requireEnum<WebAction>("action")
   const id = ctx.args.str("id")
@@ -237,7 +263,7 @@ async function handleWeb(ctx: VerbContext): Promise<unknown> {
       const go = ctx.args.str("go")
       if (!url && !go)
         throw new ApiError("nav requires --url or --go back|forward|reload", "MISSING_FLAG", helpStep("web"))
-      return requestDesktopBrowser(
+      const opened = requestDesktopBrowser(
         "nav",
         {
           id,
@@ -251,6 +277,7 @@ async function handleWeb(ctx: VerbContext): Promise<unknown> {
         },
         rpcOpts,
       )
+      return url && !go && !id && !background ? opened.catch((err) => navInWeb(ctx, url, err)) : opened
     }
     case "snap":
       return requestDesktopBrowser(
@@ -294,7 +321,7 @@ export const WEB_VERB: VerbSpec = {
   group: "drive",
   offline: true,
   summary:
-    "Drive `rove-desktop`'s native `WebContentsView` side-panel browser over local IPC: `nav` (opens/reuses task tab and auto-reveals once; pass `--background` to stay hidden), `tab` (list/new/close/focus/handoff; `--id` optional on focus/close), `snap` (compact accessibility/interactive snapshot with `@eN` refs), `batch` (multi-step actions), `screenshot` (capture PNG), `eval`, `fetch` (authenticated via the tab's persistent session), and `handoff` (pass a live logged-in tab between human and agent). Accepts positional shorthand (`rove api web nav http://localhost:5173`, `rove api web screenshot`) or `--action`. Fails with `DESKTOP_UNAVAILABLE` when `rove-desktop` is not running (use `panel-show --view browser` in Web).",
+    "Drive `rove-desktop`'s native `WebContentsView` side-panel browser over local IPC: `nav` (opens/reuses task tab and auto-reveals once; pass `--background` to stay hidden), `tab` (list/new/close/focus/handoff; `--id` optional on focus/close), `snap` (compact accessibility/interactive snapshot with `@eN` refs), `batch` (multi-step actions), `screenshot` (capture PNG), `eval`, `fetch` (authenticated via the tab's persistent session), and `handoff` (pass a live logged-in tab between human and agent). Accepts positional shorthand (`rove api web nav http://localhost:5173`, `rove api web screenshot`) or `--action`. Without `rove-desktop`, `nav <url>` shows the page in Rove Web like `panel-show --view browser` and its `note` says so; the rest, and `nav` with `--id`, `--background` or `--go`, fails with `DESKTOP_UNAVAILABLE`.",
   flags: [
     {
       name: "action",
