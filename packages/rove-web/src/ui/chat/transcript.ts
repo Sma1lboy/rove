@@ -1,3 +1,5 @@
+import { GROW } from "@sma1lboy/rove-ui/grow.ts"
+import { AREA_ROUND, FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 
 const CHAT_INDENT = "pl-6"
@@ -230,6 +232,8 @@ export const LIVE_MENU_TITLE =
   "m-0 min-w-0 flex-1 wrap-anywhere px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2"
 export const LIVE_MENU_OPTION =
   "flex min-w-0 cursor-pointer items-start gap-2 rounded-item px-2 py-2 text-left hover:bg-accent active:bg-selected active:scale-99 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:items-center"
+export const LIVE_MENU_OWN = "flex min-w-0 items-end gap-2 px-2 py-1"
+export const LIVE_MENU_FIELD = `${GROW} [--field-max:10rem] min-w-0 flex-1 resize-none ${AREA_ROUND} ${FIELD_EDGE} bg-background px-3 py-2 font-sans text-foreground placeholder:text-subtle-foreground focus-visible:outline-none touch:min-h-10 touch:text-display`
 export const LIVE_MENU_BADGE =
   "hidden size-6 flex-none place-items-center rounded-full bg-accent font-sans text-meta font-semibold text-muted-foreground group-data-bot/chat:grid"
 export const LIVE_MENU_GO = "ml-auto flex h-[1lh] flex-none items-center text-subtle-foreground touch:h-auto"

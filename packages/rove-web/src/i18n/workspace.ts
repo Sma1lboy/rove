@@ -204,7 +204,7 @@ export const en = {
     attachAddCount: "Add ({count})",
     composerNotSent: "Not sent: {reason}",
     composerOldBridge: "This Mac's rove --web is older than this page; restart it to send from here.",
-    composerAtMenu: "The agent is waiting on a choice. Answer it with the 1–4 and ⏎ keys below; your message is kept.",
+    composerAtMenu: "The agent is waiting on a choice. Answer that first; your message is kept.",
     composerTyped:
       "Your message is in the agent's input box, but Enter didn't go through. Press Enter in the terminal; don't send it again.",
     composerNoEngine: "The agent of this session is not running. Start it, then send again.",
@@ -427,7 +427,7 @@ export const zh: typeof en = {
     attachAddCount: "添加（{count}）",
     composerNotSent: "没发出去：{reason}",
     composerOldBridge: "这台 Mac 上的 rove --web 比页面旧，重启它之后才能从这里发送。",
-    composerAtMenu: "agent 正在等你选择。用下方的 1–4 和 ⏎ 键回答；你的消息已保留。",
+    composerAtMenu: "agent 正在等你选择。先回答它；你的消息已保留。",
     composerTyped: "消息已经在 agent 的输入框里，但回车没按成功。到终端里按一下回车，不要重发。",
     composerNoEngine: "这个会话的 agent 没在运行。先启动它，再重发。",
     termKeys: "终端按键",
