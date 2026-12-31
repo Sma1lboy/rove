@@ -12,12 +12,12 @@ import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
+import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../engine-pick/engine-install.tsx"
 import { t } from "../i18n/index.ts"
 import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
 import { installSkill } from "../mods/skill-status.ts"
-import { runInShell } from "../new-session/new-session-shell.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
@@ -55,7 +55,15 @@ import {
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
-import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
+import {
+  EngineFacts,
+  EngineRename,
+  type EngineSetting,
+  type Run,
+  TONE,
+  health,
+  installable,
+} from "./settings-engine-detail.tsx"
 import { useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
 
@@ -147,7 +155,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
     <>
       <Stale stale={stale} className={SETTINGS_BODY}>
         {narrow ? (
-          <EnginesPhone engines={engines} icons={icons} run={run} setDefault={setDefault} />
+          <EnginesPhone model={model} engines={engines} icons={icons} run={run} setDefault={setDefault} reload={load} />
         ) : (
           <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
             <DndContext {...drag.context}>
@@ -165,6 +173,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
                       onContextMenu={(ev) => openMenu(ev, moves(e.id))}
                     >
                       <EngineItem
+                        model={model}
+                        reload={load}
                         engine={e}
                         icon={icons.get(e.id)}
                         open={open === e.id}
@@ -188,6 +198,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
           icons={icons}
           model={model}
           narrow={narrow}
+          reload={load}
         />
         <Integrations engines={engines} run={run} />
         <SkillSection engines={engines} client={client} reload={load} />
@@ -199,6 +210,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
 }
 
 function EngineItem(props: {
+  model: AppModel
+  reload: () => unknown
   engine: EngineSetting
   icon: EngineIconData | undefined
   open: boolean
@@ -212,6 +225,7 @@ function EngineItem(props: {
   const detailId = useId()
   const status = health(e)
   const missing = e.binaryFound === false
+  const install = useEngineInstall(props.model, e.id, props.reload)
   return (
     <>
       <div className={ENG_ROW} ref={grip.setNodeRef} {...grip.listeners}>
@@ -233,6 +247,7 @@ function EngineItem(props: {
               <span className={engDotClass(TONE[status.tone])} aria-hidden="true" />
               {ts(status.key.slice("settings.".length))}
             </span>
+            <EngineInstallNote install={install} name={e.name} />
           </span>
         </Button>
         <div className={ENG_ABOVE}>
@@ -250,7 +265,9 @@ function EngineItem(props: {
           ) : null}
         </div>
         {missing ? (
-          <span />
+          <span className={`${ENG_ABOVE} gap-2`}>
+            {installable(e) && <EngineInstallButtons model={props.model} install={install} name={e.name} />}
+          </span>
         ) : (
           <span className={ENG_ABOVE}>
             <Switch
@@ -424,28 +441,51 @@ function IconPicker(props: {
   )
 }
 
+function AbsentRow(props: {
+  engine: EngineSetting
+  icon: EngineIconData | undefined
+  model: AppModel
+  narrow: boolean
+  reload: () => unknown
+}) {
+  const { engine: e, model } = props
+  const install = useEngineInstall(model, e.id, props.reload)
+  return (
+    <div className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
+      <EngineIcon icon={props.icon} seed={e.name} large />
+      <span className={ENG_TITLE}>
+        <span className={engNameClass(true)}>{e.name}</span>
+        {e.install && !install.state ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
+        <EngineInstallNote install={install} name={e.name} />
+      </span>
+      {e.install ? (
+        <div className={`${ENG_ACTIONS} ${ENG_ACTION_END} flex-none`}>
+          <EngineInstallButtons model={model} install={install} name={e.name} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function NotInstalled(props: {
   engines: readonly EngineSetting[]
   icons: ReadonlyMap<string, EngineIconData>
   model: AppModel
   narrow: boolean
+  reload: () => unknown
 }) {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   if (props.engines.length === 0) return null
   const rows = props.engines.map((e) => (
-    <div key={e.id} className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
-      <EngineIcon icon={props.icons.get(e.id)} seed={e.name} large />
-      <span className={ENG_TITLE}>
-        <span className={engNameClass(true)}>{e.name}</span>
-        {e.install ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
-      </span>
-      {e.install ? (
-        <Button className={ENG_ACTION_END} onClick={() => runInShell(props.model, e.install ?? "")}>
-          {ts("engines.install")}
-        </Button>
-      ) : null}
-    </div>
+    <AbsentRow
+      key={e.id}
+      engine={e}
+      icon={props.icons.get(e.id)}
+      model={props.model}
+      narrow={props.narrow}
+      reload={props.reload}
+    />
   ))
   return (
     <section data-setting-id="engines.absent" className={SETTINGS_FLASH}>

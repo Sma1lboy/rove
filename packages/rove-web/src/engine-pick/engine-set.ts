@@ -9,6 +9,7 @@ export interface PickerEngine {
   readonly ready?: boolean
   readonly enabled?: boolean
   readonly installed?: boolean
+  readonly installable?: true
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
   readonly readsDraft?: boolean

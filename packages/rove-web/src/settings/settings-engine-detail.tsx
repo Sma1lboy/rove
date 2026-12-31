@@ -51,6 +51,9 @@ export function health(e: EngineSetting) {
   })
 }
 
+export const installable = (e: EngineSetting): boolean =>
+  e.binaryFound === false && !!e.install && !e.custom && !e.customized
+
 export const TONE: Record<EngineHealthTone, EngTone> = {
   ready: "ready",
   attention: "attention",

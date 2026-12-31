@@ -95,7 +95,11 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
   amp: {
     displayName: "Amp",
     defaultCommand: ["amp"],
-    installCommand: "npm install -g @ampcode/cli",
+    install: {
+      posix: "curl -fsSL https://ampcode.com/install.sh | bash",
+      windows: 'powershell -ExecutionPolicy ByPass -c "irm https://ampcode.com/install.ps1 | iex"',
+      npm: "@ampcode/cli",
+    },
     screenManifest: AMP,
     firstMessageDelivery: "paste",
     sessionIdentity: {
@@ -124,7 +128,11 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     displayName: "Qoder CLI",
     defaultCommand: ["qodercli"],
     processNames: ["qoder", "qoderclicn", "qodercn"],
-    installCommand: "npm install -g @qoder-ai/qodercli",
+    install: {
+      posix: "curl -fsSL https://qoder.com/install | bash",
+      windows: 'powershell -ExecutionPolicy ByPass -c "irm https://qoder.com/install.ps1 | iex"',
+      npm: "@qoder-ai/qodercli",
+    },
     screenManifest: QODERCLI,
     firstMessageArgv: (argv, text) => [...argv, "-i", text],
     modelArgv: (base, model) => [...base, "--model", model],
@@ -175,7 +183,13 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     displayName: "Qwen Code",
     defaultCommand: ["qwen"],
     processNames: ["qwen-code"],
-    installCommand: "npm install -g @qwen-code/qwen-code",
+    install: {
+      posix:
+        "curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash",
+      windows:
+        'powershell -ExecutionPolicy ByPass -c "irm https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.ps1 | iex"',
+      npm: "@qwen-code/qwen-code",
+    },
     screenManifest: GEMINI,
     firstMessageArgv: (argv, text) => [...argv, "-i", text],
     modelArgv: (base, model) => [...base, "--model", model],
@@ -190,7 +204,11 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     displayName: "CodeBuddy Code",
     defaultCommand: ["codebuddy"],
     processNames: ["cbc", "codebuddy-code"],
-    installCommand: "npm install -g @tencent-ai/codebuddy-code",
+    install: {
+      posix: "curl -fsSL https://www.codebuddy.cn/cli/install.sh | bash",
+      windows: 'powershell -ExecutionPolicy ByPass -c "irm https://www.codebuddy.cn/cli/install.ps1 | iex"',
+      npm: "@tencent-ai/codebuddy-code",
+    },
     screenManifest: CODEBUDDY,
     modelArgv: (base, model) => [...base, "--model", model],
     effortLevels: ["minimal", "low", "medium", "high", "xhigh", "max"],
@@ -205,7 +223,11 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
   vibe: {
     displayName: "Mistral Vibe",
     defaultCommand: ["vibe"],
-    installCommand: "uv tool install --python 3.14 mistral-vibe",
+    install: {
+      posix: "curl -LsSf https://mistral.ai/vibe/install.sh | bash",
+      windows:
+        'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" && "$HOME/.local/bin/uv" tool install --python 3.14 mistral-vibe',
+    },
     screenManifest: VIBE,
     modelArgv: (base, model) => [...base, "--model", model],
     effortLevels: ["off", "low", "medium", "high", "xhigh", "max"],
@@ -220,7 +242,10 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
   crush: {
     displayName: "Crush",
     defaultCommand: ["crush"],
-    installCommand: "npm install -g @charmland/crush",
+    install: {
+      windows: "winget install --silent --accept-source-agreements --accept-package-agreements charmbracelet.crush",
+      npm: "@charmland/crush",
+    },
     screenManifest: CRUSH,
     firstMessageDelivery: "paste",
     permissionBypass: bypassFlag("--yolo", "-y", "-yy", "--sysadmin", "--normal"),
@@ -233,7 +258,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     displayName: "Deep Agents Code",
     defaultCommand: ["dcode"],
     processNames: ["deepagents-code"],
-    installCommand: "curl -LsSf https://langch.in/dcode | bash",
+    install: { posix: "curl -LsSf https://langch.in/dcode | bash" },
     screenManifest: DCODE,
     firstMessageArgv: (argv, text) => [...argv, "-m", text],
     modelArgv: (base, model) => [...base, "--model", model],

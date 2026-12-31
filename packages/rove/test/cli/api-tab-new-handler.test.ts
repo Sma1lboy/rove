@@ -241,6 +241,32 @@ describe("tab-new handler", () => {
     expect(result).not.toHaveProperty("childTaskId")
   })
 
+  it("--kind shell on an Ungrouped task whose engine did not start leaves that engine's tab alone", async () => {
+    const child = taskFixture({ id: "kid", parentTaskId: "abc", sharesWorkspaceOf: "abc" })
+    const client = new FakeClient({
+      "task.get": () => ({ task: taskFixture({ id: "abc", kind: "dir", noProject: true }) }),
+      "tabs.get": () => ({ state: null, rev: 0 }),
+      "task.list": () => ({ tasks: [] }),
+      "task.spawn": () => ({ taskId: "kid", task: child, parentDirty: false, sharedLinks: [] }),
+    })
+    const opens: string[] = []
+    const result = await invokeVerb("tab-new", ["--task-id", "abc", "--kind", "shell", "--type", "claude auth login"], {
+      client,
+      runtime: stubRuntime({
+        taskTabs: async () => ({
+          tabs: [{ id: "tab-1", kind: "engine", alive: true, unregistered: true }] as never,
+          running: false,
+        }),
+        openTab: async (_client, target) => {
+          opens.push(target.id)
+          return opened(target.id)
+        },
+      }),
+    })
+    expect(opens).toEqual(["kid"])
+    expect(result).toMatchObject({ childTaskId: "kid" })
+  })
+
   it("--kind shell that fails to start keeps the child it created and names it", async () => {
     const child = taskFixture({ id: "kid", parentTaskId: "abc", sharesWorkspaceOf: "abc", worktreePath: "/wt/abc" })
     const client = new FakeClient({

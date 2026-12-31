@@ -274,10 +274,10 @@ describe("terminal tabs state", () => {
 
   it("shellIdentityInput builds the typed export line for bare shell tabs", () => {
     expect(shellIdentityInput("t1", "tab-4")).toBe(
-      " export ROVE_TASK_ID=t1 ROVE_TAB_ID=tab-4 CODEX_THREAD_ID= CLAUDECODE= && clear\r",
+      ' export ROVE_TASK_ID=t1 ROVE_TAB_ID=tab-4 CODEX_THREAD_ID= CLAUDECODE= PATH="$PATH:$HOME/.local/bin:$HOME/.kimi-code/bin" && clear\r',
     )
     expect(shellIdentityInput("t 1", "tab-4")).toBe(
-      " export ROVE_TASK_ID='t 1' ROVE_TAB_ID=tab-4 CODEX_THREAD_ID= CLAUDECODE= && clear\r",
+      " export ROVE_TASK_ID='t 1' ROVE_TAB_ID=tab-4 CODEX_THREAD_ID= CLAUDECODE= PATH=\"$PATH:$HOME/.local/bin:$HOME/.kimi-code/bin\" && clear\r",
     )
   })
 

@@ -7,6 +7,7 @@ import { engineOfferable } from "@sma1lboy/rove-core/engine/routing/engine-healt
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { registeredEngineIds } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
 import { hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
+import { engineInstallWay } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile, nonEmptyStrings } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -21,6 +22,7 @@ export interface EngineRow {
   readonly builtin: boolean
   readonly enabled: boolean
   readonly installed?: boolean
+  readonly installable?: true
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
@@ -115,6 +117,7 @@ export function createEngineCache(api: BridgeApi, probeStatus: (id: VendorId) =>
         ? {
             installed: status.binary.found,
             ready: status.binary.found && status.account?.kind !== "none",
+            ...(!status.binary.found && engineInstallWay(id) ? { installable: true as const } : {}),
           }
         : {}),
     }

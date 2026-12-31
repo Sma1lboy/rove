@@ -4,7 +4,7 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { wireSplit } from "@sma1lboy/rove-core/tabs/split-wire.ts"
-import { readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -15,6 +15,7 @@ import {
   spawnSharedChild,
   withFirstConversationLock,
 } from "../../add/shared-child.ts"
+import { ptyScopeOf } from "../../tabs/pty-scope.ts"
 import type { LaunchSpec } from "../../tabs/tab-launch.ts"
 import type { NewTabKind } from "../../tabs/tab-new.ts"
 import type { SplitEdit } from "../../tabs/tab-split.ts"
@@ -186,9 +187,15 @@ async function launchKind(ctx: VerbContext, daemon: DaemonRpc, task: SerializedT
   }
 }
 
+async function hasTabs(ctx: VerbContext, daemon: DaemonRpc, task: SerializedTask): Promise<boolean> {
+  if (((await readDaemonTabs(daemon, task.id))?.tabs.length ?? 0) > 0) return true
+  const { tabs } = await ctx.runtime.taskTabs(task.id, taskEngineArgv(task), await ptyScopeOf(daemon, task))
+  return tabs.length > 0
+}
+
 async function openShellTab(ctx: VerbContext, daemon: DaemonRpc, task: SerializedTask, type?: string, asOwn = false) {
   const taskId = task.id
-  const own = (isUngrouped(task) || asOwn) && ((await readDaemonTabs(daemon, taskId))?.tabs.length ?? 0) === 0
+  const own = (isUngrouped(task) || asOwn) && !(await hasTabs(ctx, daemon, task))
   const row = own ? task : await spawnSharedChild(daemon, taskId, undefined, SHELL_TASK_TITLE)
   try {
     const opened = await ctx.runtime.openTab(

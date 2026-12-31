@@ -6,7 +6,8 @@ export function panelRows(engines: readonly PickerEngine[], missing?: ReadonlySe
   return engines.map((e): PanelEngine => {
     if (e.id === SHELL) return { ...e, bare: true }
     if (missing?.has(e.id)) return { ...e, gone: true, note: t("enginePick.missing") }
-    if (!missing && e.installed !== false && e.ready === false) return { ...e, note: t("newSession.engineSignIn") }
+    if (!missing && e.installed === false) return { ...e, note: t("enginePick.missing") }
+    if (!missing && e.ready === false) return { ...e, note: t("newSession.engineSignIn") }
     return e
   })
 }

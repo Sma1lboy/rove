@@ -3,6 +3,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import type { TabRow } from "rove-bridge/protocol"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
+import { EngineInstallButtons, EngineInstallNote, useEngineInstall } from "../../engine-pick/engine-install.tsx"
 import { t, useLocale } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { runInShell } from "../../new-session/new-session-shell.ts"
@@ -46,7 +47,9 @@ export function EngineFailure(props: {
   const { cause, fix, output } = failure
   const label = cause in FIX_LABEL ? FIX_LABEL[cause as keyof typeof FIX_LABEL] : undefined
   const far = useStore(model.remote).some((task) => task.id === at?.taskId) || props.elsewhere === true
-  const fixes = label && fix && !far
+  const installs = cause === "notInstalled" && failure.vendor !== undefined && !far
+  const install = useEngineInstall(model, failure.vendor ?? "", onRetry)
+  const fixes = !installs && label && fix && !far
   const own = useSelector(model.tasks, (all) => all?.tasks.find((task) => task.id === at?.taskId))
   const under = own && !chatsAsBot(own) ? own.id : undefined
   return (
@@ -57,7 +60,11 @@ export function EngineFailure(props: {
           {output}
         </pre>
       )}
+      {installs && <EngineInstallNote install={install} name={failure.engine} />}
       <div className="flex flex-wrap items-center gap-2 w-narrow:[&_button]:min-h-11 touch:[&_button]:min-h-11">
+        {installs && (
+          <EngineInstallButtons model={model} install={install} name={failure.engine} under={under} size="sm" primary />
+        )}
         {fixes && (
           <Button size="sm" tone="primary" title={fix} onClick={() => runInShell(model, fix, under)}>
             {t(label)}
@@ -87,7 +94,7 @@ export function EngineFailure(props: {
             {t("menu.continueEngine")}
           </Button>
         )}
-        {cause !== "badCommand" && cause !== "stopped" && !fixes && (
+        {cause !== "badCommand" && cause !== "stopped" && !fixes && !installs && (
           <Button size="sm" onClick={() => openSettings(model, "engines")}>
             {t("workspace.engineSettings")}
           </Button>

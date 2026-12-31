@@ -370,6 +370,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return next
   }
   if (op === "skill.install") return { error: null }
+  if (op === "engine.install") return { installed: true }
   if (op === "bots.roleSave") {
     const role = {
       id: typeof args.id === "string" && args.id ? args.id : "role-demo-1",

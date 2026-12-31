@@ -47,7 +47,7 @@ import { voiceTouch } from "../voice/this-browser.ts"
 import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { WORKTREE_KEY, draftPlace, keepPlace, seedFiles, usePromptDraft } from "./new-session-draft.ts"
-import { useEngineCompare } from "./new-session-engines.tsx"
+import { missingEngine, useEngineCompare } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import {
   AgentPlaceChip,
@@ -274,7 +274,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     request,
     setError,
   })
-  startRef.current = start
+  const elsewhere = (remote && engineThere) || at_.sandbox !== null
+  const lacks = sh.on || elsewhere ? undefined : missingEngine(shown.engines, engineId)
+  const stopped = failure ?? lacks
+  startRef.current = async (at) => (lacks ? undefined : start(at))
 
   const canSchedule = !remote && !ungrouped && !compare.on && !sh.on
   const pickMachine = (alias: string): void => {
@@ -291,7 +294,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         className={C.SESSION_COMPOSER}
         onSubmit={(e) => {
           e.preventDefault()
-          void start()
+          void startRef.current()
         }}
       >
         {seed.retryOf && (
@@ -303,7 +306,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
           <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
             <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
             {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
-            <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} />
+            <ComposerMore busy={busy} onLater={canSchedule && !lacks ? (at) => void start(at) : undefined} />
           </AdvancedOptions>
         </div>
         <div className={C.CARD} {...(busy ? {} : targets?.drop)}>
@@ -369,7 +372,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               <StartButton
                 talks={talks}
                 label={t("newSession.start")}
-                ready={!(blocked || busy || !(prompt.trim() || sh.on || attachments.length))}
+                ready={!(blocked || busy || lacks || !(prompt.trim() || sh.on || attachments.length))}
               />
             )}
           </div>
@@ -469,11 +472,11 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                 : undefined
             }
             failure={
-              failure && (
+              stopped && (
                 <EngineFailure
                   model={model}
-                  failure={failure}
-                  elsewhere={remote && engineThere}
+                  failure={stopped}
+                  elsewhere={elsewhere}
                   busy={busy}
                   onRetry={retry ? () => void start(retry.at) : undefined}
                 />

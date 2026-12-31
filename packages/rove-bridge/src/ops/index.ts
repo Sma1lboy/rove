@@ -33,6 +33,7 @@ import { TERMINAL_OPS } from "./session/terminal.ts"
 import { usageReceiptOps } from "./session/usage-receipt.ts"
 import { usageStatsOps } from "./session/usage-stats.ts"
 import { WORKSPACE_OPS } from "./session/workspace.ts"
+import { engineInstallOps } from "./settings/engine-install.ts"
 import { keybindingsOps } from "./settings/keybindings.ts"
 import { prefsOps } from "./settings/prefs.ts"
 import { engineOps } from "./settings/settings-engines.ts"
@@ -70,6 +71,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   pagesOps,
   settingsOps,
   engineOps,
+  engineInstallOps,
   insightOps,
   rewindOps,
   tabEngineOps,

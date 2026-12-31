@@ -81,13 +81,19 @@ export interface EngineModel {
 
 type EngineAccount = BobAccount | ClaudeAccount | CodexAccount | CopilotAccount | KimiAccount
 
+export interface EngineInstall {
+  readonly posix?: string
+  readonly windows?: string
+  readonly npm?: string
+}
+
 export interface EngineRegistryEntry {
   readonly vendor: VendorId
   readonly builtin: boolean
   readonly displayName: string
   readonly icon?: EngineIcon
   readonly defaultCommand: readonly string[]
-  readonly installCommand?: string
+  readonly install?: EngineInstall
   readonly loginCommand?: string
   readonly updateCommand?: string
   readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
