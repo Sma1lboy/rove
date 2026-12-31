@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
+import { messageTag, withoutTag } from "../../../cards/react.ts"
 import type { EngineHistoryReader, MatchSession } from "../../core/registry.ts"
 import { userHome } from "../../core/vendor-home.ts"
 import { EMPTY_HISTORY } from "../../history/empty-history.ts"
@@ -155,11 +156,10 @@ export const ANSWER_AFTER_STOP =
 
 const CUT_HANDOFF = /^<rove-handoff id="[0-9a-f-]{36}">(?![\s\S]*<\/rove-handoff)[\s\S]*?<truncated \d+ bytes>/
 
-const userText = (content: string): string =>
-  (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content)
-    .trim()
-    .replace(CUT_HANDOFF, "")
-    .trim()
+const requestText = (content: string): string =>
+  (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content).trim()
+
+const userText = (content: string): string => withoutTag(requestText(content)).replace(CUT_HANDOFF, "").trim()
 
 interface AntigravityState {
   readonly messages: Message[]
@@ -190,7 +190,9 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
     state.idle = false
     state.woke = false
     const typed = userText(text)
-    if (typed) state.messages.push({ role: "user", blocks: [{ type: "text", text: typed }], timestamp, sessionId })
+    const tag = messageTag(requestText(text))
+    const blocks = [{ type: "text" as const, text: typed }]
+    if (typed) state.messages.push({ role: "user", blocks, timestamp, sessionId, ...(tag && { tag }) })
   } else if (step.type === "SYSTEM_MESSAGE") {
     if (state.idle) state.woke = true
     state.idle = false

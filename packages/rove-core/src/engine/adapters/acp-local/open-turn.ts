@@ -54,7 +54,6 @@ export function stepEnded(update: AcpSessionUpdate, state: AcpHeadlessState, hos
   const meta = update._meta as { antigravity?: { turnUsage?: unknown } } | undefined
   if (!meta?.antigravity?.turnUsage || ENGINE_NOTICE.test(state.reply)) return
   settleReply(state, host)
-  if (state.joined) host.update({ reacts: undefined })
   if (state.midStep && !state.group && !state.rested) endTurnAfter(state, host, state.joined ? NEXT_STEP_MS : REST_MS)
   state.joined = false
 }

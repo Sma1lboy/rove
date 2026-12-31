@@ -9,13 +9,7 @@ import {
   groupBusy,
   groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import {
-  type BotReaction,
-  reactionComing,
-  reactsOnly,
-  readReactions,
-  withoutReactions,
-} from "@sma1lboy/rove-core/cards/react.ts"
+import { type BotReaction, reactsOnly, readReactions, withoutReactions } from "@sma1lboy/rove-core/cards/react.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { requestRemembered } from "../lib/remembered.ts"
 import { currentComputer } from "../machines/computers.ts"
@@ -106,7 +100,7 @@ interface Reactor {
 }
 
 const emojiOf = (read: ReturnType<typeof readReactions>): BotReaction | undefined =>
-  read.reacts.filter((react) => !react.quote).at(-1)?.emoji
+  read.reacts.filter((react) => !react.quote && !react.to).at(-1)?.emoji || undefined
 
 export function postedReactions(turns: readonly GroupTurn[]): ReadonlyMap<number, readonly Reactor[]> {
   const owners = new Set(turns.flatMap((turn) => (turn.author ? [] : [turn.seq])))
@@ -148,10 +142,10 @@ export function turnMessages(turn: GroupTurn, posted: readonly Reactor[] = []): 
   }
   const reactors: Reactor[] = []
   const said = turn.replies.map((row) => {
-    const read = readReactions(row.text ?? row.partial ?? "")
+    const read = readReactions(row.text ?? row.partial ?? "", row.text === undefined)
     const emoji = emojiOf(read)
     if (emoji) reactors.push({ emoji, member: row.member })
-    const text = row.text === undefined && reactionComing(read.text) ? "" : read.text
+    const { text } = read
     const only = read.reacts.length > 0 && text.trim() === "" && !row.offer && !row.ask && !row.board
     return { text, only: only && row.state === "done" }
   })

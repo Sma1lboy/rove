@@ -23,14 +23,12 @@ function lastSaid(messages: readonly unknown[], bot: boolean): FinalMessage | nu
 function liftFrom(message: Message): Message {
   if (message.role !== "assistant") return message
   const reacts: BotReact[] = []
-  let opening = true
-  const blocks = message.blocks.flatMap((block) => {
-    if (!opening || block.type !== "text") return [block]
+  const blocks = message.blocks.flatMap((block): Message["blocks"][number][] => {
+    if (block.type !== "text") return [block]
     const read = readReactions(block.text)
     reacts.push(...read.reacts)
-    opening = read.text.trim() === ""
     if (read.text === block.text) return [block]
-    return opening ? [] : [{ ...block, text: read.text }]
+    return read.text.trim() === "" ? [] : [{ ...block, text: read.text }]
   })
   return blocks.some((block, i) => block !== message.blocks[i]) || blocks.length < message.blocks.length
     ? { ...message, blocks, reacts }

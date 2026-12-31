@@ -101,7 +101,7 @@ describe("bot store", () => {
     const fresh = readFileSync(path, "utf8")
     const section = fresh.slice(fresh.indexOf("## Reactions"), fresh.indexOf("## Connectors"))
     for (const emoji of BOT_REACTIONS) expect(section).toContain(emoji)
-    expect(section).toContain("`[react 👌]`")
+    expect(section).toContain("`[react 👌 k3f]`")
     writeFileSync(path, "rules from before reactions")
     refreshBotRules(bot, "rove", h)
     expect(readFileSync(path, "utf8")).toBe(fresh)

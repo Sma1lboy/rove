@@ -4,6 +4,7 @@ import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove
 import { isJsonlLineWithinBound } from "../../history/file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../../history/history-cache"
 import type { JsonlFold } from "../../history/history-window.ts"
+import { untagged } from "../../history/untag.ts"
 import { withoutMemoryCitations } from "./citation"
 import { completedTools } from "./completed"
 import { codexImage, normalizeCodexContent } from "./normalize"
@@ -247,7 +248,14 @@ function normalizeCodexResponseItem(
     if (role !== "user" && role !== "assistant" && role !== "system") return undefined
     const blocks = normalizeCodexContent(payload.content)
     if (role === "user" && isSyntheticCodexUserRow(blocks)) return undefined
-    if (role !== "assistant") return { role, blocks, timestamp, sessionId, ...turnRef(payload, role, blocks) }
+    if (role !== "assistant")
+      return untagged({
+        role: role as "user" | "system",
+        blocks,
+        timestamp,
+        sessionId,
+        ...turnRef(payload, role, blocks),
+      })
     const shown = withoutCitationBlocks(blocks)
     return shown.length > 0 || blocks.length === 0 ? { role, blocks: shown, timestamp, sessionId } : undefined
   }

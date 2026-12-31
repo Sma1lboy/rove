@@ -229,7 +229,6 @@ export interface HeadlessHost {
     readonly modelError?: string | null
     readonly typing?: boolean
     readonly background?: boolean
-    readonly reacts?: undefined
   }): void
   turnStart(): void
   turnEnd(error?: string): void

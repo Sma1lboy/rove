@@ -60,6 +60,7 @@ export interface RawMessage {
   readonly scheduled?: true
   readonly fileNews?: FileNews
   readonly ref?: string
+  readonly tag?: string
   readonly reacts?: readonly BotReact[]
 }
 
@@ -103,6 +104,7 @@ export interface Entry {
   readonly fileNews?: FileNews
   readonly ref?: string
   readonly turn?: string
+  readonly tag?: string
   readonly reacts?: readonly BotReact[]
 }
 
@@ -354,7 +356,10 @@ function parsePage(
     }
     const via = role === "user" ? message.via : undefined
     const sent = role === "user" ? message.ref : undefined
-    const news = message.fileNews ? { fileNews: message.fileNews } : {}
+    const news = {
+      ...(message.fileNews ? { fileNews: message.fileNews } : {}),
+      ...(message.tag ? { tag: message.tag } : {}),
+    }
     const turn = { ...news, ...(sent ? { turn: sent } : {}) }
     const ref = sent && (!via || via.owner) ? { ...news, ref: sent } : turn
     if (via) {

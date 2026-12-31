@@ -15,24 +15,13 @@ function asks(entry: Entry): "owner" | "other" | undefined {
   return owners ? "owner" : "other"
 }
 
-export function newestAsk(
-  transcript: Transcript | undefined,
-): { readonly index: number; readonly open: boolean; readonly at: number } | undefined {
-  const entries = transcript?.entries ?? []
-  const entry = entries.filter((one) => asks(one) !== undefined).at(-1)
-  return entry && asks(entry) === "owner"
-    ? { index: entry.index, open: entry === entries.at(-1), at: Date.parse(entry.at) }
-    : undefined
-}
-
-export const comingReaction = (reacts: HeadlessLive["reacts"], since: number): BotReaction | undefined =>
-  reacts?.filter((react) => !react.quote && react.at !== undefined && react.at >= since).at(-1)?.emoji
+const HIDDEN = /\[react|<rove-message/
 
 const READ = new WeakMap<Entry, Entry>()
 const CHATS = new WeakMap<Transcript, Transcript>()
 
 function readEntry(entry: Entry): Entry {
-  if (entry.role !== "assistant" || !entry.text.trimStart().startsWith("[react")) return entry
+  if (entry.role !== "assistant" || !HIDDEN.test(entry.text)) return entry
   const known = READ.get(entry)
   if (known) return known
   const read = readReactions(entry.text)
@@ -56,9 +45,23 @@ export function ownerReactions(transcript: Transcript | undefined): ReadonlyMap<
       index: entry.index,
       asks: asks(entry),
       text: entry.text,
+      tag: entry.tag,
+      said: entry.role === "assistant" && entry.text.trim() !== "",
       reacts: entry.reacts,
     })),
   )
+}
+
+export function comingReactions(
+  transcript: Transcript | undefined,
+  reacts: HeadlessLive["reacts"],
+): ReadonlyMap<number, BotReaction | ""> {
+  const coming = new Map<number, BotReaction | "">()
+  for (const react of reacts ?? []) {
+    const entry = react.to && transcript?.entries.filter((one) => one.tag === react.to && asks(one) === "owner").at(-1)
+    if (entry) coming.set(entry.index, react.emoji)
+  }
+  return coming
 }
 
 const NONE: ReadonlyMap<number, BotReaction> = new Map()
@@ -69,19 +72,24 @@ export function useReactions(
   tabId: string,
   transcript: Transcript | undefined,
 ): ReadonlyMap<number, BotReaction> {
+  const key = liveKey(taskId, tabId)
   const landed = useMemo(() => (on ? ownerReactions(transcript) : NONE), [on, transcript])
-  const newest = useMemo(() => (on ? newestAsk(transcript) : undefined), [on, transcript])
-  const coming = useSelector(headlessLive, (all) =>
-    on && newest ? comingReaction(all[liveKey(taskId, tabId)]?.reacts, newest.at) : undefined,
-  )
-  const held = useRef<{ taskId: string; index: number; emoji: BotReaction } | null>(null)
-  const was = held.current
-  if (was && (was.taskId !== taskId || landed.has(was.index) || newest?.index !== was.index)) held.current = null
-  if (coming && newest?.open && !landed.has(newest.index)) held.current = { taskId, index: newest.index, emoji: coming }
-  const index = held.current?.index
-  const emoji = held.current?.emoji
-  return useMemo(
-    () => (index === undefined || !emoji ? landed : new Map([...landed, [index, emoji]])),
-    [landed, index, emoji],
-  )
+  const reacts = useSelector(headlessLive, (all) => (on ? all[key]?.reacts : undefined))
+  const coming = useMemo(() => comingReactions(transcript, reacts), [transcript, reacts])
+  const held = useRef<{ key: string; on: Map<number, BotReaction> }>({ key, on: new Map() })
+  if (held.current.key !== key) held.current = { key, on: new Map() }
+  return useMemo(() => {
+    const { on: kept } = held.current
+    for (const [index, emoji] of coming) {
+      if (emoji) kept.set(index, emoji)
+      else kept.delete(index)
+    }
+    const shown = new Map([...kept, ...landed])
+    for (const [index, emoji] of coming) {
+      if (emoji) shown.set(index, emoji)
+      else shown.delete(index)
+    }
+    for (const index of landed.keys()) if (!coming.has(index)) kept.delete(index)
+    return shown
+  }, [landed, coming])
 }

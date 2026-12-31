@@ -16,12 +16,12 @@ import {
   type HeadlessHost,
   type HeadlessLive,
   type HeadlessMode,
-  type LiveReact,
   deferredGate,
   outputTail,
   plainTitle,
   replyKey,
 } from "./live.ts"
+import { type MessageIds, NO_IDS } from "./message-ids.ts"
 import { type PeerHold, peerHold } from "./peer-hold.ts"
 import type { TurnPhase } from "./turn-progress.ts"
 
@@ -157,6 +157,7 @@ export interface HeadlessHostContext {
   readonly engine: string
   readonly cwd: string
   readonly reacts?: boolean
+  readonly ids?: MessageIds
   readonly followUpsPath?: string | null
   readonly onFollowUps?: (waiting: readonly WaitingFollowUp[]) => void
   readonly io: HostIO
@@ -271,6 +272,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const read = (id: string): void => {
     const item = pending.read(id)
     if (!item) return
+    ctx.ids?.read(id)
     io.prose.end()
     io.fresh()
     io.say(`> ${withoutSentFrom(withoutEngineNotes(item.text))}\n`)
@@ -281,7 +283,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
     }
     turnStart()
     const { progress } = live.get()
-    live.set({ reacts: undefined, ...(progress && { progress: { ...progress, startedAt: item.at ?? Date.now() } }) })
+    if (progress) live.set({ progress: { ...progress, startedAt: item.at ?? Date.now() } })
   }
   const yieldToWaiting = (): void => {
     if (pending.waiting().some((item) => !item.hold && !SLASH_COMMAND.test(item.text))) defer()
@@ -324,17 +326,17 @@ function buildHostCallbacks(
     readonly peers: PeerHold
   },
 ): HeadlessHost {
-  const { engine, cwd, io, live, turn, report } = ctx
+  const { engine, cwd, io, live, turn, report, ids = NO_IDS } = ctx
   const gate = ctx.reacts ? reactionGate() : null
   let inReply = 0
   let reacted = false
   let said = false
   const react = (now: readonly BotReact[]): void => {
-    const fresh: LiveReact[] = now.slice(inReply).map((one) => ({ ...one, at: Date.now() }))
+    const fresh = now.slice(inReply)
     if (turn.checkin || fresh.length === 0) return
     inReply = now.length
     reacted = true
-    live.set({ reacts: [...(live.get().reacts ?? []), ...fresh] })
+    live.set({ reacts: [...(live.get().reacts ?? []), ...ids.landing(fresh)] })
   }
   const moved = (phase?: TurnPhase): void => {
     const was = live.get().progress
@@ -392,6 +394,7 @@ function buildHostCallbacks(
         io.prose.end()
         react(read.reacts)
         inReply = 0
+        ids.answered()
         said ||= saysQuiet(text)
         live.set({ settled: "", text: "" })
         return
@@ -406,6 +409,7 @@ function buildHostCallbacks(
       moved("preparing")
       react(read.reacts)
       inReply = 0
+      ids.answered()
       said ||= read.text.trim() !== ""
       live.set({ settled: withoutQuietLine(read.text), settledAt: Date.now(), text: "" })
     },

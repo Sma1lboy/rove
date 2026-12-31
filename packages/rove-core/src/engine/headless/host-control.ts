@@ -19,6 +19,7 @@ import {
   LOCKED_MODE_MESSAGE,
   canRenewHost,
 } from "./live.ts"
+import { type MessageIds, NO_IDS } from "./message-ids.ts"
 import type { PeerHold } from "./peer-hold.ts"
 import { openQuestion } from "./question.ts"
 import { typedInput } from "./typed-input.ts"
@@ -181,8 +182,9 @@ export function createSubmitter(opts: {
   readonly handoff?: HostHandoff | null
   readonly note?: (text: string) => void
   readonly end?: (error?: string) => void
+  readonly ids?: MessageIds
 }): (text: string) => void {
-  const { cwd, live, turn, turnStart, session, handoff } = opts
+  const { cwd, live, turn, turnStart, session, handoff, ids = NO_IDS } = opts
   const note = opts.note ?? (() => {})
   const unsent = (opened: boolean, error?: string): void => {
     if (!opened) return
@@ -198,11 +200,11 @@ export function createSubmitter(opts: {
   }
   let rules = rulesNow()
   let clears = 0
-  const send = (text: string, wrapped: string): void => {
+  const send = (text: string, wrapped: string, opened: boolean): void => {
     const now = rulesNow()
     const stale = text.includes(BOT_CHECKIN) && now !== rules
     if (stale) rules = now
-    session.send(stale ? `${wrapped}\n\n${BOT_RULES_CHANGED}` : wrapped)
+    session.send(ids.give(text, stale ? `${wrapped}\n\n${BOT_RULES_CHANGED}` : wrapped, opened))
   }
   const after = (step: () => Promise<void> | void, opened = false): void => {
     const mine = (turn.opening ?? Promise.resolve()).then(step).catch((err) => {
@@ -229,10 +231,10 @@ export function createSubmitter(opts: {
     }
     turnStart()
     if (!handoff || text === "/clear") {
-      if (turn.opening) after(() => send(text, text), opened)
+      if (turn.opening) after(() => send(text, text, opened), opened)
       else
         try {
-          send(text, text)
+          send(text, text, opened)
         } catch (err) {
           note(`not sent: ${errorText(err)}`)
           unsent(opened, errorText(err))
@@ -259,7 +261,7 @@ export function createSubmitter(opts: {
       }
       if (ticket) turn.handoff = ticket.id
       try {
-        send(text, ticket?.text ?? text)
+        send(text, ticket?.text ?? text, opened)
       } catch (err) {
         if (ticket) turn.handoff = null
         throw err

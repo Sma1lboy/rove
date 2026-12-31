@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
+import { withoutTags } from "@sma1lboy/rove-core/cards/react.ts"
 import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/routing/mod-engine-ids.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
@@ -301,7 +302,8 @@ export class VerbArgs {
 
   promptText(): string | undefined {
     if (this.promptMemo !== undefined) return this.promptMemo.value
-    const value = this.readPromptText()
+    const said = this.readPromptText()
+    const value = said && withoutTags(said)
     this.promptMemo = { value }
     return value
   }
