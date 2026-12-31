@@ -58,8 +58,12 @@ live page, instead of spawning a detached headless browser:
   - A workflow needs **persistent logins, 2FA/CAPTCHA handoff, or visual
     Pick element / Mark up** in Rove Desktop.
 - **Skip Rove Browser for**: pure JSON/REST probes (`curl`), bulk headless
-  scraping, automated E2E test suites, or headless sessions with no active
-  viewer (`shown: 0`).
+  scraping, or automated E2E test suites.
+
+`rove api web nav <url>` opens the page wherever the user has Rove, and `note`
+in the reply says what happened. A session nobody is looking at keeps the page
+and opens it when the user comes to it, so `open`, `xdg-open` or `start` is
+never a fallback.
 
 ## Rove Desktop: `rove api web`
 
@@ -96,17 +100,14 @@ rove api web handoff --owner human --reason "Complete 2FA login"
 - **Screenshots on demand**: when the user is watching live, don't spam
   screenshots — use `web screenshot [--out PATH]` when inspecting layout/CSS or
   saving an artifact.
-- Fails with `DESKTOP_UNAVAILABLE` when `rove-desktop` is not running — fall
-  back directly to `panel-show`.
+- Only `web nav <url>` works without `rove-desktop`; the rest fails with
+  `DESKTOP_UNAVAILABLE`.
 
-## Browser-only Web, files and diffs: `panel-show` and `viewers`
+## Files and diffs: `panel-show` and `viewers`
 
-`panel-show` opens a web page, file, or diff in any web side panel (and returns
-`shown`, `remembered`, `viewers`, and `url` in one call — no separate `viewers`
-pre-flight needed unless you want surface details first):
+`panel-show` opens a file or diff the same way (no `viewers` pre-flight needed):
 
 ```bash
-rove api panel-show --view browser --url http://localhost:5173
 rove api panel-show --view files --path src/server.ts
 rove api panel-show --view diff
 rove api viewers --task-id <id>
@@ -115,8 +116,8 @@ rove api viewers --task-id <id>
 ```
 
 - `surface` is `tui`, `web` or `phone`; `panel: true` only on a web page with
-  a side panel (desktop width). A TUI or phone has no panel; `shown: 0` means
-  nobody saw it, so include the URL or file path in your reply.
+  a side panel (desktop width). `shown: 0` means nobody sees it yet: `note`
+  says when it opens. Name the URL or path in your reply too.
 - `url.via: "proxy"` means remote viewers reach `http://localhost:<port>` over
   Rove's local port proxy (`localProxy: true`); `url.via: "native"` means Rove
   Desktop (`nativeBrowser: true`) renders external sites natively with no iframe

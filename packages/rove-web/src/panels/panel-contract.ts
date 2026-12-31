@@ -11,7 +11,7 @@ export interface PanelPush {
   readonly at: number
 }
 
-const VIEWS: readonly unknown[] = ["files", "diff", "browser"] satisfies readonly PanelKind[]
+export const PANEL_VIEWS: readonly PanelKind[] = ["files", "diff", "browser"]
 
 export function isPanelPush(data: unknown): data is PanelPush {
   if (!data || typeof data !== "object") return false
@@ -19,17 +19,22 @@ export function isPanelPush(data: unknown): data is PanelPush {
   return (
     typeof p.taskId === "string" &&
     p.taskId !== "" &&
-    VIEWS.includes(p.view) &&
+    PANEL_VIEWS.some((view) => view === p.view) &&
     typeof p.at === "number" &&
     (p.url === undefined || typeof p.url === "string") &&
     (p.path === undefined || typeof p.path === "string")
   )
 }
 
-export function panelFields(layout: { narrow: boolean; panelOpen: boolean }) {
+export function panelFields(layout: { narrow: boolean; panelOpen: boolean; closed?: readonly PanelKind[] }) {
   return layout.narrow
     ? { panel: false, panelOpen: false, narrow: true }
-    : { panel: true, panelOpen: layout.panelOpen, narrow: false }
+    : {
+        panel: true,
+        panelOpen: layout.panelOpen,
+        narrow: false,
+        ...(layout.closed?.length ? { panelClosed: layout.closed } : {}),
+      }
 }
 
 export interface PanelPlan {

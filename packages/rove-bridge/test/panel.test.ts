@@ -69,11 +69,14 @@ describe("viewingFields", () => {
   const web = { surface: "web", local: true } as const
 
   test("passes the page's layout flags, and the peer's own surface and locality", () => {
-    expect(viewingFields({ taskId: "T1", panel: true, panelOpen: false, narrow: false }, web)).toEqual({
+    expect(
+      viewingFields({ taskId: "T1", panel: true, panelOpen: false, panelClosed: ["browser"], narrow: false }, web),
+    ).toEqual({
       surface: "web",
       local: true,
       panel: true,
       panelOpen: false,
+      panelClosed: ["browser"],
       narrow: false,
     })
   })

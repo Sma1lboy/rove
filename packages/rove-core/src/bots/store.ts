@@ -119,8 +119,8 @@ record, this file, \`SOUL.md\` and your row together.
 3. Before you touch Rove, load the rove skill (\`.claude/skills/rove/SKILL.md\` in this directory, also under
    \`.agents/skills/rove\`). Never guess what a command does from its name.
 4. "The web in Rove" or "the browser in Rove" means the Browser panel beside a session
-   (\`${cli} api panel-show --view browser --url <url>\`, or \`${cli} api web nav <url>\` in Rove Desktop to inspect,
-   click, screenshot, or hand off live tabs; never use \`${cli} web\`, which starts the web server). Run
+   (\`${cli} api web nav <url>\`; in Rove Desktop \`${cli} api web\` also inspects, clicks, screenshots and hands off
+   live tabs; never use \`${cli} web\`, which starts the web server). Run
    \`${cli} api viewers\` when you need to check which client is attached.
 
 ${describeRules(cli)}
