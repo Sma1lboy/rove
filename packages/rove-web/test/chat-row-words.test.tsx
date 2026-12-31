@@ -46,5 +46,5 @@ test("a background command's row is short when it worked and says what broke whe
   }
   locale.set("zh")
   expect(summaryRow("completed")).toBe("后台命令 已完成")
-  expect(summaryRow("failed")).toBe("后台命令 失败 Background command &quot;Wait a minute&quot; failed")
+  expect(summaryRow("failed")).toBe("后台命令 失败 Wait a minute")
 })

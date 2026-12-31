@@ -26,8 +26,10 @@ export const noticeStatus = (status: string): string =>
 const isTask = (notice: Notice): boolean => notice.kind === "task notification"
 const isCommand = (notice: Notice): boolean => isTask(notice) && notice.summary.startsWith("Background command ")
 
-export const noticeSummary = (notice: Notice): string =>
-  isCommand(notice) && notice.status === "completed" ? "" : notice.summary
+export function noticeSummary(notice: Notice): string {
+  if (!isCommand(notice)) return notice.summary
+  return notice.status === "completed" ? "" : (notice.summary.match(/"(.+)"/)?.[1] ?? notice.summary)
+}
 
 export function useNoticeLabel(): (notice: Notice) => string {
   const titleOf = useContext(TaskTitles)
