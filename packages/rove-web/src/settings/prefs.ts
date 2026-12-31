@@ -1,5 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
-import { locale } from "../i18n/index.ts"
+import { browserLocale, locale } from "../i18n/index.ts"
 import type { WorkspaceViews } from "../rail/rail-views.ts"
 import type { SortMode } from "../rail/rail.ts"
 import { createStore, useStore } from "../store.ts"
@@ -112,8 +112,10 @@ export interface PrefsState {
   readonly glyphSets: Readonly<Record<string, GlyphSet>>
 }
 
+type SentPrefs = Omit<Prefs, "locale"> & { readonly locale: Prefs["locale"] | "" }
+
 interface PrefsReply {
-  readonly prefs: Prefs
+  readonly prefs: SentPrefs
   readonly options: Options
   readonly info: PrefsState["info"]
   readonly themes: readonly ThemeEntry[]
@@ -222,7 +224,7 @@ const held = (): Partial<Prefs> => Object.fromEntries([...waiting].map(([key, w]
 function accept(reply: PrefsReply): void {
   const next: PrefsState = {
     loaded: true,
-    prefs: { ...DEFAULTS, ...reply.prefs, ...held() },
+    prefs: { ...DEFAULTS, ...reply.prefs, locale: reply.prefs.locale || browserLocale(), ...held() },
     options: reply.options,
     info: reply.info,
     themes: reply.themes,
@@ -261,7 +263,7 @@ export async function setPref<K extends PrefKey>(
     syncLocale(prefsStore.get().prefs)
   }
   try {
-    const reply = await client.request<{ prefs: Prefs }>("prefs.set", { key, value })
+    const reply = await client.request<{ prefs: SentPrefs }>("prefs.set", { key, value })
     const latest = waiting.get(key)
     if (latest?.seq === mine) waiting.delete(key)
     else if (latest) latest.confirmed = value

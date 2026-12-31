@@ -39,8 +39,9 @@ Decisions and traps for whoever runs the next round. Coverage lives in
 - **i18n.** `src/i18n/{en,zh}.ts`, English is the source of truth like the
   TUI catalog; `test/web.test.ts` checks key and placeholder parity. The
   locale is the TUI's `locale` setting from bridge prefs (`prefs.ts` keeps
-  `i18n/index.ts` in step); the browser language is only the first-load
-  guess before any prefs reply was cached.
+  `i18n/index.ts` in step); until someone picks one, prefs send an
+  empty `locale` and the page uses the browser's language. The TUI starts in
+  English.
 - **Shared PTY size.** The page resizes the session to its own grid, as the
   phones do. The TUI redraws at that size while the page is open. Open.
 - **xterm colours** come from the same palette (`xtermTheme`, published as

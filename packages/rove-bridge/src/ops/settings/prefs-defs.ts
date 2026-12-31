@@ -7,7 +7,7 @@ import {
   normalizePrefixTapPresentation,
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { appearanceChoices } from "@sma1lboy/rove-client/settings/appearance.ts"
-import { DEFAULT_LOCALE, LOCALES, isLocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
+import { LOCALES, isLocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import {
   DEFAULT_EDITOR_KIND,
@@ -297,7 +297,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   locale: choice(
     "locale",
     LOCALES.map((l) => l.id),
-    (raw) => (isLocaleId(raw) ? raw : DEFAULT_LOCALE),
+    (raw) => (isLocaleId(raw) ? raw : ""),
   ),
   theme: {
     kind: "enum",
