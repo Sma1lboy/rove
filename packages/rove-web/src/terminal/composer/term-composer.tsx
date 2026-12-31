@@ -337,7 +337,9 @@ export function TermComposer({
             ? live.ask.question
               ? "layout.composerAnswer"
               : "layout.composerApproval"
-            : "layout.composerPlaceholder",
+            : bot
+              ? "layout.composerBot"
+              : "layout.composerPlaceholder",
         )
       }
       inPackage={

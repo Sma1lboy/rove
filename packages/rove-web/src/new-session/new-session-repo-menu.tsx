@@ -92,7 +92,7 @@ export function RepoMenu(props: {
       text: base,
       dim: [lead, where].filter(Boolean).join(", ") || undefined,
       dimPath: true,
-      title: path,
+      title: where ? path : base,
       checked: picked.includes(path),
       ruled: i === 0 && ungrouped.length > 0,
     }
@@ -138,7 +138,7 @@ export function RepoMenu(props: {
     .map((path) => {
       const { base, dir } = splitRepoRow(path)
       const where = typed.startsWith("~") ? tildify(dir, home) : dir
-      return { key: path, text: base, dim: where, dimPath: true, title: path, checked: picked.includes(path) }
+      return { key: path, text: base, dim: where, dimPath: true, title: base, checked: picked.includes(path) }
     })
 
   const waiting = typedLocal
