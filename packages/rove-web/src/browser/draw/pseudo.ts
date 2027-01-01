@@ -1,4 +1,4 @@
-import { contentOf, countersIn } from "./counters.ts"
+import { contentOf, countersIn, startOf } from "./counters.ts"
 import type { Pair, Place, Scene } from "./desk.ts"
 import { type Edges, matrixCss, ownMatrix, placed, px, round, sizeIn } from "./geometry.ts"
 import { boxLook, effectsOf, innerOf, layoutOf, lineOf, textLook } from "./looks.ts"
@@ -128,18 +128,25 @@ export function drawInlinePseudos(
   }
 }
 
-function ordinal(el: Element): number {
+const ordinals = new WeakMap<Scene, Map<Element, number>>()
+
+function ordinal(el: Element, scene: Scene): number {
+  const known = ordinals.get(scene) ?? new Map<Element, number>()
+  ordinals.set(scene, known)
+  const had = known.get(el)
+  if (had !== undefined) return had
   const list = el.parentElement
-  const items = [...(list?.children ?? [])].filter((one) => one.localName === "li")
-  const down = list?.hasAttribute("reversed") === true
-  let n = Number(list?.getAttribute("start") ?? (down ? items.length : 1))
+  const items = [...(list?.children ?? [])].filter(
+    (one) => one.localName === "li" && scene.styleOf(one).display !== "none",
+  )
+  let [n, step] = startOf(list, items.length)
   for (const item of items) {
     const set = item.getAttribute("value")
     if (set) n = Number(set)
-    if (item === el) break
-    n += down ? -1 : 1
+    known.set(item, n)
+    n += step
   }
-  return n
+  return known.get(el) ?? n
 }
 
 export function drawMarker(
@@ -166,7 +173,7 @@ export function drawMarker(
   const said = /^(|normal)$/.test(mark.content) ? "" : `content:${mark.content};`
   const size = mark.fontSize ? `font-size:${mark.fontSize};font-weight:${mark.fontWeight};` : ""
   const at = `${placed(px(cs.paddingLeft), (spot ? spot[1] : px(cs.paddingTop)) + lower, wide)};line-height:${round(line)}px`
-  const value = String(el.localName === "li" ? ordinal(el) : 1)
+  const value = String(el.localName === "li" ? ordinal(el, scene) : 1)
   desk.sheet.rule(css, "marker", `color:${mark.color || cs.color};${said}${size}`)
   place.part.kids.push(part("li", css, at, true, ["&#8203;"], { value }))
 }

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { contentOf, numbered } from "../src/browser/draw/counters.ts"
 import { type Face, fitting } from "../src/browser/draw/fonts.ts"
 import { drawingOf, isPoor, lostWords } from "../src/browser/draw/raster.ts"
+import { part, sheetOf } from "../src/browser/draw/sheet.ts"
 
 const face = (family: string, weight: readonly [number, number], range = "", slanted = false): Face => ({
   family,
@@ -44,6 +45,29 @@ test("the text before and after an element is read from its style, counters incl
     "03",
     "0",
   ])
+  const chinese = (n: number) => numbered(n, "cjk-ideographic")
+  expect([0, 7, 10, 12, 20, 101, 110, 1001, 2345].map(chinese).join(" ")).toBe(
+    "零 七 十 十二 二十 一百零一 一百一十 一千零一 二千三百四十五",
+  )
+  expect(numbered(205, "cjk-decimal")).toBe("二〇五")
+})
+
+test("a name that a page may use and XML may not is left out, and the rest of the element stays", () => {
+  const names = [
+    "@click",
+    ":class",
+    "v-on:click",
+    "[attr.fill]",
+    "(click)",
+    "*ngIf",
+    "{...rest}",
+    "sketch:type",
+    '"',
+    "1st",
+  ]
+  const attrs = { ...Object.fromEntries(names.map((name) => [name, "a"])), viewBox: "0 0 9 9", "xml:space": "preserve" }
+  const icon = part("svg", "", "", true, [part("x:mark", "", "", true)], attrs)
+  expect(sheetOf().write(icon)).toBe('<svg viewBox="0 0 9 9" xml:space="preserve"></svg>')
 })
 
 test("only the font files that hold the drawn characters at the nearest weight are sent along", () => {

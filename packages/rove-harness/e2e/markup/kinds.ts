@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path"
+import { SLIPS } from "./slips.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 const FONTS = join(REPO, "packages/rove-docs/app/fonts")
@@ -212,6 +213,7 @@ export const KINDS: readonly Kind[] = [
   { name: "layers", path: "/layers", scroll: 130 },
   { name: "dialog", path: "/layers?open", scroll: 0 },
   { name: "webgl", path: "/webgl", scroll: 0, gaps: ["canvas"] },
+  ...Object.entries(SLIPS).map(([name, { scroll = 0 }]) => ({ name, path: `/${name}`, scroll })),
 ]
 
 const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#f7b267"/><stop offset="1" stop-color="#5b3b8c"/></linearGradient></defs><rect width="640" height="420" fill="url(#g)"/><circle cx="470" cy="130" r="56" fill="#fff3c4"/><path d="M0 420 170 190l110 130 120-170 240 270z" fill="#1c1c3c"/></svg>`
@@ -221,6 +223,7 @@ export function kindSite(photo: Uint8Array) {
   const png = (open: boolean) => new Response(photo as Uint8Array<ArrayBuffer>, { headers: { "Content-Type": "image/png", ...(open ? { "Access-Control-Allow-Origin": "*" } : {}) } })
   const other = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => png(new URL(req.url).pathname === "/open.png") })
   const pages: Record<string, string> = { "/app": app, "/dashboard": dashboard, "/table": table, "/pane": pane, "/docs": docs, "/shadow": shadow, "/svg": svg, "/media": media(`http://127.0.0.1:${other.port}`), "/router": router, "/router/menu": routerMenu, "/router/main": routerMain, "/rtl": rtl, "/effects": effects, "/forms": forms, "/text": text, "/layers": layers, "/webgl": webgl }
+  for (const [name, { style, body }] of Object.entries(SLIPS)) pages[`/${name}`] = html(name, style, body)
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
