@@ -29,6 +29,7 @@ import {
   groupMentions,
   groupNamed,
 } from "../../../bots/group.ts"
+import { groupPages, withGroupPages } from "../../../bots/group/pages.ts"
 import { botEngine } from "../../../bots/session.ts"
 import { type BotRecord, botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
@@ -126,6 +127,18 @@ export function postStatus(groupId: string, status: "failed" | "stopped" | "sile
   } catch {}
 }
 
+function postPages(groupId: string): void {
+  try {
+    const { me } = currentMember(groupId)
+    const last = groupPages(groupId, me.taskId).at(-1)
+    if (!last) return
+    const text = last.url ?? last.path?.split("/").pop() ?? last.view
+    withGroupPages({ groupId, taskId: me.taskId }, text, (pages) =>
+      postBotMessage(groupId, text, { author: me }, undefined, undefined, pages),
+    )
+  } catch {}
+}
+
 export const statusFault = (error: string): GroupFault => (QUOTA.test(error) ? "quota" : "engine")
 
 const REMIND =
@@ -213,7 +226,9 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
       try {
         const { group: now, me: author } = currentMember(groupId)
         const shared = files?.length ? shareFiles(files, process.cwd()) : []
-        const posted = postBotMessage(groupId, text.trim(), { author, call }, reply_to, shared)
+        const posted = withGroupPages({ groupId, taskId: author.taskId }, text, (pages) =>
+          postBotMessage(groupId, text.trim(), { author, call }, reply_to, shared, pages),
+        )
         changeMemberSession(groupId, author.taskId, (s) => ({ ...s, spoke: true }))
         const woke = posted.again ? "" : (await wakePeers(now, author, text, posted.seq)).note
         return { content: [{ type: "text", text: `Posted as #${posted.seq}.${woke}` }] }
@@ -295,6 +310,7 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
     }))
     if (interrupted) postStatus(groupId, "stopped")
     else if (error) postStatus(groupId, "failed", statusFault(error))
+    postPages(groupId)
     if (error || interrupted || !now.called || now.spoke) return
     if (!now.reminded) {
       changeMemberSession(groupId, me.taskId, (s) => ({ ...s, reminded: true, woke: Date.now() }))

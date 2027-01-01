@@ -63,7 +63,8 @@ live page, instead of spawning a detached headless browser:
 `rove api web nav <url>` opens the page wherever the user has Rove, and `note`
 in the reply says what happened. A session nobody is looking at keeps the page
 and opens it when the user comes to it, so `open`, `xdg-open` or `start` is
-never a fallback.
+never a fallback. On a phone nothing opens over the chat: your step becomes a
+button there, and one tap shows the page. Tell the user what `note` says.
 
 ## Rove Desktop: `rove api web`
 
@@ -118,7 +119,9 @@ rove api viewers --task-id <id>
 
 - `surface` is `tui`, `web` or `phone`; `panel: true` only on a web page with
   a side panel (desktop width). `shown: 0` means nobody sees it yet: `note`
-  says when it opens. Name the URL or path in your reply too.
+  says when it opens. `phones` counts the phones that have the session open: say
+  that the page is one tap away in the chat, not that it is open. Name the URL or
+  path in your reply too.
 - `url.via: "proxy"` means remote viewers reach `http://localhost:<port>` over
   Rove's local port proxy (`localProxy: true`); `url.via: "native"` means Rove
   Desktop (`nativeBrowser: true`) renders external sites natively with no iframe
@@ -126,7 +129,9 @@ rove api viewers --task-id <id>
   in text.
 - Plain HTML files need no server: `--view browser --path <file or folder>` shows them. Start one
   only for a project that needs it (a build, `fetch`, module imports, a CDN).
-- `--path` lies inside the task's worktree, relative or absolute, with no `..`; `--url` is
+- `--path` lies inside the task's worktree, relative or absolute, with no `..`. A page or file in
+  another session's worktree or project opens too, by its absolute path (not in `--view diff`):
+  show it there, without a copy. `--url` is
   `http(s)` only (plain `http` is framed for localhost unless viewed in Rove
   Desktop). Task defaults to `$ROVE_TASK_ID`, then the active task. Open files
   or diffs when it helps what the human is doing, not for every file you touch.

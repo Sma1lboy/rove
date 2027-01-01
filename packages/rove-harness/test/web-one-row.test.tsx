@@ -112,7 +112,7 @@ const read = (callId: string, file_path: string) => ({
 const ended = (callId: string) => ({ role: "user", timestamp: new Date().toISOString(), blocks: [{ type: "tool_result", callId, output: "ok" }] })
 const words = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim()
 const rows = () =>
-  [...container.querySelectorAll('[data-tp-part="tool"]')]
+  [...container.querySelectorAll('[data-tp-part="tool"], [data-tp-part="shown-page"]')]
     .filter((row) => !row.parentElement?.closest('[data-tp-part="tool"]'))
     .map((row) => words(row.querySelector("summary") ?? row).replace(/\d+s$/, ""))
 const status = () => words(container.querySelector('[data-tp-part="live-status"]'))
@@ -142,6 +142,7 @@ async function open(first: object[]) {
 
 const SHOW = "rove api panel-show --view browser --path index.html"
 const ROW = "Rove打开 index.html 给你看"
+const OPENS = "打开 index.html"
 
 test("a step has one row while it runs, when it ends and when the saved conversation takes over", async () => {
   await open([user("帮我做一个主页")])
@@ -152,7 +153,7 @@ test("a step has one row while it runs, when it ends and when the saved conversa
   await draw(...DIFF, call(SHOW, true))
   expect(rows()).toEqual([ROW])
   await save(ended("p"))
-  expect(rows()).toEqual([ROW])
+  expect(rows()).toEqual([OPENS])
 })
 
 test("a step that ends on the screen first keeps its row until the saved conversation has it", async () => {
@@ -161,7 +162,7 @@ test("a step that ends on the screen first keeps its row until the saved convers
   await draw(...DIFF, call(SHOW, true))
   expect(rows()).toEqual([ROW])
   await save(use("p", SHOW, "Show the page"), ended("p"))
-  expect(rows()).toEqual([ROW])
+  expect(rows()).toEqual([OPENS])
 })
 
 test("the same command twice, one after the other, is two rows from the moment the second runs", async () => {
@@ -170,12 +171,12 @@ test("the same command twice, one after the other, is two rows from the moment t
   await save(use("p", SHOW, "Show the page"), ended("p"))
   expect(rows()).toEqual([ROW])
   await draw(...DIFF, call(SHOW, true), call(SHOW))
-  expect(rows()).toEqual([ROW, ROW])
+  expect(rows()).toEqual([OPENS, ROW])
   await save(use("q", SHOW, "Show the page"))
-  expect(rows()).toEqual([ROW, ROW])
+  expect(rows()).toEqual([OPENS, ROW])
   await save(ended("q"))
   await draw(...DIFF, call(SHOW, true), call(SHOW, true))
-  expect(rows()).toEqual([ROW, ROW])
+  expect(rows()).toEqual([ROW, OPENS])
 })
 
 test("a row's words are right from the start, in the page's language, and stay while the step runs", async () => {

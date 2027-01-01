@@ -33,7 +33,7 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
       const viewer = optionalString(payload, "viewer") ?? ""
       const info = parseViewerInfo(payload, viewer)
       storeOf(ctx).setViewing(ctx.clientId, viewer, taskId, tabId, info)
-      if (taskId && info.panel) showKeptPanels(ctx, taskId)
+      if (taskId) showKeptPanels(ctx, taskId, info)
       return { ok: true }
     },
   },

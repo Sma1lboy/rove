@@ -6,12 +6,14 @@ import { t } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { wroteSoul } from "../mods/rove-api-brief.ts"
+import { useNarrow } from "../shell/layout.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
 import { failedLine } from "./failed-turn.tsx"
 import { foldedSteps } from "./live/turn.ts"
 import { attached, flies } from "./outbox.tsx"
+import { PageButton, pagesShown } from "./refs/shown-page.tsx"
 import { isAsk } from "./tool-results.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged } from "./transcript-entry.ts"
@@ -80,9 +82,13 @@ export const EntryView = memo(function EntryView(props: {
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const files = [...new Set([...said.files, ...(entry.files ?? [])])]
   const hasSaid = said.text !== "" || images.length > 0 || files.length > 0
+  const worked = (id: string) => (props.outputs.has(id) || props.ended.has(id)) && !props.failed.has(id)
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
+  const narrow = useNarrow()
+  const pages = narrow && !perspective ? pagesShown(entry.tools, props.outputs, worked) : null
   const answered = entry.tools.filter(
     (tool) =>
+      pages?.has(tool) ||
       isAsk(tool.input, props.outputs.get(tool.callId), props.failed.has(tool.callId)) ||
       (props.outputs.has(tool.callId) && wroteSoul(tool, props.failed.has(tool.callId))),
   )
@@ -213,7 +219,16 @@ export const EntryView = memo(function EntryView(props: {
           {lines.slice(folded)}
         </div>
       )}
-      {answered.map((tool, i) => row(tool, steps.length + i))}
+      {answered.map((tool, i) => {
+        const page = pages?.get(tool)
+        return page ? (
+          <div key={tool.callId} className={s.CHAT_ROW_AFTER_SAID}>
+            <PageButton model={props.model} taskId={props.taskId} page={page} />
+          </div>
+        ) : (
+          row(tool, steps.length + i)
+        )
+      })}
       {sent.length > 0 && <SentReplies sent={sent} said={said.text} />}
       {shots.length > 0 && (
         <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
