@@ -42,21 +42,19 @@ export function EnginesPhone(props: {
   const opened = props.engines.find((e) => e.id === open)
   return (
     <>
-      <div className={SETTINGS_FLASH} data-setting-id="engines.setUp">
-        <PhoneGroup>
-          {props.engines.map((e) => (
-            <EngineRow
-              key={e.id}
-              model={props.model}
-              reload={props.reload}
-              engine={e}
-              icon={props.icons.get(e.id)}
-              run={props.run}
-              onOpen={() => setOpen(e.id)}
-            />
-          ))}
-        </PhoneGroup>
-      </div>
+      <PhoneGroup>
+        {props.engines.map((e) => (
+          <EngineRow
+            key={e.id}
+            model={props.model}
+            reload={props.reload}
+            engine={e}
+            icon={props.icons.get(e.id)}
+            run={props.run}
+            onOpen={() => setOpen(e.id)}
+          />
+        ))}
+      </PhoneGroup>
       {opened && (
         <EngineSheet
           model={props.model}

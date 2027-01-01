@@ -351,6 +351,7 @@ function keysAndEngineSettings(engines: readonly SearchEngineItem[]): WebSetting
         "接入",
         "技能",
         "移除",
+        "卸载",
       ],
     }),
     item("engines", "engines.permissionBypass", ts("engines.permissionBypass"), {

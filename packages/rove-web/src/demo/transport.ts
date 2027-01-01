@@ -372,7 +372,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "engine.setUp" || op === "engine.takeOut") {
     const settings = ops["engines.settings"]
     for (const row of isObj(settings) && Array.isArray(settings.engines) ? settings.engines : [])
-      if (isObj(row) && row.id === args.id) row.setUp = { state: op === "engine.setUp" ? "in" : "out" }
+      if (isObj(row) && (args.all === true || row.id === args.id))
+        row.setUp = { state: op === "engine.setUp" ? "in" : "out" }
     return {}
   }
   if (op === "engine.install") return { error: null }

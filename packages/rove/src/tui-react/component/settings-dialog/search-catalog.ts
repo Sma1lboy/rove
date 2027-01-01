@@ -200,9 +200,9 @@ function engineCatalogEntries(input: TuiSearchCatalogInput, item: MakeCatalogIte
       hint: t("settings.engines.integrations.hint"),
       keywords: ["hooks", "integrations", "install", "activity", "集成"],
     }),
-    item("engines", "uninstall-hooks", `${t("settings.engines.integrations.title")} (remove)`, {
+    item("engines", "uninstall-hooks", t("settings.engines.setUp.takeAllOut"), {
       hint: t("settings.engines.integrations.hint"),
-      keywords: ["hooks", "uninstall", "remove", "integrations", "移除"],
+      keywords: ["hooks", "skill", "uninstall", "remove", "integrations", "移除", "卸载"],
     }),
     item("engines", "install-skill", t("settings.engines.skill.title"), {
       hint: t("settings.engines.skill.hint"),
