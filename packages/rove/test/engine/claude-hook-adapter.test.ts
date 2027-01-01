@@ -6,6 +6,7 @@ import {
   removeWorktreeWatchHook,
 } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
 import { describe, expect, it } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 describe("buildClaudeHooks", () => {
   const hooks = buildClaudeHooks(["rove"]) as Record<string, Array<{ matcher?: string; hooks: { command: string }[] }>>
@@ -102,10 +103,10 @@ describe("mergeActivityHooks (global, cwd-based)", () => {
     const out = mergeActivityHooks(legacy, true, ["rove"]) as SettingsShape
     expect(out.hooks?.Stop).toHaveLength(2)
     expect(JSON.stringify(out.hooks?.Stop)).toContain("user-old-stop")
-    expect(JSON.stringify(out.hooks?.Stop)).toContain('"rove hook turn-complete"')
+    expect(JSON.stringify(out.hooks?.Stop)).toContain(JSON.stringify(hookLine("rove hook turn-complete")))
     const notification = (out.hooks as Record<string, { matcher?: string }[] | undefined>).Notification
     expect(notification?.map((g) => g.matcher)).toEqual(["permission_prompt", "elicitation_dialog"])
-    expect((JSON.stringify(out.hooks).match(/"rove hook awaiting-input"/g) ?? []).length).toBe(2)
+    expect(JSON.stringify(out.hooks).split(JSON.stringify(hookLine("rove hook awaiting-input"))).length).toBe(3)
   })
 
   it("removes rove's hooks while keeping the user's same-event hooks", () => {

@@ -2,14 +2,13 @@ import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { userHome, vendorConfigHome } from "../../core/vendor-home.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "../../hooks/hook-adapter.ts"
 import {
   GATED_TOOL_VERBS,
   type HookEditOutcome,
   type HookEventSpec,
-  hookCommandQuoting,
+  hookCommand,
   roveHookArgs,
 } from "../../hooks/json-hooks.ts"
 import {
@@ -53,7 +52,7 @@ export function renderKimiHookBlock(
   const lines: string[] = []
   for (const spec of KIMI_HOOK_EVENT_MAP) {
     if (!opts.toolEvents && GATED_TOOL_VERBS.has(spec.verb)) continue
-    const command = quoteShellArgv([...inv, "hook", spec.verb, ...roveHookArgs("kimi")], hookCommandQuoting())
+    const command = hookCommand([...inv, "hook", spec.verb, ...roveHookArgs("kimi")])
     lines.push("[[hooks]]")
     lines.push(`event = ${JSON.stringify(spec.event)}`)
     if (spec.matcher) lines.push(`matcher = ${JSON.stringify(spec.matcher)}`)

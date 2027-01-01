@@ -8,12 +8,18 @@ import {
 } from "@sma1lboy/rove-core/engine/adapters/droid-local/hook-adapter.ts"
 import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
 const OPTS = { extraArgs: roveHookArgs("droid") }
 const INSTALLED = {
-  hooks: [{ type: "command", command: `rove hook session-start --engine droid --hook-version ${ROVE_HOOK_VERSION}` }],
+  hooks: [
+    {
+      type: "command",
+      command: hookLine(`rove hook session-start --engine droid --hook-version ${ROVE_HOOK_VERSION}`),
+    },
+  ],
 }
 const FOREIGN = {
   hooks: [{ type: "command", command: "'/Users/x/.factory/hooks/peer-agent-state.sh' session", timeout: 10 }],
@@ -39,7 +45,9 @@ describe("droid hook merge", () => {
         hooks: [
           {
             type: "command",
-            command: `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine droid --hook-version ${ROVE_HOOK_VERSION}`,
+            command: hookLine(
+              `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine droid --hook-version ${ROVE_HOOK_VERSION}`,
+            ),
           },
         ],
       },
