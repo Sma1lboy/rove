@@ -53,7 +53,16 @@ describe("list --fields", () => {
     }
   })
 
-  it("refuses a misspelled key and names the valid ones", async () => {
-    await expectApiError(() => list(["--fields", "id,stauts"]), "BAD_FLAG", /worktreePath/)
+  it("skips a key that does not exist, and says which and what there is", async () => {
+    const result = (await list(["--fields", "id,status,parent"])) as Record<string, string[]>
+    expect(result.tasks?.[0]).toEqual({ id: "busy", status: "in_progress" })
+    expect(result.unknownFields).toEqual(["parent"])
+    expect(result.knownFields).toContain("parentTaskId")
+    expect(await list(["--fields", "id,status"])).not.toHaveProperty("unknownFields")
+  })
+
+  it("refuses a list in which no key exists, and names the valid ones", async () => {
+    await expectApiError(() => list(["--fields", "stauts"]), "BAD_FLAG", /worktreePath/)
+    await expectApiError(() => list(["--fields", ","]), "BAD_FLAG", /worktreePath/)
   })
 })

@@ -3,6 +3,7 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/prot
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import {
   HEAVY_FIELDS,
+  LIST_FIELDS,
   SLIM_TASK_FIELDS,
   filterTaskList,
   isTaskField,
@@ -17,7 +18,8 @@ import type { VerbContext, VerbSpec } from "./types.ts"
 
 export async function list(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
-  const fields = listFields(ctx)
+  const named = listFields(ctx)
+  const fields = named?.fields
   const wire = ctx.args.bool("full")
     ? undefined
     : [...new Set([...SLIM_TASK_FIELDS, ...(fields ?? []).filter(isTaskField)])]
@@ -30,7 +32,8 @@ export async function list(ctx: VerbContext): Promise<unknown> {
   const result = filters ? { ...merged, ...(await filterTaskList(ctx, daemon, merged.tasks ?? [], filters)) } : merged
   if (!result.tasks) return result
   const tasks = result.tasks.map((t) => (t.extraRepos?.length ? { ...t, repoCount: t.extraRepos.length + 1 } : t))
-  if (fields) return { ...result, tasks: projectTasks(tasks, fields) }
+  const skipped = named?.unknown.length ? { unknownFields: named.unknown, knownFields: LIST_FIELDS } : {}
+  if (fields) return { ...result, tasks: projectTasks(tasks, fields), ...skipped }
   if (ctx.args.bool("full")) return { ...result, tasks }
   return { ...result, tasks: slimTasks(tasks), omittedFields: HEAVY_FIELDS }
 }
@@ -71,7 +74,7 @@ export const LIST_VERB: VerbSpec = {
       type: "csv",
       placeholder: "F1,F2",
       description:
-        "Keep only these keys on each task (e.g. `id,title,status,branch`), so a large fleet reads short; a key a task does not carry stays absent. `activeTaskId` and `unresolvableRepos` are unaffected. An unknown name is refused with BAD_FLAG and lists the valid ones.",
+        "Keep only these keys on each task (e.g. `id,title,status,branch`), so a large fleet reads short; a key a task does not carry stays absent. `activeTaskId` and `unresolvableRepos` are unaffected. An unknown name is skipped and named in `unknownFields`, beside `knownFields`; BAD_FLAG only when none is known.",
     },
   ],
   handler: list,

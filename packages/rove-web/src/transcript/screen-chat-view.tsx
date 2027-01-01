@@ -135,6 +135,7 @@ function Tool({
   steps,
   detail,
   asks,
+  calm,
   words,
 }: {
   block: Extract<ScreenBlock, { kind: "tool" }>
@@ -142,6 +143,7 @@ function Tool({
   steps?: readonly ToolLine[]
   detail?: ReactNode
   asks: boolean
+  calm?: boolean
   words?: StepBrief | undefined
 }) {
   const titleOf = useContext(TaskTitles)
@@ -150,6 +152,8 @@ function Tool({
     words ?? (count && steps?.length ? countedBrief(count, steps, titleOf) : screenBrief(block, titleOf, saved))
   const stopped = block.result.some((said) => STOPPED.test(said))
   const failed = count?.failed || Number(block.state === "failed" && !stopped)
+  const several = count !== null && count.steps > 1
+  const loud = failed > 0 && !(calm && several)
   const running = block.state === "running"
   const waits = running && block.result.some((said) => (asks ? /^waiting\b/i : /^waiting for perm/i).test(said))
   const command = !block.name || block.arg === brief.summary ? "" : block.arg
@@ -163,8 +167,8 @@ function Tool({
         className={running && !waits ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
       />
       {failed > 0 && (
-        <span className={s.CHAT_TOOL_FAILED}>
-          {t(count && count.steps > 1 ? "transcript.toolsFailed" : "transcript.failed", { count: failed })}
+        <span className={loud ? s.CHAT_TOOL_FAILED : "flex-none"}>
+          {t(several ? "transcript.toolsFailed" : "transcript.failed", { count: failed })}
         </span>
       )}
       {waits && <span className={s.CHAT_ROW_WHEN}>{t("transcript.awaitingApproval")}</span>}
@@ -173,7 +177,7 @@ function Tool({
   if (!full && !detail && block.result.length === 0 && block.diff.length === 0)
     return (
       <ChatRow
-        lead={failed > 0 ? "failed" : block.state}
+        lead={loud ? "failed" : failed > 0 ? "ok" : block.state}
         className={s.CHAT_ROW_STEP}
         data-tp-part="tool"
         data-state={block.state}
@@ -221,6 +225,7 @@ function Block({
   saved?: ToolLine
   steps?: readonly ToolLine[]
   asks: boolean
+  calm?: boolean
   words?: StepBrief | undefined
 }) {
   const count = block.kind === "note" && counted(block.text)
@@ -433,6 +438,7 @@ export function ScreenBlocks({
             steps={steps?.get(i)?.tools}
             words={words?.get(i) ?? undefined}
             asks={menu !== null && i === typed.length - 1}
+            calm={menu !== null}
           />
         ),
       )}

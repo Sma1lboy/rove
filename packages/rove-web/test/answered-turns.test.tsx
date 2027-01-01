@@ -30,6 +30,8 @@ test("a turn that ended with a reply is told from one that runs, failed or was s
       ]),
     ),
   ).toEqual([4, 5])
+  expect([...answeredTurns(chat(["user", "go"], steps, ["assistant", "", 1]), true, true)].sort()).toEqual([1, 2])
+  expect([...answeredTurns(chat(["user", "go"], steps, ["user", "again"], steps), true, true)]).toEqual([3])
   const notice = { notice: { kind: "peer", summary: "", details: "" } }
   expect(answered(chat(["user", "go"], steps, ["assistant", "Done."], ["system", "", 0, notice]))).toEqual([1, 2])
 })
