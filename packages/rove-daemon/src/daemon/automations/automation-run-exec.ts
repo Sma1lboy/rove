@@ -89,12 +89,14 @@ export function emitRoutineRunEvent(
 const clip = (text: string): string => (text.length <= 500 ? text : `${text.slice(0, 250)} … ${text.slice(-250)}`)
 
 function skipVerdictIn(stdout: string): SkipVerdict | undefined {
-  try {
-    const out = JSON.parse(stdout) as { skipped?: unknown }
-    return parseSkipVerdict(out?.skipped) ?? parseSkipVerdict(out)
-  } catch {
-    return undefined
+  for (const text of [stdout, stdout.split("\n").at(-1) ?? ""]) {
+    try {
+      const out = JSON.parse(text) as { skipped?: unknown }
+      const verdict = parseSkipVerdict(out?.skipped) ?? parseSkipVerdict(out)
+      if (verdict) return verdict
+    } catch {}
   }
+  return undefined
 }
 
 export async function runAutomationScript(
@@ -116,8 +118,9 @@ export async function runAutomationScript(
   const stdout = result.stdout.trim()
   const response = stdout ? { response: { text: stdout, at: new Date(now()).toISOString() } } : {}
   if (precheckPassed(result)) return await record("ran", response)
-  if (result.exitCode === SHOULD_RUN_SKIP_EXIT_CODE && !result.timedOut) {
-    const blocked = skipVerdictIn(stdout)
+  const blocked = skipVerdictIn(stdout)
+  const otherAnswer = !blocked && stdout.endsWith("}")
+  if (result.exitCode === SHOULD_RUN_SKIP_EXIT_CODE && !result.timedOut && !otherAnswer) {
     return await record("skipped_blocked", {
       ...response,
       ...(blocked ? { blocked } : {}),

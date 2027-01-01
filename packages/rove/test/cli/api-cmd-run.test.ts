@@ -212,6 +212,28 @@ describe("runApiSubcommand", () => {
     expect(fake.closed).toBeGreaterThanOrEqual(1)
   })
 
+  test.each([
+    ["some", "a,b", 1],
+    ["all", "b", 1],
+  ])(
+    "a command on several sessions exits 3 when %s of them failed, with its JSON as it was",
+    async (_n, ids, failed) => {
+      fake.request.mockImplementation(async (_name: string, payload?: unknown) => {
+        if ((payload as { taskId?: string } | undefined)?.taskId === "b") throw new Error("task not found: b")
+        return { tasks: [] }
+      })
+      await expect(runApiSubcommand(["update", "--task-ids", ids, "--status", "done"])).rejects.toThrow("exit(3)")
+      expect(stderrSpy).not.toHaveBeenCalled()
+      expect(JSON.parse(stdoutText())).toMatchObject({ ok: false, count: ids.split(",").length, failures: failed })
+    },
+  )
+
+  test("a command on several sessions that all worked exits 0", async () => {
+    fake.request.mockResolvedValue({ tasks: [] })
+    await runApiSubcommand(["update", "--task-ids", "a,b", "--status", "done"])
+    expect(exitSpy).not.toHaveBeenCalled()
+  })
+
   test("a MISSING_FLAG envelope carries the verb's --help recovery", async () => {
     await expect(runApiSubcommand(["get-task"])).rejects.toThrow("exit(2)")
     const err = stderrJson().error
