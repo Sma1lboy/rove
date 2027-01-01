@@ -3,6 +3,7 @@ import {
   antigravityTranscriptPath,
   parseAntigravityTranscript,
 } from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
+import { ASK_IN_WORDS } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { describe, expect, it } from "vitest"
 
 const calls = (...tool_calls: object[]) => JSON.stringify({ type: "PLANNER_RESPONSE", created_at: "t", tool_calls })
@@ -62,5 +63,34 @@ describe("Antigravity's tool calls", () => {
       said("Created At: now\nA1: Yes"),
     ].join("\n")
     expect(blocks(raw).at(-1)).toMatchObject({ type: "tool_result", output: 'Created At: now\n"Tea?"="Yes"' })
+  })
+
+  const asking = (...questions: string[]) =>
+    calls({
+      name: "ask_question",
+      args: encoded({ questions: questions.map((question) => ({ question, options: ["Yes"] })) }),
+    })
+  const when = "Created At: 2026-12-31T22:35:56-08:00\nCompleted At: 2026-12-31T22:47:16-08:00\nDuration: 11m21s\n"
+
+  it("an answer in the owner's own words is their message, sent when they sent it", () => {
+    const typed = '<rove-message id="q5z"/>\nno idea\nyou decide'
+    for (const answer of [typed, `${ASK_IN_WORDS}\n\n${typed}`]) {
+      const messages = parseAntigravityTranscript([asking("Tea?"), said(`${when}A1: ${answer}`)].join("\n"), "s")
+      expect(messages.slice(1)).toMatchObject([
+        { role: "user", blocks: [{ type: "tool_result", output: `${when}${ASK_IN_WORDS}` }] },
+        {
+          role: "user",
+          timestamp: "2027-01-01T06:47:16Z",
+          tag: "q5z",
+          blocks: [{ type: "text", text: "no idea\nyou decide" }],
+        },
+      ])
+    }
+  })
+
+  it("agy writes one answer under every question of a call; each question gets its own", () => {
+    const answer = '"Tea?"="Yes"\n"Milk?"="No"'
+    const raw = [asking("Tea?", "Milk?"), said(`${when}A1: ${answer}\nA2: ${answer}`)].join("\n")
+    expect(blocks(raw).at(-1)).toMatchObject({ type: "tool_result", output: when + answer })
   })
 })

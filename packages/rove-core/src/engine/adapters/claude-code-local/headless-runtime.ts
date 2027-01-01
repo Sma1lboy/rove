@@ -5,6 +5,7 @@ import { magpieChildEnv } from "../../core/magpie-sessions.ts"
 import {
   APPROVAL_DEFERRED,
   ASK_DEFERRED,
+  ASK_DISMISSED,
   ASK_IN_WORDS,
   ASK_REPLIED,
   ASK_SAID,
@@ -99,7 +100,7 @@ export function createClaudeCanUseTool(host: HeadlessHost, mode: () => HeadlessM
         const message = given.length ? `${left}\nAlready answered:\n${given.join("\n")}` : left
         return { behavior: "deny", message }
       }
-      if (dismissed) return { behavior: "deny", message: "The user dismissed the question." }
+      if (dismissed) return { behavior: "deny", message: ASK_DISMISSED }
       return { behavior: "allow", updatedInput: { ...input, answers } }
     }
     const always = o.suggestions && o.suggestions.length > 0
