@@ -84,6 +84,7 @@ import {
   TranscriptView,
   WorktreesView,
   preloadChat,
+  useChatArrived,
 } from "./lazy-views.tsx"
 import { trackNav } from "./nav-history.ts"
 import { followSelection } from "./selection/follow-selection.ts"
@@ -151,6 +152,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const starting = useStore(model.opening).has(task?.id ?? "")
   const said = useSelector(openingWords, (all) => (task?.id ?? "") in all)
   const opening = useOpening(model, task)
+  const chatArrived = useChatArrived()
   const tabless = tabsKnown && tabs.length === 0 && !opening
   const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
@@ -165,6 +167,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const bot = chatsAsBot(task)
   const phoneBot = narrow && bot
   const chatOn = phoneBot && !panelOn
+  const panelDraws = panelOn && (view !== "chat" || chatArrived)
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
@@ -362,7 +365,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
               />
             </div>
           )}
-          {task && opening && (said || tabs.length === 0) && !panelOn && !chatOn && (
+          {task && opening && (said || tabs.length === 0) && !chatOn && !panelDraws && (
             <OpeningChat model={model} task={task} underTabs={narrow} />
           )}
           {task && tabless && !panelOn && !chatOn && task.connector !== "inbox" && noTabs(task)}

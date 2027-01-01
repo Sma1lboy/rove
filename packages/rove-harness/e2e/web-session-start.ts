@@ -30,6 +30,7 @@ interface Frame {
   readonly tabs: number
   readonly alone: boolean
   readonly line: string | null
+  readonly sliding: boolean
 }
 
 function record(prompt: string): void {
@@ -63,6 +64,7 @@ function record(prompt: string): void {
         tabs: [...document.querySelectorAll("[data-block-tab]")].filter(seen).length,
         alone: !pane && squash(document.querySelector("main output")?.textContent).startsWith(prompt),
         line: squash([...document.querySelectorAll('[data-tp-part="live-status"]')].filter(seen)[0]?.textContent) || null,
+        sliding: document.getAnimations().some((one) => one.playState === "running" && one instanceof CSSAnimation && one.animationName === "push-in"),
       })
     }
     requestAnimationFrame(look)
@@ -144,7 +146,7 @@ const clear = (page: Page) => page.evaluate(() => void (Reflect.get(window, "__f
 const sent = (page: Page) =>
   page.evaluate(() => (Reflect.get(window, "__sent") as { prompt: string }[]).map((one) => one.prompt))
 
-function still(name: string, frames: readonly Frame[], o: { grace?: number; tabs?: boolean; slides?: number; swaps?: boolean } = {}): void {
+function still(name: string, frames: readonly Frame[], o: { grace?: number; tabs?: boolean; slides?: boolean; swaps?: boolean } = {}): void {
   const say = (what: string) => failures.push(`${name}: ${what}`)
   if (frames.length === 0) return say("New session never left")
   const start = frames[0]?.at ?? 0
@@ -163,11 +165,12 @@ function still(name: string, frames: readonly Frame[], o: { grace?: number; tabs
   const waited = (frames[from]?.at ?? 0) - start
   if (waited > (o.grace ?? FIRST_MS)) say(`the chat came ${Math.round(waited)} ms after Send`)
   const rest = frames.slice(from)
-  const there = rest.filter((frame) => frame.at - start > (o.slides ?? 0))
-  const gone = there.filter((frame) => frame.bubbles.length === 0).length
-  const twice = there.filter((frame) => frame.bubbles.length > 1).length
-  if (gone) say(`the message was gone for ${gone} of ${there.length} frames`)
-  if (twice) say(`the message was drawn twice in ${twice} of ${there.length} frames`)
+  const gone = rest.filter((frame) => frame.bubbles.length === 0).length
+  const twice = rest.filter((frame) => frame.bubbles.length > 1).length
+  if (gone) say(`the message was gone for ${gone} of ${rest.length} frames`)
+  if (twice) say(`the message was drawn twice in ${twice} of ${rest.length} frames`)
+  const there = o.slides ? rest.filter((frame) => !frame.sliding) : rest
+  if (there.length === 0) return say("the page never finished sliding in")
   const places = new Set(there.flatMap((frame) => frame.bubbles))
   if (places.size > 1) say(`the message moved: ${[...places].join(" | ")}`)
   const boxes = new Set(there.map((frame) => frame.box))
@@ -188,7 +191,7 @@ async function starts(name: string, world: World, o: Opts = {}): Promise<void> {
   await replied(page)
   await page.waitForTimeout(SETTLED_MS / 3)
   await snap("replied")
-  still(name, await framesOf(page), { tabs: !o.phone, slides: o.phone ? 450 : 0, swaps: o.swaps === true })
+  still(name, await framesOf(page), { tabs: !o.phone, slides: o.phone === true, swaps: o.swaps === true })
   const early = await page.evaluate(() => Reflect.get(window, "__tooEarly") as string[] | undefined)
   if (early?.length && !o.swaps) failures.push(`${name}: asked about a session that did not exist yet: ${[...new Set(early)].join(", ")}`)
   await close()
@@ -235,7 +238,7 @@ async function reload(phone: boolean): Promise<void> {
   await replied(page)
   await page.waitForTimeout(600)
   await snap("replied")
-  still(name, await framesOf(page), { grace: 2500, slides: phone ? 900 : 0 })
+  still(name, await framesOf(page), { grace: 2500, slides: phone })
   const draft = await page.evaluate(() => sessionStorage.getItem("rove.web.drafts") ?? "")
   if (draft.includes(PROMPT)) failures.push(`${name}: the words are also back on New session`)
   await close()
