@@ -1,4 +1,4 @@
-import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { REPO_HAS_NO_COMMITS_CODE, REPO_HAS_NO_COMMITS_HINT } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import {
@@ -6,6 +6,7 @@ import {
   type ApiErrorBody,
   type ApiParams,
   ROVE_API_VERSION,
+  type SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { REPEAT_SEP, VerbArgs } from "../verbs/flags.ts"
 import {
@@ -147,8 +148,12 @@ export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Pr
 
 async function namingTheSession(err: ApiError, given: string | undefined, client: DaemonRpc | null): Promise<ApiError> {
   if (err.code !== "TASK_NOT_FOUND" || !given || !client) return err
-  const rows = await taskRows(client, ["id", "branch", "title"]).catch(() => [])
-  const meant = rows.filter((row) => row.branch === given).slice(0, 3)
+  const listed = await client
+    .request<{ tasks?: readonly Pick<SerializedTask, "id" | "branch" | "title">[] }>("task.list", {
+      fields: ["id", "branch", "title"],
+    })
+    .catch(() => null)
+  const meant = (listed?.tasks ?? []).filter((row) => row.branch === given).slice(0, 3)
   if (meant.length === 0) return err
   const ids = meant.map((row) => `${row.id} ("${row.title}")`).join(", ")
   return new ApiError(err.message, err.code, {
