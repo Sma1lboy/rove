@@ -54,6 +54,18 @@ test("an engine tab carries the protocol of the engine its process runs, not onl
   expect(unknown?.engineProtocol).toBeNull()
 })
 
+test("a tab that names no engine yet is called by its task's engine, and the engine its process runs wins", () => {
+  const waiting = { vendor: null, engineAlive: false }
+  const [ofTask] = tabRows([row({ ...waiting, lastTitle: "Codex" })], undefined, "codex")
+  const [running] = tabRows([row({ vendor: null, liveVendor: "claude" })], undefined, "codex")
+  const [unknown] = tabRows([row(waiting)])
+  const [shell] = tabRows([row({ kind: "shell", vendor: null })], undefined, "codex")
+  expect(ofTask).toMatchObject({ engineName: "Codex", conversation: null })
+  expect(running?.engineName).toBe("Claude")
+  expect(unknown?.engineName).toBeNull()
+  expect(shell?.engineName).toBeNull()
+})
+
 test("a tab that names no engine is judged as its task's engine, and the exit record's own engine wins", () => {
   const exit = { code: 127, signal: null, at: "", tail: ["zsh:1: command not found: codex"] }
   const dead = { vendor: null, engineAlive: false, exit }
