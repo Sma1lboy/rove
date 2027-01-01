@@ -12,7 +12,7 @@ import { startTicker } from "../runtime/ticker.ts"
 import { gitBinary } from "../worktree/git-binary.ts"
 import type { AutomationEventTrigger, AutomationTriggerEvent } from "./automation-event-contracts.ts"
 import { matchEventTrigger } from "./automation-event-contracts.ts"
-import { webhookMatchesTriggers } from "./automation-events.ts"
+import { trackedPrsOf, webhookMatchesTriggers } from "./automation-events.ts"
 import { type RunnerDeps, runAutomationOnce } from "./automation-runner.ts"
 
 export const DEFAULT_GITHUB_POLL_MS = 60_000
@@ -187,16 +187,6 @@ function prEvent(kind: "pr_review_requested" | "ci_failed", action: string, pr: 
   }
 }
 
-function trackedPrUrls(tasks: readonly DaemonTask[]): Set<string> {
-  const urls = new Set<string>()
-  for (const task of tasks) {
-    if (task.prStatus?.url) urls.add(task.prStatus.url.toLowerCase())
-    for (const extra of task.extraRepos ?? []) if (extra.prStatus?.url) urls.add(extra.prStatus.url.toLowerCase())
-    for (const pr of task.sessionPrs ?? []) urls.add(pr.url.toLowerCase())
-  }
-  return urls
-}
-
 async function pollAccount(
   io: GithubPollerIo,
   state: GithubPollState,
@@ -281,7 +271,8 @@ export async function pollGithubOnce(
   state.repos = Object.fromEntries(Object.entries(state.repos ?? {}).filter(([slug]) => slugs.has(slug)))
 
   const polled: PolledEvent[] = []
-  if (want.review || want.ci) polled.push(...(await pollAccount(io, state, trackedPrUrls(tasks()), want)))
+  if (want.review || want.ci)
+    polled.push(...(await pollAccount(io, state, new Set(trackedPrsOf(tasks()).map(({ key }) => key)), want)))
   for (const slug of slugs) polled.push(...(await pollRepo(io, state, slug, now)))
   await io.save(state)
 
