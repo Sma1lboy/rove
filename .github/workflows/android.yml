@@ -80,19 +80,19 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          img="system-images;android-34;google_apis;x86_64"
+          img="system-images;android-36;google_apis;x86_64"
           (yes || true) | sdkmanager --install emulator platform-tools "$img" > /dev/null
           echo no | avdmanager create avd -n walk -k "$img" -d pixel_7
           emulator -accel-check || true
           nohup emulator -avd walk -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emu.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -60 shots/emu.log; adb devices; exit 1; }
-          adb shell settings put global window_animation_scale 0; sleep 60; free -m
+          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0; sleep 60; free -m
       - name: The route
         working-directory: packages/rove-harness/e2e/clients
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release download android -R "$GITHUB_REPOSITORY" -p Rove-android.apk -D "$RUNNER_TEMP"
-          CLIENTS_APK="$GITHUB_WORKSPACE/packages/rove-android/app/build/outputs/apk/debug/app-debug.apk" CLIENTS_APK_OUT="$RUNNER_TEMP/Rove-android.apk" bun android.ts
+          CLIENTS_WAIT=90000 timeout 1500 env CLIENTS_APK="$GITHUB_WORKSPACE/packages/rove-android/app/build/outputs/apk/debug/app-debug.apk" CLIENTS_APK_OUT="$RUNNER_TEMP/Rove-android.apk" bun android.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots-android, path: shots, if-no-files-found: ignore }

@@ -4,11 +4,13 @@ on:
     inputs:
       parts: { default: "cli desktop tui web" }
       kinds: { default: "Linux arm64 x64 Windows" }
+      ci_run: { default: "53184903083" }
+      commit: { default: "6839cb11a5b804d57636b239b364369ec769f522" }
 permissions:
   contents: read
   actions: read
 env:
-  CI_RUN: "53184903083"
+  CI_RUN: ${{ inputs.ci_run }}
   DESK_RUN: "53184905890"
   GH_TOKEN: ${{ github.token }}
 jobs:
@@ -59,7 +61,7 @@ jobs:
           mkdir -p shots pkg app
           gh run download "$CI_RUN" -n rove-package -D pkg
           tar xzOf pkg/*.tgz package/package.json > pkg/manifest.json
-          node -e 'const m=require("./pkg/manifest.json");console.log(m.version,m.gitHead);if(m.gitHead!=="6839cb11a5b804d57636b239b364369ec769f522")process.exit(1)'
+          node -e 'const m=require("./pkg/manifest.json");console.log(m.version,m.gitHead);if(m.gitHead!=="${{ inputs.commit }}")process.exit(1)'
           case "${{ matrix.kind }}" in
             *) [[ "${{ inputs.parts }}" == *desktop* ]] || { echo "no app wanted"; } ;;
           esac

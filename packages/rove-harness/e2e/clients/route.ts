@@ -26,7 +26,7 @@ export async function route(first: Page, look: Look): Promise<void> {
   const errors: string[] = []
   const watch = (p: Page) => p.on("pageerror", (e) => errors.push(e.message.slice(0, 200)))
   watch(page)
-  page.setDefaultTimeout(20_000)
+  page.setDefaultTimeout(Number(process.env.CLIENTS_WAIT ?? 20_000))
   check("the session list shows", await until(async () => (await text(page)).match(/already-here/i) !== null, 40_000), (await text(page)).slice(0, 400))
   await shot(page, `${name}-1-list`)
 
@@ -87,7 +87,7 @@ export async function route(first: Page, look: Look): Promise<void> {
 
   page = await look.reopen()
   watch(page)
-  page.setDefaultTimeout(20_000)
+  page.setDefaultTimeout(Number(process.env.CLIENTS_WAIT ?? 20_000))
   const row = seen(page, `[data-row='${made.id}']`).first()
   check("after closing and opening again the session is in the list", await until(() => row.isVisible(), 40_000), (await text(page)).slice(0, 400))
   await press(row).catch(() => {})

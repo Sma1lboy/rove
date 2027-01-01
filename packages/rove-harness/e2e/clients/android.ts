@@ -7,7 +7,7 @@ import { firstSession, route } from "./route.ts"
 
 const PORT = 7661
 const PKG = "run.rove.mobile"
-const adb = (...args: string[]) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1 << 26 })
+const adb = (...args: string[]) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1 << 26, timeout: 120_000 })
 const sh = (line: string) => adb("shell", line)
 const dump = () => {
   sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; true")
