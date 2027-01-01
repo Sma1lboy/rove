@@ -8,6 +8,7 @@ import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { apiHelp, parseVerbFlags, splitLeadingGlobalFlags } from "./api-help.ts"
 import { forwardParams, retryOnMachine, takeMachineFlag } from "./api/runtime/forward-cli.ts"
 import { callVerb, errorBody, errorEnvelope, successEnvelope, toApiError } from "./api/runtime/invoke-core.ts"
+import { rideOverRestart } from "./api/runtime/over-restart.ts"
 import { validateAgainstSpec } from "./api/verbs/flags.ts"
 import { ApiError, type ParsedArgs, type VerbSpec } from "./api/verbs/types.ts"
 import { loadVerb } from "./api/verbs/verb-loader.ts"
@@ -140,7 +141,9 @@ async function maybeForwardExplicitMachine(
 async function openApiSession(verb: VerbSpec, out: OutputOpts): Promise<DaemonSession | null> {
   if (verb.offline) return null
   try {
-    return await openDaemonSession()
+    const session = await openDaemonSession()
+    rideOverRestart(session.client)
+    return session
   } catch (err) {
     fail(`could not reach or start the Rove daemon: ${errorMessage(err)}`, "BAD_DAEMON", out, 2, {
       hint: "check whether the daemon is up (and why it is not), then retry the same command",
