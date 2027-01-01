@@ -34,13 +34,13 @@ const above = (el: Element): Element | null =>
 
 export function holdersOf({ doc, view, styleOf }: Pick<Scene, "doc" | "view" | "styleOf">): Set<Element> {
   const places = new Map<Element, string>()
+  const near = (el: Element) => touches(el.getBoundingClientRect(), view, 64)
   const strays: (readonly [el: Element, position: string])[] = []
   const look = (root: ParentNode) => {
     for (const el of root.querySelectorAll("*")) {
       const { position } = styleOf(el)
       places.set(el, position)
-      if (/^(fixed|sticky|absolute)/.test(position) && touches(el.getBoundingClientRect(), view, 64))
-        strays.push([el, position])
+      if (near(el) && (/^(fixed|sticky|absolute)/.test(position) || !near(above(el) ?? el))) strays.push([el, position])
       if (el.shadowRoot) look(el.shadowRoot)
     }
   }
