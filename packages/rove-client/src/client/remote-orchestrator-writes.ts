@@ -65,6 +65,7 @@ export async function openDirectoryTaskOp(
   }: {
     dir: string
     noProject?: boolean
+    shell?: boolean
     vendor?: VendorId
     model?: string
     modelEffort?: string

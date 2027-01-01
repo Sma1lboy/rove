@@ -5,6 +5,7 @@ import { isHomeDir } from "@sma1lboy/rove-core/state/repos/project-eligibility.t
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, TaskDispatcher, TaskId, TaskRoutineLink, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
+import { makeSessionFolder } from "@sma1lboy/rove-daemon/daemon/worktree/session-folder.ts"
 import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree.ts"
 import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
 import { canonPath, normalizeMainRepo, randomDirTaskSuffix, repoWorkingDir, titleFromRepo } from "./core-helpers.ts"
@@ -27,6 +28,7 @@ export interface OpenDirectoryTaskInput {
   readonly dir: string
   readonly vendor?: VendorId
   readonly noProject?: boolean
+  readonly ownFolder?: boolean
   readonly title?: string
   readonly model?: string
   readonly modelEffort?: string
@@ -93,12 +95,13 @@ export async function openDirectoryTaskRow(deps: StoreDeps, input: OpenDirectory
   const dir = remote ? input.dir : canonPath(input.dir)
   const explicitTitle = input.title ? sanitizeTaskTitle(input.title) : ""
   const parentTaskId = input.parentTaskId ? nestingParent(deps.store, input.parentTaskId) : undefined
-  const title = explicitTitle || (input.noProject ? "" : `${titleFromRepo(dir)}-${randomDirTaskSuffix()}`)
+  const untitled = input.ownFolder ? PLACEHOLDER_TASK_TITLE : ""
+  const title = explicitTitle || (input.noProject ? untitled : `${titleFromRepo(dir)}-${randomDirTaskSuffix()}`)
   return deps.store.create({
     repo: dir,
     title,
     branch: "",
-    worktreePath: remote ? repoWorkingDir(dir) : dir,
+    worktreePath: input.ownFolder ? canonPath(await makeSessionFolder()) : remote ? repoWorkingDir(dir) : dir,
     status: "backlog",
     kind: "dir",
     ...(input.noProject ? { noProject: true } : {}),

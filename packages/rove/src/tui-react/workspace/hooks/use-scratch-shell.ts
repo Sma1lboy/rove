@@ -32,7 +32,7 @@ export function useScratchShell(deps: {
     void orchestrator
       .openDirectoryTask({
         ...(dir ? { dir } : { dir: homedir(), noProject: true }),
-        ...(vendor ? { vendor, ...modelPick } : {}),
+        ...(vendor ? { vendor, ...modelPick } : { shell: true }),
         ...(prompt?.trim() ? { title: deriveTitleFromPrompt(prompt) } : {}),
       })
       .then((task) => {

@@ -1,7 +1,9 @@
+import { homedir } from "node:os"
 import { isHomeDir } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
+import { isSessionFolder } from "@sma1lboy/rove-daemon/daemon/worktree/session-folder.ts"
 import { gitRepoOf, subtreeIds } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { normalizeMainRepo, titleFromRepo } from "./core-helpers.ts"
 import { MoveRefusedError, TaskDeletingError, TaskNotFoundError } from "./errors.ts"
@@ -80,7 +82,11 @@ export async function moveTaskToProjectRow(
         await deps.store.update(row.id, { repo: gitRepoOf(row), gitRepo: undefined })
         continue
       }
-      await deps.store.update(row.id, { repo: row.worktreePath, gitRepo: undefined, noProject: true })
+      await deps.store.update(row.id, {
+        repo: isSessionFolder(row.worktreePath) ? homedir() : row.worktreePath,
+        gitRepo: undefined,
+        noProject: true,
+      })
     }
     return { repo: null, moved }
   }
