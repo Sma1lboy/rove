@@ -12,7 +12,7 @@ import { openSettings } from "rove-web/src/shell/lazy-views.tsx"
 import { WelcomePane } from "rove-web/src/shell/welcome-view.tsx"
 import { useStore } from "rove-web/src/store.ts"
 import { EngineFailure } from "rove-web/src/terminal/failure/engine-failure.tsx"
-import { closeDialog, dialog } from "rove-web/src/ui.ts"
+import { closeDialog, dialog, newSession } from "rove-web/src/ui.ts"
 
 const screen = vi.hoisted(() => ({ narrow: false }))
 vi.hoisted(() => {
@@ -228,31 +228,73 @@ test("once installed the row says what is still missing, until the page is left"
   expect(row()?.textContent).toContain("Ready")
 })
 
-const checks = () =>
-  [...container.querySelectorAll("[data-check]")].map(
-    (row) => `${row.getAttribute("data-check")} ${row.getAttribute("data-ok")}`,
-  )
 const lookAgain = () => act(async () => window.dispatchEvent(new Event("focus")))
+const stage = () => container.querySelector("[data-field=welcome]")?.getAttribute("data-stage")
+const steps = () => [...container.querySelectorAll("[data-step]")].map((step) => `${step.textContent} ${step.getAttribute("data-step")}`)
+const asked = (model: AppModel) => vi.mocked(model.client.request).mock.calls.map(([op, args]) => `${op} ${JSON.stringify(args ?? null)}`)
+const claude = { id: "claude", name: "Claude Code", signIn: "claude /login" }
 
-test("the first page shows every step from the start, and git gets its tick like the others", async () => {
-  await show((m) => <WelcomePane model={m} />)
-  expect(checks()).toEqual(["engine false", "login false", "git false"])
-  const row = (id: string) => container.querySelector(`[data-check="${id}"]`)
-  expect(row("git")?.textContent).toContain("Lets sessions work side by side without getting in each other's way")
-  const claude = { id: "claude", name: "Claude Code" }
-  env = { engines: [], signedOut: [claude], git: false, appleGit: true, start: null }
+test("the first page installs the agent where it is: one press, what the installer says, then the sign-in", async () => {
+  const model = await show((m) => <WelcomePane model={m} />)
+  expect(stage()).toBe("install")
+  expect(container.textContent).toContain("Apple will open a window too")
+  await press(container.querySelector("[data-field=first-run-install]"))
+  expect(asked(model)).toEqual(expect.arrayContaining(['engine.install {"id":"claude"}', "welcome.installAppleTools null"]))
+  await say("Downloading Claude Code for darwin-arm64…")
+  expect(stage()).toBe("busy")
+  expect(container.querySelector("[data-field=first-run-log]")?.textContent).toBe("Downloading Claude Code for darwin-arm64…")
+  expect(steps()).toEqual(["Install now", "git now", "Sign in later"])
+  expect(container.querySelector("[data-lack=git]")?.textContent).toContain("press Install in it")
+  env = { engines: [], signedOut: [claude], git: true, start: null }
+  await act(async () => held["engine.install"]?.resolve({ installed: true }))
   await lookAgain()
-  expect(checks()).toEqual(["engine true", "login false", "git false"])
-  env = { engines: [claude], signedOut: [], git: true, start: null }
-  await lookAgain()
-  expect(checks()).toEqual(["engine true", "login true", "git true"])
-  expect(row("git")?.textContent).toContain("git is installed")
+  expect(stage()).toBe("signin")
+  expect(steps()).toEqual(["Install(done) done", "git(done) done", "Sign in now"])
+  expect(container.querySelector("[data-field=first-run-sign-in]")?.textContent).toBe("Sign in to Claude Code")
 })
 
-test("a computer that had git from the start shows no row for it", async () => {
+test("a computer that had git from the start shows no step for it, and an agent that turns up after a failed install starts a session", async () => {
   env = { engines: [], signedOut: [], git: true, start: null }
   await show((m) => <WelcomePane model={m} />)
-  expect(checks()).toEqual(["engine false", "login false"])
+  await press(container.querySelector("[data-field=first-run-install]"))
+  expect(steps()).toEqual(["Install now", "Sign in later"])
+  expect(container.querySelector("[data-lack]")).toBeNull()
+  await act(async () => held["engine.install"]?.reject(new BridgeRequestError("INSTALL_FAILED", "curl: could not resolve host")))
+  expect(stage()).toBe("failed")
+  expect(container.textContent).toContain("Claude Code was not installed: no connection")
+  vi.useFakeTimers()
+  env = { engines: [claude], signedOut: [], git: true, start: null }
+  await lookAgain()
+  newSession.set(null)
+  await act(async () => vi.advanceTimersByTime(5000))
+  expect(newSession.get()).toMatchObject({ engine: "claude", ungrouped: true })
+  newSession.set(null)
+})
+
+test("a computer whose agent is ready starts the first session with it in one press", async () => {
+  vi.useFakeTimers()
+  env = { engines: [claude], signedOut: [], git: true, start: null }
+  await show((m) => <WelcomePane model={m} />)
+  expect(stage()).toBe("ready")
+  newSession.set(null)
+  await press(container.querySelector("[data-field=start-first-task]"))
+  await act(async () => vi.advanceTimersByTime(5000))
+  expect(newSession.get()).toMatchObject({ engine: "claude", ungrouped: true })
+  newSession.set(null)
+})
+
+test("what the bridge says is missing decides the git step: first when agents need it, one press when Rove can install it", async () => {
+  env = { engines: [], signedOut: [], git: false, start: null, missing: [{ id: "git", needs: "agents", how: "install" }] }
+  const model = await show((m) => <WelcomePane model={m} />)
+  expect(stage()).toBe("blocked")
+  expect(container.querySelector("[data-field=first-run-install]")).toBeNull()
+  expect(steps()).toEqual(["git later", "Install later", "Sign in later"])
+  await press(container.querySelector("[data-field=first-run-lack]"))
+  expect(asked(model)).toContain('welcome.install {"id":"git"}')
+  env = { engines: [], signedOut: [], git: false, start: null, missing: [{ id: "git", needs: "worktrees", how: "self", command: "sudo pacman -S git" }] }
+  await lookAgain()
+  expect(stage()).toBe("install")
+  expect(container.querySelector("[data-lack=git]")?.textContent).toContain("sudo pacman -S git")
 })
 
 const OTHER_WORDS: Record<Locale, RegExp> = { en: /engine|hook|skill/i, zh: /引擎|智能体|钩子|技能/ }
@@ -273,6 +315,7 @@ for (const lang of ["en", "zh"] as const)
       engine("amp", "Amp", { binaryFound: true, hooks: "unsupported", skill: "unsupported" }),
       engine("mine", "Mine", { binaryFound: true, custom: true }),
     )
+    engines = engines.map((e) => (e.id === "claude" ? { ...e, install: null as unknown as string } : e))
     const model = await show((m) => <WelcomePane model={m} />)
     const box = () => container.querySelector("[data-dialogs]")
     const listed = () =>
@@ -283,7 +326,7 @@ for (const lang of ["en", "zh"] as const)
         },
         { timeout: 20_000 },
       )
-    await press(container.querySelector('[data-check="engine"] button'))
+    await press(container.querySelector("[data-field=first-run-set-up]"))
     await listed()
     expect(box()?.textContent).toContain(lang === "en" ? "Switch an agent off" : "关掉某个 agent")
     expect(wordsIn(box())).not.toMatch(OTHER_WORDS[lang])
