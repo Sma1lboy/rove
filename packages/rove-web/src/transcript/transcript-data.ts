@@ -225,7 +225,7 @@ export function parseNotice(text: string): Notice | null {
   }
 }
 
-function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
+export function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
   if (typeof input === "string") {
     const commands = shellCommandsInCodexExecScript(input)
     return commands ? { text: commands, kind: "command" } : { text: input, kind: "other" }
@@ -267,11 +267,6 @@ export function toolBrief(input: unknown): { summary: string; full?: string } {
 }
 
 export const namesFile = (input: unknown): boolean => toolArgument(input).kind === "path"
-
-export const toolPath = (input: unknown): string | null => {
-  const { text, kind } = toolArgument(input)
-  return kind === "path" ? text.trim() : null
-}
 
 export const isVerbatim = (input: unknown): boolean => toolArgument(input).kind !== "other"
 

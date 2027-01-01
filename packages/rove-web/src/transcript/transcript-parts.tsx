@@ -17,6 +17,7 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
+import { inWords } from "./live/row-words.ts"
 import { withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
@@ -29,7 +30,6 @@ import {
   useNoticeLabel,
   useToolName,
 } from "./notice-label.ts"
-import { inWords } from "./row-words.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
 import { type Entry, type ToolLine, askedQuestions, isVerbatim, namesFile } from "./transcript-data.ts"
