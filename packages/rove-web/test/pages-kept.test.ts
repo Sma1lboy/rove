@@ -97,6 +97,8 @@ test("one page too many closes the one not looked at for longest, never one that
 })
 
 test("a page just opened in the other window is not the first to go when one is too many", async () => {
+  const { newBlocks } = await import("../src/blocks/block-model.ts")
+  ;(await import("../src/blocks/block-state.ts")).setBlocks("T", newBlocks())
   const first = await openWindow()
   for (let i = 1; i < MAX_TABS; i++) first.openBrowser("T", `http://localhost:${i}/`)
   const [one, two] = [await openWindow(), await openWindow()]
