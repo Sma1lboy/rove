@@ -64,6 +64,13 @@ try {
   writeFileSync(join(menu, "index.html"), page("Noodles 32"))
   const later = await heading("Noodles 32")
   check("the page is read again when it changes", later === "rgb(1, 2, 3)", later)
+  const report = join(root, "a temp folder")
+  mkdirSync(report)
+  writeFileSync(join(report, "report.html"), page("Report 7"))
+  writeFileSync(join(report, "style.css"), "h1 { color: rgb(4, 5, 6) }")
+  api(home, ["panel-show", "--task-id", taskId, "--view", "browser", "--path", join(report, "report.html")])
+  const loose = await heading("Report 7")
+  check("a page in a folder no session has is shown, with its stylesheet", loose === "rgb(4, 5, 6)", loose)
   if (process.env.ROVE_SHOTS) await tab.screenshot({ path: join(process.env.ROVE_SHOTS, "elsewhere.png") })
 } catch (err) {
   check("the walk finished", false, whereStopped(err))
