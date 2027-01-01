@@ -11,6 +11,8 @@ Rename-Item "C:\Program Files\nodejs" "nodejs-gone"
 @"
 `$env:PATH = "C:\first;C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
 `$env:USERPROFILE = [Environment]::GetFolderPath("UserProfile")
+`$env:HOMEDRIVE = `$env:USERPROFILE.Substring(0, 2)
+`$env:HOMEPATH = `$env:USERPROFILE.Substring(2)
 `$env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
 `$env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
 `$env:TEMP = "`$env:LOCALAPPDATA\Temp"
