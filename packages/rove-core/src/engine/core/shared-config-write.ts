@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto"
-import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
@@ -7,6 +7,14 @@ import { acquireSync, acquireWithRetry, release, releaseSync } from "@sma1lboy/r
 import { readTextFileIfRegular, readTextFileIfRegularSync } from "../history/file-bounds.ts"
 
 export const MAX_SHARED_CONFIG_BYTES = 8 * 1024 * 1024
+
+function linkedFile(file: string): string {
+  try {
+    return realpathSync(file)
+  } catch {
+    return file
+  }
+}
 
 function stagingPath(file: string): string {
   return `${file}.rove-${process.pid}-${randomBytes(6).toString("hex")}.tmp`
@@ -44,7 +52,8 @@ async function readRaw(file: string): Promise<string | undefined> {
   }
 }
 
-export function updateSharedJsonSync(file: string, load: LoadSharedDoc, build: BuildSharedDoc): void {
+export function updateSharedJsonSync(path: string, load: LoadSharedDoc, build: BuildSharedDoc): void {
+  const file = linkedFile(path)
   const lockPath = sharedConfigLockPath(file)
   const lockToken = acquireSync(lockPath)
   try {
@@ -74,7 +83,8 @@ export function updateSharedJsonSync(file: string, load: LoadSharedDoc, build: B
   }
 }
 
-export async function updateSharedJson(file: string, load: LoadSharedDoc, build: BuildSharedDoc): Promise<void> {
+export async function updateSharedJson(path: string, load: LoadSharedDoc, build: BuildSharedDoc): Promise<void> {
+  const file = linkedFile(path)
   const lockPath = sharedConfigLockPath(file)
   const lockToken = await acquireWithRetry(lockPath)
   try {

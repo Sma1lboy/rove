@@ -71,13 +71,7 @@ export async function installEngineHooks(): Promise<void> {
 
 export async function uninstallEngineHooks(): Promise<void> {
   try {
-    const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts")
-    await Promise.all(
-      activityHookAdapters().map(async (adapter) => {
-        try {
-          await adapter.removeActivityHooks(adapter.globalSettingsPath())
-        } catch {}
-      }),
-    )
+    const { takeHooksOut } = await import("@sma1lboy/rove-core/engine/routing/agent-setup.ts")
+    await takeHooksOut()
   } catch {}
 }

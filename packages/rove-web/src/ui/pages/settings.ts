@@ -128,7 +128,6 @@ export const ENG_ACTIONS = "flex items-center gap-2"
 export const ENG_COMMAND_FORM = "flex min-w-0 flex-1 items-center gap-2"
 export const ENG_ACTION_END = "ml-auto"
 export const ENG_RENAME_INPUT = "flex-1 px-3 py-1"
-export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"
 
 export const LINE_ROW = "flex items-center gap-3 py-2"
 export const LINE_MAIN = "flex min-w-0 flex-1 flex-col gap-0.5"

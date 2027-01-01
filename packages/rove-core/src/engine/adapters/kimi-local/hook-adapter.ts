@@ -17,6 +17,7 @@ import {
   editTomlConfig,
   isRoveTomlHookTable,
   removeTomlHookBlock,
+  tomlRefusal,
   wrapTomlHookBlock,
 } from "../../hooks/toml-hook-block.ts"
 
@@ -122,13 +123,16 @@ export class KimiHookAdapter implements EngineHookAdapter {
 
   async installActivityHooks(settingsFilePath: string, opts: { toolEvents?: boolean } = {}): Promise<HookEditOutcome> {
     if (!existsSync(dirname(settingsFilePath))) return { ok: true }
-    await editTomlConfig(settingsFilePath, (cur) => mergeKimiHooks(cur, true, undefined, opts))
-    return { ok: true }
+    return editTomlConfig(settingsFilePath, (cur) => mergeKimiHooks(cur, true, undefined, opts))
   }
 
   async removeActivityHooks(settingsFilePath: string): Promise<void> {
     if (!existsSync(settingsFilePath)) return
     await editTomlConfig(settingsFilePath, (cur) => mergeKimiHooks(cur, false))
+  }
+
+  hookConfigRefusal(raw: string): string | undefined {
+    return tomlRefusal(raw)
   }
 
   supportsWorktreeSync(): boolean {

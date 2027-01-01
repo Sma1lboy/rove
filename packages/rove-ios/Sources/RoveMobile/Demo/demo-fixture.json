@@ -306,10 +306,7 @@
     "$same_as": "tasks.subscribe"
   },
   "repos.list": {
-    "repos": [
-      "/work/payments-api",
-      "/work/marketing-site"
-    ]
+    "repos": ["/work/payments-api", "/work/marketing-site"]
   },
   "engines.list": {
     "engines": [
@@ -341,7 +338,16 @@
   "task.tabs": {
     "$by": "taskId",
     "T-NIGHTLY": {
-      "tabs": [{ "id": "tab-1", "kind": "engine", "title": "claude", "engineName": "Claude", "alive": true, "engineAlive": true }]
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "alive": true,
+          "engineAlive": true
+        }
+      ]
     },
     "T-WAIT": {
       "tabs": [
@@ -822,10 +828,7 @@
     }
   },
   "term.attach": {
-    "$by": [
-      "taskId",
-      "tabId"
-    ],
+    "$by": ["taskId", "tabId"],
     "T-NIGHTLY:tab-1": { "stream": "demo-T-NIGHTLY-tab-1", "alive": true, "replay": { "$b64": "sweep finished\r\n" } },
     "T-WAIT:tab-1": {
       "stream": "demo-T-WAIT-tab-1",
@@ -862,7 +865,11 @@
         "$b64": "\u001b[38;5;173m╭────────────────────────────────────────╮\u001b[0m\r\n\u001b[38;5;173m│\u001b[0m \u001b[38;5;173m✻\u001b[0m \u001b[1mWelcome to Claude Code\u001b[0m               \u001b[38;5;173m│\u001b[0m\r\n\u001b[38;5;173m│\u001b[0m                                        \u001b[38;5;173m│\u001b[0m\r\n\u001b[38;5;173m│\u001b[0m \u001b[2m/help for help\u001b[0m                         \u001b[38;5;173m│\u001b[0m\r\n\u001b[38;5;173m│\u001b[0m \u001b[2mcwd: ~/work/payments-api\u001b[0m               \u001b[38;5;173m│\u001b[0m\r\n\u001b[38;5;173m╰────────────────────────────────────────╯\u001b[0m\r\n\r\n\u001b[1m>\u001b[0m Explain idempotency keys in docs/api.md\r\n\r\n\u001b[38;5;173m●\u001b[0m I'll read the current API docs first.\r\n\r\n\u001b[38;5;173m●\u001b[0m \u001b[1mRead\u001b[0m(docs/api.md)\r\n  \u001b[2m⎿  Read 212 lines\u001b[0m\r\n\r\n\u001b[38;5;173m●\u001b[0m \u001b[1mUpdate\u001b[0m(docs/api.md)\r\n  \u001b[2m⎿  Updated docs/api.md with \u001b[0m\u001b[32m10 additions\u001b[0m\r\n     \u001b[2m88\u001b[0m  \u001b[32m+## Idempotency keys\u001b[0m\r\n     \u001b[2m89\u001b[0m  \u001b[32m+\u001b[0m\r\n     \u001b[2m90\u001b[0m \u001b[32m+Send an `Idempotency-Key` header\u001b[0m\r\n     \u001b[2m91\u001b[0m \u001b[32m+on every `POST`.\u001b[0m\r\n\r\n\u001b[38;5;173m●\u001b[0m Added an \"Idempotency keys\" section before\r\n  Errors: what the header is, how long we\r\n  keep the response, and what a mismatched\r\n  reuse returns. Examples use a UUID per\r\n  operation.\r\n\r\n\u001b[2m╭────────────────────────────────────────╮\u001b[0m\r\n\u001b[2m│\u001b[0m \u001b[1m>\u001b[0m \u001b[2mTry \"write a test for list.ts\"\u001b[0m       \u001b[2m│\u001b[0m\r\n\u001b[2m╰────────────────────────────────────────╯\u001b[0m\r\n  \u001b[2m? for shortcuts\u001b[0m\r\n"
       }
     },
-    "T-IDLE:tab-3": { "stream": "demo-T-IDLE-tab-3", "alive": false, "replay": { "$b64": "$ bun run dev\r\nserver stopped\r\n" } },
+    "T-IDLE:tab-3": {
+      "stream": "demo-T-IDLE-tab-3",
+      "alive": false,
+      "replay": { "$b64": "$ bun run dev\r\nserver stopped\r\n" }
+    },
     "T-IDLE:tab-1": {
       "stream": "demo-T-IDLE-tab-1",
       "alive": true,
@@ -996,11 +1003,7 @@
     }
   },
   "diff.file": {
-    "$by": [
-      "taskId",
-      "path",
-      "scope"
-    ],
+    "$by": ["taskId", "path", "scope"],
     "T-WAIT:src/refunds/webhook.ts:working": {
       "kind": "diff",
       "text": "diff --git a/src/refunds/webhook.ts b/src/refunds/webhook.ts\nindex 3b1c9d2..a7e4f10 100644\n--- a/src/refunds/webhook.ts\n+++ b/src/refunds/webhook.ts\n@@ -1,8 +1,15 @@ export async function handleRefundWebhook(req: Request) {\n import { createHmac, timingSafeEqual } from \"node:crypto\"\n import { refunds } from \"./store\"\n+import { verifySignature } from \"./signature\"\n \n-export async function handleRefundWebhook(req: Request) {\n-  const event = JSON.parse(await req.text())\n-  await refunds.apply(event)\n-  return new Response(\"ok\")\n-}\n+const TOLERANCE_SECONDS = 300\n+\n+export async function handleRefundWebhook(req: Request) {\n+  // Verify the HMAC over the raw bytes before anything parses the body.\n+  const raw = await req.text()\n+  const header = req.headers.get(\"x-signature\") ?? \"\"\n+  const check = verifySignature(raw, header, process.env.REFUND_WEBHOOK_SECRET!, TOLERANCE_SECONDS)\n+  if (!check.ok) return new Response(check.reason, { status: 400 })\n+  await refunds.apply(JSON.parse(raw))\n+  return new Response(\"ok\")\n+}\n"
@@ -1278,12 +1281,7 @@
     }
   },
   "repo.branches": {
-    "branches": [
-      "main",
-      "fix/refund-webhook-sig",
-      "feat/invoice-pagination",
-      "fix/retry-failed-charges"
-    ],
+    "branches": ["main", "fix/refund-webhook-sig", "feat/invoice-pagination", "fix/retry-failed-charges"],
     "current": "main"
   },
   "worktree.adoptable": {
@@ -1446,10 +1444,7 @@
     ]
   },
   "issue.repos": {
-    "repos": [
-      "/work/payments-api",
-      "/work/marketing-site"
-    ]
+    "repos": ["/work/payments-api", "/work/marketing-site"]
   },
   "issue.list": {
     "$by": "repo",
@@ -1747,11 +1742,7 @@
           "$ago_min": 2880
         },
         "author": "ana",
-        "labels": [
-          "bug",
-          "p1",
-          "webhooks"
-        ]
+        "labels": ["bug", "p1", "webhooks"]
       },
       {
         "provider": "github",
@@ -1764,9 +1755,7 @@
           "$ago_min": 300
         },
         "author": "ben",
-        "labels": [
-          "enhancement"
-        ]
+        "labels": ["enhancement"]
       },
       {
         "provider": "github",
@@ -1951,7 +1940,8 @@
         "login": "yes",
         "hooks": "installed",
         "markers": true,
-        "screen": false
+        "screen": false,
+        "setUp": { "state": "in" }
       },
       {
         "id": "codex",
@@ -1969,7 +1959,8 @@
         "login": "no",
         "hooks": "outdated",
         "markers": true,
-        "screen": false
+        "screen": false,
+        "setUp": { "state": "in" }
       },
       {
         "id": "mine",
@@ -1988,7 +1979,7 @@
         "hooks": "unsupported",
         "markers": false,
         "screen": false,
-        "configIssue": "hook file is read-only"
+        "setUp": { "state": "none" }
       }
     ]
   },
@@ -2121,9 +2112,7 @@
     "tabId": "tab-1"
   },
   "tab.forkTask": {
-    "taskIds": [
-      "T-WORK"
-    ]
+    "taskIds": ["T-WORK"]
   },
   "tab.handoff": {
     "kind": "ready",
@@ -2134,9 +2123,7 @@
     "taskId": "T-WORK"
   },
   "task.spawn": {
-    "taskIds": [
-      "T-WORK"
-    ]
+    "taskIds": ["T-WORK"]
   },
   "task.openMain": {
     "taskId": "T-WORK"
