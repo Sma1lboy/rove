@@ -82,7 +82,6 @@ export function SendOrStop(props: {
     <button
       type="submit"
       className={`${SEND} ${SEND_TONE[!props.ready ? "idle" : props.busy ? "busy" : "ready"]}`}
-      title={props.sendLabel}
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
       onClick={(event) => focusBoxAfterPress(event.currentTarget)}

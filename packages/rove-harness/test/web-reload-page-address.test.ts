@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 const PAGE = "https://relay.test/c/abc/?task=t1"
 const throughRelay: string[] = []
@@ -20,7 +20,11 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, "window")
 })
 
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+const reloaded = async (reloads: () => number) => {
+  await vi.waitFor(() => expect(reloads()).toBeGreaterThan(0))
+  await new Promise((done) => setTimeout(done, 20))
+  expect(reloads()).toBe(1)
+}
 type Answer = number | "offline" | "hangs"
 
 function page(answers: Answer[]) {
@@ -49,8 +53,7 @@ test("over a relay the page's own address is asked, not the computer behind it",
   expect(relayed).toBe(true)
   const { asked, reloads } = page([200])
   missChunk()
-  await sleep(20)
-  expect(reloads()).toBe(1)
+  await reloaded(reloads)
   expect(asked).toEqual([`${PAGE} no-store`])
   expect(throughRelay).toEqual([])
 })
@@ -59,23 +62,20 @@ test("a page that answers 401 or 404 can be reloaded", async () => {
   for (const status of [401, 404]) {
     const { reloads } = page([status])
     missChunk()
-    await sleep(20)
-    expect(reloads(), String(status)).toBe(1)
+    await reloaded(reloads)
   }
 })
 
 test("a page that is away is not reloaded until it answers, then once", async () => {
   const { asked, reloads } = page(["offline", 502, "offline", 200])
   missChunk()
-  await sleep(50)
+  await reloaded(reloads)
   expect(asked).toHaveLength(4)
-  expect(reloads()).toBe(1)
 })
 
 test("a request that hangs is given up and asked again", async () => {
   const { asked, reloads } = page(["hangs", 200])
   missChunk({ ...browserDeps(), reachable: () => pageAnswers(PAGE, 5) })
-  await sleep(100)
+  await reloaded(reloads)
   expect(asked).toHaveLength(2)
-  expect(reloads()).toBe(1)
 })

@@ -21,7 +21,10 @@ beforeEach(() => {
     },
   })
 })
+const opened = new Set<string>()
 afterEach(() => {
+  for (const id of opened) setBlocks(id, newBlocks())
+  opened.clear()
   phone = false
   Object.assign(globalThis, was)
 })
@@ -91,7 +94,10 @@ function open(rows: TaskRow[], shells: number) {
   model.tasks.set({ tasks: rows, archived: [], attention: [] } as never)
   model.tabs.set(Object.fromEntries(rows.map((row) => [row.id, [tabWith(shells)]])))
   activeLeaves.set({})
-  for (const row of rows) setBlocks(row.id, newBlocks(["chat:tab-1"]))
+  for (const row of rows) {
+    opened.add(row.id)
+    setBlocks(row.id, newBlocks(["chat:tab-1"]))
+  }
   followSelection(model)
   return { model, splits, replies }
 }

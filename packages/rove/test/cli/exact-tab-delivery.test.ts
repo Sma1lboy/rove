@@ -237,11 +237,10 @@ describe("a send right after the session was started", () => {
   })
 
   it("refuses a shell the engine has left without waiting", async () => {
-    const began = Date.now()
+    vi.useFakeTimers()
     const { rpc, typed, snapshot } = starting(() => ({ child: "-zsh", screen: "$ " }))
     const sending = deliverToExactTab(rpc, "t1", "tab-1", "/wt/t1", "go", { engineBin: "claude", snapshot })
     await expect(sending).rejects.toMatchObject({ code: "ENGINE_NOT_RUNNING" })
-    expect(Date.now() - began).toBeLessThan(400)
     expect(typed).toEqual([])
   })
 })

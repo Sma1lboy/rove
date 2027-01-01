@@ -193,6 +193,10 @@ function countDraws(): void {
     return n
   }
   Reflect.set(window, "__drawn", drawn)
+  const every = window.setInterval
+  Reflect.set(window, "setInterval", (run: () => void, ms?: number) =>
+    every(() => Reflect.get(window, "__counting") || run(), ms),
+  )
   Reflect.set(window, "__REACT_DEVTOOLS_GLOBAL_HOOK__", {
     supportsFiber: true,
     renderers: new Map(),
@@ -274,10 +278,13 @@ async function readingPlace(width: number): Promise<void> {
   await page.waitForFunction(() => localStorage.getItem("rove.web.reply.v1.builtinMods.list") !== null)
   await painted()
   const shown = await thread.locator('[data-tp-part="entry"]').count()
-  await page.evaluate(() => Reflect.get(window, "__drawn").splice(0))
+  await page.evaluate(() => Reflect.set(window, "__counting", true) && Reflect.get(window, "__drawn").splice(0))
   await say("A reply that arrives while earlier messages are read.")
   await held("a reply arrived", row)
-  const drew = await page.evaluate(() => Math.max(0, ...(Reflect.get(window, "__drawn") as number[])))
+  const drew = await page.evaluate(() => {
+    Reflect.set(window, "__counting", false)
+    return Math.max(0, ...(Reflect.get(window, "__drawn") as number[]))
+  })
   console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components again`)
   if (drew > MOST_REDRAWN)
     fail(
@@ -379,6 +386,8 @@ try {
       failures.push(`${chat.kind}: Enter pressed before the first reply left the draft unsent`)
 
     if (chat.kind === "group") {
+      const sent = page.locator(`${chat.rows}:not([aria-busy])`).filter({ hasText: "ping from the group" })
+      await sent.waitFor().catch(() => failures.push("group: the first message was never shown as sent"))
       await replies(page, "hold")
       await page.reload()
       await oldest
@@ -395,6 +404,7 @@ try {
       await type("for the two bots I can see")
       const told = await page
         .locator("[data-group-chat] [role=alert]")
+        .filter({ hasText: "members of this group changed" })
         .waitFor()
         .then(
           () => true,

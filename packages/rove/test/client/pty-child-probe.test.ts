@@ -85,11 +85,9 @@ describe("liveChildCount", () => {
   })
 
   it("bounds a probe that never answers, and kills the child it gave up on", async () => {
-    const started = Date.now()
-    await expect(runChildProbe([process.execPath, "-e", "setTimeout(() => {}, 30000)"], 200)).rejects.toThrow(
+    await expect(runChildProbe([process.execPath, "-e", "setTimeout(() => {}, 600000)"], 200)).rejects.toThrow(
       /did not answer within 200ms/,
     )
-    expect(Date.now() - started).toBeLessThan(5_000)
   })
 
   it("reads a real child's stdout to completion", async () => {
