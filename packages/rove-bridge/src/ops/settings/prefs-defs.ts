@@ -97,6 +97,7 @@ import {
   themeSupportsMode,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
+import { AUTO_CONTINUE_KEY } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
 import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { DIRECT_LINK_KEY, directAsksHere, directLinkOn } from "../../transport/direct/prompts-here.ts"
 import { BridgeError } from "../../transport/protocol.ts"
@@ -365,6 +366,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   crossTask: bool("notifications.crossTask.enabled", true),
   finishedAlerts: bool(FINISHED_ALERTS_KEY, true),
   keyHints: bool(KEY_HINTS_ENABLED_KEY, true),
+  autoContinue: bool(AUTO_CONTINUE_KEY, true),
   editorKind: choice(EDITOR_KIND_KEY, EDITOR_KINDS, (raw) => normalizeEditorKind(raw ?? DEFAULT_EDITOR_KIND)),
   worktreeBase: {
     kind: "enum",

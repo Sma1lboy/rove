@@ -98,6 +98,7 @@ import {
   normalizeSidebarRows,
 } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
+import { AUTO_CONTINUE_KEY } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
 import type { KVContext } from "../../context/kv"
 import { useT } from "../../i18n"
 import {
@@ -125,7 +126,12 @@ function notificationPrefs(kv: KVContext) {
   function finishedAlertsEnabled(): boolean {
     return (kv.get(FINISHED_ALERTS_KEY, true) as boolean) !== false
   }
+  function autoContinueEnabled(): boolean {
+    return (kv.get(AUTO_CONTINUE_KEY, true) as boolean) !== false
+  }
   return {
+    autoContinueEnabled,
+    toggleAutoContinue: () => kv.set(AUTO_CONTINUE_KEY, !autoContinueEnabled()),
     toastEnabled,
     toggleToast: () => kv.set("notifications.toast.enabled", !toastEnabled()),
     soundEnabled,

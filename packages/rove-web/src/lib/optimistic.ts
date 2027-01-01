@@ -149,6 +149,15 @@ const EDITS: Readonly<Record<string, (id: string, args: Args, now: readonly Task
     const same = (row: (typeof rows)[number]) =>
       a.gateId ? row.gateId === a.gateId : row.episodeKey === a.key && row.at === a.at
     if (a.action === "handle") return { ...payload, attention: rows.filter((row) => !same(row)) }
+    if (a.action === "hold")
+      return {
+        ...payload,
+        attention: rows.map((row) => {
+          if (!same(row) || !row.interrupted) return row
+          const { autoAt: _planned, ...interrupted } = row.interrupted
+          return { ...row, interrupted }
+        }),
+      }
     const change =
       a.action === "later"
         ? { later: true }

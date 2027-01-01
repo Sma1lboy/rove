@@ -6,7 +6,7 @@ import { closeDialogWithoutRestore, page, routineFocus, toast } from "../ui.ts"
 export async function updateEpisode(
   model: AppModel,
   row: AttentionRow,
-  action: "read" | "later" | "restore" | "handle" = "read",
+  action: "read" | "later" | "restore" | "handle" | "hold" = "read",
 ): Promise<void> {
   if (action === "read" && !row.unread) return
   if ((row.gateId || row.state === "decision_needed") && action !== "read") return

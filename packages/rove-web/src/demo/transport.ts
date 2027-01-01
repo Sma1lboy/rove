@@ -10,7 +10,7 @@ import { demoMediaReply } from "./demo-media.ts"
 import { demoDocs } from "./docs.ts"
 import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./files.ts"
 import { demoFollowUps, demoLiveHooks } from "./follow-ups.ts"
-import { demoGates } from "./gates.ts"
+import { demoAttentionUpdate, demoContinuing, demoGates } from "./gates.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -44,6 +44,7 @@ const staleDemo = { on: query.has("stale") }
 const longDemo = query.has("long") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
 also("tasks.subscribe", "tasks", moreSessions)
+if (query.has("auto")) ops["tasks.subscribe"] = demoContinuing(ops["tasks.subscribe"] ?? null)
 if (query.has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
@@ -436,25 +437,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   }
   if (op === "gate.skip" || op === "gate.unskip") return { delivered: true }
   if (op === "attention.update" && isObj(subscribed) && Array.isArray(subscribed.attention)) {
-    const same = (row: Json): boolean => {
-      if (!isObj(row)) return false
-      if (args.gateId) return row.gateId === args.gateId
-      return row.episodeKey === args.key && row.at === args.at
-    }
-    if (args.action === "handle") {
-      subscribed.attention = subscribed.attention.filter((row) => !same(row))
-    } else {
-      const change: Record<string, Json> | null =
-        args.action === "later"
-          ? { later: true }
-          : args.action === "restore"
-            ? { later: false }
-            : args.action === "read"
-              ? { unread: false }
-              : null
-      if (change)
-        subscribed.attention = subscribed.attention.map((row) => (same(row) ? { ...(row as Obj), ...change } : row))
-    }
+    const at = (value: unknown) => resolve((value ?? null) as Json, openedAt)
+    subscribed.attention = demoAttentionUpdate(subscribed.attention, args, at)
     return { updated: true }
   }
   const routines = ops["routine.list"]

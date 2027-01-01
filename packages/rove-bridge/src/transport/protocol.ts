@@ -1,6 +1,7 @@
 import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { FarArchiveProblem } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
+import type { TurnInterruption } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/gate-contracts.ts"
 import type { ViewerInfo } from "@sma1lboy/rove-daemon/daemon/stores/viewers.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
@@ -254,13 +255,7 @@ export interface AttentionRow {
   readonly automationId?: string
   readonly gateId?: string
   readonly owed?: boolean
-  readonly interrupted?: {
-    readonly reason: "engine_exit" | "restart" | "limit"
-    readonly startedAt: number
-    readonly stoppedAt: number
-    readonly resumingAt?: number
-    readonly needs?: string
-  }
+  readonly interrupted?: TurnInterruption
 }
 
 export interface GateRow extends Omit<Gate, "status" | "answer" | "forward" | "press" | "workflow" | "skipped"> {

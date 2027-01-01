@@ -3,7 +3,7 @@ import { isRowTokenTone } from "../../tasks/row-tokens.ts"
 import { optionalBoolean, optionalNumber, optionalString, requireNumber, requireString } from "../handler-validators.ts"
 import type { DaemonRequestHandler } from "../handlers.ts"
 
-const INBOX_ACTIONS = ["read", "later", "restore", "handle", "resume", "resumeFailed"] as const
+const INBOX_ACTIONS = ["read", "later", "restore", "handle", "resume", "resumeFailed", "hold"] as const
 
 const isInboxAction = (action: string): action is InboxAction => (INBOX_ACTIONS as readonly string[]).includes(action)
 
@@ -55,7 +55,13 @@ export const ATTENTION_HANDLERS: readonly DaemonRequestHandler[] = [
       const gateId = optionalString(payload, "gateId")
       if (gateId) return { updated: action === "read" && (await ctx.gates.markInboxRead(gateId, at)) }
       if (!isInboxAction(action)) throw new Error("invalid inbox action")
-      const item = await ctx.inbox.update(requireString(payload, "key"), at, action, optionalString(payload, "needs"))
+      const item = await ctx.inbox.update(
+        requireString(payload, "key"),
+        at,
+        action,
+        optionalString(payload, "needs"),
+        optionalString(payload, "error"),
+      )
       if (item && action === "handle") {
         if (item.detail?.delivery) await ctx.deliveries.dismiss(item.detail.delivery.id)
         if (item.taskId)

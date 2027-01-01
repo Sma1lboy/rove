@@ -85,6 +85,7 @@ const ALL: readonly Scene[] = [
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   { name: "session-engine-failed", steps: ["open:T-NIGHTLY"] },
   { name: "session-interrupted", steps: ["Fix layout shift on the pricing page"] },
+  { name: "session-continues", steps: ["Fix layout shift on the pricing page"], query: "&auto", shows: "Not yet" },
   {
     name: "session-chat",
     steps: ["Fix flaky refund webhook test", "Chat"],

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { AUTO_CONTINUE_KEY } from "../contracts/attention-contracts.ts"
 import { defaultUiPrefsStatePath } from "../infra/product-paths.ts"
 import { DEFAULT_RESTORE_GATE, type RestoreGatePolicy } from "../pty/pty-restore-gate.ts"
 
@@ -33,6 +34,10 @@ export function restoreGatePolicy(statePath = defaultUiPrefsStatePath()): Restor
     maxStarting: intIn(state[RESTORE_CONCURRENCY_KEY], 0, 64) ?? DEFAULT_RESTORE_GATE.maxStarting,
     staggerMs: intIn(state[RESTORE_STAGGER_KEY], 0, 5_000) ?? DEFAULT_RESTORE_GATE.staggerMs,
   }
+}
+
+export function autoContinueEnabled(statePath = defaultUiPrefsStatePath()): boolean {
+  return readState(statePath)[AUTO_CONTINUE_KEY] !== false
 }
 
 export function idleEvictConfig(statePath = defaultUiPrefsStatePath()): IdleEvictConfig | null {
