@@ -9,7 +9,7 @@ import { AppModel } from "rove-web/src/model.ts"
 import { prefsStore } from "rove-web/src/settings/prefs.ts"
 import { EnginesSection } from "rove-web/src/settings/settings-engines.tsx"
 import { openSettings } from "rove-web/src/shell/lazy-views.tsx"
-import { firstDraft } from "rove-web/src/shell/first-run/first-draft.tsx"
+import { firstDraft, takeFirstDraft } from "rove-web/src/shell/first-run/first-draft.tsx"
 import { WelcomePane } from "rove-web/src/shell/welcome-view.tsx"
 import { useStore } from "rove-web/src/store.ts"
 import { EngineFailure } from "rove-web/src/terminal/failure/engine-failure.tsx"
@@ -301,7 +301,7 @@ test("what is written while the agent installs is in the new session's message b
   vi.useRealTimers()
 })
 
-test("what was written is still there after a look elsewhere", async () => {
+test("what was written is still there after a look elsewhere, and leaving in the middle of an input method word does not hold the page", async () => {
   env = { engines: [], signedOut: [], git: true, start: null }
   await show((m) => <WelcomePane model={m} />)
   await press(container.querySelector("[data-field=first-run-install]"))
@@ -315,7 +315,11 @@ test("what was written is still there after a look elsewhere", async () => {
   })
   await act(async () => root?.unmount())
   await show((m) => <WelcomePane model={m} />)
-  expect(container.querySelector<HTMLTextAreaElement>("[data-field=first-draft] textarea")?.value).toBe("keep me")
+  const back = container.querySelector<HTMLTextAreaElement>("[data-field=first-draft] textarea")
+  expect(back?.value).toBe("keep me")
+  await act(async () => back?.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })))
+  await act(async () => root?.unmount())
+  await expect(Promise.race([takeFirstDraft(), new Promise((r) => setTimeout(() => r("stuck"), 50))])).resolves.toBe("keep me")
   firstDraft.set("")
 })
 

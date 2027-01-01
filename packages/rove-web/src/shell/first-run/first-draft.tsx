@@ -1,4 +1,5 @@
 import { TextArea } from "@sma1lboy/rove-ui/forms/textarea.tsx"
+import { useEffect } from "react"
 import { t } from "../../i18n/index.ts"
 import { createStore, useStore } from "../../store.ts"
 import { FR_DRAFT, FR_DRAFT_NOTE, FR_SAY } from "../../ui/pages/first-run.ts"
@@ -30,6 +31,7 @@ export function takeFirstDraft(): Promise<string> {
 export function FirstDraft({ name }: { name: string }) {
   const words = useStore(firstDraft)
   const label = t("firstRun.draftLabel", { name })
+  useEffect(() => () => composed(false), [])
   return (
     <div
       className={FR_DRAFT}
