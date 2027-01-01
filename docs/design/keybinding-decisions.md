@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## Tab keys work while you write (web)
+
+**2026-12-31 — owner approved** (「ABCD应该都要做」, on the option 「在输入框里也能切标签」). A session opens with the cursor in its message box, where `ctrl+1`–`9`, `ctrl+[` and `ctrl+]` did nothing. They now switch tabs from any text field of the session. No chord moved. A chord is taken from a field only when its key writes nothing: letters, `alt` chords and a composition in progress stay with the text, also when someone binds a tab key to one. `ctrl+[` / `ctrl+]` in the code editor stay indent and outdent where `ctrl` is the editor's key (Linux, Windows), and `cmd+[` / `cmd+]` do in Rove Desktop on a Mac. A number with no tab is not taken from a field, so on Linux and Windows the browser still gets it.
+
 ## PROPOSED — Tab keys act on the block that has the keyboard
 
 2026-12-29 · rove-web on a computer shows a session as blocks, each with its own tabs (chat, terminals, web pages, Files, Diff, Context). `ctrl+[` / `ctrl+]`, `ctrl+1`–`9` and `prefix` `w` keep their chords. They now step through, jump to or close a tab of the block that has the keyboard; before, they only knew the session's engine and shell tabs, and a web page or Files had no key. The line between two blocks takes the keys the side panel's grip had: `←`/`→` 16px, 64px with `shift`, and `↑`/`↓` on a line that lies flat. No chord moves the keyboard to another block or a tab to another block yet: the pointer does both, and a tab's menu has Move left, Move right, Split right and Split down. Rivet, the bot that dispatched the work, agreed to the change of scope. Awaits owner sign-off.

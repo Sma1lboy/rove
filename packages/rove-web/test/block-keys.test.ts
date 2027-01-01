@@ -15,6 +15,7 @@ const give = (key: string, value: unknown) =>
 give("localStorage", { getItem: () => null, setItem() {}, removeItem() {} })
 give("window", {
   innerWidth: 1440,
+  requestAnimationFrame: () => 0,
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
 })
 const { activate, leafOf, leafWith, leavesOf, newBlocks, place } = await import("../src/blocks/block-model.ts")

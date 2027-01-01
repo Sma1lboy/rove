@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { gotoBlockTab, stepBlockTab } from "../blocks/block-keys.ts"
+import { blockTabs, gotoBlockTab, stepBlockTab } from "../blocks/block-keys.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "../inbox/inbox-open.ts"
@@ -24,8 +24,9 @@ import { focusPane } from "../shell/pane-focus.ts"
 import { selectPane } from "../split/split-actions.tsx"
 import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "../split/split-attention-store.ts"
 import { isSplit } from "../split/split-model.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
-import { dialog, openNewSessionFor, page, toast } from "../ui.ts"
+import { dialog, newSession, openNewSessionFor, page, toast } from "../ui.ts"
 import { TextDialog } from "../ui/controls/dialogs.tsx"
 import { chordCandidates } from "./chord.ts"
 import { leaveField } from "./esc-interrupt.ts"
@@ -35,6 +36,15 @@ export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.closest(TERMINAL)) return false
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+}
+
+const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+
+export function keyIsForText(e: KeyboardEvent, mac = MAC): boolean {
+  if (composing(e) || e.altKey || !(e.ctrlKey || e.metaKey)) return true
+  if (!/^(?:[^a-z\s]|Tab)$/i.test(e.key)) return true
+  const indents = (e.key === "[" || e.key === "]") && (mac ? e.metaKey : e.ctrlKey)
+  return indents && e.target instanceof Element && e.target.closest("[data-text-editor]") !== null
 }
 
 function inRail(target: EventTarget | null): boolean {
@@ -77,10 +87,16 @@ const inTask = (model: AppModel): boolean => !!model.selection.get().taskId
 const selectedRow = (model: AppModel) =>
   model.tasks.get()?.tasks.find((task) => task.id === model.selection.get().taskId)
 const hasTabs = (model: AppModel): boolean => tabsOf(model).length > 0
+const tabsInSight = (model: AppModel): boolean => newSession.get() === null && hasTabs(model)
 const unsplit = (model: AppModel): boolean => {
   const { tabs, at } = current(model)
   return !!tabs[at] && !isSplit(tabs[at]?.split)
 }
+
+const tabSlot = (chord: string): number =>
+  allCommands()
+    .find((c) => c.id === "chat.tab.goto" && !c.prefix)
+    ?.chords.indexOf(chord) ?? -1
 
 const COMMANDS: readonly WebCommand[] = [
   { id: "palette.open", chords: ["cmd+k", "ctrl+k"], prefix: false, run: (model) => openCommandPalette(model) },
@@ -98,7 +114,8 @@ const COMMANDS: readonly WebCommand[] = [
     chords: ["ctrl+]"],
     prefix: false,
     surface: "workspace",
-    live: hasTabs,
+    live: tabsInSight,
+    whileTyping: tabsInSight,
     run: (model) => stepBlockTab(model, 1) || go(model, (current(model).at + 1) % tabsOf(model).length),
   },
   {
@@ -106,7 +123,8 @@ const COMMANDS: readonly WebCommand[] = [
     chords: ["ctrl+["],
     prefix: false,
     surface: "workspace",
-    live: hasTabs,
+    live: tabsInSight,
+    whileTyping: tabsInSight,
     run: (model) =>
       stepBlockTab(model, -1) || go(model, (current(model).at - 1 + tabsOf(model).length) % tabsOf(model).length),
   },
@@ -115,12 +133,10 @@ const COMMANDS: readonly WebCommand[] = [
     chords: ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => `ctrl+${digit}`),
     prefix: false,
     surface: "workspace",
-    live: hasTabs,
+    live: tabsInSight,
+    whileTyping: (model, chord) => tabSlot(chord) < (blockTabs(model) ?? tabsOf(model)).length,
     run: (model, chord = "") => {
-      const slot =
-        allCommands()
-          .find((c) => c.id === "chat.tab.goto" && !c.prefix)
-          ?.chords.indexOf(chord) ?? -1
+      const slot = tabSlot(chord)
       if (slot >= 0 && !gotoBlockTab(model, slot)) go(model, slot)
     },
   },
@@ -160,10 +176,12 @@ export function useWorkspaceKeys(model: AppModel): void {
     const onKey = (e: KeyboardEvent) => {
       const typing = typingInField(e.target)
       const paletteChord = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k"
-      if (dialog.get() || (typing && !(MAC_DESKTOP && e.metaKey) && !paletteChord)) return
+      const forText = typing && keyIsForText(e)
+      const pageWide = !typing || (MAC_DESKTOP && e.metaKey) || paletteChord
+      if (dialog.get() || (forText && !pageWide)) return
       const open = page.get()
       if (open === "worktrees" && !paletteChord) return
-      const surface = currentSurface() ?? (inTask(model) ? "workspace" : "sidebar")
+      const surface = currentSurface() ?? (inTask(model) && !typing ? "workspace" : "sidebar")
       const { taskId: taskNow } = model.selection.get()
       if (
         !open &&
@@ -182,6 +200,12 @@ export function useWorkspaceKeys(model: AppModel): void {
         return
       }
       const candidates = chordCandidates(e)
+      const fits = (c: WebCommand): boolean => {
+        if (!c.surface) return pageWide
+        if (open) return false
+        const chord = candidates.find((candidate) => c.chords.includes(candidate))
+        return !typing || (!forText && !!chord && c.whileTyping?.(model, chord) === true)
+      }
       const command = allCommands()
         .filter(
           (c) =>
@@ -189,8 +213,8 @@ export function useWorkspaceKeys(model: AppModel): void {
             !c.native &&
             c.chords.some((chord) => candidates.includes(chord)) &&
             appliesOn(c, surface) &&
-            !((open || typing) && c.surface) &&
-            c.live?.(model) !== false,
+            c.live?.(model) !== false &&
+            fits(c),
         )
         .sort((a, b) => specificity(a, surface) - specificity(b, surface))[0]
       if (!command) return
