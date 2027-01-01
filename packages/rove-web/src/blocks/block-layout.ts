@@ -7,10 +7,12 @@ import {
   type Edge,
   type Leaf,
   type Split,
+  leafOf,
+  leafWith,
   leavesOf,
   mapLeaves,
   minWidthOf,
-  moveTab,
+  moveBetween,
   splitOff,
   splitRoot,
 } from "./block-model.ts"
@@ -25,9 +27,12 @@ function hasSplit(node: BlockNode, dir: Dir): boolean {
   return node.kind === "split" && (node.dir === dir || node.children.some((child) => hasSplit(child, dir)))
 }
 
-function absorb(into: BlockNode, from: BlockNode, lead?: string): BlockNode {
+type Leads = readonly (string | undefined)[]
+
+function absorb(into: BlockNode, from: BlockNode, leads: Leads): BlockNode {
   const tabs = leavesOf(from).flatMap((one) => one.tabs)
   const last = leavesOf(into).at(-1) as Leaf
+  const lead = leads.find((tab) => tab && (tabs.includes(tab) || last.tabs.includes(tab)))
   return mapLeaves(into, (one) =>
     one.id === last.id
       ? { ...one, tabs: [...one.tabs, ...tabs], active: lead && tabs.includes(lead) ? lead : one.active }
@@ -35,17 +40,20 @@ function absorb(into: BlockNode, from: BlockNode, lead?: string): BlockNode {
   )
 }
 
-function squeeze(node: BlockNode, dir: Dir, lead?: string): BlockNode {
+function squeeze(node: BlockNode, dir: Dir, leads: Leads): BlockNode {
   if (node.kind === "leaf") return node
   const deeper = node.children
     .map((child, at) => ({ at, min: hasSplit(child, dir) ? minAlong(child, dir) : -1 }))
     .filter((one) => one.min >= 0)
     .sort((a, b) => b.min - a.min || b.at - a.at)[0]
   if (deeper)
-    return { ...node, children: node.children.map((child, i) => (i === deeper.at ? squeeze(child, dir, lead) : child)) }
+    return {
+      ...node,
+      children: node.children.map((child, i) => (i === deeper.at ? squeeze(child, dir, leads) : child)),
+    }
   if (node.dir !== dir) return node
   const [into, gone] = node.children.slice(-2) as [BlockNode, BlockNode]
-  const children = [...node.children.slice(0, -2), absorb(into, gone, lead)]
+  const children = [...node.children.slice(0, -2), absorb(into, gone, leads)]
   if (children.length === 1) return children[0] as BlockNode
   return {
     ...node,
@@ -59,17 +67,31 @@ export function shares(weights: readonly number[], room: number): number[] {
   return weights.map((w) => (w / sum) * room)
 }
 
-export function fit(root: BlockNode, w: number, h: number, lead?: string): BlockNode {
+export function fit(root: BlockNode, w: number, h: number, ...leads: Leads): BlockNode {
   let node = root
   for (const dir of ["row", "col"] as const) {
     const room = dir === "row" ? w : h
     while (minAlong(node, dir) > room) {
-      const next = squeeze(node, dir, lead)
+      const next = squeeze(node, dir, leads)
       if (next === node) break
       node = next
     }
   }
   return node
+}
+
+export interface Size {
+  readonly w: number
+  readonly h: number
+}
+
+export function drawnRoot(blocks: Blocks, size: Size | null): BlockNode {
+  const zoomed = blocks.zoom ? leafOf(blocks, blocks.zoom) : undefined
+  if (zoomed || !size) return zoomed ?? blocks.root
+  const held = leafOf(blocks, blocks.focus)?.active ?? undefined
+  const used = blocks.used?.filter((tab) => leafWith(blocks, tab)?.active === tab) ?? []
+  const front = blocks.front && leafWith(blocks, blocks.front) ? blocks.front : undefined
+  return fit(blocks.root, size.w, size.h, front, ...used, held)
 }
 
 export function splitAt(root: BlockNode, path: readonly number[]): Split | undefined {
@@ -200,7 +222,15 @@ export function dropBox(box: LeafBox, drop: Drop): Box {
   return { ...body, y: box.y + box.h / 2, h: box.h / 2 }
 }
 
-export function applyDrop(blocks: Blocks, tab: string, drop: Drop): Blocks {
+export function applyDrop(
+  blocks: Blocks,
+  tab: string,
+  drop: Drop,
+  drawn: readonly Leaf[] = leavesOf(blocks.root),
+): Blocks {
   if (drop.kind === "root") return splitRoot(blocks, tab, drop.edge)
-  return drop.kind === "tab" ? moveTab(blocks, tab, drop.leaf, drop.index) : splitOff(blocks, tab, drop.leaf, drop.edge)
+  const tabs = drawn.find((one) => one.id === drop.leaf)?.tabs ?? []
+  return drop.kind === "tab"
+    ? moveBetween(blocks, tab, tabs, drop.index)
+    : splitOff(blocks, tab, drop.leaf, drop.edge, tabs)
 }

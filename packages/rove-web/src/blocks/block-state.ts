@@ -1,5 +1,16 @@
 import { createStore, useSelector } from "../store.ts"
-import { type BlockNode, type Blocks, type Leaf, activate, leafOf, leafWith, newBlocks, tabsOf } from "./block-model.ts"
+import { type Size, drawnRoot } from "./block-layout.ts"
+import {
+  type BlockNode,
+  type Blocks,
+  type Leaf,
+  activate,
+  leafOf,
+  leafWith,
+  leavesOf,
+  newBlocks,
+  tabsOf,
+} from "./block-model.ts"
 
 const KEY = "rove.web.blocks"
 const KEPT = 50
@@ -29,8 +40,9 @@ export function parseBlocks(raw: string | null | undefined): Record<string, Bloc
     const out: Record<string, Blocks> = {}
     for (const [taskId, value] of Object.entries(saved as Record<string, unknown>)) {
       const one = value as Partial<Blocks> | null
-      if (one && validNode(one.root) && typeof one.focus === "string" && typeof one.next === "number")
-        out[taskId] = one as Blocks
+      if (!one || !validNode(one.root) || typeof one.focus !== "string" || typeof one.next !== "number") continue
+      const { was, used, ...rest } = one as Blocks
+      out[taskId] = { ...rest, ...(validNode(was) ? { was } : {}), ...(Array.isArray(used) ? { used } : {}) }
     }
     return out
   } catch {
@@ -96,10 +108,10 @@ export function revealTab(taskId: string, tab: string): void {
   editBlocks(taskId, (now) => activate(now, tab, false))
 }
 
-const visible = (now: Blocks, tab: string): boolean => {
-  const at = leafWith(now, tab)
-  return !!at && at.active === tab && (now.zoom === undefined || now.zoom === at.id)
-}
+export const blockSize = createStore<Size | null>(null)
+
+const visible = (now: Blocks, tab: string): boolean =>
+  leavesOf(drawnRoot(now, blockSize.get())).some((one) => one.active === tab)
 
 const sessionTabs = (now: Blocks, tabId: string | undefined, chatOnly: boolean): string[] =>
   tabsOf(now).filter(
