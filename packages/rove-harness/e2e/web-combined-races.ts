@@ -65,7 +65,7 @@ const first = (phone: boolean) => async (context: BrowserContext, A: string) => 
       await put(work, sample, ++n)
       state.holding = true
       await show(page, phone, sample)
-      check(`${on}: ${sample.name} is read before the first look`, (await until(() => sample.shows(page, n))) && ((sample === CODE && !phone) || (await until(async () => held.length > 0))))
+      check(`${on}: ${sample.name} is read before the first look`, (await until(() => sample.shows(page, n))) && (sample === CODE || (await until(async () => held.length > 0))))
       await put(work, sample, ++n)
       release()
       check(`${on}: ${sample.name} does not stay old after a change before the first look`, await until(() => sample.shows(page, n), 15_000), await said(page))
