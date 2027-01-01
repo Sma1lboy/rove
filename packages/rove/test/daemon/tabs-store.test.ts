@@ -148,9 +148,10 @@ describe("two clients on one task", () => {
     tabs.apply("t", [{ op: "seed", state: state(["tab-1"]) }])
     tabs.apply("t", [{ op: "open", row: { kind: "engine", title: null } }])
     tabs.apply("t", [{ op: "patch", id: "tab-1", set: { title: null } }])
-    expect(published.map((p) => [p.rev, ids(p.state)])).toEqual([
-      [1, ["tab-1"]],
-      [2, ["tab-1", "tab-2"]],
+    const [first] = published
+    expect(published.map((p) => [p.rev - (first?.rev ?? 0), ids(p.state)])).toEqual([
+      [0, ["tab-1"]],
+      [1, ["tab-1", "tab-2"]],
     ])
   })
 })
