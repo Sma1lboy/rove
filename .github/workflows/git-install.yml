@@ -1,0 +1,61 @@
+name: Git on a new computer
+# What the first page, `rove doctor` and the terminal say and do on a computer without git.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/rove-core/src/lib/node/process/git-install.ts'
+      - 'packages/rove-daemon/src/daemon/infra/platform-shell.js'
+      - 'packages/rove-harness/e2e/git-install/**'
+      - '.github/workflows/git-install.yml'
+permissions:
+  contents: read
+concurrency:
+  group: git-install-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:latest', 'debian:stable-slim', 'fedora:latest', 'archlinux:latest', 'opensuse/tumbleweed:latest', 'oven/bun:1.3.14-alpine']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: In the container
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          bun=(-v "$(command -v bun):/usr/local/bin/bun:ro")
+          case "$IMAGE" in oven/*) bun=() ;; esac
+          docker run --rm --entrypoint sh -v "$PWD:/rove" -w /rove "${bun[@]}" "$IMAGE" \
+            -c 'bun --conditions=browser packages/rove-harness/e2e/git-install/check.ts'
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Remove Git
+        shell: pwsh
+        run: |
+          Start-Process "C:\Program Files\Git\unins000.exe" "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES" -Wait
+          while (Test-Path "C:\Program Files\Git\cmd\git.exe") { Start-Sleep 1 }
+      - name: Without Git
+        shell: pwsh
+        run: bun --conditions=browser packages/rove-harness/e2e/git-install/check.ts

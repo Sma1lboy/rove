@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import { t } from "../i18n"
+import { gitInstallAdvice } from "../lib/node/process/git-install"
 import { recordSpawn } from "../lib/node/process/spawn-profile"
 
 export const DEFAULT_BASE_REF = "main"
@@ -11,7 +12,7 @@ function notAGitRepoReason(path: string): string {
 }
 
 function gitMissingReason(): string {
-  return t("workspace.welcome.gitMissing")
+  return `${t("workspace.welcome.gitMissing")}: ${gitInstallAdvice()}`
 }
 
 function isBinaryMissing(out: { error?: Error & { code?: string } }): boolean {

@@ -57,6 +57,13 @@ describe("resolveLoginShell", () => {
     expect(shell).toBe(perUser)
   })
 
+  test("Windows finds the bash of a Git in a folder of the person's choice, by PATH or by Scoop's variable", () => {
+    const own = "D:\\tools\\Git\\bin\\bash.exe"
+    const find = (env: Record<string, string>) => resolveLoginShell({ platform: "win32", env, exists: diskWith(own) })
+    expect(find({ PATH: "C:\\Windows;D:\\tools\\Git\\cmd" })).toBe(own)
+    expect(find({ GIT_INSTALL_ROOT: "D:\\tools\\Git" })).toBe(own)
+  })
+
   test("Windows ignores an MSYS $SHELL the Windows process API cannot spawn", () => {
     const shell = resolveLoginShell({
       platform: "win32",

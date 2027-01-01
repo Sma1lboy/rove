@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { gitInstallAdvice } from "@sma1lboy/rove-core/lib/node/process/git-install.ts"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import type { WelcomeEnv } from "../workspace/panes/welcome-pane"
@@ -33,7 +34,11 @@ export function EngineWelcomePage(props: { env: WelcomeEnv | null; onContinue: (
               {t("onboarding.engineSetup")}
             </text>
           ) : null}
-          {!env.git ? <text fg={theme.warning}>{t("workspace.welcome.gitMissing")}</text> : null}
+          {!env.git ? (
+            <text fg={theme.warning} wrapMode="word">
+              {`${t("workspace.welcome.gitMissing")}: ${gitInstallAdvice()}`}
+            </text>
+          ) : null}
           <box onMouseUp={props.onContinue}>
             <text fg={theme.primary}>{t("onboarding.engineContinue")}</text>
           </box>

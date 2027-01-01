@@ -1,3 +1,4 @@
+import { gitInstallAdvice } from "@sma1lboy/rove-core/lib/node/process/git-install.ts"
 import { describe, expect, it, vi } from "vitest"
 import {
   type FixRuntime,
@@ -79,7 +80,6 @@ describe("applyFixes", () => {
   })
 })
 
-it("missing git on a Mac names Apple's tools, elsewhere the package manager", () => {
-  expect(humanOnlyFix("git", undefined, "darwin")).toMatchObject({ action: expect.stringContaining("xcode-select") })
-  expect(humanOnlyFix("git", undefined, "linux")).toMatchObject({ action: expect.stringContaining("package manager") })
+it("missing git is answered with this computer's own command", () => {
+  expect(humanOnlyFix("git")).toMatchObject({ action: gitInstallAdvice() })
 })

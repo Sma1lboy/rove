@@ -4,6 +4,7 @@ import { delimiter, join } from "node:path"
 import { installShim } from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
+import { resolveLoginShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { firstGitOnPath } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
 
 const STUB = "/usr/bin/git"
@@ -39,7 +40,7 @@ export function appleGitMissing(env: NodeJS.ProcessEnv = process.env, probe: App
 }
 
 export function gitReady(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (process.platform === "win32") return Bun.which("git") !== null
+  if (process.platform === "win32") return Bun.which("git") !== null && existsSync(resolveLoginShell())
   return firstGitOnPath(pathWithoutQuiet(env)) !== null && !appleGitMissing(env)
 }
 

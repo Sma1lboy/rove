@@ -25,6 +25,7 @@ describe("welcome.env", () => {
       ],
       signedOut: [],
       git: true,
+      missing: [],
       start: { repo: "/work/app", label: "app", baseRef: "feat/x", engine: "claude" },
       project: "/work/app",
     })
@@ -57,6 +58,30 @@ describe("welcome.env", () => {
     await welcomeOps["welcome.installAppleTools"]?.run({}, { api: fakeApi().api })
     expect(ran[0]).toBe("/usr/bin/xcode-select --install")
     expect(ran[1]).toContain("/usr/bin/open")
+  })
+
+  test("what is missing says what waits for it: on Windows git and Node.js come before any agent", async () => {
+    welcomeDeps.gitReady = () => false
+    welcomeDeps.nodeReady = () => false
+    const missing = () => welcomeOps["welcome.missing"]?.run({}, { api: fakeApi().api }) as Promise<unknown>
+    const on = (platform: NodeJS.Platform, command: string) =>
+      Object.assign(welcomeDeps, { platform, gitInstall: () => ({ command }) })
+    on("linux", "sudo apk add git")
+    expect(await missing()).toEqual({
+      missing: [{ id: "git", needs: "worktrees", how: "self", command: "sudo apk add git" }],
+    })
+    on("darwin", "xcode-select --install")
+    expect(await missing()).toMatchObject({ missing: [{ id: "git", needs: "worktrees", how: "window" }] })
+    on("win32", "winget install git")
+    expect(await missing()).toMatchObject({
+      missing: [
+        { id: "git", needs: "agents" },
+        { id: "node", needs: "agents" },
+      ],
+    })
+    welcomeDeps.gitReady = () => true
+    welcomeDeps.nodeReady = () => true
+    expect(await missing()).toEqual({ missing: [] })
   })
 
   test("an engine whose login Rove cannot read is marked, so the welcome does not call it signed in", async () => {
