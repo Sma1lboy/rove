@@ -99,7 +99,7 @@ describe("a bot's row", () => {
       "Rename",
       "Unpin",
       "Copy session ID",
-      "Hide from sidebar",
+      "Hide and pause",
       "Delete bot…",
     ])
     expect(taskMenu(model, bot, null).some((item) => item.children)).toBe(false)

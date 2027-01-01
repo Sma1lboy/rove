@@ -40,7 +40,7 @@ Click a workspace name to open its **Sessions** page.
 - **Undo** in the message that follows brings back exactly the sessions it took.
 - **Archived** has **Unarchive**, which also brings back the session's children.
 
-For all workspaces, open **Session archive** from the command palette.
+For all workspaces, open **Archived sessions** from the command palette.
 
 ## Find a session
 
