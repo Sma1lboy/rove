@@ -39,7 +39,7 @@ describe("a message interrupting a multi-question card", () => {
     let asked = 0
     const ask = async (card: HeadlessAsk) => {
       if (++asked === 1) return "0"
-      keep(card)
+      if (!card.steps) keep(card)
       return ASK_REPLIED
     }
     return { host: { ask, keep }, settled: () => Promise.all(raised) }
@@ -52,11 +52,12 @@ describe("a message interrupting a multi-question card", () => {
     const keys = await askSteps(
       h.host,
       "toolu_1",
-      titles.map((title) => ({ title, options })),
+      titles.map((title) => ({ title, options, label: title.split(" ")[1] })),
       (key) => key === ASK_REPLIED,
     )
     await h.settled()
     expect(keys).toEqual(["0", ASK_REPLIED, undefined, undefined])
+    expect((await s.call("gate.list")).gates.map((g) => g.header)).toEqual(["size?", "font?", "name?"])
     expect((await s.call("gate.list")).gates.map((g) => g.question).sort()).toEqual([...unanswered].sort())
     expect(new Set((await s.call("gate.list")).gates.map((g) => g.group))).toEqual(new Set(["toolu_1"]))
     const name = (await s.call("gate.list")).gates.find((g) => g.question === "Which name?")

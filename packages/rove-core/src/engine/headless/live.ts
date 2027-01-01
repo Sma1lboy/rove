@@ -273,9 +273,9 @@ export async function askSteps(
   last: (key: string) => boolean,
 ): Promise<(string | undefined)[]> {
   const keys: (string | undefined)[] = cards.map(() => undefined)
-  for (let at = 0; at !== -1; ) {
+  const cardAt = (at: number): HeadlessAsk => {
     const card = cards[at] as (typeof cards)[number]
-    const key = await host.ask({
+    return {
       id: `${id}:${at}`,
       title: card.title,
       body: [],
@@ -288,18 +288,20 @@ export async function askSteps(
           ...(keys[i] !== undefined && { done: true as const }),
         })),
       }),
-    })
+    }
+  }
+  for (let at = 0; at !== -1; ) {
+    const key = await host.ask(cardAt(at))
     if (key.startsWith(ASK_STEP)) {
       const to = Number(key.slice(ASK_STEP.length))
       if (cards[to]) at = to
       continue
     }
-    keys[at] = key
-    if (key === ASK_REPLIED)
-      cards.forEach((card, i) => {
-        if (keys[i] === undefined)
-          host.keep({ id: `${id}:${i}`, title: card.title, body: [], options: card.options, question: true })
+    if (key === ASK_REPLIED && cards.length > 1)
+      cards.forEach((_, i) => {
+        if (keys[i] === undefined) host.keep(cardAt(i))
       })
+    keys[at] = key
     if (last(key)) break
     at = keys.indexOf(undefined)
   }
@@ -325,6 +327,7 @@ export function deferredGate(card: HeadlessAsk): {
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
   readonly context?: string
   readonly group?: string
+  readonly header?: string
   readonly approval?: true
 } {
   const [first = "", ...rest] = card.body
@@ -340,11 +343,13 @@ export function deferredGate(card: HeadlessAsk): {
   const links = card.question ? (card.title.match(ROVE_LINK) ?? []) : []
   const context = [...rest, ...links].join("\n").slice(0, 4000)
   const group = /^(.+):\d+$/.exec(card.id)?.[1]
+  const header = card.steps?.find((step) => step.current)?.label
   return {
     question,
     options,
     ...(context ? { context } : {}),
     ...(group ? { group } : {}),
+    ...(header ? { header } : {}),
     ...(card.question ? {} : { approval: true }),
   }
 }

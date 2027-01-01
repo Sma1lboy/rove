@@ -27,7 +27,7 @@ import {
 import { CardGone, useCardPress } from "./live/card-press.ts"
 import { liveTail, withoutSending } from "./live/live-tail.ts"
 import { useOneRow } from "./live/one-row.ts"
-import { labelTool, stepBrief } from "./live/step-brief.ts"
+import { askAnswered, labelTool, stepBrief } from "./live/step-brief.ts"
 import { useStepWords } from "./live/step-words.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
@@ -289,9 +289,16 @@ export function useLiveChat(o: {
     () => lineOf(open, true) ?? (headless?.tool ? lineOf(labelTool(headless.tool), true) : undefined),
     [lineOf, open, headless?.tool],
   )
-  const runningStep = drawn && !openStep?.asks ? (words.get((tail?.blocks.length ?? 0) - 1) ?? undefined) : openStep
+  const answered = openStep?.asks === true && askAnswered(screen?.menu, tail?.blocks)
+  const runningStep =
+    drawn && (answered || !openStep?.asks)
+      ? (words.get((tail?.blocks.length ?? 0) - 1) ?? undefined)
+      : answered
+        ? undefined
+        : openStep
   const runningLine = runningStep?.line
-  const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
+  const lastLine = useMemo(() => lineOf(last, false), [lineOf, last])
+  const lastStep = answered || lastLine?.asks ? undefined : lastLine
   const asks = runningStep?.asks === true
   const hidden = row.hidden ?? (screen?.menu?.question && openStep?.asks ? open?.callId : undefined)
   const askedAt = asks ? Date.parse(open?.at ?? "") : Number.NaN

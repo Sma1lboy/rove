@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { botById, chatsAsBot, isBot } from "../bots/bots.ts"
 import { fileHome } from "../browser/file-home.ts"
@@ -22,11 +22,13 @@ import { withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
 import {
+  AskStillOpen,
   InBotChat,
   InProject,
   TaskTitles,
   noticeStatus,
   noticeSummary,
+  taskMetaKey,
   useNoticeLabel,
   useToolName,
 } from "./notice-label.ts"
@@ -114,19 +116,6 @@ function Elapsed({ since }: { since: number }) {
   )
 }
 
-export function taskMetaKey(rows: Pick<TasksPayload, "tasks" | "gates"> | null): string {
-  if (!rows) return ""
-  const tasks = rows.tasks
-    .map(
-      (r) =>
-        `${r.id}:${r.label}:${r.workspace ?? ""}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`,
-    )
-    .sort()
-    .join("|")
-  const gates = (rows.gates ?? []).map((g) => `${g.id}:${g.status}`).join("|")
-  return `${tasks}#${gates}`
-}
-
 export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; children: ReactNode }) {
   const { model, children, taskId } = props
   const tasksKey = useSelector(model.tasks, taskMetaKey)
@@ -161,6 +150,10 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     (path: string) => (path.startsWith("/") ? fileHome(path, every?.tasks ?? [], own ?? undefined)?.rel : undefined),
     [every, own],
   )
+  const stillOpen = useCallback(
+    (callId: string) => rows?.gates.some((gate) => gate.group === callId && gate.status === "open") === true,
+    [rows],
+  )
   const inBotChat = chatsAsBot(every?.tasks.find((row) => row.id === own))
   return (
     <TaskTitles.Provider value={titleOf}>
@@ -169,7 +162,9 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
           <Bots.Provider value={bots}>
             <MentionsContext.Provider value={mention}>
               <ImagesContext.Provider value={image}>
-                <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
+                <AskStillOpen.Provider value={stillOpen}>
+                  <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
+                </AskStillOpen.Provider>
               </ImagesContext.Provider>
             </MentionsContext.Provider>
           </Bots.Provider>
@@ -272,12 +267,13 @@ export function ToolRow(props: ToolRowProps) {
 function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const titleOf = useContext(TaskTitles)
   const inProject = useContext(InProject)
+  const stillOpen = useContext(AskStillOpen)(props.tool.callId ?? "")
   const rove = roveApiBrief(props.tool.input, titleOf)
   const own = ownFileBrief(props.tool, props.running === true, props.failed)
-  const broke = props.failed && !props.declined
   const asked = askedQuestions(props.tool.input)
   const picked = props.failed ? [] : askedAnswers(props.output)
   const left = askLeft(props.output)
+  const broke = props.failed && !props.declined && !left
   const question = asked.length > 0 && picked.length === 0
   const said = question && left?.kind === "said"
   const kept = [...(left?.picked.values() ?? [])]
@@ -294,7 +290,9 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       : waiting
         ? "transcript.awaitingAnswer"
         : left?.kind === "held"
-          ? "transcript.heldQuestion"
+          ? stillOpen
+            ? "transcript.awaitingAnswer"
+            : "transcript.heldQuestion"
           : left?.kind === "skipped"
             ? "transcript.skipped"
             : props.declined

@@ -226,6 +226,16 @@ function frame(rows: readonly ScreenRow[]): { end: number; status: ScreenChat["s
 }
 
 const OWN_RESULT = /^Allowed by auto mode$/
+const ANSWERED = /^(?:User )?answered Claude['’]s questions?:?$/i
+
+const answersOf = (result: readonly string[]): string[] =>
+  result
+    .join(" ")
+    .split(/(?:^|\s)·\s/)
+    .flatMap((said) => {
+      const at = said.lastIndexOf(" → ")
+      return at === -1 ? [] : [said.slice(at + 3).trim()]
+    })
 const QUEUED_HINT = /\bto send now$/
 const OWN_HANG = /^\d+ skills? available$/
 const OWN_SAID = /^(?:Tip: |Session was started with bypass permissions)/
@@ -360,6 +370,8 @@ function finalizeDrafts(drafts: readonly Draft[], themed: boolean): ScreenBlock[
     if (draft.kind === "note") return OWN_SAID.test(draft.text) ? [] : [draft]
     if (draft.kind === "tool") {
       if (draft.tool.name === "" && draft.tool.arg === "") return []
+      if (draft.tool.name === "" && ANSWERED.test(draft.tool.arg))
+        return [{ ...draft.tool, state: "ok", result: draft.result, diff: [], answers: answersOf(draft.result) }]
       const signed = draft.diff.some((line) => line.kind !== "ctx")
       const diff = signed
         ? draft.diff.map((line) => (line.kind === "ctx" ? { ...line, text: line.text.replace(/^ /, "") } : line))
@@ -395,7 +407,8 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
         block.kind === "tool" && block.state === "running" ? { ...block, state: "ok" as const } : block,
       )
     : blocks
-  const mode = lastRule === -1 ? undefined : (MODES.find(([said]) => said.test(footer))?.[1] ?? "ask")
+  const hidesMode = lastRule === -1 || menu !== null || (working && footer.trim() === "")
+  const mode = hidesMode ? undefined : (MODES.find(([said]) => said.test(footer))?.[1] ?? "ask")
   const draft = menu ? "" : typedDraft(screen, lastRule)
   return { blocks: settled, status, menu, working, ...(mode ? { mode } : {}), ...(draft ? { draft } : {}) }
 }

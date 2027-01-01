@@ -51,6 +51,7 @@ export interface RaiseGateInput {
   readonly press?: GatePress
   readonly workflow?: GateWorkflow
   readonly group?: string
+  readonly header?: string
   readonly look?: GateLook
   readonly replaces?: string
   readonly approval?: boolean
@@ -263,6 +264,7 @@ export class GatesStore {
         ...(input.press ? { press: input.press } : {}),
         ...(input.workflow ? { workflow: input.workflow } : {}),
         ...(group ? { group: group.slice(0, 200) } : {}),
+        ...(input.header ? { header: input.header.slice(0, 60) } : {}),
         ...(input.look ? { look: input.look } : {}),
         ...(old ? { replaces: old.id } : {}),
         ...(input.approval ? { approval: true } : {}),
