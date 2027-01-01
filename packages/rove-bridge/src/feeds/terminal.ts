@@ -1,5 +1,5 @@
 import { type CardPress, type CardSeen, pressCard, readCard } from "@sma1lboy/rove-core/engine/screen/press-card.ts"
-import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
+import { withHostDelivery } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { bracketedPasteActive, encodePaste } from "@sma1lboy/rove-core/engine/session/paste-readiness.ts"
 import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
@@ -206,7 +206,7 @@ export class TerminalForwarder {
     readerOf: (pid: number, command: readonly string[]) => Promise<PaneReader>,
   ): Promise<Pasted> {
     const data = encodePaste(text.replaceAll("\x1b", "").replace(/\r?\n/g, "\r"), true)
-    return withDeliveryLock(stream, async () => {
+    return withHostDelivery(stream, async () => {
       const { sessions } = await this.pty.request<{ sessions: readonly PtySessionInfo[] }>("pty.list")
       const session = sessions.find((row) => row.key === stream)
       const reader = session?.alive && session.pid ? await readerOf(session.pid, session.command) : "none"
