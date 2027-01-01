@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -38,14 +47,12 @@ function scratch(): string {
   return mkdtempSync(join(tmpdir(), "rove-rw-"))
 }
 
-function fakeRemoteFiles(files: Map<string, string>) {
-  return (command: string, stdin?: string) => {
-    const name = /'([^']+)'$/.exec(command)?.[1] ?? ""
-    if (command.includes("cat >")) files.set(name, stdin ?? "")
-    else if (!files.has(name)) return { ok: false, out: `${name}: No such file` }
-    return { ok: true, out: files.get(name) ?? "" }
+const shellIn =
+  (dir: string, before = "", arrives: (stdin?: Buffer) => Buffer | undefined = (stdin) => stdin) =>
+  (command: string, stdin?: Buffer) => {
+    const res = spawnSync("sh", ["-c", `${before}${command}`], { cwd: dir, input: arrives(stdin) })
+    return { ok: res.status === 0, out: res.status === 0 ? res.stdout : res.stderr }
   }
-}
 
 describe("a workspace on another machine", () => {
   test("rx runs the command in the worktree and passes quotes, stdin and the exit code through", () => {
@@ -190,9 +197,12 @@ describe("a workspace on another machine", () => {
   })
 
   test("the file tools read a range, write through stdin, and edit only an unambiguous match", () => {
-    const files = new Map([["a.ts", "one\ntwo\none\n"]])
-    const run = fakeRemoteFiles(files)
+    const dir = scratch()
+    const text = (name: string) => readFileSync(join(dir, name), "utf8")
+    writeFileSync(join(dir, "a.ts"), "one\ntwo\none\n")
+    const run = shellIn(dir)
     expect(callWorkspaceTool(run, "read", { path: "a.ts" })).toBe("one\ntwo\none\n")
+    expect(callWorkspaceTool(run, "read", { path: "a.ts", offset: 2, limit: 1 })).toMatch(/^two\n/)
     expect(() => callWorkspaceTool(run, "read", { path: "missing.ts" })).toThrow(/No such file/)
     expect(() => callWorkspaceTool(run, "edit", { path: "a.ts", old_string: "one", new_string: "1" })).toThrow(
       /occurs 2 times/,
@@ -200,14 +210,35 @@ describe("a workspace on another machine", () => {
     expect(() => callWorkspaceTool(run, "edit", { path: "a.ts", old_string: "nine", new_string: "9" })).toThrow(
       /not found/,
     )
-    callWorkspaceTool(run, "edit", { path: "a.ts", old_string: "two", new_string: "2" })
-    expect(files.get("a.ts")).toBe("one\n2\none\n")
-    callWorkspaceTool(run, "write", { path: "b.ts", content: "new\n" })
-    expect(files.get("b.ts")).toBe("new\n")
+    callWorkspaceTool(run, "edit", { path: "a.ts", old_string: "two", new_string: "zwölf" })
+    expect(text("a.ts")).toBe("one\nzwölf\none\n")
+    callWorkspaceTool(run, "write", { path: "new/it's b.ts", content: "new\n" })
+    expect(text("new/it's b.ts")).toBe("new\n")
+  })
+
+  test("an edit changes only the matched bytes, whatever the login shell prints and however the file is encoded", () => {
+    const dir = scratch()
+    const file = join(dir, "a.sh")
+    writeFileSync(file, Buffer.from("caf\xe9 = 1\nkey = old\n", "latin1"), { mode: 0o755 })
+    const run = shellIn(dir, "echo Welcome; trap 'echo Bye' EXIT; ")
+    callWorkspaceTool(run, "edit", { path: "a.sh", old_string: "old", new_string: "new" })
+    expect(readFileSync(file).toString("latin1")).toBe("caf\xe9 = 1\nkey = new\n")
+    expect(statSync(file).mode & 0o777).toBe(0o755)
+    expect(callWorkspaceTool(run, "read", { path: "a.sh", offset: 2 })).toBe("key = new\n")
+  })
+
+  test("a file whose new content arrives only in part stays as it was", () => {
+    const dir = scratch()
+    writeFileSync(join(dir, "a.ts"), "the old content\n")
+    const run = shellIn(dir, "", (stdin) => stdin?.subarray(0, 5))
+    expect(() => callWorkspaceTool(run, "write", { path: "a.ts", content: "the new content\n" })).toThrow(
+      /a\.ts was not changed/,
+    )
+    expect(readFileSync(join(dir, "a.ts"), "utf8")).toBe("the old content\n")
   })
 
   test("the MCP server lists its tools, reports a failed call as a tool error, and ignores notifications", () => {
-    const run = () => ({ ok: false, out: "ssh: connection refused" })
+    const run = () => ({ ok: false, out: Buffer.from("ssh: connection refused") })
     const listed = mcpReply(run, { id: 1, method: "tools/list" }) as { result: { tools: { name: string }[] } }
     expect(listed.result.tools.map((t) => t.name)).toEqual(["read", "write", "edit"])
     const failed = mcpReply(run, { id: 2, method: "tools/call", params: { name: "read", arguments: { path: "a" } } })

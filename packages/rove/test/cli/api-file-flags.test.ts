@@ -7,7 +7,6 @@ const NOT_READ: Readonly<Record<string, string>> = {
   "add --profile": "names a saved profile",
   "adopt --worktree": "names a directory; no file text comes back",
   "batch --file": "only the CLI may pass it, and it reads its own file",
-  "panel-show --path": "shown on the owner's own screen, relative to the worktree",
   "session-move --target-repo": "names a directory; no file text comes back",
   "tab-new --file": "already held inside the worktree for every caller, links resolved",
   "update --project": "names a directory; no file text comes back",

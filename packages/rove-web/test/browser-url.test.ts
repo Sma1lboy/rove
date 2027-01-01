@@ -79,6 +79,16 @@ describe("canFrame", () => {
     expect(canFrame("http://localhost:3000/", local, false)).toBe("remote")
   })
 
+  test("an app under another name for this computer goes through the bridge, or its sign-in cookie is lost", () => {
+    const at = (rove: string, url: string) =>
+      canFrame(url, { origin: `http://${rove}:7961`, hostname: rove }, true, false, { ports: true })
+    expect(at("127.0.0.1", "http://localhost:3000/")).toBe("proxy")
+    expect(at("localhost", "http://127.0.0.1:3000/")).toBe("proxy")
+    expect(at("localhost", "http://localhost:3000/")).toBe("yes")
+    expect(canFrame("http://localhost:3000/", local, true, false, { ports: true, direct: true })).toBe("yes")
+    expect(at("127.0.0.1", "http://127.0.0.1:3000/")).toBe("yes")
+  })
+
   test("the page's own origin is never framed", () => {
     expect(canFrame("http://127.0.0.1:7961/x", local)).toBe("self")
     expect(canFrame("https://rove.example.com/", remote)).toBe("self")
@@ -90,7 +100,7 @@ describe("canFrame", () => {
     const [older, now] = [{ ports: true }, { ports: true, lan: true }]
     expect(seen("http://localhost:3430/", older)).toBe("proxy")
     expect(seen("http://127.0.0.1:5173/app", older)).toBe("proxy")
-    expect(seen("http://localhost:3430/", now, true)).toBe("yes")
+    expect(seen("http://127.0.0.1:3430/", now, true)).toBe("yes")
     expect(seen("https://localhost:8443/", older)).toBe("remote")
     expect(seen("http://192.168.1.20:8080/", older)).toBe("unreachable")
     for (const here of [false, true])

@@ -134,7 +134,7 @@ const ALL: readonly Scene[] = [
   { name: "mods", steps: ["Mods"], phone: ["More", "Mods"] },
   { name: "mods-market", steps: ["Mods", "Market"], phone: ["More", "Mods", "Market"] },
   { name: "mods-installed", steps: ["Mods", "Installed"], phone: ["More", "Mods", "Installed"] },
-  { name: "inbox", steps: ["Inbox 10"], phone: ["Inbox"] },
+  { name: "inbox", steps: ["Inbox 6"], phone: ["Inbox"] },
   { name: "inbox-bot", steps: ["Waiting for you"] },
   { name: "bots", steps: ["Bots"] },
   { name: "bots-roles", steps: ["Bots", "See roles"] },

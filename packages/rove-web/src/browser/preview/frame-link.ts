@@ -15,7 +15,7 @@ const LOOK_MS = 50
 const SILENT_MS = 8000
 const DRAW_MS = 8000
 
-export type PreviewTrouble = "port" | "cookies" | "away"
+export type PreviewTrouble = "port" | "cookies" | "away" | "calls"
 
 export interface PreviewWatch {
   readonly origin: string
@@ -183,6 +183,7 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     const type = e.data?.type
     if (type === "rove.preview.page" && e.ports[0]) connect(e.ports[0])
     else if (type === "rove.preview.refused" || type === "rove.preview.noworker") preview.onTrouble("cookies")
+    else if (type === "rove.preview.calls") preview.onTrouble("calls")
     else if (type === "rove.preview.unproven") preview.onTrouble("away")
     else if (type === "rove.preview.outer" && admit) {
       drop()

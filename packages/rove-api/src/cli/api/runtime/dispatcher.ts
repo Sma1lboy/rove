@@ -32,6 +32,23 @@ export function noReplyAddress(self: Dispatcher): ApiError {
   )
 }
 
+export async function unconfirmedSender(daemon: DaemonRpc, taskId: string): Promise<ApiError> {
+  const to = await daemon
+    .request<{ task: SerializedTask }>("task.get", { taskId })
+    .then((res) => res.task.dispatcher)
+    .catch(() => undefined)
+  return new ApiError(
+    `not sent: $ROVE_TASK_ID names session ${taskId}, but Rove could not confirm that this command runs in it, so it does not know whom a send without --task-id is for`,
+    "MISSING_TARGET",
+    to && !to.group
+      ? {
+          hint: `to answer the session that started ${taskId}, pass --task-id ${to.taskId} --tab ${to.tabId}; for another one, pass its id`,
+          nextCommandArgs: ["api", "get-task", "--task-id", to.taskId],
+        }
+      : { hint: "pass --task-id with the id of the session you mean", nextCommandArgs: ["api", "list"] },
+  )
+}
+
 export async function resolveDispatcherTab(
   runtime: ApiRuntime,
   daemon: DaemonRpc,

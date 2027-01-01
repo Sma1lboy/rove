@@ -8,14 +8,20 @@ export function useThreadFollowsGrowth(
   pinned: RefObject<boolean>,
   shown: boolean,
   lastTop?: RefObject<number>,
+  slot?: RefObject<HTMLElement | null>,
+  chat?: string,
 ): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another chat starts without kept room
   useLayoutEffect(() => {
     const over = float.current
     const list = thread.current
     if (!shown || !list) return
+    let statusRoom = 0
     const fit = () => {
       if (over) {
-        list.style.paddingBottom = `${over.offsetHeight}px`
+        const status = slot?.current
+        if (status) statusRoom = status.offsetHeight + Number.parseFloat(getComputedStyle(status).marginBottom)
+        list.style.paddingBottom = `${over.offsetHeight + (status ? 0 : statusRoom)}px`
         list.style.scrollPaddingBottom = list.style.paddingBottom
       }
       if (pinned.current) {
@@ -38,7 +44,7 @@ export function useThreadFollowsGrowth(
       watchSizes.disconnect()
       list.removeEventListener("toggle", fit, true)
     }
-  }, [shown, thread, float, pinned, lastTop])
+  }, [shown, thread, float, pinned, lastTop, slot, chat])
 }
 
 export function runningToolInView(list: HTMLElement, bottom: number): boolean {

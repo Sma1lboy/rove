@@ -262,13 +262,21 @@ describe("bare send replies to the dispatcher", () => {
     expect(calls).toHaveLength(0)
   })
 
-  it("an INHERITED env falls back to the active task instead of the stranger's dispatcher", async () => {
+  it("a session Rove cannot confirm is refused and told its dispatcher, never routed to the active task", async () => {
     await asSession("worker-1", "tab-9", { detached: true })
+    process.env.ROVE_TASK_ID = "worker-1"
     const client = workerClient({ taskId: "disp-1", tabId: "tab-2" })
     client.replay.push({ channel: "active-task", payload: { taskId: "active-1" } })
     const { calls, deliver } = recordingDelivery()
-    await invokeVerb("send", ["--prompt", "hi"], { client, runtime: stubRuntime({ deliverPrompt: deliver }) })
-    expect(calls[0].target.id).toBe("active-1")
+    const refused = await invokeVerb("send", ["--prompt", "hi"], {
+      client,
+      runtime: stubRuntime({ deliverPrompt: deliver }),
+    }).catch((err: unknown) => err)
+    expect(refused).toMatchObject({
+      code: "MISSING_TARGET",
+      data: { hint: expect.stringContaining("--task-id disp-1 --tab tab-2") },
+    })
+    expect(calls).toHaveLength(0)
   })
 
   it("an INHERITED env sends no [ROVE PEER] prefix — impersonation is worse than anonymity", async () => {

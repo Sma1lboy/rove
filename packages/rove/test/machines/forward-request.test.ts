@@ -26,7 +26,7 @@ afterEach(() => {
 
 async function machineThat(answers: (name: string) => string | "drop" | "freeze"): Promise<void> {
   let frozen = false
-  const path = localDaemonSocketPath("far")
+  const path = localDaemonSocketPath("far", undefined, { host: "far" })
   mkdirSync(dirname(path), { recursive: true })
   const up = createServer((conn) => {
     conn.on("error", () => {})

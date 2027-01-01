@@ -17,7 +17,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `MISSING_VERB` | `rove api` called with no verb |
 | `BAD_VERB` | Unknown verb or `schema` target |
 | `UNKNOWN_VERB` | Removed verb (`nextCommandArgs` gives replacement) |
-| `MISSING_FLAG` | Required flag omitted |
+| `MISSING_FLAG` | Required flag omitted, or `--task-id`, `--task-ids`, `--group` or `--tab` given empty (an unset shell variable) |
 | `BAD_FLAG` | Unknown, invalid, or unparseable flag |
 | `BAD_TAB` | Invalid `--tab` (or `send --tab new`) |
 | `BAD_DAEMON` | Daemon unreachable or failed to start. A daemon that accepts connections but does not answer gets about 20 seconds first; the verb itself has not been sent, so it is safe to run again |
@@ -40,7 +40,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PUSH_FAILED` | Branch push failed during `publish` or `land` |
 | `MACHINE_VERSION_SKEW` | Remote Rove is too old for the request |
 | `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |
-| `MISSING_TARGET` | No `--task-id`, calling session, or active session |
+| `MISSING_TARGET` | No `--task-id`, calling session, or active session. Also `send` without `--task-id` from a process with `$ROVE_TASK_ID` that Rove cannot confirm runs in that session; the hint names the session that started it |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
 | `BAD_REF` | `verify` got an empty or unknown `--base`, or found no base ref to diff against |
 | `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository. Also `verify`, `publish`, `integrate`, `sync`, and `delete --delete-remote` on a session whose worktree is on another machine (run `verify` with `--machine`) or in an `ssh://` workspace: the message names the computer to do it on, and nothing was done here |
@@ -61,7 +61,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |
 | `NO_EDITOR` | No configured or installed TTY editor found |
-| `OUTSIDE_WORKTREE` | `panel-show --view browser --path` leads out of the task's worktree and of every other worktree and project of a session, or into `.git` |
+| `OUTSIDE_WORKTREE` | `panel-show --view browser --path` leads out of the task's worktree, or into `.git`, for a caller limited to the worktree, such as a restricted MCP client |
 | `PANE_NOT_FOUND` | Mod pane not found on enabled mods |
 | `TAB_NOT_SPLITTABLE` | `tab-split` on a non-terminal tab |
 | `LAST_LEAF` | `tab-split --action close` on sole pane |

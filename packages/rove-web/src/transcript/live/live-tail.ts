@@ -55,9 +55,20 @@ export function liveTail(
   return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
 }
 
+const words = (block: ScreenBlock): string | null =>
+  block.kind === "user" ? letters(block.parts.map(partText).join("")) : null
+
+export function withoutWaiting(tail: Tail, waiting: readonly string[]): Tail {
+  if (waiting.length === 0) return tail
+  const rows = new Set(waiting.map(letters))
+  const shownBelow = (block: ScreenBlock, i: number) =>
+    block.kind === "user" && (i > 0 || block.queued === true || tail.from === null) && rows.has(words(block) ?? "")
+  return tail.blocks.some(shownBelow) ? { ...tail, blocks: tail.blocks.filter((b, i) => !shownBelow(b, i)) } : tail
+}
+
 export function withoutSending(tail: Tail, sending: readonly string[]): Tail {
   const [first, ...rest] = tail.blocks
   if (tail.from !== null || first?.kind !== "user") return tail
-  const said = letters(first.parts.map(partText).join(""))
+  const said = words(first)
   return sending.some((text) => letters(text) === said) ? { from: null, blocks: rest, underSent: true } : tail
 }

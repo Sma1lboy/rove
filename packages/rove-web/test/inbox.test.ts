@@ -8,7 +8,9 @@ import { leftToBot } from "../src/inbox/inbox-helpers.ts"
 import {
   PEEK_LINES,
   availableAttention,
+  finishedCount,
   inboxBadge,
+  inboxName,
   nextAttention,
   nextPeekTail,
   pendingCount,
@@ -94,6 +96,32 @@ test("a known closed tab hides its engine item but keeps independent gates and d
   expect(availableAttention(payload, { a: [{ id: "tab-2" }] })).toEqual([gate, delivery])
   expect(pendingCount(payload, {})).toBe(payload.attention.length)
   expect(pendingCount({ ...payload, attention: [{ ...gate, later: true }, delivery] }, {})).toBe(1)
+})
+
+test("the number counts what waits for you, one per row, and finished sessions stand apart", () => {
+  const row = { taskId: "a", tabId: null, at: 1, unread: true }
+  const asked = (id: string) => ({ ...row, state: "decision_needed", gateId: id })
+  const gate = (id: string, group?: string) =>
+    ({ id, group, status: "open" }) as unknown as import("rove-bridge/protocol").GateRow
+  const payload = {
+    tasks: [{ id: "a", deleting: false } as import("rove-bridge/protocol").TaskRow],
+    gates: [gate("g-1", "set"), gate("g-2", "set"), gate("g-3")],
+    attention: [
+      asked("g-1"),
+      asked("g-2"),
+      asked("g-3"),
+      { ...row, state: "permission_needed" },
+      { ...row, state: "error" },
+      { ...row, state: "turn_complete" },
+      { ...row, state: "turn_complete" },
+      { ...row, state: "turn_complete", later: true },
+    ],
+  }
+  expect(pendingCount(payload, {})).toBe(4)
+  expect(finishedCount(payload, {})).toBe(2)
+  expect(pendingCount(null, {})).toBe(0)
+  expect(inboxName(1, 2)).toBe("Inbox 1, 2 ready for review")
+  expect(inboxName(0, 1)).toBe("Inbox, 1 ready for review")
 })
 
 test("a Webhooks row whose channel went to a bot leaves the rail until a session opens on it", () => {

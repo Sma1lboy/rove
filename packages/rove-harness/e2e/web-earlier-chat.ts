@@ -178,7 +178,7 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
     await current("picking another tab of the session")
   }
   await open()
-  await (phone ? page.locator('[data-phone-tabs] [data-tab="inbox"]') : page.getByText(/^Inbox \d+$/).first()).click()
+  await (phone ? page.locator('[data-phone-tabs] [data-tab="inbox"]') : page.locator(".inbox-chip").filter({ visible: true }).first()).click()
   await page
     .locator(phone ? "main button" : "[data-inbox-main]")
     .filter({ hasText: TITLE })

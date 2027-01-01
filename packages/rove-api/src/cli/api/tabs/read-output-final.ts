@@ -54,3 +54,40 @@ export async function readFinalMessage(
     page = await older(page.olderCursor)
   }
 }
+
+const TURN_PAGES = 3
+
+export interface Answered {
+  readonly at: string
+  readonly questions: readonly string[]
+  readonly answer: string
+}
+
+function asked(input: unknown): string[] {
+  const list = (input as { questions?: unknown } | null)?.questions
+  return Array.isArray(list) ? list.flatMap((q) => (typeof q?.question === "string" ? [q.question] : [])) : []
+}
+
+export async function readAnswered(
+  newest: ReadOutputEnvelope,
+  older: (cursor: string) => Promise<ReadOutputEnvelope>,
+): Promise<Answered[]> {
+  const pageOf = (read: ReadOutputEnvelope) => (read.history?.messages ?? []) as readonly Message[]
+  const prompted = (message: Message) => message.role === "user" && message.blocks.some(({ type }) => type === "text")
+  let page = newest
+  let messages = pageOf(page)
+  for (let n = 1; n < TURN_PAGES && page.olderCursor && !messages.some(prompted); n++) {
+    page = await older(page.olderCursor)
+    messages = [...pageOf(page), ...messages]
+  }
+  const open = new Map<string, readonly string[]>()
+  const answered: Answered[] = []
+  for (const message of messages)
+    for (const block of message.blocks) {
+      if (block.type === "tool_call" && asked(block.input).length > 0) open.set(block.callId, asked(block.input))
+      if (block.type !== "tool_result" || block.isError) continue
+      const questions = open.get(block.callId)
+      if (questions) answered.push(clipStrings({ at: message.timestamp, questions, answer: block.output }) as Answered)
+    }
+  return answered
+}

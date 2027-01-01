@@ -23,6 +23,7 @@ import {
   readOwnDispatcher,
   recordSend,
   resolveDispatcherTab,
+  unconfirmedSender,
   withPeerProvenance,
 } from "../../runtime/dispatcher.ts"
 import { modPrompt } from "../../runtime/mod-prompt.ts"
@@ -79,6 +80,8 @@ async function resolveSendTask(
     return { taskId: dispatcher.taskId, tab: tab ?? (await resolveDispatcherTab(ctx.runtime, daemon, dispatcher)) }
   }
   if (own) throw noReplyAddress(own.self)
+  const named = ctx.caller.cli ? process.env.ROVE_TASK_ID : undefined
+  if (named) throw await unconfirmedSender(daemon, named)
   const active = await resolveActiveTaskId(daemon)
   if (!active) {
     throw new ApiError("no --task-id given and no active task — open a task first or pass --task-id", "MISSING_TARGET")

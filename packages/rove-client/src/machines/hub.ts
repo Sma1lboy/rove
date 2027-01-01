@@ -394,11 +394,13 @@ export class MachineHub {
     if (!peer.hostname && !peer.homeDir) return
     const identity = { hostname: peer.hostname, homeDir: peer.homeDir, daemonPid: peer.daemonPid }
     setMachineIdentity(alias, identity)
-    const duplicate = duplicateAliasOf(readMachines(loadStateFile()), alias, identity)
+    const shown = new Set(this.machinesAcc.get().flatMap((row) => (row.duplicateOf ? [] : [row.alias])))
+    const machines = Object.entries(readMachines(loadStateFile())).filter(([name]) => shown.has(name))
+    const duplicate = duplicateAliasOf(Object.fromEntries(machines), alias, identity)
     this.setStatus(alias, {
       hostname: peer.hostname || undefined,
       version: peer.roveVersion || undefined,
-      ...(duplicate ? { duplicateOf: duplicate } : {}),
+      duplicateOf: duplicate ?? undefined,
     })
   }
 
