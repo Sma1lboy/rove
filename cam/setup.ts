@@ -54,7 +54,7 @@ if (has("05")) await cam.shot("05", null, async () => {
   await cam.beat(350)
   await cam.move({ x: box.x + box.width * 0.6, y: box.y + box.height + 70 })
   await cam.slow(1)
-  await cam.until("installed", async () => /需要登录/.test(await dialog.innerText()), { timeout: 240 })
+  await cam.until("installed", async () => /已安装，还没登录|需要登录/.test(await dialog.innerText()), { timeout: 240 })
   await cam.beat(1200)
   await cam.plate("installed")
   await cam.lens(WHOLE)
