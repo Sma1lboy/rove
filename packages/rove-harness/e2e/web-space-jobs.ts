@@ -29,7 +29,7 @@ async function decide(owner: Person, phone: boolean, question: string, choice: s
   const { page } = owner
   const inbox = phone ? page.locator('[data-phone-tabs] [data-tab="inbox"]') : page.locator(".inbox-chip")
   await inbox.filter({ visible: true }).first().click()
-  await page.getByText(question).filter({ visible: true }).first().click()
+  await page.getByText(question).and(page.locator(":not([data-pill-toast] *)")).filter({ visible: true }).first().click()
   const button = page.getByRole("button", { name: choice, exact: true }).filter({ visible: true })
   await button.waitFor()
   const asked = page.getByText(question).filter({ visible: true }).last()

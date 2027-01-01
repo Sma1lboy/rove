@@ -75,6 +75,8 @@ bot-faces.chromium	chromium	site	90	16	ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/w
 bot-faces.webkit	webkit	site webkit	120	16	ROVE_WALK_BROWSER=webkit ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/web-bot-faces.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
 phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
+rail-keys.chromium	chromium	site		10	bun e2e/web-rail-keys.ts
+rail-keys.webkit	webkit	site webkit		10	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-keys.ts
 inbox-long.chromium	chromium	site	20	11	ROVE_INBOX_SHOTS=/tmp/shots bun e2e/web-inbox-long.ts
 inbox-long.webkit	webkit	site webkit	30	11	ROVE_WALK_BROWSER=webkit ROVE_INBOX_SHOTS=/tmp/shots bun e2e/web-inbox-long.ts
 tour-phone.chromium	chromium	-	200		ROVE_TOUR_AUDIT=1 bun e2e/tour/tour.ts --viewports phone --variants light --out /tmp/shots

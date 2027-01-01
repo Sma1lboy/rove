@@ -1,6 +1,6 @@
 import { chmod, readdir, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { SLEPT_MS, comeBack, leave, must, restartBridge, restartDaemon, roveAsync, row, taskApi, chatCount, chatShows } from "./harness.ts"
+import { SLEPT_MS, comeBack, leave, must, restartBridge, restartDaemon, roveAsync, row, taskApi, chatCount, chatShows, until } from "./harness.ts"
 import { A, type Scenario, WEB_DIST, caughtUp, go, missed, openChat, sendOnce } from "./steps.ts"
 
 export const DESKTOP: readonly Scenario[] = [
@@ -130,8 +130,12 @@ export const DESKTOP: readonly Scenario[] = [
       await run.step("the page is hidden", () => leave(page, false))
       const assets = join(WEB_DIST, "assets")
       const moved: string[] = []
+      const restore = async () => {
+        for (const f of moved.splice(0)) await rename(join(assets, `${f}.away`), join(assets, f)).catch(() => {})
+      }
+      let reloads = 0
       try {
-        await run.step("the web client is rebuilt (every lazy chunk the page knows is gone)", async () => {
+        await run.step("the web client is rebuilt (the chunks this page knows are gone, a reload gets the new ones)", async () => {
           const entry = await page.evaluate(() =>
             [...document.querySelectorAll<HTMLScriptElement>("script[src]")].map((s) => s.src.split("/").pop()),
           )
@@ -141,8 +145,19 @@ export const DESKTOP: readonly Scenario[] = [
             moved.push(f)
           }
           must(moved.length > 0, "no lazy chunks found to remove")
+          await page.route((url) => url.pathname === "/", async (route) => {
+            reloads++
+            await restore()
+            await route.continue()
+          })
         })
-        await run.step("the page comes back", () => comeBack(page, false))
+        await run.step("the page comes back and reloads itself", async () => {
+          await comeBack(page, false).catch((err: Error) => {
+            if (!/Execution context was destroyed/.test(err.message)) throw err
+          })
+          must(await until(async () => reloads > 0, 10_000), "the page kept the old build")
+          await page.waitForLoadState()
+        })
         for (const [name, shows] of [
           ["Routines", "Weekly dependency audit"],
           ["Issues", "PRs waiting on me"],
@@ -153,8 +168,9 @@ export const DESKTOP: readonly Scenario[] = [
             await page.getByText(shows).filter({ visible: true }).first().waitFor()
           })
         }
+        must(reloads === 1, `the page reloaded ${reloads} times`)
       } finally {
-        for (const f of moved) await rename(join(assets, `${f}.away`), join(assets, f)).catch(() => {})
+        await restore()
       }
     },
   },

@@ -49,12 +49,16 @@ async function moves(page: Page, name: string): Promise<{ pose: string; moved: b
   const face = page.locator('[data-rail-body] [data-row]').filter({ hasText: name }).locator("[data-bot-pose]").first()
   const box = await face.boundingBox()
   if (!box) throw new Error(`no face for ${name}`)
+  const pose = (await face.getAttribute("data-bot-pose")) ?? ""
+  const drawn = () =>
+    face.evaluate((el) => `${el.outerHTML} ${el.getAnimations({ subtree: true }).filter((one) => one.playState === "running").length}`)
+  const resting = AT_REST.includes(pose)
   const seen = new Set<string>()
   for (let i = 0; i < FRAMES; i++) {
-    seen.add((await page.screenshot({ clip: box })).toString("base64"))
+    seen.add(resting ? await drawn() : (await page.screenshot({ clip: box })).toString("base64"))
     await page.waitForTimeout(GAP_MS)
   }
-  return { pose: (await face.getAttribute("data-bot-pose")) ?? "", moved: seen.size > 1 }
+  return { pose, moved: seen.size > 1 || (resting && !/ 0$/.test([...seen][0] ?? "")) }
 }
 
 try {

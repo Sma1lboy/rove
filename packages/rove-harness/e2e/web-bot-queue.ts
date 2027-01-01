@@ -120,7 +120,11 @@ export async function botQueue(browser: Browser, origin: string, shots?: string)
     else if ((await row(a.page, FIRST).count()) !== 1)
       fail(`the sending device draws ${await row(a.page, FIRST).count()} rows for one message`)
     const onB = await waitQueue(b.page, FIRST, true)
-    if (!onB) fail(`the other device did not see "${FIRST}" in its queue`)
+    if (!onB) {
+      const late = await waitQueue(b.page, FIRST, true, 8000)
+      const holds = await b.page.evaluate(({ taskId, tabId }) => JSON.stringify(Reflect.get(globalThis, "__roveDemo").liveOf(taskId, tabId)?.followUpsWaiting), { taskId: TASK, tabId: TAB })
+      fail(`the other device did not see "${FIRST}" in its queue; later: ${late}, its data: ${holds}, sent: ${JSON.stringify(live).slice(0, 300)}`)
+    }
     if (!onB) return failures
 
     step()
