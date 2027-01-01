@@ -1,3 +1,5 @@
+import { homedir } from "node:os"
+import { join, parse } from "node:path"
 import { engineSpec } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import {
@@ -8,7 +10,12 @@ import {
   takeEveryAgentOut,
 } from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
 import { type AgentSetUp, engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
-import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import {
+  type EngineStatus,
+  detectEngineStatuses,
+  findProgram,
+  probeLaunchBinary,
+} from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import {
   ENGINE_PROFILES_STATE_KEY,
@@ -56,6 +63,7 @@ export interface EngineDeps {
   readonly update: (compute: (fresh: StateSnapshot) => StateSnapshot) => void
   readonly installed: () => Promise<readonly string[]>
   readonly statuses: (ids: readonly string[]) => Promise<readonly EngineStatus[]>
+  readonly programFound: (program: string) => Promise<boolean>
   readonly integrations: (ids: readonly string[]) => readonly EngineIntegration[]
   readonly engineName: (id: string) => string
   readonly defaultCommand: (id: string) => readonly string[]
@@ -74,6 +82,7 @@ export const realDeps: EngineDeps = {
     return installedEngineIds()
   },
   statuses: detectEngineStatuses,
+  programFound: (program) => probeLaunchBinary([program], findProgram).then((binary) => binary.found),
   integrations: engineIntegrations,
   engineName: engineDisplayName,
   defaultCommand: defaultEngineCommand,
@@ -263,15 +272,31 @@ async function runEngineRename(deps: EngineDeps, args: Args) {
   return { id, name: raw.length > 0 ? raw : deps.engineName(id) }
 }
 
+const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/
+
+function programOf(command: string): string {
+  const word = command.match(/^"([^"]+)"|^'([^']+)'|^(\S+)/)
+  const program = word?.[1] ?? word?.[2] ?? word?.[3] ?? ""
+  return program.startsWith("~/") ? join(homedir(), program.slice(2)) : program
+}
+
 async function runEngineAdd(deps: EngineDeps, args: Args) {
-  const name = typeof args.name === "string" ? args.name.trim() : ""
   const command = typeof args.command === "string" ? args.command.trim().split(/\s+/).join(" ") : ""
+  const program = programOf(command)
+  const name = (typeof args.name === "string" ? args.name.trim() : "") || parse(program).name
+  const image = typeof args.image === "string" ? args.image : ""
   const plain = (text: string, max: number) =>
     // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
     text.length > 0 && text.length <= max && !/[\u0000-\u001f\u007f]/.test(text)
-  if (!plain(name, NAME_MAX)) throw new BridgeError("BAD_ARGS", `name must be 1 to ${NAME_MAX} printable characters`)
   if (!plain(command, COMMAND_MAX)) {
     throw new BridgeError("BAD_ARGS", `command must be 1 to ${COMMAND_MAX} printable characters`)
+  }
+  if (!plain(name, NAME_MAX)) throw new BridgeError("BAD_ARGS", `name must be 1 to ${NAME_MAX} printable characters`)
+  if (image && (image.length > ICON_MAX || !PNG.test(image))) {
+    throw new BridgeError("BAD_ARGS", `image must be a PNG data URL under ${ICON_MAX} characters`)
+  }
+  if (!(await deps.programFound(program))) {
+    throw new BridgeError("NO_PROGRAM", `${program} is not on this computer`, { program })
   }
   const ids = await engineIds(deps, deps.load())
   const slug =
@@ -286,6 +311,7 @@ async function runEngineAdd(deps: EngineDeps, args: Args) {
     customEngineIds: [...strings(fresh, "customEngineIds"), id],
     [`engineCommand.${id}`]: command,
     [`engineName.${id}`]: name,
+    ...(image ? { [`engineIcon.${id}`]: image } : {}),
   }))
   return { id, name, command }
 }
@@ -306,7 +332,7 @@ async function runEngineSetCommand(deps: EngineDeps, args: Args) {
 async function runEngineSetIcon(deps: EngineDeps, args: Args) {
   const id = listedId(args, await engineIds(deps, deps.load()))
   const image = typeof args.image === "string" ? args.image : ""
-  if (image && (image.length > ICON_MAX || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image))) {
+  if (image && (image.length > ICON_MAX || !PNG.test(image))) {
     throw new BridgeError("BAD_ARGS", `image must be a PNG data URL under ${ICON_MAX} characters`)
   }
   deps.update(() => ({ [`engineIcon.${id}`]: image || undefined }))
@@ -435,7 +461,7 @@ export function createEngineOps(deps: EngineDeps): OpTable {
       kind: "write",
       destructive: true,
       wraps:
-        "state.json customEngineIds + engineCommand.<id> + engineName.<id>, as Settings → Engines `+ Add engine`; the id is made from the name",
+        "state.json customEngineIds + engineCommand.<id> + engineName.<id>, as Settings → Engines `+ Add engine`; the id is made from the name, a blank name is the program's, and a program that is not on this computer is refused (NO_PROGRAM)",
       run: (args) => runEngineAdd(deps, args),
     },
     "engine.setCommand": {

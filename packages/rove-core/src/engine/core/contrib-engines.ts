@@ -21,7 +21,9 @@ import {
   ANTIGRAVITY_ICON,
   CLINE_ICON,
   CODEBUDDY_ICON,
+  CRUSH_ICON,
   CURSOR_ICON,
+  DCODE_ICON,
   DEVIN_ICON,
   DROID_ICON,
   GEMINI_ICON,
@@ -29,9 +31,11 @@ import {
   HERMES_ICON,
   KILO_ICON,
   KIRO_ICON,
+  MASTRACODE_ICON,
   OPENCODE_ICON,
   QODER_ICON,
   QWEN_ICON,
+  VIBE_ICON,
 } from "../screen/engine-icons.ts"
 import { CONTRIB_ENGINE_SPECS, type ContribEngineSpec, isContribEngine } from "./engine-spec.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
@@ -139,7 +143,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     createHookAdapter: () => new OpencodeFamilyHookAdapter("kilo"),
     skillsDir: () => skillsDirUnder(join(userHome(), ".kilo")),
   },
-  mastracode: { ...S.mastracode!, createHookAdapter: () => new MastracodeHookAdapter() },
+  mastracode: { ...S.mastracode!, icon: MASTRACODE_ICON, createHookAdapter: () => new MastracodeHookAdapter() },
   qwen: {
     ...S.qwen!,
     icon: QWEN_ICON,
@@ -153,14 +157,21 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
       new ClaudeStyleHookAdapter("codebuddy", () => claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
     skillsDir: () => skillsDirUnder(claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
   },
-  vibe: { ...S.vibe!, createHookAdapter: () => new VibeHookAdapter(), skillsDir: () => skillsDirUnder(vibeHome()) },
+  vibe: {
+    ...S.vibe!,
+    icon: VIBE_ICON,
+    createHookAdapter: () => new VibeHookAdapter(),
+    skillsDir: () => skillsDirUnder(vibeHome()),
+  },
   crush: {
     ...S.crush!,
+    icon: CRUSH_ICON,
     createHookAdapter: () => new CrushHookAdapter(),
     skillsDir: () => skillsDirUnder(crushConfigDir()),
   },
   dcode: {
     ...S.dcode!,
+    icon: DCODE_ICON,
     createHookAdapter: () => new ClaudeStyleHookAdapter("dcode", dcodeHome, DCODE_HOOK_EVENT_MAP, "hooks.json"),
     skillsDir: () => skillsDirUnder(join(dcodeHome(), "agent")),
   },

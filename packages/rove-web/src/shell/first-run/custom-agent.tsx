@@ -1,53 +1,138 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { useRef } from "react"
+import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { useRef, useState } from "react"
+import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { engineIconsChanged, readIconFile } from "../../sessions/engine-icons.ts"
-import { dialog, toast } from "../../ui.ts"
-import { TextDialog } from "../../ui/controls/dialogs.tsx"
+import { closeDialog, dialog } from "../../ui.ts"
+import { EngineIcon } from "../../ui/brand/engine-icon.tsx"
+import { DialogShell } from "../../ui/controls/dialogs.tsx"
+import { FIELD, FIELD_LABEL } from "../../ui/controls/form.ts"
+import { FR_CUSTOM_ICON } from "../../ui/pages/first-run.ts"
 
-const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+const said = (err: unknown): string =>
+  err instanceof BridgeRequestError && err.code === "NO_PROGRAM"
+    ? t("firstRun.customMissing", { program: String(err.detail?.program ?? "") })
+    : err instanceof Error
+      ? err.message
+      : String(err)
 
-export function addCustomAgent(model: AppModel, onAdded: (id: string) => void): void {
-  const command = (name: string) =>
-    dialog.set(
-      <TextDialog
-        title={t("firstRun.customCommand", { name })}
-        placeholder={t("firstRun.customCommandHint")}
-        submitLabel={t("firstRun.customAdd")}
-        onSubmit={async (line) => {
-          const reply = await model.client.request<{ id?: string }>("engine.add", { name, command: line })
-          engineIconsChanged()
-          if (reply?.id) onAdded(reply.id)
+const firstWord = (command: string): string =>
+  (
+    command
+      .trim()
+      .match(/^"([^"]+)"|^'([^']+)'|^(\S+)/)
+      ?.slice(1)
+      .find(Boolean) ?? ""
+  )
+    .split(/[\\/]/)
+    .at(-1)
+    ?.replace(/\.[a-z0-9]+$/i, "") ?? ""
+
+function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: string) => void }) {
+  const [command, setCommand] = useState("")
+  const [name, setName] = useState("")
+  const [image, setImage] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const shown = name.trim() || firstWord(command)
+  const add = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      /* act-ok: 3 form has busy */
+      const reply = await model.client.request<{ id?: string }>("engine.add", {
+        command: command.trim(),
+        ...(name.trim() ? { name: name.trim() } : {}),
+        ...(image ? { image } : {}),
+      })
+      engineIconsChanged()
+      closeDialog()
+      if (reply?.id) onAdded(reply.id)
+    } catch (err) {
+      setError(said(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pick = (picked: File | undefined) =>
+    picked &&
+    void readIconFile(picked)
+      .then(setImage)
+      .catch((err: unknown) => setError(said(err)))
+  return (
+    <DialogShell title={t("firstRun.customTitle")} onClose={busy ? () => {} : closeDialog}>
+      <form
+        className={DIALOG_BODY}
+        data-field="custom-agent"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!busy && command.trim()) void add()
         }}
-      />,
-    )
-  dialog.set(
-    <TextDialog
-      title={t("firstRun.customName")}
-      submitLabel={t("firstRun.customNext")}
-      onSubmit={async (name) => {
-        setTimeout(() => command(name), 0)
-      }}
-    />,
+      >
+        <label className={FIELD}>
+          <span className={FIELD_LABEL}>{t("firstRun.customCommand")}</span>
+          <input
+            className={INPUT}
+            // biome-ignore lint/a11y/noAutofocus: the dialog's first field
+            autoFocus
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder={t("firstRun.customCommandHint")}
+            value={command}
+            onChange={(e) => {
+              setCommand(e.target.value)
+              setError(null)
+            }}
+          />
+        </label>
+        <label className={FIELD}>
+          <span className={FIELD_LABEL}>{t("firstRun.customName")}</span>
+          <input
+            className={INPUT}
+            spellCheck={false}
+            placeholder={firstWord(command)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <div className={FIELD}>
+          <span className={FIELD_LABEL}>{t("firstRun.customIcon")}</span>
+          <div className={FR_CUSTOM_ICON}>
+            <EngineIcon
+              icon={image ? { viewBox: "0 0 14 14", paths: [], image } : undefined}
+              seed={shown || "?"}
+              large
+            />
+            <Button variant="link" onClick={() => file.current?.click()}>
+              {t(image ? "firstRun.customIconOther" : "firstRun.customIconPick")}
+            </Button>
+            {image && (
+              <Button variant="link" onClick={() => setImage("")}>
+                {t("firstRun.customIconNone")}
+              </Button>
+            )}
+            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+          </div>
+        </div>
+        <ErrorLine>{error}</ErrorLine>
+        <div className={ACTIONS}>
+          <Button onClick={closeDialog} disabled={busy}>
+            {t("dialog.cancel")}
+          </Button>
+          <Button type="submit" tone="primary" busy={busy} disabled={!command.trim()}>
+            {t("firstRun.customAdd")}
+          </Button>
+        </div>
+      </form>
+    </DialogShell>
   )
 }
 
-export function CustomIcon({ model, id }: { model: AppModel; id: string }) {
-  const input = useRef<HTMLInputElement>(null)
-  const pick = (file: File | undefined) =>
-    file &&
-    void readIconFile(file)
-      /* act-ok: 3 the icon in the row changes when the save lands */
-      .then((image) => model.client.request("engine.setIcon", { id, image }))
-      .then(engineIconsChanged)
-      .catch((err: unknown) => toast(said(err), "error"))
-  return (
-    <>
-      <Button variant="link" data-field="first-run-icon" onClick={() => input.current?.click()}>
-        {t("firstRun.customIcon")}
-      </Button>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
-    </>
-  )
+export function addCustomAgent(model: AppModel, onAdded: (id: string) => void): void {
+  dialog.set(<CustomAgentDialog model={model} onAdded={onAdded} />)
 }

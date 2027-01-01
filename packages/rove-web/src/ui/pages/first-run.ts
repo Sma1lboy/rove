@@ -43,3 +43,4 @@ export const FR_AGENT_NAME =
 export const FR_AGENT_HAVE = { ready: "text-success", out: "text-warning" } as const
 export const FR_MORE_DOTS = "flex size-8 items-center justify-center gap-0.75 opacity-50 group-hover:opacity-85"
 export const FR_MORE_DOT = "size-0.75 bg-current"
+export const FR_CUSTOM_ICON = "flex items-center gap-3"

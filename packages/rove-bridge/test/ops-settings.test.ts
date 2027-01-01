@@ -233,6 +233,7 @@ function engineHarness(initial: Record<string, unknown> = {}, installed: string[
       }
     },
     installed: async () => installed,
+    programFound: async (program) => !program.includes("nope"),
     statuses: async (ids) =>
       ids.map(
         (vendor): EngineStatus => ({
@@ -396,7 +397,7 @@ describe("engine switches keep the section's invariants", () => {
     await expect(run(ops, "engine.rename", { id: "codex", name: "x".repeat(61) })).rejects.toThrow("printable")
   })
 
-  test("add lists a custom agent under an id made from its name, and refuses one without a name or a command", async () => {
+  test("add lists a custom agent whose program is on this computer, names it after the program when no name is given, and refuses one that is not there", async () => {
     const { ops, state } = engineHarness()
     const { result } = await run<{ id: string }>(ops, "engine.add", {
       name: " My Agent ",
@@ -408,10 +409,24 @@ describe("engine switches keep the section's invariants", () => {
       "engineCommand.my-agent": "my-agent --fast",
       "engineName.my-agent": "My Agent",
     })
+    const icon = "data:image/png;base64,iVBORw0KGgo="
+    const bare = await run<{ id: string; name: string }>(ops, "engine.add", {
+      command: "/opt/tools/aider.sh --yes",
+      image: icon,
+    })
+    expect(bare.result).toMatchObject({ id: "aider", name: "aider" })
+    expect(state["engineIcon.aider"]).toBe(icon)
     expect((await run<{ id: string }>(ops, "engine.add", { name: "Codex", command: "codex2" })).result.id).toBe(
       "codex-2",
     )
-    await expect(run(ops, "engine.add", { name: "", command: "x" })).rejects.toThrow("name")
+    await expect(run(ops, "engine.add", { command: "nope --x" })).rejects.toMatchObject({
+      code: "NO_PROGRAM",
+      detail: { program: "nope" },
+    })
+    await expect(run(ops, "engine.add", { command: '"/no where/nope" -x' })).rejects.toMatchObject({
+      detail: { program: "/no where/nope" },
+    })
+    expect(state.customEngineIds).toEqual(["my-agent", "aider", "codex-2"])
     await expect(run(ops, "engine.add", { name: "x", command: " " })).rejects.toThrow("command")
   })
 

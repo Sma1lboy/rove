@@ -123,6 +123,8 @@ async function show(view: (model: AppModel) => ReactElement): Promise<AppModel> 
       return promise
     }
     if (op === "engine.add") {
+      if (String((_args as { command?: string }).command).startsWith("nope"))
+        return Promise.reject(new BridgeRequestError("NO_PROGRAM", "nope is not on this computer", { program: "nope" }))
       engines = [...engines, engine("my-agent", "My Agent", { custom: true })]
       return Promise.resolve({ id: "my-agent" })
     }
@@ -294,7 +296,7 @@ test("a computer whose agent is ready starts the first session with it in one pr
   newSession.set(null)
 })
 
-test("the first page offers the other agents: a press names one on the button, and More ends with a custom one", async () => {
+test("the first page offers the other agents: a press names one on the button, and More ends with a custom one that is added only when its program is there", async () => {
   engines = [...engines, engine("pi", "Pi"), engine("opencode", "OpenCode")]
   env = { engines: [], signedOut: [], git: true, start: null }
   const model = await show((m) => <WelcomePane model={m} />)
@@ -309,19 +311,21 @@ test("the first page offers the other agents: a press names one on the button, a
     ["Custom…", true],
   ])
   await act(async () => items.at(-1)?.run?.())
-  const fill = async (text: string) => {
-    const input = container.querySelector<HTMLInputElement>("[data-dialogs] input")
+  const form = () => container.querySelector<HTMLFormElement>("[data-dialogs] [data-field=custom-agent]")
+  const add = async (command: string) => {
+    const input = form()?.querySelector("input")
     if (!input) throw new Error(container.textContent ?? "")
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text)
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, command)
       input.dispatchEvent(new Event("input", { bubbles: true }))
     })
-    await act(async () => input.form?.requestSubmit())
-    await act(async () => new Promise((done) => setTimeout(done, 0)))
+    await act(async () => form()?.requestSubmit())
   }
-  await fill("My Agent")
-  await fill("my-agent --fast")
-  expect(asked(model)).toContain('engine.add {"name":"My Agent","command":"my-agent --fast"}')
+  await add("nope --fast")
+  expect(form()?.textContent).toContain("nope is not on this computer")
+  await add("my-agent --fast")
+  expect(form()).toBeNull()
+  expect(asked(model)).toContain('engine.add {"command":"my-agent --fast"}')
   expect(container.querySelector("[aria-checked=true]")?.getAttribute("data-chip")).toBe("my-agent")
   expect(stage()).toBe("ready")
   menu.set(null)

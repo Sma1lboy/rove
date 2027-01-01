@@ -36,7 +36,6 @@ import {
 import { tc } from "../tui-copy.ts"
 import { AgentRow } from "./agent-row.tsx"
 import { accountOf, sourceOf, tintOf } from "./agents.ts"
-import { CustomIcon } from "./custom-agent.tsx"
 import { LackLine, asked, lackPressLabel, solveLack } from "./lack.tsx"
 import { setUpAgent } from "./set-up-path.ts"
 import { signInTo } from "./sign-in.ts"
@@ -331,7 +330,6 @@ export function InstallScreen({ model }: { model: AppModel }) {
       </p>
     )
     slot = main("start-first-task", t("firstRun.start"), () => finish(0))
-    foot = row?.custom && <CustomIcon model={model} id={id} />
   } else if (stage === "done") {
     title = t("firstRun.done", { name })
   }
