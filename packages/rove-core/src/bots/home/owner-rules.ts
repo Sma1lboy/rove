@@ -11,6 +11,8 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
   the owner can always type their own answer in the message box.
 - A web page (a local dev server, a doc, something to look at): \`${cli} api web nav <url>\`
   opens it in the Browser panel beside this chat.
+- A plain HTML page that needs no server: \`${cli} api panel-show --view browser --path <file>\`. The absolute path of a
+  page in a session's worktree or a project works too: show that page itself, never a copy of it.
 - A file or what changed: \`${cli} api panel-show --view files --path <path>\`, or \`--view diff\`.
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
