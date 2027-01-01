@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from "react"
 import { createRoot } from "react-dom/client"
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest"
 import { openNewBot } from "rove-web/src/bots/bots-dialog.tsx"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { type Locale, locale } from "rove-web/src/i18n/index.ts"
@@ -79,6 +79,8 @@ interface Held {
 let engines: ReturnType<typeof engine>[]
 let env: Record<string, unknown>
 let held: Record<string, Held>
+
+beforeAll(async () => void (await import("rove-web/src/shell/lazy-settings.tsx")), 120_000)
 
 beforeEach(() => {
   screen.narrow = false

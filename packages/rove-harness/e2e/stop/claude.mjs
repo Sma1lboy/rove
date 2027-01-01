@@ -55,7 +55,13 @@ function ask(text) {
   said.push({ user: text })
   leaf = save("user", text, leaf)
   hook("turn-start", "UserPromptSubmit")
-  if (!text.includes("take your time")) setTimeout(() => turn === mine && answer(text), 800)
+  if (text.includes("until told")) {
+    const wait = setInterval(() => {
+      if (turn === mine && !existsSync(join(home, "told"))) return
+      clearInterval(wait)
+      if (turn === mine) answer(text)
+    }, 50)
+  } else if (!text.includes("take your time")) setTimeout(() => turn === mine && answer(text), 800)
 }
 function answer(text) {
   const reply = `Answered: ${text}`

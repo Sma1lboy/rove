@@ -195,7 +195,8 @@ test("an engine whose screen the chat cannot read shows its running turn from th
   expect(shown("antigravity", "tab-1", "needs-input")).toBe("")
   expect(shown("antigravity", "tab-1", "done")).toBe("")
   expect(shown("antigravity", "tab-2", "running")).toBe("")
-  expect(shown("claude", "tab-1", "running")).toBe("")
+  expect(shown("claude", "tab-1", "running")).toBe("Working out the next step 4s")
+  expect(shown("claude", "tab-1", "done")).toBe("")
 })
 
 test("a tool's name is said once when its description already starts with it, and a command is left as written", () => {

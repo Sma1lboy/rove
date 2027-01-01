@@ -297,7 +297,7 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
               void steps.answer({ option: option.key })
             }}
           >
-            <span className={ASK_OPTION_LEAD}>
+            <span data-align-skip="a star sits in the middle of the marks' column" className={ASK_OPTION_LEAD}>
               {option.key === steps.chosen ? (
                 <Mark is="check" className="text-success" />
               ) : best ? (
