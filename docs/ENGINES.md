@@ -8,7 +8,7 @@ Start with Claude Code or Codex. You need an account with its maker: Anthropic f
 
 **In Rove on the web or desktop:**
 
-1. Open **Settings → Engines** and click **Install** beside the agent. If you do not see it there, open **Not installed**. On a computer the install opens on a page of its own that shows what the installer prints and then offers the sign-in; **‹ Engines** goes back while it runs, and Rove tells you when it is done. An agent that is installed but not signed in has **Sign in** on its row. Claude Code and Codex need no Node.js. With no session yet, the first page installs Claude Code with one click.
+1. Open **Settings → Engines** and click **Install** beside the agent. If you do not see it there, open **Not installed**. On a computer the install opens on a page of its own that shows what the installer prints and then offers the sign-in; **‹ Engines** goes back while it runs, and Rove tells you when it is done. An agent that is installed but not signed in has **Sign in** on its row. New session's agent menu has the same installs behind **Not installed yet**: pick one, and once it is installed New session has it chosen. Claude Code and Codex need no Node.js. With no session yet, the first page installs Claude Code with one click.
 2. Go back to the first page and click **Sign in to Claude** (or the agent you installed).
 
 **In a terminal** on macOS or Linux, run the maker's installer, then start the agent once and sign in:

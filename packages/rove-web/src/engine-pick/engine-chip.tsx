@@ -8,7 +8,7 @@ import { engineChipLabel } from "../new-session/new-session.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { ENGINE_MARKS } from "../ui/chat/composer.ts"
 import { EffortWord } from "./effort.tsx"
-import { type EngineChipCompare, EngineMenu } from "./engine-menu.tsx"
+import { type EngineAbsent, type EngineChipCompare, EngineMenu } from "./engine-menu.tsx"
 import { type EngineSets, type PanelEngine, modelLabel, setLabel } from "./engine-set.ts"
 
 const QUIET = "@max-sm/bar:group-data-tight/bar:sr-only"
@@ -25,6 +25,7 @@ export function EngineSetChip(props: {
   compare?: EngineChipCompare
   note?: ReactNode
   disabled?: boolean
+  absent?: EngineAbsent
 }) {
   const { engines, sets, compare, look } = props
   const id = useId()
@@ -93,6 +94,7 @@ export function EngineSetChip(props: {
           onDone={close}
           compare={compare}
           foot={props.note}
+          absent={props.absent}
         />
       )}
     </ChipPopover>

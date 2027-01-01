@@ -1,10 +1,66 @@
 import { CLIP } from "@sma1lboy/rove-ui/popover-recipes.ts"
-import { type ReactNode, useState } from "react"
-import type { EngineChipCompare } from "../engine-pick/engine-menu.tsx"
-import type { PickerEngine } from "../engine-pick/engine-set.ts"
+import { type ReactNode, useEffect, useState } from "react"
+import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
+import { startInstall } from "../engine-pick/engine-install.tsx"
+import type { EngineAbsent, EngineChipCompare } from "../engine-pick/engine-menu.tsx"
+import { panelRows } from "../engine-pick/engine-rows.ts"
+import type { EngineSets, PickerEngine } from "../engine-pick/engine-set.ts"
+import { requestRemembered } from "../lib/remembered.ts"
+import type { AppModel } from "../model.ts"
+import { useEnginesVersion } from "../sessions/engine-icons.ts"
+import { watchInstall } from "../settings/engines/install-page.tsx"
+import { useNarrow } from "../shell/layout.ts"
+import { openSettings } from "../shell/open-actions.ts"
 import type { StartFailure } from "../terminal/failure/engine-failure.tsx"
 import { TIGHT_MARK, TIGHT_WORD } from "../ui/chat/composer.ts"
 import { toggleEngine } from "./new-session.ts"
+
+function useAbsentEngines(model: AppModel, on: boolean, onInstalled: (id: string) => void): EngineAbsent | undefined {
+  const [rows, setRows] = useState<readonly PickerEngine[]>([])
+  const version = useEnginesVersion()
+  const offer = !useNarrow() && on
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version signals a refetch
+  useEffect(() => {
+    if (!offer) return
+    let live = true
+    void requestRemembered<{ engines: PickerEngine[] }>(model, "engines.list", { all: true })
+      .then((res) => live && setRows(res.engines.filter((e) => e.installable && e.installed === false)))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [model, version, offer])
+  if (!offer || rows.length === 0) return undefined
+  return {
+    engines: rows,
+    onPick(id) {
+      startInstall(model, id)
+      watchInstall(model, id, rows.find((e) => e.id === id)?.name ?? id, () => onInstalled(id))
+      openSettings(model, "engines")
+    },
+  }
+}
+
+export function BarEngineChip(props: {
+  model: AppModel
+  engines: readonly PickerEngine[]
+  missing?: ReadonlySet<string>
+  sets: EngineSets
+  onEngine: (id: string) => void
+  compare: EngineChipCompare
+}) {
+  const absent = useAbsentEngines(props.model, props.missing === undefined, props.onEngine)
+  return (
+    <EngineSetChip
+      look="bar"
+      engines={panelRows(props.engines, props.missing)}
+      sets={props.sets}
+      onEngine={props.onEngine}
+      compare={props.compare}
+      absent={absent}
+    />
+  )
+}
 
 export function TightLabel(props: { mark: ReactNode; word: string }) {
   return (

@@ -22,6 +22,11 @@ export interface EngineChipCompare {
   set(on: boolean): void
 }
 
+export interface EngineAbsent {
+  readonly engines: readonly PanelEngine[]
+  readonly onPick: (id: string) => void
+}
+
 interface View {
   readonly engine: string
   readonly part: "engine" | "model" | "effort"
@@ -154,19 +159,42 @@ export function EngineMenu(props: {
   inDialog?: boolean
   more?: ReactNode
   foot?: ReactNode
+  absent?: EngineAbsent
 }) {
-  const { engines, sets, compare } = props
+  const { engines, sets, compare, absent } = props
   const label = useId()
   const [view, setView] = useState<View | null>(null)
+  const [listing, setListing] = useState(false)
   const several = compare?.on === true
   const shown = engines.filter(
     (e) => (several ? compare.ids.includes(e.id) : e.id === sets.set.engine) && hasSettings(e),
   )
   const at = view && engines.find((e) => e.id === view.engine)
   const running = at?.id === props.running?.engine ? props.running : undefined
-  const up = () => setView(several && view && view.part !== "engine" ? { ...view, part: "engine" } : null)
+  const up = () => {
+    setListing(false)
+    setView(several && view && view.part !== "engine" ? { ...view, part: "engine" } : null)
+  }
 
   const menu = () => {
+    if (listing && absent)
+      return (
+        <ChoiceMenu
+          key="absent"
+          heading={t("enginePick.absent")}
+          options={absent.engines.map((e) => ({
+            id: e.id,
+            label: e.name,
+            mark: <EngineIcon icon={e.icon} seed={e.name} />,
+          }))}
+          value=""
+          onBack={up}
+          onPick={(id) => {
+            absent.onPick(id)
+            props.onDone()
+          }}
+        />
+      )
     if (at && view.part === "model")
       return (
         <ModelMenu
@@ -264,6 +292,17 @@ export function EngineMenu(props: {
                 {props.more}
               </>
             )}
+            {!!absent?.engines.length && (
+              <>
+                <div className={RULE} />
+                <MenuRow
+                  field="engines-absent"
+                  title={<span className="font-normal text-muted-foreground">{t("enginePick.absent")}</span>}
+                  value={String(absent.engines.length)}
+                  onOpen={() => setListing(true)}
+                />
+              </>
+            )}
             {compare?.offered && engines.length > 1 && (
               <>
                 <div className={RULE} />
@@ -290,7 +329,7 @@ export function EngineMenu(props: {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Tab" || e.key === "Enter") return e.stopPropagation()
-    if (e.key !== "Escape" || !view || e.nativeEvent.isComposing) return
+    if (e.key !== "Escape" || !(view || listing) || e.nativeEvent.isComposing) return
     e.preventDefault()
     e.stopPropagation()
     e.nativeEvent.stopImmediatePropagation()
@@ -309,7 +348,7 @@ export function EngineMenu(props: {
         {t("enginePick.title")}
       </span>
       {menu()}
-      {props.foot && !view && (
+      {props.foot && !view && !listing && (
         <div className="flex flex-none flex-col gap-2 border-t-hairline border-t-border px-edge-4 py-3 motion-safe:animate-fade-in w-narrow:px-5 w-narrow:pb-0">
           {props.foot}
         </div>
