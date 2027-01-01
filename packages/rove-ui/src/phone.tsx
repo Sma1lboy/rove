@@ -75,8 +75,6 @@ export function PhoneBar(props: {
 const LIST_FRAME =
   "flex min-h-0 w-full flex-1 gap-5 overflow-y-auto scrollbar-none px-3 scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
 export const PHONE_LIST = `${LIST_FRAME} flex-col pt-(--head-h,0px) after:-mt-5 after:h-[calc(var(--list-end,2rem)+var(--tabs-h,0px))] after:flex-none after:content-['']`
-export const PHONE_LIST_UP = `${LIST_FRAME} flex-col-reverse before:-mt-5 before:h-[calc(var(--list-end,2rem)+var(--tabs-h,0px))] before:flex-none before:content-['']`
-export const PHONE_LIST_UP_HEAD = "order-1 mb-auto pt-(--head-h,0px)"
 
 export function PhoneTitle({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (

@@ -12,7 +12,6 @@ import { botLine, isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
-import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { inboxBot, menu } from "../ui.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
@@ -58,7 +57,6 @@ function InboxLine({ card, inReview, twin }: { card: Card; inReview: boolean; tw
 
 export function InboxPage({ model }: { model: AppModel }) {
   useLocale()
-  const narrow = useNarrow()
   const botId = useStore(inboxBot) ?? undefined
   const icons = useEngineIcons(model)
   const {
@@ -142,7 +140,6 @@ export function InboxPage({ model }: { model: AppModel }) {
     <PhonePage
       title={t("inbox.phone.title")}
       keep="inbox"
-      up={narrow && !empty}
       rootRef={root}
       foot={
         clearable.length > 0 && (
@@ -152,6 +149,12 @@ export function InboxPage({ model }: { model: AppModel }) {
         )
       }
     >
+      {filterBot && (
+        <div className="flex">
+          <InboxBotFilter bot={filterBot} onClear={() => inboxBot.set(null)} />
+        </div>
+      )}
+      <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
       {empty && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
       {shown.map((group) => (
         <PhoneGroup key={group.section} label={`${t(`inbox.${group.section}`)} ${group.rows.length}`}>
@@ -159,12 +162,6 @@ export function InboxPage({ model }: { model: AppModel }) {
         </PhoneGroup>
       ))}
       {recent.length > 0 && <PhoneGroup label={t("inbox.recent")}>{recent.map((card) => row(card, false))}</PhoneGroup>}
-      <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
-      {filterBot && (
-        <div className="flex">
-          <InboxBotFilter bot={filterBot} onClear={() => inboxBot.set(null)} />
-        </div>
-      )}
       {peekCard && peek && peekCard.taskId && (
         <Sheet key={peek.id} label={peekCard.label} title={peekCard.label} onClose={closePeek}>
           {() => (

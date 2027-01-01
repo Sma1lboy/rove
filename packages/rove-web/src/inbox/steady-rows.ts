@@ -26,7 +26,7 @@ export function useSteadyRows(root: RefObject<HTMLElement | null>, keys: string)
   useLayoutEffect(() => {
     const list = root.current?.querySelector<HTMLElement>("[data-phone-list]")
     const was = seen.current
-    if (!list || !was || list.scrollTop > -1) return
+    if (!list || !was || list.scrollTop < 1) return
     const row = [...list.querySelectorAll<HTMLElement>(ROW)].find((el) => el.dataset.inboxRow === was.key)
     if (!row) return
     list.scrollTop += row.getBoundingClientRect().top - was.top

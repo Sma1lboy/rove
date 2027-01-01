@@ -265,7 +265,7 @@ try {
       const pad = document.createElement("div")
       pad.style.cssText = "flex:none;height:1200px"
       box?.append(pad)
-      if (box) box.scrollTop = box.dataset.phoneList === "up" ? -200 : 200
+      if (box) box.scrollTop = 200
     })
     await page.locator('[data-phone-head="small"]').waitFor()
     await review.evaluate((el) => {
@@ -288,6 +288,7 @@ try {
       await touch("touchEnd")
       await page.waitForTimeout(350)
     }
+    await review.evaluate((el) => el.scrollIntoView({ block: "center" }))
     const rowBox = await review.boundingBox()
     if (!rowBox) throw new Error("the Inbox row to swipe is not on screen")
     let moved = 0
@@ -302,8 +303,11 @@ try {
     const bar = await handleAll.boundingBox()
     check(!!bar && bar.height >= 44 && bar.y > 844 * 0.6, "Handle all is not a 44px control in the lower part of the screen")
     check(!!bar && bar.x + bar.width / 2 > 195 && bar.width < 240, "Handle all is not a small control on the right")
-    const lowest = await page.locator("main [data-inbox-row]").evaluateAll((rows) => Math.max(...rows.map((row) => row.getBoundingClientRect().bottom)))
-    check(!!bar && bar.y - lowest >= 16, `Handle all sits ${bar ? bar.y - lowest : 0}px under the last row, under 16`)
+    const lowest = await page.locator("main [data-phone-list]").filter({ visible: true }).evaluate((list) => {
+      list.scrollTop = list.scrollHeight
+      return Math.max(...[...list.querySelectorAll("[data-inbox-row]")].map((row) => row.getBoundingClientRect().bottom))
+    })
+    check(!!bar && bar.y - lowest >= 16, `at the end of the list Handle all sits ${bar ? bar.y - lowest : 0}px under the last row, under 16`)
     await handleAll.click()
     await page.waitForFunction((n) => document.querySelectorAll("main [data-inbox-row]").length < n, rows)
     await page.getByRole("button", { name: "Undo" }).click()
