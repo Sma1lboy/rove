@@ -36,6 +36,7 @@ export interface StepBrief {
   readonly file?: boolean
   readonly asks?: true
   readonly said?: string
+  readonly whole?: true
 }
 
 export type TitleOf = (taskId: string) => string | undefined
@@ -235,6 +236,7 @@ function briefOf(acts: readonly Act[]): StepBrief | null {
     summary,
     line: summary ? `${name} ${summary}` : name,
     ...(/^(?:edit|read|look)$/.test(kind) && summary ? { file: true } : {}),
+    ...(/^(?:listed|roveUse)$/.test(kind) ? { whole: true } : {}),
   }
 }
 

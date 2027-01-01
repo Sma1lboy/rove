@@ -257,7 +257,7 @@ const withBrief = (tool: ToolLine, brief: StepBrief) => ({
 
 function inWords(tool: ToolLine, titleOf: TitleOf, live: boolean) {
   const brief = stepBrief(tool, titleOf, false)
-  if (live) return withBrief(tool, brief)
+  if (live || brief.whole) return withBrief(tool, brief)
   if (brief.summary === "" || namesFile(tool.input)) return { ...tool, name: brief.name }
   const words = withBrief(tool, brief)
   return words.full === words.summary ? { ...words, full: tool.full } : words

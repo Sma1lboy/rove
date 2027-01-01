@@ -216,6 +216,11 @@ test("a session named through a shell variable is told by its title, and a loop 
     "Passing word to Opening hours and 1 more",
   )
   expect(said("rove api question-answer --task-id $id --option 1")).toBe("Answering a session's question")
+  locale.set("zh")
+  expect(said(`for id in ${one} ${two}; do rove api send --task-id $id --prompt hi; done`)).toBe(
+    "带句话给「Opening hours」和另外 1 个会话",
+  )
+  locale.set("en")
 })
 
 test("a running step that came as one line never shows a folder of the computer", () => {
@@ -245,6 +250,11 @@ test("listing tracked files and reading Rove's skill say so in both languages", 
   const both = () => [line("Bash", { command: "git ls-files" }), line("Skill", { skill: "rove" })]
   expect(both()).toEqual(["List files", "Look up how to use Rove"])
   expect(line("Skill", { skill: "pdf" })).toBe("Skill pdf")
+  const saved = (name: string, input: object, summary: string) =>
+    renderToStaticMarkup(<ToolRow tool={{ name, callId: "c", input, summary }} failed={false} show={{}} />).split(
+      "</summary>",
+    )[0]
+  expect(saved("Bash", { command: "git ls-files" }, "git ls-files")).not.toContain("git ls-files")
   locale.set("zh")
   expect(both()).toEqual(["列出文件", "看 Rove 的用法"])
   locale.set("en")

@@ -417,7 +417,7 @@ export const zh: typeof en = {
   },
   rove: {
     someone: "一个会话",
-    several: "{first}和另外 {n} 个会话",
+    several: "「{first}」和另外 {n} 个会话",
     botOpen: "打开 {name}",
     api: api.zh,
     cli: cli.zh,

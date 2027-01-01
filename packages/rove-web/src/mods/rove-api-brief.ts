@@ -282,7 +282,7 @@ export function roveApiBrief(
   const cli = api ? null : cliKey(call.path, a)
   const ids = (a.get("task-id") ?? a.get("task-ids") ?? "").split(/[\s,]+/).filter(Boolean)
   const first = ids.map(titleOf).find(Boolean)
-  const who = first && ids.length > 1 ? t("rove.several", { first, n: ids.length - 1 }) : first
+  const who = first
   const named = api ? apiKey(verb, a) : cli?.key
   if (!named) return null
   const which = api && !who && `${named}Nameless` in apiEn ? `${named}Nameless` : named
@@ -306,8 +306,11 @@ export function roveApiBrief(
     a.get("prompt") ??
     (verb === "send" || verb === "add" || verb === "dispatch" ? heredoc(command, call.heredoc) : undefined)
   const key = api ? `rove.api.${which}` : which.startsWith("api.") ? `rove.${which}` : `rove.cli.${which}`
+  const said = t(key, vars)
+  const several = who && ids.length > 1 ? t("rove.several", { first: who, n: ids.length - 1 }) : ""
+  const shownWho = said.includes(`「${vars.who}」`) ? `「${vars.who}」` : vars.who
   return {
-    summary: who ? t(key, vars) : t(key, vars).replace(`「${vars.who}」`, ""),
+    summary: who ? (several ? said.replace(shownWho, () => several) : said) : said.replace(`「${vars.who}」`, ""),
     ...(api && text ? { full: text.replace(/\\n/g, "\n") } : {}),
     ...(api && verb === "panel-show" ? { panel: true } : {}),
     ...(key === "rove.api.botCreate" ? { bot: { name, ...(a.get("id") ? { id: a.get("id") as string } : {}) } } : {}),

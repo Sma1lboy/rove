@@ -77,6 +77,7 @@ export const CHAT_LIVE = [
   "[&>[data-tp-part=entry]:first-child]:mt-0",
   "[&>[data-role=user]+:is([data-tp-part=tool],[data-tp-part=live-note])]:mt-4",
   "[&>[data-role=assistant]+:is([data-tp-part=tool],[data-tp-part=live-note])]:mt-1.5",
+  "[&>[data-role=assistant]~:is([data-tp-part=tool],[data-tp-part=live-note])+[data-tp-part=entry]]:mt-4.5",
 ].join(" ")
 export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
 export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted-foreground"
