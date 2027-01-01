@@ -29,6 +29,8 @@ import type { RowTokenMap } from "../client/remote-orchestrator-row-tokens.ts"
 import type { WorktreeChangesMap } from "../client/remote-orchestrator-worktree-changes.ts"
 import { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
 
+export const farPathKey = (alias: string, path: string): string => `${alias}:${path}`
+
 export interface MachineStatus {
   readonly alias: string
   readonly hostLabel: string
@@ -378,7 +380,8 @@ export class MachineHub {
       const o = slot.orchestrator
       if (!o) continue
       for (const [id, state] of o.engineStateSignal().get()) activity.set(id, state)
-      for (const [path, change] of o.worktreeChangesSignal().get() ?? []) changes.set(path, change)
+      for (const [path, change] of o.worktreeChangesSignal().get() ?? [])
+        changes.set(farPathKey(slot.entry.alias, path), change)
       for (const [id, chips] of o.rowTokensSignal().get()) tokens.set(id, chips)
       for (const [id, row] of Object.entries(slot.status?.tasks ?? {})) status.set(id, row)
       if (this.machinesAcc.get().find((row) => row.alias === slot.entry.alias)?.duplicateOf) continue
