@@ -85,6 +85,7 @@ export function pickCheckout(
 
 export function isCleanCheckout(path: string): boolean {
   const res = spawnSync("git", ["-C", path, "status", "--porcelain", "--untracked-files=no"], {
+    env: process.env,
     encoding: "utf8",
     timeout: 5000,
   })

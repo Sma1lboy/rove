@@ -13,7 +13,7 @@ export interface RepoIdentity {
 }
 
 function git(cwd: string, args: readonly string[]): string | null {
-  const res = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 5000 })
+  const res = spawnSync("git", ["-C", cwd, ...args], { env: process.env, encoding: "utf8", timeout: 5000 })
   return res.status === 0 ? res.stdout.trim() : null
 }
 

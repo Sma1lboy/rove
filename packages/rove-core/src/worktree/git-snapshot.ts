@@ -26,6 +26,7 @@ function git(
   try {
     recordSpawn("tui.gitSnapshot", ["git", ...args], repo)
     const out = spawnSync("git", args, {
+      env: process.env,
       cwd: repo,
       encoding: "utf-8",
       timeout: 2000,

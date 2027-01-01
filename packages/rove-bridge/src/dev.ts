@@ -16,7 +16,10 @@ if (nameAt !== -1) {
 function sandboxHome(): string {
   const explicit = process.env.ROVE_SANDBOX_HOME_DIR?.trim()
   if (explicit) return explicit
-  const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" })
+  const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+    env: process.env,
+    encoding: "utf8",
+  })
   if (common.status !== 0) throw new Error(`git rev-parse failed: ${common.stderr}`)
   const base = join(dirname(common.stdout.trim()), "packages", "rove", ".dev-sandbox")
   return name ? join(base, "named", name, "home") : join(base, "home")

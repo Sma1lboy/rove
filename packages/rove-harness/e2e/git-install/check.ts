@@ -70,7 +70,7 @@ async function onWindows(): Promise<void> {
 
   const repo = mkdtempSync(join(tmpdir(), "first-repo-"))
   const git = (...args: string[]) =>
-    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo, encoding: "utf8" })
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo, encoding: "utf8", env: process.env })
   git("init", "-b", "main")
   git("commit", "--allow-empty", "-m", "first")
   const added = await api.verb<{ taskId: string; worktreePath?: string }>("add", [

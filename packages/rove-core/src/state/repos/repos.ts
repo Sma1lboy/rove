@@ -35,6 +35,7 @@ export function resolveRepoRoot(absPath: string): string {
   if (probe.kind === "worktree") return probe.realStart === probe.toplevel ? absPath : probe.toplevel
   recordSpawn("repos.resolveRepoRoot", ["git", "rev-parse", "--show-toplevel"], absPath)
   const r = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    env: process.env,
     cwd: absPath,
     encoding: "utf8",
     shell: false,
@@ -55,6 +56,7 @@ export function isGitRepo(absPath: string): boolean {
   if (probe.kind === "worktree") return true
   recordSpawn("repos.isGitRepo", ["git", "rev-parse", "--is-inside-work-tree"], absPath)
   const r = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+    env: process.env,
     cwd: absPath,
     encoding: "utf8",
     shell: false,
@@ -63,7 +65,11 @@ export function isGitRepo(absPath: string): boolean {
 }
 
 export function isValidBranchName(branch: string): boolean {
-  const r = spawnSync("git", ["check-ref-format", "--branch", branch], { encoding: "utf8", shell: false })
+  const r = spawnSync("git", ["check-ref-format", "--branch", branch], {
+    env: process.env,
+    encoding: "utf8",
+    shell: false,
+  })
   return r.status === 0
 }
 
@@ -74,6 +80,7 @@ export function resolveMainRepoRoot(absPath: string): string {
   if (probe.kind === "worktree" && probe.mainRoot !== null) return probe.mainRoot
   recordSpawn("repos.resolveMainRepoRoot", ["git", "worktree", "list", "--porcelain"], absPath)
   const r = spawnSync("git", ["worktree", "list", "--porcelain"], {
+    env: process.env,
     cwd: absPath,
     encoding: "utf8",
     shell: false,

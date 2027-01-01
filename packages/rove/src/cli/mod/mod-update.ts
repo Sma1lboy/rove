@@ -19,7 +19,12 @@ interface OutdatedRow {
 
 function gitOut(args: string[], cwd?: string): string | null {
   try {
-    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+    return execFileSync("git", args, {
+      env: process.env,
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
   } catch {
     return null
   }

@@ -19,7 +19,7 @@ export function normalizeRemoteUrl(url: string): string {
 const GIT_OPTS = { encoding: "utf8", timeout: 5000, windowsHide: true } as const
 
 function git(cwd: string, args: readonly string[]): string | null {
-  const res = spawnSync("git", ["-C", cwd, ...args], GIT_OPTS)
+  const res = spawnSync("git", ["-C", cwd, ...args], { ...GIT_OPTS, env: process.env })
   return res.status === 0 ? res.stdout.trim() : null
 }
 
