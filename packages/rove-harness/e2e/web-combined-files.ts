@@ -228,6 +228,7 @@ async function beside(context: BrowserContext, A: string): Promise<void> {
   await page.locator("section[data-kind='files']").getByText("README.md", { exact: true }).first().click()
   await panel(page).getByText("Demo project").first().waitFor()
   await quick(page, false, "mix/tree.json")
+  await toDrawn(page, false, '[role="treeitem"]')
   await ready(page, '[role="treeitem"]')
   await shoot(page, "beside-desktop")
   check("files and the preview stay side by side", (await kinds()).join() === before.join() && before.includes("files"), await kinds())

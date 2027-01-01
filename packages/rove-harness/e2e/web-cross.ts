@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, seedChat } from "./cross/chat.ts"
 import { phoneBack } from "./phone-back.ts"
-import { ENGINE, button, conflict, end, field, hand, has, long, panel, shown, words } from "./cross/page.ts"
+import { ENGINE, button, conflict, end, field, hand, has, inFileMenu, long, panel, shown, toCode, words } from "./cross/page.ts"
 import { PHONE, WIDE, address, check, editor, home, list, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { api } from "./tour/seed.ts"
 
@@ -141,7 +141,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     await quick(page, `${p}c.ts`)
     await until(async () => !(await words(page)).includes("MINE one"))
     if (phone) await menu(page, "Back")
-    else await panel(page).getByRole("button", { name: "Back", exact: true }).click()
+    else await inFileMenu(page, "Back")
     await mineStays("Back")
   })
   await step(page, "reload with unsaved text", async () => {
@@ -223,6 +223,7 @@ const chatOn = (phone: boolean) => async (context: BrowserContext) => {
   }
   const link = (label: string) => page.locator("[data-mention='file']").filter({ hasText: label }).filter({ visible: true })
   const menuPick = async (name: string) => {
+    if (!phone && name === "Edit") return toCode(page)
     if (!phone) return void (await panel(page).getByRole("button", { name, exact: true }).filter({ visible: true }).first().click())
     await button(page, "More").click()
     await page.getByRole("menuitemradio", { name, exact: true }).or(page.getByRole("menuitem", { name, exact: true })).filter({ visible: true }).first().click()
@@ -256,7 +257,7 @@ const chatOn = (phone: boolean) => async (context: BrowserContext) => {
     await back()
     await link("code.ts").first().click()
     await panel(page).getByText("beta").first().waitFor()
-    const line = panel(page).locator('[data-row="199"]').filter({ visible: true }).first()
+    const line = panel(page).locator(phone ? '[data-row="199"]' : ".cm-line", { hasText: "beta" }).filter({ visible: true }).first()
     const near = async () => {
       const box = await line.boundingBox().catch(() => null)
       return box !== null && box.y > 60 && box.y < 840
@@ -314,13 +315,10 @@ const docOn = (phone: boolean) => async (context: BrowserContext) => {
   await input.fill(join(docs, "cross.md"))
   await input.press("Enter")
   await input.waitFor({ state: "detached" })
-  if (phone) await button(page, "More").click()
-  await page
-    .getByRole("menuitemradio", { name: "Edit", exact: true })
-    .or(panel(page).getByRole("button", { name: "Edit", exact: true }))
-    .filter({ visible: true })
-    .first()
-    .click()
+  if (phone) {
+    await button(page, "More").click()
+    await page.getByRole("menuitemradio", { name: "Edit", exact: true }).filter({ visible: true }).first().click()
+  } else await toCode(page)
   say("the same document opened by its path has what was just typed", await has(page, `DOC-${tag}`), (await words(page)).slice(-60))
   await end(page)
   await page.keyboard.type(`\nLOOSE-${tag}`)
