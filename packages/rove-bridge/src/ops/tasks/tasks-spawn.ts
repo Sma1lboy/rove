@@ -18,6 +18,7 @@ import {
   cloneTargets,
   effortLevel,
   engineId,
+  newTaskIds,
   optGitRef,
   optModel,
   parseAgents,
@@ -74,6 +75,7 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
   if (sandboxSize && sandbox !== "daytona")
     throw new BridgeError("BAD_ARGS", "sandboxSize only applies to a Daytona sandbox")
   const repo = (asked && !auto) || sandbox ? remoteRepoRef(args, "repo") : absPath(args, "repo")
+  const ids = newTaskIds(args)
   const title = optText(args, "title", 200)
   const prompt = optText(args, "prompt", SPAWN_PROMPT_MAX)
   const branch = optGitRef(args, "branch")
@@ -142,6 +144,7 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
     sandbox,
     sandboxSize,
     repo,
+    ids,
     title,
     prompt,
     branch,
@@ -179,6 +182,7 @@ async function buildSpawnArgv(p: SpawnPlan): Promise<string[]> {
   if (p.sandboxSize) argv.push(flag("sandbox-size", p.sandboxSize))
   for (const extra of p.extras) argv.push(flag("repo", extra.repo))
   for (const extra of p.extras) if (extra.baseRef) argv.push(flag("base-for", `${extra.repo}=${extra.baseRef}`))
+  if (p.ids && !p.there) argv.push(flag("id", p.ids))
   if (p.title) argv.push(flag("title", p.title))
   if (p.branch) argv.push(flag("branch", p.branch))
   if (p.baseBranch) argv.push(flag("base-branch", p.baseBranch))

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
+import { createStore } from "../src/store.ts"
 
 const savedSession = globalThis.sessionStorage
 const savedLocal = globalThis.localStorage
@@ -64,8 +65,10 @@ test("a retry submit leaves the original open in a toast whose action archives i
   const original = { id: "T1", label: "orig", repo: "/repo" }
   const model = {
     client: { request },
-    tasks: { get: () => ({ tasks: [original], gates: [], attention: [] }) },
-    remote: { get: () => [] },
+    tasks: createStore({ tasks: [original, { id: "T2" }], gates: [], attention: [] }),
+    standIn() {},
+    standOut() {},
+    remote: createStore([]),
     tabs: { get: () => ({}) },
     selection: { get: () => ({ taskId: null, tabId: null }) },
     select() {},
@@ -112,6 +115,7 @@ test("a retry submit leaves the original open in a toast whose action archives i
     worktree: true,
     engineId: "claude",
     engineName: "Claude",
+    engines: [{ id: "claude", name: "Claude" }],
     sets,
     missingEngines: undefined,
     shellOn: false,
@@ -121,7 +125,6 @@ test("a retry submit leaves the original open in a toast whose action archives i
     readyAttachments: async () => [],
     clearAttachments() {},
     attachmentCount: 0,
-    early: { left: () => false, guard: (fn: (at?: Date) => Promise<void>) => fn },
     run: async (fn: (at?: Date) => Promise<void>, at?: Date) => {
       await fn(at)
     },
@@ -138,6 +141,7 @@ test("a retry submit leaves the original open in a toast whose action archives i
   if (!start) throw new Error("submit did not render")
 
   await start()
+  await Bun.sleep(0)
 
   expect(sent).toContainEqual({ op: "task.spawn", args: expect.objectContaining({ repo: "/repo", prompt: "fix it" }) })
   expect(ui.dialog.get()).toBeNull()

@@ -36,6 +36,14 @@ afterEach(async () => {
 })
 
 describe("openDirectoryTask", () => {
+  it("takes the id its caller picked, once, and only a ULID", async () => {
+    const id = "01MB7ZYKR6AA07MVHT48DEAY1V"
+    expect((await orch.openDirectoryTask({ dir, id })).id).toBe(id)
+    await expect(orch.openDirectoryTask({ dir, id })).rejects.toThrow("TASK_EXISTS")
+    await expect(orch.openDirectoryTask({ dir, id: "../x" })).rejects.toThrow("INVALID_TASK_ID")
+    expect(orch.listTasks()).toHaveLength(1)
+  })
+
   it("creates a project-less dir task pinned to the directory", async () => {
     const task = await orch.openDirectoryTask({ dir })
     expect(task.kind).toBe("dir")

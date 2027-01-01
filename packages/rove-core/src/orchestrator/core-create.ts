@@ -25,6 +25,7 @@ export interface CreateDeps extends StoreDeps {
 }
 
 export interface OpenDirectoryTaskInput {
+  readonly id?: string
   readonly dir: string
   readonly vendor?: VendorId
   readonly noProject?: boolean
@@ -63,6 +64,7 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
   const worktreeName = input.worktreeName?.trim()
   if (worktreeName) await deps.claimWorktreeName(repo, worktreeName)
   const task = await deps.store.create({
+    ...(input.id ? { id: input.id } : {}),
     repo,
     title,
     branch: input.branch ?? "",
@@ -98,6 +100,7 @@ export async function openDirectoryTaskRow(deps: StoreDeps, input: OpenDirectory
   const untitled = input.ownFolder ? PLACEHOLDER_TASK_TITLE : ""
   const title = explicitTitle || (input.noProject ? untitled : `${titleFromRepo(dir)}-${randomDirTaskSuffix()}`)
   return deps.store.create({
+    ...(input.id ? { id: input.id } : {}),
     repo: dir,
     title,
     branch: "",

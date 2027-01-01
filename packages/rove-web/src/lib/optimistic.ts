@@ -9,6 +9,13 @@ const patch =
 
 export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined, worktreeRemoved: undefined })
 
+export const rowAdded =
+  (row: TaskRow): TasksEdit =>
+  (payload) =>
+    [...payload.tasks, ...(payload.archived ?? [])].some((task) => task.id === row.id)
+      ? payload
+      : { ...payload, tasks: [...payload.tasks, row] }
+
 const renameEdit =
   (id: string, title: string): TasksEdit =>
   (payload) => ({

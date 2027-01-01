@@ -19,7 +19,6 @@ const model = {
   tasks: createStore({
     tasks: [{ id: "t1" }, { id: "gone", archived: true }, { id: "b1", label: "Scout", connector: "bot" }],
   }),
-  preparing: createStore(null),
   select: () => {},
   hasLiveTasks: () => true,
 } as unknown as AppModel

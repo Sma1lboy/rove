@@ -20,8 +20,8 @@ import { docOf, filePath } from "../browser/browser-url.ts"
 import { nativeTabTitles } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { awaitsTerminal, openingWords } from "../new-session/opening-session.ts"
-import { PreparingWorktree, useOpening } from "../new-session/preparing-worktree.tsx"
+import { openingWords } from "../new-session/opening-session.ts"
+import { OpeningChat, useOpening } from "../new-session/start/opening-view.tsx"
 import { ColumnView, PanelSection, TabView, title, useSettledDiff } from "../panels/panel-column.tsx"
 import { ICONS, labelFor } from "../panels/panel-icons.ts"
 import type { Column, PanelKind } from "../panels/panel-model.ts"
@@ -45,10 +45,9 @@ import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
-import { OpeningChat } from "../transcript/outbox.tsx"
 import { useChatReadable } from "../transcript/screen-chat.ts"
 import { BLOCK_BAR, BLOCK_PAGE, BLOCK_TERM, BLOCK_VIEW } from "../ui/shell/blocks.ts"
-import { CHAT_MAIN, PANE_COVER } from "../ui/shell/shell.ts"
+import { CHAT_MAIN } from "../ui/shell/shell.ts"
 import { EmptySession } from "../unsent/empty-session.tsx"
 import { type Blocks, type Home, leafWith, remove, tabsOf } from "./block-model.ts"
 import { editBlocks } from "./block-state.ts"
@@ -231,24 +230,11 @@ export function useItems(
 }
 
 function Opening({ model, task, hasTab }: { model: AppModel; task: TaskRow; hasTab: boolean }) {
-  const starting = useStore(model.opening).has(task.id)
-  const due = !task.archived && task.connector !== "inbox" && (starting || awaitsTerminal(task.id))
   const known = useSelector(model.tabs, (all) => task.id in all)
-  const opening = useOpening(due ? task.id : null, hasTab, starting)
-  const words = useSelector(openingWords, (all) => all[task.id])
-  if (opening.shown)
-    return (
-      <div className={PANE_COVER}>
-        <PreparingWorktree title={task.title} opening />
-      </div>
-    )
-  if (!hasTab && opening.pending && words !== undefined)
-    return (
-      <div className={`${CHAT_MAIN} flex-col`}>
-        <OpeningChat model={model} taskId={task.id} text={words} />
-      </div>
-    )
-  if (hasTab || !known || opening.pending) return null
+  const opening = useOpening(model, task)
+  const said = useSelector(openingWords, (all) => task.id in all)
+  if (opening && (said || !hasTab)) return <OpeningChat model={model} task={task} />
+  if (hasTab || !known) return null
   const none = <EmptySession model={model} task={task} />
   if (task.connector !== "inbox") return none
   return (

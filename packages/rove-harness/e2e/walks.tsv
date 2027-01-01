@@ -63,6 +63,8 @@ chat-open.chromium	chromium	site	138		bun e2e/web-chat-open.ts
 chat-open.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-open.ts
 chat-start.chromium	chromium	site	60	6	ROVE_START_SHOTS=/tmp/shots bun e2e/web-chat-start.ts
 chat-start.webkit	webkit	site webkit	70	6	ROVE_WALK_BROWSER=webkit ROVE_START_SHOTS=/tmp/shots bun e2e/web-chat-start.ts
+session-start.chromium	chromium	site	120	23	ROVE_START_SHOTS=/tmp/shots bun e2e/web-session-start.ts
+session-start.webkit	webkit	site webkit	140	23	ROVE_WALK_BROWSER=webkit ROVE_START_SHOTS=/tmp/shots bun e2e/web-session-start.ts
 bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
 share-panel.chromium	chromium	site		22	bun e2e/web-share-panel.ts

@@ -8,13 +8,14 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { MachineRow } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { closePageOnKey, usePageFocus } from "../mods/pages-kit.ts"
+import { openingWords } from "../new-session/opening-session.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import { agentless, prMark, statusMark } from "../rail/rail-glyphs.ts"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import type { LandPreflight } from "../sessions/land/land-next.ts"
 import { useStatusMarkStyle } from "../shell/status-mark.ts"
 import { isMerged } from "../split/stack-data.ts"
-import { useStore } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { compareGroup } from "../ui.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { Chip } from "../ui/controls/chip.tsx"
@@ -286,7 +287,10 @@ export function CompareView({ model }: { model: AppModel }) {
     round.length > 0 ? { taskIds: round.map((row) => row.id) } : null,
     { cue: verdictCue(rows, round), poll: VERDICT_POLL_MS, hold: round.every(isOffline) },
   )
-  const { prompt, stale: promptStale } = useRoundPrompt(model, round[0])
+  const read = useRoundPrompt(model, round[0])
+  const opened = useSelector(openingWords, (all) => all[round[0]?.id ?? ""])
+  const prompt = read.prompt ?? opened
+  const promptStale = read.prompt !== null && read.stale
   return (
     <Page
       title={t("compare.title")}

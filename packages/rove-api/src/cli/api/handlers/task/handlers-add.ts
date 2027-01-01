@@ -123,6 +123,13 @@ export async function add(ctx: VerbContext): Promise<unknown> {
     multiRepo: repoSet.extraRepos.length > 0,
     ownWorkspace: workspace !== undefined,
   })
+  if (args.str("id") && (placement.kind === "shared" || placement.kind === "cut")) {
+    throw new ApiError(
+      "--id names a task of its own: it conflicts with a child that shares or is cut from its parent",
+      "CONFLICTING_FLAGS",
+      helpStep("add"),
+    )
+  }
   const result = await (placement.kind === "shared"
     ? withFirstConversationLock(placement.parentId, () => addOne(ctx, repo, repoSet, placement, parent))
     : parallel
@@ -207,6 +214,8 @@ async function buildAddPayload(
   if (payload.worktreeOnly && ctx.caller.forwarded && ctx.caller.from?.startsWith("relay:")) {
     payload.worktreeRoot = "projects"
   }
+  const id = args.str("id")
+  if (id) payload.id = id
   const groupId = args.str("group-id")
   if (groupId) payload.groupId = groupId
   const branch = args.str("branch")

@@ -242,82 +242,47 @@ test("a tab-only change with an unchanged task list still updates the tabs", asy
   ])
 })
 
-test("selecting a task with no worktree materializes it once, then selects it", async () => {
+test("a session with no worktree opens at once, and its worktree is made once behind it", async () => {
   const { model, calls } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }, { id: "B", noWorktree: true }], attention: [] })
   await flush()
   model.select("A")
   model.select("B")
   model.select("B")
-  const ensures = calls.filter((call) => call.op === "task.ensureWorktree")
-  expect(model.preparing.get()).toBe("B")
-  expect(ensures.map((call) => call.args.taskId)).toEqual(["B"])
-  expect(model.selection.get().taskId).toBe("A")
-  ensures[0].resolve({ worktreePath: "/wt/B" })
-  await flush()
-  expect(model.preparing.get()).toBeNull()
+  const ensures = () => calls.filter((call) => call.op === "task.ensureWorktree")
   expect(model.selection.get().taskId).toBe("B")
+  expect(model.provisioning.get()).toEqual({ B: { error: null } })
+  expect(ensures().map((call) => call.args.taskId)).toEqual(["B"])
+  ensures()[0]?.resolve({ worktreePath: "/wt/B" })
+  await flush()
+  expect(model.provisioning.get()).toEqual({})
   model.select("B")
-  expect(calls.filter((call) => call.op === "task.ensureWorktree")).toHaveLength(1)
+  expect(ensures()).toHaveLength(1)
 })
 
-test("a failed worktree materialization leaves the selection where it was", async () => {
+test("a worktree that cannot be made says why in its session, and opening it again tries again", async () => {
   const { model, calls } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }, { id: "B", noWorktree: true }], attention: [] })
   await flush()
-  model.select("A")
   model.select("B")
   calls.find((call) => call.op === "task.ensureWorktree")?.reject(new Error("repo is gone"))
   await flush()
-  expect(model.selection.get().taskId).toBe("A")
-})
-
-test("switching away while a worktree is materializing keeps the newer selection", async () => {
-  const { model, calls } = modelHarness()
-  calls[0].resolve({ tasks: [{ id: "A" }, { id: "B", noWorktree: true }], attention: [] })
-  await flush()
-  model.select("A")
-  model.select("B")
-  model.select("A")
-  calls.find((call) => call.op === "task.ensureWorktree")?.resolve({ worktreePath: "/wt/B" })
-  await flush()
-  expect(model.selection.get().taskId).toBe("A")
-  model.select("B")
   expect(model.selection.get().taskId).toBe("B")
-  expect(calls.filter((call) => call.op === "task.ensureWorktree")).toHaveLength(1)
-})
-
-test("two materializations resolving out of order leave the last click selected", async () => {
-  const { model, calls } = modelHarness()
-  calls[0].resolve({
-    tasks: [{ id: "A" }, { id: "B", noWorktree: true }, { id: "C", noWorktree: true }],
-    attention: [],
-  })
-  await flush()
-  model.select("A")
+  expect(model.provisioning.get()).toEqual({ B: { error: "repo is gone" } })
   model.select("B")
-  model.select("C")
-  const ensure = (id: string) => calls.find((call) => call.op === "task.ensureWorktree" && call.args.taskId === id)
-  expect(model.preparing.get()).toBe("C")
-  ensure("C")?.resolve({ worktreePath: "/wt/C" })
-  await flush()
-  expect(model.selection.get().taskId).toBe("C")
-  ensure("B")?.resolve({ worktreePath: "/wt/B" })
-  await flush()
-  expect(model.selection.get().taskId).toBe("C")
-  expect(model.tasks.get()?.tasks.filter((task) => task.noWorktree)).toEqual([])
+  expect(calls.filter((call) => call.op === "task.ensureWorktree")).toHaveLength(2)
 })
 
-test("a task removed while its worktree materializes is not selected", async () => {
-  const { model, calls, push } = modelHarness()
+test("a worktree that is done does not pull the person back from the session they went to", async () => {
+  const { model, calls } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }, { id: "B", noWorktree: true }], attention: [] })
   await flush()
-  model.select("A")
   model.select("B")
-  push("tasks", { tasks: [{ id: "A" }], attention: [] })
+  model.select("A")
   calls.find((call) => call.op === "task.ensureWorktree")?.resolve({ worktreePath: "/wt/B" })
   await flush()
   expect(model.selection.get().taskId).toBe("A")
+  expect(model.tasks.get()?.tasks.filter((task) => task.noWorktree)).toEqual([])
 })
 
 test("the page reports what it shows to the daemon, and nothing once hidden", async () => {

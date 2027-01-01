@@ -44,7 +44,7 @@ import { FIELD } from "../ui/review/link-badge.ts"
 import { CtrlDictation } from "../voice/ctrl-dictation.tsx"
 import { DictationButton, talksFirst, useVoiceHosted } from "../voice/dictation-button.tsx"
 import { voiceTouch } from "../voice/this-browser.ts"
-import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
+import { useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { WORKTREE_KEY, draftPlace, keepPlace, seedFiles, usePromptDraft } from "./new-session-draft.ts"
 import { missingEngine, useEngineCompare } from "./new-session-engines.tsx"
@@ -64,7 +64,6 @@ import { RepoChip } from "./new-session-repo-menu.tsx"
 import { useShellPick } from "./new-session-shell.ts"
 import { useSessionSubmit } from "./new-session-submit.ts"
 import { REPO_CAP, canDismissNewSession, startsInPlace, toggleRepo } from "./new-session.ts"
-import { PreparingWorktree } from "./preparing-worktree.tsx"
 
 export { startNewTask, startNewUngrouped }
 
@@ -122,7 +121,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     ready,
     clear,
   } = useAttachments(model, seedFiles(model, seed))
-  const early = useLeaveOnOpen(model, seed, clear)
   useEffect(() => {
     if (seed.retryOf || seed.machine) return
     keepPlace(prompt.trim() || attachments.length ? { repos, clones: toClones, bases } : null)
@@ -233,7 +231,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     layer: C.PROMPT_PAD,
     onFilePaste: busy ? undefined : targets?.onPaste,
   })
-  const { slow, progress, start } = useSessionSubmit({
+  const { progress, start } = useSessionSubmit({
     model,
     seed,
     remote,
@@ -260,6 +258,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     worktree,
     engineId,
     engineName,
+    engines: shown.engines,
     sets,
     missingEngines: shown.missing,
     shellOn: sh.on,
@@ -269,7 +268,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     readyAttachments: ready,
     clearAttachments: clear,
     attachmentCount: attachments.length,
-    early,
     run,
     request,
     setError,
@@ -291,7 +289,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     setRepoQuery("")
     setUngrouped(false)
   }
-  if (slow) return <PreparingWorktree title={prompt} />
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
       <form

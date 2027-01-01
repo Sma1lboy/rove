@@ -210,6 +210,6 @@ test("an error stands in the opened step, and a step that waits says that it wai
 test("a newcomer's first page and the wait after sending say nothing about worktrees", () => {
   for (const language of ["en", "zh"] as const) {
     locale.set(language)
-    expect(t("firstRun.body") + t("newSession.preparing")).not.toMatch(/worktree|firstRun|newSession/i)
+    expect(t("firstRun.body") + t("turn.folder") + t("turn.engine")).not.toMatch(/worktree|firstRun|turn\./i)
   }
 })

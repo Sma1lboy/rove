@@ -66,6 +66,8 @@ export function ulid(now: number = Date.now()): string {
   return encodeTime(time, TIME_LEN) + indicesToString(randIndices)
 }
 
+export const isUlid = (id: string): boolean => /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(id)
+
 export function _resetUlidStateForTests(): void {
   lastTime = -1
   lastRand = new Array(RAND_LEN).fill(0)

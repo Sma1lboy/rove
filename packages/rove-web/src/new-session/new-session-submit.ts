@@ -1,6 +1,7 @@
 import { type Dispatch, type SetStateAction, useState } from "react"
 import { type EngineSets, setPins } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
+import { lastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askForPush } from "../relay/web-push.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
@@ -11,7 +12,7 @@ import { tc } from "../shell/tui-copy.ts"
 import { type Attachment, withRefs } from "../transcript/attachments.tsx"
 import { type NewSessionStart, finishAction, newSession, toast } from "../ui.ts"
 import { showLaunch } from "./launches.tsx"
-import type { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
+import type { useSessionAttempt } from "./new-session-attempt.ts"
 import { keepDraft, keepPlace } from "./new-session-draft.ts"
 import {
   AUTO,
@@ -33,8 +34,11 @@ import {
   startUngrouped,
   startsInPlace,
 } from "./new-session.ts"
-import { useSlowSetup } from "./preparing-worktree.tsx"
+import { isAbsolutePath } from "./new-task-paths.ts"
 import { formatStartsAt } from "./schedule-start.ts"
+import { type StartRowsInput, startRows } from "./start/start-rows.ts"
+import { beginStart, dropStart, editStart, failStart, settleStart } from "./start/start-session.ts"
+import { type Start, asStart } from "./start/starting.ts"
 
 export interface SessionSubmitInput {
   readonly model: AppModel
@@ -63,6 +67,7 @@ export interface SessionSubmitInput {
   readonly worktree: boolean
   readonly engineId: string
   readonly engineName: string
+  readonly engines: StartRowsInput["engines"]
   readonly sets: EngineSets
   readonly missingEngines?: ReadonlySet<string>
   readonly shellOn: boolean
@@ -72,15 +77,20 @@ export interface SessionSubmitInput {
   readonly readyAttachments: () => Promise<readonly Attachment[]>
   readonly clearAttachments: () => void
   readonly attachmentCount: number
-  readonly early: ReturnType<typeof useLeaveOnOpen>
   readonly run: ReturnType<typeof useSessionAttempt>["run"]
   readonly request: ReturnType<typeof useSessionAttempt>["request"]
   readonly setError: (error: string | null) => void
 }
 
+type Ask = <T>(op: string, args?: Record<string, unknown>) => Promise<T>
+
+interface Started {
+  readonly ids: readonly (string | undefined)[]
+  readonly groupId?: string
+  readonly machine?: string
+}
+
 export function useSessionSubmit(input: SessionSubmitInput) {
-  const [starting, setStarting] = useState(false)
-  const slow = useSlowSetup(starting ? "spawn" : null)
   const [progress, setProgress] = useState("")
 
   const {
@@ -110,6 +120,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     worktree,
     engineId,
     engineName,
+    engines,
     sets,
     missingEngines,
     shellOn,
@@ -119,7 +130,6 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     readyAttachments,
     clearAttachments,
     attachmentCount,
-    early,
     run,
     request,
     setError,
@@ -127,23 +137,98 @@ export function useSessionSubmit(input: SessionSubmitInput) {
 
   const pins = setPins(sets.of(engineId))
 
-  const finish = (created?: string, compared?: string, at?: Date) => {
+  const remember = () => {
     if (!seed.retryOf) keepPlace(null)
-    if (!shellOn) sets.keep(pickIds.length > 1 ? pickIds : [engineId])
-    if (!shellOn && !(remote && engineThere) && pickIds.length <= 1) rememberPreferredEngine(model, engineId)
-    if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
-    if (early.left() || (seed.retryOf && !finishAction(seed))) return
+    if (shellOn) return
+    sets.keep(pickIds.length > 1 ? pickIds : [engineId])
+    if (!(remote && engineThere) && pickIds.length <= 1) rememberPreferredEngine(model, engineId)
+  }
+
+  const close = (): boolean => {
+    if (seed.retryOf && !finishAction(seed)) return false
     if (!seed.retryOf) keepDraft("")
     clearAttachments()
     newSession.set(null)
-    if (compared) openCompare(compared)
-    else if (created) model.selectWhenListed(created)
+    return true
+  }
+
+  const offerArchive = () => {
     const original = seed.retryOf
-    if (original && created)
+    if (original)
       toast(t("newSession.retryKept", { title: original.label }), "info", {
         label: tc("tasks", "menu.archive"),
         run: () => void archiveFlow(model, original),
       })
+  }
+
+  const finish = (created?: string, compared?: string, at?: Date) => {
+    remember()
+    if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
+    if (!close()) return
+    if (compared) openCompare(compared)
+    else if (created) model.selectWhenListed(created)
+    if (created) offerArchive()
+  }
+
+  const goTo = async (
+    where: Omit<StartRowsInput, "engines" | "words" | "after">,
+    words: string,
+    spawn: (ids: string, request: Ask) => Promise<Started>,
+  ) => {
+    const picked = pickIds.length > 1 ? pickIds : [engineId]
+    const rows = startRows({
+      ...where,
+      words,
+      engines: picked.map((id) => engines.find((engine) => engine.id === id) ?? { id, name: id }),
+      after: [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()],
+    })
+    const ids = rows.map((row) => row.id)
+    const [first] = ids as [string]
+    const ask: Ask = (op, args) => asStart(() => model.client.request(op, args))
+    const attempt = async () => {
+      try {
+        const made = await spawn(ids.join(","), ask)
+        ids.forEach((id, i) => settleStart(model, id, made.ids[i] ?? id))
+        if (made.groupId && made.groupId !== first) openCompare(made.groupId)
+        if (made.machine) toast(t("newSession.startedOn", { machine: made.machine }))
+        offerArchive()
+      } catch (err) {
+        if (ids.length === 1) return failStart(model, first, err)
+        const round = partialRoundId(err)
+        toast(startError(err), "error")
+        if (!round) return editRound()
+        for (const id of ids) model.serves(id) ? settleStart(model, id) : dropStart(model, id)
+        openCompare(round)
+      }
+    }
+    const editRound = () => {
+      for (const id of ids.slice(1)) dropStart(model, id)
+      editStart(model, first)
+    }
+    const start = (row: Start["row"]): Start => ({
+      row,
+      words,
+      at: Date.now(),
+      back: seed.retryOf
+        ? seed
+        : remote
+          ? {
+              machine,
+              ...(remotePick ? { repo: remotePick.ref } : {}),
+              ...(remoteBase ? { baseBranch: remoteBase } : {}),
+              ...(engineThere ? { engineThere: true as const } : {}),
+            }
+          : ungrouped
+            ? { ungrouped: true }
+            : {},
+      place: remote || ungrouped ? null : { repos, clones: toClones, bases },
+    })
+    remember()
+    if (!close()) return
+    for (const row of rows) beginStart(model, start(row), ids.length === 1 ? attempt : undefined)
+    if (ids.length > 1) openCompare(first)
+    else model.select(first)
+    void attempt()
   }
 
   const startRemote = async () => {
@@ -153,9 +238,8 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     askForPush(model.client)
     const lacks = missingEngines?.has(engineId) && engineName
     if (lacks) return setError(t("newSession.engineMissingOn", { engine: lacks, machine: machineName }))
-    setProgress(remoteProgress(remotePick, machineName))
-    try {
-      const created = await spawnOnMachine(model, request, {
+    const spawn = (ask: Ask, ids?: string) =>
+      spawnOnMachine(model, ask, {
         pick: remotePick,
         machine,
         engine: engineId,
@@ -165,8 +249,17 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         engineThere,
         ...pins,
         sentBefore: seed.engineThere === true && seed.machine === machine,
+        ...(ids && !engineThere ? { ids } : {}),
       })
-      finish(created)
+    if (!remotePick.clone && engineId) {
+      const place = engineThere ? { machine: { id: machine, label: machineName } } : { workspaceOn: machineName }
+      const repoId = isAbsolutePath(remotePick.ref) ? {} : { repoId: remotePick.ref }
+      const where = { kind: "dir" as const, repo: remoteCheckoutPath ?? remotePick.ref, ...repoId, ...place }
+      return goTo({ ...where, ...pins }, first, async (ids, ask) => ({ ids: [await spawn(ask, ids)] }))
+    }
+    setProgress(remoteProgress(remotePick, machineName))
+    try {
+      finish(await spawn(request))
     } finally {
       setProgress("")
     }
@@ -179,6 +272,57 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     const first = withRefs(text.trim(), await readyAttachments())
     if (!first && !shellOn) return setError(t("newSession.needPrompt"))
     askForPush(model.client)
+    const create = async (list: readonly string[], clones: readonly string[], ask: Ask, ids?: string) => {
+      const fresh = await Promise.all(list.map((path) => model.client.request<ProbeResult>("repo.probe", { path })))
+      const bad = fresh.find((res) => !res.ok)
+      if (bad) throw new Error(bad.reason ?? bad.repo)
+      const plainNow = fresh.some((res) => res.git === false)
+      if (plainNow && fresh.length + clones.length > 1) throw new Error(t("newSession.plainMulti"))
+      const launched = (id: string) => showLaunch(model.client, id)
+      const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
+      const only = (list.length + clones.length === 1 && !worktree) || plainNow
+      const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
+      if (sandbox)
+        return { ids: [await spawnInSandbox(model, ask, sandbox, sandboxRepo, remoteBase, engineId, first, pins)] }
+      if (shellOn) {
+        const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
+        return { ids: [await startShell(ask, place, text)] }
+      }
+      if (ungrouped) return { ids: [await startUngrouped(ask, engineId, first, pins, ids)] }
+      if (checkout !== null)
+        return { ids: [await startInCheckout(ask, checkout, engineId, text, first, at, pins, launched, ids)] }
+      const commandFrom = retryCommandFrom(seed, engineId)
+      const alone = list.length === 1 && clones.length === 0
+      const place = auto && !at && alone && pickIds.length <= 1 && attachmentCount === 0 && !commandFrom
+      /* act-ok: 2 the session's chat shows the sent message */
+      const res = await ask<SpawnReply>("task.spawn", {
+        ...spawnArgs({
+          repos: picked,
+          branch: branchName.trim(),
+          engine: engineId,
+          commandFrom,
+          engines: at ? [] : pickIds,
+          prompt: first,
+          ...(at ? { at } : {}),
+          ...pins,
+          pinsOf: Object.fromEntries(pickIds.map((id) => [id, setPins(sets.of(id))])),
+          clones,
+          ...(ids ? { ids } : {}),
+        }),
+        ...(place ? { machine: AUTO } : {}),
+      })
+      if (res.pendingStartId && !at) launched(res.pendingStartId)
+      return { ids: res.taskIds, groupId: res.groupId, machine: res.machine }
+    }
+    if (!at && !sandbox && !shellOn && engineId && toClones.length === 0) {
+      const known = repos.map((path) => lastReply<ProbeResult>(model, "repo.probe", { path }))
+      const plain = known.some((res) => res?.git === false)
+      const where: Omit<StartRowsInput, "engines" | "words" | "after"> = ungrouped
+        ? { kind: "dir", repo: "", noProject: true }
+        : { kind: startsInPlace(worktree, plain, repos.length) ? "dir" : "task", repo: known[0]?.repo ?? primary }
+      const extra = repos.length > 1 ? { extraRepoCount: repos.length - 1 } : {}
+      return goTo({ ...where, ...extra, ...pins }, first, (ids, ask) => create(repos, [], ask, ids))
+    }
     try {
       const list = [...repos]
       const cloneFirst = shellOn || startsInPlace(worktree, false, repos.length + toClones.length)
@@ -189,66 +333,18 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         if (!list.includes(path)) list.push(path)
         setToClones((now) => now.slice(1))
       }
-      const clones = cloneFirst || sandbox ? [] : toClones
-      const fresh = await Promise.all(list.map((path) => model.client.request<ProbeResult>("repo.probe", { path })))
-      const bad = fresh.find((res) => !res.ok)
-      if (bad) throw new Error(bad.reason ?? bad.repo)
-      const plainNow = fresh.some((res) => res.git === false)
-      if (plainNow && fresh.length + clones.length > 1) throw new Error(t("newSession.plainMulti"))
-      let created: string | undefined
-      let compared: string | undefined
-      const launched = (id: string) => showLaunch(model.client, id)
-      const mark = (id: string) => early.open(id, prompt, first)
-      const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
-      const only = (list.length + clones.length === 1 && !worktree) || plainNow
-      const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
-      if (!at && !sandbox && !shellOn && clones.length === 0 && (ungrouped || checkout !== null))
-        early.hold(checkout ?? undefined, first)
-      if (sandbox)
-        created = await spawnInSandbox(model, request, sandbox, sandboxRepo, remoteBase, engineId, first, pins)
-      else if (shellOn) {
-        const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
-        created = await startShell(request, place, text)
-      } else if (ungrouped) created = await startUngrouped(request, engineId, first, pins, mark)
-      else if (checkout !== null)
-        created = await startInCheckout(request, checkout, engineId, text, first, at, pins, launched, mark)
-      else {
-        const commandFrom = retryCommandFrom(seed, engineId)
-        const alone = list.length === 1 && clones.length === 0
-        const place = auto && !at && alone && pickIds.length <= 1 && attachmentCount === 0 && !commandFrom
-        if (!at && !clones.length) setStarting(true)
-        /* act-ok: 3 start form has busy */
-        const res = await request<SpawnReply>("task.spawn", {
-          ...spawnArgs({
-            repos: picked,
-            branch: branchName.trim(),
-            engine: engineId,
-            commandFrom,
-            engines: at ? [] : pickIds,
-            prompt: first,
-            ...(at ? { at } : {}),
-            ...pins,
-            pinsOf: Object.fromEntries(pickIds.map((id) => [id, setPins(sets.of(id))])),
-            clones,
-          }),
-          ...(place ? { machine: AUTO } : {}),
-        })
-        if (res.machine) toast(t("newSession.startedOn", { machine: res.machine }))
-        created = res.taskIds[0]
-        compared = res.groupId
-        if (res.pendingStartId && !at) launched(res.pendingStartId)
-      }
-      finish(created, compared, at)
+      const made: Started = await create(list, cloneFirst || sandbox ? [] : toClones, request)
+      if (made.machine) toast(t("newSession.startedOn", { machine: made.machine }))
+      finish(made.ids[0], made.groupId, at)
     } catch (err) {
       const round = partialRoundId(err)
       if (!round) throw err
       toast(startError(err), "error")
       finish(undefined, round)
     } finally {
-      setStarting(false)
       setProgress("")
     }
   }
 
-  return { slow, progress, start: (at?: Date) => run(early.guard(submit), at) }
+  return { progress, start: (at?: Date) => run(submit, at) }
 }
