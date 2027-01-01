@@ -1,0 +1,17 @@
+01:06:50
+96:100: execution error: “System Events”遇到一个错误：不能获得“process "Install Command Line Developer Tools"”。 (-1728)
+ls: /Library/Developer/CommandLineTools: No such file or directory
+191 |       const began = Date.now()
+192 |       waiting = true; thinFrom = now() + 4
+193 |       try {
+194 |         while (!(await test().catch(() => false))) {
+195 |           if (Date.now() - began > timeout * 1000) throw new Error(`"${name}" did not come within ${timeout} s`)
+                                                                   ^
+error: "installed" did not come within 240 s
+      at until (/private/var/keep/cam/camera.ts:195:62)
+      at async <anonymous> (/private/var/keep/cam/setup.ts:47:55)
+      at async shot (/private/var/keep/cam/camera.ts:148:77)
+
+shot 05: FAILED, 250.6 s, 1194 frames, events start 0.00, end 250.56, longest gap 0.60 s
+display 2 applied 1 mirror 0 320, 120, 1280, 720
+exit after 900s
