@@ -69,7 +69,7 @@ describe("checks section", () => {
     try {
       const completedAt = 1793983746000
       const check = { name: "test", state: "pass", durationMs: 192_000, completedAt, url: "", runId: null } as const
-      expect(checkTiming(check, completedAt + 3 * 3_600_000)).toBe("3m12s · 3 小时前")
+      expect(checkTiming(check, completedAt + 3 * 3_600_000)).toBe("3 分钟 12 秒 · 3 小时前")
     } finally {
       locale.set("en")
     }
