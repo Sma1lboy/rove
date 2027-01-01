@@ -142,6 +142,7 @@ export function FileEditor(props: {
         jump={jump}
         mark={mark}
         quoteKey={source.key}
+        placeKey={head && `${source.key}\0code`}
         onQuote={quote}
         onTools={setTools}
       />

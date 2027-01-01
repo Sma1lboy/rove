@@ -91,7 +91,7 @@ async function open(task: string, phone: boolean) {
   return { context, page, pick, framed, says, shoot }
 }
 
-const address = (page: Page) => page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
+const address = (page: Page) => page.locator("input.browser-url").filter({ visible: true }).first()
 
 async function works(name: string, frame: Frame, was: string): Promise<void> {
   const said = await frame.evaluate(async (port) => {

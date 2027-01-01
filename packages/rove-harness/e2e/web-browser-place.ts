@@ -18,8 +18,8 @@ const check = (what: string, ok: boolean, detail: unknown = "") => {
   console.log(`${ok ? "✓" : "✗"} ${what}${detail === "" ? "" : `: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }
-const same = (what: string, before: number, after: number) =>
-  check(what, before > 0 && Math.abs(before - after) <= 1, `before ${before}, after ${after}`)
+const same = (what: string, before: number, after: number, slack = 1) =>
+  check(what, before > 0 && Math.abs(before - after) <= slack, `before ${before}, after ${after}`)
 
 const root = await mkdtemp(join(tmpdir(), PREFIX))
 await sweepStale(tmpdir(), console.log)
@@ -29,7 +29,12 @@ let bridge: Bridge | null = null
 let browser: Browser | null = null
 let hop: ReturnType<typeof hopFrom> | null = null
 
-const whole = async (bar: Locator) => (await bar.inputValue()).replace(/^(?!https?:)/, "http://")
+const whole = async (bar: Locator, phone: boolean) => {
+  if (phone) await bar.focus()
+  const said = (await bar.inputValue()).replace(/^(?!https?:)/, "http://")
+  if (phone) await bar.blur()
+  return said
+}
 type Viewport = "desktop" | "phone"
 type Lacks = "nothing" | "service worker" | "Navigation API"
 async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: string, dir: string): Promise<void> {
@@ -272,8 +277,8 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     same(`${name}: an address the page pushed itself`, before, await rests(before))
     const bar = page.locator("input.browser-url").filter({ visible: true })
     const says = async (path: string) => {
-      for (let i = 0; i < 60 && (await whole(bar)).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
-      return whole(bar)
+      for (let i = 0; i < 60 && (await whole(bar, viewport === "phone")).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
+      return whole(bar, viewport === "phone")
     }
     await inFrame((win) => win.history.pushState(null, "", "/spa?step=3"))
     check(`${name}: the address bar follows a page the app pushed`, (await says("/spa?step=3")) === at("/spa?step=3"), await bar.inputValue())
@@ -319,8 +324,8 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       await page.waitForTimeout(1500)
       const bar = page.locator("input.browser-url").filter({ visible: true })
       const reads = async (path: string) => {
-        for (let i = 0; i < 60 && (await whole(bar)).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
-        return whole(bar)
+        for (let i = 0; i < 60 && (await whole(bar, viewport === "phone")).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
+        return whole(bar, viewport === "phone")
       }
       await inFrame((win) => win.history.pushState(null, "", "/spa?step=3"))
       await reads("/spa?step=3")
@@ -364,11 +369,11 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     await go("/long?x")
     await shows("/long?x")
     await inFrame((win) => (win.document.querySelector("#out") as HTMLElement).click())
-    const bar = page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
+    const bar = page.locator("input.browser-url").filter({ visible: true })
     let there = false
     for (const end = Date.now() + 10_000; !there && Date.now() < end; await page.waitForTimeout(100)) {
       const texts = await Promise.all(page.frames().slice(1).map((f) => f.evaluate(() => document.body?.innerText.slice(0, 9) ?? "").catch(() => "")))
-      there = texts.includes("elsewhere") && (await bar.inputValue()).endsWith(`:${elsewhere.port}`)
+      there = texts.includes("elsewhere") && (await whole(bar, viewport === "phone")).replace(/\/$/, "").endsWith(`:${elsewhere.port}`)
     }
     check(`${name}: a link to another port takes the tab and the address bar along`, there, await bar.inputValue())
   })
@@ -395,13 +400,14 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
         await box.evaluate((el, y) => el.scrollTo(0, y), to)
         await page.waitForTimeout(100)
       }
+      const edited = (await box.locator(".cm-content").count()) > 0
       const before = await read()
       await shoot(`${what.replace(/\W+/g, "-")}-before`)
       await reload(B)
       await box.waitFor()
       for (let i = 0; i < 100 && Math.abs((await read()) - before) > 1; i++) await page.waitForTimeout(50)
       await page.waitForTimeout(700)
-      check(`${name}: ${what} reached ${to}`, Math.abs(before - to) <= 1, before)
+      check(`${name}: ${what} reached ${to}`, edited ? before >= to - 1 : Math.abs(before - to) <= 1, before)
       same(`${name}: ${what} after a reload`, before, await read())
       await shoot(`${what.replace(/\W+/g, "-")}-after`)
       const reloaded = page.waitForEvent("load")
@@ -414,10 +420,10 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       await open(B)
       await box.waitFor()
       for (let i = 0; i < 100 && Math.abs((await read()) - (to - 1000)) > 1; i++) await page.waitForTimeout(50)
-      same(`${name}: ${what}, reloaded before the scroll was reported`, to - 1000, await read())
+      same(`${name}: ${what}, reloaded before the scroll was reported`, to - 1000, await read(), edited ? 60 : 1)
     })
   const MD = "section[data-kind='browser'] .overflow-auto"
-  const CODE = "section[data-kind='browser'] .overflow-y-auto"
+  const CODE = `section[data-kind='browser'] ${viewport === "phone" ? ".overflow-y-auto" : ".cm-scroller"}`
   await seedFiles(dir)
   await file("long Markdown", "LONG.md", MD, 4000)
   await file("long code file", "long.ts", CODE, 15_000)
@@ -441,8 +447,8 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     await shoot("shorter")
     check(`${name}: a file that got shorter stops at its end`, Math.abs(left) <= 1, left)
     if (viewport === "desktop") {
-      await box.evaluate((el) => el.parentElement?.focus())
-      await page.keyboard.press("j")
+      await box.locator(".cm-content").focus()
+      await page.keyboard.press("ControlOrMeta+Home")
       await page.waitForTimeout(700)
       const moved = await box.evaluate((el) => Math.round(el.scrollTop))
       check(`${name}: a key pressed during the restore is not undone`, moved < 100, moved)

@@ -24,6 +24,7 @@ import { EDITOR_HOST } from "../ui/controls/editor.ts"
 import type { SourceTools } from "./editor-tools.tsx"
 import { type FindPanel, findPanel } from "./find-panel.ts"
 import { hitMarks, markHit } from "./hit-marks.ts"
+import { type KeptPlace, keepPlace } from "./kept-place.ts"
 import { endingFor, keepUndo, startState } from "./kept-undo.ts"
 import { languageFor } from "./language.ts"
 import { rawText } from "./line-endings.ts"
@@ -131,17 +132,19 @@ export function SourceEditor(props: {
   jump?: FileJump
   mark?: FileJump
   quoteKey?: string
+  placeKey?: string | undefined
   onQuote?: (passage: Passage) => void
   onNote?: (passage: Passage) => void
   marks?: readonly Passage[]
   goTo?: Passage | null
   onTools?: (tools: SourceTools | null) => void
 }) {
-  const { doc, label, lineNumbers = false, readOnly = false, jump, mark, quoteKey, marks, goTo } = props
+  const { doc, label, lineNumbers = false, readOnly = false, jump, mark, quoteKey, placeKey, marks, goTo } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
+  const place = useRef<KeptPlace | null>(null)
   const quote = useRef(props.onQuote)
   quote.current = props.onQuote
   const note = useRef(props.onNote)
@@ -213,19 +216,21 @@ export function SourceEditor(props: {
     editor.current = view
     say(view)
     const release = keepCaretShown(view, parent)
+    place.current = placeKey ? keepPlace(view, placeKey, jumpWaits(jump)) : null
     later?.then(
       (loaded) => editor.current === view && view.dispatch({ effects: language.reconfigure(loaded) }),
       () => {},
     )
     return () => {
       release()
+      place.current?.release()
       editor.current = null
       tell.current?.(null)
       if (!readOnly) keepUndo(doc.slot, view.state)
       setFind(null)
       view.destroy()
     }
-  }, [doc, ending, label, lineNumbers, readOnly, locale])
+  }, [doc, ending, label, lineNumbers, readOnly, locale, placeKey])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `outside` counts the replacements that did not come from this editor
   useEffect(() => {
@@ -247,6 +252,7 @@ export function SourceEditor(props: {
   useEffect(() => {
     if (!editor.current || !jumpWaits(jump)) return
     takeJump(jump)
+    place.current?.letGo()
     showPlace(editor.current, jump)
   }, [jump])
   useEffect(() => {

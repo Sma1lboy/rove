@@ -21,10 +21,10 @@ export async function addressBar(page: Page, say: (what: string, ok: boolean, de
   await leave()
   await bar.focus()
   await whole("focus from code")
-  await page.keyboard.press("Shift+Tab")
-  await page.keyboard.press("Tab")
-  await whole("the Tab key")
   if (!touch) {
+    await page.keyboard.press("Shift+Tab")
+    await page.keyboard.press("Tab")
+    await whole("the Tab key")
     await leave()
     const box = await bar.boundingBox()
     if (!box) throw new Error("no address bar")

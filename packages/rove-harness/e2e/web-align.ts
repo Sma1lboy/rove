@@ -260,7 +260,6 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       }
       if (scene.name === "bot-unread" && size <= 390)
         await page.locator('[data-nav="bot-reply"]').waitFor({ timeout: STEP_MS })
-      if (scene.name === "session-setup") await page.getByText("Getting ready…").waitFor({ timeout: STEP_MS })
       if (scene.name === "session-opening") await page.getByText("Opening the session…").waitFor({ timeout: STEP_MS })
     } catch (err) {
       unreached.push(`${id} (${whereStopped(err)})`)

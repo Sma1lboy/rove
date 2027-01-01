@@ -240,6 +240,8 @@ export async function noticeClearsUntouchedComposer(page: Page, origin: string) 
   }
   step("desktop: a notice leaves every button of the new session form free on a page whose text field was never focused")
   const text = page.locator("textarea").filter({ visible: true }).first()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator("main.workspace section").first().waitFor({ state: "attached" })
   await text.click()
   for (const [width, height] of [[1440, 900], [1024, 600]] as const) {
     await text.fill("")
@@ -257,7 +259,7 @@ export async function noticeClearsUntouchedComposer(page: Page, origin: string) 
 
 const onTheBox = (page: Page): Promise<number> =>
   page.evaluate(() => {
-    const field = [...document.querySelectorAll("textarea")].find((el) => el.checkVisibility())
+    const field = [...document.querySelectorAll("textarea")].find((el) => el.offsetWidth > 4 && el.checkVisibility())
     let box: HTMLElement | null | undefined = field
     while (box && getComputedStyle(box).borderTopWidth === "0px") box = box.parentElement
     const pill = document.querySelector("[data-front=true] [data-pill-toast]")?.getBoundingClientRect()

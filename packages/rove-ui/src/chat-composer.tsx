@@ -269,7 +269,7 @@ const QUEUE_ROW =
 const QUEUE_CLOCK = "flex flex-none text-subtle-foreground [&_svg]:size-4"
 const QUEUE_TOOL = `relative grid size-6 flex-none cursor-pointer place-items-center rounded-icon border-none bg-transparent p-0 text-subtle-foreground hover:bg-accent hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
 const QUEUE_TOOLS =
-  "flex flex-none items-center gap-1 opacity-50 transition-opacity duration-120 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100 touch:gap-3 touch:opacity-100 motion-reduce:transition-none"
+  "flex flex-none items-center gap-1 opacity-50 transition-opacity duration-120 group-has-focus/queued:opacity-100 group-hover/queued:opacity-100 touch:gap-3 touch:opacity-100 motion-reduce:transition-none"
 
 export function QueueTray({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
