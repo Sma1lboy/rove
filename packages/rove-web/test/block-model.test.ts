@@ -353,4 +353,10 @@ test("in a half-screen window a folded block keeps the tab that was in front whe
 
   const left = splitRoot(paged, "page:t2", "left")
   expect(fronts(activate(activate(left, "files"), "page:t2"))).toEqual(["page:t2", "files"])
+
+  const more = place(activate(activate(chat(b), "files"), "page:t1"), "page:t3", "side")
+  const closed = remove({ ...more, focus: leafWith(more, "files")?.id ?? "" }, "page:t3")
+  expect(fronts(closed)[1]).toBe("page:t1")
+  expect(leafWith(closed, "page:t1")?.active).toBe("page:t1")
+  expect(fronts(chat(closed))[1]).toBe("page:t1")
 })

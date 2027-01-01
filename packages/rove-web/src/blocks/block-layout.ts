@@ -90,7 +90,8 @@ export function drawnRoot(blocks: Blocks, size: Size | null): BlockNode {
   if (zoomed || !size) return zoomed ?? blocks.root
   const held = leafOf(blocks, blocks.focus)?.active ?? undefined
   const used = blocks.used?.filter((tab) => leafWith(blocks, tab)?.active === tab) ?? []
-  return fit(blocks.root, size.w, size.h, blocks.front && leafWith(blocks, blocks.front) ? blocks.front : held, ...used)
+  const front = blocks.front && leafWith(blocks, blocks.front) ? blocks.front : undefined
+  return fit(blocks.root, size.w, size.h, front, ...used, held)
 }
 
 export function splitAt(root: BlockNode, path: readonly number[]): Split | undefined {

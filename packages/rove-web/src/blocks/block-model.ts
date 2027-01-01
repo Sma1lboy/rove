@@ -298,8 +298,11 @@ function scaled(weights: readonly number[], share: number, before: boolean): num
 }
 
 export function remove(blocks: Blocks, tab: string): Blocks {
-  if (!leafWith(blocks, tab)) return blocks
-  return settle(blocks, tidy(without(blocks.root, tab)))
+  const at = leafWith(blocks, tab)
+  if (!at) return blocks
+  const last = at.active === tab && blocks.used?.find((one) => one !== tab && at.tabs.includes(one))
+  const root = last ? mapLeaves(blocks.root, (one) => (one.id === at.id ? { ...one, active: last } : one)) : blocks.root
+  return settle(blocks, tidy(without(root, tab)))
 }
 
 export function moveBetween(blocks: Blocks, tab: string, drawn: readonly string[], index: number): Blocks {
