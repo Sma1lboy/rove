@@ -30,7 +30,9 @@ const client = {
       ? { tasks }
       : name === "delivery.list"
         ? { deliveries: payload.taskId === "T-job" ? [{ status: "reported", report: { outcome: "done" } }] : [] }
-        : {},
+        : name === "automation.list"
+          ? { automations: [] }
+          : {},
 } as unknown as DaemonRpc
 const api = (verb: string, args: string[] = []) => invokeVerb(verb, args, { client })
 
@@ -224,6 +226,20 @@ it("a changed memory gets a new time and index hint, and a deleted one leaves th
   expect(readBotFile("scout", "MEMORY.md")).toBe(fact)
   await expectApiError(() => api("memory-delete", ["--topic", "tools"]), "BAD_MEMORY")
   await expectApiError(() => api("memory-delete", ["--topic", "open"]), "BAD_MEMORY")
+})
+
+it("a topic written with other capitals is the memory that is there, in MEMORY.md too, and Open is the open list", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  await api("memory-add", ["--text", "Lockfile is pnpm's.", ...PNPM])
+  const file = join(botHome("scout"), "memory", "tools.md")
+  expect(await api("memory-add", ["--topic", "Tools", "--text", "CI too"])).toMatchObject({ added: true, path: file })
+  await api("memory-edit", ["--topic", "TOOLS", "--old", "description:", "--new", "description: new words"])
+  expect(readBotFile("scout", "MEMORY.md")).toContain("new words")
+  expect(await api("memory-delete", ["--topic", "Tools"])).toMatchObject({ deleted: true, path: file })
+  expect(readBotFile("scout", "MEMORY.md")).not.toContain("tools.md")
+  await expectApiError(() => api("memory-delete", ["--topic", "Open"]), "BAD_MEMORY")
+  await api("memory-add", ["--topic", "Open", "--text", "send the invoice"])
+  expect(await api("memory", ["--topic", "open"])).toMatchObject({ text: expect.stringContaining("(since ") })
 })
 
 it("an edited line in the open list keeps its dates and where it came from, and moves its reminder", async () => {

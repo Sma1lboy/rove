@@ -7,6 +7,7 @@ import {
   memoryPath,
   readMemory,
   replaceMemory,
+  topicAsSaved,
 } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import {
   type LineEdit,
@@ -27,7 +28,7 @@ const TOPIC: FlagSpec = {
   name: "topic",
   type: "string",
   placeholder: "NAME",
-  description: "The memory in memory/NAME.md instead of MEMORY.md (letters, digits, - and _).",
+  description: "The memory in memory/NAME.md instead of MEMORY.md (letters, digits, - and _; capitals do not matter).",
 }
 
 const inConversation = (text: string, taskId: string | undefined): string =>
@@ -43,11 +44,16 @@ const guarded = <T>(run: () => T): T => {
   }
 }
 
+function topicOf(ctx: VerbContext, bot: BotRecord): string | undefined {
+  const given = ctx.args.str("topic")
+  return given === undefined ? undefined : topicAsSaved(bot.id, given)
+}
+
 const withIndex = (bot: BotRecord) => ({ index: indexSize(readMemory(bot.id).text) })
 
 async function read(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
-  return guarded(() => readMemory(bot.id, ctx.args.str("topic")))
+  return guarded(() => readMemory(bot.id, topicOf(ctx, bot)))
 }
 
 async function addOpen(ctx: VerbContext, bot: BotRecord, given: string): Promise<unknown> {
@@ -65,7 +71,7 @@ async function addOpen(ctx: VerbContext, bot: BotRecord, given: string): Promise
 async function add(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
   const text = textOf(ctx)
-  const topic = ctx.args.str("topic")
+  const topic = topicOf(ctx, bot)
   const type = ctx.args.str("type") as MemoryType | undefined
   const description = ctx.args.str("description")?.trim()
   const fresh = type !== undefined || description !== undefined
@@ -92,7 +98,7 @@ async function add(ctx: VerbContext): Promise<unknown> {
 
 async function edit(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
-  const topic = ctx.args.str("topic")
+  const topic = topicOf(ctx, bot)
   const open = topic === OPEN_TOPIC
   const old = textOf(ctx, "old")
   const next = ctx.args.raw("new") === "" && !ctx.args.present("new-file") ? "" : textOf(ctx, "new")
@@ -114,7 +120,7 @@ async function edit(ctx: VerbContext): Promise<unknown> {
 
 async function remove(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
-  const topic = ctx.args.require("topic")
+  const topic = topicAsSaved(bot.id, ctx.args.require("topic"))
   if (topic === OPEN_TOPIC)
     throw new ApiError('memory/open.md is a list: remove a line with `memory-edit --topic open --new ""`', "BAD_MEMORY")
   const gone = await ownWrite(ctx, bot.id, () => guarded(() => deleteMemory(bot.id, topic)))
@@ -124,7 +130,7 @@ async function remove(ctx: VerbContext): Promise<unknown> {
 async function save(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
   const text = textOf(ctx)
-  const topic = ctx.args.str("topic")
+  const topic = topicOf(ctx, bot)
   const open = topic === OPEN_TOPIC
   const res = await ownWrite(ctx, bot.id, () =>
     guarded(() => replaceMemory(bot.id, topic, text, ctx.args.require("expect"))),

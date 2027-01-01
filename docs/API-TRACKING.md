@@ -60,7 +60,7 @@ A [space](SPACES.md) is named `<mod>/<space>`. These verbs answer only on the co
 
 ## bot memory
 
-Work only from a bot's own session, in its chat or in one of its groups, and only on that bot's [memory](BOTS-GROUPS-TOOLS.md#memory). `--topic NAME` means `memory/NAME.md`; where it is optional, leaving it out means `MEMORY.md`.
+Work only from a bot's own session, in its chat or in one of its groups, and only on that bot's [memory](BOTS-GROUPS-TOOLS.md#memory). `--topic NAME` means `memory/NAME.md`, and capitals do not matter; where it is optional, leaving it out means `MEMORY.md`.
 
 - `memory [--topic NAME]`: reads the index or one memory (`{ path, text, version }`).
 - `memory-add (--text TEXT | --text-file PATH|-) --topic NAME [--type user|feedback|project|reference --description TEXT] [--at TIME] [--asked]`: with `--type` and `--description`, writes a new memory and its index line, and refuses a topic that exists. Without them, appends the text to a memory that exists, unless it is already there. `--at` and `--asked` belong to `--topic open`, the list of [unfinished things](BOTS-CHECKINS.md#things-you-left-unfinished): do not ask before that local time, and count that the bot is asking now.
