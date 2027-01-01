@@ -19,7 +19,7 @@ import type { Hello } from "../bridge.ts"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useStillWaiting } from "../inbox/handle-all.ts"
-import { pendingCount } from "../inbox/inbox.ts"
+import { finishedCount, inboxName, pendingCount } from "../inbox/inbox.ts"
 import { pressing } from "../lib/press/once.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
 import { openComputers } from "../machines/computers-dialog.tsx"
@@ -338,6 +338,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     inbox: () => openInbox(model),
     more: () => openPage("more"),
   }
+  const finished = finishedCount(waiting, allTabs)
   const counts: Partial<Record<Tab, number>> = {
     inbox: pendingCount(waiting, allTabs),
     more: routines,
@@ -349,7 +350,8 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     icon: ICONS[id],
     active: current === id,
     count: counts[id],
-    dot: id === "more" && (skillGap || chatsDown !== null),
+    dot: (id === "more" && (skillGap || chatsDown !== null)) || (id === "inbox" && finished > 0),
+    name: id === "inbox" && finished > 0 ? inboxName(counts.inbox ?? 0, finished) : undefined,
     lead: id === "new",
     onClick: () => {
       go[id]()

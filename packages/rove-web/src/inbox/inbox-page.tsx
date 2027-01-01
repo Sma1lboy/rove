@@ -154,7 +154,7 @@ export function InboxPage({ model }: { model: AppModel }) {
     >
       {empty && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
       {shown.map((group) => (
-        <PhoneGroup key={group.section} label={t(`inbox.${group.section}`)}>
+        <PhoneGroup key={group.section} label={`${t(`inbox.${group.section}`)} ${group.rows.length}`}>
           {group.rows.map((card) => row(card, group.section === "review"))}
         </PhoneGroup>
       ))}
