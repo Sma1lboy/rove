@@ -121,7 +121,7 @@ function press(el: Element, key: string, init: KeyboardEventInit = {}) {
 }
 
 describe("NewSessionView multi-repo picker", () => {
-  test("shift-clicking Use folder keeps the primary repo, appends the folder, and marks it picked", async () => {
+  test("shift-clicking the . row keeps the primary repo, appends the folder, and marks it picked", async () => {
     const { model } = setup()
     root = createRoot(container)
     await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app" }} />))
@@ -134,14 +134,14 @@ describe("NewSessionView multi-repo picker", () => {
     await click(lookInside("finda-kb-sync"))
     await flush()
 
-    const useButton = buttonByText('Use "finda-kb-sync"')
+    const useButton = buttonByText("use this folder")
     await click(useButton, { shiftKey: true })
     await flush()
 
     expect(repoChip().textContent).toBe("finda-app +1")
     expect(useButton.getAttribute("aria-current")).toBe("true")
 
-    await click(buttonByText("Back"))
+    await click(buttonByText("Open folder"))
     await flush()
     const addedRow = buttonByText("finda-kb-sync")
     expect(addedRow.getAttribute("aria-current")).toBe("true")
@@ -151,7 +151,7 @@ describe("NewSessionView multi-repo picker", () => {
     expect(repoChip().textContent).toBe("finda-app")
   })
 
-  test("Shift+Enter on Use folder adds the folder without replacing primary; plain click replaces it", async () => {
+  test("Shift+Enter inside a folder adds it without replacing primary; plain click replaces it", async () => {
     const { model } = setup()
     root = createRoot(container)
     await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app" }} />))
@@ -166,13 +166,12 @@ describe("NewSessionView multi-repo picker", () => {
 
     const input = document.querySelector<HTMLInputElement>('input:not([type="file"])')
     if (!input) throw new Error("missing folder browser input")
-    await press(input, "ArrowDown")
     await press(input, "Enter", { shiftKey: true })
     await flush()
 
     expect(repoChip().textContent).toBe("finda-app +1")
 
-    await click(buttonByText('Use "finda-kb-sync"'))
+    await click(buttonByText("use this folder"))
     await flush()
     expect(repoChip().textContent).toBe("finda-kb-sync")
   })
@@ -305,6 +304,18 @@ describe("After a folder is picked", () => {
     expect(document.activeElement).toBe(area())
   })
 
+  test("Enter right after opening in the home folder does not take the whole home folder", async () => {
+    await openBrowser()
+    await click(buttonByText("Open folder"))
+    await flush()
+    const filter = document.querySelector<HTMLInputElement>('input[placeholder*="ilter"]')
+    if (!filter) throw new Error("missing folder filter")
+    expect(buttonByText("use this folder")).toBeTruthy()
+    await press(filter, "Enter")
+    await flush()
+    expect(repoChip().textContent).toBe("Choose folder")
+  })
+
   test("the right arrow looks inside a git folder without using it", async () => {
     await openBrowser()
     await click(buttonByText("Open folder"))
@@ -314,7 +325,7 @@ describe("After a folder is picked", () => {
     await press(filter, "ArrowDown")
     await press(filter, "ArrowRight")
     await flush()
-    expect(buttonByText('Use "finda-kb-sync"')).toBeTruthy()
+    expect(buttonByText("Open folder").getAttribute("title")).toMatch(/finda-kb-sync\/$/)
     expect(repoChip().textContent).toBe("Choose folder")
   })
 
