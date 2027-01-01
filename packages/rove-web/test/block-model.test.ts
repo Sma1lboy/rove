@@ -5,6 +5,7 @@ import {
   type Blocks,
   type Wanted,
   activate,
+  focusLeaf,
   leafOf,
   leafWith,
   leavesOf,
@@ -330,4 +331,19 @@ test("pages that are put away come back as they were arranged, also beside a vie
   expect(splitAt(back.root, [])?.weights).toEqual(splitAt(b.root, [])?.weights)
   const files = reconcile(reconcile(hidden, [...away, ...open("files")]), [...all, ...open("files")])
   expect(shape(files)).toBe("row([page:t1] [chat:tab-1] [files] [page:t2])")
+})
+
+test("in a half-screen window a folded block keeps the tab that was in front when the chat is used", () => {
+  const size = { w: 660, h: 800 }
+  const fronts = (now: Blocks) => leavesOf(drawnRoot(now, size)).map((one) => one.active)
+  const b = reconcile(newBlocks(), open("chat:tab-1", "term:tab-2", "files", "page:t1", "page:t2"))
+  const chat = (now: Blocks) => focusLeaf(now, leafWith(now, "chat:tab-1")?.id ?? "")
+  const paged = activate(b, "page:t1")
+  expect(fronts(chat(activate(paged, "chat:tab-1")))).toEqual(["chat:tab-1", "page:t1"])
+
+  const leaves = leavesOf(drawnRoot(paged, size))
+  const dropped = applyDrop(paged, "term:tab-2", { kind: "tab", leaf: leaves[1]?.id ?? "", index: 2 }, leaves)
+  expect(fronts(dropped)).toEqual(["chat:tab-1", "term:tab-2"])
+  expect(fronts(chat(dropped))).toEqual(["chat:tab-1", "term:tab-2"])
+  expect(fronts(activate(chat(dropped), "files"))).toEqual(["chat:tab-1", "files"])
 })

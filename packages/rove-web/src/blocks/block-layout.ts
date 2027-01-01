@@ -27,9 +27,12 @@ function hasSplit(node: BlockNode, dir: Dir): boolean {
   return node.kind === "split" && (node.dir === dir || node.children.some((child) => hasSplit(child, dir)))
 }
 
-function absorb(into: BlockNode, from: BlockNode, lead?: string): BlockNode {
+type Leads = readonly (string | undefined)[]
+
+function absorb(into: BlockNode, from: BlockNode, leads: Leads): BlockNode {
   const tabs = leavesOf(from).flatMap((one) => one.tabs)
   const last = leavesOf(into).at(-1) as Leaf
+  const lead = leads.find((tab) => tab && (tabs.includes(tab) || last.tabs.includes(tab)))
   return mapLeaves(into, (one) =>
     one.id === last.id
       ? { ...one, tabs: [...one.tabs, ...tabs], active: lead && tabs.includes(lead) ? lead : one.active }
@@ -37,17 +40,20 @@ function absorb(into: BlockNode, from: BlockNode, lead?: string): BlockNode {
   )
 }
 
-function squeeze(node: BlockNode, dir: Dir, lead?: string): BlockNode {
+function squeeze(node: BlockNode, dir: Dir, leads: Leads): BlockNode {
   if (node.kind === "leaf") return node
   const deeper = node.children
     .map((child, at) => ({ at, min: hasSplit(child, dir) ? minAlong(child, dir) : -1 }))
     .filter((one) => one.min >= 0)
     .sort((a, b) => b.min - a.min || b.at - a.at)[0]
   if (deeper)
-    return { ...node, children: node.children.map((child, i) => (i === deeper.at ? squeeze(child, dir, lead) : child)) }
+    return {
+      ...node,
+      children: node.children.map((child, i) => (i === deeper.at ? squeeze(child, dir, leads) : child)),
+    }
   if (node.dir !== dir) return node
   const [into, gone] = node.children.slice(-2) as [BlockNode, BlockNode]
-  const children = [...node.children.slice(0, -2), absorb(into, gone, lead)]
+  const children = [...node.children.slice(0, -2), absorb(into, gone, leads)]
   if (children.length === 1) return children[0] as BlockNode
   return {
     ...node,
@@ -61,12 +67,12 @@ export function shares(weights: readonly number[], room: number): number[] {
   return weights.map((w) => (w / sum) * room)
 }
 
-export function fit(root: BlockNode, w: number, h: number, lead?: string): BlockNode {
+export function fit(root: BlockNode, w: number, h: number, ...leads: Leads): BlockNode {
   let node = root
   for (const dir of ["row", "col"] as const) {
     const room = dir === "row" ? w : h
     while (minAlong(node, dir) > room) {
-      const next = squeeze(node, dir, lead)
+      const next = squeeze(node, dir, leads)
       if (next === node) break
       node = next
     }
@@ -82,8 +88,9 @@ export interface Size {
 export function drawnRoot(blocks: Blocks, size: Size | null): BlockNode {
   const zoomed = blocks.zoom ? leafOf(blocks, blocks.zoom) : undefined
   if (zoomed || !size) return zoomed ?? blocks.root
-  const held = leafOf(blocks, blocks.focus)?.active ?? undefined
-  return fit(blocks.root, size.w, size.h, blocks.front && leafWith(blocks, blocks.front) ? blocks.front : held)
+  const activeOf = (id: string | undefined) => (id && leafOf(blocks, id)?.active) || undefined
+  const lead = blocks.front && leafWith(blocks, blocks.front) ? blocks.front : activeOf(blocks.focus)
+  return fit(blocks.root, size.w, size.h, lead, activeOf(blocks.side))
 }
 
 export function splitAt(root: BlockNode, path: readonly number[]): Split | undefined {
