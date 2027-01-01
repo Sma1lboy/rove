@@ -36,7 +36,7 @@ To draw a state yourself, add `working`, `waiting`, `done`, `failed` or `asleep`
 
 You can also ask the bot to draw one.
 
-The plush faces are [Bloub](https://github.com/meowsora/bloub) (MIT).
+The plush faces are [Bloub](https://github.com/meowsora/bloub) (MIT). When a face changes shape it melts into the new one; in Safari and on iPhone it turns over instead, because Safari paints Bloub's melting frames several times too large.
 
 ## See also
 

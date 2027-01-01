@@ -54,6 +54,8 @@ const BADGE = {
 
 const MARKED: ReadonlySet<BotPose> = new Set(["waiting", "failed"])
 export const LIST_FPS = 24
+const APPLE_WEBKIT = globalThis.navigator?.vendor?.startsWith("Apple") ?? false
+const BODY_CHANGE = APPLE_WEBKIT ? "flip" : "warp"
 
 function watchMotion(changed: () => void): () => void {
   const query = matchMedia("(prefers-reduced-motion: reduce)")
@@ -116,7 +118,7 @@ const PlushFace = memo(function PlushFace(props: {
       fps={follow ? undefined : LIST_FPS}
       paused={pose === "idle" || pose === "asleep"}
       frozenAt={props.still || reduced ? 1 : undefined}
-      transition="warp"
+      transition={BODY_CHANGE}
     />
   )
 })
