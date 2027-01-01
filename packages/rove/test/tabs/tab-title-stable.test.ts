@@ -124,6 +124,16 @@ describe("tabTitleStable over the real foreground walk", () => {
 })
 
 describe("conversationTitle", () => {
+  it("does not take the program path a Windows console announces for a name", () => {
+    const launcher = "C:\\Users\\Ann Lee\\.rove\\bin\\rove-pty-job-a9205c6a8302.exe"
+    for (const path of [launcher, "C:\\WINDOWS\\system32\\cmd.exe - node agent.js"]) {
+      expect(conversationTitle(engineTab(), "claude", path)).toBeNull()
+      expect(tabTitle(engineTab({ lastTitle: path }), "claude", path)).toBe("claude 1")
+    }
+    const said = "C:\\tool.exe crashes at start"
+    expect(conversationTitle(engineTab(), "claude", said)).toBe(said)
+  })
+
   it("prefers a rename, then the host's live title, then the recording", () => {
     const tab = engineTab({ lastTitle: "recorded", liveVendor: "claude" })
     expect(conversationTitle({ ...tab, title: "mine" }, "claude", "live")).toBe("mine")

@@ -32,6 +32,8 @@ export function engineSessionIdFromTitle(vendor: VendorId, title: string): strin
   return titleSessionId(engineSpec(vendor).terminalTitle, title)
 }
 
+const WINDOWS_PROGRAM_PATH = /^[a-z]:\\[^"<>|]*\.exe(?: - .*)?$/i
+
 export function isEnginePlaceholderTitle(title: string, vendor: VendorId): boolean {
-  return titleIsPlaceholder(engineSpec(vendor).terminalTitle, title)
+  return WINDOWS_PROGRAM_PATH.test(title.trim()) || titleIsPlaceholder(engineSpec(vendor).terminalTitle, title)
 }
