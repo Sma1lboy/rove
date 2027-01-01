@@ -122,6 +122,7 @@ function buildRecentCards(
       (v: Visit) =>
         tasks.has(v.taskId) && !pending(v) && (!v.tabId || tabs[v.taskId]?.some((tab) => tab.id === v.tabId) !== false),
     )
+    .filter((v, i, all) => all.findIndex((one) => one.taskId === v.taskId) === i)
     .slice(0, RECENT_MAX)
     .map((v) => ({
       key: `r:${v.taskId}:${v.tabId}`,

@@ -180,3 +180,17 @@ test.each(["phone", "desktop"] as const)("a row just handled goes and is no rece
   await show(model, page)
   expect(shown().sort()).toEqual(ids)
 })
+
+test("a session with several visited tabs stands once under Recent, where it was last", async () => {
+  const { model } = inbox("recent")
+  const tab = (id: string) => ({ id, title: `${id} title`, kind: "engine" })
+  model.tasks.set({ ...model.tasks.get(), attention: [] } as never)
+  model.tabs.set({ "recent-one": [tab("tab-1"), tab("tab-2")], "recent-two": [tab("tab-1")] } as never)
+  const visit = (taskId: string, tabId: string | null, at: number) => ({ taskId, tabId, at })
+  model.visits.set([visit("recent-one", "tab-2", 4), visit("recent-two", "tab-1", 3), visit("recent-one", "tab-1", 2), visit("recent-one", null, 1)] as never)
+  await show(model, pages.desktop.page)
+  const lines = [...document.querySelectorAll(pages.desktop.rows)].map((row) => row.textContent)
+  expect(lines).toHaveLength(2)
+  expect(lines[0]).toContain("tab-2 title")
+  expect(lines[1]).toContain("recent-two")
+})
