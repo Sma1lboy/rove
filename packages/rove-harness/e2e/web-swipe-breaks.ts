@@ -88,7 +88,7 @@ export const finger = (page: Page, type: Finger, x = 0) =>
       const held = window as unknown as { pressed?: Element }
       if (type === "touchstart") held.pressed = document.elementFromPoint(x, y) ?? document.body
       const touches = type === "touchend" || type === "touchcancel" ? [] : [{ clientX: x, clientY: y }]
-      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches })
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches, targetTouches: touches })
       held.pressed?.dispatchEvent(event)
       return new Promise<void>((done) => requestAnimationFrame(() => done()))
     },

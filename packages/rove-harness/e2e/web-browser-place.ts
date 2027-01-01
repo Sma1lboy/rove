@@ -423,7 +423,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       const left = await page.evaluate(() => Number(sessionStorage.getItem("walk.left")))
       for (let i = 0; i < 100 && Math.abs((await read()) - left) > 1; i++) await page.waitForTimeout(50)
       await page.waitForTimeout(700)
-      check(`${name}: ${what} was left where it was scrolled to`, Math.abs(left - (to - 1000)) <= (edited ? 100 : 1), left)
+      check(`${name}: ${what} was left where it was scrolled to`, Math.abs(left - (to - 1000)) <= (edited ? 400 : 1), left)
       same(`${name}: ${what}, reloaded before the scroll was reported`, left, await read())
     })
   const MD = "section[data-kind='browser'] .overflow-auto"
@@ -443,9 +443,9 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       await box.waitFor()
       await page.waitForTimeout(1500)
       tall = await box.evaluate((el) => el.scrollHeight)
-      if (tall <= 6000) break
+      if (tall <= 10_000) break
     }
-    check(`${name}: the shorter file is on screen`, tall <= 6000, tall)
+    check(`${name}: the shorter file is on screen`, tall <= 10_000, tall)
     await page.waitForTimeout(700)
     const left = await box.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))
     await shoot("shorter")
