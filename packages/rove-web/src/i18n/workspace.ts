@@ -126,7 +126,7 @@ export const en = {
     loginUnknown: "{name} can run; whether it is signed in could not be read",
     rowLabel: "Pick an agent",
     haveReady: "Ready",
-    haveOut: "Sign in",
+    haveOut: "Not signed in",
     more: "More",
     custom: "Custom…",
     customTitle: "Add your own agent",

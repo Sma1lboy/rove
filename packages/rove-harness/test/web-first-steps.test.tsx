@@ -303,7 +303,7 @@ test("the first page offers the other agents: a press names one on the button, a
   const cells = () => [...container.querySelectorAll("[data-field=agent-row] [data-chip]")].map((cell) => cell.getAttribute("data-chip"))
   expect(cells()).toEqual(["pi", "claude", "codex"])
   expect(container.querySelector("[data-chip=pi] [data-have]")?.getAttribute("data-have")).toBe("out")
-  expect(container.querySelector("[data-chip=pi] .sr-only")?.textContent).toBe("Sign in")
+  expect(container.querySelector("[data-chip=pi] .sr-only")?.textContent).toBe("Not signed in")
   const more = container.querySelector<HTMLElement>("[data-field=agent-more]")
   expect(more?.closest("[role=radiogroup]")).toBeNull()
   expect(more?.tabIndex).toBe(0)
