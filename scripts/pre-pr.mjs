@@ -466,21 +466,21 @@ async function main() {
     for (const e of errors) console.error(e)
     return errors.length === 0
   })
+  if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
+    p.add(
+      job("file-size-cap", [
+        {
+          cmd: bashPath(),
+          args: ["scripts/file-size-check.sh"],
+          env: { BASE_REF: opts.base, PR_BODY: body ?? "", PR_NUMBER: "", GH_TOKEN: "" },
+        },
+      ]),
+    )
+  } else {
+    check("file-size-cap", () => true)
+  }
   if (!opts.quick) {
     addWebWalks({ touched, job, bun, harness: HARNESS, site: join(tmpdir(), "web-site"), add: p.add })
-    if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
-      p.add(
-        job("file-size-cap", [
-          {
-            cmd: bashPath(),
-            args: ["scripts/file-size-check.sh"],
-            env: { BASE_REF: opts.base, PR_BODY: body ?? "", PR_NUMBER: "", GH_TOKEN: "" },
-          },
-        ]),
-      )
-    } else {
-      check("file-size-cap", () => true)
-    }
     const wsl = distro ? wslJob(touched, distro, opts.jobs, opts.full)() : null
     if (!opts.full && !distro && sdkOk) {
       for (const j of fastJobs(touched, false, cache)) p.add(j)
