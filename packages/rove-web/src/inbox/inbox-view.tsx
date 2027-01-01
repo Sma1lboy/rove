@@ -24,6 +24,7 @@ import {
   INBOX_CARD_MAIN,
   INBOX_HINTS_ROW,
   INBOX_KICKER,
+  INBOX_KICKER_COUNT,
   INBOX_LABEL,
   INBOX_SUB,
   INBOX_TEXT,
@@ -187,11 +188,8 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             className={`${rowClass({ selected: active })} ${INBOX_CARD_MAIN}`}
             onClick={() => open(card)}
           >
-            <span
-              className={`${GLYPH} ${badge && !done ? TONE_CLASS[badge.tone] : "text-subtle"}`}
-              title={badge && done ? t(badge.stateKey) : undefined}
-            >
-              {badge && <Mark is={badge.mark} />}
+            <span className={`${GLYPH} ${badge ? TONE_CLASS[badge.tone] : ""}`}>
+              {badge && !done && <Mark is={badge.mark} />}
             </span>
             <span className={INBOX_TEXT}>
               {card.attention?.unread ? (
@@ -288,7 +286,10 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
         {cards.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
         {groups.map((group) => (
           <section key={group.section}>
-            <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>
+            <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>
+              {t(`inbox.${group.section}`)}
+              <span className={INBOX_KICKER_COUNT}>{group.rows.length}</span>
+            </h2>
             <ul className={INBOX_CARDS}>{group.rows.map(renderCard)}</ul>
           </section>
         ))}

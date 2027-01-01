@@ -1,12 +1,13 @@
 import type { PhoneBarSlotData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
 import { t } from "../i18n/index.ts"
+import { inboxName } from "../inbox/inbox.ts"
 import { ShortcutBadge } from "../keys/prefix-guide.tsx"
 import type { AppModel } from "../model.ts"
 import { usePageNav } from "../mods/pages-host.tsx"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { startNewUngrouped } from "../ui.ts"
-import { INBOX_CHIP } from "../ui/pages/inbox.ts"
+import { INBOX_CHIP, INBOX_CHIP_DOT } from "../ui/pages/inbox.ts"
 import { RAIL_HEAD } from "../ui/rail/rail.ts"
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { BRACKET, HEAD_CHIP, WORDMARK } from "../ui/shell/shell.ts"
@@ -21,6 +22,7 @@ export function RailHead({
   statusFilter,
   taskCount,
   unread,
+  finished,
   query,
   onSearch,
   onOpenInbox,
@@ -32,6 +34,7 @@ export function RailHead({
   statusFilter: ReturnType<typeof useStatusFilter>
   taskCount: number
   unread: number
+  finished: number
   query: string
   onSearch: (query: string) => void
   onOpenInbox: () => void
@@ -49,9 +52,11 @@ export function RailHead({
             <button
               type="button"
               className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-primary" : "text-muted-foreground"}`}
+              aria-label={finished > 0 ? inboxName(unread, finished) : undefined}
               onClick={onOpenInbox}
             >
-              {t("rail.inbox", { count: unread })}
+              {unread === 0 && finished > 0 ? t("rail.tabs.inbox") : t("rail.inbox", { count: unread })}
+              {unread === 0 && finished > 0 && <span className={INBOX_CHIP_DOT} data-inbox-dot />}
             </button>
             <ShortcutBadge model={model} bindingId="inbox.show" head />
           </span>
