@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { addToMessage } from "../docs/doc-actions.tsx"
 import type { SourceTools } from "../editor/editor-tools.tsx"
 import { SaveNote, useSaveNote } from "../editor/save-bar.tsx"
@@ -7,12 +8,12 @@ import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import type { MenuItem } from "../ui.ts"
 import { DocGroup, DocTool, DocTop, openBelow } from "../ui/controls/doc-bar.tsx"
-import { DOC_BELOW, DOC_FITS, DOC_GROUP_NAME, DOC_PAPER, DOC_STATE } from "../ui/controls/doc-paper.ts"
+import { DOC_BELOW, DOC_FITS, DOC_GROUP_NAME, DOC_PAPER, DOC_ROOMY, DOC_STATE } from "../ui/controls/doc-paper.ts"
 import { copy } from "../ui/copy-text.ts"
 
 export interface FileHeadProps {
   readonly model: AppModel
-  readonly task: { readonly id: string }
+  readonly task: TaskRow
   readonly path: string
   readonly face?: { readonly drawn: boolean; readonly page: boolean; readonly flip: () => void } | undefined
   readonly items: readonly MenuItem[]
@@ -31,9 +32,11 @@ function Saved({ doc }: { doc: TextDoc }) {
   ) : null
 }
 
-export function FileHead(props: FileHeadProps & { doc?: TextDoc; tools?: SourceTools | null }) {
+export function FileHead(
+  props: FileHeadProps & { doc?: TextDoc; tools?: SourceTools | null; onNote?: () => void; onSend?: () => void },
+) {
   useLocale()
-  const { model, task, path, face, items, doc, tools } = props
+  const { model, task, path, face, items, doc, tools, onNote, onSend } = props
   const name = path.slice(path.lastIndexOf("/") + 1)
   const menu = (): MenuItem[] => [
     ...(tools?.canUndo ? [{ label: t("rich.undo"), section: "edit", run: tools.undo }] : []),
@@ -49,6 +52,14 @@ export function FileHead(props: FileHeadProps & { doc?: TextDoc; tools?: SourceT
       trail={
         <>
           {doc && <Saved doc={doc} />}
+          {onNote && (
+            <span className={DOC_ROOMY}>
+              <DocGroup>
+                <DocTool icon="message" label={t("docNotes.actionTitle")} onClick={onNote} />
+                <DocTool icon="send" label={t("docs.mention")} onClick={onSend} />
+              </DocGroup>
+            </span>
+          )}
           {face && other && (
             <DocGroup>
               <DocTool
@@ -72,6 +83,8 @@ export function FileHead(props: FileHeadProps & { doc?: TextDoc; tools?: SourceT
 
 export const FilePaper = ({ children }: { children: ReactNode }) => (
   <div className={`${DOC_PAPER} [--syntax-comment:var(--doc-quiet)]`} data-file-paper="">
-    <div className={DOC_BELOW}>{children}</div>
+    {children}
   </div>
 )
+
+export const FileBelow = ({ children }: { children: ReactNode }) => <div className={DOC_BELOW}>{children}</div>

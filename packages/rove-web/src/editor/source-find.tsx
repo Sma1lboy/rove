@@ -1,8 +1,9 @@
 import { closeSearchPanel } from "@codemirror/search"
 import { runScopeHandlers } from "@codemirror/view"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import type { KeyboardEvent } from "react"
+import { type KeyboardEvent, useState } from "react"
 import { t } from "../i18n/index.ts"
 import {
   FIND_COUNT,
@@ -23,7 +24,8 @@ const SWITCHES = [
   ["regexp", ".*", "editor.regexp"],
 ] as const
 
-export function SourceFind({ panel }: { panel: FindPanel }) {
+export function SourceFind({ panel, folds = false }: { panel: FindPanel; folds?: boolean }) {
+  const [more, setMore] = useState(!folds)
   const { view } = panel
   const { query, readOnly, count, at, slow, ready, ask, step, replace } = useFind(panel)
   const none = count === 0
@@ -69,6 +71,18 @@ export function SourceFind({ panel }: { panel: FindPanel }) {
       }}
     >
       <div className={FIND_ROW}>
+        {folds && (
+          <Button
+            variant="icon"
+            className={FIND_HIT}
+            aria-label={t("editor.replace")}
+            title={t("editor.replace")}
+            aria-expanded={more}
+            onClick={() => setMore(!more)}
+          >
+            <Chevron right={!more} />
+          </Button>
+        )}
         <ToolbarSearch
           className={FIND_WORDS}
           name="search"
@@ -92,7 +106,7 @@ export function SourceFind({ panel }: { panel: FindPanel }) {
           <Icon name="close" />
         </Button>
       </div>
-      <div className={FIND_ROW}>
+      <div className={more ? FIND_ROW : "hidden"}>
         {!readOnly && (
           <input
             className={FIND_FIELD}

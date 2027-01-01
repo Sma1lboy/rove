@@ -14,7 +14,8 @@ import type { AppModel } from "../model.ts"
 import { SOURCE_BAR } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
-import { FileHead, type FileHeadProps } from "./file-head.tsx"
+import { CodePaper } from "./code-paper.tsx"
+import { FileBelow, FileHead, type FileHeadProps } from "./file-head.tsx"
 import { type FileSource, fileSource } from "./file-source.ts"
 import { useOpenedAgain } from "./open-again.ts"
 
@@ -76,9 +77,8 @@ export function FileEditor(props: {
   )
   const bar = head ? (
     <>
-      <FileHead {...head} doc={doc} tools={readOnly ? null : tools} />
+      <FileHead {...head} doc={doc} />
       <SaveAlert doc={doc} />
-      {pick && <div className="flex flex-none justify-end px-2 py-1">{pick}</div>}
     </>
   ) : (
     <div className={SOURCE_BAR}>
@@ -89,23 +89,32 @@ export function FileEditor(props: {
     </div>
   )
 
-  if (state.phase === "loading" || state.phase === "failed")
-    return (
+  const page = (body: ReactNode) =>
+    head ? (
+      <FileBelow>
+        {bar}
+        {body}
+      </FileBelow>
+    ) : (
       <>
         {bar}
-        <SectionPending
-          failed={state.phase === "failed"}
-          error={state.error}
-          rows={8}
-          className="px-3"
-          onRetry={retry}
-        />
+        {body}
       </>
     )
+
+  if (state.phase === "loading" || state.phase === "failed")
+    return page(
+      <SectionPending
+        failed={state.phase === "failed"}
+        error={state.error}
+        rows={8}
+        className="px-3"
+        onRetry={retry}
+      />,
+    )
   if (state.phase === "ready" && readOnly === "encoding")
-    return (
+    return page(
       <>
-        {bar}
         <div className="flex flex-col items-start gap-2 px-3 py-2" data-pick-encoding="">
           <p>
             {picked ? t("editor.encodingWrong", { encoding: ENCODING_NAMES[picked] }) : t("editor.encodingUnknown")}
@@ -113,27 +122,18 @@ export function FileEditor(props: {
           <EncodingPick source={source} onPick={() => void doc.readAgain()} />
         </div>
         {reading}
-      </>
+      </>,
     )
-  if (state.phase === "ready" && readOnly === "too-large" && reading)
-    return (
-      <>
-        {bar}
-        {reading}
-      </>
-    )
+  if (state.phase === "ready" && readOnly === "too-large" && reading) return page(reading)
   if (state.phase === "gone" || readOnly)
-    return (
-      <>
-        {bar}
-        <p className={SIDE_EMPTY}>
-          {t(!readOnly ? "editor.fileGone" : readOnly === "too-large" ? "editor.fileTooLarge" : "editor.fileNotText")}
-        </p>
-      </>
+    return page(
+      <p className={SIDE_EMPTY}>
+        {t(!readOnly ? "editor.fileGone" : readOnly === "too-large" ? "editor.fileTooLarge" : "editor.fileNotText")}
+      </p>,
     )
-  return (
+  if (head) return <CodePaper doc={doc} source={source} head={head} pick={pick} jump={jump} mark={mark} />
+  return page(
     <>
-      {bar}
       <ConflictBar doc={doc} />
       <SourceEditor
         doc={doc}
@@ -142,10 +142,9 @@ export function FileEditor(props: {
         jump={jump}
         mark={mark}
         quoteKey={source.key}
-        placeKey={head && `${source.key}\0code`}
         onQuote={quote}
         onTools={setTools}
       />
-    </>
+    </>,
   )
 }

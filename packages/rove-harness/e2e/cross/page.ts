@@ -21,7 +21,7 @@ export const words = async (page: Page) =>
     ? ""
     : editor(page).first().evaluate((el) => (el as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } } } } } }).cmTile.root.view.state.doc.toString()).catch(() => "")
 export const end = async (page: Page) => {
-  await editor(page).click({ position: { x: 60, y: 12 } })
+  await editor(page).focus()
   await page.keyboard.press("ControlOrMeta+End")
 }
 export const has = (page: Page, text: string, ms?: number) => until(async () => (await words(page)).includes(text), ms)
@@ -61,7 +61,7 @@ export const hand = (phone: boolean) => {
     await panel(page).getByRole("button", { name, exact: true }).filter({ visible: true }).first().click()
   }
   const typeEnd = async (page: Page, text: string) => {
-    await editor(page).click({ position: { x: 60, y: 12 } })
+    await editor(page).focus()
     await page.keyboard.press("ControlOrMeta+End")
     await page.keyboard.type(text)
   }

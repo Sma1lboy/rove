@@ -33,7 +33,10 @@ interface Hold {
 }
 
 export function holdScroll({ touched, place, find, loading, onEnd }: Hold): () => void {
-  const put = new Map<string, { readonly el: Element; readonly top: number; readonly height: number }>()
+  const put = new Map<
+    string,
+    { readonly el: Element; readonly asked: number; readonly top: number; readonly height: number }
+  >()
   let quietFrom = performance.now()
   let shownFrom = quietFrom
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -59,9 +62,9 @@ export function holdScroll({ touched, place, find, loading, onEnd }: Hold): () =
         continue
       }
       const was = put.get(path)
-      if (was?.el !== el || was.top !== el.scrollTop || was.height !== el.scrollHeight) {
+      if (was?.el !== el || was.asked !== top || was.top !== el.scrollTop || was.height !== el.scrollHeight) {
         el.scrollTo({ top, left, behavior: "instant" })
-        put.set(path, { el, top: el.scrollTop, height: el.scrollHeight })
+        put.set(path, { el, asked: top, top: el.scrollTop, height: el.scrollHeight })
         quietFrom = performance.now()
       }
       if (Math.abs(el.scrollTop - top) > 1) reached = false

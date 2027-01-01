@@ -99,7 +99,7 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
 
 async function editor({ page, path, start, agentIdle }: Scene, name: string, word: string, seen = true): Promise<void> {
   const text = page.locator("[data-text-editor] .cm-content").filter({ visible: true })
-  await text.click({ position: { x: 60, y: 12 } })
+  await text.focus()
   await page.keyboard.press("ControlOrMeta+End")
   await page.keyboard.type(` ${word}early`)
   await start(seen)

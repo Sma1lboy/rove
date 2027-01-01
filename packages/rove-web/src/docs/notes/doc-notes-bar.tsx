@@ -50,7 +50,7 @@ export function DocNotesBar({
   model: AppModel
   task: TaskRow
   docKey: string
-  name: string
+  name?: string
   sessions: readonly DocSession[] | undefined
   path: () => string
   text: () => string
@@ -95,7 +95,7 @@ export function DocNotesBar({
     setSending(false)
     if (!sent) return
     dropSent(docKey, list)
-    void followDoc(model, to, name, { why: "notes" }).catch(() => {})
+    if (name) void followDoc(model, to, name, { why: "notes" }).catch(() => {})
     if (sent === "sent") toast(t("docNotes.sent", { session: sessionName(to) }))
   }
 

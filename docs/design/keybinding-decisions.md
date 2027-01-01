@@ -1257,3 +1257,10 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - An effort left at the engine's default steps as if it were `medium`, because Rove cannot read what the default is.
 - The TUI and phones get no key.
 - Waiting on owner sign-off.
+
+## Folding and several cursors in the web code editor (2027-01-01, PROPOSED)
+
+- **CodeMirror's own keys, on in a file opened from Files:** `ctrl+shift+[` / `ctrl+shift+]` fold and unfold the block at the cursor (`cmd+option+[` / `]` on macOS), `ctrl+alt+[` / `]` fold and unfold all.
+- `ctrl+d` (`cmd+d`) also selects the next place with the same text, and `ctrl`-click (`cmd`-click) adds a cursor.
+- They work only while the code editor has the keyboard. Nothing else moves.
+- Waiting on owner sign-off.

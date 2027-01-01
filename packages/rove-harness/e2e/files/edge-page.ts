@@ -131,7 +131,7 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
     opened,
     text,
     async type(typed, key = "End") {
-      await editor.click({ position: { x: 60, y: 12 } })
+      await editor.focus()
       await page.keyboard.press(`ControlOrMeta+${key}`)
       await page.keyboard.type(typed)
     },
