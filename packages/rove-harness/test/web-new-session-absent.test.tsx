@@ -70,7 +70,7 @@ test("New session lists the agents that can be installed behind one row; picking
   await press(container.querySelector("[data-field=engine]"))
   expect(row("Codex")).toBeUndefined()
   const more = document.querySelector("[data-field=engines-absent]")
-  expect(more?.textContent).toBe("Not installed yet1")
+  expect(more?.textContent).toBe("Install another agent")
   await press(more)
   expect(row("Cursor")).toBeUndefined()
   await press(row("Codex"))

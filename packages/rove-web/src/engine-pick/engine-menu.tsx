@@ -298,7 +298,6 @@ export function EngineMenu(props: {
                 <MenuRow
                   field="engines-absent"
                   title={<span className="font-normal text-muted-foreground">{t("enginePick.absent")}</span>}
-                  value={String(absent.engines.length)}
                   onOpen={() => setListing(true)}
                 />
               </>
