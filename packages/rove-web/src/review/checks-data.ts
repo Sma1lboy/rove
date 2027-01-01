@@ -1,6 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { ago } from "../lib/when.ts"
+import { ago, span, spans } from "../lib/when.ts"
 import { codeAway } from "./code-home.ts"
 
 export type CheckState = "fail" | "pending" | "pass" | "skipped"
@@ -48,10 +48,10 @@ export function checkCounts(checks: readonly CheckRow[]): Record<CheckState, num
 
 export function duration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
-  if (s < 60) return `${s}s`
+  if (s < 60) return span(s, "second")
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m${String(s % 60).padStart(2, "0")}s`
-  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}m`
+  if (m < 60) return spans([m, "minute"], [s % 60, "second"])
+  return spans([Math.floor(m / 60), "hour"], [m % 60, "minute"])
 }
 
 export function checkTiming(check: CheckRow, now: number): string | null {

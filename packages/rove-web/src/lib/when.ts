@@ -19,6 +19,13 @@ export const weekdayClock = (at: At): string => new Date(at).toLocaleString(tag(
 export const weekdayDayClock = (at: At, timeZone?: string, year = false): string =>
   new Date(at).toLocaleString(tag(), { weekday: "short", ...(year ? DAY_YEAR : DAY), ...TIME, timeZone })
 export const ago = (at: At, now = Date.now()): string => relativeAgo(new Date(at).getTime(), tag(), now)
+type Unit = "second" | "minute" | "hour" | "day"
+export const span = (count: number, unit: Unit): string =>
+  new Intl.NumberFormat(tag(), { style: "unit", unit, unitDisplay: "narrow" })
+    .format(count)
+    .replace(/(\d)(?=\p{Script=Han})/u, "$1 ")
+export const spans = (big: readonly [number, Unit], small: readonly [number, Unit]): string =>
+  locale.get() === "zh" ? `${span(...big)} ${span(...small)}` : `${span(...big)}${span(...small).padStart(3, "0")}`
 export const sundayBasedWeekday = (weekday: number): string =>
   new Date(Date.UTC(2023, 0, 1 + weekday)).toLocaleDateString(tag(), { weekday: "short", timeZone: "UTC" })
 

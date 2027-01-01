@@ -7,7 +7,7 @@ import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type CSSProperties, Fragment, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { clock, weekdayClock } from "../lib/when.ts"
+import { clock, span, weekdayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { setPref, usePrefs } from "../settings/prefs.ts"
@@ -60,8 +60,8 @@ const Track = ({ view }: { view: Pick<WindowView, "tone" | "percent"> }) => (
 
 function until(ms: number): string {
   const minutes = Math.max(0, Math.round(ms / 60_000))
-  if (minutes < 60) return `${minutes}m`
-  return minutes < 48 * 60 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`
+  if (minutes < 60) return span(minutes, "minute")
+  return minutes < 48 * 60 ? span(Math.round(minutes / 60), "hour") : span(Math.round(minutes / 1440), "day")
 }
 
 function Cell({ label, view }: { label: string; view: Gauge | undefined }) {
