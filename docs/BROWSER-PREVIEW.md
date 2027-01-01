@@ -2,6 +2,8 @@
 
 Open a file from **Files** to render it in the panel. **Preview** / **Source** switches between the rendered file and its text.
 
+An HTML file opens as the page alone. The pencil [marks it up](BROWSER-MARKUP.md) for the agent, and **⋯ → Source** opens its code in a tab of its own, where you can edit it; **Preview** there goes back to the page. On a phone the pencil is at the bottom right and **Source** is under **More**. A search result or a `file:line` link in an HTML file opens the code at that line.
+
 ![Files side panel rendering a Markdown file with the preview and source toggle beside the session](assets/clients/browser-preview.png)
 
 A file opened with `rove api panel-show --view files --path <file>` is read again each time it changes on disk, so a report an agent keeps rewriting stays current. `rove api panel-show --view browser --path <file or folder>` does the same for an HTML page, or for a folder with an `index.html`, so an agent needs no server to show plain files. An HTML or SVG file you opened yourself is read again while its session is working. The page keeps its scroll position, also when you reload Rove, as do rendered Markdown, source text and the list in **Files** with its open folders; anything you clicked or typed in it starts over.

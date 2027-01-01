@@ -13,6 +13,8 @@ The picture lands in the session's prompt, unsent, so you can type a note beside
 
 ## When the browser asks to share the tab
 
+An HTML file you opened in Rove is drawn by Rove too, and the browser asks nothing. If such a page does not answer, Rove takes the picture by sharing the tab, or, where the browser cannot share one (a phone), says that the page can't be marked up here. That is also what you see through a relay that does not serve the current preview frame yet.
+
 On a page that opens through Rove's proxy (`localhost` or your network, seen from another device or address), Rove draws the picture from the page itself. The browser asks nothing, and it works on a phone and over plain `http://` too. Rove Desktop never asks either.
 
 The browser asks to share this tab only when Rove cannot draw what you marked:

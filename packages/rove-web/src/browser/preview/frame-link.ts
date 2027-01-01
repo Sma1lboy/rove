@@ -14,6 +14,8 @@ import type { ServedPreview } from "./relay-serve.ts"
 const LOOK_MS = 50
 const SILENT_MS = 8000
 const DRAW_MS = 8000
+const NO_ANSWER_MS = 6000
+const MOST_SAID = 600
 
 export type PreviewTrouble = "port" | "cookies" | "away" | "calls"
 
@@ -115,6 +117,31 @@ function watchOwn(frame: HTMLIFrameElement, page: Page): () => void {
   }
 }
 
+function lineOn(to: MessagePort, page: Page): Send {
+  let drawer: Promise<void> | null = null
+  const send: Send = (said) => {
+    if (!("draw" in said)) return to.postMessage(said)
+    drawer ??= import("./page-agent-source.ts")
+      .then(({ pageDrawSource }) => pageDrawSource())
+      .then((run) => to.postMessage({ run }))
+    drawer.then(
+      () => to.postMessage(said),
+      () => {
+        drawer = null
+        page.said({ drawn: null, n: said.n }, send)
+      },
+    )
+  }
+  to.onmessage = (e) => page.said(e.data, send)
+  return send
+}
+
+const runAgent = (send: Send): void =>
+  void import("./page-agent-source.ts")
+    .then(({ pageAgentSource }) => pageAgentSource())
+    .then((run) => send({ run }))
+    .catch(() => {})
+
 function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page): () => void {
   const { origin, own, admit } = preview
   let heard = false
@@ -142,21 +169,7 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
   const connect = (to: MessagePort) => {
     drop()
     port = to
-    let drawer: Promise<void> | null = null
-    const send: Send = (said) => {
-      if (!("draw" in said)) return to.postMessage(said)
-      drawer ??= import("./page-agent-source.ts")
-        .then(({ pageDrawSource }) => pageDrawSource())
-        .then((run) => to.postMessage({ run }))
-      drawer.then(
-        () => to.postMessage(said),
-        () => {
-          drawer = null
-          page.said({ drawn: null, n: said.n }, send)
-        },
-      )
-    }
-    to.onmessage = (e) => page.said(e.data, send)
+    const send = lineOn(to, page)
     send({ follows: true })
     page.connected(send)
     if (own && !entered) {
@@ -168,14 +181,7 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
         () => {},
       )
     }
-    const load = async () => {
-      const { pageAgentSource } = await import("./page-agent-source.ts")
-      return pageAgentSource
-    }
-    void load()
-      .then((source) => source())
-      .then((run) => send({ run }))
-      .catch(() => {})
+    runAgent(send)
   }
   const onMessage = (e: MessageEvent<{ readonly type?: unknown; readonly nonce?: unknown } | null>) => {
     if (e.source === null || e.source !== frame.contentWindow || e.origin !== origin) return
@@ -227,6 +233,96 @@ export function linkFrame(
   onLeave: OnLeave,
 ): FrameLink {
   const keeper = keepPage(tabUrl, prefix, onMove, onLeave)
+  return linkPage(frame, keeper, (page) => (preview ? watchOther(frame, preview, page) : watchOwn(frame, page)))
+}
+
+export function linkFile(frame: HTMLIFrameElement): FrameLink & { readonly shown: () => void } {
+  let wanted = false
+  let there = false
+  let port: MessagePort | null = null
+  let lined = (_: MessagePort) => {}
+  let left = () => {}
+  let silent = () => {}
+  let late: ReturnType<typeof setTimeout> | undefined
+  const expect = () => {
+    clearTimeout(late)
+    late = setTimeout(() => silent(), NO_ANSWER_MS)
+  }
+  const connect = () => {
+    if (!wanted || !there || port) return
+    expect()
+    const { port1, port2 } = new MessageChannel()
+    port = port1
+    lined(port1)
+    frame.contentWindow?.postMessage({ rove: "line" }, "*", [port2])
+  }
+  const link = linkPage(frame, null, (page) => {
+    lined = (to) => {
+      const send = lineOn(to, page)
+      const said = to.onmessage
+      let count = 0
+      let from = performance.now()
+      to.onmessage = (e) => {
+        const now = performance.now()
+        if (now - from > 1000) [from, count] = [now, 0]
+        if (++count <= MOST_SAID) return said?.call(to, e)
+        to.close()
+        page.left()
+        silent()
+      }
+      page.connected(send)
+      runAgent(send)
+    }
+    left = page.left
+    return () => {
+      clearTimeout(late)
+      port?.close()
+    }
+  })
+  const mark: FrameLink["mark"] = (hear) => {
+    const line = link.mark((said) => {
+      if (said === "here") clearTimeout(late)
+      hear(said)
+    })
+    silent = () => wanted && hear("silent")
+    wanted = true
+    expect()
+    connect()
+    return {
+      ...line,
+      stop: () => {
+        wanted = false
+        clearTimeout(late)
+        line.stop()
+      },
+    }
+  }
+  const made = {
+    ...link,
+    mark,
+    shown: () => {
+      there = true
+      if (port) left()
+      port?.close()
+      port = null
+      connect()
+    },
+  }
+  links.set(frame, made)
+  return {
+    ...made,
+    stop: () => {
+      if (links.get(frame) === made) links.delete(frame)
+      link.stop()
+    },
+  }
+}
+
+function linkPage(
+  frame: HTMLIFrameElement,
+  keeper: ReturnType<typeof keepPage> | null,
+  watch: (page: Page) => () => void,
+): FrameLink {
   let send: Send | null = null
   let ready = false
   let marking: HearMarks | null = null
@@ -266,11 +362,11 @@ export function linkFrame(
         ready = true
         marking?.("here")
       }
-      keeper.hear(raw, frame.clientHeight > 0, (hold: Place) => to({ hold }))
+      keeper?.hear(raw, frame.clientHeight > 0, (hold: Place) => to({ hold }))
     },
   }
-  const unwatch = preview ? watchOther(frame, preview, page) : watchOwn(frame, page)
-  window.addEventListener("pagehide", keeper.flush)
+  const unwatch = watch(page)
+  if (keeper) window.addEventListener("pagehide", keeper.flush)
   const link: FrameLink = {
     canPick: () => send !== null,
     pick: () => {
@@ -318,6 +414,7 @@ export function linkFrame(
     stop: () => {
       if (links.get(frame) === link) links.delete(frame)
       unwatch()
+      if (!keeper) return
       keeper.flush()
       window.removeEventListener("pagehide", keeper.flush)
     },

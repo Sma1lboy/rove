@@ -15,8 +15,8 @@ const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
   page
     .waitForFunction(
       ([row, words]) =>
-        [...document.querySelectorAll<HTMLElement>(`section[data-kind='browser'] [data-row="${row}"]`)].some((el) => {
-          const box = el.closest("[data-diff-scroll]")?.getBoundingClientRect()
+        [...document.querySelectorAll<HTMLElement>(`section[data-kind='browser'] [data-row="${row}"], [data-file-code] .cm-line`)].some((el) => {
+          const box = el.closest("[data-diff-scroll], .cm-scroller")?.getBoundingClientRect()
           if (!box || el.clientHeight === 0 || !el.textContent?.includes(words as string)) return false
           const { top, bottom } = el.getBoundingClientRect()
           return top >= box.top && (bottom <= box.bottom || top < box.bottom)

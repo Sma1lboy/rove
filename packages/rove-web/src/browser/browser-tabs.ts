@@ -1,5 +1,5 @@
 import { moveTo } from "../lib/slide-order.ts"
-import { docOf, filePath, isLoopbackHost } from "./browser-url.ts"
+import { docOf, filePath, isLoopbackHost, isWebPage, sourceOf } from "./browser-url.ts"
 import type { FileJump } from "./file-jump.ts"
 
 export interface BrowserTab {
@@ -27,8 +27,10 @@ export function browserUrl(tab: BrowserTab): string {
   return tab.urls[tab.at] ?? ""
 }
 
+const namedFile = (url: string): string | null => filePath(url) ?? sourceOf(url) ?? docOf(url)
+
 export function browserHost(url: string): string {
-  const path = filePath(url) ?? docOf(url)
+  const path = namedFile(url)
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   try {
     return new URL(url).host.replace(/^www\./, "")
@@ -57,7 +59,7 @@ function shortPathOf(pathname: string): string {
 
 export function browserTabLabel(url: string, title?: string, duplicateHost = false): string {
   if (!url) return ""
-  const path = filePath(url) ?? docOf(url)
+  const path = namedFile(url)
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   const cleanTitle = title?.trim()
   if (cleanTitle) return cleanTitle
@@ -167,10 +169,17 @@ export const jumpInTab = (col: BrowserColumn, url: string, jump: FileJump): Brow
   tabs: col.tabs.map((tab) => (tab.id === col.active ? { ...tab, jump: { ...jump, url } } : tab)),
 })
 
+function givesWay(shown: string, url: string): boolean {
+  const page = (one: string) => isWebPage(filePath(one) ?? "")
+  const code = (one: string) => sourceOf(one) !== null
+  if ((code(shown) && page(url)) || (page(shown) && code(url))) return false
+  return shown === "" || code(shown) || filePath(shown) !== null
+}
+
 export function openFileTab(col: BrowserColumn, url: string, read?: number, jump?: FileJump): BrowserColumn {
   const same = col.tabs.find((tab) => browserUrl(tab) === url)
   const shown = col.tabs.find((tab) => tab.id === col.active)
-  const reuse = shown && (browserUrl(shown) === "" || filePath(browserUrl(shown)) !== null)
+  const reuse = shown && givesWay(browserUrl(shown), url)
   const next = same ? activateTab(col, same.id) : reuse ? navigate(col, shown.id, url) : openUrl(col, url)
   const tab = next.tabs.find((t) => t.id === next.active)
   if (!tab || ((read === undefined || tab.read === read) && !jump && !tab.jump)) return next
@@ -203,6 +212,11 @@ export function closeTab(col: BrowserColumn, id: string): BrowserColumn | null {
 export function closeUrlTab(col: BrowserColumn, url: string): BrowserColumn | null {
   const tab = col.tabs.find((row) => browserUrl(row) === url)
   return tab ? dropTab(col, tab.id) : col
+}
+
+export function swapTabUrl(col: BrowserColumn, id: string, url: string): BrowserColumn {
+  const tab = col.tabs.find((one) => one.id === id)
+  return tab ? replaceTab(col, { ...tab, urls: tab.urls.map((old, at) => (at === tab.at ? url : old)) }) : col
 }
 
 export function renameUrlTab(col: BrowserColumn, from: string, to: string): BrowserColumn {

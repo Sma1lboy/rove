@@ -8,11 +8,42 @@ const AGAIN_MS = 300
 const MOST_MARKS = 1000
 const MOST_ADDRESS = 8192
 
-export type HearMarks = (said: MarkSaid | "here" | "gone") => void
+export type HearMarks = (said: MarkSaid | "here" | "gone" | "silent") => void
 
 export interface MarkLine {
   readonly ask: (asked: MarkAsk) => void
   readonly stop: () => void
+}
+
+const KINDS: readonly unknown[] = ["pen", "box", "text"]
+const MOST_PLACE = 1_000_000
+const MOST_PATH = 200_000
+const MOST_WORDS = 2000
+const MOST_SELECTOR = 1000
+
+function markOf(raw: unknown): Mark[] {
+  if (!raw || typeof raw !== "object") return []
+  const { kind, at, d, text, w, h, x, y, dx, dy } = raw as Partial<Record<keyof Mark, unknown>>
+  const place = (n: unknown): n is number => typeof n === "number" && Math.abs(n) <= MOST_PLACE
+  const size = (n: unknown) => n === undefined || (place(n) && n >= 0)
+  if (!KINDS.includes(kind) || typeof at !== "string" || at.length > MOST_SELECTOR) return []
+  if (!place(x) || !place(y) || !place(dx) || !place(dy) || !size(w) || !size(h)) return []
+  if (d !== undefined && !(typeof d === "string" && d.length <= MOST_PATH && /^[ML\d .e-]*$/.test(d))) return []
+  if (text !== undefined && !(typeof text === "string" && text.length <= MOST_WORDS)) return []
+  return [
+    {
+      kind: kind as Mark["kind"],
+      at,
+      x,
+      y,
+      dx,
+      dy,
+      ...(d === undefined ? {} : { d }),
+      ...(text === undefined ? {} : { text }),
+      ...(w === undefined ? {} : { w: w as number }),
+      ...(h === undefined ? {} : { h: h as number }),
+    },
+  ]
 }
 
 export function markSaidOf(raw: unknown): MarkSaid | null {
@@ -23,7 +54,10 @@ export function markSaidOf(raw: unknown): MarkSaid | null {
     readonly shot?: Record<string, unknown> | null
   }
   if (Array.isArray(said.marks))
-    return { marks: said.marks.slice(0, MOST_MARKS) as Mark[], on: String(said.on ?? "").slice(0, MOST_ADDRESS) }
+    return {
+      marks: said.marks.slice(0, MOST_MARKS).flatMap(markOf),
+      on: typeof said.on === "string" ? said.on.slice(0, MOST_ADDRESS) : "",
+    }
   if (!said.shot || typeof said.shot !== "object") return null
   const count = (n: unknown) => (Number.isInteger(n) ? Math.min(MOST_MARKS, Math.max(0, Number(n))) : 0)
   const part = (n: unknown, or: number) => (typeof n === "number" && n >= 0 && n <= 1 ? n : or)

@@ -7,7 +7,7 @@ import {
   openUrl,
   rereadFileTab,
 } from "../browser/browser-tabs.ts"
-import { fileAddress } from "../browser/browser-url.ts"
+import { fileAddress, isWebPage, sourceAddress } from "../browser/browser-url.ts"
 import { type FilePlace, jumpTo } from "../browser/file-jump.ts"
 
 export const PANEL_KINDS = ["bot", "quota", "files", "diff", "chat", "browser"] as const
@@ -68,12 +68,20 @@ export function showKind(panel: TaskPanel, kind: PanelKind): TaskPanel {
   return addColumn(panel, col)
 }
 
-export function showFile(panel: TaskPanel, path: string, at?: number, place?: FilePlace): TaskPanel {
+export type FileFace = "page" | "code"
+
+export function showFile(
+  panel: TaskPanel,
+  path: string,
+  at?: number,
+  place?: FilePlace,
+  face: FileFace = place ? "code" : "page",
+): TaskPanel {
+  const address = face === "code" && isWebPage(path) ? sourceAddress(path) : fileAddress(path)
   const jump = place && jumpTo(place)
   const open = columnOf(panel, "browser")
-  if (open?.kind !== "browser")
-    return addColumn(panel, openFileTab(blankBrowser(panel.nextPage), fileAddress(path), at, jump))
-  const next = openFileTab(open, fileAddress(path), at, jump)
+  if (open?.kind !== "browser") return addColumn(panel, openFileTab(blankBrowser(panel.nextPage), address, at, jump))
+  const next = openFileTab(open, address, at, jump)
   return next === open ? panel : replaceColumn(panel, next)
 }
 

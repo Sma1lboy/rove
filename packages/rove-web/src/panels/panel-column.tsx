@@ -14,7 +14,7 @@ import {
   stepTab,
   tabsInStableFrameOrder,
 } from "../browser/browser-tabs.ts"
-import { docOf } from "../browser/browser-url.ts"
+import { docOf, sourceOf } from "../browser/browser-url.ts"
 import { portHome } from "../browser/preview/port-home.ts"
 import { DiffBar } from "../diff/diff-toolbar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
@@ -28,6 +28,7 @@ import { useMode } from "../sessions/task-colors.ts"
 import {
   BotPanel,
   BrowserView,
+  CodeView,
   ContextView,
   DocView,
   FilesView,
@@ -134,6 +135,20 @@ function PhoneHead({ taskId, column, slot }: { taskId: string; column: Column; s
 export function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
   const url = browserUrl(props.tab)
   const { jump } = props.tab
+  const code = sourceOf(url)
+  if (code !== null)
+    return (
+      <CodeView
+        key={code}
+        model={props.model}
+        task={task}
+        path={code}
+        shown={props.shown}
+        restored={props.restored}
+        jump={jump?.url === url ? jump : undefined}
+        onClose={props.onClose}
+      />
+    )
   const name = docOf(url)
   if (name === null) return <BrowserView {...props} home={portHome(task)} />
   return (

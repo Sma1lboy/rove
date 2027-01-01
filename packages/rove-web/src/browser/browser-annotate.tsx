@@ -86,6 +86,7 @@ export function BrowserAnnotate({
   frame,
   nativeId,
   onClose,
+  onSent = onClose,
 }: {
   model: AppModel
   taskId: string
@@ -94,6 +95,7 @@ export function BrowserAnnotate({
   frame: RefObject<HTMLIFrameElement | null>
   nativeId: string | undefined
   onClose: () => void
+  onSent?: (() => void) | undefined
 }) {
   const [tool, setTool] = useState<MarkTool>("pen")
   const [marks, setMarks] = useState<readonly Mark[]>([])
@@ -108,6 +110,8 @@ export function BrowserAnnotate({
   const shooting = useRef<((shot: MarkShot | null) => void) | null>(null)
   const layer = useRef<SVGSVGElement>(null)
   const now = useRef({ tool, covered: false })
+  const closing = useRef(onClose)
+  closing.current = onClose
   now.current = { tool, covered: !live && marks.length > 0 }
 
   useEffect(() => {
@@ -120,7 +124,13 @@ export function BrowserAnnotate({
         line.current?.ask({ start: lookOf(stage.current), tool: now.current.tool, ...kept.current })
         if (!nativeId) frame.current?.focus()
       } else if (said === "gone") shooting.current?.(null)
-      else if ("shot" in said) shooting.current?.(said.shot)
+      else if (said === "silent") {
+        setLive(false)
+        shooting.current?.(null)
+        if (canCapture()) return
+        toast(t("browser.marksNotHere"), "error")
+        closing.current()
+      } else if ("shot" in said) shooting.current?.(said.shot)
       else {
         kept.current = said
         setOnPage(said.marks.length)
@@ -295,7 +305,7 @@ export function BrowserAnnotate({
         setBusy(false)
         return
       }
-      onClose()
+      onSent()
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "NotAllowedError")) {
         toast(t("browser.captureFailed", { error: err instanceof Error ? err.message : String(err) }), "error")

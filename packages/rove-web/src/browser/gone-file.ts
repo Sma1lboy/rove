@@ -6,7 +6,7 @@ import { fileSource } from "../files/file-source.ts"
 import { rowOf, rowsAround } from "../lib/every-row.ts"
 import { remember } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { docOf, filePath } from "./browser-url.ts"
+import { docOf, filePath, sourceOf } from "./browser-url.ts"
 import { fileReader } from "./file-home.ts"
 
 export async function goneFile(model: AppModel, taskId: string, url: string): Promise<boolean> {
@@ -18,7 +18,7 @@ export async function goneFile(model: AppModel, taskId: string, url: string): Pr
     if (DRAFTS.has(source.key) || (await source.read()) !== null) return false
     return !(await findRenamed(model, task, name))
   }
-  const path = filePath(url)
+  const path = filePath(url) ?? sourceOf(url)
   if (path === null) return false
   const at = fileReader(taskId, path, rowsAround(model, taskId))
   if (DRAFTS.has(fileSource(model, at.taskId, at.path).key)) return false

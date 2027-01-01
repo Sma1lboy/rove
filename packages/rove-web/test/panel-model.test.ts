@@ -34,6 +34,23 @@ describe("opening columns", () => {
     expect(parsePanel(JSON.parse(JSON.stringify(panel)))).toEqual(panel)
   })
 
+  test("a web page opens from Files as its code and from elsewhere as the page, each in a tab of its own", () => {
+    const urls = (panel: TaskPanel) => browser(panel).tabs.map(browserUrl)
+    const code = showFile(showFile(newPanel(), "src/a.ts"), "site.html", undefined, undefined, "code")
+    expect(urls(code)).toEqual(["code:site.html"])
+    const both = showFile(code, "site.html")
+    expect(urls(both)).toEqual(["code:site.html", "file:site.html"])
+    expect(showFile(both, "site.html", undefined, undefined, "code")).toMatchObject({ columns: [{}, { active: "t1" }] })
+    expect(urls(showFile(both, "other.html", undefined, undefined, "code"))).toHaveLength(3)
+    expect(urls(showFile(newPanel(), "site.html", undefined, { line: 4 }))).toEqual(["code:site.html"])
+    expect(urls(showFile(newPanel(), "src/a.ts", undefined, undefined, "code"))).toEqual(["file:src/a.ts"])
+    const push = { taskId: "t", view: "files", path: "site.html", at: 1 } as const
+    expect(urls(applyPlan(newPanel(), planPanelPush(push, { taskId: "t", narrow: false }), 1))).toEqual([
+      "file:site.html",
+    ])
+    expect(parsePanel(JSON.parse(JSON.stringify(both)))).toEqual(both)
+  })
+
   test("a file opened at a line forgets the line when it is opened again without one", () => {
     const at = showFile(newPanel(), "src/a.ts", undefined, { line: 12 })
     expect(browser(at).tabs[0]?.jump?.line).toBe(12)

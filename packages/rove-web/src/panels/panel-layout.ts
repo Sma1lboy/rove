@@ -137,6 +137,13 @@ export function leaveView(taskId: string, bot: boolean): void {
   if (!isMain(narrowView.get())) keepView(taskId, tabShown(taskId), mainView(taskId, bot), false)
 }
 
+export function narrowToMain(taskId: string, bot: boolean): void {
+  const view = mainView(taskId, bot)
+  narrowView.set(view)
+  trail = []
+  keepView(taskId, tabShown(taskId), view, false)
+}
+
 const mainKey = (key: string): string => `${key}::main`
 
 function keepView(taskId: string, tabId: string | null, view: NarrowView, picked = true): void {

@@ -32,15 +32,16 @@ export function PreviewHost(props: {
   const kind = view.path === "." ? null : artifactKind(view.path)
   const key = fileViewKey(view.taskId, view.path)
   const media = isMedia(kind)
-  const source = useStore(sourceShown).has(key) && !media
+  const page = kind === "html" && view.file === true
+  const source = useStore(sourceShown).has(key) && !media && !page
   const task = useRow(model, view.taskId)
   const editable = view.file === true && canEdit(view.path, task)
-  const editing = useStore(editorShown).has(key) && editable
+  const editing = useStore(editorShown).has(key) && editable && !page
   const place = useStore(editPlace)
   const watching = props.active && !editing && (kind !== null || view.file === true) && !(media && relayed)
   const changes = useFileChanges(model, view.taskId, view.path, watching)
   const reloadAt = `${props.reloadAt ?? ""}|${useStore(savedFiles).get(key) ?? ""}|${changes}`
-  const readable = kind !== null && kind !== "image" && kind !== "pdf" && !media
+  const readable = !page && kind !== null && kind !== "image" && kind !== "pdf" && !media
   const { jump } = view
   const left = place?.key === key ? place.jump : undefined
   const resumed = left && (left.line === jump?.line ? { ...left, ...jump, at: left.at } : left)
@@ -57,7 +58,7 @@ export function PreviewHost(props: {
       {label}
     </Button>
   )
-  const modes = !tucked && !media && (kind || editable) && (
+  const modes = !tucked && !media && !page && (kind || editable) && (
     <>
       {kind && pill(t("artifact.preview"), !source && !editing, () => showSource(key, false))}
       {pill(t(kind ? "artifact.source" : "docs.read"), !editing && (source || !kind), () =>
@@ -78,7 +79,7 @@ export function PreviewHost(props: {
             path={view.path}
             kind={kind}
             reloadAt={reloadAt}
-            notesTucked={tucked}
+            notesTucked={tucked || page}
             notesTo={props.notesTo}
           />
         </div>
