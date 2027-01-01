@@ -363,7 +363,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   }
   return (
     <>
-      <div className={chatAtMenu(task, selection.tabId, view) ? "touch:hidden" : "contents"}>
+      <div className={chat && chatAtMenu(task, selection.tabId, view) ? "touch:hidden" : "contents"}>
         <PhoneTabBar label={t("rail.tabs.label")} tabs={tabs} beforePress={beforePress} atOnce={layersSuppressed} />
       </div>
     </>
