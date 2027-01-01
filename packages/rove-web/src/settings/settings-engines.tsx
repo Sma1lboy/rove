@@ -399,6 +399,7 @@ function EngineDetail(props: {
           {canTakeOut(e) ? (
             <Button
               variant="link"
+              className="text-muted-foreground hover:text-foreground"
               busy={busy === `${e.id}:engine.takeOut`}
               /* act-ok: 3 taking out waits for engine reload */
               onClick={() => press("engine.takeOut", { id: e.id })}
