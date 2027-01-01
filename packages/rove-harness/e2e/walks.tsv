@@ -302,3 +302,5 @@ html-page.chromium	chromium	web			bun e2e/web-html-page.ts
 html-page.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-html-page.ts
 file-face.chromium	chromium	web			bun e2e/web-file-face.ts
 file-face.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-file-face.ts
+update-edits.chromium	chromium	web		50	bun e2e/web-update-edits.ts
+update-edits.webkit	webkit	web webkit		50	ROVE_WALK_BROWSER=webkit bun e2e/web-update-edits.ts
