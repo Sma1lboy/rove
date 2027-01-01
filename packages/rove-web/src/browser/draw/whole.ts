@@ -4,7 +4,7 @@ import { drawBars } from "./frame.ts"
 import { type Edges, placed, px } from "./geometry.ts"
 import { boxLook, outlineOf, textLook } from "./looks.ts"
 import { drawPseudos } from "./pseudo.ts"
-import { escaped, part } from "./sheet.ts"
+import { copied, escaped, part } from "./sheet.ts"
 import { FIELDS, schemeOf } from "./tree.ts"
 
 const HEAVY = 2_000_000
@@ -97,7 +97,9 @@ async function imageData(
 }
 
 async function videoData(video: HTMLVideoElement, { doc, desk }: Scene): Promise<string | null> {
-  if (video.readyState < 2) return video.poster ? desk.files.data(video.poster) : BLANK
+  const waits = video.readyState < 2 || (video.paused && video.currentTime === 0 && video.played.length === 0)
+  const cover = waits && video.poster ? await desk.files.data(video.poster) : null
+  if (cover || video.readyState < 2) return cover ?? (video.poster ? null : BLANK)
   return penned(video, video.videoWidth, video.videoHeight, doc)?.toDataURL("image/webp", 0.95) ?? null
 }
 
@@ -140,8 +142,7 @@ export function drawWhole(
     return
   }
   if (tag === "math") {
-    const text = new desk.win.XMLSerializer().serializeToString(el)
-    place.part.kids.push(part("div", `${textLook(cs)}display:block;`, placed(...content, ...room), true, [text]))
+    place.part.kids.push(part("div", `${textLook(cs)}display:block;`, placed(...content, ...room), true, [copied(el)]))
     return
   }
   desk.miss(/frame$/.test(tag) ? "frame" : "part", r, scene)
@@ -191,11 +192,12 @@ function drawField(
   if (tag === "input") {
     attrs.type = el.type
     if (el.type === "password") attrs.value = "x".repeat(el.value.length)
-    else if (el.type !== "file") attrs.value = el.value
+    else if (el.type === "image") Object.assign(attrs, { src: desk.picture(el.src, r, scene), alt: el.alt })
+    else if (el.type !== "file" && (el.value || el.hasAttribute("value"))) attrs.value = el.value
     for (const name of ["min", "max", "step"]) if (el.hasAttribute(name)) attrs[name] = el.getAttribute(name) ?? ""
     if (el.checked) attrs.checked = ""
     if (el.placeholder && !el.value) attrs.placeholder = el.placeholder
-    desk.fontUse(cs, el.value || el.placeholder)
+    desk.fontUse(cs, el.value || el.placeholder || el.alt || el.type)
   } else if (tag === "select") {
     const select = el as unknown as HTMLSelectElement
     const list = select.multiple || select.size > 1

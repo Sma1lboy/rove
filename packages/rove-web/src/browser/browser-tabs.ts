@@ -16,6 +16,7 @@ export interface BrowserColumn {
   readonly active: string
   readonly recent: readonly string[]
   readonly next: number
+  readonly front?: readonly string[]
 }
 
 export const MAX_TABS = 12
@@ -75,8 +76,9 @@ export function browserTabLabel(url: string, title?: string, duplicateHost = fal
   }
 }
 
-export function blankBrowser(): BrowserColumn {
-  return { kind: "browser", tabs: [{ id: "t1", urls: [], at: -1 }], active: "t1", recent: ["t1"], next: 2 }
+export function blankBrowser(first = 1): BrowserColumn {
+  const id = `t${first}`
+  return { kind: "browser", tabs: [{ id, urls: [], at: -1 }], active: id, recent: [id], next: first + 1 }
 }
 
 export function activateTab(col: BrowserColumn, id: string): BrowserColumn {
@@ -86,15 +88,11 @@ export function activateTab(col: BrowserColumn, id: string): BrowserColumn {
 }
 
 function trim(col: BrowserColumn): BrowserColumn {
-  let next = col
-  while (next.tabs.length > MAX_TABS) {
-    const victim = next.tabs
-      .filter((tab) => tab.id !== next.active)
-      .sort((a, b) => next.recent.indexOf(a.id) - next.recent.indexOf(b.id))[0]
-    if (!victim) break
-    next = dropTab(next, victim.id) ?? next
-  }
-  return next
+  if (col.tabs.length <= MAX_TABS) return col
+  const victim = col.tabs
+    .filter((tab) => tab.id !== col.active && !col.front?.includes(tab.id))
+    .sort((a, b) => col.recent.indexOf(a.id) - col.recent.indexOf(b.id))[0]
+  return (victim && dropTab(col, victim.id)) ?? col
 }
 
 function addTab(col: BrowserColumn, urls: readonly string[]): BrowserColumn {

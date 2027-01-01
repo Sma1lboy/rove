@@ -1,5 +1,5 @@
 import { announce } from "@ui-sdk/core"
-import type { KeyboardEvent, PointerEvent } from "react"
+import type { FocusEvent, KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
 import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
@@ -183,6 +183,9 @@ function handleSearchKey(
   e.preventDefault()
 }
 
+const pressesButton = (e: KeyboardEvent): boolean =>
+  (e.key === "Enter" || e.key === " ") && !e.metaKey && !e.ctrlKey && !e.altKey
+
 function handleMoveModeKey(
   e: KeyboardEvent,
   model: AppModel,
@@ -280,7 +283,7 @@ export function useRailKeys(
   cursor: string | null
   setCursor: (id: string) => void
   onKeyDown: (e: KeyboardEvent) => void
-  onPress: (e: PointerEvent) => void
+  onPress: (e: PointerEvent | FocusEvent) => void
 } {
   const { search, setSearch } = filters
   const [cursor, setCursor] = useState<string | null>(null)
@@ -328,13 +331,16 @@ export function useRailKeys(
 
   const onKeyDown = (e: KeyboardEvent) => {
     const row = rows[at]
+    const button = (e.target as Element).closest("button, a")
+    if (button && pressesButton(e)) return
     if (search.active) return handleSearchKey(e, row, at, setSearch, open, move)
     const hit = railAction(chordCandidates(e))
+    if (hit && button && e.currentTarget.contains(button)) holdRail(button)
     if (moveMode.get()) return handleMoveModeKey(e, model, row, hit)
     dispatchRailAction({ e, hit, model, row, at, rowsLen: rows.length, gAt, filters, opts, move, open, verb })
   }
 
-  const onPress = (e: PointerEvent) => {
+  const onPress = (e: PointerEvent | FocusEvent) => {
     const id = (e.target as Element).closest<HTMLElement>("[data-row]")?.dataset.row
     if (id) setCursor(id)
   }

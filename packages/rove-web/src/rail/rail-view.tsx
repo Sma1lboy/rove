@@ -322,6 +322,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                   savedScroll.current = e.currentTarget.scrollTop
                 }}
                 onPointerDownCapture={keys.onPress}
+                onFocusCapture={keys.onPress}
               >
                 {payload && tasks.length + remoteTasks.length + launches.length === 0 && narrow && (
                   <WelcomePane model={model} />

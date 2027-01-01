@@ -50,7 +50,7 @@ export const RAIL_BODY_WRAP = "relative flex min-h-0 flex-1 flex-col"
 export const railBody = (sorting: boolean): string =>
   `flex-1 overflow-y-auto px-2 pt-1 pb-3 narrow:px-0 narrow:pb-[calc(--spacing(16)+var(--tabs-h,0px))] scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45 [&_[data-row]:hover:not([data-lifted],.bg-selected,.bg-primary-soft)]:bg-transparent [&_*]:cursor-grabbing!" : ""}`
 export const RAIL_CURSOR =
-  "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
+  "group-[:is(:focus-visible,:has(input:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean; section?: boolean }): string =>
   `group/head mx-2 narrow:mx-4 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-2 font-semibold not-first:mt-4"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] after:font-mono after:text-meta after:font-medium after:normal-nums after:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] after:content-['move']" : ""}`

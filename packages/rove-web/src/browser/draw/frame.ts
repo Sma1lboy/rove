@@ -1,7 +1,8 @@
 import type { Pair, Place, Scene } from "./desk.ts"
-import { placed, px } from "./geometry.ts"
+import { type Edges, type Matrix, placed, px, sizeIn } from "./geometry.ts"
 import { bordersOf, looseShadow } from "./looks.ts"
 import { type Part, part } from "./sheet.ts"
+import { spotOf } from "./text.ts"
 import { schemeOf } from "./tree.ts"
 
 const AROUND =
@@ -110,4 +111,23 @@ export function isSealed(el: Element, cs: CSSStyleDeclaration, scene: Scene): bo
   const tall = twin.getBoundingClientRect().height
   twin.remove()
   return tall < height / 2
+}
+
+export function rowLook(
+  row: Element,
+  cs: CSSStyleDeclaration,
+  r: Edges,
+  m: Matrix,
+  look: string,
+  scene: Scene,
+): Part[] {
+  const paint = (css: string, one: Edges): Part[] => {
+    const size = sizeIn(m, one)
+    const spot = spotOf(one, m, size)
+    return spot ? [part("div", scene.desk.linked(css, scene, one), placed(...spot, ...size), true)] : []
+  }
+  const color = `background-color:${cs.backgroundColor};`
+  const rest = look.replace(color, "")
+  const cells = look === rest ? [] : [...row.children]
+  return [...cells.flatMap((cell) => paint(color, cell.getBoundingClientRect())), ...(rest ? paint(rest, r) : [])]
 }

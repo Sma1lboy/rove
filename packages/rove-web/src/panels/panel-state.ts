@@ -1,5 +1,5 @@
 import { carryPanels, oldLayout } from "../blocks/block-legacy.ts"
-import { blocksAreNew, revealTab, startBlocks, tabShown } from "../blocks/block-state.ts"
+import { blocksAreNew, pagesInFront, revealTab, startBlocks, tabShown } from "../blocks/block-state.ts"
 import { type BrowserColumn, type BrowserTab, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
 import { localAddress } from "../browser/browser-url.ts"
 import {
@@ -40,7 +40,16 @@ import {
   showFile,
   showKind,
 } from "./panel-model.ts"
-import { readPanels, readStowed, remember, savePanels, saveStowed, stowAll, withPanel } from "./panel-storage.ts"
+import {
+  readPanels,
+  readStowed,
+  remember,
+  savePanels,
+  saveStowed,
+  savedPanels,
+  stowAll,
+  withPanel,
+} from "./panel-storage.ts"
 
 function keptPanels(): { panels: Record<string, TaskPanel>; stowed: Record<string, readonly Column[]> } {
   let kept = readPanels()
@@ -68,6 +77,7 @@ function keptPanels(): { panels: Record<string, TaskPanel>; stowed: Record<strin
 }
 
 const start = keptPanels()
+const known = savedPanels()
 const stowedAtStart = <K extends "browser" | "diff">(kind: K): Record<string, Extract<Column, { kind: K }>> =>
   Object.fromEntries(
     Object.entries(start.stowed).flatMap(([id, columns]) =>
@@ -155,9 +165,28 @@ function unparkDiff(taskId: string): DiffColumn | null {
   return col
 }
 
+function nextPage(taskId: string): number {
+  const saved = columnOf(readPanels()[taskId] ?? FRESH, "browser")
+  return saved?.kind === "browser" ? saved.next : 1
+}
+
+const numbered = (taskId: string, col: BrowserColumn): BrowserColumn => ({
+  ...col,
+  next: Math.max(col.next, nextPage(taskId)),
+})
+
+function ready(taskId: string, panel: TaskPanel): TaskPanel {
+  if (!columnOf(panel, "browser")) return { ...panel, nextPage: nextPage(taskId) }
+  return editBrowser(panel, (col) => ({ ...numbered(taskId, col), front: pagesInFront(taskId) }))
+}
+
+function settled({ nextPage: _next, ...panel }: TaskPanel): TaskPanel {
+  return editBrowser(panel, ({ front: _front, ...col }) => col)
+}
+
 function withRestoredBrowser(taskId: string, panel: TaskPanel): TaskPanel {
   const parked = unparkBrowser(taskId)
-  return parked ? restoreBrowser(panel, parked) : panel
+  return parked ? restoreBrowser(panel, numbered(taskId, parked)) : panel
 }
 
 function withRestoredDiff(taskId: string, panel: TaskPanel): TaskPanel {
@@ -185,7 +214,7 @@ export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe
 export function flushPanelsStorage(): void {
   if (unsaved.size === 0) return
   try {
-    savePanels(panels.get(), unsaved, stowedColumns)
+    savePanels(panels.get(), unsaved, stowedColumns, known)
     unsaved.clear()
   } catch (err) {
     console.warn("[panels] layout not saved", err)
@@ -197,10 +226,10 @@ export function editPanel(
   edit: (panel: TaskPanel) => TaskPanel,
   opts?: { readonly persist?: boolean },
 ): void {
-  const now = panels.get()[taskId] ?? FRESH
+  const now = ready(taskId, panels.get()[taskId] ?? FRESH)
   const next = edit(now)
   if (next === now) return
-  panels.set(remember(panels.get(), taskId, next))
+  panels.set(remember(panels.get(), taskId, settled(next)))
   unsaved.add(taskId)
   if (opts?.persist !== false) flushPanelsStorage()
 }
@@ -363,12 +392,13 @@ function updateSilentBrowser(
   desktopTabId?: string,
   unreadKind: PanelKind = "browser",
 ): void {
-  const current = panels.get()[taskId] ?? FRESH
+  const current = ready(taskId, panels.get()[taskId] ?? FRESH)
   const live = columnOf(current, "browser")
+  const parked = parkedBrowserOf(taskId)
   const seed: TaskPanel =
     live?.kind === "browser"
       ? { columns: [live], weights: {} }
-      : { columns: [parkedBrowserOf(taskId) ?? blankBrowser()], weights: {} }
+      : { columns: [parked ? numbered(taskId, parked) : blankBrowser(current.nextPage)], weights: {} }
   const next = update(seed)
   const nextCol = columnOf(next, "browser")
   if (nextCol?.kind !== "browser") return
