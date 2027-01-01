@@ -3,8 +3,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { deliveryLockPath, withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { type HostedSessionRpc, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
-import { acquire } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
-import { describe, expect, it } from "vitest"
+import { acquire, release } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
+import { describe, expect, it, vi } from "vitest"
 
 function recordingRpc(log: string[]): HostedSessionRpc {
   return {
@@ -33,6 +33,23 @@ describe("concurrent delivery into one session", () => {
       "\x1b[200~report A\x1b[201~",
       "\x1b[200~report B\x1b[201~",
     ])
+  })
+
+  it("waits its turn however long the line is, and never types into another sender's message", async () => {
+    const log: string[] = []
+    const held = deliveryLockPath("task::tab-9")
+    const token = await acquire(held)
+    const sent = writeHostedPrompt(recordingRpc(log), "task::tab-9", "report", { ready: true })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const now = Date.now()
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now + 20_000)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    clock.mockRestore()
+    const typedWhileHeld = log.length
+    await release(held, token)
+    await sent
+    expect(typedWhileHeld).toBe(0)
+    expect(log).toHaveLength(2)
   })
 
   it("delivers anyway when the lock never comes free", async () => {
