@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { covered, focusIsLoose, onceUncovered } from "../lib/focus-trap.ts"
+import { covered, focusIsLoose, inSight, onceUncovered } from "../lib/focus-trap.ts"
 import { shownTerminalInput } from "../shell/pane-focus.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
@@ -102,7 +102,7 @@ export function terminalMayFocus(
   selecting: () => boolean = selectingText,
 ): boolean {
   if (phoneUntouched()) return false
-  if (typedIn(el) || el?.closest(".side-panel :focus-visible")) return el?.getClientRects().length === 0
+  if (el && (typedIn(el) || el.closest(".side-panel :focus-visible"))) return !inSight(el)
   return !selecting()
 }
 

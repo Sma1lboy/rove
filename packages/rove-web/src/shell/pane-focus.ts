@@ -1,6 +1,6 @@
 import { type CyclePaneId, nextFocusedPane } from "@sma1lboy/rove-client/keys/keybinding-gates.ts"
 import { isTouch } from "../keys/key-hints.ts"
-import { focusIsLoose } from "../lib/focus-trap.ts"
+import { focusIsLoose, inSight } from "../lib/focus-trap.ts"
 import { TERMINAL_INPUT } from "../terminal/xterm/term-focus.ts"
 import { dialog, menu, newSession, page } from "../ui.ts"
 
@@ -23,7 +23,7 @@ export function shownTerminalInput(): HTMLTextAreaElement | null {
   return held(
     [...document.querySelectorAll<HTMLTextAreaElement>(ACTIVE_TERMINAL)].filter((input) => {
       const stream = input.closest("[data-stream]")
-      return !!stream?.getClientRects().length && getComputedStyle(stream).visibility !== "hidden"
+      return !!stream && inSight(stream)
     }),
   )
 }
