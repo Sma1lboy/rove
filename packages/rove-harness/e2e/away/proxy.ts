@@ -30,7 +30,7 @@ export async function hop(target: number): Promise<Hop> {
       u.destroy()
     }
     c.on("error", end).on("close", end)
-    u.on("error", end).on("close", end)
+    u.on("error", end).on("close", () => c.writableEnded || end())
   })
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const port = (server.address() as { port: number }).port

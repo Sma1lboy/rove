@@ -146,6 +146,7 @@ export const DESKTOP: readonly Scenario[] = [
           }
           must(moved.length > 0, "no lazy chunks found to remove")
           await page.route((url) => url.pathname === "/", async (route) => {
+            if (!route.request().isNavigationRequest()) return route.continue()
             reloads++
             await restore()
             await route.continue()
