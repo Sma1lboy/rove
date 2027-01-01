@@ -45,3 +45,5 @@ export const FR_AGENT_HAVE = { ready: `${HAVE_DOT} bg-success`, out: `${HAVE_DOT
 export const FR_MORE_DOTS = "flex size-8 items-center justify-center gap-0.75 opacity-50 group-hover:opacity-85"
 export const FR_MORE_DOT = "size-0.75 bg-current"
 export const FR_CUSTOM_ICON = "flex items-center gap-3"
+export const FR_DRAFT = "flex w-full max-w-[26rem] flex-col gap-1.5 text-left"
+export const FR_DRAFT_NOTE = "m-0 font-sans text-meta text-subtle"

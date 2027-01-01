@@ -180,8 +180,13 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
 
   useEffect(() => {
     if (talksFirst(model.client)) return
-    if (covered()) return onceUncovered(() => focusIsLoose() && area.current?.focus())
-    area.current?.focus()
+    const land = () => {
+      const el = area.current
+      el?.focus()
+      el?.setSelectionRange(el.value.length, el.value.length)
+    }
+    if (covered()) return onceUncovered(() => focusIsLoose() && land())
+    land()
   }, [model.client])
 
   const wasBusy = useRef(busy)
