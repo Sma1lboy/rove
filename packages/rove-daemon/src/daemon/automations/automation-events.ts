@@ -131,6 +131,7 @@ export async function dispatchAutomationEvent(
 export interface ObservedPrState {
   readonly checkState: TaskPRStatus["checkState"]
   readonly headSha?: string
+  readonly failedSha?: string
   readonly reviewDecision?: string
   readonly lifecycle: TaskPRStatus["lifecycle"]
 }
@@ -143,29 +144,20 @@ interface TrackedPr {
 }
 
 function trackedPrsOf(tasks: readonly DaemonTask[]): TrackedPr[] {
-  const out: TrackedPr[] = []
-  for (const task of tasks) {
-    if (task.deletion || task.archived) continue
-    if (task.prStatus) {
-      out.push({ key: `${task.id}::primary`, repo: task.repo, branch: task.branch, pr: task.prStatus })
-    }
-    for (const extra of task.extraRepos ?? []) {
-      if (extra.prStatus) {
-        out.push({
-          key: `${task.id}::extra::${extra.name}`,
-          repo: extra.repo,
-          branch: extra.branch,
-          pr: extra.prStatus,
-        })
-      }
-    }
-    for (const sessionPr of task.sessionPrs ?? []) {
-      if (sessionPr.status) {
-        out.push({ key: `${task.id}::session::${sessionPr.url}`, repo: task.repo, pr: sessionPr.status })
-      }
-    }
+  const byPr = new Map<string, TrackedPr>()
+  const add = (fallbackKey: string, pr: TaskPRStatus | undefined, where: { repo: string; branch?: string }) => {
+    const key = pr?.url?.toLowerCase() ?? fallbackKey
+    if (pr && !byPr.has(key)) byPr.set(key, { key, pr, ...where })
   }
-  return out
+  const live = tasks.filter((task) => !task.deletion && !task.archived)
+  for (const task of live) {
+    add(`${task.id}::primary`, task.prStatus, { repo: task.repo, branch: task.branch })
+    for (const extra of task.extraRepos ?? [])
+      add(`${task.id}::extra::${extra.name}`, extra.prStatus, { repo: extra.repo, branch: extra.branch })
+  }
+  for (const task of live)
+    for (const { url, status } of task.sessionPrs ?? []) add(url.toLowerCase(), status, { repo: task.repo })
+  return [...byPr.values()]
 }
 
 export function extractPrTriggerEvents(
@@ -182,9 +174,12 @@ export function extractPrTriggerEvents(
   const events: AutomationTriggerEvent[] = []
   for (const { key, repo, branch, pr } of tracked) {
     const prev = observed.get(key)
+    const failing = pr.checkState === "failing"
+    const failedSha = (failing && pr.headSha) || prev?.failedSha
     observed.set(key, {
       checkState: pr.checkState,
       ...(pr.headSha ? { headSha: pr.headSha } : {}),
+      ...(failedSha ? { failedSha } : {}),
       ...(pr.reviewDecision ? { reviewDecision: pr.reviewDecision } : {}),
       lifecycle: pr.lifecycle,
     })
@@ -198,9 +193,7 @@ export function extractPrTriggerEvents(
     const branchPart = branch ? ` on ${branch}` : ""
     const urlPart = pr.url ? ` ${pr.url}` : ""
 
-    const ciTransitioned =
-      pr.checkState === "failing" &&
-      (prev?.checkState !== "failing" || (Boolean(pr.headSha) && prev?.headSha !== pr.headSha))
+    const ciTransitioned = failing && (pr.headSha ? prev?.failedSha !== pr.headSha : prev?.checkState !== "failing")
     if (ciTransitioned) {
       events.push({
         kind: "ci_failed",

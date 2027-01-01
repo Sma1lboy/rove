@@ -126,6 +126,7 @@ export class Terminal {
   inputAt: number | undefined = 0
   handAt: number | undefined = 0
   looks = 0
+  pid = 1
   onLook: (look: number) => void = () => {}
 
   constructor(public shown: QuestionScreen | readonly string[]) {}
@@ -146,7 +147,8 @@ export class Terminal {
     if (name === "pty.peek") {
       const lines = this.shown instanceof QuestionScreen ? this.shown.lines() : this.shown
       const data = Buffer.from(drawn(lines)).toString("base64")
-      const seen = { alive: true, offset: this.offset, inputAt: this.inputAt, handAt: this.handAt, cols: 120, rows: 60, data }
+      const { offset, inputAt, handAt, pid } = this
+      const seen = { alive: true, offset, inputAt, handAt, pid, cols: 120, rows: 60, data }
       this.onLook(++this.looks)
       return seen as T
     }
