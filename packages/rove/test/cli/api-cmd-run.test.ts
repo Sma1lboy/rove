@@ -8,6 +8,7 @@ const fake = vi.hoisted(() => ({
 
 vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
   resolveActiveTaskId: vi.fn(async () => null),
+  taskRows: async () => (await fake.request("task.list")).tasks,
   openDaemonSession: vi.fn(async () => {
     if (fake.openError) throw fake.openError
     return {
