@@ -300,6 +300,7 @@ export function textDrafts(
     waiting.delete(key)
     return true
   }
+  const isKept = (key: string) => readOwn(key)?.text === mine.get(key)?.text
   const onTheWay = () => [...mine].filter(([key]) => waiting.has(key) || long?.busy(at(key)))
   const flush = (atOnce = false, tryHere = atOnce) => {
     clearTimeout(timer)
@@ -475,8 +476,9 @@ export function textDrafts(
     },
     atRisk: () =>
       unstored.get().size > 0 ||
-      [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined) ||
-      [...waiting].reduce((chars, key) => chars + (mine.get(key)?.text.length ?? 0), 0) > LONG_CHARS,
+      [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined && !isKept(key)) ||
+      [...waiting].reduce((chars, key) => chars + (isKept(key) ? 0 : (mine.get(key)?.text.length ?? 0)), 0) >
+        LONG_CHARS,
     flush,
     leaving(on) {
       leaveBy = on ? performance.now() + MOST_MS : undefined
