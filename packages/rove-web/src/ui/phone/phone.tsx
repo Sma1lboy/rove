@@ -3,14 +3,7 @@ import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { GLASS_HOVER, GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "@sma1lboy/rove-ui/glass.ts"
 import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import {
-  PHONE_LIST,
-  PHONE_LIST_UP,
-  PHONE_LIST_UP_HEAD,
-  type PhoneAction,
-  PhoneBar,
-  PhoneTitle,
-} from "@sma1lboy/rove-ui/phone.tsx"
+import { PHONE_LIST, type PhoneAction, PhoneBar, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import {
   type ComponentProps,
@@ -202,10 +195,7 @@ export const PHONE_FLOAT_SEARCH = `sticky bottom-[calc(var(--tabs-h,0px)+--spaci
 export const PHONE_UNDER_TABS = "relative -mb-(--tabs-h,0px) pb-0!"
 export const PHONE_UNDER_BARS = `${PHONE_UNDER_TABS} -mt-(--bar-top,0px) pt-0!`
 
-const fromTop = (el: HTMLElement, up: boolean): number =>
-  up ? el.scrollHeight - el.clientHeight + el.scrollTop : el.scrollTop
-
-export function usePhoneScroll(keep?: string, up = false) {
+export function usePhoneScroll(keep?: string) {
   const ref = useRef<HTMLDivElement>(null)
   const [scrolled, setScrolled] = useState(false)
   useLayoutEffect(() => {
@@ -213,11 +203,11 @@ export function usePhoneScroll(keep?: string, up = false) {
     if (keep) ref.current.scrollTop = keptScroll.get(keep) ?? 0
   }, [keep])
   useLayoutEffect(() => {
-    if (ref.current) setScrolled(fromTop(ref.current, up) > HEAD_AT_PX)
+    if (ref.current) setScrolled(ref.current.scrollTop > HEAD_AT_PX)
   })
   const onScroll = (e: UIEvent<HTMLElement>) => {
     if (keep) keptScroll.set(keep, e.currentTarget.scrollTop)
-    setScrolled(fromTop(e.currentTarget, up) > HEAD_AT_PX)
+    setScrolled(e.currentTarget.scrollTop > HEAD_AT_PX)
   }
   return { ref, scrolled, onScroll }
 }
@@ -298,13 +288,12 @@ export function PhonePage(props: {
   keep?: string
   fill?: boolean
   sink?: boolean
-  up?: boolean
   foot?: ReactNode
   children: ReactNode
 }) {
   usePhoneBar(props.primary ? { wide: props.primary } : props.action ? { action: props.action } : null)
-  const { title, fill = false, up = false } = props
-  const { ref, scrolled, onScroll } = usePhoneScroll(props.keep, up)
+  const { title, fill = false } = props
+  const { ref, scrolled, onScroll } = usePhoneScroll(props.keep)
   const tools = useRef<HTMLDivElement>(null)
   const [side, setSide] = useState(0)
   useLayoutEffect(() => setSide(tools.current ? tools.current.offsetWidth + HEAD_TOOLS_ROOM_PX : 0))
@@ -330,10 +319,10 @@ export function PhonePage(props: {
         <div
           ref={ref}
           onScroll={onScroll}
-          className={`${up ? PHONE_LIST_UP : PHONE_LIST} ${props.foot && props.sink ? "[--list-end:5.5rem]" : props.primary || props.action || props.foot ? "[--list-end:5rem]" : ""}`}
-          data-phone-list={up ? "up" : props.sink ? "sink" : undefined}
+          className={`${PHONE_LIST} ${props.foot && props.sink ? "[--list-end:5.5rem]" : props.primary || props.action || props.foot ? "[--list-end:5rem]" : ""}`}
+          data-phone-list={props.sink ? "sink" : ""}
         >
-          <div className={`flex flex-col gap-1 ${up ? PHONE_LIST_UP_HEAD : ""}`}>
+          <div className="flex flex-col gap-1">
             <PhoneTitle trailing={props.trailing}>{title}</PhoneTitle>
             {props.note && <p className="m-0 font-sans text-meta text-muted-foreground">{props.note}</p>}
           </div>

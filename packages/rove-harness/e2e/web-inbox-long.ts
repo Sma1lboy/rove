@@ -35,11 +35,11 @@ const waiting = (page: Page, count: number) =>
     demo.push("tasks", all)
   }, count)
 
-const list = (page: Page) => page.locator('[data-phone-list="up"]').filter({ visible: true })
+const list = (page: Page) => page.locator("main [data-phone-list]").filter({ visible: true })
 const rows = (page: Page) => list(page).locator('[data-inbox-row^="a:"]')
 const tab = (page: Page, id: string) => page.locator(`[data-phone-tabs] [data-tab="${id}"]`)
 const counted = (page: Page, count: number) =>
-  page.waitForFunction((count) => document.querySelectorAll('[data-phone-list="up"] [data-inbox-row^="a:"]').length === count, count)
+  page.waitForFunction((count) => document.querySelectorAll('main [data-phone-list] [data-inbox-row^="a:"]').length === count, count)
 const drawn = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 const shoot = async (page: Page, name: string) => {
   if (!out) return
@@ -83,21 +83,28 @@ try {
   await waiting(page, ROWS)
   await counted(page, ROWS)
   await drawn(page)
-  check((await head.getAttribute("data-phone-head")) === "small", "rows that pushed the title away left the top bar without one")
+  check((await head.getAttribute("data-phone-head")) === "large", "rows that arrived took the title of an Inbox at its top into the top bar")
 
-  const open = await list(page).evaluate((el) => {
-    const lowest = Math.max(...[...el.querySelectorAll("[data-inbox-row]")].map((row) => row.getBoundingClientRect().bottom))
-    return { top: el.scrollTop, more: el.scrollHeight - el.clientHeight, lowest }
-  })
-  const bar = await page.locator("[data-inbox-handle-all]").boundingBox()
+  const open = await list(page).evaluate((el) => ({
+    top: el.scrollTop,
+    more: el.scrollHeight - el.clientHeight,
+    first: el.querySelector("[data-inbox-row]")?.getBoundingClientRect().top ?? -1,
+    group: el.querySelector("[data-inbox-row]")?.closest("section")?.querySelector("h2")?.textContent ?? "",
+  }))
   check(open.more > 400, `${ROWS} rows leave only ${open.more}px to scroll`)
-  check(Math.abs(open.top) <= 1, `a long Inbox opens ${open.top}px away from its lowest row`)
-  check(!!bar && bar.y - open.lowest >= 16, `Handle all sits ${bar ? bar.y - open.lowest : 0}px under the lowest row, under 16`)
+  check(open.top <= 1, `a long Inbox rests ${open.top}px below its top`)
+  check(open.first > 0 && open.first < PHONE.height / 2, `the first row of a long Inbox is ${open.first}px down the screen`)
+  check(open.group.startsWith("Decisions"), `a long Inbox starts with "${open.group}", not with Decisions`)
   await shoot(page, "inbox-31-opened")
 
-  await list(page).evaluate((el) => {
-    el.scrollTop = -500
+  const bar = await page.locator("[data-inbox-handle-all]").boundingBox()
+  const lowest = await list(page).evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+    return Math.max(...[...el.querySelectorAll("[data-inbox-row]")].map((row) => row.getBoundingClientRect().bottom))
   })
+  check(!!bar && bar.y - lowest >= 16, `at the end of the list Handle all sits ${bar ? bar.y - lowest : 0}px under the last row, under 16`)
+
+  await page.addStyleTag({ content: "main [data-phone-list] { overflow-anchor: none }" })
   await drawn(page)
   const at = await list(page).evaluate((el) => {
     const row = [...el.querySelectorAll<HTMLElement>("[data-inbox-row]")].find((one) => one.getBoundingClientRect().top > 300)
@@ -107,8 +114,8 @@ try {
   await counted(page, ROWS + 1)
   await drawn(page)
   const now = await page.locator(`[data-inbox-row="${at.key}"]`).evaluate((el) => el.getBoundingClientRect().top)
-  check(Math.abs(now - at.top) <= 1, `a new row moved the one being read by ${now - at.top}px`)
-  await shoot(page, "inbox-31-read-up")
+  check(Math.abs(now - at.top) <= 1, `a new row above the one being read moved it by ${now - at.top}px`)
+  await shoot(page, "inbox-31-read-on")
 
   await page.locator("[data-inbox-handle-all]").tap()
   await leave(page)
@@ -148,4 +155,4 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("long Inbox: opens at its lowest row, stays put when a row arrives, and Undo outlives leaving after Handle all")
+console.log("long Inbox: rests at its top with Decisions first, stays put when a row arrives above, and Undo outlives leaving after Handle all")
