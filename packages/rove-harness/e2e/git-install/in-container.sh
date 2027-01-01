@@ -9,7 +9,7 @@ fi
 if command -v apt-get >/dev/null; then
   apt-get update -qq && apt-get install -y -qq sudo >/dev/null 2>&1
 else
-  command -v sudo >/dev/null || dnf install -y -q sudo
+  dnf install -y -q sudo util-linux
 fi
 useradd -m -u 1001 -s /bin/bash person
 echo "person:typed-by-hand" | chpasswd
