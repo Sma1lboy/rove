@@ -47,7 +47,7 @@ async function begun(again?: () => Promise<void>) {
     async (op: string, args: Record<string, unknown> = {}) => {
       sent.push({ op, args })
       if (refuse && op === "tab.new") throw refuse
-      return (op === "task.tabs" ? { tabs: tabs() } : {}) as never
+      return (op === "task.tabs" ? { tabs: await tabs() } : {}) as never
     },
   )
   const handlers = new Map<string, (data: unknown) => void>()
@@ -176,4 +176,22 @@ test("an older Rove that picks its own id: the open chat moves over with what wa
   expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["A", "OWN"])
   expect(getDraft(draftKey("OWN", "tab-1"))).toBe("and a test")
   expect(openingWords.get().OWN).toBe(WORDS)
+})
+
+test("tab reads that overlap on a slow link still end the start, and an older reply never replaces a newer one", async () => {
+  const { model, id, serve, tabs } = await begun()
+  serve(["A", id])
+  const engine = { id: "tab-1", kind: "engine", alive: true }
+  const replies: ((rows: object[]) => void)[] = []
+  tabs(() => new Promise<object[]>((done) => replies.push(done)) as never)
+  const reads = [model.refreshTabsNow(id), model.refreshTabsNow(id), model.refreshTabsNow(id)]
+  await flush()
+  replies[1]?.([{ ...engine, engineAlive: true }])
+  await reads[1]
+  expect(model.tabs.get()[id]?.[0]?.engineAlive).toBe(true)
+  replies[0]?.([{ ...engine, engineAlive: false }])
+  await reads[0]
+  expect(model.tabs.get()[id]?.[0]?.engineAlive).toBe(true)
+  replies[2]?.([{ ...engine, engineAlive: true }])
+  await reads[2]
 })

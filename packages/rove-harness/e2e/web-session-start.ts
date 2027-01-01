@@ -356,8 +356,9 @@ async function asleep(name: string, o: Opts, fail?: "before"): Promise<void> {
   if (!before) failures.push(`${name}: the session itself is not there while its folder is made`)
   await page.waitForTimeout(1800)
   await snap("made")
+  const made = await at()
   if (fail) await page.locator("main").getByText("No space left").waitFor({ timeout: 2000 }).catch(() => failures.push(`${name}: the session does not say why`))
-  else if (before !== (await at())) failures.push(`${name}: the page moved when the folder was there`)
+  else if (before !== made) failures.push(`${name}: the page moved when the folder was there: ${before} | ${made}`)
   if (!(await start.isVisible())) failures.push(`${name}: nothing to start it with`)
   await close()
 }
