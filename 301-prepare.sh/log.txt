@@ -1,0 +1,54 @@
+01:03:17
+ProductName:		macOS ProductVersion:		27.0.1 BuildVersion:		26A434 3 7516192768 
+drwxr-xr-x  6 runner  wheel        192 Jan  1 01:03 .
+drwxr-xr-x  9 runner  wheel        288 Jan  1 01:03 ..
+-rwxr-xr-x  1 runner  wheel      55576 Jan  1 01:02 click
+-rwxr-xr-x  1 runner  wheel      56168 Jan  1 01:03 mode
+-rwxr-xr-x  1 runner  wheel  113129696 Jan  1 01:02 node
+-rwxr-xr-x  1 runner  wheel     106160 Jan  1 01:03 rec
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SDK_macOS13' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SDK_macOS12' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_Executables' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SDK_macOS_LMOS' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SDK_macOS14' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SDK_macOS_NMOS' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SDK_macOS110' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_SwiftBackDeploy' on '/'.
+Unknown error Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+Forgot package 'com.apple.pkg.CLTools_macOS_SDK' on '/'.
+xcode-select: error: Unable to get active developer directory. Use `sudo xcode-select --switch path/to/Xcode.app` to set one (or see `man xcode-select`)
+0
+(     "zh-Hans-CN",     "en-CN" ) -rw-r--r--   1 runner  staff  125032451 Jan  1 01:03 Rove-mac-arm64.dmg
+hdiutil: WARNING: 'hdiutil attach -nobrowse ...' is deprecated. Please use 'diskutil image attach --mountOptions nobrowse ...' instead.
+/dev/disk5s1        	Apple_HFS                      	/Volumes/Rove
+hdiutil: WARNING: 'hdiutil detach ...' is deprecated. Please use 'diskutil eject ...' instead.
+"disk5" ejected.
+0.1.0
+New terminals will find rove. In this one, run this line first, then cd into a git repo and run rove:
+
+export PATH="$HOME/.bun/bin:$PATH"
+install took 7s
+rove 0.9.360
+1 package installed [814.00ms]
+rove 0.9.361-next.2448
+
+4 packages installed [1098.00ms]
+  pixelWidth: 1920
+  pixelHeight: 1080
+node -> /Users/runner/.bun/bin/node npm ->  bun -> /Users/runner/.bun/bin/bun rove -> /Users/runner/.bun/bin/rove claude ->  git -> /usr/bin/git brew ->  python3 -> /usr/bin/python3 display 1 1920 1080 main 1 mirror of 0
+
+4 | 
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+        288 Jan  1 01:04 .        672 Jan  1 01:03 ..      55576 Jan  1 01:02 click      56168 Jan  1 01:03 mode      64824 Jan  1 01:03 modes      56704 Jan  1 01:04 mov  113129696 Jan  1 01:02 node     106160 Jan  1 01:03 rec      52656 Jan  1 01:03 vd 
+/dev/disk2s1s1   190Gi    13Gi    41Gi    24%    484k  432M    0%   /
+01:04:01
+exit after 44s
