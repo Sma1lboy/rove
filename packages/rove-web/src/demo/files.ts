@@ -145,11 +145,17 @@ interface Args {
   readonly [key: string]: unknown
 }
 
+export const addDemoFile = (path: string, text: string): void => {
+  TEXTS[path] = text
+}
+
 export function demoFile(op: string, args: Record<string, unknown>) {
   if (op === "files.list") return { files: [...Object.keys(TEXTS), ...(many ? MANY : [])] }
   const text = typeof args.path === "string" ? TEXTS[args.path] : undefined
   if (text === undefined) return null
   if (op === "diff.file") return args.content === true ? { kind: "code", text } : null
+  if (op === "file.read" && /\.html$/.test(String(args.path)))
+    return { path: args.path, mime: "text/html", size: text.length, version: "1", base64: btoa(text) }
   if (op !== "file.part") return null
   const bytes = new TextEncoder().encode(text)
   const offset = Number(args.offset) || 0

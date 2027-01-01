@@ -21,6 +21,8 @@ rove api panel-show --view files --path README.md
 
 Every web window on that session opens the view. It does not steal focus.
 
+On a phone nothing opens over what you are doing. The step in the chat becomes a button, such as **Open index.html**; tap it to see the page full screen, and Back returns to the chat. The page is also under **Browser** in the view switcher. In a group chat the button is on the bot's message.
+
 ## Import local browser logins (Rove Desktop)
 
 In Rove Desktop, you can copy signed-in cookies from your installed browsers into Rove's embedded Chromium session (`persist:rove-browser`) so staging sites, GitHub, Vercel, or local dashboards open already signed in:

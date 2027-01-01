@@ -20,6 +20,7 @@ import type { AppModel } from "../model.ts"
 import { skipOf } from "../transcript/headless-live.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { Sending } from "../transcript/outbox.tsx"
+import { PageButton } from "../transcript/refs/shown-page.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
 import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
@@ -313,6 +314,18 @@ export function Row(props: {
           </div>
         )}
         {m.files && m.files.length > 0 && <Files files={m.files} bot={!!m.who} model={act.model} />}
+        {act.model && m.who && m.pages && (
+          <div className="mt-1 flex flex-col gap-1" data-group-pages="">
+            {m.pages.map((shown) => (
+              <PageButton
+                key={JSON.stringify(shown)}
+                model={act.model as AppModel}
+                taskId={shown.taskId}
+                page={shown}
+              />
+            ))}
+          </div>
+        )}
         {m.offer && act.offer && (
           <OfferCard m={m} room={act.room} take={(picks) => act.offer?.(m, picks)} focus={act.focus} />
         )}

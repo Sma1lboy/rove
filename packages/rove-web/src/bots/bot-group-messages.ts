@@ -26,6 +26,7 @@ export interface GroupMsg {
   readonly at?: number
   readonly quote?: GroupQuote
   readonly files?: GroupTurn["files"]
+  readonly pages?: GroupTurn["pages"]
   readonly board?: readonly string[]
   readonly offer?: GroupReply["offer"]
   readonly live?: boolean
@@ -137,6 +138,7 @@ export function turnMessages(turn: GroupTurn, posted: readonly Reactor[] = []): 
         ...(turn.quote && { quote: turn.quote }),
         ...(turn.fault && { fault: turn.fault }),
         ...(turn.files && { files: turn.files }),
+        ...(turn.pages && { pages: turn.pages }),
       },
     ]
   }
@@ -176,6 +178,7 @@ export function turnMessages(turn: GroupTurn, posted: readonly Reactor[] = []): 
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
             ...(row.offer && { offer: row.offer }),
+            ...(row.pages && { pages: row.pages }),
             ...(row.fault && { fault: row.fault }),
           },
         ]

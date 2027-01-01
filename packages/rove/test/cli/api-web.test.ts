@@ -282,6 +282,18 @@ describe("rove api web", () => {
       )
     })
 
+    it("nav for a person on a phone speaks of the phone only", async () => {
+      const { deps } = noDesktop()
+      const client = new FakeClient({
+        "panel.show": () => ({ shown: 0, phones: 1, note: "one tap shows it", remembered: 1, viewers: [] }),
+      })
+      const { note } = (await invokeVerb("web", ["nav", "http://localhost:1/"], { ...deps, client })) as {
+        note: string
+      }
+      expect(note).toContain("one tap shows it")
+      expect(note).not.toMatch(/Rove Web|panel/i)
+    })
+
     it("nav names the flags that do nothing there, and takes the session it is given", async () => {
       const { client, deps } = noDesktop()
       const argv = [
