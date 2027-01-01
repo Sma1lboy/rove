@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { existsSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,11 +12,23 @@ const CONTROL_PERSIST_SECONDS = 300
 
 export function machineSocketDir(alias: string, home = homeDir()): string {
   const natural = join(home, ".rove", "machines", alias)
-  if (Buffer.byteLength(join(natural, `cm.${"x".repeat(16)}`), "utf8") <= SOCKET_PATH_LIMIT) return natural
+  if (
+    Buffer.byteLength(join(natural, `cm.${"x".repeat(ADDRESS_TAG_CHARS)}.${"x".repeat(16)}`), "utf8") <=
+    SOCKET_PATH_LIMIT
+  )
+    return natural
   return join(tmpdir(), `rove-m-${shortHomeTag(home)}-${shortHomeTag(alias)}`)
 }
 
 const SOCKET_PATH_LIMIT = 100
+const ADDRESS_TAG_CHARS = 8
+
+function addressTag({ host, user, port }: Pick<MachineConfig, "host" | "user" | "port">): string {
+  return createHash("sha256")
+    .update(JSON.stringify([host, user, port]))
+    .digest("hex")
+    .slice(0, ADDRESS_TAG_CHARS)
+}
 
 export function useStdioTransport(
   platform: NodeJS.Platform = process.platform,
@@ -29,19 +42,19 @@ export function useStdioTransport(
   )
 }
 
-type Transport = Pick<MachineConfig, "relay" | "sockets" | "roveBin" | "sandbox">
+type Transport = Pick<MachineConfig, "host" | "user" | "port" | "relay" | "sockets" | "roveBin" | "sandbox">
 
-function socketName(kind: "daemon" | "pty", config: Transport = {}): string {
+function socketName(kind: "daemon" | "pty", config: Transport): string {
   const own = `${process.pid.toString(36)}.sock`
   if (config.relay) return `${kind[0]}.${config.relay.id.slice(0, 8)}.${own}`
-  return useStdioTransport(undefined, config) ? `${kind[0]}.${own}` : `${kind}.sock`
+  return useStdioTransport(undefined, config) ? `${kind[0]}.${own}` : `${kind}.${addressTag(config)}.sock`
 }
 
-export function localDaemonSocketPath(alias: string, home = homeDir(), config?: Transport): string {
+export function localDaemonSocketPath(alias: string, home: string | undefined, config: Transport): string {
   return join(machineSocketDir(alias, home), socketName("daemon", config))
 }
 
-export function localPtySocketPath(alias: string, home = homeDir(), config?: Transport): string {
+export function localPtySocketPath(alias: string, home: string | undefined, config: Transport): string {
   return join(machineSocketDir(alias, home), socketName("pty", config))
 }
 
@@ -52,8 +65,8 @@ export function sweepDeadSockets(dir: string): void {
   }
 }
 
-function controlPath(alias: string, home = homeDir()): string {
-  return join(machineSocketDir(alias, home), "cm")
+function controlPath(alias: string, config: MachineConfig, home?: string): string {
+  return join(machineSocketDir(alias, home), `cm.${addressTag(config)}`)
 }
 
 export function sandboxExecShim(alias: string, home = homeDir()): string {
@@ -114,7 +127,7 @@ function sshFlags(alias: string, config: MachineConfig, opts: SshArgOptions): st
       "-o",
       "ControlMaster=auto",
       "-o",
-      `ControlPath=${controlPath(alias, opts.home)}`,
+      `ControlPath=${controlPath(alias, config, opts.home)}`,
       "-o",
       `ControlPersist=${CONTROL_PERSIST_SECONDS}`,
     )

@@ -148,8 +148,8 @@ export async function ensureForwards(args: {
       .then((path) => daemonAnswersLately(path, args.signal))
       .catch(() => false)
   }
-  const daemonLocal = localDaemonSocketPath(args.alias, home)
-  const ptyLocal = localPtySocketPath(args.alias, home)
+  const daemonLocal = localDaemonSocketPath(args.alias, home, args.config)
+  const ptyLocal = localPtySocketPath(args.alias, home, args.config)
   try {
     mkdirSync(machineSocketDir(args.alias, home), { recursive: true, mode: DIR_MODE })
   } catch {}

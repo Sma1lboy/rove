@@ -36,7 +36,7 @@ async function boot(runtime: Runtime = daemonRuntime): Promise<void> {
   } as unknown as Task
   hub = await bootDaemonHarness()
   addMachine("narwhal", { host: "narwhal", auth: { kind: "key" } })
-  const socketPath = localDaemonSocketPath("narwhal", hub.dir)
+  const socketPath = localDaemonSocketPath("narwhal", hub.dir, { host: "narwhal" })
   mkdirSync(dirname(socketPath), { recursive: true })
   machine = await startDaemonServer(
     () => fakeOrchestrator({ listTasks: () => [task], getTask: (id: string) => (id === task.id ? task : undefined) }),
@@ -144,7 +144,7 @@ test("a machine on an older Rove answers once, with every hit in the answer", as
 test("an older Rove that does not ask for hits early is sent none", async () => {
   await boot()
   writeFileSync(join(worktreePath, "a.ts"), "needle\n")
-  const client = new RoveDaemonClient(localDaemonSocketPath("narwhal", hub.dir))
+  const client = new RoveDaemonClient(localDaemonSocketPath("narwhal", hub.dir, { host: "narwhal" }))
   await client.connect()
   const events: string[] = []
   client.on("*", ({ name }) => void events.push(name))
