@@ -16,6 +16,12 @@ it("keeps one lock for a file, whether or not it exists yet and by whichever nam
   mkdirSync(join(root, "real"))
   symlinkSync(join(root, "real"), join(root, "link"))
   const locks: string[] = []
+  updateSharedJsonSync(
+    join(root, "link", "agent", "trust.json"),
+    () => ({}),
+    () => undefined,
+  )
+  expect(readdirSync(join(root, "real"))).toEqual([])
   const add = (home: string, key: string) =>
     updateSharedJsonSync(
       join(root, home, "agent", "trust.json"),
