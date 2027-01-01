@@ -4,7 +4,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { mediaKind } from "../artifacts/artifact.ts"
 import { fileHome, fileReader } from "../browser/file-home.ts"
 import { pathFromFile } from "../docs/doc-links.tsx"
-import { requireChunk } from "../lib/chunk-load.ts"
+import { loadAhead } from "../lib/chunk-load.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { MEDIA_BOX_AUDIO, MEDIA_BOX_CHAT, MEDIA_CHAT } from "../ui/media.ts"
@@ -15,7 +15,7 @@ import { ImageRef } from "./transcript-image.tsx"
 type PlayerProps = Parameters<typeof import("../artifacts/media.tsx").LocalMedia>[0]
 const LinkOnly = ({ fallback }: PlayerProps) => fallback ?? null
 const LocalMedia = lazy(() =>
-  requireChunk(import("../artifacts/media.tsx")).then(
+  loadAhead(import("../artifacts/media.tsx")).then(
     (m) => ({ default: m.LocalMedia }),
     () => ({ default: LinkOnly }),
   ),

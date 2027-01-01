@@ -14,7 +14,7 @@ import { PrefixHud } from "./keys/prefix-guide.tsx"
 import { usePrefixLayer } from "./keys/prefix.tsx"
 import { loadUserKeys } from "./keys/user-keys.ts"
 import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
-import { requireChunk } from "./lib/chunk-load.ts"
+import { loadAhead } from "./lib/chunk-load.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { useHiddenPages, usePageNav } from "./mods/pages-host.tsx"
 import { type NarrowView, narrowView } from "./panels/panel-layout.ts"
@@ -118,7 +118,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => {
     if (!hello) return
     const check = () =>
-      void requireChunk(import("./desktop/update-prompt.tsx")).then(({ maybeAskToUpdate }) =>
+      void loadAhead(import("./desktop/update-prompt.tsx")).then(({ maybeAskToUpdate }) =>
         checkForUpdate(model.client).then(maybeAskToUpdate),
       )
     const cancelIdle = scheduleIdle(() => {
@@ -136,7 +136,7 @@ function Shell({ model }: { model: AppModel }) {
     preloadTerminal()
     preloadViews()
     return scheduleIdle(() => {
-      void requireChunk(import("./sessions/legacy-adopt-prompt.tsx")).then(({ maybeAskLegacyAdopt }) =>
+      void loadAhead(import("./sessions/legacy-adopt-prompt.tsx")).then(({ maybeAskLegacyAdopt }) =>
         maybeAskLegacyAdopt(model),
       )
     }, 2000)

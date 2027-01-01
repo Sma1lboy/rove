@@ -1,6 +1,6 @@
 import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { useEffect, useMemo, useState } from "react"
-import { requireChunk } from "../../lib/chunk-load.ts"
+import { loadAhead } from "../../lib/chunk-load.ts"
 import * as s from "../../ui/chat/transcript.ts"
 
 type Draw = typeof import("./tex.ts").texHtml
@@ -11,7 +11,7 @@ function useTex(): Draw | null {
   useEffect(() => {
     if (draw) return
     let live = true
-    requireChunk(import("./tex.ts")).then(
+    loadAhead(import("./tex.ts")).then(
       (m) => {
         loaded = m.texHtml
         if (live) setDraw(() => m.texHtml)

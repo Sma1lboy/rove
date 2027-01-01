@@ -151,15 +151,17 @@ export const DESKTOP: readonly Scenario[] = [
             await route.continue()
           })
         })
-        await run.step("the page comes back and reloads itself", async () => {
-          await comeBack(page, false).catch((err: Error) => {
-            if (!/Execution context was destroyed/.test(err.message)) throw err
-          })
+        await run.step("the page comes back and stays while the cursor is in the message box", async () => {
+          await comeBack(page, false)
+          await Bun.sleep(3000)
+          must(reloads === 0, "the page reloaded under the cursor")
+        })
+        await run.step("pressing Routines once reloads the page and lands there", async () => {
+          await page.getByText("Routines", { exact: true }).filter({ visible: true }).first().click()
           must(await until(async () => reloads > 0, 10_000), "the page kept the old build")
-          await page.waitForLoadState()
+          await page.getByText("Weekly dependency audit").filter({ visible: true }).first().waitFor()
         })
         for (const [name, shows] of [
-          ["Routines", "Weekly dependency audit"],
           ["Issues", "PRs waiting on me"],
           ["Settings", "Appearance"],
         ] as const) {

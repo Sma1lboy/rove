@@ -1,5 +1,5 @@
 import { type ComponentType, useEffect, useReducer, useState } from "react"
-import { requireChunk } from "../lib/chunk-load.ts"
+import { loadAhead, requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import { prefsStore } from "../settings/prefs.ts"
@@ -10,23 +10,24 @@ import { registerOpenActions } from "./open-actions.ts"
 
 interface Chunk<M> {
   mod?: M
-  load(): Promise<void>
+  load(early?: boolean): Promise<void>
 }
 
 export function chunk<M>(importer: () => Promise<M | undefined>): Chunk<M> {
-  let pending: Promise<void> | undefined
+  let pending: Promise<M | undefined> | undefined
   const c: Chunk<M> = {
-    load() {
-      pending ??= requireChunk(importer()).then(
+    load(early = false) {
+      pending ??= importer().then(
         (m) => {
           c.mod = m
+          return m
         },
         (e: unknown) => {
           pending = undefined
           throw e
         },
       )
-      return pending
+      return (early ? loadAhead : requireChunk)(pending).then(() => {})
     },
   }
   return c
@@ -63,11 +64,11 @@ const inbox = chunk(() => import("../inbox/inbox-view.tsx"))
 const newSession = chunk(() => import("../new-session/new-session-page.tsx"))
 
 export function preloadSettings(): void {
-  void settings.load().catch(() => {})
+  void settings.load(true).catch(() => {})
 }
 
 export function preloadChat(): void {
-  void panels.load().catch(() => {})
+  void panels.load(true).catch(() => {})
 }
 
 export function useChatArrived(): boolean {
@@ -77,7 +78,7 @@ export function useChatArrived(): boolean {
 
 export function preloadViews(): void {
   const warm = () => {
-    for (const c of [overlays, panels, settings, inbox, newSession, pages]) void c.load().catch(() => {})
+    for (const c of [overlays, panels, settings, inbox, newSession, pages]) void c.load(true).catch(() => {})
   }
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 3500 })
   else window.setTimeout(warm, 1500)

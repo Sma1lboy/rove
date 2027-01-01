@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { requireChunk } from "../lib/chunk-load.ts"
+import { loadAhead } from "../lib/chunk-load.ts"
 import type { DiffRow } from "./diff.ts"
 
 export type SyntaxKind = "comment" | "string" | "keyword" | "number" | "function" | "type" | "operator"
@@ -160,7 +160,7 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
     const mouse = mouseHeld()
     pressed.current = mouse
     const spans = new Map<number, readonly Span[]>()
-    void requireChunk(import("./diff-syntax-prism.ts")).then(async ({ highlightLines }) => {
+    void loadAhead(import("./diff-syntax-prism.ts")).then(async ({ highlightLines }) => {
       let since = performance.now()
       for (const job of jobs) {
         if (!live) return

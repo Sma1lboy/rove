@@ -1,4 +1,4 @@
-import { noteFailedPreloads, requireChunk } from "./lib/chunk-load.ts"
+import { loadAhead, noteFailedPreloads, requireChunk } from "./lib/chunk-load.ts"
 import { rememberOpenAuth, rememberedOpenAuth, storedToken } from "./relay/auth.ts"
 import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
@@ -78,9 +78,7 @@ function start(token: string): void {
   void localeReady.then(() => {
     watchUnsent(model)
     show(<App model={model} />)
-    void requireChunk(import("./sessions/archive/far-archive.tsx")).then(({ watchFarArchives }) =>
-      watchFarArchives(model),
-    )
+    void loadAhead(import("./sessions/archive/far-archive.tsx")).then(({ watchFarArchives }) => watchFarArchives(model))
   })
 }
 

@@ -1,5 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
-import { CHUNK_RELOAD_AT, loadingOutsideBuild, reloadPage } from "../lib/chunk-load.ts"
+import { CHUNK_RELOAD_AT, chunkWanted, loadingOutsideBuild, reloadPage } from "../lib/chunk-load.ts"
 import { bridgeFetch } from "../relay/relay-transport.ts"
 
 const RELOADED_FOR = "rove-web.reloadedFor"
@@ -16,6 +16,7 @@ export interface VersionWatchDeps {
   readonly storage: Pick<Storage, "getItem" | "setItem"> | null
   readonly reload: () => void
   readonly reachable?: () => Promise<boolean>
+  readonly safe?: () => boolean
   readonly build?: BuildWatch
 }
 
@@ -88,7 +89,7 @@ export function browserDeps(offer?: (reload: () => void) => void): VersionWatchD
           visibility: document,
         }
       : undefined
-  return { storage, reload, reachable, ...(build ? { build } : {}) }
+  return { storage, reload, reachable, safe: () => safeToReload(document.hidden), ...(build ? { build } : {}) }
 }
 
 const BUILD_CHECK_GAP_MS = 10_000
@@ -175,6 +176,8 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
 }
 
 const CHUNK_RELOAD_GAP_MS = 10_000
+const LOOK_MS = 100
+const PRESS_MS = 1000
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
@@ -184,6 +187,7 @@ export function reloadOnStaleChunk(
   let last = 0
   let reloadingAt: number | null = null
   let waiting = false
+  let urgent = false
   const reload = () => {
     waiting = false
     last = reloadingAt = now()
@@ -192,14 +196,22 @@ export function reloadOnStaleChunk(
     } catch {}
     deps.reload()
   }
-  const reloadOnceReachable = async (reachable: () => Promise<boolean>) => {
+  const wanted = () => urgent || chunkWanted()
+  const mayReload = () => wanted() || deps.safe?.() !== false
+  const rest = (ms: number) => new Promise((next) => setTimeout(next, ms))
+  const reloadOnceReachable = async () => {
     waiting = true
-    while (!(await reachable())) await new Promise((next) => setTimeout(next, askAgainMs))
+    do {
+      while (!mayReload()) await rest(LOOK_MS)
+      for (let ms = 0; ms < PRESS_MS && !wanted(); ms += LOOK_MS) await rest(LOOK_MS)
+      while (deps.reachable && !(await deps.reachable())) await rest(askAgainMs)
+    } while (!mayReload())
     reload()
   }
   target.addEventListener("vite:preloadError", (event) => {
     if (loadingOutsideBuild()) return
     const at = now()
+    urgent ||= chunkWanted()
     if (waiting || (reloadingAt !== null && at - reloadingAt < CHUNK_RELOAD_GAP_MS)) {
       event.preventDefault()
       return
@@ -209,7 +221,7 @@ export function reloadOnStaleChunk(
     } catch {}
     if (at - last < CHUNK_RELOAD_GAP_MS) return
     event.preventDefault()
-    if (deps.reachable) void reloadOnceReachable(deps.reachable)
+    if (deps.reachable || !mayReload()) void reloadOnceReachable()
     else reload()
   })
 }
