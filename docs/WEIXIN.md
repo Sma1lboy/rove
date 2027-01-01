@@ -1,8 +1,8 @@
 # WeChat (微信)
 
-Talk to one of your bots from WeChat on your phone. Plain messages go to the bot WeChat is connected to; slash commands like `/status` are answered directly by Rove.
+Talk to one of your bots from WeChat on your phone. Plain messages go to the bot WeChat is connected to; your slash commands like `/status` are answered directly by Rove.
 
-![Allowed WeChat DMs route plain messages to the bot WeChat is connected to and slash commands directly to Rove, while unknown senders are dropped](assets/automation/weixin-routing.svg)
+![WeChat DMs from you and people you allowed go to the bot WeChat is connected to, your slash commands go directly to Rove, and unknown senders are dropped](assets/automation/weixin-routing.svg)
 
 Rove never messages you unprompted. Every push message comes from your bot or a script calling `rove weixin send`.
 
@@ -54,7 +54,7 @@ Pictures, files, and videos are downloaded to `~/.rove/attachments/` (named `wei
 | Message | What happens |
 |---|---|
 | Plain text (no leading `/`) | Goes to the bot; a stopped bot is started again |
-| `/status`, `/gates`, `/answer …`, `/clear …` | Answered directly by Rove (see [commands](WEIXIN-COMMANDS.md)) |
+| `/status`, `/gates`, `/answer …`, `/clear …` | From you: answered directly by Rove (see [commands](WEIXIN-COMMANDS.md)). From someone you allowed: a short reply that commands are for the owner |
 
 To start work in a repository or message another session, ask the bot. The `/send`, `/add` and `/new` commands are gone.
 
