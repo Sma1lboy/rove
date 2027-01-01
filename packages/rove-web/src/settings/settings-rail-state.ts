@@ -10,6 +10,7 @@ export interface SettingsSearchState {
 const EMPTY: SettingsSearchState = { query: "", selected: 0 }
 
 export const settingsSearch = createStore<SettingsSearchState>(EMPTY)
+export const settingsDeep = createStore<{ readonly title: string; readonly back: () => void } | null>(null)
 
 export function setSettingsQuery(query: string): void {
   settingsSearch.set({ query, selected: 0 })

@@ -1,13 +1,15 @@
-import { useEffect } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
 import { onceInstalled } from "../../engine-pick/engine-install.tsx"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { engineIconsChanged } from "../../sessions/engine-icons.ts"
 import { InstallScreen } from "../../shell/first-run/install-screen.tsx"
+import { useNarrow } from "../../shell/layout.ts"
 import { openSettings } from "../../shell/open-actions.ts"
 import { createStore } from "../../store.ts"
 import { closeDialog, settingsAt, toast } from "../../ui.ts"
 import { sectionLabel } from "../settings-label.ts"
+import { settingsDeep } from "../settings-rail-state.ts"
 
 const AWAY_MS = 120_000
 export const installAt = createStore<string | null>(null)
@@ -28,8 +30,20 @@ export function watchInstall(model: AppModel, id: string, name: string, then?: (
   })
 }
 
-export function EngineInstallPage(props: { model: AppModel; id: string; reload: () => unknown }) {
-  const { model, id } = props
+export function EngineInstallPage(props: { model: AppModel; id: string; name: string; reload: () => unknown }) {
+  const { model, id, name } = props
+  const narrow = useNarrow()
+  const leave = () => {
+    installAt.set(null)
+    props.reload()
+  }
+  const back = useRef(leave)
+  back.current = leave
+  useLayoutEffect(() => {
+    if (!narrow) return
+    settingsDeep.set({ title: name, back: () => back.current() })
+    return () => settingsDeep.set(null)
+  }, [narrow, name])
   useEffect(() => {
     showing += 1
     return () => {
@@ -41,11 +55,8 @@ export function EngineInstallPage(props: { model: AppModel; id: string; reload: 
       model={model}
       only={{
         id,
-        back: sectionLabel("engines"),
-        onBack: () => {
-          installAt.set(null)
-          props.reload()
-        },
+        back: narrow ? "" : sectionLabel("engines"),
+        onBack: leave,
         onSignIn: () => {
           settingsAt.set(null)
           closeDialog()

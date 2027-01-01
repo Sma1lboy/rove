@@ -6,6 +6,7 @@ import { openNewBot } from "rove-web/src/bots/bots-dialog.tsx"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { type Locale, locale } from "rove-web/src/i18n/index.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { settingsDeep } from "rove-web/src/settings/settings-rail-state.ts"
 import { prefsStore } from "rove-web/src/settings/prefs.ts"
 import { EnginesSection } from "rove-web/src/settings/settings-engines.tsx"
 import { openSettings } from "rove-web/src/shell/lazy-views.tsx"
@@ -153,7 +154,6 @@ async function show(view: (model: AppModel) => ReactElement): Promise<AppModel> 
   )
   return model
 }
-
 const say = (text: string) => act(async () => held["engine.install"]?.line(text))
 const press = async (el: Element | null | undefined) => {
   expect(el, container.textContent ?? "").toBeTruthy()
@@ -163,7 +163,6 @@ const installButton = (row: Element | null) => row?.querySelector('button[aria-l
 const install = (row: Element | null) =>
   press(installButton(row)).then(() => press(container.querySelector("[data-field=install-back]") ?? container))
 const statusOf = (row: Element | null) => row?.querySelector("[data-engine-installing]")?.textContent
-
 const places = {
   "the list of engines": {
     view: (m: AppModel) => <EnginesSection model={m} />,
@@ -206,7 +205,9 @@ test("on a phone the row tells the same and the sheet holds what the installer s
   screen.narrow = true
   await show(places["the list of engines"].view)
   const row = places["the list of engines"].row
-  await install(row())
+  await press(installButton(row()))
+  expect(settingsDeep.get()?.title).toBe("Claude Code")
+  await act(async () => settingsDeep.get()?.back())
   await say("Installing Claude Code native build latest...")
   expect(statusOf(row())).toBe("Installing…")
   expect(container.textContent).not.toContain("native build")
