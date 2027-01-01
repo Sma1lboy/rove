@@ -6,6 +6,7 @@ import { REAL, REPO, api, check, shot, sleep, until } from "./lib.ts"
 export interface Look {
   readonly name: string
   readonly phone?: boolean
+  readonly mouse?: boolean
   readonly reopen: () => Promise<Page>
 }
 const seen = (page: Page, css: string) => page.locator(css).filter({ visible: true })
@@ -21,7 +22,7 @@ export function firstSession(): string {
 export async function route(first: Page, look: Look): Promise<void> {
   let page = first
   const { name, phone } = look
-  const press = (l: ReturnType<Page["locator"]>) => (phone ? l.tap() : l.click())
+  const press = (l: ReturnType<Page["locator"]>) => (phone && !look.mouse ? l.tap() : l.click())
   const errors: string[] = []
   const watch = (p: Page) => p.on("pageerror", (e) => errors.push(e.message.slice(0, 200)))
   watch(page)
