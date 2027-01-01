@@ -19,6 +19,7 @@ import {
   ENG_TITLE,
   engPhoneInstallClass,
 } from "../ui/pages/settings.ts"
+import { watchInstall } from "./engines/install-page.tsx"
 import { canTakeOut } from "./engines/set-up.tsx"
 import { ts } from "./settings-copy.ts"
 import {
@@ -104,7 +105,12 @@ function EngineRow(props: {
       )}
       {installable(e) && (
         <span className={engPhoneInstallClass(!!install.state?.command)}>
-          <EngineInstallButtons model={props.model} install={install} name={e.name} />
+          <EngineInstallButtons
+            model={props.model}
+            install={install}
+            name={e.name}
+            onOpen={() => watchInstall(props.model, e.id, e.name)}
+          />
         </span>
       )}
       <PhoneChevron />

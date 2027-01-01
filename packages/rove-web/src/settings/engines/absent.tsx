@@ -58,7 +58,7 @@ function AbsentRow(props: {
             model={model}
             install={install}
             name={e.name}
-            {...(props.narrow ? {} : { onOpen: () => watchInstall(model, e.id, e.name) })}
+            onOpen={() => watchInstall(model, e.id, e.name)}
           />
         </div>
       ) : null}

@@ -9,7 +9,6 @@ import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useEnginesVersion } from "../sessions/engine-icons.ts"
 import { watchInstall } from "../settings/engines/install-page.tsx"
-import { useNarrow } from "../shell/layout.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import type { StartFailure } from "../terminal/failure/engine-failure.tsx"
 import { TIGHT_MARK, TIGHT_WORD } from "../ui/chat/composer.ts"
@@ -18,7 +17,7 @@ import { toggleEngine } from "./new-session.ts"
 function useAbsentEngines(model: AppModel, on: boolean, onInstalled: (id: string) => void): EngineAbsent | undefined {
   const [rows, setRows] = useState<readonly PickerEngine[]>([])
   const version = useEnginesVersion()
-  const offer = !useNarrow() && on
+  const offer = on
   // biome-ignore lint/correctness/useExhaustiveDependencies: version signals a refetch
   useEffect(() => {
     if (!offer) return

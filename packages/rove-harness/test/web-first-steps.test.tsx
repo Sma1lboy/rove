@@ -206,7 +206,7 @@ test("on a phone the row tells the same and the sheet holds what the installer s
   screen.narrow = true
   await show(places["the list of engines"].view)
   const row = places["the list of engines"].row
-  await press(installButton(row()))
+  await install(row())
   await say("Installing Claude Code native build latest...")
   expect(statusOf(row())).toBe("Installing…")
   expect(container.textContent).not.toContain("native build")
