@@ -5,16 +5,10 @@ import { type SelfRefreshInputs, planSelfRefresh } from "@sma1lboy/rove-api/cli/
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { UPDATE_NOTIFY_KEY, updateNotifyEnabled } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { type ReactNode, useState } from "react"
-import {
-  SkillBanner,
-  StaleInstallBanner,
-  UnresponsiveDaemonBanner,
-  VersionSkewBanner,
-} from "../../component/version-skew-banner"
+import type { ReactNode } from "react"
+import { StaleInstallBanner, UnresponsiveDaemonBanner, VersionSkewBanner } from "../../component/version-skew-banner"
 import { useKV } from "../../context/kv"
 import { useAccessor } from "../../lib/use-accessor"
-import { installSkillNow, skillMissing } from "../skill-status"
 
 export interface HostBanner {
   readonly element: ReactNode
@@ -33,8 +27,6 @@ export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
   const staleInstall = useAccessor(orch.staleInstallSignal())
   const daemonRestarting = useAccessor(orch.daemonRestartingSignal())
   const unresponsive = useAccessor(orch.unresponsiveDaemonSignal())
-  const missingSkill = useAccessor(skillMissing)
-  const [skillError, setSkillError] = useState<string | null>(null)
   const inputs: SelfRefreshInputs = {
     daemonVersion,
     clientVersion: CURRENT_VERSION,
@@ -47,10 +39,7 @@ export function useHostBanner(orch: RemoteOrchestrator): HostBanner {
   ) : unresponsive ? (
     <UnresponsiveDaemonBanner message={unresponsive} />
   ) : (
-    <>
-      <VersionSkewBanner stale={daemonStale} daemonVersion={daemonVersion} clientVersion={CURRENT_VERSION} />
-      <SkillBanner engines={missingSkill} error={skillError} onInstall={() => setSkillError(installSkillNow())} />
-    </>
+    <VersionSkewBanner stale={daemonStale} daemonVersion={daemonVersion} clientVersion={CURRENT_VERSION} />
   )
   return { element, update: notify ? update : null, refresh: { available, inputs } }
 }

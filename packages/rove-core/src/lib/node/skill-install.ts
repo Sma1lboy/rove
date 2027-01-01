@@ -54,12 +54,6 @@ export function skillTargets(vendors: readonly VendorId[] = identifiableEngineId
   return out
 }
 
-export function missingSkillNames(installed: readonly VendorId[]): string[] {
-  return skillTargets(installed)
-    .filter((t) => t.state === "not-installed")
-    .map((t) => t.displayName)
-}
-
 export interface SkillOverview {
   readonly targets: readonly SkillTarget[]
   readonly installed: boolean

@@ -30,9 +30,9 @@ export function useChatsDown(client: BridgeClient): string | null {
   useLocale()
   const rows = useLastReply<{ connectors: readonly ChatRow[] }>(client, "connectors.chat")?.connectors ?? []
   if (replyAge(client, "connectors.chat") === null) return null
-  const fixes = rows.flatMap((row) => {
+  const down = rows.flatMap((row) => {
     const health = chatHealth(row)
-    return health?.down ? [`${tTui("connectors", `app.${row.id}`)}: ${health.state}. ${health.fix}`] : []
+    return health?.down ? [`${tTui("connectors", `app.${row.id}`)}: ${health.state}`] : []
   })
-  return fixes.length > 0 ? fixes.join("\n") : null
+  return down.length > 0 ? down.join(", ") : null
 }
