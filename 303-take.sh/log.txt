@@ -14,4 +14,48 @@ error: "installed" did not come within 240 s
 
 shot 05: FAILED, 250.6 s, 1194 frames, events start 0.00, end 250.56, longest gap 0.60 s
 display 2 applied 1 mirror 0 320, 120, 1280, 720
-exit after 900s
+window at 320 120 page [1280,720,2]
+the recording did not stop on a key: interrupted
+shot 06: 190 |         : () => (state.visible as unknown as { isVisible(): Promise<boolean> }).isVisible()
+191 |       const began = Date.now()
+192 |       waiting = true; thinFrom = now() + 4
+193 |       try {
+194 |         while (!(await test().catch(() => false))) {
+195 |           if (Date.now() - began > timeout * 1000) throw new Error(`"${name}" did not come within ${timeout} s`)
+                                                                   ^
+error: "finished" did not come within 800 s
+      at until (/private/var/keep/cam/camera.ts:195:62)
+      at async <anonymous> (/private/var/keep/cam/setup.ts:101:42)
+      at async shot (/private/var/keep/cam/camera.ts:148:77)
+
+shot 06: FAILED, 820.2 s, 1 frames, events start 0.00, recording 0.03, screen-before 2.64, end 820.19
+r  staff  315693355 Jan  1 01:25 /private/var/keep/out/takes/g7/06/screen.mov
+movie (3840.0, 2160.0) nominal 54.519894 seconds 818.0383333333333 codec [1635148593]
+303-take.sh: line 23: 19746 Terminated: 15          $K/bin/vd 1920 1080 mirror > /tmp/vd.log 2>&1
+display 1 1920 1080 main 1 mirror of 0
+43 | 
+44 |   let lensNow: Rect = [0, 0, layout[0], layout[1]]
+45 |   const setLens = async ([x, y, w]: number[]) => {
+46 |     lensNow = [round(x as number), round(y as number), round(w as number), round(((w as number) * SURFACE[1]!) / SURFACE[0]!)]
+47 |     // the corner is in device px, the size in CSS px: measured, not documented
+48 |     await cdp.send("Emulation.setDeviceMetricsOverride", { width: layout[0], height: layout[1], deviceScaleFactor: o.cdp ? DSF : 0, mobile: PHONE, viewport: { x: lensNow[0] * DSF, y: lensNow[1] * DSF, width: lensNow[2], height: lensNow[3], scale: SURFACE[0]! / lensNow[2] } })
+                   ^
+error: send: Target page, context or browser has been closed
+ log: [],
+
+      at <anonymous> (/private/var/keep/cam/camera.ts:48:15)
+      at <anonymous> (/private/var/keep/cam/camera.ts:68:11)
+      at shot (/private/var/keep/cam/camera.ts:150:31)
+      at /private/var/keep/cam/setup.ts:161:26
+
+Bun v1.5.0 (macOS arm64)
+ENOENT: no such file or directory, open '/private/var/keep/out/takes/g7/04/frames.json'
+    path: "/private/var/keep/out/takes/g7/04/frames.json",
+ syscall: "open",
+   errno: -2,
+    code: "ENOENT"
+
+
+Bun v1.5.0 (macOS arm64)
+ 90M	/private/var/keep/out/takes/g7 877M	/private/var/keep/out/takes        2
+01:26:36
