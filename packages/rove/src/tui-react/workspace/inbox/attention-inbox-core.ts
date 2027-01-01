@@ -1,5 +1,12 @@
 import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { type InboxSection, inboxSection, orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
+import {
+  INBOX_FINISHED,
+  INBOX_PENDING,
+  type InboxSection,
+  inboxCount,
+  inboxSection,
+  orderInbox,
+} from "@sma1lboy/rove-client/lib/inbox.ts"
 import { compareRecent, taskTime } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { attentionInboxItemKey, isRoutineInboxState } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -7,9 +14,18 @@ import { type InboxVisit, inboxVisitIndex } from "./inbox-visits"
 
 export const attentionInboxKey = attentionInboxItemKey
 
-export function attentionInboxCounts(items: readonly AttentionInboxItem[]): { total: number } {
-  return { total: items.filter((item) => !item.later).length }
+export interface InboxCounts {
+  readonly pending: number
+  readonly finished: number
 }
+
+export function attentionInboxCounts(items: readonly AttentionInboxItem[]): InboxCounts {
+  const count = (sections: readonly InboxSection[]) => inboxCount(items, sections, (item) => item.detail?.gate?.group)
+  return { pending: count(INBOX_PENDING), finished: count(INBOX_FINISHED) }
+}
+
+export const inboxCountText = ({ pending, finished }: InboxCounts): string =>
+  pending > 0 || finished === 0 ? String(pending) : "•"
 
 export function visitResolvedEpisodes(
   items: readonly AttentionInboxItem[],

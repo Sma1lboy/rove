@@ -78,6 +78,7 @@ export const gateWaitRetries = (wait: GateWait | undefined): boolean =>
 
 export interface GateInboxDetail {
   readonly id: string
+  readonly group?: string
   readonly question: string
   readonly options: readonly GateOption[]
   readonly recommended?: string

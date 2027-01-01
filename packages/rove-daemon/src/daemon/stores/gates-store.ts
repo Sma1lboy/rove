@@ -216,7 +216,7 @@ export class GatesStore {
         options: g.options,
         ...(g.recommended ? { recommended: g.recommended } : {}),
         ...(g.context ? { context: g.context } : {}),
-        ...(g.status === "answered" ? { undelivered: true } : {}),
+        ...(g.status === "answered" ? { undelivered: true } : g.group ? { group: g.group } : {}),
         ...(g.wait ? { wait: g.wait } : {}),
         ...(g.sending ? { sending: true } : {}),
         ...(g.unsure ? { unsure: true } : {}),

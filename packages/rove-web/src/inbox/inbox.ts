@@ -1,4 +1,11 @@
-import { type InboxSection, gateWaitRetries, inboxSection, orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
+import {
+  INBOX_FINISHED,
+  INBOX_PENDING,
+  type InboxSection,
+  gateWaitRetries,
+  inboxCount,
+  orderInbox,
+} from "@sma1lboy/rove-client/lib/inbox.ts"
 import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { AttentionRow, GateRow, TabRow, TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -79,15 +86,14 @@ function countIn(
   tabs: Parameters<typeof availableAttention>[1],
 ): number {
   const groups = new Map(payload?.gates?.map((gate) => [gate.id, gate.status === "answered" ? undefined : gate.group]))
-  const rows = availableAttention(payload, tabs).filter((row) => !row.later && sections.includes(inboxSection(row)))
-  return new Set(rows.map((row) => groups.get(row.gateId ?? "") ?? row)).size
+  return inboxCount(availableAttention(payload, tabs), sections, (row) => groups.get(row.gateId ?? ""))
 }
 
 export const pendingCount = (payload: Waiting | null, tabs: Parameters<typeof availableAttention>[1]): number =>
-  countIn(["decisions", "exceptions"], payload, tabs)
+  countIn(INBOX_PENDING, payload, tabs)
 
 export const finishedCount = (payload: Waiting | null, tabs: Parameters<typeof availableAttention>[1]): number =>
-  countIn(["review"], payload, tabs)
+  countIn(INBOX_FINISHED, payload, tabs)
 
 export const inboxName = (pending: number, finished: number): string =>
   `${pending > 0 ? t("rail.inbox", { count: pending }) : t("rail.tabs.inbox")}, ${t(finished === 1 ? "inbox.finishedOne" : "inbox.finished", { count: finished })}`

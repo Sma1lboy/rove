@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest"
 import {
   attentionInboxCounts,
   attentionInboxKey,
+  inboxCountText,
   nextAttentionInboxTarget,
   partitionAttentionInboxAvailability,
   sortAttentionInbox,
@@ -19,11 +20,19 @@ const item = (
 ): AttentionInboxItem => ({ taskId, tabId, state, unread: true, at })
 
 describe("attention inbox ordering", () => {
-  test("counts every pending episode", () => {
-    expect(attentionInboxCounts([item("a", null, "error", 1), item("b", null, "turn_complete", 2)])).toEqual({
-      total: 2,
+  test("the number counts what waits for the person: a set of questions once, finished sessions as a dot", () => {
+    const ask = (id: string, group?: string): AttentionInboxItem => ({
+      ...item("a", null, "decision_needed", 1),
+      detail: { gate: { id, question: "Ship it?", options: [], ...(group ? { group } : {}) } },
     })
-    expect(attentionInboxCounts([])).toEqual({ total: 0 })
+    const done = item("b", null, "turn_complete", 2)
+    const later = { ...item("c", null, "error", 3), later: true }
+    const shown = (...items: AttentionInboxItem[]) => inboxCountText(attentionInboxCounts(items))
+    expect(shown(item("a", null, "error", 1), item("d", null, "permission_needed", 2), done, later)).toBe("2")
+    expect(shown(ask("g-1", "card"), ask("g-2", "card"), ask("g-3"))).toBe("2")
+    expect(shown(done, later)).toBe("•")
+    expect(shown(later)).toBe("0")
+    expect(shown()).toBe("0")
   })
 
   test("blocked episodes come first, oldest-first inside each band", () => {
@@ -145,6 +154,6 @@ describe("attention inbox ordering", () => {
 
     expect(partitioned.availableItems).toEqual([available])
     expect(partitioned.unavailableItems).toEqual([closedTab, deleting, deleted])
-    expect(attentionInboxCounts(partitioned.availableItems)).toEqual({ total: 1 })
+    expect(attentionInboxCounts(partitioned.availableItems)).toEqual({ pending: 0, finished: 1 })
   })
 })
