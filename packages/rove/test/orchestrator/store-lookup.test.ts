@@ -65,7 +65,7 @@ describe("TaskIndexStore finds a session by id", () => {
       for (const id of known) expect(store.get(id)).toBe(store.list().find((t) => t.id === id))
     }
     const changes: Array<() => Promise<unknown>> = [
-      () => store.create({ ...row("new"), title: "new" } as unknown as Task),
+      () => store.create({ ...row("new"), id: undefined, title: "new" } as unknown as Task),
       () => store.update("t1", { title: "renamed", archived: true }),
       () => store.move("t2", 1),
       () => store.moveToFront("t4", ids()),
