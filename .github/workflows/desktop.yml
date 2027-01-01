@@ -78,6 +78,9 @@ jobs:
             *) a=$(find app -name '*-${{ matrix.kind }}.dmg') ;;
           esac
           echo "CLIENTS_APP=$here/$a" >> "$GITHUB_ENV"
+      - name: Windows start
+        if: ${{ !cancelled() && matrix.kind == 'Windows' && contains(inputs.parts, 'diag') }}
+        run: cd packages/rove-harness/e2e/clients && bun windiag.ts
       - name: Command line
         if: ${{ !cancelled() && contains(inputs.parts, 'cli') && contains(inputs.kinds, matrix.kind) }}
         run: cd packages/rove-harness/e2e/clients && bun cli.ts
