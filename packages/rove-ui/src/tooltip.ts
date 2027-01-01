@@ -99,13 +99,14 @@ export function showTip(el: HTMLElement, text: string, placement: Placement = "t
   anchor = el
   el.setAttribute("aria-describedby", ID)
   let revealed = false
+  const boundary = el.closest("dialog") ?? "clippingAncestors"
   const place = () => {
     if (run !== seq || anchor !== el) return
     if (!el.isConnected) return hideTip()
     void computePosition(placement.startsWith("bottom") ? underRow(el) : el, tip, {
       strategy: "fixed",
       placement,
-      middleware: [offset(6), flip(), shift({ padding: 8 })],
+      middleware: [offset(6), flip({ boundary }), shift({ boundary, padding: 8 })],
     }).then(({ x, y, placement: actual }) => {
       if (run !== seq || anchor !== el || !el.isConnected) return
       tip.style.left = `${Math.round(x)}px`

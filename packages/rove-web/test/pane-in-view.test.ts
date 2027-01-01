@@ -132,7 +132,8 @@ const pressEnter = (model: InstanceType<typeof AppModel>, rows: TaskRow[], id: s
     }),
   )
   const plain = { ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }
-  press?.({ key: "Enter", code: "Enter", ...plain, target: null, preventDefault() {} } as never)
+  const target = { closest: () => null }
+  press?.({ key: "Enter", code: "Enter", ...plain, target, preventDefault() {} } as never)
 }
 
 const WAYS = [
