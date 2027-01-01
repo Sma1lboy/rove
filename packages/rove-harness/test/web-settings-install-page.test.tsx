@@ -8,6 +8,7 @@ import { AppModel } from "rove-web/src/model.ts"
 import { installAt } from "rove-web/src/settings/engines/install-page.tsx"
 import { prefsStore } from "rove-web/src/settings/prefs.ts"
 import { EnginesSection } from "rove-web/src/settings/settings-engines.tsx"
+import { registerOpenActions } from "rove-web/src/shell/open-actions.ts"
 import { useStore } from "rove-web/src/store.ts"
 import { dialog, toasts } from "rove-web/src/ui.ts"
 
@@ -63,12 +64,13 @@ let env: Record<string, unknown>
 let installed: ((value: unknown) => void) | undefined
 let refused: ((why: Error) => void) | undefined
 let asked: string[]
+let signedIn = false
 
 function Dialogs() {
   return <div data-dialogs>{useStore(dialog)}</div>
 }
 
-async function show(): Promise<void> {
+async function show(): Promise<AppModel> {
   const client = new BridgeClient("ws://test", "test")
   vi.spyOn(client, "request").mockImplementation(((op: string, args: unknown) => {
     asked.push(`${op} ${JSON.stringify(args ?? null)}`)
@@ -77,6 +79,9 @@ async function show(): Promise<void> {
       engines = [...engines, engine("my-agent", "My Agent", { custom: true })]
       return Promise.resolve({ id: "my-agent" })
     }
+    if (op === "task.tabs") return Promise.resolve({ tabs: [] })
+    if (op === "task.openScratch") return Promise.resolve({ taskId: "login" })
+    if (op === "welcome.signedIn") return Promise.resolve({ signedIn })
     if (op === "engines.settings") return Promise.resolve({ engines })
     if (op === "engines.list") return Promise.resolve({ engines: [] })
     if (op === "welcome.env") return Promise.resolve(env)
@@ -96,6 +101,7 @@ async function show(): Promise<void> {
     ),
   )
   await act(async () => {})
+  return model
 }
 const press = async (el: Element | null | undefined) => {
   expect(el, container.textContent ?? "").toBeTruthy()
@@ -110,6 +116,7 @@ beforeEach(() => {
   locale.set("en")
   document.body.append(container)
   asked = []
+  signedIn = false
   engines = [engine("claude", "Claude Code", { isDefault: true }), engine("codex", "Codex", { binaryFound: false, login: "unknown" })]
   env = { engines: [{ id: "claude", name: "Claude Code" }], signedOut: [], git: true, start: null, missing: [] }
 })
@@ -119,6 +126,7 @@ afterEach(async () => {
   dialog.set(null)
   installAt.set(null)
   toasts.set([])
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -170,4 +178,27 @@ test("Custom… under the list adds an agent with the first page's dialog", asyn
   expect(asked).toContain('engine.add {"command":"my-agent --fast"}')
   expect(container.querySelector("[data-field=custom-agent]")).toBeNull()
   expect(container.querySelector('[data-engine="my-agent"]')?.textContent).toContain("My Agent")
+})
+
+test("a sign-in that ends while its session is showing comes back to Settings; from another session it only says so", async () => {
+  const opened = vi.fn()
+  registerOpenActions({ openSettings: opened } as never)
+  const out = { binaryFound: true, login: "no" }
+  engines = [...engines.map((e) => (e.id === "codex" ? { ...e, ...out } : e)), engine("pi", "Pi", out)]
+  env = { ...env, signedOut: [{ id: "codex", name: "Codex" }, { id: "pi", name: "Pi" }] }
+  const model = await show()
+  await act(async () => model.tasks.set({ tasks: [{ id: "login" }, { id: "other" }], archived: [] } as never))
+  vi.useFakeTimers()
+  for (const [id, name, at] of [["codex", "Codex", "other"], ["pi", "Pi", "login"]] as const) {
+    signedIn = false
+    await press(container.querySelector(`[data-engine="${id}"] [data-field=engine-sign-in]`))
+    await press(field("first-run-sign-in"))
+    await act(async () => model.select(at))
+    signedIn = true
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)))
+    expect(installAt.get()).toBeNull()
+    expect(opened).toHaveBeenCalledTimes(at === "login" ? 1 : 0)
+    expect(toasts.get().some((item) => item.text === `${name} is signed in`)).toBe(at === "other")
+  }
+  expect(asked.filter((line) => line.startsWith("task.delete"))).toHaveLength(2)
 })

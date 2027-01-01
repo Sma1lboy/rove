@@ -50,10 +50,10 @@ export function EngineInstallPage(props: { model: AppModel; id: string; reload: 
           settingsAt.set(null)
           closeDialog()
         },
-        onSignedIn: () => {
+        onSignedIn: (watching) => {
           installAt.set(null)
           engineIconsChanged()
-          openSettings(model, "engines")
+          if (watching) openSettings(model, "engines")
         },
       }}
     />
