@@ -11,6 +11,7 @@ import {
 import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
@@ -54,7 +55,9 @@ describe("mergeKimiHooks (pure TOML block merge)", () => {
     expect(out).toContain("# >>> rove hooks")
     expect(out).toContain("# <<< rove hooks")
     expect(out).toContain('event = "Interrupt"')
-    expect(out).toContain(`command = "rove hook turn-interrupted --engine kimi --hook-version ${ROVE_HOOK_VERSION}"`)
+    expect(out).toContain(
+      `command = ${JSON.stringify(hookLine(`rove hook turn-interrupted --engine kimi --hook-version ${ROVE_HOOK_VERSION}`))}`,
+    )
     expect(out).not.toContain('event = "PreToolUse"')
     expect(mergeKimiHooks("", true, inv, { toolEvents: true })).toContain('event = "PreToolUse"')
   })

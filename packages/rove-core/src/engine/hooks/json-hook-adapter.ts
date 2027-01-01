@@ -67,6 +67,10 @@ export abstract class JsonHookAdapter implements EngineHookAdapter {
 
   async removeWorktreeSyncHook(_settingsFilePath: string): Promise<void> {}
 
+  protected keepsLines(_current: Record<string, unknown>): boolean {
+    return false
+  }
+
   protected gatedVerbs(): ReadonlySet<string> {
     return GATED_TOOL_VERBS
   }
@@ -79,6 +83,7 @@ export abstract class JsonHookAdapter implements EngineHookAdapter {
     const outcome = await editJsonSettings(settingsFilePath, (cur) =>
       mergeActivityHooks(cur, true, this.eventMap, undefined, {
         extraArgs: roveHookArgs(this.vendor),
+        plain: this.keepsLines(cur),
         buildFilter: (spec) => opts.toolEvents === true || !gated.has(spec.verb),
       }),
     )

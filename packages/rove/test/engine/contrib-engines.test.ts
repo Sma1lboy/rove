@@ -7,6 +7,7 @@ import { mergeFlatHooks } from "@sma1lboy/rove-core/engine/hooks/flat-hooks.ts"
 import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const CRUSH_FORMAT = { vendor: "crush", eventMap: CRUSH_HOOK_EVENT_MAP, unversioned: true }
 
@@ -111,7 +112,9 @@ describe("contrib engine catalog", () => {
     expect(doc).not.toHaveProperty("version")
     expect(doc.options).toEqual({ debug: true })
     expect(doc.hooks.PreToolUse).toEqual([{ matcher: "^bash$", command: "./guard.sh" }])
-    expect(doc.hooks.TurnEnd).toEqual([{ command: "rove hook turn-complete --engine crush --hook-version 1" }])
+    expect(doc.hooks.TurnEnd).toEqual([
+      { command: hookLine("rove hook turn-complete --engine crush --hook-version 1") },
+    ])
     expect(mergeFlatHooks(CRUSH_FORMAT, doc, false, ["rove"])).toEqual({ ...user })
   })
 

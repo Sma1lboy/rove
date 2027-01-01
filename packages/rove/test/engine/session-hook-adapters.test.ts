@@ -15,6 +15,7 @@ import type { EngineHookAdapter } from "@sma1lboy/rove-core/engine/hooks/hook-ad
 import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import type { HookEventSpec } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
@@ -51,7 +52,7 @@ const CASES: readonly EngineCase[] = [
 ]
 
 describe.each(CASES)("$vendor hooks", (c) => {
-  const installedCommand = `rove hook session-start --engine ${c.vendor} --hook-version ${ROVE_HOOK_VERSION}`
+  const installedCommand = hookLine(`rove hook session-start --engine ${c.vendor} --hook-version ${ROVE_HOOK_VERSION}`)
   const opts = { extraArgs: roveHookArgs(c.vendor) }
   const foreign = { hooks: [{ type: "command", command: c.foreignCommand, timeout: 10 }] }
 
