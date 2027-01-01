@@ -223,9 +223,9 @@ try {
     await sessions.waitFor()
     check(
       (await page.locator("main").getByRole("tab", { name: /^Archived/ }).getAttribute("aria-selected")) === "true",
-      "Session archive on the More page does not open the archived sessions",
+      "Archived sessions on the More page does not open the archived sessions",
     )
-    check((await current(page)) === "more", "Session archive opened from More does not light More")
+    check((await current(page)) === "more", "Archived sessions opened from More does not light More")
     await page.locator("main").getByRole("tab", { name: /^Active/ }).click()
     const list = page.locator("main [data-row]")
     await list.first().waitFor()

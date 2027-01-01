@@ -34,7 +34,7 @@ const model = {
 const labels = (row: TaskRow) => botManagementItems(model, row).map((item) => item.label)
 
 test("the menu on the Bots page can stop a bot for a while or for good", () => {
-  expect(labels(bot).slice(-2)).toEqual(["Hide from sidebar", "Delete bot…"])
+  expect(labels(bot).slice(-2)).toEqual(["Hide and pause", "Delete bot…"])
 })
 
 test("a bot on another computer is not deleted from here", () => {

@@ -189,7 +189,7 @@ export const zh: typeof en = {
     tabs: {
       label: "页面",
       sessions: "会话",
-      bots: "Bots",
+      bots: "Bot",
       new: "新建会话",
       newShort: "新建",
       inbox: "收件箱",

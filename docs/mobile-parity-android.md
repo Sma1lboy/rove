@@ -66,7 +66,7 @@ Status: **wired**, **PR** (open), **missing** (the shell can do it), **needs bac
 
 ## Pages
 
-The pages are the web's. Run 14 opened these in the app over the relay, and one Back returned to the list from each: Routines, Connectors, the Mods sheet, Session archive, Bots, Settings, Inbox, Update, Computers and New session. Also opened: every Settings page except Dev (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, About, Feedback), and every view of a session (Terminal, Chat, Bot, Context, Files, Diff, Browser).
+The pages are the web's. Run 14 opened these in the app over the relay, and one Back returned to the list from each: Routines, Connectors, the Mods sheet, Archived sessions, Bots, Settings, Inbox, Update, Computers and New session. Also opened: every Settings page except Dev (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, About, Feedback), and every view of a session (Terminal, Chat, Bot, Context, Files, Diff, Browser).
 
 Most had little data in them. Not opened: a bot's chat or a group with messages, a pull request, a mod's own page, Machines, Usage.
 
@@ -75,7 +75,7 @@ The phone layout's pages at run 17, from the tab bar down:
 - **Sessions**: the list, its search, a workspace's filter and add menus, a row's held menu.
 - **A session**: Terminal, Chat, Context, Files (list, search, an open file), Diff, Browser; the title menu, Share, Views.
 - **Bots**, a bot's chat, a group, New bot. **New session**. **Inbox**.
-- **More**: Session archive, Settings (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, About, Feedback), Kanban, Routines, Connectors, Issues, Mods.
+- **More**: Archived sessions, Settings (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, About, Feedback), Kanban, Routines, Connectors, Issues, Mods.
 
 Run 18 opened Sessions, Bots, a bot's chat, Inbox, New session and More with the same fixture on a direct address, and each drew and answered taps. Not opened: Kanban, Machines, a space, a group, anything through the relay.
 
