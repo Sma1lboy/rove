@@ -94,6 +94,7 @@ function useRows(model: AppModel) {
   }
   const known = checked || !!(chats && (late || (github && phones && e2b && daytona)))
   const label: Partial<Record<ConnectorRow, Label>> = {}
+  let down: ConnectorRow | undefined
   if (github?.account) label.github = { text: `@${github.account}` }
   if (phones?.length) label.phone = { text: c("rowPaired", { count: phones.length }) }
   if (e2b?.key) label.e2b = { text: c("rowConnected") }
@@ -102,14 +103,16 @@ function useRows(model: AppModel) {
     const chat = chats?.find((one) => one.id === id)
     on[id] = chat ? chat.connected : null
     const health = chatHealth(chat)
-    if (health?.down) label[id] = { text: t("rail.connectorCue"), warn: true }
-    else if (chat?.connected)
+    if (health?.down) {
+      label[id] = { text: t("rail.connectorCue"), warn: true }
+      down ??= id
+    } else if (chat?.connected)
       label[id] = chat.botTaskId ? { text: chat.botName ?? c("rowConnected") } : { text: c("rowNoBot"), warn: true }
   }
   const rows = CONNECTOR_ROWS.filter(
     (id) => !chats || (id !== "lark" && id !== "weixin") || chats.some((one) => one.id === id),
   )
-  return { rows, on, label, checked, known }
+  return { rows, on, label, down, checked, known }
 }
 
 function Tip({ id, on, pick }: { id: ConnectorRow; on: boolean; pick: (id: ConnectorRow) => void }) {
@@ -129,11 +132,11 @@ function Tip({ id, on, pick }: { id: ConnectorRow; on: boolean; pick: (id: Conne
 export function ConnectorsView({ model }: { model: AppModel }) {
   const focus = useStore(connectorFocus)
   const root = useRef<HTMLDivElement>(null)
-  const { rows, on, label, checked, known } = useRows(model)
+  const { rows, on, label, down, checked, known } = useRows(model)
   const [picked, setPicked] = useState<ConnectorRow | undefined>(() => (focus ? connectorOf(focus) : undefined))
   const [placed, setPlaced] = useState<ReturnType<typeof groupConnectors> | null>(null)
   if (known && !placed) setPlaced(groupConnectors(rows, on))
-  const first = firstConnector(on)
+  const first = down ?? firstConnector(on)
   if (checked && !picked) setPicked(first)
   const wanted = picked ?? first
   const shown = rows.includes(wanted) ? wanted : "github"
