@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
 import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/mods/rove-api-brief.ts"
 import { stepBrief } from "../src/transcript/live/step-brief.ts"
+import { labelTool } from "../src/transcript/live/step-brief.ts"
+import { InBotChat } from "../src/transcript/notice-label.ts"
 import { ToolRow } from "../src/transcript/transcript-parts.tsx"
 
 const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
@@ -197,4 +199,63 @@ test("an answer row leaves out (Recommended), in every language, for one answer 
   )
   expect(half).toContain("Colourful")
   expect(half).not.toContain("Recommended")
+})
+
+test("a session named through a shell variable is told by its title, and a loop over several by the first", () => {
+  const [one, two, three] = ["01M9A1B2C3D4E5F6G7H8J9K0M1", "01M9A1B2C3D4E5F6G7H8J9K0M2", "01M9A1B2C3D4E5F6G7H8J9K0M3"]
+  const known = (id: string) => ({ [one]: "Opening hours", [two]: "Menu prices" })[id]
+  const said = (command: string) => roveApiBrief({ command }, known)?.summary
+  expect(said(`export id=${one}\nrove api question-answer --task-id "$id" --option 1`)).toBe(
+    "Answering Opening hours's question",
+  )
+  expect(said(`T=${two}; rove api read-output --task-id $T --final`)).toBe("Seeing what Menu prices said")
+  expect(said(`ids="${one} ${two} ${three}"; for id in $ids; do rove api send --task-id $id --prompt hi; done`)).toBe(
+    "Passing word to Opening hours and 2 more",
+  )
+  expect(said(`for id in ${one} ${two}; do rove api send --task-id $id --prompt hi; done`)).toBe(
+    "Passing word to Opening hours and 1 more",
+  )
+  expect(said("rove api question-answer --task-id $id --option 1")).toBe("Answering a session's question")
+  locale.set("zh")
+  expect(said(`for id in ${one} ${two}; do rove api send --task-id $id --prompt hi; done`)).toBe(
+    "带句话给「Opening hours」和另外 1 个会话",
+  )
+  locale.set("en")
+})
+
+test("a running step that came as one line never shows a folder of the computer", () => {
+  const home = "/Users/Shared/lin/.rove/bots/rove"
+  const line = (command: string) => stepBrief(labelTool(`Bash ${command}`), titles, true).line
+  expect(line(`cd ${home} id=T1 rove api send --task-id $id --prompt hi`)).toBe("Passing word to bot2")
+  expect(line(`cd ${home} git status`)).toBe("Git status")
+  for (const command of [`cd ${home}`, `cd ${home} id=T1 echo $id`, `echo ${home}/notes/today.md`, `# look ${home}/a`])
+    expect(line(command)).not.toMatch(/Users|\.rove/)
+})
+
+test("in a bot's own chat Rove's commands carry no tool name, elsewhere they do", () => {
+  const tool = { callId: "c", name: "Bash", summary: "", input: { command: "rove api list" } }
+  const row = (inBot: boolean) =>
+    renderToStaticMarkup(
+      <InBotChat.Provider value={inBot}>
+        <ToolRow plain tool={tool} failed={false} show={{}} />
+      </InBotChat.Provider>,
+    ).replace(/<[^>]+>/g, " ")
+  expect(row(true)).toContain("Looking over the sessions")
+  expect(row(true)).not.toContain("Rove")
+  expect(row(false)).toMatch(/Rove\s+Looking over the sessions/)
+})
+
+test("listing tracked files and reading Rove's skill say so in both languages", () => {
+  const line = (name: string, input: object) => stepBrief({ name, callId: "c", input }, titles, false).line
+  const both = () => [line("Bash", { command: "git ls-files" }), line("Skill", { skill: "rove" })]
+  expect(both()).toEqual(["List files", "Look up how to use Rove"])
+  expect(line("Skill", { skill: "pdf" })).toBe("Skill pdf")
+  const saved = (name: string, input: object, summary: string) =>
+    renderToStaticMarkup(<ToolRow tool={{ name, callId: "c", input, summary }} failed={false} show={{}} />).split(
+      "</summary>",
+    )[0]
+  expect(saved("Bash", { command: "git ls-files" }, "git ls-files")).not.toContain("git ls-files")
+  locale.set("zh")
+  expect(both()).toEqual(["列出文件", "看 Rove 的用法"])
+  locale.set("en")
 })

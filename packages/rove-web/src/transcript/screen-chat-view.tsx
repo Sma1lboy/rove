@@ -14,7 +14,7 @@ import { type StepBrief, counted, countedBrief, screenBrief, withoutName } from 
 import type { StepWords } from "./live/step-words.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { InlineCode } from "./markdown/md-link.tsx"
-import { TaskTitles } from "./notice-label.ts"
+import { TaskTitles, useToolName } from "./notice-label.ts"
 import { type LiveInline, type NoteDetail, blockNotice, splitWords, useTyped } from "./screen-chat.ts"
 import type { ToolLine } from "./transcript-data.ts"
 import { NoticeRow } from "./transcript-parts.tsx"
@@ -150,6 +150,7 @@ function Tool({
   const count = block.name ? null : counted(block.arg)
   const brief =
     words ?? (count && steps?.length ? countedBrief(count, steps, titleOf) : screenBrief(block, titleOf, saved))
+  const shownName = useToolName(brief.name)
   const stopped = block.result.some((said) => STOPPED.test(said))
   const failed = count?.failed || Number(block.state === "failed" && !stopped)
   const several = count !== null && count.steps > 1
@@ -160,7 +161,7 @@ function Tool({
   const full = [brief.said, brief.said ? block.arg : command].filter(Boolean).join("\n")
   const line = (
     <>
-      {brief.name && <span className={s.CHAT_TOOL_NAME}>{brief.name}</span>}
+      {shownName && <span className={s.CHAT_TOOL_NAME}>{shownName}</span>}
       <RowText
         text={brief.file ? brief.summary : withoutName(brief.name, brief.summary)}
         file={brief.file}
@@ -425,7 +426,7 @@ export function ScreenBlocks({
 }) {
   const typed = useTyped(blocks)
   return (
-    <div data-tp-part="live">
+    <div className={s.CHAT_LIVE} data-tp-part="live">
       {typed.map((block, i) =>
         words?.get(i) === null || (askedSaved && i === 0) ? null : (
           <Block
