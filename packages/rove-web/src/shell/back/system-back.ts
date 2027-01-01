@@ -171,6 +171,7 @@ function depthNow(): number {
   depth += visibleOverlayRoots()
   if (settingsAttr("data-settings-view", "section")) depth += 1
   if (settingsAttr("data-settings-search", "on")) depth += 1
+  if (settingsAttr("data-settings-deep", "on")) depth += 1
   return depth
 }
 
@@ -399,7 +400,15 @@ export function followSystemBack(): () => void {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["open", "role", "data-nav", "aria-current", "data-settings-view", "data-settings-search"],
+    attributeFilter: [
+      "open",
+      "role",
+      "data-nav",
+      "aria-current",
+      "data-settings-view",
+      "data-settings-search",
+      "data-settings-deep",
+    ],
   })
   const offPane = narrowPane.subscribe(later)
   const onTouchStart = (event: TouchEvent) => {

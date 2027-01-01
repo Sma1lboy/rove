@@ -148,8 +148,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
       () => run("engine.setIcon", { id, image }),
     )
   if (!engines) return <SectionPending failed={failed} error={error} onRetry={load} />
-  const shown = !narrow && value?.engines.find((e) => e.id === installing)
-  if (shown) return <EngineInstallPage model={model} id={shown.id} reload={load} />
+  const shown = value?.engines.find((e) => e.id === installing)
+  if (shown) return <EngineInstallPage model={model} id={shown.id} name={shown.name} reload={load} />
   const custom = () =>
     addCustomAgent(
       model,

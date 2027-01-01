@@ -52,6 +52,7 @@ import {
   focusSettingsSearch,
   registerSettingsSearchKeys,
   setSettingsSelected,
+  settingsDeep,
   settingsSearch,
 } from "./settings-rail-state.ts"
 import { SettingsSearchField } from "./settings-search-field.tsx"
@@ -251,6 +252,7 @@ export function SettingsDialog({
   const overlayRef = useRef<HTMLDivElement>(null)
   useOverlayLayer(overlayRef)
   const narrow = useNarrow()
+  const deep = useStore(settingsDeep)
 
   const searching = query.trim() !== ""
   // biome-ignore lint/correctness/useExhaustiveDependencies: locale change refreshes localized labels/hints
@@ -271,6 +273,7 @@ export function SettingsDialog({
   }
 
   const back = () => {
+    if (narrow && deep) return deep.back()
     if (searching) {
       clearSearch()
       return
@@ -361,6 +364,7 @@ export function SettingsDialog({
         aria-label={t("settings.title")}
         data-settings-view={view.drilled ? "section" : "list"}
         data-settings-search={!view.drilled && searching ? "on" : undefined}
+        data-settings-deep={narrow && deep ? "on" : undefined}
         onKeyDown={blurSettingsField}
       >
         {!narrow && (
@@ -421,7 +425,7 @@ export function SettingsDialog({
             ) : narrow ? (
               <PhoneScreen
                 key={view.section}
-                title={sectionLabel(view.section)}
+                title={deep?.title ?? sectionLabel(view.section)}
                 back={{ label: t("settings.title"), onClick: back }}
                 scrollRef={scrollRef}
               >

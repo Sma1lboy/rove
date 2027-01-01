@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeAll, expect, test, vi } from "vitest"
 import { BridgeClient } from "rove-web/src/bridge.ts"
@@ -25,12 +25,16 @@ vi.hoisted(() => {
 const container = document.createElement("div")
 let root: ReturnType<typeof createRoot> | undefined
 const CLAUDE = { id: "claude", name: "Claude", ready: true, installed: true }
-const ALL = [CLAUDE, { id: "codex", name: "Codex", installed: false, installable: true }, { id: "cursor", name: "Cursor", installed: false }]
+const PI = { id: "pi", name: "Pi", ready: true, installed: true }
+let choose: (id: string) => void = () => {}
+const ALL = [CLAUDE, PI, { id: "codex", name: "Codex", installed: false, installable: true }, { id: "cursor", name: "Cursor", installed: false }]
 
 function Chip(props: { model: AppModel; onEngine: (id: string) => void }) {
-  const sets = useEngineSets([CLAUDE], "claude")
-  const compare = useEngineCompare({ engine: "claude", setEngine: props.onEngine }, false)
-  return <BarEngineChip model={props.model} engines={[CLAUDE]} sets={sets} onEngine={props.onEngine} compare={compare} />
+  const [engine, setEngine] = useState("claude")
+  choose = setEngine
+  const sets = useEngineSets([CLAUDE, PI], engine)
+  const compare = useEngineCompare({ engine, setEngine: props.onEngine }, false)
+  return <BarEngineChip model={props.model} engines={[CLAUDE, PI]} sets={sets} onEngine={props.onEngine} compare={compare} />
 }
 const press = async (el: Element | null | undefined) => {
   expect(el, document.body.textContent ?? "").toBeTruthy()
@@ -51,7 +55,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-test("New session lists the agents that can be installed behind one row; picking one installs it and then it is the chosen agent", async () => {
+async function installCodex() {
   locale.set("en")
   document.body.append(container)
   const asked: string[] = []
@@ -77,6 +81,18 @@ test("New session lists the agents that can be installed behind one row; picking
   expect(asked).toContain('engine.install {"id":"codex"}')
   expect(installAt.get()).toBe("codex")
   expect(chosen).not.toHaveBeenCalled()
-  await act(async () => installed?.({ installed: true }))
+  return { chosen, done: () => act(async () => installed?.({ installed: true })) }
+}
+
+test("New session lists the agents that can be installed behind one row; picking one installs it and then it is the chosen agent", async () => {
+  const { chosen, done } = await installCodex()
+  await done()
   expect(chosen).toHaveBeenCalledWith("codex")
+})
+
+test("an agent chosen while another installs stays chosen when the install is done", async () => {
+  const { chosen, done } = await installCodex()
+  await act(async () => choose("pi"))
+  await done()
+  expect(chosen).not.toHaveBeenCalled()
 })

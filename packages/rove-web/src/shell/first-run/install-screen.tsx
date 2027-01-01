@@ -385,9 +385,11 @@ export function InstallScreen({ model, only }: { model: AppModel; only?: Only })
     >
       <div className={only ? `${FIRST_RUN_COLUMN} ${FR_SOLO}` : FIRST_RUN_COLUMN}>
         {only ? (
-          <Button variant="link" className="self-start" data-field="install-back" onClick={only.onBack}>
-            {`‹ ${only.back}`}
-          </Button>
+          only.back && (
+            <Button variant="link" className="self-start" data-field="install-back" onClick={only.onBack}>
+              {`‹ ${only.back}`}
+            </Button>
+          )
         ) : (
           <div className="flex flex-col gap-1">
             <h1 className="m-0 font-sans text-title font-semibold text-ink">{t("firstRun.title")}</h1>
