@@ -30,6 +30,7 @@ test("an English description does not stand for a step on a page in another lang
   expect(line(loads)).toBe("读 MEMORY.md")
   expect(line(step("make site", "Build the page"))).toBe("运行 make site")
   expect(line(step("cat a.md", "看看 README 写了什么"))).toBe("看看 README 写了什么")
+  expect(line(step("grep -c 'slow$' server.log", "Count the slow lines"))).toBe("搜 “slow$”")
   locale.set("en")
   expect(line(loads)).toBe("Check which chat this is and load memory")
 })

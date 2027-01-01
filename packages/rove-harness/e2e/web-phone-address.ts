@@ -2,7 +2,7 @@ import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { whereStopped } from "./browser.ts"
 import { tellCrashes } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
-import { openWebSite } from "./web-site.ts"
+import { openWebSite, siteFile } from "./web-site.ts"
 import { until } from "./web-swipe-breaks.ts"
 
 const HEIGHT = 844
@@ -193,12 +193,12 @@ export async function phoneAddress(browser: Browser, origin: string, full = fals
       for (const site of ["https://example.com/**", "http://localhost:8787/**"])
         await context.route(site, (route) => route.fulfill({ contentType: "text/html", body }))
       await context.route("**/*.css", async (route) => {
-        const got = await route.fetch()
+        const got = await siteFile(route)
         const css = (await got.text()).replace(/env\(safe-area-inset-(top|bottom)[^)]*\)/g, (_, side: "top" | "bottom") => `${SAFE[side]}px`)
         await route.fulfill({ response: got, body: css })
       })
       await context.route("**/*.js", async (route) => {
-        const got = await route.fetch()
+        const got = await siteFile(route)
         await route.fulfill({ response: got, body: LINKED.reduce((all, said) => all.replaceAll(said, `${said} ${LINK}`), await got.text()) })
       })
       const page = await context.newPage()

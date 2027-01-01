@@ -432,7 +432,8 @@ export function TranscriptView({
                   <BotHello name={speaker} typed={hello} />
                 ) : (
                   blank &&
-                  !sending && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
+                  !sending &&
+                  !liveStatus && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
                 )}
                 {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}

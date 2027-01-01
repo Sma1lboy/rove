@@ -1,7 +1,7 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { dumpingNow, saidWhy, tellCrashes } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
-import { openWebSite } from "./web-site.ts"
+import { openWebSite, siteFile } from "./web-site.ts"
 import { drag, finger, until } from "./web-swipe-breaks.ts"
 
 const VIEWS = "rove.web.phoneView"
@@ -126,7 +126,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
     if (!name.includes(process.env.ROVE_FILE_BACK_ONLY ?? "")) return
     const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true })
     await context.route("**/*.js", async (route) => {
-      const got = await route.fetch()
+      const got = await siteFile(route)
       let body = await got.text()
       for (const [said, more] of LINKED) body = body.replaceAll(said, `${said} ${more}`)
       body = body

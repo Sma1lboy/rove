@@ -1,6 +1,6 @@
 import { accessSync, constants, existsSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { chromium } from "@playwright/test"
+import { type Route, chromium } from "@playwright/test"
 import { useOwnTemp } from "../../../scripts/pre-pr-env.mjs"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
@@ -51,6 +51,12 @@ export async function openWebSite(url?: string, web = WEB): Promise<{ origin: st
     close: () => void server.stop(true),
   }
 }
+
+export const siteFile = (route: Route) =>
+  route.fetch().catch((err: Error) => {
+    console.log(`  the site dropped ${route.request().url()} (${err.message.split("\n")[0]}), asking again`)
+    return route.fetch()
+  })
 
 if (import.meta.main) {
   const dir = process.argv[2]
