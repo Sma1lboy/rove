@@ -1,7 +1,7 @@
 import { BridgeRequestError, type ConnState, type ConnView, type Hello } from "./bridge/contract.ts"
 import type { Pending, Unsent } from "./bridge/pending.ts"
-import { plainError } from "./bridge/plain-error.ts"
-import { COALESCED_OPS, READ_OPS, SEND_ON_RECONNECT } from "./bridge/read-ops.ts"
+import { ANSWER_TEXT, plainError } from "./bridge/plain-error.ts"
+import { COALESCED_OPS, READ_OPS } from "./bridge/read-ops.ts"
 import { CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
@@ -18,12 +18,6 @@ export { BridgeRequestError, type ConnState, type ConnView, type Hello }
 
 const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]cli[\\/][^\\/]+\.js/
 
-const ANSWER_TEXT: Readonly<Record<string, string>> = {
-  ANSWER_TOO_LARGE: "connect.answerTooLarge",
-  ANSWER_WAITS: "connect.answerWaits",
-  WORKTREE_GONE: "connect.folderGone",
-}
-
 const DEDUPED_MS = 10 * 60_000
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
 const SEND_ACK_MS = 2000
@@ -34,6 +28,15 @@ const QUIET_BEFORE_REQUEST_PROBE_MS = 5000
 const WAKE_PROBE_GAP_MS = 3000
 const CONNECT_DEADLINE_MS = 10_000
 const READ_ANSWER_MS = 60_000
+const SEND_ON_RECONNECT = new Set([
+  "task.spawn",
+  "task.create",
+  "task.openScratch",
+  "tab.send",
+  "bots.groupSend",
+  "attachment.put",
+  "attachment.part",
+])
 const SLOW_UPLINK_BYTES_PER_MS = 32
 const PIECE = /^~(\d+) (\d+) (\d+) /
 const BIG_ANSWER_CHARS = 1024 * 1024
