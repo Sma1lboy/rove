@@ -19,6 +19,18 @@ export function inboxSection(item: Episode): InboxSection {
   return item.state === "turn_complete" ? "review" : "exceptions"
 }
 
+export function inboxCount<T extends Episode>(
+  items: readonly T[],
+  sections: readonly InboxSection[],
+  setOf: (item: T) => string | undefined,
+): number {
+  const counted = items.filter((item) => !item.later && sections.includes(inboxSection(item)))
+  return new Set(counted.map((item) => setOf(item) ?? item)).size
+}
+
+export const INBOX_PENDING: readonly InboxSection[] = ["decisions", "exceptions"]
+export const INBOX_FINISHED: readonly InboxSection[] = ["review"]
+
 export function orderInbox<T extends Episode>(
   items: readonly T[],
   taskOrder: readonly string[],

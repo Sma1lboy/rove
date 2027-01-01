@@ -34,6 +34,12 @@ describe("a question the owner skips", () => {
   }
   const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
+  it("tells the Inbox which open questions were asked together", async () => {
+    const s = await setup()
+    await s.call("gate.raise", { ...AT, question: "Which size?", options: OPTIONS, group: "card" })
+    expect((await s.rows()).map((row) => row.detail?.gate?.group)).toEqual([undefined, undefined, "card"])
+  })
+
   it("leaves every list at once, stays gone after a restart, and can come back within the undo time", async () => {
     const s = await setup()
     await s.call("gate.skip", { gateIds: ["g-1", "g-2"] })

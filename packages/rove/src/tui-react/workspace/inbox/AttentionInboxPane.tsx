@@ -33,8 +33,10 @@ import { resolveRowSelectionChrome } from "../../ui/row-selection-chrome"
 import { activeTabIdFor, knownTaskTab, tabsRevision, taskTabExists } from "../tabs/terminal-tabs-shared"
 import {
   type InboxRow,
+  attentionInboxCounts,
   clampSelectableRow,
   fitInboxRows,
+  inboxCountText,
   inboxRows,
   isAttentionInboxItemAvailable,
   nextSelectableRow,
@@ -219,7 +221,7 @@ export function AttentionInboxPane(props: {
     (row) => (row.kind === "header" ? null : row.id),
     clampSelectableRow,
   )
-  const attentionCount = rows.filter((row) => row.kind === "attention").length
+  const counts = attentionInboxCounts(availableItems)
   const anyRunning = rows.some(
     (row) => row.kind === "recent" && props.engineStates?.get(row.task.id)?.state === "running",
   )
@@ -289,7 +291,7 @@ export function AttentionInboxPane(props: {
           <text fg={theme.focusAccent} attributes={TextAttributes.BOLD} wrapMode="none">
             {t("workspace.inbox.title")}
           </text>
-          <text fg={theme.textMuted} wrapMode="none">{` ${attentionCount}`}</text>
+          <text fg={theme.textMuted} wrapMode="none">{` ${inboxCountText(counts)}`}</text>
         </box>
         <text fg={theme.textMuted} wrapMode="none" onMouseUp={props.onClose}>
           esc

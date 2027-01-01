@@ -16,6 +16,7 @@ import {
 import type { WorkspaceTaskActions } from "../actions/host-task-actions"
 import type { UseDaemonStateResult } from "../hooks/use-daemon-state"
 import type { HostPagesState } from "../host-pages"
+import { type InboxCounts, inboxCountText } from "../inbox/attention-inbox-core"
 import { HostSidebar, type HostSidebarProps } from "./host-sidebar"
 import { useSidebarCollapsed, useSidebarWidth } from "./use-sidebar-layout"
 
@@ -34,7 +35,7 @@ export interface HostSidebarMountProps {
   readonly actions: WorkspaceTaskActions
   readonly pages: Pick<HostPagesState, "nav" | "setNav" | "goToNav" | "openUpdate" | "openSettings">
   readonly focus: FocusContextValue
-  readonly inbox: { readonly counts: { readonly total: number }; readonly show: () => void }
+  readonly inbox: { readonly counts: InboxCounts; readonly show: () => void }
   readonly update: { readonly hasUpdate: boolean; readonly latest: string } | null | undefined
   readonly onFixChecks: (taskId: string) => void
   readonly onResolveConflicts: (taskId: string) => void
@@ -124,8 +125,8 @@ export function HostSidebarMount(props: HostSidebarMountProps) {
       onSearchActiveChange={props.onSearchActiveChange}
       sortMode={props.sortMode}
       headerStatus={{
-        label: t("workspace.inbox.chip", { count: inbox.counts.total }),
-        emphasize: inbox.counts.total > 0,
+        label: t("workspace.inbox.chip", { count: inboxCountText(inbox.counts) }),
+        emphasize: inbox.counts.pending > 0,
       }}
       onHeaderStatusClick={inbox.show}
       updateChip={props.update?.hasUpdate ? { label: t("update.chip", { version: props.update.latest }) } : null}
