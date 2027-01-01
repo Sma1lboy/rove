@@ -184,6 +184,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
       const el = area.current
       el?.focus()
       el?.setSelectionRange(el.value.length, el.value.length)
+      el?.scrollTo(0, el.scrollHeight)
     }
     if (covered()) return onceUncovered(() => focusIsLoose() && land())
     land()

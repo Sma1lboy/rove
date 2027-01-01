@@ -17,6 +17,7 @@ import { en as compare } from "../compare.ts"
 import { en as context } from "../context.ts"
 import { en as dialogs } from "../dialogs.ts"
 import { en as enginePick } from "../engines/engine-pick.ts"
+import { en as firstRun } from "../engines/first-run.ts"
 import { en as guest } from "../guest.ts"
 import { en as land } from "../land.ts"
 import { en as machines } from "../machines.ts"
@@ -50,6 +51,7 @@ export const en = Object.assign(
   settings,
   compare,
   enginePick,
+  firstRun,
   docNotes,
   docs,
   rich,
@@ -82,6 +84,7 @@ export const en = Object.assign(
   typeof settings &
   typeof compare &
   typeof enginePick &
+  typeof firstRun &
   typeof docNotes &
   typeof docs &
   typeof rich &
