@@ -92,8 +92,7 @@ export const en = {
     keyHintsHint: "The status-bar reminder of the command and help keys.",
     keyHintsShow: "Show keyboard hints",
     autoContinue: "Interrupted sessions",
-    autoContinueHint:
-      "After a restart or an engine crash, sessions that were working continue by themselves; resting ones wait until you open them.",
+    autoContinueHint: "Resting sessions are left alone and stay out of the Inbox.",
     autoContinueShow: "Continue interrupted sessions automatically",
     updates: "Updates",
     updatesHint: "next previews the coming release; nightly is built from main every day.",
@@ -328,7 +327,7 @@ export const zh: typeof en = {
     keyHintsHint: "状态栏里的命令键和帮助键提醒。",
     keyHintsShow: "显示键盘提示",
     autoContinue: "被中断的会话",
-    autoContinueHint: "重启或引擎崩溃之后，正在干活的会话自己接着做；闲着的等你打开再恢复。",
+    autoContinueHint: "闲着的会话不动，也不进收件箱。",
     autoContinueShow: "被中断的会话自己接着做",
     updates: "更新",
     updatesHint: "next 预览下个版本；nightly 每天从 main 构建。",
