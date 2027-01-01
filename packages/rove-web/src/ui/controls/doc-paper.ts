@@ -2,7 +2,7 @@ export const DOC_PAPER =
   "@container/doc relative flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground normal-nums [--paper:var(--doc-paper)] [--ink:var(--doc-ink)] [--inset:var(--doc-inset)] [--muted:var(--doc-quiet)] [--subtle:var(--doc-quiet)] [--line:var(--doc-rule)]"
 
 export const DOC_TOP =
-  "pointer-events-none absolute inset-x-0 top-0 z-3 flex items-start gap-[5.5px] bg-linear-to-b from-(--doc-scrim) to-transparent p-[6.5px] pb-[9px] touch:pb-2 *:pointer-events-auto"
+  "pointer-events-none absolute inset-x-0 top-0 z-3 flex items-start gap-[5.5px] bg-[linear-gradient(var(--doc-scrim),transparent)] p-[6.5px] pb-[9px] touch:pb-2 *:pointer-events-auto"
 export const DOC_TOP_REST = "pointer-events-none! ml-auto"
 
 const FILL = "border-hairline border-(--doc-edge) bg-(--doc-control)"
