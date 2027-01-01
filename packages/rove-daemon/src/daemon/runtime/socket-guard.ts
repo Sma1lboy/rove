@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto"
+import { lstatSync } from "node:fs"
 import { link, lstat, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { type Server, connect } from "node:net"
 import { basename, dirname, join, resolve as resolvePath } from "node:path"
@@ -172,6 +173,27 @@ async function withSocketTakeoverLock<T>(socketPath: string, fn: () => Promise<T
   })
 }
 
+export function socketFileExists(socketPath: string): boolean {
+  if (isWindowsPipePath(socketPath)) return false
+  try {
+    lstatSync(socketPath)
+    return true
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    return code !== "ENOENT" && code !== "ENOTDIR"
+  }
+}
+
+async function unlinkLeftoverSocket(socketPath: string): Promise<void> {
+  try {
+    await unlink(socketPath)
+  } catch (err) {
+    const { code, message } = err as NodeJS.ErrnoException
+    if (code === "ENOENT") return
+    throw Object.assign(new Error(`could not remove the leftover socket file ${socketPath}: ${message}`), { code })
+  }
+}
+
 export async function probeUnixSocket(
   socketPath: string,
   timeoutMs: number = DEFAULT_PROBE_TIMEOUT_MS,
@@ -207,7 +229,11 @@ export async function probeUnixSocket(
   if (raw.kind === "timeout") {
     return { state: "busy", reason: `probe timed out after ${timeoutMs}ms` }
   }
-  if (raw.code === "ENOENT") return { state: "absent" }
+  if (raw.code === "ENOENT") {
+    return process.platform === "win32" && socketFileExists(socketPath)
+      ? { state: "stale", code: raw.code }
+      : { state: "absent" }
+  }
   if (raw.code === "ECONNREFUSED") return { state: "stale", code: raw.code }
   if (raw.code === "ENOTSOCK") {
     try {
@@ -242,11 +268,11 @@ export async function listenOnUnixSocket(
   if (process.platform === "win32") {
     await withSocketTakeoverLock(socketPath, async () => {
       if (options.replaceLive) {
-        await unlink(socketPath).catch(() => {})
+        await unlinkLeftoverSocket(socketPath)
       } else {
         const probe = await probeUnixSocket(socketPath)
         if (probe.state === "stale") {
-          await unlink(socketPath).catch(() => {})
+          await unlinkLeftoverSocket(socketPath)
         } else if (probe.state === "alive" || probe.state === "busy") {
           const reason = probe.state === "alive" ? "active listener holds socket" : probe.reason
           throw addressInUseError(socketPath, reason)

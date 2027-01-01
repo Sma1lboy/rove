@@ -1,12 +1,20 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { type Server, type Socket, connect, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+const net = vi.hoisted(() => ({ connectFailsWithEnoent: false }))
+
+vi.mock("node:net", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:net")>()
+  const connect = (path: string) => actual.connect(net.connectFailsWithEnoent ? `${path}.missing` : path)
+  return { ...actual, connect, default: { ...actual, connect } }
+})
 
 const dirs: string[] = []
 const rawServers: Server[] = []
@@ -157,6 +165,7 @@ function readBunSocketReply(socketPath: string, request = "who\n"): Promise<stri
 }
 
 afterEach(async () => {
+  net.connectFailsWithEnoent = false
   await Promise.all(
     children.splice(0).map(async (child) => {
       if (child.exitCode !== null || child.signalCode !== null) return
@@ -216,6 +225,30 @@ describe("windows AF_UNIX direct bind", () => {
 
       expect(await readSocketReply(socketPath)).toBe("win-rebound")
       expect(readdirSync(dir)).toEqual(["daemon.sock"])
+    },
+  )
+
+  it.skipIf(process.platform === "win32")(
+    "replaces a leftover socket file when Bun reports the failed connect as ENOENT, and says so when it cannot",
+    async () => {
+      const dir = makeTempDir("rove-win-enoent-")
+      const socketPath = join(dir, "daemon.sock")
+      net.connectFailsWithEnoent = true
+
+      writeFileSync(socketPath, "")
+      const fake = makeFakeServer()
+      await withPlatform("win32", () => listenOnUnixSocket(fake.server, socketPath))
+      expect(fake.listened).toEqual([socketPath])
+      expect(existsSync(socketPath)).toBe(false)
+
+      mkdirSync(socketPath)
+      const blocked = makeFakeServer()
+      await withPlatform("win32", () =>
+        expect(listenOnUnixSocket(blocked.server, socketPath)).rejects.toThrow(
+          `could not remove the leftover socket file ${socketPath}`,
+        ),
+      )
+      expect(blocked.listened).toEqual([])
     },
   )
 

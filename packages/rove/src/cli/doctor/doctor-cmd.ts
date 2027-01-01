@@ -26,6 +26,7 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { runningDaemonPid } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { readPidFile } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { socketFileExists } from "@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts"
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -128,10 +129,10 @@ function describeInstall(): { line: string; ok: boolean } {
 async function appendStoppedProcess(out: string[], label: string, pidPath: string, socketPath: string): Promise<void> {
   const pid = await readPidFile(pidPath)
   if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} could not be verified)`)
-  else if (label === "pty host" && !existsSync(socketPath)) {
+  else if (label === "pty host" && !socketFileExists(socketPath)) {
     out.push(`${label}: – ${t("doctor.notStarted.ptyHost")}`)
   } else out.push(`${label}: ✗ not running (no pidfile)`)
-  if (existsSync(socketPath)) out.push(`          orphan socket file present: ${socketPath}`)
+  if (socketFileExists(socketPath)) out.push(`          orphan socket file present: ${socketPath}`)
 }
 
 async function appendDaemonDoctor(
