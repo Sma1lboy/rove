@@ -28,9 +28,13 @@ const PS_LINE = "  100     1 /bin/zsh -ilc\n  200   100 claude --session-id abc\
 describe("ps probe deadline", () => {
   it("gives up on a ps that never exits, and kills it", async () => {
     const stub = neverExits()
-    const started = Date.now()
-    await expect(psSnapshotWith(stub.spawn, 150)).rejects.toBeInstanceOf(PsProbeUnavailableError)
-    expect(Date.now() - started).toBeLessThan(2_000)
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    const given = expect(psSnapshotWith(stub.spawn, 150)).rejects.toBeInstanceOf(PsProbeUnavailableError)
+    await vi.advanceTimersByTimeAsync(149)
+    expect(stub.killed()).toBe(0)
+    await vi.advanceTimersByTimeAsync(1)
+    await given
     expect(stub.killed()).toBe(1)
   })
 

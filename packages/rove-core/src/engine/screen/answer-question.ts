@@ -8,7 +8,7 @@ import { sessionProtocol } from "../core/engine-presets.ts"
 import { withHostDelivery } from "../session/delivery-lock.ts"
 import { type SeenScreen, hostedScreenSeen } from "../session/hosted-screen-readiness.ts"
 import type { HostedSessionRpc } from "../session/hosted-session-host.ts"
-import { choicesOf, isReview, menuOnScreen, ownAnswerKeys, takesSeveral } from "./question-card.ts"
+import { cardName, choicesOf, isReview, menuOnScreen, ownAnswerKeys, takesSeveral } from "./question-card.ts"
 
 const LOOK_MS = 100
 const STILL_MS = 1_000
@@ -53,16 +53,14 @@ export const questionError = {
     ),
 }
 
-function textOf(menu: ScreenMenu): string {
-  const options = menu.question ? choicesOf(menu) : menu.options
-  const parts = [menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)]
-  return `q-${createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12)}`
-}
+const textOf = (menu: ScreenMenu): string =>
+  `q-${createHash("sha256").update(cardName(menu)).digest("hex").slice(0, 12)}`
 
-export const cardId = (menu: ScreenMenu, handAt = 0): string => `${textOf(menu)}-${handAt.toString(36)}`
+export const cardId = (menu: ScreenMenu, { handAt = 0, run = "" }: Pick<SeenScreen, "handAt" | "run">): string =>
+  `${textOf(menu)}-${handAt.toString(36)}${run && `.${run}`}`
 
 const described = ({ menu, seen }: Look): OpenQuestion => ({
-  id: cardId(menu, seen.handAt),
+  id: cardId(menu, seen),
   question: menu.title,
   ...(menu.body.length > 0 ? { body: menu.body } : {}),
   options: choicesOf(menu).map(({ label, detail }, i) => ({
@@ -155,7 +153,7 @@ export async function answerOnScreen(
       const menu = questionIn(vendor, seen)
       if (!seen || seen.inputAt === undefined || seen.handAt === undefined)
         throw new ApiError("Rove's terminal host is older than this command; restart Rove and try again", "UNSUPPORTED")
-      if (mine ? seen.handAt !== mine.handAt || textOf(menu) !== text : cardId(menu, seen.handAt) !== answer.id)
+      if (mine ? seen.handAt !== mine.handAt || textOf(menu) !== text : cardId(menu, seen) !== answer.id)
         throw questionError.changed()
       const quiet = seen.inputAt === mine?.inputAt || Date.now() - seen.inputAt >= STILL_MS
       if (quiet && last?.offset === seen.offset && last.inputAt === seen.inputAt) return { seen, menu }

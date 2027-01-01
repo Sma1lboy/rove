@@ -16,6 +16,8 @@ To open Rove on your phone, go to **Connectors → Other devices** on your compu
 | **Inbox** | What needs you |
 | **More** | Kanban, Routines, Connectors, Issues, Mods, Session archive, Settings |
 
+The bar is not there in a session's terminal, or on a page you open from a chat: the Browser, Files, a file, the diff or a space. Back returns to the chat and its bar.
+
 The number on **More** counts the routines that need you.
 
 The search button above the bar, on the session list, looks through every session by title, branch or pull request number, and through what was said in them. Archived sessions are in the same list, marked **Archived**.

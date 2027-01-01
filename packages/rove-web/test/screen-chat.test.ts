@@ -407,6 +407,13 @@ describe("the typing effect", () => {
     expect(typedBlocks([para("你好世界")], 2)).toEqual([para("你好")])
   })
 
+  test("a step stays while the next reply has not shown its first letter", () => {
+    const step = { kind: "tool", name: "Read", arg: "a.ts", state: "ok", result: [], diff: [] } as const
+    const all = [para("First I read it."), step, para("Then I change it.")]
+    expect(typedBlocks(all, "Then I change it.".length)).toEqual(all.slice(0, 2))
+    expect(typedBlocks([...all, step], 3)).toEqual([para("First I read it."), step, para("Then I change ")])
+  })
+
   test("the words just typed are marked, from a word's start, so only they fade in", () => {
     const marked = freshBlocks([para("Hello there, world"), tool], 3)
     expect(marked as unknown).toEqual([

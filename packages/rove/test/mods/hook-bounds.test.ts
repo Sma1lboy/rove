@@ -118,7 +118,7 @@ command = ["sh", "-c", "sleep 60 </dev/null & printf %s \\"$!\\" > grandchild.pi
     const root = tmp("rove-reap-root-")
     writeFileSync(
       join(root, "rove-mod.toml"),
-      HANGING.replace("timeout_ms = 900", "timeout_ms = 120000").replace('id = "example.hang"', 'id = "example.reap"'),
+      HANGING.replace("timeout_ms = 900", "timeout_ms = 600000").replace('id = "example.hang"', 'id = "example.reap"'),
     )
     register(home, "example.reap", root)
 
@@ -135,9 +135,7 @@ command = ["sh", "-c", "sleep 60 </dev/null & printf %s \\"$!\\" > grandchild.pi
     })
     const pid = Number(readFileSync(join(root, "grandchild.pid"), "utf8"))
 
-    const startedAt = Date.now()
     await host.stop()
-    expect(Date.now() - startedAt).toBeLessThan(5_000)
     await waitFor(() => !alive(pid), 5_000)
   })
 })

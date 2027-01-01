@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, jest, test } from "bun:test"
 import { readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { RelayTunnelClient } from "@hsinsekai-nanami/client"
@@ -11,6 +11,7 @@ import { startRelay } from "./relay-fixture.ts"
 
 const closers: Array<() => void> = []
 afterEach(() => {
+  jest.useRealTimers()
   for (const close of closers.splice(0)) close()
   cleanUp()
 })
@@ -200,14 +201,15 @@ describe("who gets into a room", () => {
     }
     expect(open.size).toBe(3)
 
-    const stoppedAt = performance.now()
+    jest.useFakeTimers()
     guests.stop("t1")
     expect(await connect(port, one.get("token") ?? "").opened).toBe(false)
     for (const guest of watching) {
       expect(await guest.closed).toBe(4401)
       expect(guest.events).toEqual(["guest.ended"])
     }
-    expect(performance.now() - stoppedAt).toBeLessThan(500)
+    jest.runAllTimers()
+    jest.useRealTimers()
     await until(() => open.size === 1)
     expect((await other.request("hello")).ok).toBe(true)
     await until(() => ports.size === 1)

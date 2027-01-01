@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import headless from "@xterm/headless"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
+import { screenRows } from "@sma1lboy/rove-core/engine/screen/screen-rows.ts"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { locale } from "rove-web/src/i18n/index.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { liveKey } from "rove-web/src/transcript/headless-live.ts"
+import { outbox } from "rove-web/src/transcript/outbox.tsx"
 import { TranscriptView } from "rove-web/src/transcript/transcript-view.tsx"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { QuestionScreen, drawn } from "./question-screen.ts"
 
 const screen = vi.hoisted(() => {
   for (const name of ["localStorage", "sessionStorage"]) {
@@ -177,13 +182,13 @@ test("a row's words are right from the start, in the page's language, and stay w
   const ask = "帮我做一个主页"
   await open([user(ask)])
   await draw(asked(ask), line(""), call("git ls-files"))
-  expect(rows()).toEqual(["Gitls-files"])
+  expect(rows()).toEqual(["列出文件"])
   await save(use("g", "git ls-files", "List all tracked files"))
-  expect(rows()).toEqual(["Gitls-files"])
-  expect(status()).toContain("Git ls-files")
+  expect(rows()).toEqual(["列出文件"])
+  expect(status()).toContain("列出文件")
   await save(ended("g"))
   await draw(asked(ask), line(""), call("git ls-files", true))
-  expect(status()).toContain("刚做完：Git ls-files")
+  expect(status()).toContain("刚做完：列出文件")
   expect(container.textContent).toContain("List all tracked files")
   expect(rows().join() + status()).not.toContain("List all")
 })
@@ -193,12 +198,12 @@ test("a description in the page's own language is kept as it is, and does not re
   await open([user(ask)])
   await save(use("g", "git ls-files", "看看有哪些文件"))
   await draw(asked(ask), line(""), call("git ls-files"))
-  expect(rows()).toEqual(["Git看看有哪些文件"])
+  expect(rows()).toEqual(["列出文件看看有哪些文件"])
   await save(ended("g"), use("s", "git status", "看看改了什么"))
   await draw(asked(ask), line(""), call("git ls-files", true), line(""), call("git log"))
-  expect(rows()).toEqual(["Git看看有哪些文件", "Gitlog"])
+  expect(rows()).toEqual(["列出文件看看有哪些文件", "Gitlog"])
   await save(ended("s"), use("l", "git log", "看看历史"))
-  expect(rows()).toEqual(["Git看看有哪些文件", "Gitlog"])
+  expect(rows()).toEqual(["列出文件看看有哪些文件", "Gitlog"])
 })
 
 test("a file row waits a moment for its name, and shows without one when the name does not come", async () => {
@@ -231,4 +236,68 @@ test("a reply that is gone from the screen for one read comes back whole, with t
   await draw(asked("make me a home page"), said, line(""), call("ls", true))
   expect(words(container)).toContain(reply)
   expect(rows()).toHaveLength(1)
+})
+
+test("a message on its way stands under the turn before it, and once", async () => {
+  const reply: ScreenRow = [{ text: "⏺", fg: "#ffffff" }, { text: " The greeting is fixed." }]
+  screen.rows = [asked("fix the greeting"), reply, ...FOOT]
+  await open([user("fix the greeting"), { role: "assistant", timestamp: "", blocks: [{ type: "text", text: "The greeting is fixed." }] }])
+  await act(async () => outbox.set({ [liveKey(taskId, "tab-1")]: [{ id: 1, text: "now the tests", sending: true }] } as never))
+  const order = () => words(container).match(/fix the greeting|The greeting is fixed\.|now the tests/g)
+  expect(order()).toEqual(["fix the greeting", "The greeting is fixed.", "now the tests"])
+  await draw(asked("fix the greeting"), reply, line(""), asked("now the tests"))
+  expect(order()).toEqual(["fix the greeting", "The greeting is fixed.", "now the tests"])
+  outbox.set({})
+})
+
+test("after a send the turn before keeps its rows and the line above the box says nothing of it", async () => {
+  const reply: ScreenRow = [{ text: "⏺", fg: "#ffffff" }, { text: " Both files are listed." }]
+  const before = [asked("list the files"), call("git ls-files", true), call("git status", true), reply]
+  screen.rows = [...before, line(""), RULE, [{ text: "❯ ", fg: GREY }], RULE]
+  await open([user("list the files"), use("a", "git ls-files", "x"), ended("a"), use("b", "git status", "x"), ended("b"), { role: "assistant", timestamp: "", blocks: [{ type: "text", text: "Both files are listed." }] }])
+  const folded = words(container)
+  expect(folded).toContain("Both files are listed.")
+  await draw(...before)
+  expect(words(container).replace(status(), "")).toBe(folded)
+  expect(status()).not.toMatch(/ls-files|status/)
+})
+
+const questionCard = async () => {
+  const shown = new QuestionScreen([{ header: "Pets", title: "Which pets?", options: ["Cat", "Dog"], several: true }])
+  const term = new headless.Terminal({ allowProposedApi: true, cols: 120, rows: 16 })
+  const written = new Promise<void>((done) => term.write(drawn(shown.lines()), done))
+  await wait(50)
+  await written
+  return screenRows(term)
+}
+
+test("a question stands once, in its card, also when the screen has lost the message that led to it", async () => {
+  const questions = [{ question: "Which pets?", header: "Pets", multiSelect: true, options: [{ label: "Cat" }, { label: "Dog" }] }]
+  const ask = { type: "tool_call", callId: "q", name: "AskUserQuestion", input: { questions } }
+  const card = await questionCard()
+  const message = "ask me with one call which of the two pets I want to take home today"
+  screen.rows = [line(""), line("  pets I want to take home today"), line(""), ...card]
+  await open([user(message), { role: "assistant", timestamp: new Date().toISOString(), blocks: [ask] }])
+  const above = () => words(container.querySelector('[data-tp-part="transcript"]')).split("Which pets?")[0]
+  expect(container.querySelector('[data-tp-part="live-menu"]')).not.toBeNull()
+  expect(above()).not.toContain("提问")
+  const before = above()
+  screen.rows = [asked(message), line(""), ...card]
+  for (const cb of screen.heard) cb()
+  await wait(100)
+  expect(above()).toBe(before)
+})
+
+test("a page opened while a question waits shows it once, although the first screen it reads still looks idle", async () => {
+  const message = "ask me which pet"
+  const ask = { type: "tool_call", callId: "q", name: "AskUserQuestion", input: { questions: [{ question: "Which pets?" }] } }
+  const idle = [RULE, [{ text: "❯ ", fg: GREY }], RULE]
+  screen.rows = [asked(message), line(""), ...idle]
+  await open([user(message), { role: "assistant", timestamp: new Date().toISOString(), blocks: [ask] }])
+  await wait(5000)
+  screen.rows = [asked(message), line(""), ...(await questionCard())]
+  for (const cb of screen.heard) cb()
+  await wait(100)
+  expect(container.querySelector('[data-tp-part="live-menu"]')).not.toBeNull()
+  expect(container.querySelector('[data-tp-part="tool-name"]')).toBeNull()
 })

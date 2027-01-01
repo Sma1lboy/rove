@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { join } from "node:path"
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model"
 import { TextSelection } from "@tiptap/pm/state"
@@ -95,21 +95,18 @@ describe("this repository's Markdown files", () => {
     }
     expect(wrong).toEqual([])
   }, 60_000)
+})
 
-  test("a block written from scratch means the same as the original", () => {
-    const wrong: string[] = []
-    for (const { path, text } of sources) {
-      const { doc } = open(text)
-      for (const node of kids(doc)) {
-        if (node.type.name === "sourceBlock" || JSON.stringify(node).includes('"source":"[')) continue
-        const { md } = open("")
-        const out = md.save(n("doc", null, node))
-        const want = JSON.stringify(meanings([blockAst({ origins: new WeakMap(), reuse: false }, node)], ""))
-        if (means(out) !== want) wrong.push(`${path}\n${out.slice(0, 400)}`)
-      }
-    }
-    expect(wrong).toEqual([])
-  }, 120_000)
+test("a block of every kind written from scratch means the same as the original", async () => {
+  const { doc } = open(await Bun.file(join(import.meta.dir, "../fixtures/blocks.md")).text())
+  const blocks = kids(doc).filter((node) => node.type.name !== "sourceBlock")
+  expect(blocks.length).toBeGreaterThan(30)
+  const wrong = blocks.flatMap((node) => {
+    const out = open("").md.save(n("doc", null, node))
+    const want = JSON.stringify(meanings([blockAst({ origins: new WeakMap(), reuse: false }, node)], ""))
+    return means(out) === want ? [] : [out]
+  })
+  expect(wrong).toEqual([])
 })
 
 describe("editing keeps the author's own way of writing", () => {
@@ -447,8 +444,12 @@ describe("a quote names the lines it came from", () => {
     const { md, doc } = open("- A task with **bold** and `code` in one line.\n".repeat(9000))
     const list = doc.child(0)
     const from = 1 + list.content.size - list.child(8999).nodeSize + 2
-    const start = performance.now()
-    expect(md.passage(doc, TextSelection.create(doc, from, from + 6))).toEqual({ from: 9000, to: 9000 })
-    expect(performance.now() - start).toBeLessThan(400)
+    const read = spyOn(String.prototype, "charCodeAt")
+    const passage = md.passage(doc, TextSelection.create(doc, from, from + 6))
+    const chars = read.mock.calls.length
+    read.mockRestore()
+    expect(passage).toEqual({ from: 9000, to: 9000 })
+    expect(chars).toBeGreaterThan(0)
+    expect(chars).toBeLessThan(5000)
   })
 })

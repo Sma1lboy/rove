@@ -1,5 +1,5 @@
 import { diffHunks, docPatch, docSections } from "@sma1lboy/rove-daemon/daemon/docs/doc-diff.ts"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 
 const PLAN = ["# Plan", "", "First we build.", "Then we ship.", "", "## Risks", "", "None yet.", ""].join("\n")
 
@@ -51,7 +51,10 @@ test("hunks rebuild the new text from the old one, however different they are", 
     expect([...out, ...a.slice(x)]).toEqual(b)
   }
   const many = (tag: string) => Array.from({ length: 20_000 }, (_, i) => `${tag}${i}`)
-  const started = Date.now()
+  let asked = 0
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => ++asked)
   expect(diffHunks(many("a"), many("b"))).toEqual([{ a: 0, aEnd: 20_000, b: 0, bEnd: 20_000 }])
-  expect(Date.now() - started).toBeLessThan(5000)
+  clock.mockRestore()
+  expect(asked).toBeGreaterThan(1000)
+  expect(asked).toBeLessThan(1010)
 })

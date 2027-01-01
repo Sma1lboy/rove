@@ -327,6 +327,16 @@ try {
       first !== null && !!box && first >= box.y + box.height,
       "at the top of the chat the first message is still under the bot's face",
     )
+    const fade = await page.evaluate(() => {
+      const top = document.querySelector("[data-phone-top]")
+      const look = top && getComputedStyle(top, "::before")
+      return look && look.content !== "none" ? { height: Number.parseFloat(look.height), paint: look.backgroundImage } : null
+    })
+    check(!!fade?.paint.startsWith("linear-gradient"), "what scrolls under the bot's face and name does not fade out")
+    check(
+      !!fade && !!box && fade.height - 24 >= box.y + box.height && first !== null && first >= fade.height - 0.5,
+      `the fade ends above the bot's name, or the first message starts inside it (${JSON.stringify({ fade, first, box })})`,
+    )
     if (isChromium(page)) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top: 47, bottom: 34 } } as never)

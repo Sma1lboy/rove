@@ -35,7 +35,7 @@ const BAR = "flex items-center gap-0.5 [&_svg]:flex-none"
 export const BROWSER_BAR = `${BAR} @container/browser flex-nowrap`
 export const BROWSER_BAR_FAR = `${BAR} flex-nowrap [&_input]:min-w-[148px]`
 export const BROWSER_TOOLS =
-  "[form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 pb-[max(--spacing(1),env(safe-area-inset-bottom))] keyboard:hidden"
+  "[form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 keyboard:hidden"
 export const BROWSER_URL = `mx-0.5 min-w-0 narrow:min-h-11 narrow:px-3 narrow:text-display flex-1 self-stretch text-ellipsis rounded-[min(var(--radius-control)_+_4px,var(--radius-overlay))] @max-[419px]/browser:px-2 ${FIELD_EDGE} bg-secondary px-3 py-1 text-foreground [font-size:var(--fs-meta)] focus:outline-none aria-invalid:text-muted-foreground`
 export const BROWSER_MACHINE =
   "ml-1 min-w-3 max-w-[16ch] narrow:max-w-[10ch] shrink truncate font-sans text-meta text-muted-foreground"

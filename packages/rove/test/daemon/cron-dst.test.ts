@@ -1,8 +1,10 @@
 const savedTz = process.env.TZ
 process.env.TZ = "America/New_York"
 
+import { sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
 import { latestCronAtOrBefore, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 
 afterAll(() => {
   if (savedTz === undefined) Reflect.deleteProperty(process.env, "TZ")
@@ -51,6 +53,47 @@ describe("DST fall-back", () => {
   })
 })
 
+describe("a schedule for every hour when the clock repeats one", () => {
+  const MIN = 60_000
+  afterEach(() => {
+    process.env.TZ = "America/New_York"
+  })
+
+  it.each([
+    ["America/New_York", "*/10 * * * *", 10, "2026-11-01T04:55:00Z"],
+    ["America/New_York", "5 * * * *", 60, "2026-11-01T04:55:00Z"],
+    ["America/Santiago", "*/30 * * * *", 30, "2026-04-05T01:55:00Z"],
+  ])("%s: %s keeps its distance, and the sweep finds each run", (zone, expression, minutes, from) => {
+    process.env.TZ = zone
+    const start = Date.parse(from)
+    const runs = [nextCronAfter(expression, start)]
+    while (runs.at(-1)! < start + 4 * 60 * MIN) runs.push(nextCronAfter(expression, runs.at(-1)!))
+    expect(runs).toEqual(runs.map((_, i) => runs[0]! + i * minutes * MIN))
+    for (const at of runs) {
+      expect(latestCronAtOrBefore(expression, at + 40_000, start)).toBe(at)
+      expect(latestCronAtOrBefore(expression, at + 40_000, at - MIN)).toBe(at)
+    }
+  })
+
+  it("runs once per scheduled time through the repeated hour, and a fixed hour only once", async () => {
+    let clock = Date.parse("2026-11-01T04:55:00Z")
+    const store = await tempStore(() => clock)
+    const { deps } = fakeDeps({ store })
+    const createdAt = new Date(clock).toISOString()
+    const often = await store.create(automation({ schedule: "*/30 * * * *", createdAt }))
+    const fixed = await store.create(automation({ schedule: "30 1 * * *", createdAt }))
+    for (; clock < Date.parse("2026-11-01T07:10:00Z"); clock += MIN)
+      await sweepAutomations({ ...deps, now: () => clock })
+    const times = (id: string) =>
+      store
+        .runsFor(id)
+        .map((run) => run.scheduledFor.slice(11, 16))
+        .reverse()
+    expect(times(often.id)).toEqual(["05:00", "05:30", "06:00", "06:30", "07:00"])
+    expect(times(fixed.id)).toEqual(["05:30"])
+  })
+})
+
 describe("DST spring-forward", () => {
   it("still fires on the day the local time is skipped", () => {
     expect(fireTimes("30 2 * * *", "2025-03-08T12:00:00Z", 3)).toEqual([
@@ -71,9 +114,23 @@ describe("DST spring-forward", () => {
 })
 
 describe("scan cost", () => {
-  it("a valid-but-never-matching expression fails fast", () => {
-    const started = Date.now()
-    expect(() => nextCronAfter("0 0 30 2 *", Date.now())).toThrow(/never matches/)
-    expect(Date.now() - started).toBeLessThan(50)
+  it("a valid-but-never-matching expression is looked up day by day, not minute by minute", () => {
+    let dates = 0
+    const now = Date.now()
+    vi.stubGlobal(
+      "Date",
+      class extends Date {
+        constructor(...parts: [number]) {
+          super(...parts)
+          dates++
+        }
+      },
+    )
+    try {
+      expect(() => nextCronAfter("0 0 30 2 *", now)).toThrow(/never matches/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(dates).toBeLessThan(10 * 366 * 4)
   })
 })

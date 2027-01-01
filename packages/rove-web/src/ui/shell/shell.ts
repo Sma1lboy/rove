@@ -17,16 +17,19 @@ export const appClass = (o: {
   peek: boolean
   dragging: boolean
   covered?: boolean
-  tabs?: boolean
+  tabs?: "shown" | "hidden" | false
 }): string =>
   [
     "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto]",
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
       : "grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)]",
-    o.tabs
-      ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
-      : "",
+    o.tabs === "hidden"
+      ? "[--tabs-h:env(safe-area-inset-bottom)]"
+      : o.tabs
+        ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))]"
+        : "",
+    o.tabs ? "has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]" : "",
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
     o.dragging ? "is-dragging transition-none" : "",
@@ -242,9 +245,9 @@ export const REMOTE_NOTICE = `flex w-full max-w-lg flex-col gap-2 p-4 text-left 
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
 export const TERM_UNDER_CHAT = "invisible absolute inset-0 flex"
 export const PHONE_BOT_MAIN =
-  "-mt-[env(safe-area-inset-top)] pt-0! [--chat-top:calc(env(safe-area-inset-top)+--spacing(24))]"
+  "-mt-[env(safe-area-inset-top)] pt-0! [--chat-top:calc(env(safe-area-inset-top)+--spacing(29))]"
 export const PHONE_BOT_TOP =
-  "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
+  "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] before:absolute before:-inset-x-1 before:top-0 before:-z-1 before:h-(--chat-top) before:bg-[linear-gradient(var(--paper)_calc(100%---spacing(6)),transparent)] before:content-[''] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_ROW = "contents has-[>nav]:flex has-[>nav]:min-w-0 has-[>nav]:items-start [&>nav]:flex-1"
 export const HEAD_FLOAT =
   "absolute top-2 right-1 wide:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-icon bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:wide:mr-[var(--shell-inset-right,0px)]"

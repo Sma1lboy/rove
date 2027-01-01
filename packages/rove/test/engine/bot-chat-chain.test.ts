@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { appendFile, mkdir, mkdtemp, readFile, stat, truncate, writeFile } from "node:fs/promises"
+import { appendFile, mkdir, mkdtemp, open, readFile, stat, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import type { ChainPart } from "@sma1lboy/rove-api/cli/api/tabs/read-output-chain.ts"
@@ -38,7 +38,10 @@ beforeEach(async () => {
   dir = path.join(root, "projects", encodeCwd(home))
   await mkdir(dir, { recursive: true })
 })
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
 
 const record = (role: "user" | "assistant", text: string) =>
   `${JSON.stringify({ timestamp: "2026-01-01T00:00:00Z", message: { role, content: text } })}\n`
@@ -52,6 +55,14 @@ async function transcript(sid: string, lines: readonly string[]): Promise<string
 const size = async (file: string) => {
   const s = (await stat(file)).size
   return { id: s, line: s }
+}
+
+async function bytesRead(file: string): Promise<() => number> {
+  const handle = await open(file)
+  const spy = vi.spyOn(Object.getPrototypeOf(handle) as typeof handle, "read")
+  await handle.close()
+  return () =>
+    spy.mock.settledResults.reduce((sum, one) => sum + (one.type === "fulfilled" ? one.value.bytesRead : 0), 0)
 }
 
 const thread = (chain: ChainSegment[], extra: Partial<ChatThread> = {}): ChatThread => ({ chain, past: [], ...extra })
@@ -286,11 +297,12 @@ describe("stitched history", () => {
       { reader, sessionId: SID(1), to: await size(a) },
       { reader, sessionId: SID(2) },
     ]
-    const started = Date.now()
+    const bytes = await bytesRead(a)
     const page = await read(parts, reader, null, 3)
     expect(texts(page)).toEqual(["near the end", "last old", "new"])
     expect(whole()).toBe(0)
-    expect(Date.now() - started).toBeLessThan(5000)
+    expect(bytes()).toBeGreaterThan(0)
+    expect(bytes()).toBeLessThan(16 * 1024 * 1024)
   })
 })
 
@@ -475,11 +487,12 @@ describe("handoff", () => {
     await appendFile(a, `\n${record("user", "fix the chart")}${record("assistant", "done")}`)
     const moved = switchedThread(thread([seg(A, SID(1))]), await size(a), B, () => true).thread
     const spy = vi.spyOn(claudeHistoryReader, "readHistory")
-    const started = Date.now()
+    const bytes = await bytesRead(a)
     const text = (await buildChainHandoff(moved, home)) ?? ""
     expect(text).toContain("fix the chart")
     expect(spy).not.toHaveBeenCalled()
-    expect(Date.now() - started).toBeLessThan(5000)
+    expect(bytes()).toBeGreaterThan(0)
+    expect(bytes()).toBeLessThan(16 * 1024 * 1024)
     expect((await readFile(path.join(botHome(BOT), "chat-chain.json"), "utf8").catch(() => "")).length).toBeLessThan(
       4096,
     )

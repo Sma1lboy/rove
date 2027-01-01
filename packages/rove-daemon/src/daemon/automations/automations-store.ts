@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { homedir } from "node:os"
 import { join } from "node:path"
+import { isDeepStrictEqual } from "node:util"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
 import {
   type Automation,
@@ -33,6 +34,21 @@ type Pins = Pick<Automation, "vendor" | "model" | "modelEffort">
 
 function samePins(a: Pins, b: Pins): boolean {
   return a.vendor === b.vendor && a.model === b.model && a.modelEffort === b.modelEffort
+}
+
+const BOOKKEEPING: ReadonlySet<string> = new Set<keyof Automation>([
+  "nextRunAt",
+  "lastOccurrenceAt",
+  "updatedAt",
+  "engineRoute",
+  "restartEngine",
+  "sessionTaskId",
+  "failureStreak",
+])
+
+export function sameRoutine(a: Automation, b: Automation): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Automation>
+  return [...keys].every((key) => BOOKKEEPING.has(key) || isDeepStrictEqual(a[key], b[key]))
 }
 
 export class AutomationsStore {
@@ -358,7 +374,7 @@ export class AutomationsStore {
     await this.enqueue(async () => {
       const current = this.get(run.automationId)
       const previous = current?.failureStreak
-      if (!current || (previous && previous.runNumber >= run.runNumber)) return
+      if (!current || run.trigger === "manual" || (previous && previous.runNumber >= run.runNumber)) return
       const schedule = cronAt(until === null ? this.now() + 3600000 : until + 60000)
       const again = new Date(nextCronAfter(schedule, this.now())).toISOString()
       const next: Automation = {
@@ -390,14 +406,15 @@ export class AutomationsStore {
       const paused = !!reason && current.enabled && count >= ROUTINE_PAUSE_AFTER_FAILURES
       const delay = count === 1 ? 5 : count === 2 ? 15 : 60
       const retry = Math.floor(now / 60000) * 60000 + delay * 60000
-      const failureStreak = reason
-        ? { count, repeats, reason, runNumber: run.runNumber, retryAt: new Date(retry).toISOString() }
-        : undefined
+      const byHand = !!reason && run.trigger === "manual"
+      const retryAt = byHand ? (previous?.retryAt ?? new Date(now).toISOString()) : new Date(retry).toISOString()
+      const failureStreak = reason ? { count, repeats, reason, runNumber: run.runNumber, retryAt } : undefined
+      const due = !reason && Date.parse(current.nextRunAt ?? "") <= now
       const next: Automation = {
         ...current,
         failureStreak,
         enabled: current.enabled && !paused,
-        ...(current.schedule
+        ...(current.schedule && !byHand && !due
           ? { nextRunAt: new Date(nextCronAfter(current.schedule, reason ? retry - 1 : now)).toISOString() }
           : {}),
       }
