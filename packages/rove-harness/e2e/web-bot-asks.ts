@@ -265,7 +265,8 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     await tabs(c).nth(2).click()
     await onStep(page, "发布说明用哪种语气？")
     const lb = await c.getByRole("button", { name: /工程师口吻/ }).boundingBox()
-    check(!!lb && !!cardBox && lb.x + lb.width <= cardBox.x + cardBox.width, "a long option runs past the card")
+    const longBox = await c.boundingBox()
+    check(!!lb && !!longBox && lb.x + lb.width <= longBox.x + longBox.width, "a long option runs past the card")
     await load(page, "hold")
     await press(c, "大白话")
     await page.waitForFunction((n) => (Reflect.get(window, "__asks") as unknown[]).length === n, before + 5)
@@ -372,6 +373,8 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     await setGates(page, [many])
     await onStep(page, many.question)
     await shot("many-options")
+    const squeezed = await c.locator("[data-menu-option]").evaluateAll((rows) => rows.filter((row) => row.scrollHeight > row.clientHeight + 1).length)
+    check(squeezed === 0, `${squeezed} options are lower than their text`)
     const area = await c.locator("[data-ask-options]").evaluate((el) => {
       const box = el.getBoundingClientRect()
       const rows = [...el.children].map((row) => row.getBoundingClientRect())

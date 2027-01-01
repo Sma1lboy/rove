@@ -225,6 +225,7 @@ async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerCon
   const context = optionalString(payload, "context")
   const forward = optionalString(payload, "forward")
   const group = optionalString(payload, "group")
+  const header = optionalString(payload, "header")
   const gate = await ctx.gates.raise({
     taskId,
     tabId: optionalString(payload, "tabId") ?? null,
@@ -234,6 +235,7 @@ async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerCon
     ...(context ? { context } : {}),
     ...(forward ? { forward } : {}),
     ...(group ? { group } : {}),
+    ...(header ? { header } : {}),
     ...optionalLook(payload),
     ...(replaces ? { replaces } : {}),
     ...(payload.approval === true ? { approval: true } : {}),

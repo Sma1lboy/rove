@@ -51,6 +51,7 @@ export interface Gate {
   readonly forward?: string
   readonly press?: GatePress
   readonly group?: string
+  readonly header?: string
   readonly workflow?: GateWorkflow
   readonly look?: GateLook
   readonly replaces?: string

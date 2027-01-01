@@ -7,7 +7,7 @@ import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { goesBehindSwitch, switchSent } from "../../engine-pick/session-pick.ts"
 import { t } from "../../i18n/index.ts"
-import { AskStack } from "../../inbox/gate-asks.tsx"
+import { AskStack, besides } from "../../inbox/gate-asks.tsx"
 import { overlayOpen, plainEscape, registerChatInterrupt } from "../../keys/esc-interrupt.ts"
 import { isTouch } from "../../keys/key-hints.ts"
 import { useRow } from "../../lib/every-row.ts"
@@ -500,7 +500,7 @@ export function TermComposer({
         key={taskId}
         model={model}
         taskId={taskId}
-        gates={first ? [] : (payload?.gates ?? [])}
+        gates={first ? [] : besides(live?.ask?.id, payload?.gates)}
         chat={chat === true}
         together={bot}
         stack={stack}

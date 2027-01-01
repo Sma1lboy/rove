@@ -37,6 +37,7 @@ export type ScreenBlock =
       readonly state: "running" | "ok" | "failed"
       readonly result: readonly string[]
       readonly diff: readonly ScreenDiffLine[]
+      readonly answers?: readonly string[]
     }
   | { readonly kind: "note"; readonly text: string }
 

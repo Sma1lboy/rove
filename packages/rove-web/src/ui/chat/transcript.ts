@@ -234,13 +234,14 @@ export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-panel outline-hairline outline-border bg-secondary p-2 ${BOT_WIDTH} group-data-bot/chat:bg-card group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:p-3`
 export const LIVE_MENU_TABS =
-  "mx-1 mt-1 mb-1 flex-wrap group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
+  "mx-1 my-1 min-w-0 group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
+export const LIVE_MENU_TAB_ROW = "flex-nowrap! overflow-x-auto touch:[scrollbar-width:none] touch:[&_[role=tab]]:px-1"
 export const LIVE_MENU_HEAD = "flex items-start gap-1"
 export const LIVE_MENU_SKIP = "ml-auto flex-none"
 export const LIVE_MENU_TITLE =
   "m-0 min-w-0 flex-1 wrap-anywhere px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2"
 export const LIVE_MENU_OPTION =
-  "flex min-w-0 cursor-pointer items-start gap-2 rounded-item px-2 py-2 text-left hover:bg-accent active:bg-selected active:scale-99 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:items-center"
+  "flex min-w-0 flex-none cursor-pointer items-start gap-2 rounded-item px-2 py-2 text-left hover:bg-accent active:bg-selected active:scale-99 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:items-center"
 export const LIVE_MENU_OWN = "flex min-w-0 items-end gap-2 px-2 py-1"
 export const LIVE_MENU_FIELD = `${GROW} [--field-max:10rem] min-w-0 flex-1 resize-none ${AREA_ROUND} ${FIELD_EDGE} bg-background px-3 py-2 font-sans text-foreground placeholder:text-subtle-foreground focus-visible:outline-none touch:min-h-10 touch:text-display`
 export const LIVE_MENU_BADGE =

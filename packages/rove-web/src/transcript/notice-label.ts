@@ -1,12 +1,27 @@
 import { createContext, useContext } from "react"
+import type { TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import type { Notice } from "./transcript-data.ts"
 
 export const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
 export const InBotChat = createContext(false)
+export const AskStillOpen = createContext<(callId: string) => boolean>(() => false)
 export const InProject = createContext<(path: string) => string | undefined>(() => undefined)
 export const useToolName = (name: string): string => (useContext(InBotChat) && name === "Rove" ? "" : name)
+
+export function taskMetaKey(rows: Pick<TasksPayload, "tasks" | "gates"> | null): string {
+  if (!rows) return ""
+  const tasks = rows.tasks
+    .map(
+      (r) =>
+        `${r.id}:${r.label}:${r.workspace ?? ""}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`,
+    )
+    .sort()
+    .join("|")
+  const gates = (rows.gates ?? []).map((g) => `${g.id}:${g.status}:${g.group ?? ""}`).join("|")
+  return `${tasks}#${gates}`
+}
 
 const ROVE_LABEL = {
   report: "transcript.roveReport",

@@ -18,7 +18,8 @@ Each question leaves one line in the chat. Open it to see the questions and answ
 |---|---|
 | **Your answer** and the option | You picked it |
 | **answered in your own words, below** | You typed instead |
-| **kept open for later** | It waits under **Needs you** |
+| **waiting for your answer** | It is open, above the chat box and under **Needs you** |
+| **not answered at once** | The bot went on without your answer. What you chose later is its own line below |
 | **skipped** | You closed the card |
 | **ended without an answer** | The session stopped while it waited. Ask again |
 | **not run, held for your decision** | You sent a message instead of approving |
