@@ -3,7 +3,7 @@ import type { ApiEnvelope, DaemonRequestName } from "@sma1lboy/rove-daemon/daemo
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { ApiError } from "../lib/pure/api-error.ts"
 import { quoteShellArgv } from "../lib/pure/shell-command.ts"
-import { LOCAL_MACHINE, forwardVerb, machineRequest } from "./forward.ts"
+import { LOCAL_MACHINE, forwardVerb, machineRequest, withRepoThere } from "./forward.ts"
 import type { MachineEntry } from "./registry.ts"
 import type { HostRun, MoveHost } from "./session-move.ts"
 import { machineSshArgs } from "./ssh-args.ts"
@@ -41,7 +41,7 @@ export function machineMoveHost(entry: MachineEntry): MoveHost {
   return {
     name: entry.alias,
     run: (argv, input) => spawnRun([...ssh, quoteShellArgv([...env, ...argv])], input),
-    api: async (verb, params) => unwrap(await forwardVerb(entry, verb, params as never)),
+    api: async (verb, params) => unwrap(await withRepoThere(() => forwardVerb(entry, verb, params as never))),
     rpc: (method, payload) => machineRequest(entry, method as DaemonRequestName, payload),
   }
 }

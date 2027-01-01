@@ -121,7 +121,8 @@ function homeOf(host: MoveHost): string {
 }
 
 function changedFiles(host: MoveHost, worktree: string): number {
-  return git(host, worktree, ["status", "--porcelain", "--untracked-files=all"]).split("\n").filter(Boolean).length
+  const names = git(host, worktree, ["diff", "--name-only", "--no-renames", "HEAD", snapshotCommit(host, worktree)])
+  return names.split("\n").filter(Boolean).length
 }
 
 export interface SourceFacts {
@@ -336,6 +337,7 @@ export async function moveSession(opts: MoveOptions): Promise<MoveResult> {
   } catch (err) {
     to.run(["git", "-C", targetRepo, "update-ref", "-d", moveRef(taskId)])
     if (created) await to.api("delete", { "task-id": created.taskId, force: true, wait: true }).catch(() => undefined)
+    to.run(["git", "-C", targetRepo, "branch", "-D", facts.branch])
     throw err
   }
 
