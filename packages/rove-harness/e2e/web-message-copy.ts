@@ -114,8 +114,9 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
 
 
       await page.locator('[data-group-chat] [data-msg="1.1"] [data-msg-action="reply"]').focus()
-      await page.keyboard.press("Tab")
-      await page.keyboard.press("Tab")
+      const tab = process.platform === "darwin" && browser.browserType().name() === "webkit" ? "Alt+Tab" : "Tab"
+      await page.keyboard.press(tab)
+      await page.keyboard.press(tab)
       await page.keyboard.press("Enter")
       const more = await page.locator('[data-group-chat] [data-msg="1.1"] [data-msg-action="more"]').boundingBox()
       const sheet = await page.locator("[role=menu]").first().boundingBox()
