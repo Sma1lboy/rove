@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { t } from "../src/i18n/index.ts"
 import { day, dayClock } from "../src/lib/when.ts"
-import { duration } from "../src/transcript/transcript-parts.tsx"
+import { duration } from "../src/transcript/live/durations.ts"
 
 const DAY = 86_400_000
 
