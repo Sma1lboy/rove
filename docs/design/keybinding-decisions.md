@@ -1234,6 +1234,14 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - One press does one thing: with a question open the running turn goes on, and only the next `esc` stops it. Holding the key counts as one press.
 - Permission cards and space button cards are never skipped by `esc`. In the Inbox `esc` still folds the open row, and the card's × skips it there.
 - The TUI gets no key: its question dialog has a Skip row under the options.
+- Withdrawn 2027-01-01, see the next section.
+
+## `esc` only leaves a question card in chat (2027-01-01, PROPOSED)
+
+- **`esc` no longer skips a question.** One stray press answered it, and a skip counts as an answer. Only the card's × skips now.
+- With a question open, `esc` on the card or in the empty message box takes the focus off it and does nothing else: the question stays and the running turn goes on. The stop button stops the turn.
+- With no question open, `esc` in an empty message box stops the running turn as before, also at a permission card.
+- The Inbox is unchanged: `esc` folds the open row, and the card's × skips it there.
 - Waiting on owner sign-off.
 
 ## `alt+enter` stops the turn and sends in chat (2026-12-26, PROPOSED)

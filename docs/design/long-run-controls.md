@@ -337,7 +337,7 @@ stateDiagram-v2
 - **Withdraw:** `rove api gate-withdraw --gate g-12`, or `d` on the Inbox row.
   Closes an open gate, or an answered one still `undelivered` (the owner's
   explicit close; the answer is dropped). Task deletion closes both kinds.
-- **Skip:** × or `esc` on the web card, or the last row of the TUI dialog. RPC
+- **Skip:** × on the web card, or the last row of the TUI dialog. RPC
   `gate.skip` closes the gate as `withdrawn` with a `skipped` time, and
   `gate.unskip` reopens it for 8 seconds. A bot hears it with its next message;
   any other session is told after those 8 seconds, so it does not wait forever.

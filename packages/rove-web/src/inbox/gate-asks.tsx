@@ -296,7 +296,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
       onKeyDown={(e) => {
         if (!steps.skip || !plainEscape(e.nativeEvent) || overlayOpen()) return
         e.preventDefault()
-        steps.skip()
+        ;(document.activeElement as HTMLElement | null)?.blur()
       }}
     >
       <GateHead steps={steps} className={`${LIVE_MENU_TITLE} whitespace-pre-wrap`} />
