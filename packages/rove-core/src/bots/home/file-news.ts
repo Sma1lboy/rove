@@ -4,7 +4,7 @@ import { writeTextAtomicSync } from "@sma1lboy/rove-daemon/daemon/infra/json-fil
 import { OWNER_ONLY_FILE_MODE } from "@sma1lboy/rove-daemon/daemon/infra/owner-only.ts"
 import { headlessLivePath, readHeadlessLive } from "../../engine/headless/live.ts"
 import type { FileNews } from "../../types/engine.ts"
-import { readBotFile, readMemory } from "../bot-files.ts"
+import { lockedHome, readBotFile, readMemory } from "../bot-files.ts"
 import { BOT_FILES, botHome, getBot } from "../store.ts"
 import { OPEN_TOPIC, loadedIndex } from "./memory-lines.ts"
 
@@ -190,12 +190,23 @@ export function wroteFiles(seat: Seat, engine: string, before: Known | null, nam
   saveKnown(seat, engine, { name: before.name === after.name ? known.name : after.name, files })
 }
 
-export async function asOwnWrite<T>(seat: Seat, run: () => T | Promise<T>): Promise<T> {
-  const engine = readHeadlessLive(headlessLivePath(seat.taskId, seat.tabId))?.engine
+const engineAt = (seat: Seat) => readHeadlessLive(headlessLivePath(seat.taskId, seat.tabId))?.engine
+
+export function asOwnWrite<T>(seat: Seat, run: () => T): T {
+  return lockedHome(seat.botId, undefined, () => {
+    const engine = engineAt(seat)
+    const before = engine ? botFilesNow(seat.botId) : null
+    const result = run()
+    if (engine) wroteFiles(seat, engine, before)
+    return result
+  })
+}
+
+export async function asOwnRename(seat: Seat, run: () => Promise<void>): Promise<void> {
+  const engine = engineAt(seat)
   const before = engine ? botFilesNow(seat.botId) : null
-  const result = await run()
-  if (engine) wroteFiles(seat, engine, before)
-  return result
+  await run()
+  if (engine) wroteFiles(seat, engine, before, "SOUL.md")
 }
 
 export function forgetSeat(botId: string, taskId: string): void {

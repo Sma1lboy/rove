@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
 import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
-import { asOwnWrite } from "@sma1lboy/rove-core/bots/home/file-news.ts"
+import { type Seat, asOwnRename, asOwnWrite } from "@sma1lboy/rove-core/bots/home/file-news.ts"
 import type { BotRecord } from "@sma1lboy/rove-core/bots/store.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
@@ -55,9 +55,19 @@ export async function selfBot(ctx: VerbContext): Promise<BotRecord> {
   return bot
 }
 
-export async function ownWrite<T>(ctx: VerbContext, botId: string, run: () => T | Promise<T>): Promise<T> {
+async function seatOf(ctx: VerbContext, botId: string): Promise<Seat | null> {
   const self = await selfDeps.self(ctx)
-  return self?.tabId ? asOwnWrite({ botId, taskId: self.taskId, tabId: self.tabId }, run) : run()
+  return self?.tabId ? { botId, taskId: self.taskId, tabId: self.tabId } : null
+}
+
+export async function ownWrite<T>(ctx: VerbContext, botId: string, run: () => T): Promise<T> {
+  const seat = await seatOf(ctx, botId)
+  return seat ? asOwnWrite(seat, run) : run()
+}
+
+export async function ownRename(ctx: VerbContext, botId: string, run: () => Promise<void>): Promise<void> {
+  const seat = await seatOf(ctx, botId)
+  await (seat ? asOwnRename(seat, run) : run())
 }
 
 export function textOf(ctx: VerbContext, name = "text"): string {

@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process"
+import { once } from "node:events"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -11,7 +13,7 @@ import {
 import { withFileNews, withoutHandoffs, wrapHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { asOwnWrite, knowFilesFromHere, takeFileNews } from "@sma1lboy/rove-core/bots/home/file-news.ts"
 import { editLine, loadedIndex } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
-import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { HostTurnState } from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
 import { hostHandoff, watchOwnWrites } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { type HeadlessHost, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
@@ -62,6 +64,25 @@ it("a change reaches the other conversation as its exact lines, once, and never 
   expect(takeFileNews(B, "claude")).not.toBeNull()
   news?.seen()
   expect(takeFileNews(B, "claude")).toBeNull()
+})
+
+it("a line another conversation writes while this one waits for its turn is still told to this one", async () => {
+  const [lock, memory] = [".files.lock", "MEMORY.md"].map((name) => JSON.stringify(join(botHome("clio"), name)))
+  const other = spawn(process.execPath, [
+    "-e",
+    `const fs = require("node:fs")
+fs.writeFileSync(${lock}, process.pid + ":other")
+console.log("holds the lock")
+setTimeout(() => {
+  fs.appendFileSync(${memory}, "- from the other\\n")
+  fs.unlinkSync(${lock})
+}, 300)`,
+  ])
+  await once(other.stdout, "data")
+  await asOwnWrite(A, () => appendMemory("clio", undefined, "- mine"))
+  expect(shown(wrapHandoff(ID, takeFileNews(A, "claude")?.text ?? "", "hi"))?.fileNews).toEqual({
+    files: [{ name: "MEMORY.md", lines: ["+ - from the other"] }],
+  })
 })
 
 it("an edited line reaches the other conversation as one line gone and one new, without its time", async () => {

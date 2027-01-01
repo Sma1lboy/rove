@@ -51,6 +51,20 @@ function topicOf(ctx: VerbContext, bot: BotRecord): string | undefined {
 
 const withIndex = (bot: BotRecord) => ({ index: indexSize(readMemory(bot.id).text) })
 
+async function reminded(
+  ctx: VerbContext,
+  bot: BotRecord,
+  text: string,
+  at?: number,
+): Promise<{ reminderError?: string }> {
+  try {
+    await remind(daemonOf(ctx), getBot(bot.id) ?? bot, text, at)
+    return {}
+  } catch (err) {
+    return { reminderError: errorMessage(err) }
+  }
+}
+
 async function read(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
   return guarded(() => readMemory(bot.id, topicOf(ctx, bot)))
@@ -64,8 +78,8 @@ async function addOpen(ctx: VerbContext, bot: BotRecord, given: string): Promise
   if (at === null) throw new ApiError('--at takes a local time like "2026-12-28 10:00"', "BAD_FLAG")
   const now = Date.now()
   const noted = guarded(() => editMemory(bot.id, OPEN_TOPIC, (old) => noteOpen(old, text, now, { at, asked })))
-  await remind(daemonOf(ctx), getBot(bot.id) ?? bot, noted.text, asked ? undefined : (at ?? now + 60 * 60_000))
-  return { added: true, path: noted.path, version: noted.version }
+  const reminder = await reminded(ctx, bot, noted.text, asked ? undefined : (at ?? now + 60 * 60_000))
+  return { added: true, path: noted.path, version: noted.version, ...reminder }
 }
 
 async function add(ctx: VerbContext): Promise<unknown> {
@@ -113,9 +127,9 @@ async function edit(ctx: VerbContext): Promise<unknown> {
       }),
     ),
   )
-  if (open) await remind(daemonOf(ctx), getBot(bot.id) ?? bot, res.text)
+  const more = open ? await reminded(ctx, bot, res.text) : withIndex(bot)
   const { was, now } = done.edit ?? {}
-  return { was, now, path: res.path, version: res.version, ...(open ? {} : withIndex(bot)) }
+  return { was, now, path: res.path, version: res.version, ...more }
 }
 
 async function remove(ctx: VerbContext): Promise<unknown> {
@@ -135,8 +149,10 @@ async function save(ctx: VerbContext): Promise<unknown> {
   const res = await ownWrite(ctx, bot.id, () =>
     guarded(() => replaceMemory(bot.id, topic, text, ctx.args.require("expect"))),
   )
-  if (res.replaced && open) await remind(daemonOf(ctx), getBot(bot.id) ?? bot, res.text)
-  if (res.replaced) return { saved: true, path: res.path, version: res.version, ...(open ? {} : withIndex(bot)) }
+  if (res.replaced) {
+    const more = open ? await reminded(ctx, bot, res.text) : withIndex(bot)
+    return { saved: true, path: res.path, version: res.version, ...more }
+  }
   throw new ApiError(
     `${res.path} changed since you read it (another chat of yours wrote to it). Nothing was overwritten: your text is kept at ${res.kept}. Read it again with \`memory\`, merge, and save with the new version.`,
     "MEMORY_CHANGED",
@@ -161,7 +177,7 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
     name: "memory-add",
     brief: "Save a new memory with its index line, or add text to one.",
     group: "edit",
-    summary: `Save a memory. With --type and --description it writes memory/<topic>.md and its line in MEMORY.md together, and refuses a topic that exists. Without them it appends the text to an existing memory, unless it is already there. Your chat and every group you are in share one lock, and Rove keeps the \`modified\` time. \`--topic open\` is the list of things left with the owner: Rove dates the line, a line with the same text is replaced, and Rove wakes you to ask when your chat has been still for an hour (or at --at) and the owner is using Rove, or when they come back to it. ${WHO} ${INDEX} Returns { added, path, version, index }.`,
+    summary: `Save a memory. With --type and --description it writes memory/<topic>.md and its line in MEMORY.md together, and refuses a topic that exists. Without them it appends the text to an existing memory, unless it is already there. Your chat and every group you are in share one lock, and Rove keeps the \`modified\` time. \`--topic open\` is the list of things left with the owner: Rove dates the line, a line with the same text is replaced, and Rove wakes you to ask when your chat has been still for an hour (or at --at) and the owner is using Rove, or when they come back to it. ${WHO} ${INDEX} Returns { added, path, version, index }; \`reminderError\` means the open line is saved and Rove sets its reminder at the next start.`,
     flags: [
       ...TEXT_FLAGS,
       TOPIC,
@@ -237,7 +253,7 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
     name: "memory-save",
     brief: "Replace your MEMORY.md or a topic file, if it is still the version you read.",
     group: "edit",
-    summary: `Replace your MEMORY.md (or memory/<topic>.md) with new text, only if it is still the version you read. When it changed meanwhile nothing is overwritten: your text is kept in memory/conflicts/ and MEMORY_CHANGED tells you to read again and merge. ${WHO} ${INDEX} Returns { saved, path, version, index }.`,
+    summary: `Replace your MEMORY.md (or memory/<topic>.md) with new text, only if it is still the version you read. When it changed meanwhile nothing is overwritten: your text is kept in memory/conflicts/ and MEMORY_CHANGED tells you to read again and merge. It makes no new memory: that is \`memory-add\`. ${WHO} ${INDEX} Returns { saved, path, version, index }.`,
     flags: [
       ...TEXT_FLAGS,
       TOPIC,

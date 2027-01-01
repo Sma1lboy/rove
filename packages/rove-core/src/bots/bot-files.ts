@@ -32,12 +32,17 @@ function botFilePath(id: string, file: string, homeDir?: string): string {
   return plainFile(join(botHome(id, homeDir), file))
 }
 
-function lockedHome<T>(id: string, homeDir: string | undefined, run: () => T): T {
+let held: string | null = null
+
+export function lockedHome<T>(id: string, homeDir: string | undefined, run: () => T): T {
   const path = join(botHome(id, homeDir), ".files.lock")
+  if (held === path) return run()
   const token = acquireSync(path)
+  held = path
   try {
     return run()
   } finally {
+    held = null
     releaseSync(path, token)
   }
 }
@@ -212,6 +217,10 @@ export function replaceMemory(
   return lockedHome(id, homeDir, () => {
     const current = readOrEmpty(path)
     if (memoryVersion(current) === expected) {
+      if (topic !== undefined && topic !== OPEN_TOPIC && !lstatSync(path, { throwIfNoEntry: false }))
+        throw new Error(
+          `there is no memory/${topic}.md: make it with \`memory-add --topic ${topic} --type … --description "one line"\`, which also gives it a line in MEMORY.md`,
+        )
       return { ...commit(id, topic, path, current, text, homeDir), replaced: true as const }
     }
     const home = botHome(id, homeDir)

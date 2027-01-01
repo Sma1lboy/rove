@@ -312,6 +312,26 @@ it("memory-save from a stale read overwrites nothing and keeps both texts, and t
   expect(await api("memory-save", ["--text", "merged\n", "--expect", fresh.version])).toMatchObject({ saved: true })
 })
 
+it("memory-save makes no new memory: it names memory-add, which also writes the index line", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  const { version } = (await api("memory", ["--topic", "fresh"])) as { version: string }
+  const save = () => api("memory-save", ["--topic", "fresh", "--text", "x", "--expect", version])
+  await expect(save()).rejects.toThrow("memory-add --topic fresh")
+  expect(existsSync(join(botHome("scout"), "memory", "fresh.md"))).toBe(false)
+})
+
+it("a line of the open list that was saved is reported as saved, whatever happens to its reminder", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  const daemon = {
+    request: async () => {
+      throw new Error("daemon connection closed")
+    },
+  } as unknown as DaemonRpc
+  const add = invokeVerb("memory-add", ["--topic", "open", "--text", "call the bank"], { client: daemon })
+  expect(await add).toMatchObject({ added: true, reminderError: "daemon connection closed" })
+  expect(memoryFile("open")).toContain("call the bank")
+})
+
 it("memory files and folders that link out of the bot's home are refused", async () => {
   me = { taskId: "T-scout", tabId: "tab-1" }
   const outside = mkdtempSync(join(tmpdir(), "rove-outside-"))
