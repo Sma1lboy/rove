@@ -4,7 +4,7 @@ import type { Asked } from "./question.ts"
 
 export const ENGINE_NOTICE = /(?:^|\n)\s*⚠\uFE0F?\s*((?:Individual quota reached|Error)\b[^\n]*)\s*$/
 
-const WHOLE_NOTICE = /^\n⚠\uFE0F? (?:Individual quota reached|Error)\b[^\n]*\n$/
+const QUOTA_NOTICE = /(?:^|\n)\s*⚠\uFE0F?\s*(Individual quota reached\b[^\n]*)\s*$/
 
 export interface AcpHeadlessState {
   readonly group: boolean
@@ -17,6 +17,7 @@ export interface AcpHeadlessState {
   stopped: boolean
   readonly tools: Set<string>
   readonly openTools: Set<string>
+  background: ReadonlySet<string>
   reply: string
   step: unknown
   midStep: boolean
@@ -37,16 +38,25 @@ export function endTurnAfter(state: AcpHeadlessState, host: HeadlessHost, after:
   state.resting = setTimeout(() => {
     state.resting = null
     if (state.permission || state.asked) return
-    if (state.failed) return state.cancel()
+    const left = [...state.openTools]
+    if (state.failed && left.some((id) => !state.background.has(id))) return
+    if (state.failed && left.length === 0) return state.cancel()
+    const error = state.failed ? QUOTA_NOTICE.exec(state.reply)?.[1] : undefined
+    if (state.failed) settleReply(state, host)
+    state.background = new Set(left)
     state.rested = true
     host.update({ background: true })
-    host.turnEnd()
+    host.turnEnd(error)
   }, after)
 }
 
 export function noticed(text: string, state: AcpHeadlessState, host: HeadlessHost): void {
-  state.failed = WHOLE_NOTICE.test(text)
+  state.failed = text.startsWith("\n") && QUOTA_NOTICE.test(text)
   if (state.failed) endTurnAfter(state, host, REST_MS)
+}
+
+export function toolDone(id: string, state: AcpHeadlessState, host: HeadlessHost): void {
+  if (state.openTools.delete(id) && state.failed) endTurnAfter(state, host, REST_MS)
 }
 
 export function stir(state: AcpHeadlessState, host: HeadlessHost): void {
@@ -67,7 +77,7 @@ export function stepEnded(update: AcpSessionUpdate, state: AcpHeadlessState, hos
 }
 
 export function settleReply(state: AcpHeadlessState, host: HeadlessHost): void {
-  const said = state.reply.replace(ENGINE_NOTICE, "")
+  const said = state.reply.replace(QUOTA_NOTICE, "")
   if (said.trim()) host.settle(said)
   state.reply = ""
 }

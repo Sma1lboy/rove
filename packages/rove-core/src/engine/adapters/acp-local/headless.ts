@@ -23,6 +23,7 @@ import {
   settleReply,
   stepEnded,
   stir,
+  toolDone,
 } from "./open-turn.ts"
 import { type AcpNewSessionResult, type AcpPromptResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
 import { type Asked, answerAsked, askedIn } from "./question.ts"
@@ -120,7 +121,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
           ranTool(id, state, host)
           host.tool(acpToolLine(update))
         } else if (update.status === "completed" || update.status === "failed") {
-          state.openTools.delete(id)
+          toolDone(id, state, host)
           host.tool(null)
         }
       } else if (kind === "usage_update") {
@@ -318,6 +319,7 @@ async function runAcpHeadless(
     stopped: false,
     tools: new Set<string>(),
     openTools: new Set<string>(),
+    background: new Set<string>(),
     reply: "",
     step: undefined,
     midStep: false,
@@ -367,6 +369,7 @@ async function runAcpHeadless(
     state.unanswered = false
     state.joined = false
     state.failed = false
+    state.background = new Set()
     let failure: string | undefined
     let stopReason: string | undefined
     const one = async (promptText: string): Promise<void> => {
@@ -375,8 +378,12 @@ async function runAcpHeadless(
       stopReason = result.stopReason
       if (state.blocked) throw new Error(state.blocked)
       const failed = ENGINE_NOTICE.exec(state.reply)
-      settleReply(state, host)
-      if (failed) throw new Error(failed[1])
+      if (!failed) settleReply(state, host)
+      else {
+        const said = state.reply.slice(0, failed.index)
+        if (said.trim()) host.settle(said)
+        throw new Error(failed[1])
+      }
     }
     try {
       if (text === "/clear") {
@@ -401,7 +408,7 @@ async function runAcpHeadless(
     } catch (err) {
       failure = messageOf(err)
     }
-    const owed = !failure && state.unanswered && stopReason === "cancelled"
+    const owed = !state.failed && state.unanswered && stopReason === "cancelled"
     if (state.resting) clearTimeout(state.resting)
     state.resting = null
     const error = failure ?? (stopReason === "refusal" ? "refused" : undefined)
