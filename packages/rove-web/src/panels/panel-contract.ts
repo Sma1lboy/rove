@@ -1,5 +1,7 @@
+import { openBehind } from "../browser/browser-tabs.ts"
+import { fileAddress } from "../browser/browser-url.ts"
 import type { PanelKind } from "./panel-model.ts"
-import { type TaskPanel, rereadFile, restoreDiff, showBrowser, showFile, showKind } from "./panel-model.ts"
+import { type TaskPanel, editBrowser, rereadFile, restoreDiff, showBrowser, showFile, showKind } from "./panel-model.ts"
 
 export interface PanelPush {
   readonly taskId: string
@@ -56,6 +58,11 @@ export function planPanelPush(push: PanelPush, here: { taskId: string | null; na
     ...(push.newTab ? { newTab: true as const } : {}),
     show: !push.reload && here.taskId === push.taskId && !here.narrow,
   }
+}
+
+export function applyBehind(panel: TaskPanel, plan: PanelPlan): TaskPanel {
+  const address = plan.url ?? (plan.tab === "browser" && plan.path ? fileAddress(plan.path) : null)
+  return address ? editBrowser(panel, (col) => openBehind(col, address)) : panel
 }
 
 export function applyPlan(panel: TaskPanel, plan: PanelPlan, at: number): TaskPanel {

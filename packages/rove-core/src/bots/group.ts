@@ -39,6 +39,7 @@ export interface GroupReply {
   readonly at?: number
   readonly board?: readonly string[]
   readonly offer?: GroupOffer
+  readonly pages?: readonly GroupPage[]
   readonly text?: string
   readonly round?: number
   readonly ask?: HeadlessAsk
@@ -69,6 +70,13 @@ export interface GroupFile {
   readonly bytes: number
 }
 
+export interface GroupPage {
+  readonly taskId: string
+  readonly view: "browser" | "files" | "diff"
+  readonly url?: string
+  readonly path?: string
+}
+
 export interface GroupQuote {
   readonly ref: string
   readonly member?: GroupMember
@@ -78,6 +86,7 @@ export interface GroupQuote {
 export interface GroupPost {
   readonly text: string
   readonly files?: readonly GroupFile[]
+  readonly pages?: readonly GroupPage[]
   readonly quote?: GroupQuote
   readonly thread?: string
 }

@@ -61,8 +61,9 @@ const openFile = async (page: Page) => {
   await seen(page, `.app > main button[title$="/${FILE}"]`).last().tap({ position: { x: 8, y: 14 } })
   await seen(page, '[data-nav="browser-menu"]').waitFor()
 }
+const reachSites = (page: Page) => page.evaluate(() => Reflect.get(window, "__roveDemo").put("browser.probe", { reachable: true, frameable: true }))
 const visitSite = async (page: Page) => {
-  await page.evaluate(() => Reflect.get(window, "__roveDemo").put("browser.probe", { reachable: true, frameable: true }))
+  await reachSites(page)
   const address = page.getByRole("textbox", { name: "Address" }).filter({ visible: true })
   await address.fill(SITE)
   await address.press("Enter")
@@ -74,6 +75,24 @@ const diffFromFile = async (page: Page) => {
   await menuPick(page, '[data-nav="browser-menu"]', "Views", "Diff")
   await seen(page, 'section[data-kind="diff"]').waitFor()
 }
+
+const SHOWN = "shown "
+const tapShown = (name: string, shows: (page: Page) => Promise<unknown>) => async (page: Page) => {
+  const button = seen(page, '[data-tp-part="shown-page"]').filter({ hasText: name })
+  const box = await button.boundingBox()
+  if (!box || box.height < 44) throw new Error(`the button for ${name} is ${box?.height} px high`)
+  await reachSites(page)
+  await button.tap()
+  await shows(page)
+}
+const shownPage = tapShown("index.html", async (page) => {
+  await seen(page, '[data-nav="browser-menu"]').waitFor()
+  await until(async () => (await Promise.all(page.frames().map((frame) => frame.getByText("Corner Bakery").count().catch(() => 0)))).some(Boolean), 5_000).then((ok) => {
+    if (!ok) throw new Error("the page an agent opened is not drawn")
+  })
+})
+const shownAddress = tapShown("example.com", (page) => page.locator(`iframe[src="${SITE}"]`).filter({ visible: true }).waitFor())
+const shownDiff = tapShown("changes", (page) => seen(page, 'section[data-kind="diff"]').waitFor())
 
 interface Chat {
   readonly name: string
@@ -93,9 +112,11 @@ const CHATS: readonly Chat[] = [
       file: openFile,
       diff: diffFromFile,
       space: (page) => menuPick(page, '[data-nav="bot-more"]', SPACE),
+      [`${SHOWN}page`]: shownPage,
+      [`${SHOWN}address`]: shownAddress,
     },
   },
-  { name: "group", row: "Release planning", opens: { file: openFile } },
+  { name: "group", row: "Release planning", opens: { file: openFile, [`${SHOWN}page`]: shownPage } },
   {
     name: "session",
     row: "Bump stripe SDK to 19",
@@ -108,6 +129,9 @@ const CHATS: readonly Chat[] = [
       file: openFile,
       diff: (page) => menuPick(page, '[data-nav="view"]', "Diff"),
       space: (page) => menuPick(page, '[data-nav="spaces"]', SPACE),
+      [`${SHOWN}page`]: shownPage,
+      [`${SHOWN}address`]: shownAddress,
+      [`${SHOWN}changes`]: shownDiff,
     },
   },
 ]
@@ -147,9 +171,9 @@ export async function insideChat(browser: Browser, origin: string, full = false,
           const page = await context.newPage()
           page.setDefaultTimeout(6_000)
           const wrong: string[] = []
-          const shoot = (at: string) => shots && way === "button" && page.screenshot({ path: `${shots}/${colorScheme}-${chat.name}-${what}-${at}.png` })
+          const shoot = (at: string) => shots && way === "button" && page.screenshot({ path: `${shots}/${colorScheme}-${chat.name}-${what.replace(" ", "-")}-${at}.png` })
           try {
-            await page.goto(`${origin}/demo.html?bots`)
+            await page.goto(`${origin}/demo.html?bots${what.startsWith(SHOWN) ? "&shown" : ""}`)
             await words(page, chat.row).tap()
             await seen(page, composer).first().waitFor()
             await still(page)
@@ -157,6 +181,7 @@ export async function insideChat(browser: Browser, origin: string, full = false,
             if (before.bar !== HEIGHT - SAFE.bottom - 56) wrong.push(`the chat's bar is at ${before.bar}`)
             await open(page)
             await until(async () => (await measure(page)).composer === null, 3_000)
+            if (what === "space") await seen(page, "[data-space-seen]").first().waitFor()
             await still(page)
             await page.waitForTimeout(300)
             const inside = await measure(page)
