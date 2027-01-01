@@ -107,7 +107,13 @@ function Item({ name, title, sum, sub }: { name: ReactNode; title: string; sum: 
     <div className={USG_ITEM}>
       <UsageLine name={name} title={title} value={<TokensAndUsd sum={sum} />} />
       <span className={`block truncate ${USG_SUB}`}>
-        {[sub, `${sum.turns}t`, formatDuration(sum.ms)].filter(Boolean).join(" · ")}
+        {[
+          sub,
+          fill(t(sum.turns === 1 ? "usage.turnsOne" : "usage.turns"), { count: sum.turns }),
+          formatDuration(sum.ms),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </span>
     </div>
   )

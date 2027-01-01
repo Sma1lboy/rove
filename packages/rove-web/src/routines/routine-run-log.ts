@@ -1,4 +1,5 @@
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import { span } from "../lib/when.ts"
 
 export const OUTCOMES = ["ok", "blocked", "failed", "skipped"] as const
 export type Outcome = (typeof OUTCOMES)[number]
@@ -36,11 +37,11 @@ export function runDurationMs(
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.max(0, Math.round(ms))}ms`
   const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return `${seconds}s`
+  if (seconds < 60) return span(seconds, "second")
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m`
+  if (minutes < 60) return span(minutes, "minute")
   const hours = Math.floor(minutes / 60)
-  return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`
+  return [span(hours, "hour"), minutes % 60 > 0 && span(minutes % 60, "minute")].filter(Boolean).join(" ")
 }
 
 export function filterRuns(runs: readonly AutomationRun[], outcome: Outcome | null): AutomationRun[] {

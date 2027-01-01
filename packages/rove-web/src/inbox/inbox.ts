@@ -2,6 +2,7 @@ import { type InboxSection, gateWaitRetries, inboxSection, orderInbox } from "@s
 import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { AttentionRow, GateRow, TabRow, TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { span } from "../lib/when.ts"
 import type { Tone } from "../rail/rail-glyphs.ts"
 
 export interface InboxBadge {
@@ -43,12 +44,12 @@ export function inboxBadge(state: string, interrupted = false, owed?: GateRow): 
 
 export function compactAge(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
-  if (s < 60) return `${s}s`
+  if (s < 60) return span(s, "second")
   const m = Math.round(s / 60)
-  if (m < 60) return `${m}m`
+  if (m < 60) return span(m, "minute")
   const h = Math.round(m / 60)
-  if (h < 48) return `${h}h`
-  return `${Math.round(h / 24)}d`
+  if (h < 48) return span(h, "hour")
+  return span(Math.round(h / 24), "day")
 }
 
 export const isRoutineState = (state: string): boolean => state === "routine_failed"

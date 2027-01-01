@@ -102,9 +102,27 @@ export function runsOf(node: Text, cs: CSSStyleDeclaration, view: Edges, letter:
     add(from, from + first)
     from += first
   }
-  if (keeps)
-    for (const line of data.slice(from).matchAll(/[^\n]+/g)) rows(from + line.index, from + line.index + line[0].length)
-  else rows(from, data.length)
+  if (keeps) {
+    const lines = [...data.slice(from).matchAll(/[^\n]+/g)].map((line) => [
+      from + line.index,
+      from + line.index + line[0].length,
+    ])
+    const seen = (first: number, last: number): void => {
+      const [start, end] = [lines[first]?.[0], lines[last]?.[1]]
+      if (start === undefined || end === undefined) return
+      if (first === last) {
+        rows(start, end)
+        return
+      }
+      range.setStart(node, start)
+      range.setEnd(node, end)
+      if (!touches(range.getBoundingClientRect(), view, 24)) return
+      const half = (first + last) >> 1
+      seen(first, half)
+      seen(half + 1, last)
+    }
+    seen(0, lines.length - 1)
+  } else rows(from, data.length)
   return runs
 }
 

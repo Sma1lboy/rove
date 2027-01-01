@@ -1,5 +1,5 @@
 import { type Cut, type Drawing, FIRST, type Pair, type Place, type Scene, deskOf } from "./desk.ts"
-import { collapsedBorders, drawBars, framingOf, guttersOf, isSealed, shadowUnder } from "./frame.ts"
+import { collapsedBorders, drawBars, framingOf, guttersOf, isSealed, rowLook, shadowUnder } from "./frame.ts"
 import {
   type Edges,
   type Matrix,
@@ -96,6 +96,14 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
   const holders = holdersOf(scene)
   const letters = usesLetters(doc)
   const above: Element[] = []
+  const lows = new Map<Part, number>()
+  const spans = new Map<Element | null, boolean>()
+  const spanned = (row: Element): boolean => {
+    const home = row.parentElement
+    const has = spans.get(home) ?? home?.querySelector(":scope > tr > [rowspan]") != null
+    spans.set(home, has)
+    return has
+  }
   desk.seen(doc)
 
   const inner = (el: Element, cs: CSSStyleDeclaration, place: Place): void => {
@@ -212,7 +220,12 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
     const gap = framingOf(el, cs)
     const look =
       shown && !native ? (canvas ? boxLook(cs).replace(/background-[\w-]+:[^;]*;/g, "") : boxLook(cs, !collapsed)) : ""
-    const bordered = look !== "" && !collapsed && !gap
+    const rects = look === "" || own || gap || /^table/.test(cs.display) ? [] : [...el.getClientRects()]
+    const pieces = rects.length > 1 && straight(all) ? rects.filter((one) => one.width > 0 && one.height > 0) : []
+    const row = cs.display === "table-row" && spanned(el)
+    const low = row && look !== "" && !own && cs.position === "static"
+    const apart = gap !== null || pieces.length > 0 || low
+    const bordered = look !== "" && !collapsed && !apart
     const padded = /content/.test(`${cs.backgroundOrigin} ${cs.backgroundClip} ${cs.maskOrigin} ${cs.maskClip}`)
     const over =
       !clips || el === doc.documentElement || el === doc.body
@@ -226,13 +239,19 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
       stacks ? "isolation:isolate;" : "",
       effectsOf(cs),
       over,
-      gap ? "" : look,
+      apart ? "" : look,
       own ? matrixCss(own.matrix) : "",
       padded ? `padding:${cs.padding};` : "",
     ].join("")
-    const made = part("div", desk.linked(css, scene, r), placed(...spot, ...size), look !== "" && !gap)
+    const made = part("div", desk.linked(css, scene, r), placed(...spot, ...size), look !== "" && !apart)
     const under = shown && !own && look !== "" ? shadowUnder(cs, spot, size) : null
     if (under) place.part.kids.push(under)
+    if (row) {
+      const at = lows.get(place.part) ?? place.part.kids.length
+      const under = low ? rowLook(el, cs, r, place.m, look, scene) : []
+      place.part.kids.splice(at, 0, ...under)
+      lows.set(place.part, at + under.length)
+    }
     place.part.kids.push(made)
     if (gap && look)
       made.kids.push(
@@ -243,6 +262,16 @@ function drawTree(root: Element, from: Place, scene: Scene): void {
           true,
         ),
       )
+    for (const [i, one] of pieces.entries()) {
+      const back = times(place.m, moved(...spot))
+      const wide = sizeIn(back, one)
+      const on = spotOf(one, back, wide)
+      const open = (side: string) => `border-${side}:0;border-${side}-left-radius:0;border-${side}-right-radius:0;`
+      const slice = `${i > 0 ? open("top") : ""}${i < pieces.length - 1 ? open("bottom") : ""}`
+      const whole = cs.getPropertyValue("box-decoration-break") === "clone"
+      if (on)
+        made.kids.push(part("div", desk.linked(look + (whole ? "" : slice), scene, one), placed(...on, ...wide), true))
+    }
     const [left, top] = [px(cs.borderLeftWidth), px(cs.borderTopWidth)]
     const inset: Pair = [
       (bordered ? left : 0) + (padded ? px(cs.paddingLeft) : 0),

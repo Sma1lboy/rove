@@ -1,7 +1,7 @@
 import { BLANK, HATCH, filesOf } from "./files.ts"
 import { type Face, type Used, facesIn, fitting, fontCss, hasUnread } from "./fonts.ts"
 import { type Edges, type Matrix, areaOf, hull, meet, touches } from "./geometry.ts"
-import { type Part, escaped, sheetOf } from "./sheet.ts"
+import { type Part, copied, escaped, sheetOf } from "./sheet.ts"
 
 export const LOST = ["image", "video", "canvas", "frame", "part", "tilt", "font"] as const
 export type Lost = (typeof LOST)[number]
@@ -163,7 +163,7 @@ export function deskOf(win: Window & typeof globalThis, width: number, height: n
         const found = text && new win.DOMParser().parseFromString(text, "image/svg+xml").getElementById(id)
         if (!found) return null
         found.setAttribute("id", name)
-        return new win.XMLSerializer().serializeToString(found)
+        return sheet.write(copied(found))
       }
       sprites.set(key, [name, later(`sprite ${key}`, load, "", () => miss("image", r, scene))])
       return name
@@ -181,7 +181,7 @@ export function deskOf(win: Window & typeof globalThis, width: number, height: n
           for (const one of [found, ...found.querySelectorAll("*")])
             for (const { value } of one.attributes)
               for (const [, next = ""] of value.matchAll(/(?:url\(["']?|^)#([^"')\s]+)/g)) refs.set(next, owner)
-          const text = new win.XMLSerializer().serializeToString(found)
+          const text = sheet.write(copied(found))
           defs.push(NESTED.test(found.localName) ? text : `<defs>${text}</defs>`)
         }
       }
