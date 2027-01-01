@@ -157,7 +157,7 @@ export function mergeActivityHooks(
     if (kept.length > 0) hooks[event] = kept
     else delete hooks[event]
   }
-  return Object.keys(hooks).length > 0 ? { ...restSettings, hooks } : { ...restSettings }
+  return Object.keys(hooks).length > 0 ? { ...current, hooks } : { ...restSettings }
 }
 
 const RETIRED_WATCH_EVENT = "PostToolUse"
@@ -170,5 +170,5 @@ export function removeWorktreeWatchHook(current: Record<string, unknown>): Recor
   const kept = removeRoveHooks(prior, ["worktree-created"])
   if (kept.length > 0) hooks[RETIRED_WATCH_EVENT] = kept
   else delete hooks[RETIRED_WATCH_EVENT]
-  return Object.keys(hooks).length > 0 ? { ...restSettings, hooks } : { ...restSettings }
+  return Object.keys(hooks).length > 0 ? { ...current, hooks } : { ...restSettings }
 }

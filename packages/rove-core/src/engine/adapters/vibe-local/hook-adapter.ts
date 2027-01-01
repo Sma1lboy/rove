@@ -21,6 +21,7 @@ import {
   editTomlConfig,
   isRoveTomlHookTable,
   removeTomlHookBlock,
+  tomlRefusal,
   wrapTomlHookBlock,
 } from "../../hooks/toml-hook-block.ts"
 
@@ -88,14 +89,17 @@ export class VibeHookAdapter implements EngineHookAdapter {
 
   async installActivityHooks(settingsFilePath: string, opts: { toolEvents?: boolean } = {}): Promise<HookEditOutcome> {
     if (!existsSync(dirname(settingsFilePath))) return { ok: true }
-    await editTomlConfig(settingsFilePath, (cur) =>
+    return editTomlConfig(settingsFilePath, (cur) =>
       appendTomlHookBlock(removeVibeHookBlock(cur), renderVibeHookBlock(undefined, opts)),
     )
-    return { ok: true }
   }
 
   async removeActivityHooks(settingsFilePath: string): Promise<void> {
     if (existsSync(settingsFilePath)) await editTomlConfig(settingsFilePath, removeVibeHookBlock)
+  }
+
+  hookConfigRefusal(raw: string): string | undefined {
+    return tomlRefusal(raw)
   }
 
   supportsWorktreeSync(): boolean {

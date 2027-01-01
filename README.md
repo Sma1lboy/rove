@@ -99,7 +99,7 @@ rove api send --task-id <id> --prompt "Run the integration suite too."
 rove api land --task-id <id>
 ```
 
-`rove skill install` teaches a coding agent to drive that loop. Every verb, flag and exit code is in the [Agent API reference](https://docs.rove.run/rove/api).
+Rove teaches every coding agent it finds to drive that loop. Every verb, flag and exit code is in the [Agent API reference](https://docs.rove.run/rove/api).
 
 ## Mods
 

@@ -275,13 +275,12 @@ describe("footer hint clicks", () => {
 })
 
 describe("welcome dialog — questions then keyboard basics", () => {
-  it("asks the skill question alone when no shell is detected, then shows the keyboard page", async () => {
+  it("asks nothing when no shell is detected and goes on to the keyboard page", async () => {
     const { frame, mockInput } = await renderComponent(
       <WelcomeDialogView
         probe={() => Promise.resolve({ engines: ["codex"], signedOut: [], git: true })}
         shell={null}
         onDone={NOOP}
-        installSkill={() => "Installed for Codex"}
       />,
       {
         width: 100,
@@ -292,11 +291,6 @@ describe("welcome dialog — questions then keyboard basics", () => {
     expect(await frame()).toContain("Ready to start a session")
     act(() => mockInput.pressEnter())
     await settle()
-    const first = await frame()
-    expect(first).toContain("Rove agent skill")
-    expect(first).not.toContain("Shell completions")
-    act(() => mockInput.pressEnter())
-    await settle()
     const text = await frame()
     expect(text).toContain("Keyboard basics")
     expect(text).toContain("j/k moves")
@@ -305,14 +299,13 @@ describe("welcome dialog — questions then keyboard basics", () => {
     expect(text).toContain("enter finish")
   })
 
-  it("checks the engine before optional completions, and records both answers", async () => {
+  it("checks the engine before optional completions, and records the answer", async () => {
     const answers: OnboardingChoices[] = []
     const { frame, mockInput } = await renderComponent(
       <WelcomeDialogView
         probe={() => Promise.resolve({ engines: ["codex"], signedOut: [], git: true })}
         shell="zsh"
         onDone={(c) => answers.push(c)}
-        installSkill={() => "Installed for Codex"}
       />,
       { width: 100, height: 24 },
     )
@@ -324,13 +317,8 @@ describe("welcome dialog — questions then keyboard basics", () => {
     expect(await frame()).toContain("Shell completions for zsh")
     act(() => mockInput.pressEnter())
     await settle()
-    const second = await frame()
-    expect(second).toContain("Rove agent skill")
-    expect(second).toContain("Shell completions for zsh")
-    act(() => mockInput.pressEnter())
-    await settle()
     expect(await frame()).toContain("Keyboard basics")
-    expect(await frame()).toContain("Installed for Codex")
+    expect(await frame()).toContain("Shell completions for zsh")
     act(() => mockInput.pressEnter())
     await settle()
     expect(answers).toEqual([{ completions: true }])

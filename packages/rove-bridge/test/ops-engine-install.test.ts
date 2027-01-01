@@ -5,10 +5,12 @@ import type { OpContext } from "../src/ops/types.ts"
 function setup(over: { found?: boolean; npm?: boolean; works?: boolean } = {}) {
   let found = over.found === true
   const ran: string[] = []
+  const setUps: boolean[] = []
   const gate = Promise.withResolvers<void>()
   const ops = createEngineInstallOps({
     found: async () => found,
     hasNpm: async () => over.npm === true,
+    setUp: async () => void setUps.push(found),
     run: async (command, onLine) => {
       ran.push(command)
       onLine("Downloading")
@@ -20,15 +22,16 @@ function setup(over: { found?: boolean; npm?: boolean; works?: boolean } = {}) {
   const lines: string[] = []
   const press = (id: string) =>
     ops["engine.install"]!.run({ id }, { progress: (line: string) => lines.push(line) } as unknown as OpContext)
-  return { press, ran, lines, finish: () => gate.resolve() }
+  return { press, ran, setUps, lines, finish: () => gate.resolve() }
 }
 
 test("two presses run the vendor's installer once and both hear it is done", async () => {
-  const { press, ran, lines, finish } = setup()
+  const { press, ran, setUps, lines, finish } = setup()
   const both = Promise.all([press("claude"), press("claude")])
   finish()
   expect(await both).toEqual([{ installed: true }, { installed: true }])
   expect(ran).toHaveLength(1)
+  expect(setUps).toEqual([true])
   expect(ran[0]).toContain("claude.ai/install")
   expect(lines).toContain("Downloading")
 })

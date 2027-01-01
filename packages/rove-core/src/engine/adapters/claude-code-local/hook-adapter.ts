@@ -50,7 +50,7 @@ export function mergeWorktreeSyncHook(
   if (command !== null) kept.push({ hooks: [{ type: "command", command }] })
   const nextHooks: Record<string, unknown> = { ...otherHooks }
   if (kept.length > 0) nextHooks.WorktreeCreate = kept
-  return Object.keys(nextHooks).length > 0 ? { ...restSettings, hooks: nextHooks } : { ...restSettings }
+  return Object.keys(nextHooks).length > 0 ? { ...current, hooks: nextHooks } : { ...restSettings }
 }
 
 export class ClaudeHookAdapter extends JsonHookAdapter {
