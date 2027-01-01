@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { locale } from "rove-web/src/i18n/index.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { liveKey } from "rove-web/src/transcript/headless-live.ts"
+import { outbox } from "rove-web/src/transcript/outbox.tsx"
 import { TranscriptView } from "rove-web/src/transcript/transcript-view.tsx"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
@@ -231,4 +233,28 @@ test("a reply that is gone from the screen for one read comes back whole, with t
   await draw(asked("make me a home page"), said, line(""), call("ls", true))
   expect(words(container)).toContain(reply)
   expect(rows()).toHaveLength(1)
+})
+
+test("a message on its way stands under the turn before it, and once", async () => {
+  const reply: ScreenRow = [{ text: "⏺", fg: "#ffffff" }, { text: " The greeting is fixed." }]
+  screen.rows = [asked("fix the greeting"), reply, ...FOOT]
+  await open([user("fix the greeting"), { role: "assistant", timestamp: "", blocks: [{ type: "text", text: "The greeting is fixed." }] }])
+  await act(async () => outbox.set({ [liveKey(taskId, "tab-1")]: [{ id: 1, text: "now the tests", sending: true }] } as never))
+  const order = () => words(container).match(/fix the greeting|The greeting is fixed\.|now the tests/g)
+  expect(order()).toEqual(["fix the greeting", "The greeting is fixed.", "now the tests"])
+  await draw(asked("fix the greeting"), reply, line(""), asked("now the tests"))
+  expect(order()).toEqual(["fix the greeting", "The greeting is fixed.", "now the tests"])
+  outbox.set({})
+})
+
+test("after a send the turn before keeps its rows and the line above the box says nothing of it", async () => {
+  const reply: ScreenRow = [{ text: "⏺", fg: "#ffffff" }, { text: " Both files are listed." }]
+  const before = [asked("list the files"), call("git ls-files", true), call("git status", true), reply]
+  screen.rows = [...before, line(""), RULE, [{ text: "❯ ", fg: GREY }], RULE]
+  await open([user("list the files"), use("a", "git ls-files", "x"), ended("a"), use("b", "git status", "x"), ended("b"), { role: "assistant", timestamp: "", blocks: [{ type: "text", text: "Both files are listed." }] }])
+  const folded = words(container)
+  expect(folded).toContain("Both files are listed.")
+  await draw(...before)
+  expect(words(container).replace(status(), "")).toBe(folded)
+  expect(status()).not.toMatch(/ls-files|status/)
 })

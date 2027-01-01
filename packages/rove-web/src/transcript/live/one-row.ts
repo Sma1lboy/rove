@@ -1,7 +1,7 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useMemo, useRef } from "react"
-import type { liveTail } from "../screen-chat.ts"
 import type { Entry, ToolLine, Transcript } from "../transcript-data.ts"
+import type { Tail } from "./live-tail.ts"
 import { type TitleOf, sameStep } from "./step-brief.ts"
 import { runningTurn, toolEnded } from "./turn.ts"
 
@@ -36,8 +36,6 @@ export function seeStep(
     same?.saved ?? tools.filter((tool) => !before.has(tool.callId) && sameStep(step, tool, titleOf)).at(-1)?.callId
   return { step, nth, before, drawn: same?.drawn === true || drawn.includes(step), saved }
 }
-
-type Tail = ReturnType<typeof liveTail>
 
 export function oneRow(seen: StepSeen | null, tail: Tail): { tail: Tail; hidden?: string | undefined } {
   if (!seen?.drawn) return { tail }

@@ -405,6 +405,7 @@ export function ScreenBlocks({
   running,
   steps,
   words,
+  askedSaved = false,
 }: {
   blocks: readonly ScreenBlock[]
   details: ReadonlyMap<number, ReactNode>
@@ -415,12 +416,13 @@ export function ScreenBlocks({
   running?: ToolLine
   steps?: ReadonlyMap<number, NoteDetail>
   words?: StepWords
+  askedSaved?: boolean
 }) {
   const typed = useTyped(blocks)
   return (
     <div data-tp-part="live">
       {typed.map((block, i) =>
-        words?.get(i) === null ? null : (
+        words?.get(i) === null || (askedSaved && i === 0) ? null : (
           <Block
             // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
             key={i}
