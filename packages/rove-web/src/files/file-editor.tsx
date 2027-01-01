@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useMemo, useState } from "react"
 import { ENCODINGS, ENCODING_NAMES, type Encoding } from "../artifacts/data/decode.ts"
 import type { FileJump } from "../browser/file-jump.ts"
 import { addToMessage } from "../docs/doc-actions.tsx"
+import { SaveAlert } from "../docs/doc-head.tsx"
 import { EditorTools, type SourceTools } from "../editor/editor-tools.tsx"
 import { SourceEditor } from "../editor/lazy-editor.ts"
 import { type Passage, passageQuote } from "../editor/passage.ts"
@@ -13,6 +14,7 @@ import type { AppModel } from "../model.ts"
 import { SOURCE_BAR } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
+import { FileHead, type FileHeadProps } from "./file-head.tsx"
 import { type FileSource, fileSource } from "./file-source.ts"
 import { useOpenedAgain } from "./open-again.ts"
 
@@ -48,10 +50,11 @@ export function FileEditor(props: {
   jump?: FileJump
   mark?: FileJump
   modes?: ReactNode
-  end?: ReactNode
+  head?: FileHeadProps | undefined
+  large?: ReactNode
 }) {
   useLocale()
-  const { model, taskId, path, shown, quoteTo, jump, mark, modes, end } = props
+  const { model, taskId, path, shown, quoteTo, jump, mark, modes, head, large } = props
   const source = useMemo(() => fileSource(model, taskId, path), [model, taskId, path])
   const { doc, state } = useTextDoc(source, shown)
   const quote = useCallback(
@@ -67,17 +70,22 @@ export function FileEditor(props: {
   const [tools, setTools] = useState<SourceTools | null>(null)
   const picked = source.picked()
 
-  const bar = (
+  const pick = (state.conflict?.disk?.readOnly === "encoding" ||
+    (picked && state.disk?.encoding && !unsaved(state))) && (
+    <EncodingPick source={source} onPick={() => void doc.readAgain()} />
+  )
+  const bar = head ? (
+    <>
+      <FileHead {...head} doc={doc} tools={readOnly ? null : tools} />
+      <SaveAlert doc={doc} />
+      {pick && <div className="flex flex-none justify-end px-2 py-1">{pick}</div>}
+    </>
+  ) : (
     <div className={SOURCE_BAR}>
       {modes}
       <SaveNote doc={doc} />
-      {(state.conflict?.disk?.readOnly === "encoding" || (picked && state.disk?.encoding && !unsaved(state))) && (
-        <span className="ml-auto flex min-w-0 shrink-99">
-          <EncodingPick source={source} onPick={() => void doc.readAgain()} />
-        </span>
-      )}
+      {pick && <span className="ml-auto flex min-w-0 shrink-99">{pick}</span>}
       {state.phase === "ready" && !readOnly && <EditorTools tools={tools} />}
-      {end}
     </div>
   )
 
@@ -104,6 +112,13 @@ export function FileEditor(props: {
           </p>
           <EncodingPick source={source} onPick={() => void doc.readAgain()} />
         </div>
+      </>
+    )
+  if (state.phase === "ready" && readOnly === "too-large" && large)
+    return (
+      <>
+        {bar}
+        {large}
       </>
     )
   if (state.phase === "gone" || readOnly)

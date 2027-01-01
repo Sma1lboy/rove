@@ -14,7 +14,7 @@ import {
   stepTab,
   tabsInStableFrameOrder,
 } from "../browser/browser-tabs.ts"
-import { docOf, sourceOf } from "../browser/browser-url.ts"
+import { docOf, filePath, isWebPage, sourceOf } from "../browser/browser-url.ts"
 import { portHome } from "../browser/preview/port-home.ts"
 import { DiffBar } from "../diff/diff-toolbar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
@@ -28,9 +28,9 @@ import { useMode } from "../sessions/task-colors.ts"
 import {
   BotPanel,
   BrowserView,
-  CodeView,
   ContextView,
   DocView,
+  FileView,
   FilesView,
   PreviewHost,
   TranscriptView,
@@ -135,18 +135,20 @@ function PhoneHead({ taskId, column, slot }: { taskId: string; column: Column; s
 export function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
   const url = browserUrl(props.tab)
   const { jump } = props.tab
-  const code = sourceOf(url)
-  if (code !== null)
+  const named = filePath(url)
+  const file = sourceOf(url) ?? (named === "." || isWebPage(named ?? "") ? null : named)
+  if (file !== null)
     return (
-      <CodeView
-        key={code}
+      <FileView
+        key={file}
         model={props.model}
         task={task}
-        path={code}
-        shown={props.shown}
+        tab={props.tab}
+        path={file}
+        shown={props.shown && !props.hidden}
         restored={props.restored}
-        jump={jump?.url === url ? jump : undefined}
         onClose={props.onClose}
+        onStep={props.onStep}
       />
     )
   const name = docOf(url)

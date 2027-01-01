@@ -121,7 +121,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
       searchAsked.set(taskId)
     } else if (row.kind === "file") {
       followLinkTo(model, taskId)
-      openFile(taskId, row.file.open, found.place)
+      openFile(taskId, row.file.open, found.place, "code")
     } else onPick?.(row.kind === "use" ? row.dir : null)
   }
   const enter = useHeldEnter<string | undefined>(query, found.waiting, (picked, held) => {

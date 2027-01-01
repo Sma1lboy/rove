@@ -35,4 +35,8 @@ export function leaveLine(key: string): void {
 
 export const showEditor = (key: string): void => put(editorShown, keptEditing, key, true)
 
+const keptDrawn = keptMap("rove.web.fileDrawn", 50, (raw): raw is 1 => raw === 1)
+export const drawnShown = createStore<ReadonlySet<string>>(new Set(keptDrawn.keys()))
+export const showDrawn = (key: string, on: boolean): void => put(drawnShown, keptDrawn, key, on)
+
 export const notesAsked = createStore<string | null>(null)

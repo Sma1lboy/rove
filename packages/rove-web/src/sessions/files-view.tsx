@@ -286,7 +286,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   }
   const open = (path: string) => {
     followLinkTo(model, task.id)
-    openFile(task.id, path)
+    openFile(task.id, path, undefined, "code")
   }
   const mention = (path: string) => {
     void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(

@@ -10,7 +10,7 @@ export function OtherViewLink(props: { taskId: string; path: string; file: boole
   const open = () =>
     props.file
       ? openDiff({ taskId: props.taskId, path: props.path, scope: "working" })
-      : openFile(props.taskId, props.path)
+      : openFile(props.taskId, props.path, undefined, "code")
   const label = t(props.file ? "preview.modeDiff" : "preview.modeFile")
   if (props.beside)
     return (
