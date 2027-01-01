@@ -28,7 +28,7 @@ export class TabsStore {
   private readonly tabs = new Map<string, SharedTabs>()
   private readonly revs = new Map<string, number>()
   private readonly tombstones = new Map<string, Set<string>>()
-  private rev = 0
+  private rev = Date.now()
   private readonly dirty = new Map<string, SharedTabs | null>()
   private timer: ReturnType<typeof setTimeout> | null = null
 
