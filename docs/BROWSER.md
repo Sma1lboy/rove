@@ -8,7 +8,7 @@ Open a local dev server, a file, or any web page beside your session, and send a
 
 Click **Browser** at the top right of a session's chat and enter a URL, or pick a running dev server from the blank tab. **+** at the end of a block's tabs has **New web page**, which opens one in that block. On a phone, switch to **Browser** in the view switcher.
 
-Drag a tab to reorder it (press and hold first on a touch screen), or right-click it and pick **Move left** / **Move right**. The order is kept per session. On a computer a tab can also go to another block or get one of its own ([Blocks](WEB.md#blocks)).
+Drag a tab to reorder it (press and hold first on a touch screen), or right-click it and pick **Move left** / **Move right**. The order is kept per session. On a computer a tab can also go to another block or get one of its own ([Blocks](WEB-BLOCKS.md)).
 
 Reload Rove, or leave the session and come back, and a tab is where you left it: the same page, scrolled to the same place, including a page that scrolls inside a box of its own. This covers files and dev servers Rove proxies ([Dev servers](BROWSER-DEV-SERVERS.md)). A page the browser does not let Rove read, such as any other website, or a dev server when Rove itself is open on that same computer, starts at its top. Rove keeps only the address and the scroll offset, in this browser. A web page's are dropped when you close its tab; for files it keeps the 50 most recent.
 

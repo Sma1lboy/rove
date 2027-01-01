@@ -8,6 +8,7 @@ import {
   eventPrecheckEnv,
 } from "../contracts/contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
+import { serialized } from "../infra/json-file.ts"
 import type { chooseEngine } from "../quota/engine-fallback.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { startTicker } from "../runtime/ticker.ts"
@@ -23,7 +24,7 @@ import {
   emitRoutineRunEvent,
   runAutomationScript,
 } from "./automation-run-exec.ts"
-import type { AutomationsStore } from "./automations-store.ts"
+import { type AutomationsStore, sameRoutine } from "./automations-store.ts"
 import { countCronBetween, latestCronAtOrBefore } from "./cron.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
 import type { RoutinePrecheckFire } from "./routine-prompt.ts"
@@ -158,11 +159,16 @@ async function runReserved(
     routeRef,
   })
 
-  const cancelled = (): boolean =>
-    deps.stopping?.aborted === true ||
-    deps.stopped?.() === true ||
-    deps.store.get(automation.id) !== automation ||
-    (args.trigger !== "manual" && !automation.enabled)
+  const cancelled = (): boolean => {
+    const current = deps.store.get(automation.id)
+    return (
+      deps.stopping?.aborted === true ||
+      deps.stopped?.() === true ||
+      !current ||
+      !sameRoutine(current, automation) ||
+      (args.trigger !== "manual" && !automation.enabled)
+    )
+  }
   const cancel = async (): Promise<AutomationRunStatus> => {
     if (!deps.stopping?.aborted) {
       return await record("skipped_cancelled", {
@@ -201,18 +207,22 @@ async function runReserved(
   if (automation.script)
     return await runAutomationScript(automation.script, automation, record, now, env, deps.stopping)
 
-  return await dispatchAndRecordRoutine({
-    deps,
-    automation,
-    args,
-    reserved,
-    now,
-    precheck,
-    routeRef,
-    cancelled,
-    cancel,
-    record,
-  })
+  const dispatch = async () =>
+    await dispatchAndRecordRoutine({
+      deps,
+      automation: deps.store.get(automation.id) ?? automation,
+      args,
+      reserved,
+      now,
+      precheck,
+      routeRef,
+      cancelled,
+      cancel,
+      record,
+    })
+  return automation.persistentSession
+    ? await serialized(`standing-routine:${automation.id}`, dispatch)
+    : await dispatch()
 }
 
 export async function sweepAutomations(deps: RunnerDeps, tickMs: number = DEFAULT_AUTOMATION_TICK_MS): Promise<void> {

@@ -27,6 +27,36 @@ export const cutTip = (text: string): { "data-tip": string; "data-tip-cut": stri
 
 const isCut = (el: HTMLElement): boolean => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1
 
+const cutsInside = (el: HTMLElement): boolean =>
+  [...el.querySelectorAll<HTMLElement>("*")].some(
+    (part) => part.scrollWidth > part.clientWidth && getComputedStyle(part).overflowX !== "visible",
+  )
+
+function alreadySaid(el: HTMLElement, tip: string): boolean {
+  const said = el.textContent?.toLowerCase() ?? ""
+  const words = tip.toLowerCase().split(/[\s/\\]+/)
+  return said.trim() !== "" && words.every((word) => said.includes(word))
+}
+
+const ROWS = "li, button, a, [role=option]"
+const ROW_HEIGHT = 80
+
+function rowOf(el: HTMLElement): HTMLElement {
+  const row = el.parentElement?.closest<HTMLElement>(ROWS)
+  return row && row.offsetHeight <= ROW_HEIGHT ? row : el
+}
+
+function underRow(el: HTMLElement) {
+  return {
+    contextElement: el,
+    getBoundingClientRect: () => {
+      const { x, width } = el.getBoundingClientRect()
+      const { y, height } = rowOf(el).getBoundingClientRect()
+      return new DOMRect(x, y, width, height)
+    },
+  }
+}
+
 export const lastInputWasKey = (): boolean => sourceOf() === "keyboard"
 
 function cardEl(): HTMLDivElement {
@@ -72,7 +102,7 @@ export function showTip(el: HTMLElement, text: string, placement: Placement = "t
   const place = () => {
     if (run !== seq || anchor !== el) return
     if (!el.isConnected) return hideTip()
-    void computePosition(el, tip, {
+    void computePosition(placement.startsWith("bottom") ? underRow(el) : el, tip, {
       strategy: "fixed",
       placement,
       middleware: [offset(6), flip(), shift({ padding: 8 })],
@@ -137,7 +167,8 @@ function tipped(target: EventTarget | null): HTMLElement | null {
     if (!el.hasAttribute("aria-label") && !el.textContent?.trim()) el.setAttribute("aria-label", title)
   }
   if (el.getAttribute("aria-expanded") === "true") return null
-  if (el.dataset.tipCut !== undefined && !isCut(el)) return null
+  const cutOnly = el.dataset.tipCut !== undefined || alreadySaid(el, el.dataset.tip ?? "")
+  if (cutOnly && !isCut(el) && !cutsInside(el)) return null
   return el.dataset.tip ? el : null
 }
 
@@ -146,9 +177,7 @@ function showSoon(el: HTMLElement, now = false): void {
   cancel()
   const warm = now || anchor !== null || performance.now() - closedAt < WARM_MS
   const show = () =>
-    el.isConnected &&
-    el.dataset.tip &&
-    showTip(el, el.dataset.tip, el.dataset.tipCut === undefined ? "top" : "top-start")
+    el.isConnected && el.dataset.tip && showTip(el, el.dataset.tip, el.textContent?.trim() ? "bottom-start" : "bottom")
   if (warm) show()
   else timer = window.setTimeout(show, SHOW_MS)
 }

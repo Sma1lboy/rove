@@ -10,6 +10,7 @@ import type {
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "../model.ts"
+import { openingWords } from "../new-session/opening-session.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
 import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
@@ -35,7 +36,9 @@ const KEY_MIN = 8
 const LOOK_BACK = 40
 const SHORT_BACK = 8
 
-const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
+const LINK_TARGET = /\]\([^()\s]*\)/g
+
+export const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
 
 export function blockNotice(block: ScreenBlock): Notice | null {
   if (block.kind !== "user") return null
@@ -47,15 +50,20 @@ function blockKey(block: ScreenBlock): string {
   if (block.kind !== "user" && block.kind !== "text") return ""
   const notice = blockNotice(block)
   if (notice) return letters(notice.details).slice(0, KEY_CHARS)
-  const first = block.parts.find((part) => part.kind === "para" || part.kind === "item")
-  return first && "inline" in first ? letters(first.inline.map((piece) => piece.text).join("")).slice(0, KEY_CHARS) : ""
+  let key = ""
+  for (const part of block.parts) {
+    key += letters(`${key && part.kind === "item" ? part.marker : ""}${partText(part)}`)
+    if (key.length >= KEY_MIN) break
+  }
+  return key.slice(0, KEY_CHARS)
 }
 
-function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
+export function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
   const key = blockKey(block)
   if (key === "") return undefined
   const role = blockNotice(block) ? "system" : block.kind === "user" ? "user" : "assistant"
-  const text = (entry: Entry): string => letters(role === "system" ? (entry.notice?.details ?? "") : entry.text)
+  const text = (entry: Entry): string =>
+    letters(role === "system" ? (entry.notice?.details ?? "") : entry.text.replace(LINK_TARGET, "]"))
   const long = key.length >= KEY_MIN
   return entries
     .slice(long ? -LOOK_BACK : -SHORT_BACK)
@@ -127,29 +135,11 @@ export function noteDetails(
   return out
 }
 
-export function liveTail(
-  entries: readonly Entry[],
-  blocks: readonly ScreenBlock[],
-  appendOnly = false,
-): { from: number | null; blocks: readonly ScreenBlock[] } {
-  const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
-  const saved = appendOnly ? entries.slice(entries.map((entry) => entry.role).lastIndexOf("user") + 1) : entries
-  for (const [i, block] of blocks.entries()) {
-    const same = whole(block) ? entryOf(saved, block) : undefined
-    if (appendOnly && same) return { from: null, blocks: [] }
-    if (same) return { from: same.index, blocks: blocks.slice(i) }
-  }
-  const start = blocks.findIndex(whole)
-  if (start !== -1) return { from: null, blocks: blocks.slice(start) }
-  const last = blocks.at(-1)
-  return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
-}
-
 export const screenIsLive = (chat: ScreenChat): boolean =>
   chat.working || chat.menu !== null || chat.blocks.some((block) => block.kind === "user" && block.queued)
 
 const inlineText = (inline: readonly ScreenInline[]): string => inline.map((piece) => piece.text).join("")
-const partText = (part: ScreenPart): string =>
+export const partText = (part: ScreenPart): string =>
   part.kind === "code"
     ? part.lines.join("\n")
     : part.kind === "table"
@@ -167,14 +157,14 @@ export function replyText(blocks: readonly ScreenBlock[]): string {
 
 const ANCHOR_CHARS = [48, 24, 12]
 
-export function appended(prev: string, next: string): number {
+export function appended(prev: string, next: string, unknown = 0): number {
   if (prev === "") return next.length
   for (const size of ANCHOR_CHARS) {
     const anchor = prev.slice(-size)
     const at = next.lastIndexOf(anchor)
     if (at !== -1) return next.length - (at + anchor.length)
   }
-  return 0
+  return unknown
 }
 
 const CJK_CHARS = "\\u2E80-\\u9FFF\\u3000-\\u303F\\uFF00-\\uFFEF"
@@ -271,16 +261,18 @@ const FRESH_MS = 220
 export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[] {
   const text = replyText(blocks)
   const seen = useRef<string | null>(null)
+  const said = useRef("")
   const hidden = useRef(0)
   const pace = useRef<Pace | null>(null)
   const steps = useRef<{ at: number; chars: number }[]>([])
   const [, redraw] = useState(0)
   if (seen.current !== text) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    hidden.current =
-      seen.current === null || still ? 0 : Math.min(text.length, hidden.current + appended(seen.current, text))
+    const more = seen.current === "" ? appended(said.current, text, text.length) : appended(seen.current ?? text, text)
+    hidden.current = seen.current === null || still ? 0 : Math.min(text.length, hidden.current + more)
     pace.current = nextPace(pace.current, hidden.current, performance.now())
     seen.current = text
+    if (text !== "") said.current = text
   }
   const moving = hidden.current > 0 || steps.current.length > 0
   useEffect(() => {
@@ -319,9 +311,10 @@ export function chatReadable(model: Sessions, taskId: string, picked: string | n
   const engine = model.tasks.get()?.tasks.find((row) => row.id === taskId)?.engine
   const key = liveKey(taskId, tab.id)
   const unsent = outbox.get()[key]?.length
+  const opening = !tab.exit && taskId in openingWords.get()
   if (engineStarting(key, tab)) openedStarting.add(key)
   else if (tab.engineAlive !== false || !tab.exit?.failure) openedStarting.delete(key)
-  if (tab.engineAlive === false && !openedStarting.has(key) && !unsent) return false
+  if (tab.engineAlive === false && !openedStarting.has(key) && !unsent && !opening) return false
   const asks = asksTerminal.get()[taskId]
   if (asks === "asks" || (asks === "unread" && !unsent)) return false
   return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
@@ -332,6 +325,7 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
   useStore(model.tasks)
   useStore(asksTerminal)
   useStore(outbox)
+  useStore(openingWords)
   const picked = useStore(model.selection).tabId
   const tab = chatTab(model, taskId ?? "", picked)
   useEngineStarting(liveKey(taskId ?? "", tab?.id ?? ""), tab)

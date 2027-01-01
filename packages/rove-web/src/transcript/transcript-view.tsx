@@ -20,7 +20,9 @@ import { EngineWaits } from "../terminal/failure/engine-waits.tsx"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
+import { withoutStep } from "./live/one-row.ts"
 import { ScreenTail } from "./live/screen-tail.tsx"
+import { answeredTurns } from "./live/turn.ts"
 import { firstSent } from "./outbox-store.ts"
 import { OpeningWords, outbox } from "./outbox.tsx"
 import { useReactions } from "./reactions.ts"
@@ -88,9 +90,6 @@ export function TranscriptView({
   const session = !tab && past?.taskId === task.id ? past.sessionId : undefined
   const loader = useTranscript(model, task.id, active, chatsAsBot(task), tab, session)
   useChatPending(task.id, loader.state.kind === "loading")
-  const loadedHere = useRef(loader.state.kind === "loading")
-  if (loader.state.kind === "loading") loadedHere.current = true
-  const arrived = loadedHere.current && loader.state.kind !== "loading"
   const { streaming } = loader
   const engineTab = useEngineTab(model, task.id)
   const wentBack = useSelector(model.tabs, (tabs) =>
@@ -105,14 +104,24 @@ export function TranscriptView({
   const fresh = chatsAsBot(task) || wentBack
   const nothingSaid = loader.state.kind === "terminal" && loader.state.said === false
   const waits = loader.state.kind === "terminal" && !fresh ? (loader.state.asks ?? loader.state.waits) : undefined
-  const opening = !waits && (task.rowStatus?.kind === "needs-input" || engineGone) ? undefined : opened
+  const exited = useSelector(model.tabs, (tabs) =>
+    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false && row.exit),
+  )
+  const opening = !waits && (task.rowStatus?.kind === "needs-input" || exited) ? undefined : opened
+  const loading = loader.state.kind === "loading"
+  const wordsFirst = loading && !fresh && opening !== undefined
   const first =
+    wordsFirst ||
     waits !== undefined ||
     (loader.state.kind === "terminal" &&
       !fresh &&
       (sending || opening !== undefined) &&
       screenChatParser(task.engine?.protocol) !== null)
-  const state = loader.state.kind === "terminal" && (fresh || first || nothingSaid) ? NEW_CHAT : loader.state
+  const state =
+    wordsFirst || (loader.state.kind === "terminal" && (fresh || first || nothingSaid)) ? NEW_CHAT : loader.state
+  const loadedHere = useRef(false)
+  if (loading) loadedHere.current = !wordsFirst
+  const arrived = loadedHere.current && !loading
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
@@ -164,10 +173,12 @@ export function TranscriptView({
     onTool,
     screen,
     tails,
+    hidden,
   } = session ? STILL : now
   const settled = useMemo(
-    () => (from === null ? entries : entries.filter((entry) => entry.index < from)),
-    [entries, from],
+    () =>
+      from !== null ? entries.filter((entry) => entry.index < from) : hidden ? withoutStep(entries, hidden) : entries,
+    [entries, from, hidden],
   )
 
   const scrollTo = (index: number) => {
@@ -267,6 +278,7 @@ export function TranscriptView({
   const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind, fork })
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
+    const answered = answeredTurns(settled, live)
     return settled.map((entry, i) => (
       <CardOpen.Provider key={entry.index} value={i > lastUser}>
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
@@ -281,6 +293,7 @@ export function TranscriptView({
           ended={ended}
           live={live}
           tail={tails.get(entry.index) ?? 0}
+          answered={answered.has(entry.index)}
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}

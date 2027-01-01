@@ -16,7 +16,7 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
-import { stepBrief, withoutName } from "./live/step-brief.ts"
+import { type StepBrief, type TitleOf, stepBrief, withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
 import { TaskTitles, noticeStatus, noticeSummary, useNoticeLabel } from "./notice-label.ts"
@@ -246,6 +246,20 @@ function LiveToolRow(props: ToolRowProps) {
   return <ToolRowBody {...props} shared={shared} />
 }
 
+const withBrief = (tool: ToolLine, brief: StepBrief) => ({
+  ...tool,
+  ...brief,
+  full: [brief.said, tool.full ?? tool.summary].filter(Boolean).join("\n"),
+})
+
+function inWords(tool: ToolLine, titleOf: TitleOf, live: boolean) {
+  const brief = stepBrief(tool, titleOf, false)
+  if (live) return withBrief(tool, brief)
+  if (brief.summary === "" || namesFile(tool.input)) return { ...tool, name: brief.name }
+  const words = withBrief(tool, brief)
+  return words.full === words.summary ? { ...words, full: tool.full } : words
+}
+
 export function ToolRow(props: ToolRowProps) {
   return props.running ? <LiveToolRow {...props} /> : <ToolRowBody {...props} shared={null} />
 }
@@ -323,11 +337,10 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
                   }),
               ...(kept.length > 0 && { summary: kept.join(" · ") }),
             }
-          : props.plain
-            ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
-            : props.tool
-  const file = tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true
-  const verbatim = file || (tool === props.tool && isVerbatim(tool.input))
+          : inWords(props.tool, titleOf, props.plain === true)
+  const asSaved = tool.summary === props.tool.summary
+  const file = asSaved ? namesFile(tool.input) : "file" in tool && tool.file === true
+  const verbatim = file || (asSaved && isVerbatim(tool.input))
   const cut = useNarrow() && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
   const full = tool.full ?? (cut ? tool.summary : undefined)
   const { show } = props
@@ -424,6 +437,7 @@ export function ToolsFold(props: {
   count: number
   earlier?: boolean
   bad: number
+  calm?: boolean
   open?: boolean
   className?: string
   children: ReactNode
@@ -439,7 +453,9 @@ export function ToolsFold(props: {
         <>
           <span>{t(props.earlier ? "transcript.toolsEarlier" : "transcript.tools", { count: props.count })}</span>
           {props.bad > 0 && (
-            <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: props.bad })}</span>
+            <span className={props.calm ? "flex-none" : s.CHAT_TOOL_FAILED}>
+              {t("transcript.toolsFailed", { count: props.bad })}
+            </span>
           )}
         </>
       }

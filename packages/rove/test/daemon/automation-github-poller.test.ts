@@ -167,6 +167,28 @@ describe("GitHub event poller (no webhook, no public host)", () => {
     expect(await tick()).toBe(1)
   })
 
+  it("fires ci_failed once per head commit, though the checks run again or the PR leaves the results for a while", async () => {
+    const store = await tempStore()
+    await store.create({
+      name: "pr watch",
+      prompt: "Fix CI",
+      eventTriggers: [{ kind: "ci_failed" }],
+      missedRunGraceMinutes: 60,
+    })
+    const { deps } = fakeDeps({ store })
+    const { io, value } = fakeIo()
+    const tick = () => pollGithubOnce({ ...deps, now: () => NOW }, value, () => [])
+    const at = (state: string, headRefOid = "aaa") =>
+      pr("https://github.com/org/repo/pull/3", {
+        headRefOid,
+        commits: { nodes: [{ commit: { statusCheckRollup: { state } } }] },
+      })
+    const fired: number[] = []
+    for (io.mine of [[], [at("FAILURE")], [at("PENDING")], [at("FAILURE")], [], [at("FAILURE")], [at("FAILURE", "b")]])
+      fired.push(await tick())
+    expect(fired).toEqual([0, 1, 0, 0, 0, 0, 1])
+  })
+
   it("leaves a routine alone while real GitHub webhook deliveries reach it", async () => {
     const store = await tempStore()
     const routine = await store.create({

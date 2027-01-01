@@ -13,7 +13,7 @@ import { RemoteNotice } from "../machines/machines-view.tsx"
 import { type AppModel, selectedRow } from "../model.ts"
 import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
-import { awaitsTerminal } from "../new-session/opening-session.ts"
+import { awaitsTerminal, openingWords } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
 import { type NarrowView, chatAtMenu, forgetTrail, narrowView } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
@@ -32,7 +32,7 @@ import { SettingsWorkspacePane } from "../settings/settings-rail.tsx"
 import { PinButton } from "../spaces/pinned/pin-button.tsx"
 import { SplitPane } from "../split/split-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
-import { useStore } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
 import { TermKeyRow } from "../terminal/composer/term-key-row.tsx"
 import { TabStrip, sessionSlotData } from "../terminal/tab-strip.tsx"
@@ -43,6 +43,7 @@ import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-sl
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { useWaking } from "../transcript/outbox-store.ts"
+import { OpeningChat } from "../transcript/outbox.tsx"
 import {
   type NewSessionStart,
   actionDrafts,
@@ -150,6 +151,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const preparing = useSlowSetup(useStore(model.preparing))
   const starting = useStore(model.opening).has(task?.id ?? "")
   const terminalDue = !!task && !task.archived && task.connector !== "inbox" && (starting || awaitsTerminal(task.id))
+  const words = useSelector(openingWords, (all) => all[task?.id ?? ""])
   const opening = useOpening(task && terminalDue ? task.id : null, tabs.length > 0, starting)
   const tabless = tabsKnown && tabs.length === 0 && !opening.pending
   const launching = useStore(launchFocus)
@@ -369,7 +371,10 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
               />
             </div>
           )}
-          {task && opening.shown && !panelOn && !chatOn && (
+          {task && words !== undefined && opening.pending && !panelOn && !chatOn && (
+            <OpeningChat model={model} taskId={task.id} text={words} underTabs={narrow} />
+          )}
+          {task && words === undefined && opening.shown && !panelOn && !chatOn && (
             <div className={PANE_COVER}>
               <PreparingWorktree title={task.title} opening />
             </div>

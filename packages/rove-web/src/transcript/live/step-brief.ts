@@ -1,5 +1,5 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { t } from "../../i18n/index.ts"
+import { locale, t } from "../../i18n/index.ts"
 import { changesSomething, commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
 import { shellCommandsInCodexExecScript } from "../tool-results.ts"
 import { type ToolLine, askedQuestions } from "../transcript-data.ts"
@@ -33,9 +33,10 @@ export interface StepBrief {
   readonly line: string
   readonly file?: boolean
   readonly asks?: true
+  readonly said?: string
 }
 
-type TitleOf = (taskId: string) => string | undefined
+export type TitleOf = (taskId: string) => string | undefined
 
 const WHAT_CHARS = 60
 const base = (path: string): string =>
@@ -277,6 +278,8 @@ function toolActs(name: string, input: unknown, titleOf: TitleOf): Act[] {
 export const withoutName = (name: string, said: string): string =>
   name && said.toLowerCase().startsWith(`${name.toLowerCase()} `) ? said.slice(name.length).trimStart() : said
 
+const inEnglish = (said: string): boolean => /\p{L}/u.test(said) && !/[^\P{L}\p{Script=Latin}]/u.test(said)
+
 export function stepBrief(
   tool: { readonly name: string; readonly callId: string; readonly input?: unknown },
   titleOf: TitleOf,
@@ -295,7 +298,9 @@ export function stepBrief(
       ? briefOf([{ kind: "run", what: SCRIPTED.test(command) ? t("step.someScript") : clip(command) }])
       : null)
   if (brief && brief.name !== "Rove" && /^(?:bash|powershell)$/i.test(tool.name) && typeof said === "string" && said)
-    return { name: brief.name, summary: clip(said), line: clip(said) }
+    return locale.get() !== "en" && inEnglish(said)
+      ? { ...brief, said }
+      : { name: brief.name, summary: clip(said), line: clip(said) }
   if (brief) return brief
   const name = tool.name.replace(/^mcp__/, "").replace(/_+/g, " ")
   return { name, summary: "", line: name }
@@ -391,17 +396,30 @@ export function countedBrief(line: Counted, tools: readonly ToolLine[], titleOf:
   return briefOf(line.acts) ?? { name, summary: "", line: name }
 }
 
-export function screenBrief(
-  block: Pick<Extract<ScreenBlock, { kind: "tool" }>, "name" | "arg" | "state">,
-  titleOf: TitleOf,
-  saved?: ToolLine,
-): StepBrief {
+type ScreenStep = Pick<Extract<ScreenBlock, { kind: "tool" }>, "name" | "arg" | "state">
+
+const plainText = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "")
+
+export function sameStep(block: ScreenStep, tool: ToolLine, titleOf: TitleOf): boolean {
+  const { command } = (tool.input ?? {}) as { command?: unknown }
+  const asRun = typeof command === "string"
+  const own = stepBrief(asRun ? { ...tool, input: { command } } : tool, titleOf, true)
+  const line = block.name ? null : counted(block.arg)
+  if (line) return line.acts.some(({ kind }) => kind === "run" || t(`step.${kind}`) === own.name)
+  const shown = screenBrief(block, titleOf)
+  const typed = plainText(block.arg)
+  return (
+    shown.name === own.name &&
+    (shown.summary === own.summary || (asRun && typed !== "" && plainText(command).startsWith(typed)))
+  )
+}
+
+export function screenBrief(block: ScreenStep, titleOf: TitleOf, saved?: ToolLine): StepBrief {
   const running = block.state === "running"
   if (!block.name) {
     const line = counted(block.arg)
     return line ? countedBrief(line, saved ? [saved] : [], titleOf) : { name: "", summary: block.arg, line: block.arg }
   }
   const brief = stepBrief(screenTool(block.name, block.arg), titleOf, running)
-  const known = running && saved ? stepBrief(saved, titleOf, true) : undefined
-  return known?.name === brief.name ? known : brief
+  return running && saved && sameStep(block, saved, titleOf) ? stepBrief(saved, titleOf, true) : brief
 }

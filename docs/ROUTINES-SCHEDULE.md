@@ -17,6 +17,8 @@ Five-field cron in the **daemon host's local time** (minute, hour, day of month,
 
 When both day-of-month and weekday are set, either match triggers (Vixie cron).
 
+In the night the clock goes back, a schedule whose hour field starts with `*` keeps running through the repeated hour. A schedule with a fixed hour runs once.
+
 ## Start a session later
 
 In the web client's **New session**, open **Advanced** (the sliders) → **Start later**, enter a time (`22:30`, `9pm`, `tomorrow 9:00`, `+30m`, `+2h`), and click **Start later**. Nothing is created until that time. Pending starts appear under **Later** on the Routines page with a **Cancel** button.

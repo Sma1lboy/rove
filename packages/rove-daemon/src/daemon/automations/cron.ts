@@ -5,6 +5,7 @@ const SCAN_DAYS = 9 * 366
 export interface ParsedCron {
   readonly minutes: ReadonlySet<number>
   readonly hours: ReadonlySet<number>
+  readonly repeatsWithClock: boolean
   readonly daysOfMonth: ReadonlySet<number>
   readonly months: ReadonlySet<number>
   readonly daysOfWeek: ReadonlySet<number>
@@ -125,6 +126,7 @@ export function parseCron(expression: string): ParsedCron {
   return {
     minutes: parseField({ value: minute, min: 0, max: 59, field: "minute" }),
     hours: parseField({ value: hour, min: 0, max: 23, field: "hour" }),
+    repeatsWithClock: hour.startsWith("*"),
     daysOfMonth: parseField({ value: dayOfMonth, min: 1, max: 31, field: "day-of-month" }),
     months: parseField({ value: month, min: 1, max: 12, field: "month", names: MONTH_NAMES }),
     daysOfWeek: parseField({
@@ -228,6 +230,11 @@ export function nextCronAfter(expression: string, afterMs: number): number {
           if (hour === fromHour && minute < fromMinute) continue
           for (const at of instantsOf(day, hour, minute)) if (at > afterMs) return at
         }
+        if (!rule.repeatsWithClock) continue
+        for (const minute of minutes) {
+          const again = instantsOf(day, hour, minute)[1]
+          if (again !== undefined && again > afterMs) return again
+        }
       }
     }
     day = shiftDay(day, 1)
@@ -256,10 +263,14 @@ export function latestCronAtOrBefore(expression: string, nowMs: number, notBefor
   let day = localDayOf(from.getTime())
   let fromHour = from.getHours()
   for (let i = 0; i < SCAN_DAYS; i++) {
-    if (instantOf(day, 23, 59) < notBeforeMs) return null
+    if (instantOf(shiftDay(day, 1), 0, 0) <= notBeforeMs) return null
     if (dayMatches(rule, day)) {
       for (const hour of hours) {
         if (hour > fromHour) continue
+        for (const minute of rule.repeatsWithClock ? minutes : []) {
+          const again = instantsOf(day, hour, minute)[1]
+          if (again !== undefined && again <= nowMs) return again >= notBeforeMs ? again : null
+        }
         for (const minute of minutes) {
           for (const at of instantsOf(day, hour, minute).slice().reverse()) {
             if (at > nowMs) continue

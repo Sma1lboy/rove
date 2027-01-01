@@ -1,6 +1,5 @@
 import { INBOX_SECTIONS, inboxSection } from "@sma1lboy/rove-client/lib/inbox.ts"
-import { isDerivedBranch } from "@sma1lboy/rove-core/orchestrator/branch-style.ts"
-import { isPlaceholderDerivedBranch } from "@sma1lboy/rove-core/orchestrator/title.ts"
+import { chosenBranch } from "@sma1lboy/rove-core/orchestrator/branch-style.ts"
 import { useEffect, useRef, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
 import { botOwners } from "../bots/bots.ts"
@@ -63,11 +62,6 @@ function identityOf(
   if (!task) return { project: "", label: fallback }
   const project = bot && bot !== task ? bot.label : nameOf(task)
   return { project, label: task.label, bot, task }
-}
-
-function chosenBranch(task: TaskRow | undefined): string {
-  if (!task?.branch || isPlaceholderDerivedBranch(task.branch, task.id)) return ""
-  return isDerivedBranch(task.branch, task.title || task.label, task.id) ? "" : task.branch
 }
 
 function buildAttentionCards(

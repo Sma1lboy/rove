@@ -159,3 +159,15 @@ test("a message refused because Rove could not look into the tab stays in the ch
     outbox.set(before)
   }
 })
+
+test("a slash command, which is never saved, is gone with the next message that is; a path or a failed one stays", () => {
+  const since = new Map([[1, 4]])
+  const next = [entry(5, "user", "now the tests")]
+  const context = { id: 1, text: "/context" }
+  expect(landed([context], since, [])).toEqual([])
+  expect(landed([context], since, next)).toEqual([context])
+  expect(landed([{ ...context, waits: true }], since, next)).toEqual([])
+  expect(landed([{ ...context, failed: { unconfirmed: true } }], since, next)).toEqual([])
+  expect(landed([{ id: 1, text: "/clear" }], since, next)).toEqual([])
+  expect(landed([{ id: 1, text: "/src/greet.ts is wrong" }], since, next)).toEqual([])
+})

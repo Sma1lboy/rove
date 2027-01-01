@@ -54,6 +54,9 @@ export function pathFrom(path: string, root: string | undefined): string {
   return base && path.startsWith(`${base}/`) ? path.slice(base.length + 1) : path
 }
 
+export const atRest = (address: string, path: string | null, root: string | undefined): string =>
+  path === null ? address.replace(/^https?:\/\//, "").replace(/^([^/]+)\/$/, "$1") : pathFrom(address, root)
+
 export function normalizePath(input: string, root: string | undefined): string | null {
   const text = input.trim().replace(/^file:\/\//i, "")
   if (!/^\.{0,2}\/(?!\/)/.test(text)) return null

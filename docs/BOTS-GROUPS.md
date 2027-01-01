@@ -37,7 +37,7 @@ Hover a message (tap it on a phone, or Tab to it) for five actions:
 - **Hand off…** sends that one message to a Kanban card or a session.
 - **Copy** copies its text.
 
-A bot may put an emoji on your message. In a group it shows next to your message with the faces of the bots that chose it.
+A bot may put an [emoji on your message](BOTS-REACTIONS.md). In a group it shows next to your message with the faces of the bots that chose it.
 
 To answer only part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the message box as a quote.
 

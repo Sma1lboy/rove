@@ -28,17 +28,37 @@ export function runningTurn(entries: readonly Entry[]): RunningTurn {
   return { ...(Number.isNaN(since) ? {} : { since }), tools, tails }
 }
 
+export function answeredTurns(entries: readonly Entry[], live: boolean): ReadonlySet<number> {
+  const answered = new Set<number>()
+  let well: boolean | undefined = live ? false : undefined
+  for (const entry of [...entries].reverse()) {
+    if (entry.role === "user") {
+      well = entry.interrupted ? false : undefined
+      continue
+    }
+    const aside = entry.notice || entry.compaction || entry.fileNews
+    if (well === undefined && !aside)
+      well = entry.role === "assistant" && entry.text.trim() !== "" && entry.tools.length === 0 && !entry.interrupted
+    if (well) answered.add(entry.index)
+  }
+  return answered
+}
+
 export function foldedSteps(count: number, tail: number): number {
   if (count < 2) return 0
   if (tail === 0) return count
   return count - tail > 1 ? count - tail : 0
 }
 
+export const toolEnded =
+  (transcript: Transcript) =>
+  ({ callId: id }: ToolLine): boolean =>
+    transcript.outputs.has(id) || transcript.ended.has(id) || transcript.failed.has(id)
+
 const PARALLEL = 6
 export function runningTool(turn: RunningTurn, transcript: Transcript | null): ToolLine | undefined {
   if (!transcript) return undefined
-  const done = ({ callId: id }: ToolLine) =>
-    transcript.outputs.has(id) || transcript.ended.has(id) || transcript.failed.has(id)
+  const done = toolEnded(transcript)
   return turn.tools
     .slice(-PARALLEL)
     .filter((tool) => !done(tool))

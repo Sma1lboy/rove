@@ -6,17 +6,26 @@ import { routineLook, routineNeedsYou } from "../src/routines/routines-data.ts"
 const pane = { plugin: "examples.counter-mod", id: "counter", title: "Counter", tree: { type: "text", text: "" } }
 
 describe("a phone session row's second line", () => {
+  const NAMED = { id: "01MB6WNN000000000000XNN7M9", title: "售罄菜品标记", label: "售罄菜品标记" }
   test("names the branch and how far it is behind its base", () => {
-    const task = { branch: "web/phone-rows", changes: { added: 3, deleted: 1, ahead: 2, behind: 126 } }
+    const task = { ...NAMED, branch: "web/phone-rows", changes: { added: 3, deleted: 1, ahead: 2, behind: 126 } }
     expect(sessionLine2(task)).toEqual({ branch: "web/phone-rows", behind: "↓126" })
   })
+
+  test.each(["task-xnn7m9", "task-xnn7m9-2", "feat/task-xnn7m9", "32", "10-30-21-00", "new-task-3", ""])(
+    "is empty for %j, a name nobody chose, and so is its count",
+    (branch) => {
+      const changes = { added: 3, deleted: 1, behind: 6 }
+      expect(sessionLine2({ ...NAMED, branch, changes })).toEqual({ branch: "", behind: null })
+    },
+  )
 
   test.each<[string, TaskRow["changes"]]>([
     ["nothing was collected", undefined],
     ["git could not be read", { unreadable: true }],
     ["the branch is up to date", { added: 0, deleted: 0, behind: 0 }],
   ])("shows no count when %s", (_, changes) => {
-    expect(sessionLine2({ branch: "main", changes }).behind).toBeNull()
+    expect(sessionLine2({ ...NAMED, branch: "main", changes }).behind).toBeNull()
   })
 })
 

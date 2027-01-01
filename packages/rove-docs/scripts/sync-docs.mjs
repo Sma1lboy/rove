@@ -154,6 +154,7 @@ const MODULES = [
               ["BOTS-GROUPS-TOOLS.md", "rove/bots/group-tools"],
               ["BOTS-GROUPS-BOARD.md", "rove/bots/group-board"],
               ["BOTS-CARDS.md", "rove/bots/cards"],
+              ["BOTS-REACTIONS.md", "rove/bots/reactions"],
               ["BOTS-PACKAGES.md", "rove/bots/packages"],
               ["BOTS-ENGINES.md", "rove/bots/engines"],
               ["BOTS-MAGPIE.md", "rove/bots/magpie"],
@@ -164,6 +165,7 @@ const MODULES = [
               ["BOTS-FACES.md", "rove/bots/faces"],
               ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
               ["BOTS-MANAGE.md", "rove/bots/manage"],
+              ["BOTS-CLI.md", "rove/bots/commands"],
             ],
           },
           {
@@ -199,6 +201,7 @@ const MODULES = [
               ["WEB-SIDEBAR.md", "rove/web/sidebar"],
               ["WEB-NEW-SESSION.md", "rove/web/new-session"],
               ["WEB-CHAT.md", "rove/web/chat"],
+              ["WEB-BLOCKS.md", "rove/web/blocks"],
               ["WEB-CHAT-SENDING.md", "rove/web/chat-sending"],
               ["WEB-SEARCH.md", "rove/web/search"],
               ["WEB-DICTATION.md", "rove/web/dictation"],
@@ -319,6 +322,7 @@ const MODULES = [
               ["CLI.md", "rove/cli"],
               ["CLI-COMMANDS.md", "rove/cli/commands"],
               ["CLI-DAEMON.md", "rove/cli/daemon"],
+              ["CLI-DAEMON-VERSIONS.md", "rove/cli/daemon-versions"],
             ],
           },
           {

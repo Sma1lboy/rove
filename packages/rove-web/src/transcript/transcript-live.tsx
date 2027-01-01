@@ -1,13 +1,13 @@
 import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
-import { useCallback, useEffect, useMemo } from "react"
+import { useCallback, useEffect, useMemo, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { locale, t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { useSelector } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatRow } from "../ui/chat/transcript-row.tsx"
@@ -25,12 +25,15 @@ import {
   useHeadlessLive,
 } from "./headless-live.ts"
 import { CardGone, useCardPress } from "./live/card-press.ts"
-import { labelTool, screenBrief, stepBrief } from "./live/step-brief.ts"
+import { liveTail, withoutSending } from "./live/live-tail.ts"
+import { useOneRow } from "./live/one-row.ts"
+import { labelTool, stepBrief } from "./live/step-brief.ts"
+import { useStepWords } from "./live/step-words.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
-import { Outbox, SentFollowUps } from "./outbox.tsx"
+import { Outbox, SentFollowUps, outbox } from "./outbox.tsx"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
-import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
+import { noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { type Entry, type ToolLine, type Transcript, dayBreak } from "./transcript-data.ts"
 import { dayLabel } from "./transcript-follow.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
@@ -201,6 +204,7 @@ export function useLiveChat(o: {
   onTool: boolean
   screen: object | null
   tails: ReadonlyMap<number, number>
+  hidden?: string | undefined
 } {
   const { model, task, entries, transcript } = o
   const locale = useLocale()
@@ -225,24 +229,31 @@ export function useLiveChat(o: {
     menu: screen?.menu ?? null,
   })
   const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
-  const tail = useMemo(
-    () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
-    [screen, live, entries, task.engine?.protocol],
-  )
-  const steps = useMemo(
-    () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
-    [tail, transcript],
-  )
-  const details = useMemo(() => buildNoteDetails(steps, transcript), [steps, transcript])
+  const unsent = useStore(outbox)[liveKey(task.id, sendTab ?? "")]
+  const finished = useRef({ chat: "", at: -1 })
+  const here = liveKey(task.id, engineTab ?? "")
+  if (finished.current.chat !== here) finished.current = { chat: here, at: -1 }
+  const latest = entries.at(-1)
+  const unanswered = latest?.role === "user" && !latest.interrupted
+  if (screen && !live && !unanswered && !runningTool(runningTurn(entries), transcript))
+    finished.current.at = latest?.index ?? -1
+  const done = headless ? -1 : finished.current.at
+  const whole = useMemo(() => {
+    if (!screen || !live) return null
+    const tail = liveTail(entries, screen.blocks, task.engine?.protocol === "codex", done)
+    return withoutSending(tail, unsent?.filter((item) => !item.waits || item.sending).map((item) => item.text) ?? [])
+  }, [screen, live, entries, unsent, done, task.engine?.protocol])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
   const terminalBusy = readsScreen
     ? screen?.working === true
     : engineTab !== undefined && task.tabStatus?.[engineTab]?.kind === "running"
   const busy = headless ? (headless.working || compacting) && !headless.ask : terminalBusy
-  const turn = useMemo(() => (busy ? runningTurn(entries) : null), [busy, entries])
+  const turn = useMemo(
+    () => (busy ? runningTurn(entries.filter((entry) => entry.index > done)) : null),
+    [busy, entries, done],
+  )
   const open = turn ? runningTool(turn, transcript) : undefined
-  const last = turn?.tools.filter((tool) => tool !== open).at(-1)
   const labelsKey = useSelector(model.tasks, (rows) =>
     turn?.tools.length
       ? (rows?.tasks
@@ -256,21 +267,31 @@ export function useLiveChat(o: {
     (id: string) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label,
     [model, labelsKey, locale],
   )
+  const chat = liveKey(task.id, engineTab ?? "")
+  const row = useOneRow({ chat, tail: whole, screen: screen?.blocks, entries, transcript, titleOf })
+  const { tail } = row
+  const steps = useMemo(
+    () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
+    [tail, transcript],
+  )
+  const details = useMemo(() => buildNoteDetails(steps, transcript), [steps, transcript])
+  const last = turn?.tools.filter((tool) => tool !== open).at(-1)
   const lineOf = useCallback(
     (tool: ToolLine | undefined, running: boolean) => tool && stepBrief(tool, titleOf, running),
     [titleOf],
   )
   const onScreen = tail?.blocks.at(-1)
   const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
-  const runningStep = useMemo(
-    () =>
-      lineOf(open, true) ??
-      (headless?.tool ? lineOf(labelTool(headless.tool), true) : drawn && screenBrief(drawn, titleOf)),
-    [lineOf, titleOf, open, headless?.tool, drawn],
+  const words = useStepWords(chat, { blocks: tail?.blocks ?? NO_BLOCKS, saved: open, steps, titleOf })
+  const openStep = useMemo(
+    () => lineOf(open, true) ?? (headless?.tool ? lineOf(labelTool(headless.tool), true) : undefined),
+    [lineOf, open, headless?.tool],
   )
+  const runningStep = drawn && !openStep?.asks ? (words.get((tail?.blocks.length ?? 0) - 1) ?? undefined) : openStep
   const runningLine = runningStep?.line
   const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
   const asks = runningStep?.asks === true
+  const hidden = row.hidden ?? (screen?.menu?.question && openStep?.asks ? open?.callId : undefined)
   const askedAt = asks ? Date.parse(open?.at ?? "") : Number.NaN
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
@@ -289,8 +310,8 @@ export function useLiveChat(o: {
       </ChatRow>
     ) : (
       <TurnStatus
-        key={liveKey(task.id, engineTab ?? "")}
-        live={liveKey(task.id, engineTab ?? "")}
+        key={chat}
+        live={chat}
         since={compacting ? undefined : Number.isNaN(askedAt) ? turn?.since : askedAt}
         asks={asks}
         compacting={compacting}
@@ -342,11 +363,45 @@ export function useLiveChat(o: {
       tails: turn?.tails ?? NO_TAILS,
     })
   }
+  const sentRows = sendTab && (
+    <Outbox
+      key="sent"
+      model={model}
+      taskId={task.id}
+      tabId={sendTab}
+      entries={entries}
+      working={terminalBusy}
+      dead={dead}
+      refresh={o.refresh}
+    />
+  )
+  const screenRows = tail && (
+    <ScreenBlocks
+      key="screen"
+      blocks={tail.blocks}
+      askedSaved={tail.askedSaved}
+      details={details}
+      menu={screen?.menu ?? null}
+      working={screen?.working}
+      running={open}
+      steps={steps}
+      words={words}
+      skip={"\x1b"}
+      onAnswer={(keys) =>
+        // act-ok: 1 picked answer locks the question
+        pressCard(keys).catch((e) => {
+          if (!(e instanceof CardGone)) toast(requestErrorText(e), "error")
+          throw e
+        })
+      }
+    />
+  )
   return {
     live,
     compacting: false,
     screen: tail ? screen : null,
     from: tail?.from ?? null,
+    hidden,
     thread: (
       <>
         {screen?.error && !lastEntry?.interrupted && screen.error !== savedError && (
@@ -354,35 +409,7 @@ export function useLiveChat(o: {
             {screen.error}
           </ChatRow>
         )}
-        {sendTab && (
-          <Outbox
-            model={model}
-            taskId={task.id}
-            tabId={sendTab}
-            entries={entries}
-            working={terminalBusy}
-            dead={dead}
-            refresh={o.refresh}
-          />
-        )}
-        {tail && (
-          <ScreenBlocks
-            blocks={tail.blocks}
-            details={details}
-            menu={screen?.menu ?? null}
-            working={screen?.working}
-            running={open}
-            steps={steps}
-            skip={"\x1b"}
-            onAnswer={(keys) =>
-              // act-ok: 1 picked answer locks the question
-              pressCard(keys).catch((e) => {
-                if (!(e instanceof CardGone)) toast(requestErrorText(e), "error")
-                throw e
-              })
-            }
-          />
-        )}
+        {tail?.underSent ? [sentRows, screenRows] : [screenRows, sentRows]}
       </>
     ),
     status,
