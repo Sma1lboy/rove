@@ -129,7 +129,7 @@ export function tabRows(
     id: t.id,
     kind: t.kind,
     title: t.title ?? t.lastTitle ?? t.autoTitle,
-    engineName: t.kind === "engine" ? nameOf(t.liveVendor ?? t.vendor) : null,
+    engineName: t.kind === "engine" ? nameOf(t.liveVendor ?? t.vendor ?? taskVendor ?? null) : null,
     engineProtocol:
       t.kind === "engine" && (t.liveVendor ?? t.vendor)
         ? sessionProtocol((t.liveVendor ?? t.vendor) as VendorId)
@@ -143,7 +143,7 @@ export function tabRows(
               vendor: (t.vendor ?? undefined) as VendorId | undefined,
               liveVendor: (t.liveVendor ?? undefined) as VendorId | undefined,
             } as unknown as TerminalTab,
-            (t.liveVendor ?? t.vendor ?? DEFAULT_TASK_VENDOR) as VendorId,
+            (t.liveVendor ?? t.vendor ?? taskVendor ?? DEFAULT_TASK_VENDOR) as VendorId,
             t.liveTitle,
           )
         : null,
