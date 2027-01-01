@@ -256,7 +256,7 @@ test("a computer that had git from the start shows no row for it", async () => {
   expect(checks()).toEqual(["engine false", "login false", "connect false"])
 })
 
-const OTHER_WORDS: Record<Locale, RegExp> = { en: /engine/i, zh: /引擎|智能体/ }
+const OTHER_WORDS: Record<Locale, RegExp> = { en: /engine|hook|skill/i, zh: /引擎|智能体|钩子|技能/ }
 
 function wordsIn(box: Element | null): string {
   const named = [...(box?.querySelectorAll("[aria-label],[title],[placeholder]") ?? [])]
@@ -286,7 +286,7 @@ for (const lang of ["en", "zh"] as const)
       )
     await press(container.querySelector('[data-check="engine"] button'))
     await listed()
-    expect(box()?.textContent).toContain(lang === "en" ? "Agent integrations" : "接入 agent")
+    expect(box()?.textContent).toContain(lang === "en" ? "Let Rove see what agents are doing" : "让 Rove 看到 agent 在做什么")
     expect(wordsIn(box())).not.toMatch(OTHER_WORDS[lang])
     await act(async () => closeDialog())
     await act(async () => openSettings(model, "engines"))

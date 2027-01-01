@@ -29,19 +29,28 @@ const CHANGES =
   /^(?:send|dispatch|add|interrupt|delete|archive|unarchive|land|publish|resume-quota|workflow-run)$|-(?:start|stop|close|delete|answer|raise|create|resume|run-now)$/
 const ROVE = /(?:^|\/)rove(?:\.(?:ts|js|mjs))?$/
 
+const afterCd = (words: readonly string[]): string[][] =>
+  words[0] === "cd" && /^[^-<>&\d]/.test(words[2] ?? "") ? [words.slice(0, 2), words.slice(2)] : [[...words]]
+
+const DECLARES = /^(?:export|local|declare|typeset|readonly)$/
+const SESSION_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/
+
 function withValues(segments: readonly string[][]): string[][] {
   const values = new Map<string, string>()
   const filled = (word: string) =>
     word.replace(/\$(?:\{(\w+)\}|(\w+))/g, (whole, braced, bare) => values.get(braced ?? bare) ?? whole)
   return segments.map((words) => {
-    const now = words.map(filled)
-    const [first, name = "", , ...given] = now
-    if (first === "for") given.length === 1 ? values.set(name, given[0] as string) : values.delete(name)
-    for (const word of now) {
+    for (const word of DECLARES.test(words[0] ?? "") ? words.slice(1) : words) {
       const set = word.match(/^(\w+)=(.*)$/)
       if (!set) break
-      values.set(set[1] as string, set[2] as string)
+      values.set(set[1] as string, filled(set[2] as string))
     }
+    const now = words.map(filled)
+    const [first, name = "", , ...given] = now
+    if (first === "for")
+      given.length === 1 || given.every((word) => SESSION_ID.test(word))
+        ? values.set(name, given.join(" "))
+        : values.delete(name)
     return now
   })
 }
@@ -76,7 +85,7 @@ export function commandSegments(command: string): string[][] {
   }
   end()
   if (words.length > 0) out.push(words)
-  return withValues(out)
+  return withValues(out.flatMap(afterCd))
 }
 
 export function roveWords(words: readonly string[]): readonly string[] | null {
@@ -271,8 +280,9 @@ export function roveApiBrief(
   const api = call.path[0] === "api"
   const verb = call.path[1] as string
   const cli = api ? null : cliKey(call.path, a)
-  const id = a.get("task-id")
-  const who = id && titleOf(id)
+  const ids = (a.get("task-id") ?? a.get("task-ids") ?? "").split(/[\s,]+/).filter(Boolean)
+  const first = ids.map(titleOf).find(Boolean)
+  const who = first && ids.length > 1 ? t("rove.several", { first, n: ids.length - 1 }) : first
   const named = api ? apiKey(verb, a) : cli?.key
   if (!named) return null
   const which = api && !who && `${named}Nameless` in apiEn ? `${named}Nameless` : named
@@ -345,10 +355,6 @@ export const wroteSoul = (
 ): boolean => typeof ownFileBrief(tool, false, failed)?.full === "string"
 
 const liveCommand = (tool: string): string => tool.replace(/^bash\s+/i, "")
-
-export function isRoveApiCommand(tool: string): boolean {
-  return roveCall(liveCommand(tool)) !== null
-}
 
 export function liveToolBrief(tool: string, titleOf: (taskId: string) => string | undefined): string | null {
   const rove = roveApiBrief({ command: liveCommand(tool) }, titleOf)

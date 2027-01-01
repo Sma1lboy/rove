@@ -18,7 +18,7 @@ import { requestRemembered, useLastReply, useRemembered } from "../lib/remembere
 import { isFarRun } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, useCopy, useReload } from "../mods/pages-kit.ts"
-import { isRoveApiCommand, liveToolBrief } from "../mods/rove-api-brief.ts"
+import { liveToolBrief } from "../mods/rove-api-brief.ts"
 import { RoutineComposer, routineCreateArgs } from "../routines/routine-composer.tsx"
 import { failureText } from "../routines/routine-run-text.ts"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
@@ -242,9 +242,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const step = live?.compacting
     ? t("transcript.compacting")
     : live?.tool
-      ? (liveToolBrief(live.tool, taskTitle) ??
-        (isRoveApiCommand(live.tool) ? now : undefined) ??
-        stepBrief(labelTool(live.tool), taskTitle, true).line)
+      ? (now ?? liveToolBrief(live.tool, taskTitle) ?? stepBrief(labelTool(live.tool), taskTitle, true).line)
       : live?.text
         ? t("bots.writing")
         : (now ?? t("bots.reading"))
