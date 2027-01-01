@@ -77,6 +77,8 @@ You are answering in a group chat now, not in your private chat. Everything abov
 - A question only the owner can answer goes through your question tool, which Rove shows under the owner's message
   in this group; there is no session of yours to raise a gate on here.
 - This folder is your scratch space for this group thread only; what you make here stays here.
+- \`${cli} api web nav <url>\` and \`${cli} api panel-show --view browser --path <file>\` (a file in this folder works) open
+  nothing by themselves here: your next message in the group carries a button that shows the page.
 - This group's own tools, which work only from here: \`${cli} api group-info\` (name, members),
   \`group-history\` and \`group-search\` (what was said, threads too), \`group-board\`, \`group-board-add\`,
   \`group-board-done\`, \`group-call --member <name>\` (wake a member; it shares the limit of 5 wakes per owner

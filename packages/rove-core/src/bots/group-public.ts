@@ -1,7 +1,10 @@
 import { reactsOnly, withoutReactions } from "../cards/react.ts"
-import type { GroupFile, GroupMember, GroupQuote, GroupTurn } from "./group.ts"
+import type { GroupFile, GroupMember, GroupPage, GroupQuote, GroupTurn } from "./group.ts"
 
 export const onlyReacts = (text: string, files?: readonly GroupFile[]): boolean => !files?.length && reactsOnly(text)
+
+const withPages = (text: string, pages: readonly GroupPage[] = []): string =>
+  [text, ...pages.map((page) => `[opens for the owner: ${page.url ?? page.path ?? page.view}]`)].join("\n")
 
 export interface PublicMessage {
   readonly ref: string
@@ -22,7 +25,7 @@ export function publicMessages(turn: GroupTurn): PublicMessage[] {
       seq: turn.seq,
       ...(turn.at && { at: turn.at }),
       ...(turn.author && { author: turn.author }),
-      text: turn.author ? withoutReactions(turn.text) : turn.text,
+      text: turn.author ? withPages(withoutReactions(turn.text), turn.pages) : turn.text,
       ...(turn.quote && { quote: turn.quote }),
       ...(turn.files?.length ? { files: turn.files } : {}),
       ...(turn.thread && { thread: turn.thread }),
@@ -34,7 +37,7 @@ export function publicMessages(turn: GroupTurn): PublicMessage[] {
         seq: turn.seq,
         ...(r.at && { at: r.at }),
         author: r.member,
-        text: withoutReactions(r.text),
+        text: withPages(withoutReactions(r.text), r.pages),
         ...(turn.thread && { thread: turn.thread }),
       })
   })

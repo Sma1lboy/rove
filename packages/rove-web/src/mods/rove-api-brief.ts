@@ -268,10 +268,34 @@ function cliKey(path: readonly string[], a: Args): { key: string; count?: number
   return { key: `${verb === undefined ? "top" : sub}.${leaf}` }
 }
 
+export interface ShownPage {
+  readonly taskId?: string
+  readonly view: "browser" | "files" | "diff"
+  readonly url?: string
+  readonly path?: string
+}
+
+function pageOf(verb: string, a: Args): ShownPage | undefined {
+  const url = verb === "web" ? webUrlArg(a) : a.get("url")
+  if (verb === "web" && (!webHost(url) || apiKey(verb, a) !== "webNav")) return undefined
+  const typed = verb === "web" ? "browser" : a.get("view")
+  if (typed !== "browser" && typed !== "files" && typed !== "diff") return undefined
+  const id = a.get("task-id")
+  const at = id && /^\w+$/.test(id) ? { taskId: id } : {}
+  const path = verb === "web" ? undefined : a.get("path")
+  if (path?.includes("$")) return undefined
+  if (typed === "browser" && path) {
+    const file = /\.html?$/i.test(path) ? path : `${path.replace(/\/+$/, "")}/index.html`
+    return { ...at, view: "files", path: file.replace(/^\.\//, "") }
+  }
+  if (typed === "browser") return url && webHost(url) ? { ...at, view: "browser", url } : undefined
+  return { ...at, view: typed, ...(path ? { path: path.replace(/^\.\//, "") } : {}) }
+}
+
 export function roveApiBrief(
   input: unknown,
   titleOf: (taskId: string) => string | undefined,
-): { summary: string; full?: string; panel?: true; bot?: { name: string; id?: string } } | null {
+): { summary: string; full?: string; panel?: true; page?: ShownPage; bot?: { name: string; id?: string } } | null {
   const command = (input as { command?: unknown } | null)?.command
   if (typeof command !== "string") return null
   const call = roveCall(command)
@@ -305,6 +329,7 @@ export function roveApiBrief(
   const text =
     a.get("prompt") ??
     (verb === "send" || verb === "add" || verb === "dispatch" ? heredoc(command, call.heredoc) : undefined)
+  const page = api && (verb === "panel-show" || verb === "web") ? pageOf(verb, a) : undefined
   const key = api ? `rove.api.${which}` : which.startsWith("api.") ? `rove.${which}` : `rove.cli.${which}`
   const said = t(key, vars)
   const several = who && ids.length > 1 ? t("rove.several", { first: who, n: ids.length - 1 }) : ""
@@ -313,6 +338,7 @@ export function roveApiBrief(
     summary: who ? (several ? said.replace(shownWho, () => several) : said) : said.replace(`「${vars.who}」`, ""),
     ...(api && text ? { full: text.replace(/\\n/g, "\n") } : {}),
     ...(api && verb === "panel-show" ? { panel: true } : {}),
+    ...(page ? { page } : {}),
     ...(key === "rove.api.botCreate" ? { bot: { name, ...(a.get("id") ? { id: a.get("id") as string } : {}) } } : {}),
   }
 }
