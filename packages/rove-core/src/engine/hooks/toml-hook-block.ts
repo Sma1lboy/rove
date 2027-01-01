@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 import { parse as parseToml } from "smol-toml"
-import { isRoveHook } from "./json-hooks.ts"
+import { errorMessage } from "../../lib/pure/error-message.ts"
+import { type HookEditOutcome, isRoveHook } from "./json-hooks.ts"
 
 const BLOCK_BEGIN = "# >>> rove hooks"
 const BLOCK_END = "# <<< rove hooks"
@@ -52,17 +53,29 @@ export function appendTomlHookBlock(content: string, block: string): string {
   return `${trimmed.length > 0 ? `${trimmed}\n\n` : ""}${block}\n`
 }
 
-export async function editTomlConfig(path: string, transform: (current: string) => string): Promise<void> {
+export function tomlRefusal(raw: string): string | undefined {
   try {
-    let current = ""
-    try {
-      current = await readFile(path, "utf8")
-    } catch (error) {
-      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) return
-    }
+    parseToml(raw)
+    return undefined
+  } catch (err) {
+    return `not valid TOML (${errorMessage(err).split("\n")[0]})`
+  }
+}
+
+export async function editTomlConfig(file: string, transform: (current: string) => string): Promise<HookEditOutcome> {
+  try {
+    const current = await readFile(file, "utf8").catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return ""
+      throw err
+    })
     const next = transform(current)
-    if (next === current) return
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, next)
-  } catch {}
+    if (next === current) return { ok: true }
+    const reason = tomlRefusal(current) ?? tomlRefusal(next)
+    if (reason) return { ok: false, file, reason }
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, next)
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, file, reason: errorMessage(err) }
+  }
 }

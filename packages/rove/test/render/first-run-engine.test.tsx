@@ -28,5 +28,5 @@ test("an unresolved engine check cannot be skipped with enter", async () => {
   )
   act(() => mockInput.pressEnter())
   expect(await frame()).toContain("Checking installed engines")
-  expect(await frame()).not.toContain("Rove agent skill")
+  expect(await frame()).not.toContain("Keyboard basics")
 })

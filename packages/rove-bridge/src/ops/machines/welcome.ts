@@ -8,11 +8,6 @@ import {
   probeableEngineIds,
   summarizeEngines,
 } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
-import {
-  engineIntegrations,
-  enginesNeedingHookInstall,
-  enginesNeedingSkillInstall,
-} from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { appleGitMissing, gitReady } from "@sma1lboy/rove-core/lib/node/process/apple-git.ts"
 import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
@@ -55,10 +50,6 @@ export const welcomeDeps = {
     }
   },
   gitReady: (): boolean => gitReady(),
-  connected(ids: readonly VendorId[]): boolean {
-    const rows = engineIntegrations(ids)
-    return enginesNeedingHookInstall(rows).length + enginesNeedingSkillInstall(rows).length === 0
-  },
   signedIn: async (id: VendorId): Promise<boolean> => engineLogin(await detectEngineStatus(id)) === "yes",
   appleGitMissing: (): boolean => appleGitMissing(),
   sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -120,9 +111,6 @@ export const welcomeOps: OpTable = {
         ),
         signedOut: signedOut.map((id) => ({ ...chip(id), signIn: signInLine(id, programs?.[id] ?? id) })),
         git,
-        ...(usable.length + signedOut.length > 0
-          ? { connected: welcomeDeps.connected([...usable, ...signedOut]) }
-          : {}),
         ...(git ? {} : { appleGit: welcomeDeps.appleGitMissing() }),
         start,
         project: repo ?? welcomeDeps.savedRepos()[0] ?? null,
