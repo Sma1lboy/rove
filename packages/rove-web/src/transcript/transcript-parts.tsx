@@ -151,7 +151,7 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     [every, own],
   )
   const stillOpen = useCallback(
-    (callId: string) => rows?.gates.some((gate) => gate.group === callId && gate.status === "open") === true,
+    (callId: string) => rows?.gates?.some((gate) => gate.group === callId && gate.status === "open") === true,
     [rows],
   )
   const inBotChat = chatsAsBot(every?.tasks.find((row) => row.id === own))
