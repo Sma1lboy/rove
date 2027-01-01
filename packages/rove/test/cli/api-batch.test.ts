@@ -252,6 +252,31 @@ describe("rove api batch", () => {
     ])
   })
 
+  it("counts an op as failed when its own result says so, and keeps that result", async () => {
+    const client = new FakeClient({
+      "task.delete": () => ({ taskId: "a", queued: true }),
+      "task.list": () => ({ tasks: [{ id: "a", deletion: { phase: "error", error: "locked" } }] }),
+      "task.pin": () => {
+        throw new Error("task not found: b")
+      },
+    })
+    const ops = JSON.stringify([
+      { verb: "delete", params: { "task-id": "a", wait: true } },
+      { verb: "update", params: { "task-ids": "b", pinned: true } },
+    ])
+    expect(await invokeVerb("batch", ["--ops", ops], { client, runtime: stubRuntime() })).toMatchObject({
+      ok: false,
+      succeeded: 0,
+      failures: 2,
+      results: [
+        { ok: false, result: { status: "failed", error: "locked" } },
+        { ok: false, result: { failures: 1 } },
+      ],
+    })
+    const stopped = await invokeVerb("batch", ["--ops", ops, "--stop-on-error"], { client, runtime: stubRuntime() })
+    expect(stopped).toMatchObject({ failures: 1, skipped: 1 })
+  })
+
   it("parses NDJSON ops and honors --sequential ordering", async () => {
     const order: string[] = []
     const client = new FakeClient({

@@ -1,6 +1,6 @@
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ApiErrorBody, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { errorBody, toApiError } from "../runtime/invoke-core.ts"
+import { errorBody, reportsFailure, toApiError } from "../runtime/invoke-core.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 import {
   DEFAULT_BATCH_CONCURRENCY,
@@ -19,7 +19,13 @@ interface BatchOp {
 }
 
 type BatchOpResult =
-  | { readonly index: number; readonly id?: string; readonly verb: string; readonly ok: true; readonly result: unknown }
+  | {
+      readonly index: number
+      readonly id?: string
+      readonly verb: string
+      readonly ok: boolean
+      readonly result: unknown
+    }
   | {
       readonly index: number
       readonly id?: string
@@ -108,7 +114,7 @@ export async function handleBatch(ctx: VerbContext): Promise<unknown> {
       }
       const input = op.argv !== undefined ? { argv: op.argv } : { params: op.params ?? {} }
       const result = await runVerb(op.verb, input, { client: ctx.client, runtime: ctx.runtime, caller: ctx.caller })
-      return { ...base, ok: true, result }
+      return { ...base, ok: !reportsFailure(spec?.name ?? op.verb, result), result }
     } catch (err) {
       return { ...base, ok: false, error: errorBody(toApiError(err)) }
     }
@@ -154,7 +160,7 @@ export const BATCH_VERB: VerbSpec = {
   name: "batch",
   group: "drive",
   summary:
-    "Run many `rove api` verbs over one daemon session — concurrent and asynchronous by default. Pass a JSON array or NDJSON of `{ verb, params?, argv?, id? }` objects via --ops, --file PATH, or stdin (CLI default when neither flag is given). Runs up to --concurrency ops in parallel (default 8, max 32; pass --sequential for ordered 1-by-1 execution, or --stop-on-error to halt after the first failure and mark the rest skipped). Returns { ok, count, succeeded, failures, skipped?, results } with one entry per op in input order; each entry carries { index, id?, verb, ok, result? | error? | skipped? }. Nested `batch` and streaming `cliOnly` verbs are refused.",
+    "Run many `rove api` verbs over one daemon session — concurrent and asynchronous by default. Pass a JSON array or NDJSON of `{ verb, params?, argv?, id? }` objects via --ops, --file PATH, or stdin (CLI default when neither flag is given). Runs up to --concurrency ops in parallel (default 8, max 32; pass --sequential for ordered 1-by-1 execution, or --stop-on-error to halt after the first failure and mark the rest skipped). Returns { ok, count, succeeded, failures, skipped?, results } with one entry per op in input order; each entry carries { index, id?, verb, ok, result? | error? | skipped? }; an op whose own result reports a failure (`failures` above 0, or a `delete --wait` that failed) has ok: false and keeps its result. Nested `batch` and streaming `cliOnly` verbs are refused.",
   flags: [
     {
       name: "ops",

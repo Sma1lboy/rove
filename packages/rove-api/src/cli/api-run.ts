@@ -7,7 +7,14 @@ import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/ro
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { apiHelp, parseVerbFlags, splitLeadingGlobalFlags } from "./api-help.ts"
 import { forwardParams, retryOnMachine, takeMachineFlag } from "./api/runtime/forward-cli.ts"
-import { callVerb, errorBody, errorEnvelope, successEnvelope, toApiError } from "./api/runtime/invoke-core.ts"
+import {
+  callVerb,
+  errorBody,
+  errorEnvelope,
+  reportsFailure,
+  successEnvelope,
+  toApiError,
+} from "./api/runtime/invoke-core.ts"
 import { rideOverRestart } from "./api/runtime/over-restart.ts"
 import { validateAgainstSpec } from "./api/verbs/flags.ts"
 import { ApiError, type ParsedArgs, type VerbSpec } from "./api/verbs/types.ts"
@@ -38,9 +45,7 @@ function emit(value: unknown, opts: OutputOpts): void {
 
 function finish(verb: string, result: unknown, opts: OutputOpts): void {
   emit(result, opts)
-  const { failures, status } = (result ?? {}) as { failures?: unknown; status?: unknown }
-  if (typeof failures === "number" && failures > 0) throw new Exit(3)
-  if (verb === "delete" && status === "failed") throw new Exit(3)
+  if (reportsFailure(verb, result)) throw new Exit(3)
 }
 
 class Exit {

@@ -19,4 +19,4 @@ rove api batch --ops '[
 | `--sequential` | flag | off | Run ops one by one in order |
 | `--stop-on-error` | flag | off | Sequential; halt on first failure, skip rest |
 
-Returns `{ ok, count, succeeded, failures, skipped?, results }` in input order. Nested `batch` and CLI-only verbs (`watch`, `pane-graphics`, `workflow-*`) are refused.
+Returns `{ ok, count, succeeded, failures, skipped?, results }` in input order. An item whose own result reports a failure (a `delete --wait` that failed, or `failures` above 0) has `ok: false` and keeps its `result`. Nested `batch` and CLI-only verbs (`watch`, `pane-graphics`, `workflow-*`) are refused.
