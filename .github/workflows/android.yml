@@ -76,14 +76,15 @@ jobs:
         working-directory: .
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 2; ls -l /dev/kvm; df -h / | tail -1
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          img="system-images;android-36;google_apis;x86_64"
+          img="system-images;android-34;google_apis;x86_64"
           (yes || true) | sdkmanager --install emulator platform-tools "$img" > /dev/null
           echo no | avdmanager create avd -n walk -k "$img" -d pixel_7
+          emulator -accel-check || true
           nohup emulator -avd walk -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -60 emu.log; adb devices; exit 1; }
           adb shell settings put global window_animation_scale 0
       - name: The route
         working-directory: packages/rove-harness/e2e/clients
