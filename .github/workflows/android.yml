@@ -84,9 +84,9 @@ jobs:
           (yes || true) | sdkmanager --install emulator platform-tools "$img" > /dev/null
           echo no | avdmanager create avd -n walk -k "$img" -d pixel_7
           emulator -accel-check || true
-          nohup emulator -avd walk -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -60 emu.log; adb devices; exit 1; }
-          adb shell settings put global window_animation_scale 0
+          nohup emulator -avd walk -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -60 shots/emu.log; adb devices; exit 1; }
+          adb shell settings put global window_animation_scale 0; sleep 60; free -m
       - name: The route
         working-directory: packages/rove-harness/e2e/clients
         env: { GH_TOKEN: "${{ github.token }}" }

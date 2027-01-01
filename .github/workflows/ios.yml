@@ -101,11 +101,20 @@ jobs:
           for _ in $(seq 120); do [ -s "$RUNNER_TEMP/link" ] && break; sleep 1; done
           cd packages/rove-ios
           rc=0
-          TEST_RUNNER_ROVE_LINK="$(cat "$RUNNER_TEMP/link")" xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd -resultBundlePath /tmp/ios.xcresult \
-            build test -only-testing:RoveMobileUITests/ClientsRouteTests -test-iterations 3 > /tmp/xc.log 2>&1 || rc=$?
-          grep -E "^(PASS|FAIL|NOTE)|error:|Test Case|Executed|TEST (SUCC|FAIL)|BUILD FAIL" /tmp/xc.log | sed 's/token=[^ "&]*/token=…/g' | tail -60
+          xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd \
+            build-for-testing > /tmp/build.log 2>&1 || { tail -30 /tmp/build.log; exit 1; }
+          for round in 1 2 3 4; do
+            xcrun simctl uninstall "$SIM_UDID" run.rove.app || true
+            echo "-- round $round" >> "$GITHUB_WORKSPACE/shots/asked.txt"
+            rm -rf /tmp/ios.xcresult
+            one=0
+            TEST_RUNNER_ROVE_LINK="$(cat "$RUNNER_TEMP/link")" xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd -resultBundlePath /tmp/ios.xcresult \
+              test-without-building -only-testing:RoveMobileUITests/ClientsRouteTests > /tmp/one.log 2>&1 || { one=1; rc=1; }
+            echo "ROUND $round $one"; (echo "ROUND $round"; cat /tmp/one.log) >> /tmp/xc.log
+            xcrun xcresulttool export attachments --path /tmp/ios.xcresult --output-path "$GITHUB_WORKSPACE/shots/ios-$round" > /dev/null || true
+          done
+          grep -E "^(PASS|FAIL|NOTE|ROUND)|error:|Test Case|Executed|TEST (SUCC|FAIL)|BUILD FAIL" /tmp/xc.log | sed 's/token=[^ "&]*/token=…/g' | tail -120
           grep -A90 '^FAIL' /tmp/xc.log | sed 's/token=[^ "&]*/token=…/g' | cut -c1-200 || true
-          xcrun xcresulttool export attachments --path /tmp/ios.xcresult --output-path "$GITHUB_WORKSPACE/shots/ios" || true
           sleep 6
           dir=$(python3 -c 'import json,sys;print([t["worktreePath"] for t in json.load(open(sys.argv[1]))["tasks"] if "already" not in t["title"].lower()][-1])' "$RUNNER_TEMP/link.tasks") || true
           cat "$dir/src/math.ts"

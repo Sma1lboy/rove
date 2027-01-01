@@ -55,6 +55,7 @@ await main(async () => {
       return pageOf()
     },
   }).catch((e: Error) => check("the route runs to its end", false, e.message.slice(0, 600)))
+  try { writeFileSync(join(SHOTS, "logcat.txt"), adb("logcat", "-d", "-t", "4000")) } catch (e) { console.log("logcat", String(e).slice(0, 200), execFileSync("adb", ["devices"], { encoding: "utf8" })) }
   writeFileSync(join(SHOTS, "android-screen.png"), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26 }))
 
   at("the app people can download now")
