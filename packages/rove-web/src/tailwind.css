@@ -722,6 +722,13 @@ button:focus-visible {
   --animate-push-in: push-in 260ms cubic-bezier(0.2, 0, 0, 1);
   --animate-push-out: push-out 180ms ease-in forwards;
   --animate-pop: pop 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-step-aside: step-aside 180ms var(--ease-snap) backwards;
+  @keyframes step-aside {
+    from {
+      margin-right: -2.25rem;
+      opacity: 0;
+    }
+  }
   @keyframes push-in {
     from {
       translate: 100% 0;

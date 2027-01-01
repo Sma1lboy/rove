@@ -46,14 +46,16 @@ export function TurnStatus({
   const steps = progress?.plan ? planText(progress.plan) : plan
   const text = turnText(facts, progress?.phase)
   return (
-    <ChatRow lead="running" data-tp-part="live-status">
+    <ChatRow lead="running" className={facts.running ? s.LIVE_STATUS_ROW_SEEN : undefined} data-tp-part="live-status">
       <RowText
         text={text}
         file={facts.file}
         className={`${s.LIVE_STATUS_TEXT} ${facts.running ? s.LIVE_STATUS_UNSEEN : ""}`}
       />
-      {facts.running && <span className={`${s.LIVE_STATUS_TEXT} ${s.LIVE_STATUS_SEEN}`}>{t("turn.above")}</span>}
-      <span className={s.LIVE_STATUS_COUNTS}>
+      <span
+        className={s.LIVE_STATUS_COUNTS}
+        data-turn-extra={facts.running && (still >= QUIET_MS || steps) ? "" : undefined}
+      >
         {still >= QUIET_MS && (
           <span className={s.LIVE_STATUS_QUIET} data-tp-part="turn-quiet">
             {t("turn.quiet", { time: runFor(still) })}
@@ -65,7 +67,11 @@ export function TurnStatus({
           </span>
         )}
         {ran && (
-          <span className={s.CHAT_ROW_WHEN} title={t("turn.ran", { time: ran })} data-tp-part="turn-time">
+          <span
+            className={cn(s.CHAT_ROW_WHEN, facts.running && s.LIVE_STATUS_UNSEEN)}
+            title={t("turn.ran", { time: ran })}
+            data-tp-part="turn-time"
+          >
             {ran}
           </span>
         )}

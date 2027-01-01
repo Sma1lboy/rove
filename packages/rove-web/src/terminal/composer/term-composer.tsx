@@ -53,6 +53,7 @@ import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { useLeadFocus } from "./lead-focus.ts"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
 import { QuestionMovedNotice } from "./question-moved-notice.tsx"
+import { StopBeside } from "./stop-beside.tsx"
 import { lastSent, stopTurn, useStopping } from "./stop-turn.ts"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
@@ -391,17 +392,13 @@ export function TermComposer({
                   {!voiceFirst && (
                     <DictationButton {...talk} look={chatMic} face={(state) => <MicFace state={state} />} />
                   )}
-                  {running && !empty && (
-                    <SendOrStop
-                      stops
-                      ready={false}
-                      busy={stopping}
-                      sendLabel=""
-                      stopLabel={t("chatbar.stop")}
-                      onStop={stop}
-                      animateSwaps={acted.current}
-                    />
-                  )}
+                  <StopBeside
+                    on={running && !empty}
+                    busy={stopping}
+                    label={t("chatbar.stop")}
+                    animate={acted.current}
+                    onStop={stop}
+                  />
                   <SendOrStop
                     stops={running && empty}
                     ready={!empty}

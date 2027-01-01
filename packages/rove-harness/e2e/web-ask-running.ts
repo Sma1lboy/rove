@@ -74,7 +74,7 @@ const ask = (page: Page, id: string, labels: readonly string[], detail?: string)
 const edges = (page: Page) =>
   page.evaluate(() => {
     const card = [...document.querySelectorAll('[data-tp-part="gate-ask"]:not([aria-hidden] *)')].find((el) => el.getClientRects().length)
-    const status = [...document.querySelectorAll('[data-tp-part="live-status"]')].find((el) => el.getClientRects().length)
+    const status = [...document.querySelectorAll('[data-tp-part="live-status"], [data-tp-part="tool"]:has([data-row-lead="running"])')].find((el) => el.getClientRects().length)
     if (!card || !status) return null
     const box = card.getBoundingClientRect()
     const hit = (x: number, y: number) => card.contains(document.elementFromPoint(x, y))
@@ -118,7 +118,7 @@ async function look(width: 1440 | 390, colorScheme: "light" | "dark") {
     await page.addStyleTag({ content: "[data-demo-load]{display:none!important}" })
     await page.waitForFunction(() => Reflect.get(window, "__roveDemo"))
     await page.getByRole("button", { name: ROW }).filter({ visible: true }).first().click()
-    const status = page.locator('[data-tp-part="live-status"]').filter({ visible: true })
+    const status = page.locator('[data-tp-part="live-status"], [data-tp-part="tool"]:has([data-row-lead="running"])').filter({ visible: true })
     for (let i = 0; i < 80 && !(await status.count()); i++) {
       await runNow(page)
       await page.waitForTimeout(100)

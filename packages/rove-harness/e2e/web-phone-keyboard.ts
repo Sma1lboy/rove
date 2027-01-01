@@ -166,15 +166,18 @@ const SCENES: Record<string, Scene> = {
     }
   },
   async stop(open) {
-    const page = await open(WORKING)
-    await toKeys(page)
-    await forget(page)
-    await button(page, /^Stop$/).tap()
-    await page.waitForTimeout(SWAP_MS)
-    check("Stop leaves the keyboard up", await inBox(page), await left(page))
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
-    await page.waitForTimeout(SWAP_MS)
-    check("and putting it away after that works", !(await inBox(page)))
+    for (const words of ["", "wait"]) {
+      const page = await open(WORKING)
+      await toKeys(page)
+      await page.keyboard.type(words)
+      await forget(page)
+      await button(page, /^Stop$/).tap()
+      await page.waitForTimeout(SWAP_MS)
+      check(`Stop${words && " beside words"} leaves the keyboard up`, await inBox(page), await left(page))
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+      await page.waitForTimeout(SWAP_MS)
+      check("and putting it away after that works", !(await inBox(page)))
+    }
   },
   async draft(open) {
     const page = await open(REST)

@@ -17,7 +17,7 @@ export const CHAT_THREAD_ROWS = "mt-auto min-w-0"
 export const CHAT_DOCK_WIDTH = "max-w-[calc(var(--container-3xl)+--spacing(7))]"
 export const CHAT_FLOAT = `pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full ${CHAT_DOCK_WIDTH} flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 wide:has-[>[data-composer]:last-child]:pb-0 [&>*]:pointer-events-auto`
 export const CHAT_FLOAT_STATUS =
-  "group/status relative -z-1 -mx-1 -mb-2 bg-paper pb-2 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
+  "group/status data-tool-seen:not-has-[[data-turn-extra]]:hidden relative -z-1 -mx-1 -mb-2 bg-paper pb-2 pl-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] pr-[calc(max(--spacing(3),(100%-var(--container-3xl))/2+--spacing(1))+var(--thread-bar,0px))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none relative z-5 flex h-0 flex-none items-end [&>*]:pointer-events-auto"
 export const QUOTE_FLOAT =
@@ -33,7 +33,7 @@ export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-sans text-meta"
 export const chatWho = (role: string): string => (role === "user" ? "text-primary" : "text-muted-foreground")
 export const CHAT_WHEN = "text-subtle-foreground"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
-  `group/entry relative -mx-2 mt-4 flex min-w-0 flex-col rounded-item px-2 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 ${o.role === "user" || o.role === "other" ? "items-end" : "items-stretch"} ${o.flash ? "bg-primary-soft" : ""}`
+  `group/entry relative -mx-2 mt-4 flex min-w-0 flex-col rounded-item px-2 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 [[data-role=user]+&[data-lead=tool]]:mt-6 ${o.role === "user" || o.role === "other" ? "items-end" : "items-stretch"} ${o.flash ? "bg-primary-soft" : ""}`
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-panel group-data-bot/chat:px-5 group-data-bot/chat:py-2`
 const BUBBLE = `relative max-w-[88%] min-w-0 rounded-overlay bg-secondary px-4 py-2 [&_code]:bg-accent ${BOT_BUBBLE}`
@@ -227,7 +227,8 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
 export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
 export const LIVE_STATUS_UNSEEN = "group-data-tool-seen/status:hidden"
-export const LIVE_STATUS_SEEN = "hidden group-data-tool-seen/status:block"
+export const LIVE_STATUS_ROW_SEEN =
+  "group-data-tool-seen/status:pl-6 group-data-tool-seen/status:[&>[data-row-lead]]:hidden"
 export const LIVE_STATUS_COUNTS = "flex flex-none gap-2"
 export const LIVE_STATUS_PLAN_QUIET = "narrow:hidden"
 export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
