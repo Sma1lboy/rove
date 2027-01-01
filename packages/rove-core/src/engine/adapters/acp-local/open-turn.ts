@@ -4,6 +4,8 @@ import type { Asked } from "./question.ts"
 
 export const ENGINE_NOTICE = /(?:^|\n)\s*⚠\uFE0F?\s*((?:Individual quota reached|Error)\b[^\n]*)\s*$/
 
+const WHOLE_NOTICE = /^\n⚠\uFE0F? (?:Individual quota reached|Error)\b[^\n]*\n$/
+
 export interface AcpHeadlessState {
   readonly group: boolean
   blocked?: string
@@ -23,6 +25,8 @@ export interface AcpHeadlessState {
   resting: ReturnType<typeof setTimeout> | null
   rested: boolean
   joined: boolean
+  failed: boolean
+  cancel: () => void
 }
 
 export const REST_MS = 1500
@@ -33,15 +37,22 @@ export function endTurnAfter(state: AcpHeadlessState, host: HeadlessHost, after:
   state.resting = setTimeout(() => {
     state.resting = null
     if (state.permission || state.asked) return
+    if (state.failed) return state.cancel()
     state.rested = true
     host.update({ background: true })
     host.turnEnd()
   }, after)
 }
 
+export function noticed(text: string, state: AcpHeadlessState, host: HeadlessHost): void {
+  state.failed = WHOLE_NOTICE.test(text)
+  if (state.failed) endTurnAfter(state, host, REST_MS)
+}
+
 export function stir(state: AcpHeadlessState, host: HeadlessHost): void {
   if (state.resting) clearTimeout(state.resting)
   state.resting = null
+  state.failed = false
   if (!state.rested) return
   state.rested = false
   host.turnStart()
@@ -56,6 +67,7 @@ export function stepEnded(update: AcpSessionUpdate, state: AcpHeadlessState, hos
 }
 
 export function settleReply(state: AcpHeadlessState, host: HeadlessHost): void {
-  if (state.reply.trim()) host.settle(state.reply)
+  const said = state.reply.replace(ENGINE_NOTICE, "")
+  if (said.trim()) host.settle(said)
   state.reply = ""
 }

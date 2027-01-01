@@ -84,7 +84,11 @@ export async function restartBot(
           )
           if (sessionId && !resumed) throw new Error(`it did not reopen conversation ${sessionId}`)
           if (movedAt !== undefined)
-            sendHeadlessControl(headlessControlPath(taskId, tabId), { op: "moved", at: movedAt })
+            sendHeadlessControl(headlessControlPath(taskId, tabId), {
+              op: "moved",
+              at: movedAt,
+              ...(current.error ? { error: current.error } : {}),
+            })
           return "restarted"
         }),
       true,

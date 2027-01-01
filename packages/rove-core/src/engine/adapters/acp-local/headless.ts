@@ -19,6 +19,7 @@ import {
   NEXT_STEP_MS,
   REST_MS,
   endTurnAfter,
+  noticed,
   settleReply,
   stepEnded,
   stir,
@@ -102,6 +103,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
         const text = extractAcpText(update.content)
         state.reply += text
         if (!ENGINE_NOTICE.test(state.reply)) host.stream(text)
+        noticed(text, state, host)
       } else if (kind === "agent_thought_chunk") {
         wrote(update, state, host)
         host.moved("thinking")
@@ -263,6 +265,7 @@ function acpPrompts(client: AcpClient, state: AcpHeadlessState, host: HeadlessHo
       state.unanswered = true
       state.joined = !waited
       state.rested = false
+      if (state.failed) endTurnAfter(state, host, NEXT_STEP_MS)
     } else {
       if (running === sent) running = before
       if (waited && !state.rested) endTurnAfter(state, host, REST_MS)
@@ -323,6 +326,8 @@ async function runAcpHeadless(
     resting: null,
     rested: false,
     joined: false,
+    failed: false,
+    cancel: () => client.cancel(state.session),
   }
   const client = createAcpHeadlessClient(child, state, host)
   child.stderr.resume()
@@ -361,6 +366,7 @@ async function runAcpHeadless(
     state.openTools.clear()
     state.unanswered = false
     state.joined = false
+    state.failed = false
     let failure: string | undefined
     let stopReason: string | undefined
     const one = async (promptText: string): Promise<void> => {
@@ -369,12 +375,8 @@ async function runAcpHeadless(
       stopReason = result.stopReason
       if (state.blocked) throw new Error(state.blocked)
       const failed = ENGINE_NOTICE.exec(state.reply)
-      if (!failed) settleReply(state, host)
-      else {
-        const said = state.reply.slice(0, failed.index)
-        if (said.trim()) host.settle(said)
-        throw new Error(failed[1])
-      }
+      settleReply(state, host)
+      if (failed) throw new Error(failed[1])
     }
     try {
       if (text === "/clear") {
@@ -399,7 +401,7 @@ async function runAcpHeadless(
     } catch (err) {
       failure = messageOf(err)
     }
-    const owed = state.unanswered && stopReason === "cancelled"
+    const owed = !failure && state.unanswered && stopReason === "cancelled"
     if (state.resting) clearTimeout(state.resting)
     state.resting = null
     const error = failure ?? (stopReason === "refusal" ? "refused" : undefined)

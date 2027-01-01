@@ -18,10 +18,23 @@ const LIMIT = "Individual quota reached. Please upgrade your subscription to inc
 const FAKE = `#!${process.execPath}
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n")
 const say = (text) => send({ method: "session/update", params: { sessionId: "s", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } } })
+let open = null
+const end = (stopReason) => {
+  if (open !== null) send({ id: open, result: { stopReason } })
+  open = null
+}
 require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
   const m = JSON.parse(line)
   if (m.method === "session/new") return send({ id: m.id, result: { sessionId: "s" } })
-  if (m.method !== "session/prompt") return send({ id: m.id, result: { protocolVersion: 1 } })
+  if (m.method === "session/cancel") return end("cancelled")
+  if (m.method !== "session/prompt") return send({ id: m.id, result: { protocolVersion: 1, agentInfo: { version: "1.6.7" } } })
+  if (JSON.stringify(m.params).includes("waits")) {
+    const first = open === null
+    end("end_turn")
+    open = m.id
+    if (first) setTimeout(() => say(${JSON.stringify(`\n⚠ ${LIMIT}\n`)}), 200)
+    return
+  }
   if (JSON.stringify(m.params).includes("halfway")) say("Looked at two files.")
   say(${JSON.stringify(`\n⚠ ${LIMIT}\n`)})
   send({ id: m.id, result: { stopReason: "end_turn" } })
@@ -60,14 +73,14 @@ async function rig() {
       ),
     unsaid,
   })
-  const session = await acpHeadless([bin])([], bridge.host)
+  const session = await acpHeadless([bin], { steersSince: "1.5.0" })([], bridge.host)
   turn.submit = createSubmitter({ cwd: dir, live, turn, turnStart: bridge.turnStart, session })
   const ask = async (text: string) => {
     turn.submit(text)
     await vi.waitFor(() => expect(bridge.busy()).toBe(false))
     return live.get()
   }
-  return { ask, ends, unsaid, close: () => session.close() }
+  return { ask, ends, unsaid, live, submit: turn.submit, steer: session.steer, close: () => session.close() }
 }
 
 it("treats Antigravity's limit notice as a failed turn, not as something it said", async () => {
@@ -86,6 +99,21 @@ it("treats Antigravity's limit notice as a failed turn, not as something it said
     expect(await ask(`${UNFINISHED}Nobody wrote this.`)).toMatchObject({ error: null, failure: null })
     expect(ends).toEqual([["turn-failed", "rate_limit", true]])
     expect(unsaid).toHaveBeenCalledOnce()
+  } finally {
+    close()
+    vi.restoreAllMocks()
+  }
+})
+
+it("says the quota is used up when Antigravity keeps the turn open because more messages were waiting", async () => {
+  const { ask, ends, live, submit, steer, close } = await rig()
+  try {
+    submit("waits one")
+    expect(await Promise.all([steer?.("waits two", "b"), steer?.("waits three", "c")])).toEqual([true, true])
+    await vi.waitFor(() => expect(live.get().working).toBe(false), { timeout: 5000 })
+    expect(live.get()).toMatchObject({ settled: "", error: LIMIT, failure: { cause: "usageLimit" } })
+    expect(ends).toEqual([["turn-failed", "rate_limit", undefined]])
+    expect(await ask("halfway")).toMatchObject({ settled: "Looked at two files.", error: LIMIT })
   } finally {
     close()
     vi.restoreAllMocks()

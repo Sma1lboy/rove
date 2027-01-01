@@ -139,6 +139,12 @@ it("reopens the same conversation, sends nothing, and keeps the time the chat la
   expect(host.launches).toHaveLength(1)
 })
 
+it("keeps why the last turn failed", async () => {
+  live({ pid: child.pid, sessionId: "T-1", build: "old", error: "Individual quota reached." })
+  expect(await restart()).toBe("restarted")
+  expect(controls()).toEqual([{ op: "moved", at: 1000, error: "Individual quota reached." }])
+})
+
 it("leaves a bot alone that got a message just now or still runs a command", async () => {
   host.commands = true
   expect(await restart()).toBe("holding")

@@ -417,3 +417,14 @@ it("Codex finishes the reply it is writing before it is given a message, which c
   expect(seen.read).toEqual([])
   session.close()
 })
+
+it("a bot that moved to a new version still says why its last turn failed, unless a turn began since", async () => {
+  const error = "Individual quota reached. Resets in 1h17m3s."
+  const bot = busyBot()
+  bot.live.set({ engine: "antigravity", working: false })
+  await bot.op({ op: "moved", at: 1000, error })
+  expect(bot.live.get()).toMatchObject({ movedAt: 1000, error, failure: { cause: "usageLimit" } })
+  bot.live.set({ movedAt: 2000, error: null, failure: null })
+  await bot.op({ op: "moved", at: 1000, error })
+  expect(bot.live.get()).toMatchObject({ movedAt: 2000, error: null })
+})
