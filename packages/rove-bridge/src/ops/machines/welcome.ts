@@ -10,11 +10,13 @@ import {
 } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { appleGitMissing, gitReady } from "@sma1lboy/rove-core/lib/node/process/apple-git.ts"
+import { type GitInstall, WINDOWS_NODE_COMMAND, gitInstall } from "@sma1lboy/rove-core/lib/node/process/git-install.ts"
 import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { DEFAULT_BASE_REF, getCurrentBranch, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
+import { resolveNodeBinary } from "@sma1lboy/rove-daemon/client/pty-process.ts"
 import { text } from "../args.ts"
 import type { OpTable } from "../types.ts"
 
@@ -32,6 +34,13 @@ interface QuickStart {
   readonly label: string
   readonly baseRef: string
   readonly engine: string
+}
+
+export interface Missing extends GitInstall {
+  readonly id: "git" | "node"
+  readonly needs: "agents" | "worktrees"
+  readonly how: "install" | "terminal" | "window" | "self"
+  readonly running?: true
 }
 
 const shellWord = (text: string): string => (/^[\w./-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`)
@@ -52,6 +61,9 @@ export const welcomeDeps = {
   gitReady: (): boolean => gitReady(),
   signedIn: async (id: VendorId): Promise<boolean> => engineLogin(await detectEngineStatus(id)) === "yes",
   appleGitMissing: (): boolean => appleGitMissing(),
+  platform: process.platform as NodeJS.Platform,
+  gitInstall: (): GitInstall => gitInstall(),
+  nodeReady: (): boolean => resolveNodeBinary() !== null,
   sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
   run: (command: string, args: readonly string[]): Promise<number | null> =>
     probe(command, args, APPLE_TOOLS_MS).then(({ code }) => code),
@@ -83,6 +95,21 @@ export const welcomeDeps = {
   preferredEngine: (): VendorId => resolvePreferredVendor(),
 }
 
+function missingHere(git: boolean): Missing[] {
+  const windows = welcomeDeps.platform === "win32"
+  const missing: Missing[] = []
+  if (!git)
+    missing.push({
+      id: "git",
+      needs: windows ? "agents" : "worktrees",
+      how: welcomeDeps.platform === "darwin" ? "window" : "self",
+      ...welcomeDeps.gitInstall(),
+    })
+  if (windows && !welcomeDeps.nodeReady())
+    missing.push({ id: "node", needs: "agents", how: "self", command: WINDOWS_NODE_COMMAND })
+  return missing
+}
+
 export const welcomeOps: OpTable = {
   "welcome.env": {
     kind: "read",
@@ -111,11 +138,19 @@ export const welcomeOps: OpTable = {
         ),
         signedOut: signedOut.map((id) => ({ ...chip(id), signIn: signInLine(id, programs?.[id] ?? id) })),
         git,
+        missing: missingHere(git),
         ...(git ? {} : { appleGit: welcomeDeps.appleGitMissing() }),
         start,
         project: repo ?? welcomeDeps.savedRepos()[0] ?? null,
       }
     },
+  },
+  "welcome.missing": {
+    kind: "read",
+    destructive: false,
+    wraps:
+      "gitReady, gitInstall and, on Windows, resolveNodeBinary: the `missing` of welcome.env without its engine probes",
+    run: async () => ({ missing: missingHere(welcomeDeps.gitReady()) }),
   },
   "welcome.signedIn": {
     kind: "write",

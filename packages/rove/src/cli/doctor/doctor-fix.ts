@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
+import { gitInstallAdvice } from "@sma1lboy/rove-core/lib/node/process/git-install.ts"
 
 export type DoctorFix =
   | {
@@ -103,17 +104,12 @@ export function spawnHelperFix(paths: readonly string[]): DoctorFix {
 
 type HumanOnlyReason = "git" | "noEngine" | "noEngineLogin" | "windowsNode" | "staleBun"
 
-export function humanOnlyFix(
-  reason: HumanOnlyReason,
-  vars?: Record<string, string>,
-  platform: NodeJS.Platform = process.platform,
-): DoctorFix {
-  const action = reason === "git" && platform === "darwin" ? "gitActionMac" : `${reason}Action`
+export function humanOnlyFix(reason: HumanOnlyReason, vars?: Record<string, string>): DoctorFix {
   return {
     kind: "manual",
     id: reason,
     label: t(`doctor.fix.${reason}`),
-    action: t(`doctor.fix.${action}`, vars),
+    action: reason === "git" ? gitInstallAdvice() : t(`doctor.fix.${reason}Action`, vars),
     why: t("doctor.fix.humanOnlyWhy"),
   }
 }

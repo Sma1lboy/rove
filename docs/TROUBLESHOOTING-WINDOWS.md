@@ -14,7 +14,14 @@ where.exe node
 where.exe git
 ```
 
-Install missing runtimes. If `SHELL` points to an MSYS path like `/usr/bin/bash`, point it to a real Windows path such as `C:\Program Files\Git\bin\bash.exe`.
+Install what is missing, then start Rove again:
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id OpenJS.NodeJS.LTS -e --source winget
+```
+
+Rove finds Git Bash in `Program Files`, in `%LOCALAPPDATA%\Programs`, in Scoop's folder, and next to the `git` on `PATH`. If `SHELL` points to an MSYS path like `/usr/bin/bash`, point it to a real Windows path such as `C:\Program Files\Git\bin\bash.exe`.
 
 Remote-workspace `--password` auth is macOS-only; on Windows use `--key` or `ssh-agent`.
 

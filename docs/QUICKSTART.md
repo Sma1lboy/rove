@@ -1,6 +1,6 @@
 # Quick start
 
-Run Claude Code, Codex, Copilot, and other coding agents side by side, each in its own git worktree and branch. You need git and a coding agent with an account. Rove calls the agent an **engine**. No agent yet? See [how to get one](ENGINES.md#if-you-have-no-agent-yet). On a Mac without git, run `xcode-select --install` once.
+Run Claude Code, Codex, Copilot, and other coding agents side by side, each in its own git worktree and branch. You need git and a coding agent with an account. Rove calls the agent an **engine**. No agent yet? See [how to get one](ENGINES.md#if-you-have-no-agent-yet). No git? `rove doctor` prints the exact command for your system (on a Mac: `xcode-select --install`).
 
 A **worktree** is a separate copy of your project on its own branch, so two agents do not overwrite each other's files.
 

@@ -4,6 +4,7 @@ import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { hookConfigIssues } from "@sma1lboy/rove-core/engine/hooks/hook-config-check.ts"
 import { homeDir, kvStatePath, roveStateDir } from "@sma1lboy/rove-core/env.ts"
+import { WINDOWS_NODE_COMMAND } from "@sma1lboy/rove-core/lib/node/process/git-install.ts"
 import { skillOverview } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { formatBytes } from "@sma1lboy/rove-core/lib/pure/display/format-bytes.ts"
 import { readableLegacyIndexPath } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
@@ -237,9 +238,9 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
     out.push(
       node
         ? `         node: ✓ ${node} (the Windows PTY host runs under it)`
-        : "         node: ✗ not found on PATH — the Windows PTY host cannot start\n         → install Node.js from https://nodejs.org",
+        : "         node: ✗ not found on PATH — the Windows PTY host cannot start",
     )
-    if (!node) fixes.push(humanOnlyFix("windowsNode"))
+    if (!node) fixes.push(humanOnlyFix("windowsNode", { command: WINDOWS_NODE_COMMAND }))
   }
   if (process.platform === "darwin") {
     const helpers = spawnHelperDoctorLines(installedSpawnHelpers())

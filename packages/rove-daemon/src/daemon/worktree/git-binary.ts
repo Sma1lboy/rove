@@ -4,10 +4,12 @@ import { delimiter, join } from "node:path"
 
 let resolved: string | undefined
 
-export function firstGitOnPath(path: string): string | null {
+export const firstGitOnPath = (path: string): string | null => firstOnPath("git", path)
+
+export function firstOnPath(program: string, path: string): string | null {
   for (const dir of path.split(delimiter)) {
     if (!dir) continue
-    const candidate = join(dir, "git")
+    const candidate = join(dir, program)
     try {
       accessSync(candidate, constants.X_OK)
       return candidate

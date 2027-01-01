@@ -4,8 +4,11 @@ import { defaultUiPrefsStatePath } from "./product-paths.ts"
 export const SESSION_SHELL_KEY = "terminal.shell"
 
 function windowsBashCandidates(env) {
-  const roots = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs`]
-  return roots.filter(Boolean).map((root) => `${root}\\Git\\bin\\bash.exe`)
+  const parents = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs`]
+  const onPath = (env.PATH ?? env.Path ?? "").split(";").map((dir) => /^(.+)[\\/]cmd[\\/]?$/i.exec(dir)?.[1])
+  return [...parents.map((dir) => dir && `${dir}\\Git`), env.GIT_INSTALL_ROOT, ...onPath]
+    .filter(Boolean)
+    .map((root) => `${root}\\bin\\bash.exe`)
 }
 
 const WINDOWS_BASH_FALLBACK = "C:\\Program Files\\Git\\bin\\bash.exe"
@@ -34,7 +37,7 @@ export function resolveLoginShell(options = {}) {
     if (hit) return hit
   }
   const resolved = resolveUncached(fallback, platform, env, exists)
-  if (cacheable) cache.set(fallback, resolved)
+  if (cacheable && (platform !== "win32" || exists(resolved))) cache.set(fallback, resolved)
   return resolved
 }
 
