@@ -69,6 +69,12 @@ async function quoteInView(page: Page): Promise<void> {
   check("desktop: the quote names the file in full and its lines", await until(async () => (await typed()).includes(wanted)), (await typed()).slice(-500))
 }
 
+const toPage = async (page: Page, phone: boolean, sample: Sample) => {
+  if (sample.name !== "page.html") return
+  await ready(page, "[data-file-code]")
+  await look(page, phone, "Preview")
+}
+
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
   const on = phone ? "phone" : "desktop"
   const page = await visit(context, A, phone)
@@ -86,8 +92,9 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
       await hitAgain(sample, line)
       await quick(page, phone, `mix/${sample.name}`)
       await page.waitForTimeout(600)
-      const source = await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()
-      check(`${on}: opened again without a line, ${sample.name} is a preview`, source === 0)
+      const code = (await panel(page).locator("[data-file-code]").filter({ visible: true }).count()) > 0
+      const source = code ? 1 : await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()
+      check(`${on}: opened again without a line, ${sample.name} is ${code ? "its code, as every web page opened from Files" : "a preview"}`, code === (sample.name === "page.html") && (code || source === 0))
       if (source) await look(page, phone, "Preview")
     })
   async function hitAgain(sample: Sample, line: number): Promise<void> {
@@ -126,7 +133,7 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
       await attempt(page, `${on}: quick open ${sample.name} ${where}`, async () => {
         await quick(page, phone, `${root}mix/${sample.name}`)
         await page.waitForTimeout(400)
-        if (await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()) await look(page, phone, "Preview")
+        if (await panel(page).locator("[data-diff-scroll], [data-file-code]").filter({ visible: true }).count()) await look(page, phone, "Preview")
         await ready(page, sample.ready)
         check(`${on}: ${sample.name} opens ${where}`, await until(() => sample.shows(page, 1)), await said(page))
         if (sample.line === undefined) {
@@ -161,14 +168,17 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
       await put(work, sample, n)
       await quick(page, phone, `mix/${sample.name}`)
       await page.waitForTimeout(400)
-      if (await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()) await look(page, phone, "Preview")
+      if (await panel(page).locator("[data-diff-scroll], [data-file-code]").filter({ visible: true }).count()) await look(page, phone, "Preview")
       await ready(page, sample.ready)
       await until(() => sample.shows(page, n))
       await put(work, sample, ++n)
       const from = Date.now()
       const fresh = await until(() => sample.shows(page, n), 15_000)
       check(`${on}: ${sample.name} follows a change on disk (${Date.now() - from} ms)`, fresh, await said(page))
-      if (!fresh) await quick(page, phone, `mix/${sample.name}`)
+      if (!fresh) {
+        await quick(page, phone, `mix/${sample.name}`)
+        await toPage(page, phone, sample)
+      }
 
       const at = join(work, "mix", sample.name)
       await rename(at, `${at}.away`)
@@ -185,6 +195,7 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
   for (const sample of SAMPLES.filter((one) => ["notes.md", "rows.csv", "tone.wav", "page.html"].includes(one.name)))
     await attempt(page, `${on}: ${sample.name} away and back`, async () => {
       await quick(page, phone, `mix/${sample.name}`)
+      await toPage(page, phone, sample)
       await ready(page, sample.ready)
       if (phone) return
       await pick(page, B)
@@ -199,6 +210,7 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
     await attempt(page, `${on}: ${sample.name} across a lost connection`, async () => {
       await put(work, sample, ++n)
       await quick(page, phone, `mix/${sample.name}`)
+      await toPage(page, phone, sample)
       await ready(page, sample.ready)
       if (sample.ready === "audio" && !safari && !phone)
         check(`${on}: ${sample.name} can be played before the connection is cut`, await until(() => panel(page).locator("audio").first().evaluate((el: HTMLAudioElement) => el.readyState > 0)))
@@ -342,6 +354,7 @@ const frameLost = async (context: BrowserContext, A: string) => {
   const page = await visit(context, A, true)
   await put(work, sample, 70)
   await quick(page, true, `mix/${sample.name}`)
+  await toPage(page, true, sample)
   await until(async () => asked > 0)
   await page.waitForTimeout(5000)
   check("phone: a page whose frame did not arrive shows nothing yet", !(await sample.shows(page, 70)))

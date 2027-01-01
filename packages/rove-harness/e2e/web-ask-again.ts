@@ -134,6 +134,7 @@ const steps = (phone: boolean) => {
     const doc = "file.read again.html"
     line.cut = doc
     await click(page, "again.html")
+    await (phone ? menu(page, "Preview") : button(page, "Preview").click())
     check(`${at} a page that is cut off says so`, await says(page, CUT, 30_000), await shown(page))
     line.cut = null
     const before = times(line, doc)
