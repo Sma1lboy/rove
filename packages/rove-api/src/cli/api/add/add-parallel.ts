@@ -1,4 +1,4 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { ulid } from "@sma1lboy/rove-core/orchestrator/index/ulid.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
@@ -124,6 +124,7 @@ async function collectParallelOutcomes(
   const tasks: unknown[] = []
   const failures: unknown[] = []
   const persistedPrompts: Promise<unknown>[] = []
+  const cut = new Map((await taskRows(daemon, ["id", "branch"]).catch(() => [])).map((row) => [row.id, row.branch]))
   settled.forEach((r, i) => {
     const { taskId, vendor, task } = created[i]!
     if (r.status === "fulfilled" && r.value.delivered) {
@@ -131,7 +132,7 @@ async function collectParallelOutcomes(
         ok: true,
         taskId,
         title: task.title,
-        branch: task.branch,
+        branch: cut.get(taskId) ?? task.branch,
         vendor,
         engine: launchedEngine(task),
         ...(task.model ? { model: task.model } : {}),
