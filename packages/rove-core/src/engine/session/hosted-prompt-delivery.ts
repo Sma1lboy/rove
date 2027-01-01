@@ -12,7 +12,7 @@ import { ApiError } from "../../lib/pure/api-error.ts"
 import { sessionProtocol } from "../core/engine-presets.ts"
 import { engineSpec } from "../core/engine-spec.ts"
 import { hasEngineInput } from "../screen/screen-input.ts"
-import { withDeliveryLock } from "./delivery-lock.ts"
+import { withHostDelivery } from "./delivery-lock.ts"
 import { pasteImages } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
 import {
@@ -198,7 +198,7 @@ export async function writeHostedPrompt(
   const capabilities = vendor ? engineSpec(vendor).capabilities : undefined
   const prepared = capabilities?.preparePromptSubmission?.(prompt) ?? prompt
   await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up })
-  return withDeliveryLock(key, async () => {
+  return withHostDelivery(key, async () => {
     await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up, timeoutMs: 0 })
     await engine.requireUp(false)
     if (opts?.guarded) await refuseUnclearInput(rpc, key, vendor, bracketed)
