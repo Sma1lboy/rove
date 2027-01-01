@@ -5,15 +5,17 @@ import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import { PageMarkup } from "../artifacts/page-view.tsx"
+import { chatsAsBot } from "../bots/bots.ts"
 import { useLeftInCode } from "../files/left-in-code.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { rowOf } from "../lib/every-row.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
 import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
+import { narrowToMain } from "../panels/panel-layout.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { PreviewHost } from "../sessions/preview-host.tsx"
 import { useNarrow } from "../shell/layout.ts"
-import { narrowBack } from "../shell/nav-history.ts"
 import { useStore } from "../store.ts"
 import {
   BROWSER,
@@ -378,7 +380,7 @@ export function BrowserView({
         barless
           ? () => {
               setAnnotating(false)
-              narrowBack()
+              narrowToMain(taskId, chatsAsBot(rowOf(model, taskId)))
             }
           : undefined
       }

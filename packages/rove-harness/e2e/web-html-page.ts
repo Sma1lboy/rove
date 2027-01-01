@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { attempt, files, panel, quick } from "./combined/open.ts"
-import { PHONE, WIDE, check, home, shoot, until, visit, walk } from "./docs/stand.ts"
+import { attempt, panel, quick } from "./combined/open.ts"
+import { PHONE, WIDE, check, home, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 import { askedIn, countAsks, freshFrom, sentTo } from "./markup/sent.ts"
 import { button, keepShadows, tools } from "./markup/tools.ts"
 import { worktree } from "./tour/seed.ts"
@@ -30,7 +30,7 @@ const PAGES = {
   "evil.html": takes(`const mark={kind:"pen",at:"html",x:1,y:1,dx:0,dy:0,d:"M0 0 L9 9"};
     port.onmessage=({data})=>{if(data.mark?.start)say({marked:{marks:[mark,{...mark,d:'M0 0"><img src="${AWAY}/mark">'},{kind:"<b>"}],on:"${AWAY}/on"}});
       if(data.mark?.shoot&&data.mark.shoot!=="back")say({marked:{shot:{seen:true,left:0,missed:0,top:0,bottom:1,from:0,to:1,lap:0}}});
-      if(data.draw)say({drawn:{svg:${JSON.stringify(EVIL).replaceAll("</", "<\\/")},width:300,height:200,gaps:[]},n:data.n})};say({at:{}})`),
+      if(data.draw)say({drawn:{svg:${JSON.stringify(EVIL).replaceAll("</", "<\\/").replace("<iframe", '<i"+"frame')},width:300,height:200,gaps:[]},n:data.n})};say({at:{}})`),
 }
 
 const put = async (task: string) => {
@@ -53,7 +53,14 @@ function seat(page: Page) {
   return tools({ page, bar: page, frame, box: async () => (await at.boundingBox())! })
 }
 const shows = (page: Page, words: string) =>
-  until(async () => ((await (await seat(page).frame()).evaluate(() => document.body.textContent).catch(() => "")) ?? "").includes(words))
+  until(async () =>
+    (
+      (await seat(page)
+        .frame()
+        .then((frame) => frame.evaluate(() => document.body.textContent))
+        .catch(() => "")) ?? ""
+    ).includes(words),
+  )
 
 const toCode = async (page: Page, phone: boolean) => {
   await button(page, phone ? "More" : "More tools").click()
@@ -71,6 +78,7 @@ const looking = (phone: boolean) => async (context: BrowserContext, task: string
   await context.addInitScript(keepShadows)
   await context.addInitScript(countAsks)
   const page = await visit(context, task, phone, false)
+  await toFiles(page)
   await quick(page, phone, "site.html")
   check(`${on}: the page shows`, await shows(page, "Two days, one bag."))
   const words = await panel(page).first().innerText()
@@ -102,7 +110,7 @@ const looking = (phone: boolean) => async (context: BrowserContext, task: string
 }
 async function quickAgain(page: Page, phone: boolean) {
   if (!phone) return
-  await files(page, phone)
+  await toFiles(page)
   await quick(page, phone, "site.html")
   await shows(page, "Two days")
 }
@@ -119,6 +127,7 @@ const leftOver = async (context: BrowserContext, task: string) => {
     [keptKey(task, "site.html"), keptKey(task, "quiet.html")] as const,
   )
   const page = await visit(context, task, false, false)
+  await toFiles(page)
   await attempt(page, "a page left in Edit opens as its code", async () => {
     await quick(page, false, "site.html")
     await panel(page).locator("[data-file-code='site.html'] .cm-content").filter({ visible: true }).waitFor()
@@ -140,11 +149,13 @@ const bad = async (context: BrowserContext, task: string) => {
     if (window === window.top && navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", { value: undefined })
   })
   const page = await visit(context, task, false, false)
+  await toFiles(page)
   const gives = async (name: string, what: string, ms: number) =>
     attempt(page, what, async () => {
       await quick(page, false, name)
-      await shows(page, name === "site.html" ? "Trip" : "Takes the line")
+      if (!(await shows(page, name === "site.html" ? "Trip" : "Takes the line"))) throw new Error("the page does not show")
       await page.waitForTimeout(400)
+      await until(async () => (await page.getByText("This page can't be marked up here").count()) === 0)
       await pencil(page).click()
       await add(page).waitFor()
       const from = Date.now()
@@ -162,7 +173,8 @@ const bad = async (context: BrowserContext, task: string) => {
     await page.waitForTimeout(800)
     const before = await sentTo(home.home)
     await add(page).click()
-    check("its picture is a flat PNG in the message box", await until(async () => (await attached(page)) === 1))
+    check("its picture is a flat PNG in the message box", await until(async () => (await attached(page)) === 1), await page.locator("[data-toast], [role=status], [role=alert], output").allInnerTexts())
+    await shoot(page, "evil")
     const made = await freshFrom(home.home, before)
     check("made by Rove", made.length === 1 && made[0]?.subarray(1, 4).toString() === "PNG", made.length)
     check("nothing in the drawing ran", (await page.evaluate(() => Reflect.get(window, "__evil"))) === undefined)
@@ -171,7 +183,7 @@ const bad = async (context: BrowserContext, task: string) => {
 
   await context.route(/artifact-frame\.html/, async (route) => {
     const res = await route.fetch()
-    await route.fulfill({ response: res, body: (await res.text()).replaceAll('rove === "line"', 'rove === "no line"').replaceAll('rove !== "line"', 'rove !== "no line"') })
+    await route.fulfill({ response: res, body: (await res.text()).replaceAll('rove === "line"', 'rove === "no line"') })
   })
   await page.reload()
   await page.locator(`[data-rail-body] [data-row='${task}']`).filter({ visible: true }).first().click()
