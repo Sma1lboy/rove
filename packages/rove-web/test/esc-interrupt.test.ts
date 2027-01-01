@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "bun:test"
 import {
   type EscapePress,
   type EscapeScene,
@@ -60,8 +60,24 @@ describe("who holds focus", () => {
 })
 
 describe("a terminal that is ready late", () => {
-  const shown = (tagName: string, inside: readonly string[] = [], editable = false, boxes = 1) =>
-    ({ ...element(tagName, inside, editable), getClientRects: () => ({ length: boxes }) }) as unknown as Element
+  const shown = (
+    tagName: string,
+    inside: readonly string[] = [],
+    editable = false,
+    boxes = 1,
+    visibility = "visible",
+  ) =>
+    ({
+      ...element(tagName, inside, editable),
+      getClientRects: () => ({ length: boxes }),
+      visibility,
+    }) as unknown as Element
+  const style = Object.getOwnPropertyDescriptor(globalThis, "getComputedStyle")
+  Object.defineProperty(globalThis, "getComputedStyle", { configurable: true, value: (el: unknown) => el })
+  afterAll(() => {
+    if (style) Object.defineProperty(globalThis, "getComputedStyle", style)
+    else Reflect.deleteProperty(globalThis, "getComputedStyle")
+  })
 
   test("leaves a field that is typed in alone: the letters would go to the agent", () => {
     expect(terminalMayFocus(shown("DIV", [".side-panel"], true))).toBe(false)
@@ -83,6 +99,7 @@ describe("a terminal that is ready late", () => {
     expect(terminalMayFocus(shown("BUTTON", [".rail"]), idle)).toBe(true)
     expect(terminalMayFocus(shown("TEXTAREA", [".xterm"]), idle)).toBe(true)
     expect(terminalMayFocus(shown("TEXTAREA", [], false, 0), idle)).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [], false, 1, "hidden"), idle)).toBe(true)
   })
 
   test("does not bring up a phone's keyboard before the page was touched", () => {

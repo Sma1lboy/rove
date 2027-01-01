@@ -11,11 +11,13 @@ const BEHIND = ".workspace, .side-panel, .rail"
 
 const drawn = (el: Element): boolean => el.getClientRects().length > 0
 
+export const inSight = (el: Element): boolean => drawn(el) && getComputedStyle(el).visibility !== "hidden"
+
 export const covered = (): boolean => [...document.querySelectorAll(COVER)].some(drawn)
 
 export function focusIsLoose(el: Element | null = document.activeElement): boolean {
   if (!el || el === document.body || el === document.documentElement) return true
-  return el.closest(".overlay.is-leaving, dialog") !== null || !drawn(el)
+  return el.closest(".overlay.is-leaving, dialog") !== null || !inSight(el)
 }
 
 export function onceUncovered(run: () => void): () => void {
