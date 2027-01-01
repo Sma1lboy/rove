@@ -88,9 +88,9 @@ export interface Size {
 export function drawnRoot(blocks: Blocks, size: Size | null): BlockNode {
   const zoomed = blocks.zoom ? leafOf(blocks, blocks.zoom) : undefined
   if (zoomed || !size) return zoomed ?? blocks.root
-  const activeOf = (id: string | undefined) => (id && leafOf(blocks, id)?.active) || undefined
-  const lead = blocks.front && leafWith(blocks, blocks.front) ? blocks.front : activeOf(blocks.focus)
-  return fit(blocks.root, size.w, size.h, lead, activeOf(blocks.side))
+  const held = leafOf(blocks, blocks.focus)?.active ?? undefined
+  const used = blocks.used?.filter((tab) => leafWith(blocks, tab)?.active === tab) ?? []
+  return fit(blocks.root, size.w, size.h, blocks.front && leafWith(blocks, blocks.front) ? blocks.front : held, ...used)
 }
 
 export function splitAt(root: BlockNode, path: readonly number[]): Split | undefined {

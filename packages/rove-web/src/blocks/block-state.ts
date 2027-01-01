@@ -41,8 +41,8 @@ export function parseBlocks(raw: string | null | undefined): Record<string, Bloc
     for (const [taskId, value] of Object.entries(saved as Record<string, unknown>)) {
       const one = value as Partial<Blocks> | null
       if (!one || !validNode(one.root) || typeof one.focus !== "string" || typeof one.next !== "number") continue
-      const { was, ...rest } = one as Blocks
-      out[taskId] = validNode(was) ? { ...rest, was } : rest
+      const { was, used, ...rest } = one as Blocks
+      out[taskId] = { ...rest, ...(validNode(was) ? { was } : {}), ...(Array.isArray(used) ? { used } : {}) }
     }
     return out
   } catch {

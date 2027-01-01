@@ -333,7 +333,7 @@ test("pages that are put away come back as they were arranged, also beside a vie
   expect(shape(files)).toBe("row([page:t1] [chat:tab-1] [files] [page:t2])")
 })
 
-test("in a half-screen window a folded block keeps the tab that was in front when the chat is used", () => {
+test("in a half-screen window a folded block keeps the tab that was in front when another block is used", () => {
   const size = { w: 660, h: 800 }
   const fronts = (now: Blocks) => leavesOf(drawnRoot(now, size)).map((one) => one.active)
   const b = reconcile(newBlocks(), open("chat:tab-1", "term:tab-2", "files", "page:t1", "page:t2"))
@@ -346,4 +346,11 @@ test("in a half-screen window a folded block keeps the tab that was in front whe
   expect(fronts(dropped)).toEqual(["chat:tab-1", "term:tab-2"])
   expect(fronts(chat(dropped))).toEqual(["chat:tab-1", "term:tab-2"])
   expect(fronts(activate(chat(dropped), "files"))).toEqual(["chat:tab-1", "files"])
+
+  const under = splitOff(paged, "term:tab-2", leafWith(paged, "chat:tab-1")?.id ?? "", "down")
+  const typed = activate(activate(under, "page:t1"), "term:tab-2")
+  expect(fronts(typed)).toEqual(["chat:tab-1", "term:tab-2", "page:t1"])
+
+  const left = splitRoot(paged, "page:t2", "left")
+  expect(fronts(activate(activate(left, "files"), "page:t2"))).toEqual(["page:t2", "files"])
 })
