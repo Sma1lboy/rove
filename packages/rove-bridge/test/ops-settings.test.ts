@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { homedir } from "node:os"
 import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
@@ -233,6 +234,7 @@ function engineHarness(initial: Record<string, unknown> = {}, installed: string[
       }
     },
     installed: async () => installed,
+    programFound: async (program) => !program.includes("nope"),
     statuses: async (ids) =>
       ids.map(
         (vendor): EngineStatus => ({
@@ -394,6 +396,44 @@ describe("engine switches keep the section's invariants", () => {
     expect("engineName.codex" in state).toBe(false)
     await expect(run(ops, "engine.rename", { id: "codex", name: "a\nb" })).rejects.toThrow("printable")
     await expect(run(ops, "engine.rename", { id: "codex", name: "x".repeat(61) })).rejects.toThrow("printable")
+  })
+
+  test("add lists a custom agent whose program is on this computer, names it after the program when no name is given, and refuses one that is not there", async () => {
+    const { ops, state } = engineHarness()
+    const { result } = await run<{ id: string }>(ops, "engine.add", {
+      name: " My Agent ",
+      command: " my-agent   --fast ",
+    })
+    expect(result.id).toBe("my-agent")
+    expect(state).toMatchObject({
+      customEngineIds: ["my-agent"],
+      "engineCommand.my-agent": "my-agent --fast",
+      "engineName.my-agent": "My Agent",
+    })
+    const icon = "data:image/png;base64,iVBORw0KGgo="
+    const bare = await run<{ id: string; name: string }>(ops, "engine.add", {
+      command: "/opt/tools/aider.sh --yes",
+      image: icon,
+    })
+    expect(bare.result).toMatchObject({ id: "aider", name: "aider" })
+    expect(state["engineIcon.aider"]).toBe(icon)
+    expect((await run<{ id: string }>(ops, "engine.add", { name: "Codex", command: "codex2" })).result.id).toBe(
+      "codex-2",
+    )
+    await expect(run(ops, "engine.add", { command: "nope --x" })).rejects.toMatchObject({
+      code: "NO_PROGRAM",
+      detail: { program: "nope" },
+    })
+    await expect(run(ops, "engine.add", { command: '"/no where/nope" -x' })).rejects.toMatchObject({
+      detail: { program: "/no where/nope" },
+    })
+    await run(ops, "engine.add", { command: "~/tools/mine --yes" })
+    expect(state["engineCommand.mine"]).toBe(`${homedir()}/tools/mine --yes`)
+    await expect(run(ops, "engine.add", { command: "~/tools/nope" })).rejects.toMatchObject({
+      detail: { program: "~/tools/nope" },
+    })
+    expect(state.customEngineIds).toEqual(["my-agent", "aider", "codex-2", "mine"])
+    await expect(run(ops, "engine.add", { name: "x", command: " " })).rejects.toThrow("command")
   })
 
   test("setCommand keeps a launch command, blank or the default clears, control characters are refused", async () => {

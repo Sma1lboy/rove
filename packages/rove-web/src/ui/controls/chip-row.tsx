@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type Ref, useRef } from "react"
+import { type KeyboardEvent, type ReactNode, type Ref, useRef } from "react"
 import { CHIPS_ROW, chipClass } from "./form.ts"
 
 export interface Chip<T extends string = string> {
@@ -6,6 +6,7 @@ export interface Chip<T extends string = string> {
   readonly label: string
   readonly title?: string
   readonly dim?: boolean
+  readonly body?: ReactNode
 }
 
 const STEP: Record<"row" | "column", Record<string, 1 | -1>> = {
@@ -20,6 +21,7 @@ export function ChipRow<T extends string>(props: {
   value: T
   flow?: keyof typeof STEP
   stacked?: boolean
+  look?: { readonly row: string; readonly chip: string }
   chosenRef?: Ref<HTMLButtonElement>
   onChange: (id: T) => void
   onEnter?: () => void
@@ -49,7 +51,7 @@ export function ChipRow<T extends string>(props: {
     <div
       ref={root}
       role="radiogroup"
-      className={`${CHIPS_ROW} ${props.stacked ? "flex-col items-start" : ""}`}
+      className={props.look?.row ?? `${CHIPS_ROW} ${props.stacked ? "flex-col items-start" : ""}`}
       aria-label={props.label}
       data-field={props.field}
       onKeyDown={onKeyDown}
@@ -66,14 +68,15 @@ export function ChipRow<T extends string>(props: {
             ref={stop ? props.chosenRef : undefined}
             aria-checked={on}
             tabIndex={stop ? 0 : -1}
-            className={chipClass(on, chip.dim)}
+            className={props.look?.chip ?? chipClass(on, chip.dim)}
+            data-chip={chip.id}
             title={chip.title}
             onClick={(e) => {
               e.currentTarget.focus()
               pick(chip.id)
             }}
           >
-            {chip.label}
+            {chip.body ?? chip.label}
           </button>
         )
       })}

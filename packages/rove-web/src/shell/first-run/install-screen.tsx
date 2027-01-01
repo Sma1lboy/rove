@@ -34,11 +34,13 @@ import {
   frStepClass,
 } from "../../ui/pages/first-run.ts"
 import { tc } from "../tui-copy.ts"
+import { AgentRow } from "./agent-row.tsx"
 import { accountOf, sourceOf, tintOf } from "./agents.ts"
 import { LackLine, asked, lackPressLabel, solveLack } from "./lack.tsx"
 import { setUpAgent } from "./set-up-path.ts"
 import { signInTo } from "./sign-in.ts"
 import {
+  type Have,
   LACK_NAME,
   type Lack,
   type WelcomeEnv,
@@ -61,6 +63,7 @@ interface Row {
   readonly id: string
   readonly name: string
   readonly install?: string | null
+  readonly custom?: boolean
 }
 
 const HOLD_MS = 1400
@@ -133,7 +136,9 @@ export function InstallScreen({ model }: { model: AppModel }) {
   const [, beat] = useState(0)
   const touch = isTouch()
 
-  const have = env ? haveOf(env, id) : "none"
+  const haveFor = (agent: string): Have =>
+    rows.find((e) => e.id === agent)?.custom ? "ready" : env ? haveOf(env, agent) : "none"
+  const have = haveFor(id)
   const lacks = env ? lacksOf(env) : []
   const legacy = env?.missing === undefined
   const busy = install.state?.busy === true || (install.state?.done === true && have === "none")
@@ -317,7 +322,12 @@ export function InstallScreen({ model }: { model: AppModel }) {
     title = t("firstRun.onlyLack", { name, what: lacks.map((lack) => LACK_NAME[lack.id]).join(", ") })
   } else if (stage === "ready") {
     lines = (
-      <p className={FR_SAY}>{t(chip?.login === "unknown" ? "firstRun.loginUnknown" : "firstRun.ready", { name })}</p>
+      <p className={FR_SAY}>
+        {t(
+          row?.custom ? "firstRun.customReady" : chip?.login === "unknown" ? "firstRun.loginUnknown" : "firstRun.ready",
+          { name },
+        )}
+      </p>
     )
     slot = main("start-first-task", t("firstRun.start"), () => finish(0))
   } else if (stage === "done") {
@@ -340,6 +350,19 @@ export function InstallScreen({ model }: { model: AppModel }) {
           <p className={FR_SAY}>{t("firstRun.body")}</p>
         </div>
         <FormingPlate forming={forming} className={FR_PLATE} {...(tint ? { tint } : {})} />
+        {!began && (stage === "install" || stage === "ready" || stage === "signin") && (
+          <AgentRow
+            model={model}
+            agents={rows.length > 0 ? rows : [{ id, name }]}
+            value={id}
+            have={haveFor}
+            onPick={(next) => chosen.set(next)}
+            onAdded={(next) => {
+              chosen.set(next)
+              again()
+            }}
+          />
+        )}
         {(began || stage === "blocked") && (
           <div className={FR_STEPS} data-field="first-run-steps">
             {blocker && lackStep(blocker)}

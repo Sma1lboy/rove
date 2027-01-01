@@ -12,7 +12,7 @@ import { openSettings } from "rove-web/src/shell/lazy-views.tsx"
 import { WelcomePane } from "rove-web/src/shell/welcome-view.tsx"
 import { useStore } from "rove-web/src/store.ts"
 import { EngineFailure } from "rove-web/src/terminal/failure/engine-failure.tsx"
-import { closeDialog, dialog, newSession } from "rove-web/src/ui.ts"
+import { closeDialog, dialog, menu, newSession } from "rove-web/src/ui.ts"
 
 const screen = vi.hoisted(() => ({ narrow: false }))
 vi.hoisted(() => {
@@ -121,6 +121,12 @@ async function show(view: (model: AppModel) => ReactElement): Promise<AppModel> 
       const { promise, resolve, reject } = Promise.withResolvers<unknown>()
       held[op] = { line: () => {}, resolve, reject }
       return promise
+    }
+    if (op === "engine.add") {
+      if (String((_args as { command?: string }).command).startsWith("nope"))
+        return Promise.reject(new BridgeRequestError("NO_PROGRAM", "nope is not on this computer", { program: "nope" }))
+      engines = [...engines, engine("my-agent", "My Agent", { custom: true })]
+      return Promise.resolve({ id: "my-agent" })
     }
     if (op === "engines.settings") return Promise.resolve({ engines })
     if (op === "engines.list") return Promise.resolve({ engines: [] })
@@ -288,6 +294,47 @@ test("a computer whose agent is ready starts the first session with it in one pr
   await act(async () => vi.advanceTimersByTime(5000))
   expect(newSession.get()).toMatchObject({ engine: "claude", ungrouped: true })
   newSession.set(null)
+})
+
+test("the first page offers the other agents: a press names one on the button, and More ends with a custom one that is added only when its program is there", async () => {
+  engines = [...engines, engine("pi", "Pi"), engine("opencode", "OpenCode")]
+  env = { engines: [], signedOut: [{ id: "pi", name: "Pi" }], git: true, start: null }
+  const model = await show((m) => <WelcomePane model={m} />)
+  const cells = () => [...container.querySelectorAll("[data-field=agent-row] [data-chip]")].map((cell) => cell.getAttribute("data-chip"))
+  expect(cells()).toEqual(["pi", "claude", "codex"])
+  expect(container.querySelector("[data-chip=pi] [data-have]")?.getAttribute("data-have")).toBe("out")
+  expect(container.querySelector("[data-chip=pi] .sr-only")?.textContent).toBe("Not signed in")
+  const more = container.querySelector<HTMLElement>("[data-field=agent-more]")
+  expect(more?.closest("[role=radiogroup]")).toBeNull()
+  expect(more?.tabIndex).toBe(0)
+  await press(container.querySelector("[data-chip=codex]"))
+  expect(container.querySelector("[data-field=first-run-install]")?.textContent).toBe("Install Codex")
+  await press(container.querySelector("[data-field=agent-more]"))
+  const items = menu.get()?.items ?? []
+  expect(items.map((item) => [item.label, item.icon !== undefined])).toEqual([
+    ["OpenCode", true],
+    ["Custom…", true],
+  ])
+  await act(async () => items.at(-1)?.run?.())
+  const form = () => container.querySelector<HTMLFormElement>("[data-dialogs] [data-field=custom-agent]")
+  const add = async (command: string) => {
+    const input = form()?.querySelector("input")
+    if (!input) throw new Error(container.textContent ?? "")
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, command)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await act(async () => form()?.requestSubmit())
+  }
+  await add("nope --fast")
+  expect(form()?.textContent).toContain("nope is not on this computer")
+  await add("my-agent --fast")
+  expect(form()).toBeNull()
+  expect(asked(model)).toContain('engine.add {"command":"my-agent --fast"}')
+  expect(container.querySelector("[aria-checked=true]")?.getAttribute("data-chip")).toBe("my-agent")
+  expect(stage()).toBe("ready")
+  expect(document.activeElement?.getAttribute("data-chip")).toBe("my-agent")
+  menu.set(null)
 })
 
 test("what the bridge says is missing decides the git step: first when agents need it, one press when Rove can install it", async () => {
