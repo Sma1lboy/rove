@@ -245,7 +245,6 @@ function engineHarness(initial: Record<string, unknown> = {}, installed: string[
     engineName: (id) => id,
     defaultCommand: (id) => [id, "--sandbox=none"],
     installSkill: () => null,
-    skillMissing: async () => [],
   }
   return { state, ops: createEngineOps(deps) }
 }
@@ -475,7 +474,7 @@ describe("engine switches keep the section's invariants", () => {
       .filter(([, spec]) => !spec.destructive)
       .map(([name]) => name)
       .sort()
-    expect(harmless).toEqual(["engines.settings", "skill.missing"])
+    expect(harmless).toEqual(["engines.settings"])
   })
 })
 

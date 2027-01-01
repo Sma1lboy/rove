@@ -9,6 +9,7 @@ import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { ChatConnector } from "../src/settings/settings-chat-connectors.tsx"
 import { createStore } from "../src/store.ts"
+import { NavDot } from "../src/ui/rail/rail-nav.tsx"
 
 function setup(first: ConnectorHealth) {
   let health = first
@@ -29,7 +30,10 @@ function setup(first: ConnectorHealth) {
   } as unknown as BridgeClient
   const task = { id: "B1", label: "Scout", repo: "/r" } as TaskRow
   const model = { tasks: createStore({ tasks: [task], gates: [] }), client } as unknown as AppModel
-  const Rail = () => <i>{useChatsDown(client)}</i>
+  const Rail = () => {
+    const down = useChatsDown(client)
+    return down && <NavDot label={down} />
+  }
   const page = () =>
     renderToStaticMarkup(
       <>
@@ -46,7 +50,7 @@ function setup(first: ConnectorHealth) {
   return { client, page, push }
 }
 
-test("a chat app that stopped receiving says so on its card, in the bot's panel and in the rail, until a push clears it", async () => {
+test("a chat app that stopped receiving says so on its card, in the bot's panel and as a named dot in the rail, until a push clears it", async () => {
   locale.set("en")
   const { client, page, push } = setup({ state: "receiving" })
   const stop = watchChatConnectors(client)
@@ -58,6 +62,7 @@ test("a chat app that stopped receiving says so on its card, in the bot's panel 
   expect(down.match(/Not receiving messages/g)?.length).toBeGreaterThanOrEqual(3)
   expect(down).toContain("lark-cli config keychain-downgrade")
   expect(down).not.toContain("Answers here")
+  expect(down).toMatch(/role="img" aria-label="Lark: Not receiving messages"[^>]*><\/span>/)
 
   await push({ state: "receiving" })
   expect(page()).not.toContain("Not receiving")

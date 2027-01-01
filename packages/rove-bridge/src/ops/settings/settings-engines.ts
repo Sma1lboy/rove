@@ -15,7 +15,7 @@ import {
   engineInstallWay,
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
-import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import { installSkillErrors } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -54,7 +54,6 @@ export interface EngineDeps {
   readonly engineName: (id: string) => string
   readonly defaultCommand: (id: string) => readonly string[]
   readonly installSkill: () => string | null
-  readonly skillMissing: () => Promise<readonly string[]>
 }
 
 export const realDeps: EngineDeps = {
@@ -69,7 +68,6 @@ export const realDeps: EngineDeps = {
   engineName: engineDisplayName,
   defaultCommand: defaultEngineCommand,
   installSkill: () => installSkillErrors(),
-  skillMissing: async () => missingSkillNames(await installedEngineIds()),
 }
 
 function strings(state: StateSnapshot, key: string): string[] {
@@ -347,14 +345,6 @@ export function createEngineOps(deps: EngineDeps): OpTable {
       wraps: "installSkillErrors (lib/skill-install.ts), as Settings → Engines Rove agent skill",
       async run() {
         return { error: deps.installSkill() }
-      },
-    },
-    "skill.missing": {
-      kind: "read",
-      destructive: false,
-      wraps: "missingSkillNames (lib/skill-install.ts): runnable engines with no skill copy, for the persistent banner",
-      async run() {
-        return { engines: await deps.skillMissing() }
       },
     },
     "engine.setEnabled": {
