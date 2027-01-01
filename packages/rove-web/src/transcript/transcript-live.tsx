@@ -25,12 +25,13 @@ import {
   useHeadlessLive,
 } from "./headless-live.ts"
 import { CardGone, useCardPress } from "./live/card-press.ts"
-import { liveTail, withoutSending } from "./live/live-tail.ts"
+import { liveTail, withoutSending, withoutWaiting } from "./live/live-tail.ts"
 import { useOneRow } from "./live/one-row.ts"
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { useStepWords } from "./live/step-words.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
+import { waitsInRow } from "./outbox-store.ts"
 import { Outbox, SentFollowUps, outbox } from "./outbox.tsx"
 import { ScreenBlocks } from "./screen-chat-view.tsx"
 import { noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
@@ -243,13 +244,14 @@ export function useLiveChat(o: {
   const whole = useMemo(() => {
     if (!screen || !live) return null
     const tail = liveTail(entries, screen.blocks, task.engine?.protocol === "codex", done)
-    return withoutSending(tail, unsent?.filter((item) => !item.waits || item.sending).map((item) => item.text) ?? [])
+    const waiting = unsent?.filter(waitsInRow).map((item) => item.text) ?? []
+    const sending = unsent?.filter((item) => !item.waits || item.sending).map((item) => item.text) ?? []
+    return withoutSending(withoutWaiting(tail, waiting), sending)
   }, [screen, live, entries, unsent, done, task.engine?.protocol])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
-  const terminalBusy = readsScreen
-    ? screen?.working === true
-    : engineTab !== undefined && task.tabStatus?.[engineTab]?.kind === "running"
+  const terminalBusy =
+    readsScreen && screen ? screen.working : engineTab !== undefined && task.tabStatus?.[engineTab]?.kind === "running"
   const busy = headless ? (headless.working || compacting) && !headless.ask : terminalBusy
   const turn = useMemo(
     () => (busy ? runningTurn(entries.filter((entry) => entry.index > done)) : null),

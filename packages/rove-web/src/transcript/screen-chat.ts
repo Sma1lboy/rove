@@ -357,6 +357,9 @@ export function hasLiveScreen(model: AppModel, taskId: string, tabId: string): b
   return liveHandle(model.client, stream) !== null || liveGhosttyScreen(stream) !== null
 }
 
+export const unpainted = (rows: readonly ScreenRow[]): boolean =>
+  rows.every((row) => row.every((run) => run.text.trim() === ""))
+
 export type LiveScreen = ScreenChat & { readonly settling?: true }
 
 type ScreenSource = TermHandle | NonNullable<TermHandle["screen"]>
@@ -410,6 +413,7 @@ export function useScreenChat(
       )
     }
     const show = (rows: ScreenRow[]) => {
+      if (unpainted(rows)) return
       const parsed = parse(rows)
       const at = `${taskId}/${tabId}`
       const was = screenFacts.get()[at]

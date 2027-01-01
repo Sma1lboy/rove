@@ -26,6 +26,7 @@ import {
   since,
   tip,
   unanswered,
+  waitsInRow,
 } from "./outbox-store.ts"
 import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups.ts"
 import { hiddenQueued, sendingNow } from "./queue/hidden.ts"
@@ -333,10 +334,7 @@ export function OutboxWaiting({
   const localRows: WaitingRow[] = all
     .filter(
       (item) =>
-        item.waits &&
-        !item.hold &&
-        !item.sending &&
-        item.failed === undefined &&
+        waitsInRow(item) &&
         !hidden.has(followUpKey(item) ?? String(item.id)) &&
         !goesStraightIn(live, item) &&
         (shared === undefined || (!sharedIds.has(followUpKey(item) ?? "") && !takenIds.has(followUpKey(item) ?? ""))),

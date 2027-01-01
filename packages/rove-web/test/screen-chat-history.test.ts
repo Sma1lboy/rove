@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { liveTail, withoutSending } from "../src/transcript/live/live-tail.ts"
+import { liveTail, withoutSending, withoutWaiting } from "../src/transcript/live/live-tail.ts"
 import { blockNotice, noteDetails } from "../src/transcript/screen-chat.ts"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
@@ -164,6 +164,20 @@ describe("where the screen takes over from history", () => {
       from: 7,
       askedSaved: true,
     })
+  })
+
+  test("a message that waits in a row over the box is not in the chat as well", () => {
+    const first = asked("fix the greeting")
+    const queued: ScreenBlock = { ...asked("now the tests"), queued: true } as ScreenBlock
+    const typed: ScreenBlock = { ...asked("typed in the terminal"), queued: true } as ScreenBlock
+    const tail = { from: 6, blocks: [first, running, queued, typed] }
+    expect(withoutWaiting(tail, ["now the tests"])).toEqual({ from: 6, blocks: [first, running, typed] })
+    expect(withoutWaiting(tail, [])).toBe(tail)
+    expect(withoutWaiting(tail, ["fix the greeting"])).toBe(tail)
+    expect(withoutWaiting({ from: null, blocks: [queued] }, ["now  the tests"]).blocks).toEqual([])
+    expect(withoutWaiting({ from: null, blocks: [asked("now the tests"), running] }, ["now the tests"]).blocks).toEqual(
+      [running],
+    )
   })
 
   test("a finished turn is never drawn from the screen again, whatever the engine does next", () => {

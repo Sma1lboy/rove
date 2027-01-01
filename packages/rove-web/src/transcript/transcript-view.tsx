@@ -228,8 +228,8 @@ export function TranscriptView({
   )
   const float = useRef<HTMLDivElement>(null)
   const shown = state.kind === "ready"
-  useThreadFollowsGrowth(thread, float, pinned, shown, lastTop)
   const statusSlot = useRef<HTMLDivElement>(null)
+  useThreadFollowsGrowth(thread, float, pinned, shown, lastTop, statusSlot, task.id)
   const toolSeen = useToolRowSeen(thread, float, statusSlot, onTool && !!footer, shown, entries.length)
 
   const older = async () => {
