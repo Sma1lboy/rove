@@ -1,5 +1,14 @@
 import { createHash, randomBytes } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { basename, join, relative } from "node:path"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import {
@@ -82,6 +91,18 @@ function plainFile(path: string): string {
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
     throw new Error(`${basename(path)} is a link; memory files must be plain files in the bot's home`)
   return path
+}
+
+export function topicAsSaved(id: string, topic: string, homeDir?: string): string {
+  const same = (name: string) => name.toLowerCase() === topic.toLowerCase()
+  if (same(OPEN_TOPIC)) return OPEN_TOPIC
+  let saved: string[] = []
+  try {
+    saved = readdirSync(join(botHome(id, homeDir), "memory"))
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => name.slice(0, -3))
+  } catch {}
+  return saved.includes(topic) ? topic : (saved.find(same) ?? topic)
 }
 
 export function memoryPath(id: string, topic?: string, homeDir?: string): string {
