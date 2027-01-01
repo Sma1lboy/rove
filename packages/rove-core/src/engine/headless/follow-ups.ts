@@ -8,6 +8,7 @@ export interface FollowUp {
   readonly text: string
   readonly at?: number
   readonly hold?: true
+  readonly unlisted?: true
 }
 
 export interface WaitingFollowUp extends FollowUp {
@@ -32,6 +33,7 @@ export interface FollowUpQueue {
   drain(): void
   waiting(): readonly WaitingFollowUp[]
   add(id: string, text: string, when?: FollowUpWhen): boolean
+  keepUnread(id: string, text: string): boolean
   read(id: string): FollowUp | null
   release(id: string): void
   now(id: string): Promise<FollowUpNow>
@@ -57,7 +59,10 @@ function keep(path: string, waiting: readonly FollowUp[]): void {
   else writeTextAtomicSync(path, JSON.stringify(waiting), OWNER_ONLY_FILE_MODE)
 }
 
-export const keptFollowUps = (path: string): FollowUp[] => readKept(path).map(({ id, text }) => ({ id, text }))
+export const keptFollowUps = (path: string): FollowUp[] =>
+  readKept(path)
+    .filter((item) => !item.unlisted)
+    .map(({ id, text }) => ({ id, text }))
 
 export const keepsFollowUp = (path: string, id: string): boolean => readKept(path).some((item) => item.id === id)
 
@@ -85,14 +90,16 @@ export function followUps(
   let giving = false
   let stopped = false
   const view = (): readonly WaitingFollowUp[] =>
-    waiting.map(({ id, text, hold, at }) => ({
-      id,
-      text,
-      ...(hold ? { hold } : {}),
-      ...(sending.has(id) ? { sending: true as const } : {}),
-      ...(given.has(id) ? { step: true as const } : {}),
-      ...(taken.has(id) ? { taken: true as const, at } : {}),
-    }))
+    waiting
+      .filter((item) => !item.unlisted)
+      .map(({ id, text, hold, at }) => ({
+        id,
+        text,
+        ...(hold ? { hold } : {}),
+        ...(sending.has(id) ? { sending: true as const } : {}),
+        ...(given.has(id) ? { step: true as const } : {}),
+        ...(taken.has(id) ? { taken: true as const, at } : {}),
+      }))
   const tell = (): void => changed?.(view())
   const save = (): boolean => {
     try {
@@ -161,20 +168,27 @@ export function followUps(
     else drain()
     return "now"
   }
+  const add = (id: string, text: string, when?: FollowUpWhen, unlisted = false): boolean => {
+    if (known.has(id)) return true
+    known.add(id)
+    const how = { ...(when === "turnEnd" ? { hold: true as const } : {}), ...(unlisted ? { unlisted } : {}) }
+    waiting.push({ id, text, at: Date.now(), ...how })
+    const saved = save()
+    if (when === "now") void now(id)
+    else drain()
+    tell()
+    return saved
+  }
   tell()
   return {
     drain,
     waiting: view,
     now,
-    add(id, text, when): boolean {
-      if (known.has(id)) return true
-      known.add(id)
-      waiting.push({ id, text, at: Date.now(), ...(when === "turnEnd" ? { hold: true } : {}) })
-      const saved = save()
-      if (when === "now") void now(id)
-      else drain()
-      tell()
-      return saved
+    add: (id, text, when) => add(id, text, when),
+    keepUnread(id, text): boolean {
+      if (!busy() || !midTurn?.takes(text)) return false
+      add(id, text, undefined, true)
+      return true
     },
     read: (id) => take(at(id)),
     release(id): void {

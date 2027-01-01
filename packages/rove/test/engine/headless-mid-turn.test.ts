@@ -218,7 +218,7 @@ it("another session's message waits while the owner is looking at a question, an
   await bot.op({ op: "answer", id: "q", key: "0" })
   await settle()
   expect(await answer).toBe("0")
-  expect(bot.submitted).toEqual(["[ROVE PEER] a", "[ROVE PEER] b"])
+  expect(bot.steered).toEqual(["[ROVE PEER] a", "[ROVE PEER] b"])
 })
 
 it("the owner's own message goes in at once, ahead of the ones waiting", async () => {
@@ -228,7 +228,7 @@ it("the owner's own message goes in at once, ahead of the ones waiting", async (
   await bot.op({ op: "message", id: "own", text: "coffee, no sugar", own: true })
   await settle()
   expect(await answer).toBe("said")
-  expect(bot.submitted).toEqual(["coffee, no sugar", "[ROVE PEER] a"])
+  expect([bot.submitted, bot.steered]).toEqual([["coffee, no sugar"], ["[ROVE PEER] a"]])
 })
 
 it("a next question that opens right after the answer keeps the message waiting", async () => {
@@ -240,7 +240,7 @@ it("a next question that opens right after the answer keeps the message waiting"
   expect([bot.live.get().ask?.id, bot.submitted]).toEqual(["q2", []])
   await bot.op({ op: "answer", id: "q2", key: "0" })
   await settle()
-  expect([await next, bot.submitted]).toEqual(["0", ["[ROVE PEER] a"]])
+  expect([await next, bot.steered]).toEqual(["0", ["[ROVE PEER] a"]])
 })
 
 it("nobody looking: another session's message goes in at once and the question moves to the Inbox", async () => {
@@ -274,6 +274,22 @@ it("a message still waiting when the bot stops goes in once after it starts agai
     const after = busyBot(undefined, true, path)
     after.peers.settled()
     await settle()
+    expect(after.steered).toEqual(expected)
+  }
+})
+
+it("a message the engine had not read when the bot died goes to the next engine once, and one it had read does not", async () => {
+  const path = join(mkdtempSync(join(tmpdir(), "rove-unread-")), "t.follow-ups")
+  const before = busyBot(undefined, false, path)
+  await before.op({ op: "message", id: "a", text: "and the footer" })
+  await before.op({ op: "message", id: "b", text: "then the header" })
+  before.host.read("a")
+  expect([before.steered, before.submitted]).toEqual([["and the footer", "then the header"], []])
+  expect([before.waiting(), before.sent()]).toEqual([[], []])
+
+  for (const expected of [["then the header"], []]) {
+    const after = busyBot(undefined, false, path)
+    after.host.turnEnd()
     expect(after.submitted).toEqual(expected)
   }
 })

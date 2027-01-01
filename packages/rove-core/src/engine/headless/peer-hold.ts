@@ -11,7 +11,7 @@ export interface PeerHold {
 export function peerHold(opts: {
   readonly asking: () => boolean
   readonly watched: () => Promise<boolean>
-  readonly deliver: (text: string) => void
+  readonly deliver: (text: string, id: string) => void
   readonly path: string | null
 }): PeerHold {
   let letIn = false
@@ -19,7 +19,7 @@ export function peerHold(opts: {
   let limit: ReturnType<typeof setTimeout> | undefined
   const held = followUps(
     () => opts.asking() && !letIn,
-    ({ text }) => opts.deliver(text),
+    ({ id, text }) => opts.deliver(text, id),
     () => {},
     opts.path,
   )

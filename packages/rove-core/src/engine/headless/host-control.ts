@@ -86,6 +86,7 @@ function takeMessage(
   live: LiveStateStore,
   reply: (text: string, own?: boolean) => void,
   { id, text, own, ask, peer }: Extract<HeadlessControl, { op: "message" }>,
+  pending: Pick<ReturnType<typeof followUps>, "keepUnread">,
   peers?: PeerHold,
 ): void {
   const { took = [], ask: card } = live.get()
@@ -94,7 +95,7 @@ function takeMessage(
   tookNow(live, { id, ...(refused ? { refused } : {}) })
   if (refused) return
   if (peer && peers) peers.take(id, text)
-  else reply(text, own === true)
+  else if (card || !pending.keepUnread(id, text)) reply(text, own === true)
 }
 
 export function createControlDispatch(opts: {
@@ -143,7 +144,7 @@ export function createControlDispatch(opts: {
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim())
       reply(got.text, got.own === true && (got.ask === undefined || got.ask === openQuestion(state.ask)))
     else if (got.op === "message" && typeof got.id === "string" && typeof got.text === "string" && got.text.trim())
-      takeMessage(live, reply, got, opts.peers)
+      takeMessage(live, reply, got, pending, opts.peers)
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(
