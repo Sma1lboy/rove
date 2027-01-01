@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
+import { farPathKey } from "@sma1lboy/rove-client/machines/hub.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import * as bridgeApi from "../src/ops/api.ts"
@@ -37,7 +38,7 @@ describe("a task on another machine in the feed", () => {
       ...base,
       remoteLive: () => ({
         activity: new Map([["FAR", { state: "running", at: Date.now() }]]),
-        changes: new Map([[far.worktreePath ?? "", { added: 3, deleted: 1, files: 2 }]]) as never,
+        changes: new Map([[farPathKey("mac", far.worktreePath ?? ""), { added: 3, deleted: 1, files: 2 }]]) as never,
         tokens: new Map(),
       }),
     })
@@ -46,6 +47,17 @@ describe("a task on another machine in the feed", () => {
     expect(row?.machine?.id).toBe("mac")
     expect(row?.activity?.state).toBe("running")
     expect(row?.changes).toMatchObject({ added: 3, deleted: 1 })
+  })
+
+  test("its Diff is read there each time, whatever this computer knows about the same path", async () => {
+    let reads = 0
+    const verb = async () => ({ base: "main", files: [{ path: `read-${++reads}` }] })
+    const api = { machineOf: () => "mac", verb } as unknown as BridgeApi
+    const changes = () => new Map([[far.worktreePath, { added: 9, deleted: 9 }]]) as never
+    const ops = createRoveOps(client, { ...base, changes }, api)
+    expect((await ops.diffFiles("FAR")).files).toMatchObject([{ path: "read-1" }])
+    expect((await ops.diffFiles("FAR")).files).toMatchObject([{ path: "read-2" }])
+    expect((await ops.tasks()).tasks[0]?.changes).toBeUndefined()
   })
 
   test("without pushed readings it stays unknown rather than idle", async () => {

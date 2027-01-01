@@ -1,10 +1,6 @@
 import type { HeadlessHost, HeadlessMode } from "../../headless/live.ts"
 import type { AcpSessionUpdate } from "./protocol.ts"
-
-export interface Question {
-  readonly question?: string
-  readonly options?: readonly unknown[]
-}
+import type { Asked } from "./question.ts"
 
 export const ENGINE_NOTICE = /(?:^|\n)\s*⚠\uFE0F?\s*((?:Individual quota reached|Error)\b[^\n]*)\s*$/
 
@@ -15,7 +11,8 @@ export interface AcpHeadlessState {
   model: string | null
   session: string
   replaying: boolean
-  asked: readonly Question[]
+  asked: Asked | null
+  stopped: boolean
   readonly tools: Set<string>
   readonly openTools: Set<string>
   reply: string
@@ -35,7 +32,7 @@ export function endTurnAfter(state: AcpHeadlessState, host: HeadlessHost, after:
   if (state.resting) clearTimeout(state.resting)
   state.resting = setTimeout(() => {
     state.resting = null
-    if (state.permission || state.asked.length > 0) return
+    if (state.permission || state.asked) return
     state.rested = true
     host.update({ background: true })
     host.turnEnd()

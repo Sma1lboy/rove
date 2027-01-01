@@ -33,7 +33,7 @@ CLI flags and on-disk files predate the Session and Workspace rename:
 
 ### Ungrouped sessions and status
 
-Pick **No folder** on the New session page (`n` in the sidebar, `ctrl+t` in the workspace pane, or `ctrl+a` `n` / `ctrl+a` `t` anywhere) to open a session in `$HOME` under **Ungrouped**. It stays there until you move it with **Move session to…** or `rove api update --project <repo>`.
+Pick **No folder** on the New session page (`n` in the sidebar, `ctrl+t` in the workspace pane, or `ctrl+a` `n` / `ctrl+a` `t` anywhere) to open a session under **Ungrouped**. It gets an empty folder of its own, `~/.rove/sessions/<date>-<random>/`, and does not see your home folder unless you name a path there; to work in `$HOME` itself, pick that folder. **New shell** opens in `$HOME`. Archiving keeps the folder. Removing the session keeps it too when anything is in it, and deletes it when it is empty. The session stays there until you move it with **Move session to…** or `rove api update --project <repo>`.
 
 Each Session has a label `status` (`backlog`, `in_progress`, `in_review`, `done`, `canceled`, `error`). Rove sets `in_progress` when the engine starts a turn; anything else is set with `rove api update --status`. Changing status does not stop engines or delete files.
 

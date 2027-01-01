@@ -8,6 +8,7 @@ const fake = vi.hoisted(() => ({
 
 vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
   resolveActiveTaskId: vi.fn(async () => null),
+  taskRows: async () => (await fake.request("task.list")).tasks,
   openDaemonSession: vi.fn(async () => {
     if (fake.openError) throw fake.openError
     return {
@@ -210,6 +211,42 @@ describe("runApiSubcommand", () => {
     expect(out.requested).toBe(2)
     expect(out.failures[0]?.error.code).toBe("CREATE_FAILED")
     expect(fake.closed).toBeGreaterThanOrEqual(1)
+  })
+
+  test.each([
+    ["some", "a,b", 1],
+    ["all", "b", 1],
+  ])(
+    "a command on several sessions exits 3 when %s of them failed, with its JSON as it was",
+    async (_n, ids, failed) => {
+      fake.request.mockImplementation(async (_name: string, payload?: unknown) => {
+        if ((payload as { taskId?: string } | undefined)?.taskId === "b") throw new Error("task not found: b")
+        return { tasks: [] }
+      })
+      await expect(runApiSubcommand(["update", "--task-ids", ids, "--status", "done"])).rejects.toThrow("exit(3)")
+      expect(stderrSpy).not.toHaveBeenCalled()
+      expect(JSON.parse(stdoutText())).toMatchObject({ ok: false, count: ids.split(",").length, failures: failed })
+    },
+  )
+
+  test.each([
+    ["failed", [{ id: "a", deletion: { phase: "error", error: "Permission denied" } }], 3],
+    ["removed", [], 0],
+  ])("delete --wait on one session whose removal %s exits with that outcome", async (status, tasks, code) => {
+    fake.request.mockImplementation(async (name: string) =>
+      name === "task.delete" ? { tasks: [], taskId: "a", queued: true, deleted: ["a"] } : { tasks: tasks as never[] },
+    )
+    const run = runApiSubcommand(["delete", "--task-id", "a", "--wait"])
+    if (code) await expect(run).rejects.toThrow(`exit(${code})`)
+    else await run
+    expect(exitSpy).toHaveBeenCalledTimes(code ? 1 : 0)
+    expect(JSON.parse(stdoutText())).toMatchObject({ taskId: "a", queued: true, status })
+  })
+
+  test("a command on several sessions that all worked exits 0", async () => {
+    fake.request.mockResolvedValue({ tasks: [] })
+    await runApiSubcommand(["update", "--task-ids", "a,b", "--status", "done"])
+    expect(exitSpy).not.toHaveBeenCalled()
   })
 
   test("a MISSING_FLAG envelope carries the verb's --help recovery", async () => {

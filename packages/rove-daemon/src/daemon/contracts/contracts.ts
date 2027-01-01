@@ -272,6 +272,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     dir: string
     vendor?: VendorId
     noProject?: boolean
+    ownFolder?: boolean
     title?: string
     model?: string
     modelEffort?: string

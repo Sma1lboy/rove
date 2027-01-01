@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/screen-chat.ts"
 import { ownAnswerKeys } from "@sma1lboy/rove-core/engine/screen/question-card.ts"
 import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { askAnswered, screenBrief } from "../src/transcript/live/step-brief.ts"
 import captured from "./fixtures/claude-screens.json"
 
 type Name = keyof typeof captured
@@ -53,6 +54,35 @@ describe("real screens of Claude Code 2.1.358 with nothing to answer", () => {
     ])
     expect(menu).toBeNull()
   })
+})
+
+test("an answered question is a finished step with the picked answers, whatever colour its dot has", () => {
+  const rule: ScreenRow = [{ text: "─".repeat(40), fg: "p244" }]
+  const { blocks, mode } = parseClaudeScreen([
+    [{ text: "⏺", fg: "p248" }, { text: " Answered Claude's questions:" }],
+    [{ text: "  ⎿  · 卖完的菜怎么显示？ → 变灰" }],
+    [{ text: "     · How large? → Small (Recommended)" }],
+    [],
+    [{ text: "✳ Perusing… (4s · ↓ 162 tokens)", fg: "p174" }],
+    [],
+    rule,
+    [{ text: "❯ ", fg: "p248" }],
+    rule,
+    [{ text: "  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt" }],
+  ])
+  expect(blocks).toMatchObject([{ kind: "tool", state: "ok", answers: ["变灰", "Small (Recommended)"] }])
+  expect(mode).toBe("bypass")
+  expect(askAnswered(null, blocks)).toBe(true)
+  expect(askAnswered({ title: "The next question" }, blocks)).toBe(false)
+  expect(askAnswered(null, [])).toBe(false)
+  const step = blocks[0]
+  if (step?.kind !== "tool") throw new Error("no step")
+  expect(screenBrief(step, () => undefined)).toMatchObject({ name: "Your answer", summary: "变灰 · Small" })
+})
+
+test("an open question hides the permission mode, so none is claimed", () => {
+  expect(read("question").mode).toBeUndefined()
+  expect(read("question tabs").mode).toBeUndefined()
 })
 
 test("only the engine's own question card counts as a question", () => {

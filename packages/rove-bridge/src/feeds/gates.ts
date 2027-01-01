@@ -16,6 +16,7 @@ export function gateRows(gates: readonly ActiveGate[], tasks: readonly Serialize
       ...(g.recommended ? { recommended: g.recommended } : {}),
       ...(g.context ? { context: g.context } : {}),
       ...(g.group ? { group: g.group } : {}),
+      ...(g.header ? { header: g.header } : {}),
       ...(g.look ? { look: g.look } : {}),
       ...(gateIsHeld(g) ? { held: true } : {}),
       status: g.status as GateRow["status"],

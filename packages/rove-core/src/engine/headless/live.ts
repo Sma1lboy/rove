@@ -273,9 +273,9 @@ export async function askSteps(
   last: (key: string) => boolean,
 ): Promise<(string | undefined)[]> {
   const keys: (string | undefined)[] = cards.map(() => undefined)
-  for (let at = 0; at !== -1; ) {
+  const cardAt = (at: number): HeadlessAsk => {
     const card = cards[at] as (typeof cards)[number]
-    const key = await host.ask({
+    return {
       id: `${id}:${at}`,
       title: card.title,
       body: [],
@@ -288,18 +288,20 @@ export async function askSteps(
           ...(keys[i] !== undefined && { done: true as const }),
         })),
       }),
-    })
+    }
+  }
+  for (let at = 0; at !== -1; ) {
+    const key = await host.ask(cardAt(at))
     if (key.startsWith(ASK_STEP)) {
       const to = Number(key.slice(ASK_STEP.length))
       if (cards[to]) at = to
       continue
     }
-    keys[at] = key
-    if (key === ASK_REPLIED)
-      cards.forEach((card, i) => {
-        if (keys[i] === undefined)
-          host.keep({ id: `${id}:${i}`, title: card.title, body: [], options: card.options, question: true })
+    if (key === ASK_REPLIED && cards.length > 1)
+      cards.forEach((_, i) => {
+        if (keys[i] === undefined) host.keep(cardAt(i))
       })
+    keys[at] = key
     if (last(key)) break
     at = keys.indexOf(undefined)
   }
@@ -311,6 +313,8 @@ export const ASK_DEFERRED =
 
 export const ASK_IN_WORDS =
   "The user replied in their own words instead of picking an option; their message follows. If it answers this question, take it as the answer and carry on. If it does not, handle it first, then ask again only what you still need to know. Rove has closed this question card."
+
+export const ASK_DISMISSED = "The user dismissed the question."
 
 export const APPROVAL_DEFERRED =
   "This did not run: the user has not decided yet and sent a message instead; it follows, handle it first. Rove keeps the request open for them. If they allow it later, a message that starts with [ROVE GATE … answered] says so; run it again then, not before."
@@ -325,6 +329,7 @@ export function deferredGate(card: HeadlessAsk): {
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
   readonly context?: string
   readonly group?: string
+  readonly header?: string
   readonly approval?: true
 } {
   const [first = "", ...rest] = card.body
@@ -340,11 +345,13 @@ export function deferredGate(card: HeadlessAsk): {
   const links = card.question ? (card.title.match(ROVE_LINK) ?? []) : []
   const context = [...rest, ...links].join("\n").slice(0, 4000)
   const group = /^(.+):\d+$/.exec(card.id)?.[1]
+  const header = card.steps?.find((step) => step.current)?.label
   return {
     question,
     options,
     ...(context ? { context } : {}),
     ...(group ? { group } : {}),
+    ...(header ? { header } : {}),
     ...(card.question ? {} : { approval: true }),
   }
 }

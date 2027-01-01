@@ -4,6 +4,7 @@ import {
   type WorktreeChangesMap,
   liveRowTokens,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { farPathKey } from "@sma1lboy/rove-client/machines/hub.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie.ts"
@@ -69,9 +70,11 @@ export interface RowExtras {
   readonly labels?: ReadonlyMap<string, string>
 }
 
-function rowChanges(map: WorktreeChangesMap | null, worktreePath: string): RowChanges | undefined {
-  if (!map || !map.has(worktreePath)) return undefined
-  const c = map.get(worktreePath)
+function rowChanges(map: WorktreeChangesMap | null, task: SerializedTask): RowChanges | undefined {
+  const machine = task.origin?.machineId
+  const key = machine && machine !== "local" ? farPathKey(machine, task.worktreePath) : task.worktreePath
+  if (!map?.has(key)) return undefined
+  const c = map.get(key)
   if (c === "no-repo") return { unreadable: true, noRepo: true }
   if (!c) return { unreadable: true }
   return {
@@ -215,7 +218,7 @@ export function taskRows(
     const task = byId.get(row.taskId)
     if (!task) return []
     const pr = rollupPr(task)
-    const changes = rowChanges(extras?.changes ?? null, task.worktreePath)
+    const changes = rowChanges(extras?.changes ?? null, task)
     const sessionPrs = sessionPrRows(task)
     const tokens = rowTokenChips(extras?.tokens, task.id, now)
     const chip = prChipKind(task)

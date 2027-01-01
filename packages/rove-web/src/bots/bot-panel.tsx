@@ -332,7 +332,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       </header>
       {needsCount > 0 && (
         <Section title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{needsCount}</span>}>
-          <div className={BOT_ASKS}>
+          <div className={BOT_ASKS} data-bot="">
             <GateAsks model={model} gates={gates} />
           </div>
           {needs.map((row) => (

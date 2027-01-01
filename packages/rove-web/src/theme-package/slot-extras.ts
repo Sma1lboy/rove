@@ -41,7 +41,7 @@ const aheadOf = (task: TaskRow): number | undefined =>
 const repoName = (task: TaskRow): string | undefined => (task.repo ? task.repo.split("/").pop() : undefined)
 
 export const ownWorktree = (task: TaskRow): string | undefined =>
-  task.workspace && task.workspace !== task.repo ? task.workspace.split("/").pop() : undefined
+  task.workspace && !task.noProject && task.workspace !== task.repo ? task.workspace.split("/").pop() : undefined
 
 const ms = (iso: string | undefined): number => (iso ? Date.parse(iso) || 0 : 0)
 
