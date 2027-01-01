@@ -181,6 +181,7 @@ export async function insideChat(browser: Browser, origin: string, full = false,
             if (before.bar !== HEIGHT - SAFE.bottom - 56) wrong.push(`the chat's bar is at ${before.bar}`)
             await open(page)
             await until(async () => (await measure(page)).composer === null, 3_000)
+            if (what === "space") await seen(page, "[data-space-seen]").first().waitFor()
             await still(page)
             await page.waitForTimeout(300)
             const inside = await measure(page)
