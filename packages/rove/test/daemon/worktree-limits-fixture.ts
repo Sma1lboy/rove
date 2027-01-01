@@ -107,7 +107,7 @@ afterEach(async () => {
 
 export async function bootMachine(runtime: typeof daemonRuntime = daemonRuntime): Promise<void> {
   addMachine("narwhal", { host: "narwhal", auth: { kind: "key" } })
-  const socketPath = localDaemonSocketPath("narwhal", hub.dir)
+  const socketPath = localDaemonSocketPath("narwhal", hub.dir, { host: "narwhal" })
   mkdirSync(dirname(socketPath), { recursive: true })
   const homeDir = join(base, "narwhal")
   mkdirSync(homeDir)

@@ -44,7 +44,7 @@ describe("api.invoke across machines", () => {
   async function bootHubAndMachine(runtime = daemonRuntime, task = REMOTE_TASK): Promise<void> {
     hub = await bootDaemonHarness()
     addMachine("narwhal", { host: "narwhal", auth: { kind: "key" } })
-    const socketPath = localDaemonSocketPath("narwhal", hub.dir)
+    const socketPath = localDaemonSocketPath("narwhal", hub.dir, { host: "narwhal" })
     mkdirSync(dirname(socketPath), { recursive: true })
     const home = mkdtempSync(join(tmpdir(), "rove-machine-"))
     machineHome = home
