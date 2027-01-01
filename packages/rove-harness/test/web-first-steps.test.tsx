@@ -160,6 +160,8 @@ const press = async (el: Element | null | undefined) => {
   await act(async () => (el as HTMLElement).click())
 }
 const installButton = (row: Element | null) => row?.querySelector('button[aria-label^="Install "]')
+const install = (row: Element | null) =>
+  press(installButton(row)).then(() => press(container.querySelector("[data-field=install-back]") ?? container))
 const statusOf = (row: Element | null) => row?.querySelector("[data-engine-installing]")?.textContent
 
 const places = {
@@ -186,7 +188,7 @@ for (const [name, place] of Object.entries(places))
   test(`${name}: an installation is told in Rove's words, the installer's stay behind the details`, async () => {
     await show(place.view)
     await press(container.querySelector('[data-setting-id="engines.absent"] button') ?? container)
-    await press(installButton(place.row()))
+    await install(place.row())
     await say("Installing Claude Code native build latest...")
     expect(statusOf(place.row())).toBe("Installing…")
     const seen = [...(place.row()?.querySelectorAll("pre") ?? [])].filter((pre) => !pre.closest("[inert]"))
@@ -216,7 +218,8 @@ test("an installer that goes quiet, or takes long, says so", async () => {
   vi.useFakeTimers()
   await show(places["the engines not installed"].view)
   const row = places["the engines not installed"].row
-  await press(installButton(row()))
+  await press(container.querySelector('[data-setting-id="engines.absent"] button'))
+  await install(row())
   await say("Do you accept? [y/N]")
   await act(async () => vi.advanceTimersByTime(3 * 60_000))
   expect(statusOf(row())).toContain("printed nothing for 3 minutes")
@@ -228,7 +231,7 @@ test("an installer that goes quiet, or takes long, says so", async () => {
 test("once installed the row says what is still missing, until the page is left", async () => {
   await show(places["the list of engines"].view)
   const row = places["the list of engines"].row
-  await press(installButton(row()))
+  await install(row())
   const finish = async (more: object) => {
     engines = engines.map((e) => (e.id === "claude" ? { ...e, binaryFound: true, ...more } : e))
     await act(async () => held["engine.install"]?.resolve({ installed: true }))

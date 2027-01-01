@@ -9,7 +9,7 @@ import { SETTINGS_FLASH, SETTINGS_GROUP_FOOT } from "@sma1lboy/rove-ui/settings-
 import { Group, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
-import { useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import {
   type EngineInstall,
@@ -21,9 +21,12 @@ import { t } from "../i18n/index.ts"
 import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
-import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
+import { engineIconsChanged, useEngineIcons } from "../sessions/engine-icons.ts"
+import { addCustomAgent } from "../shell/first-run/custom-agent.tsx"
 import { useNarrow } from "../shell/layout.ts"
-import { type MenuItem, openMenu, toast } from "../ui.ts"
+import { openSettings } from "../shell/open-actions.ts"
+import { useStore } from "../store.ts"
+import { type MenuItem, openMenu, settingsAt, toast } from "../ui.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
@@ -49,6 +52,8 @@ import {
   engNameClass,
 } from "../ui/pages/settings.ts"
 import { NotInstalled } from "./engines/absent.tsx"
+import { IconPicker } from "./engines/icon-picker.tsx"
+import { EngineInstallPage, installAt, watchInstall } from "./engines/install-page.tsx"
 import { EveryAgent, canTakeOut } from "./engines/set-up.tsx"
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
@@ -77,6 +82,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
     reload: load,
   } = useRemembered<{ engines: EngineSetting[] }>(client, "engines.settings", undefined)
   const [open, setOpen] = useState<string | null>(null)
+  const installing = useStore(installAt)
   const isListed = (e: EngineSetting) => engineListed(e.binaryFound, e.custom || e.customized, e.isDefault)
   const engines = value?.engines.filter(isListed)
   const ids = engines?.map((e) => e.id) ?? []
@@ -142,6 +148,17 @@ export function EnginesSection({ model }: { model: AppModel }) {
       () => run("engine.setIcon", { id, image }),
     )
   if (!engines) return <SectionPending failed={failed} error={error} onRetry={load} />
+  const shown = !narrow && value?.engines.find((e) => e.id === installing)
+  if (shown) return <EngineInstallPage model={model} id={shown.id} reload={load} />
+  const custom = () =>
+    addCustomAgent(
+      model,
+      () => {
+        load()
+        engineIconsChanged()
+      },
+      settingsAt.get() ? undefined : () => openSettings(model, "engines"),
+    )
   const moves = (id: string): MenuItem[] => {
     const at = ids.indexOf(id)
     return [
@@ -192,6 +209,9 @@ export function EnginesSection({ model }: { model: AppModel }) {
             </p>
           </section>
         )}
+        <Button variant="link" className="self-start" data-field="engines-custom" onClick={custom}>
+          {t("firstRun.custom")}
+        </Button>
         <EveryAgent engines={value?.engines ?? []} run={run} />
         <NotInstalled
           engines={value?.engines.filter((e) => !isListed(e)) ?? []}
@@ -259,10 +279,22 @@ function EngineItem(props: {
         </div>
         {missing ? (
           <span className={`${ENG_ABOVE} gap-2`}>
-            {installable(e) && <EngineInstallButtons model={props.model} install={install} name={e.name} />}
+            {installable(e) && (
+              <EngineInstallButtons
+                model={props.model}
+                install={install}
+                name={e.name}
+                onOpen={() => watchInstall(props.model, e.id, e.name)}
+              />
+            )}
           </span>
         ) : (
-          <span className={ENG_ABOVE}>
+          <span className={`${ENG_ABOVE} gap-2`}>
+            {e.login === "no" && (
+              <Button size="sm" data-field="engine-sign-in" onClick={() => installAt.set(e.id)}>
+                {t("firstRun.signInRow")}
+              </Button>
+            )}
             <Switch
               on={e.enabled}
               aria-label={t("settings.engines.enabled", { name: e.name })}
@@ -424,36 +456,6 @@ function EngineDetail(props: {
         </div>
       ) : null}
     </div>
-  )
-}
-
-function IconPicker(props: {
-  id: string
-  icon: EngineIconData | undefined
-  setIcon: (id: string, image: string) => Promise<unknown>
-}) {
-  const input = useRef<HTMLInputElement>(null)
-  const save = (image: string) => {
-    void props.setIcon(props.id, image).catch(() => {})
-  }
-  const pick = (file: File | undefined) =>
-    file &&
-    void readIconFile(file)
-      .then(save)
-      .catch((err) => toast(errorText(err), "error"))
-  return (
-    <>
-      {props.icon?.image ? <EngineIcon icon={props.icon} /> : null}
-      <Button variant="link" onClick={() => input.current?.click()}>
-        {t("settings.engines.icon")}
-      </Button>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
-      {props.icon?.image ? (
-        <Button variant="link" onClick={() => save("")}>
-          {t("settings.engines.iconReset")}
-        </Button>
-      ) : null}
-    </>
   )
 }
 

@@ -6,7 +6,7 @@ import { newSession } from "../../ui.ts"
 const LOOK_MS = 2_000
 const GIVE_UP_MS = 30 * 60_000
 
-async function returnOnceSignedIn(model: AppModel, engine: string, taskId: string): Promise<void> {
+async function returnOnceSignedIn(model: AppModel, engine: string, taskId: string, after?: () => void): Promise<void> {
   const until = Date.now() + GIVE_UP_MS
   let listed = false
   while (Date.now() < until) {
@@ -21,6 +21,7 @@ async function returnOnceSignedIn(model: AppModel, engine: string, taskId: strin
     const watching = model.selection.get().taskId === taskId
     await model.act("task.delete", { taskId })
     if (watching && model.tasks.get()?.tasks.length === 0) newSession.set(null)
+    after?.()
     return
   }
 }
@@ -28,6 +29,7 @@ async function returnOnceSignedIn(model: AppModel, engine: string, taskId: strin
 export async function signInTo(
   model: AppModel,
   engine: { readonly id: string; readonly name: string; readonly signIn?: string },
+  after?: () => void,
 ): Promise<void> {
   const taskId = await startShell(
     (op, args) => model.client.request(op, args),
@@ -37,5 +39,5 @@ export async function signInTo(
   )
   if (!taskId) return
   model.selectWhenListed(taskId)
-  void returnOnceSignedIn(model, engine.id, taskId).catch(() => {})
+  void returnOnceSignedIn(model, engine.id, taskId, after).catch(() => {})
 }

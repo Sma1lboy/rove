@@ -7,6 +7,7 @@ import {
   EngineInstallButtons,
   EngineInstallDetails,
   EngineInstallNote,
+  installSeen,
   useEngineInstall,
 } from "../../engine-pick/engine-install.tsx"
 import type { AppModel } from "../../model.ts"
@@ -27,6 +28,7 @@ import {
 } from "../../ui/pages/settings.ts"
 import { ts } from "../settings-copy.ts"
 import type { EngineSetting } from "../settings-engine-detail.tsx"
+import { watchInstall } from "./install-page.tsx"
 
 function AbsentRow(props: {
   engine: EngineSetting
@@ -52,7 +54,12 @@ function AbsentRow(props: {
             props.narrow ? engPhoneInstallClass(!!install.state?.command) : `${ENG_ACTIONS} ${ENG_ACTION_END} flex-none`
           }
         >
-          <EngineInstallButtons model={model} install={install} name={e.name} />
+          <EngineInstallButtons
+            model={model}
+            install={install}
+            name={e.name}
+            {...(props.narrow ? {} : { onOpen: () => watchInstall(model, e.id, e.name) })}
+          />
         </div>
       ) : null}
     </div>
@@ -66,7 +73,7 @@ export function NotInstalled(props: {
   narrow: boolean
   reload: () => unknown
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => props.engines.some((e) => installSeen(e.id)))
   const bodyId = useId()
   if (props.engines.length === 0) return null
   const rows = props.engines.map((e) => (

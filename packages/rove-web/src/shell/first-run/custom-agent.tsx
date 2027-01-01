@@ -31,7 +31,15 @@ const firstWord = (command: string): string =>
     .at(-1)
     ?.replace(/\.[a-z0-9]+$/i, "") ?? ""
 
-function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: string) => void }) {
+function CustomAgentDialog({
+  model,
+  onAdded,
+  back,
+}: { model: AppModel; onAdded: (id: string) => void; back?: () => void }) {
+  const close = () => {
+    closeDialog()
+    back?.()
+  }
   const [command, setCommand] = useState("")
   const [name, setName] = useState("")
   const [image, setImage] = useState("")
@@ -52,6 +60,7 @@ function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: 
       engineIconsChanged()
       if (reply?.id) closeDialogWithoutRestore()
       else closeDialog()
+      back?.()
       if (reply?.id) onAdded(reply.id)
     } catch (err) {
       setError(said(err))
@@ -65,7 +74,7 @@ function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: 
       .then(setImage)
       .catch((err: unknown) => setError(said(err)))
   return (
-    <DialogShell title={t("firstRun.customTitle")} onClose={busy ? () => {} : closeDialog}>
+    <DialogShell title={t("firstRun.customTitle")} onClose={busy ? () => {} : close}>
       <form
         className={DIALOG_BODY}
         data-field="custom-agent"
@@ -122,7 +131,7 @@ function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: 
         </div>
         <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
-          <Button onClick={closeDialog} disabled={busy}>
+          <Button onClick={close} disabled={busy}>
             {t("dialog.cancel")}
           </Button>
           <Button type="submit" tone="primary" busy={busy} disabled={!command.trim()}>
@@ -134,6 +143,6 @@ function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: 
   )
 }
 
-export function addCustomAgent(model: AppModel, onAdded: (id: string) => void): void {
-  dialog.set(<CustomAgentDialog model={model} onAdded={onAdded} />)
+export function addCustomAgent(model: AppModel, onAdded: (id: string) => void, back?: () => void): void {
+  dialog.set(<CustomAgentDialog model={model} onAdded={onAdded} back={back} />)
 }
