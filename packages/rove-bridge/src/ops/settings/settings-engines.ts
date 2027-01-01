@@ -263,6 +263,33 @@ async function runEngineRename(deps: EngineDeps, args: Args) {
   return { id, name: raw.length > 0 ? raw : deps.engineName(id) }
 }
 
+async function runEngineAdd(deps: EngineDeps, args: Args) {
+  const name = typeof args.name === "string" ? args.name.trim() : ""
+  const command = typeof args.command === "string" ? args.command.trim().split(/\s+/).join(" ") : ""
+  const plain = (text: string, max: number) =>
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+    text.length > 0 && text.length <= max && !/[\u0000-\u001f\u007f]/.test(text)
+  if (!plain(name, NAME_MAX)) throw new BridgeError("BAD_ARGS", `name must be 1 to ${NAME_MAX} printable characters`)
+  if (!plain(command, COMMAND_MAX)) {
+    throw new BridgeError("BAD_ARGS", `command must be 1 to ${COMMAND_MAX} printable characters`)
+  }
+  const ids = await engineIds(deps, deps.load())
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "agent"
+  let id = slug
+  for (let n = 2; ids.includes(id); n++) id = `${slug}-${n}`
+  deps.update((fresh) => ({
+    customEngineIds: [...strings(fresh, "customEngineIds"), id],
+    [`engineCommand.${id}`]: command,
+    [`engineName.${id}`]: name,
+  }))
+  return { id, name, command }
+}
+
 async function runEngineSetCommand(deps: EngineDeps, args: Args) {
   const state = deps.load()
   const id = listedId(args, await engineIds(deps, state))
@@ -403,6 +430,13 @@ export function createEngineOps(deps: EngineDeps): OpTable {
       destructive: true,
       wraps: "state.json engineName.<id>, as Settings → Engines `r` (blank clears)",
       run: (args) => runEngineRename(deps, args),
+    },
+    "engine.add": {
+      kind: "write",
+      destructive: true,
+      wraps:
+        "state.json customEngineIds + engineCommand.<id> + engineName.<id>, as Settings → Engines `+ Add engine`; the id is made from the name",
+      run: (args) => runEngineAdd(deps, args),
     },
     "engine.setCommand": {
       kind: "write",

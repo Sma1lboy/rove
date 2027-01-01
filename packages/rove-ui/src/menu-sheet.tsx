@@ -81,6 +81,7 @@ export function MenuSheet({
                   aria-haspopup={item.children ? "menu" : undefined}
                   onClick={() => pick(item)}
                 >
+                  {item.icon && <span className="flex-none">{item.icon}</span>}
                   <span className={`min-w-0 truncate ${item.unavailable ? "py-2" : ""}`}>
                     {item.label}
                     {item.unavailable && <span className={`${MENU_WHY} whitespace-normal`}>{item.unavailable}</span>}

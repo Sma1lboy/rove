@@ -396,6 +396,25 @@ describe("engine switches keep the section's invariants", () => {
     await expect(run(ops, "engine.rename", { id: "codex", name: "x".repeat(61) })).rejects.toThrow("printable")
   })
 
+  test("add lists a custom agent under an id made from its name, and refuses one without a name or a command", async () => {
+    const { ops, state } = engineHarness()
+    const { result } = await run<{ id: string }>(ops, "engine.add", {
+      name: " My Agent ",
+      command: " my-agent   --fast ",
+    })
+    expect(result.id).toBe("my-agent")
+    expect(state).toMatchObject({
+      customEngineIds: ["my-agent"],
+      "engineCommand.my-agent": "my-agent --fast",
+      "engineName.my-agent": "My Agent",
+    })
+    expect((await run<{ id: string }>(ops, "engine.add", { name: "Codex", command: "codex2" })).result.id).toBe(
+      "codex-2",
+    )
+    await expect(run(ops, "engine.add", { name: "", command: "x" })).rejects.toThrow("name")
+    await expect(run(ops, "engine.add", { name: "x", command: " " })).rejects.toThrow("command")
+  })
+
   test("setCommand keeps a launch command, blank or the default clears, control characters are refused", async () => {
     const { ops, state } = engineHarness()
     await run(ops, "engine.setCommand", { id: "codex", command: "  codex   --model  fast " })

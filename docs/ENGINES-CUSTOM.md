@@ -6,7 +6,7 @@ Register any coding CLI as a custom engine and map it to a built-in, ACP, or gen
 
 ## Custom engines
 
-Register any CLI under Settings → Engines → **+ Add engine**, or in `state.json`:
+Register any CLI under Settings → Engines → **+ Add engine** in the terminal UI, on the first page of the web and desktop app under **More → Custom…** (a name and a command; it runs with the generic protocol), or in `state.json`:
 
 ```json
 {

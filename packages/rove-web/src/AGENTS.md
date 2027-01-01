@@ -102,7 +102,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | List row | `pgRowClass`, `PG_ROW_*`, group label `PG_GROUP_LABEL` | Row actions are icon buttons with `aria-label` and `title`, in `pgRowActionsClass` |
 | Confirm inside a page or card | `<ConfirmInline>` | Opens in place on desktop and as a sheet on a phone. A dialog's confirm stays `ConfirmDialog` |
 | Pick one of two or three | `<Segmented>` | Never two buttons with one coloured |
-| Pick one of a few, or of a set that wraps | `<ChipRow>` (`ui/controls/chip-row.tsx`) | One tab stop; arrows and `h` / `l` move the pick |
+| Pick one of a few, or of a set that wraps | `<ChipRow>` (`ui/controls/chip-row.tsx`) | One tab stop; arrows and `h` / `l` move the pick. `look` and a chip's `body` draw the choices another way (the first page's agent icons), `tail` adds a last cell that is not a choice |
 | Pick one of many | `<Select>`, or `PickerMenu` in the composer | Never a native `<select>` |
 | Pick the workspace a page shows | `<ProjectPick>` (`ui/shell/project-pick.tsx`) in `tools` | A `Select` when there are two or more, plain text when there is one. Never a button that steps to the next one |
 | Phone page | `<Page>`, or `<PhoneScreen>` for a settings overlay | Large title that shrinks into the top bar as the list scrolls; content runs under both bars; every left edge at 16px. A page never draws its own title or back button |

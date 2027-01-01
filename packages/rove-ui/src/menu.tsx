@@ -97,8 +97,11 @@ function MenuRow(props: {
           <span className={MENU_WHY}>{item.unavailable}</span>
         </span>
       ) : (
-        <span className="min-w-0 truncate" data-tip={item.label} data-tip-cut="">
-          {item.label}
+        <span className="flex min-w-0 items-center gap-2">
+          {item.icon}
+          <span className="min-w-0 truncate" data-tip={item.label} data-tip-cut="">
+            {item.label}
+          </span>
         </span>
       )}
       {item.note && <span className={MENU_NOTE}>{item.note}</span>}

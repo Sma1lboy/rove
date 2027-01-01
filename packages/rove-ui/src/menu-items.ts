@@ -1,5 +1,8 @@
+import type { ReactNode } from "react"
+
 export interface MenuItem {
   readonly label: string
+  readonly icon?: ReactNode
   readonly danger?: boolean
   readonly key?: string
   readonly note?: string
