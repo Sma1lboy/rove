@@ -19,18 +19,21 @@ Object.assign(globalThis, { IntersectionObserver: NoopObserver, ResizeObserver: 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
-test("a row of the first page repeats its words in a tooltip only when they are cut off", async () => {
+test("a line the installer prints on the first page repeats in a tooltip only when it is cut off", async () => {
   installTooltips()
+  const said = "Downloading Claude Code for darwin-arm64"
   const model = new AppModel(new BridgeClient(() => { throw new Error("no server") }))
-  model.client.request = (async (op: string) =>
-    op === "welcome.env"
-      ? { engines: [{ id: "claude", name: "Claude Code" }], signedOut: [], git: true, start: null }
-      : { rows: [], connectors: [] }) as never
+  model.client.request = ((op: string, _args: unknown, line?: (text: string) => void) => {
+    if (op !== "engine.install") return Promise.resolve(op === "welcome.env" ? { engines: [], signedOut: [], git: true, start: null } : {})
+    line?.(said)
+    return new Promise(() => {})
+  }) as never
   const container = document.createElement("div")
   document.body.append(container)
   const root = createRoot(container)
   await act(async () => root.render(<WelcomePane model={model} />))
-  const label = [...container.querySelectorAll("[data-check=engine] span")].findLast((one) => one.textContent === "Agent installed: Claude Code")
+  await act(async () => container.querySelector<HTMLElement>("[data-field=first-run-install]")?.click())
+  const label = container.querySelector("[data-field=first-run-log] span")
   if (!label) throw new Error(container.textContent ?? "")
   const tip = async () => {
     label.dispatchEvent(new MouseEvent("pointerout", { bubbles: true }))
@@ -41,6 +44,6 @@ test("a row of the first page repeats its words in a tooltip only when they are 
   }
   expect(await tip()).toEqual([])
   Object.defineProperty(label, "scrollWidth", { configurable: true, value: 300 })
-  expect(await tip()).toEqual(["Agent installed: Claude Code"])
+  expect(await tip()).toEqual([said])
   await act(async () => root.unmount())
 })

@@ -9,6 +9,13 @@ const patch =
 
 export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined, worktreeRemoved: undefined })
 
+export const rowAdded =
+  (row: TaskRow): TasksEdit =>
+  (payload) =>
+    [...payload.tasks, ...(payload.archived ?? [])].some((task) => task.id === row.id)
+      ? payload
+      : { ...payload, tasks: [...payload.tasks, row] }
+
 const renameEdit =
   (id: string, title: string): TasksEdit =>
   (payload) => ({
@@ -149,6 +156,15 @@ const EDITS: Readonly<Record<string, (id: string, args: Args, now: readonly Task
     const same = (row: (typeof rows)[number]) =>
       a.gateId ? row.gateId === a.gateId : row.episodeKey === a.key && row.at === a.at
     if (a.action === "handle") return { ...payload, attention: rows.filter((row) => !same(row)) }
+    if (a.action === "hold")
+      return {
+        ...payload,
+        attention: rows.map((row) => {
+          if (!same(row) || !row.interrupted) return row
+          const { autoAt: _planned, ...interrupted } = row.interrupted
+          return { ...row, interrupted }
+        }),
+      }
     const change =
       a.action === "later"
         ? { later: true }

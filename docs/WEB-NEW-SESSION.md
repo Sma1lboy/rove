@@ -20,6 +20,10 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 - Paste or drop images and PDFs into the message.
 - Leave before sending and the page is as you left it when you come back: the text, the attachments, and the folder and branch you picked. An empty one starts on **Choose folder** again.
 
+## While it starts
+
+Your click opens the session's chat at once. The line above the box says what is going on: **Getting its folder ready**, then **Starting Claude**. Go on typing if you like: what you send goes out after the first message, in order.
+
 ## Try several engines on one prompt
 
 Choose **Compare engines** in the engine menu and pick two or more, each with its own model and effort. Each gets its own worktree and spends its own quota. When they finish, open **Compare** on their row, and read the replies, diffs, PR checks and [review verdicts](VERIFY.md) side by side.
@@ -42,7 +46,11 @@ Read the handoff draft before you send it. It holds recent output, so remove any
 
 ## If it does not start
 
-Your message, files and settings stay in the box. Fix the problem and press **Retry**. If you closed the page while the session was being created, the message comes back in the box; if the session already existed, open it and press **Start** to send it. If the connection dropped while the session was being created, look for it in the sidebar first.
+Your message stays in the session's chat, with the reason under it. Fix the problem and press **Send again**. **Edit** takes the message back to New session, with its files. If the engine itself would not start, the message is in the box below, under the reason and its buttons.
+
+A reload while the session starts comes back to the same chat. If you closed the page instead, the message comes back on New session, or in the session if it already existed.
+
+With **Compare engines**, the message goes back to New session when none of them started.
 
 ## Open the page with a prompt filled in
 

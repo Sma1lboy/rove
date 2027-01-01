@@ -78,6 +78,7 @@ async function reviveAndSend(ctx: VerbContext, { taskId, tabId, needs }: CutOff)
     replaceExited: row?.alive === true && row.engineAlive === false,
     awaitInput: true,
     heldBefore: needs !== undefined,
+    requireResume: true,
   })
   const { runVerb } = await import("../runtime/invoke.ts")
   await runVerb(
@@ -92,13 +93,14 @@ async function reviveAndSend(ctx: VerbContext, { taskId, tabId, needs }: CutOff)
 async function resumeOne(ctx: VerbContext, cut: CutOff): Promise<ResumeResult> {
   const daemon = daemonOf(ctx)
   const { key, at, taskId, tabId } = cut
-  const mark = async (action: "resume" | "resumeFailed" | "handle", needs?: string) =>
+  const mark = async (action: "resume" | "resumeFailed" | "handle", needs?: string, error?: string) =>
     (
       await daemon.request<{ updated: boolean }>("attention.update", {
         key,
         at,
         action,
         ...(needs === undefined ? {} : { needs }),
+        ...(error ? { error } : {}),
       })
     ).updated
   try {
@@ -110,7 +112,7 @@ async function resumeOne(ctx: VerbContext, cut: CutOff): Promise<ResumeResult> {
     await reviveAndSend(ctx, cut)
   } catch (err) {
     const needs = err instanceof ApiError && err.code === AT_MENU ? String(err.data?.needs ?? "") : undefined
-    await mark("resumeFailed", needs).catch(() => {})
+    await mark("resumeFailed", needs, needs === undefined ? errorMessage(err) : undefined).catch(() => {})
     return {
       taskId,
       tabId,
@@ -144,7 +146,7 @@ export const INTERRUPTED_LIST_VERB: VerbSpec = {
   brief: "List turns that a crash or restart cut off.",
   group: "drive",
   summary:
-    "List the turns that were cut off before they finished because the engine died or the machine or Rove's terminal host went down. A turn the user stopped, a clean quit, an archived or deleted task and a daemon restart that left the terminals running are not listed. Returns { count, interrupted }; each entry has taskId, tabId, reason (engine_exit, restart, or limit: the session waited for its usage limit and Rove could not continue it), startedAt, stoppedAt (for a restart, the last time the session was seen working) resumingAt while a continue is in progress, and needs when the last continue was held back because the engine was at a menu or not ready (the highlighted option, or empty).",
+    "List the turns that were cut off before they finished because the engine died or the machine or Rove's terminal host went down. A turn the user stopped, a clean quit, an archived or deleted task and a daemon restart that left the terminals running are not listed. Returns { count, interrupted }; each entry has taskId, tabId, reason (engine_exit, restart, or limit: the session waited for its usage limit and Rove could not continue it), startedAt, stoppedAt (for a restart, the last time the session was seen working) resumingAt while a continue is in progress, needs when the last continue was held back because the engine was at a menu or not ready (the highlighted option, or empty), autoAt when Rove will continue it by itself at that time, stays when it will not (asking: the session was waiting for an answer; again: it was cut off within ten minutes of being continued; storm: the third outage within half an hour), and error with the reason the last continue failed.",
   flags: [],
   async handler(ctx) {
     const interrupted = (await cutOffTurns(daemonOf(ctx))).map(({ key: _key, at: _at, ...cut }) => cut)
@@ -157,7 +159,7 @@ export const INTERRUPTED_RESUME_VERB: VerbSpec = {
   brief: "Reopen interrupted sessions and tell each engine to continue.",
   group: "drive",
   summary:
-    "Continue turns that a crash or restart cut off: reopen each tab with its own conversation, then send one continue message. Each turn is claimed first, so two callers at once send it a single message; the loser gets status already-resuming. A session showing a login, trust, update or approval menu is not typed into: it fails with AWAITING_PERMISSION, and the others go on. A failed continue stays in `interrupted-list` and can be retried. Returns { count, resumed, failures, results }; each result has taskId, tabId and status resumed, already-resuming or failed (with .error and .code). --task-id with nothing interrupted fails with NOT_INTERRUPTED; --all with none returns count 0.",
+    "Continue turns that a crash or restart cut off: reopen each tab with its own conversation, then send one continue message. Rove does this by itself ten seconds after the cut, three sessions at a time, unless `sessions.autoContinue` is off; a tab whose conversation cannot be reopened gets no message. Each turn is claimed first, so two callers at once send it a single message; the loser gets status already-resuming. A session showing a login, trust, update or approval menu is not typed into: it fails with AWAITING_PERMISSION, and the others go on. A failed continue stays in `interrupted-list` and can be retried. Returns { count, resumed, failures, results }; each result has taskId, tabId and status resumed, already-resuming or failed (with .error and .code). --task-id with nothing interrupted fails with NOT_INTERRUPTED; --all with none returns count 0.",
   flags: TARGET_FLAGS,
   async handler(ctx) {
     const targets = await targetsOf(ctx, "interrupted-resume")

@@ -64,14 +64,14 @@ export function reloadSettingsStatus(kv: KVContext): string {
 
 export async function installEngineHooks(): Promise<void> {
   try {
-    const { ensureGlobalRoveHooks } = await import("@sma1lboy/rove-api/cli/hook-cmd.ts")
-    await ensureGlobalRoveHooks({ quiet: true })
+    const { setUpEveryAgent } = await import("@sma1lboy/rove-core/engine/routing/agent-setup.ts")
+    await setUpEveryAgent()
   } catch {}
 }
 
 export async function uninstallEngineHooks(): Promise<void> {
   try {
-    const { takeHooksOut } = await import("@sma1lboy/rove-core/engine/routing/agent-setup.ts")
-    await takeHooksOut()
+    const { takeEveryAgentOut } = await import("@sma1lboy/rove-core/engine/routing/agent-setup.ts")
+    await takeEveryAgentOut()
   } catch {}
 }

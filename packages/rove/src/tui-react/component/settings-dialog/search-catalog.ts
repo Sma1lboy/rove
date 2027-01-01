@@ -180,6 +180,11 @@ function generalCatalogEntries(item: MakeCatalogItem, t: TuiTranslate): TuiSetti
       hint: t("settings.general.keyHintsHint"),
       keywords: ["keyboard", "hints", "shortcut", "status bar", "键盘提示"],
     }),
+    item("general", "auto-continue", t("settings.general.autoContinueShow"), {
+      groupLabel: t("settings.general.autoContinue"),
+      hint: t("settings.general.autoContinueHint"),
+      keywords: ["interrupted", "continue", "resume", "restart", "crash", "中断", "继续", "接着做", "重启"],
+    }),
     ...generalWorkspaceCatalogEntries(item, t),
   ]
 }
@@ -200,9 +205,9 @@ function engineCatalogEntries(input: TuiSearchCatalogInput, item: MakeCatalogIte
       hint: t("settings.engines.integrations.hint"),
       keywords: ["hooks", "integrations", "install", "activity", "集成"],
     }),
-    item("engines", "uninstall-hooks", `${t("settings.engines.integrations.title")} (remove)`, {
+    item("engines", "uninstall-hooks", t("settings.engines.setUp.takeAllOut"), {
       hint: t("settings.engines.integrations.hint"),
-      keywords: ["hooks", "uninstall", "remove", "integrations", "移除"],
+      keywords: ["hooks", "skill", "uninstall", "remove", "integrations", "移除", "卸载"],
     }),
     item("engines", "install-skill", t("settings.engines.skill.title"), {
       hint: t("settings.engines.skill.hint"),

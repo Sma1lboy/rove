@@ -1,10 +1,11 @@
 import { mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { describe, expect, it } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const events = [{ event: "SessionStart", verb: "session-start" }] as const
 const group = (command: string) => ({ hooks: [{ type: "command", command }] })
-const current = group("rove hook session-start --engine codex --hook-version 1")
+const current = group(hookLine("rove hook session-start --engine codex --hook-version 1"))
 const merge = (doc: Record<string, unknown>) =>
   mergeActivityHooks(doc, true, events, ["rove"], { extraArgs: roveHookArgs("codex") })
 

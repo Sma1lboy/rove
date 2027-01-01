@@ -1,6 +1,12 @@
 import { engineSpec } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
-import { agentSetUp, setUpAgent, takeAgentOut } from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
+import {
+  agentSetUp,
+  setUpAgent,
+  setUpEveryAgent,
+  takeAgentOut,
+  takeEveryAgentOut,
+} from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
 import { type AgentSetUp, engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
@@ -56,6 +62,8 @@ export interface EngineDeps {
   readonly setUpState: (id: string) => Promise<AgentSetUp>
   readonly setUp: (id: string) => Promise<void>
   readonly takeOut: (id: string) => Promise<void>
+  readonly setUpAll: () => Promise<void>
+  readonly takeAllOut: () => Promise<readonly string[]>
 }
 
 export const realDeps: EngineDeps = {
@@ -72,6 +80,8 @@ export const realDeps: EngineDeps = {
   setUpState: agentSetUp,
   setUp: setUpAgent,
   takeOut: takeAgentOut,
+  setUpAll: setUpEveryAgent,
+  takeAllOut: takeEveryAgentOut,
 }
 
 function strings(state: StateSnapshot, key: string): string[] {
@@ -347,8 +357,12 @@ export function createEngineOps(deps: EngineDeps): OpTable {
       kind: "write",
       destructive: true,
       wraps:
-        "setUpAgent (engine/routing/agent-setup.ts): Rove's hooks and skill into one engine, also after they were taken out",
+        "setUpAgent (engine/routing/agent-setup.ts): Rove's hooks and skill into one engine, or with `all` into every engine found, also after they were taken out",
       async run(args) {
+        if (args.all === true) {
+          await deps.setUpAll()
+          return {}
+        }
         const id = listedId(args, await engineIds(deps, deps.load()))
         await deps.setUp(id)
         return { id }
@@ -357,8 +371,10 @@ export function createEngineOps(deps: EngineDeps): OpTable {
     "engine.takeOut": {
       kind: "write",
       destructive: true,
-      wraps: "takeAgentOut (engine/routing/agent-setup.ts): Rove's hooks and skill out of one engine, remembered",
+      wraps:
+        "takeAgentOut (engine/routing/agent-setup.ts): Rove's hooks and skill out of one engine, or with `all` out of every engine, remembered",
       async run(args) {
+        if (args.all === true) return { left: await deps.takeAllOut() }
         const id = listedId(args, await engineIds(deps, deps.load()))
         await deps.takeOut(id)
         return { id }

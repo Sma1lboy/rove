@@ -50,7 +50,7 @@ function useMayRepeat(once: string | undefined, at = 0): boolean {
 export function LeftActions(props: {
   item: { readonly once?: string; readonly at?: number; readonly files?: string }
   why?: string
-  onAgain: () => void
+  onAgain?: () => void
   onEdit?: () => void
   onRemove: () => void
 }) {
@@ -60,7 +60,7 @@ export function LeftActions(props: {
     <>
       <span className="min-w-0">{props.why ?? t("chatbar.unsure")}</span>
       {repeats && <span className="min-w-0 basis-full text-muted-foreground">{t("chatbar.mayRepeat")}</span>}
-      {!item.files && (
+      {!item.files && props.onAgain && (
         <Button variant="link" hit="tight" onClick={props.onAgain}>
           {t("chatbar.resend")}
         </Button>

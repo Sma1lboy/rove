@@ -37,6 +37,7 @@ import {
   ENG_LIST,
   ENG_MAKE_DEFAULT,
   ENG_PILL,
+  ENG_QUIET,
   ENG_ROW,
   ENG_SUB,
   ENG_SUMMARY,
@@ -48,7 +49,7 @@ import {
   engNameClass,
 } from "../ui/pages/settings.ts"
 import { NotInstalled } from "./engines/absent.tsx"
-import { canTakeOut } from "./engines/set-up.tsx"
+import { EveryAgent, canTakeOut } from "./engines/set-up.tsx"
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
@@ -82,11 +83,12 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const run: Run = (op, args, onDone) =>
     client
       .request(op, args)
-      .then(async () => {
+      .then(async (reply) => {
         await requestRemembered(client, "engines.settings")
         load()
         engineIconsChanged()
         onDone?.()
+        return reply
       })
       .catch((e) => {
         toast(errorText(e), "error")
@@ -156,7 +158,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
         ) : (
           <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
             <DndContext {...drag.context}>
-              <div className={`${ENG_LIST} ${SETTINGS_FLASH}`} data-setting-id="engines.setUp" {...drag.list}>
+              <div className={ENG_LIST} {...drag.list}>
                 {engines.map((e) => {
                   const place = drag.place(e.id)
                   return (
@@ -190,6 +192,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
             </p>
           </section>
         )}
+        <EveryAgent engines={value?.engines ?? []} run={run} />
         <NotInstalled
           engines={value?.engines.filter((e) => !isListed(e)) ?? []}
           icons={icons}
@@ -399,7 +402,7 @@ function EngineDetail(props: {
           {canTakeOut(e) ? (
             <Button
               variant="link"
-              className="text-muted-foreground hover:text-foreground"
+              className={ENG_QUIET}
               busy={busy === `${e.id}:engine.takeOut`}
               /* act-ok: 3 taking out waits for engine reload */
               onClick={() => press("engine.takeOut", { id: e.id })}

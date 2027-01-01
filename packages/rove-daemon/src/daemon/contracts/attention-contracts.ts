@@ -17,12 +17,17 @@ export type EngineActivityKind =
   | "subagent-start"
   | "subagent-stop"
 
+export const AUTO_CONTINUE_KEY = "sessions.autoContinue"
+
 export interface TurnInterruption {
   readonly reason: "engine_exit" | "restart" | "limit"
   readonly startedAt: number
   readonly stoppedAt: number
   readonly resumingAt?: number
   readonly needs?: string
+  readonly autoAt?: number
+  readonly stays?: "asking" | "again" | "storm"
+  readonly error?: string
 }
 
 export interface EngineActivityDetail {

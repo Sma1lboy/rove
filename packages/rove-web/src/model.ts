@@ -5,10 +5,11 @@ import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
 import { onAttended } from "./inbox/attended.ts"
 import { ViewingReport } from "./inbox/viewing.ts"
-import { type TasksEdit, needsWorktree, provisioned, taskEdit } from "./lib/optimistic.ts"
+import { type TasksEdit, needsWorktree, provisioned, rowAdded, taskEdit } from "./lib/optimistic.ts"
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { type WithMods, fetchInstalledMods, installedMods, keepInstalledMods } from "./mods/installed-mods.ts"
+import { heldForStart, tabCame } from "./new-session/start/starting.ts"
 import { requestRows } from "./relay/rows.ts"
 import { beforeLayer, layerDepth, layersSuppressed } from "./shell/back/layers.ts"
 import { ArchivedSync } from "./shell/boot/archived-rows.ts"
@@ -29,11 +30,23 @@ import {
 import { tabSnapshots } from "./shell/boot/tab-snapshots.ts"
 import { isNarrow, narrowPane } from "./shell/layout.ts"
 import { type Store, createStore } from "./store.ts"
-import { SELECTION_KEY, newSession, page, temporarySession, toast } from "./ui.ts"
+import { SELECTION_KEY, newSession, page, temporarySession } from "./ui.ts"
 
 export type Selection = StoredSelection
 export type Visit = StoredVisit
 
+export interface Provision {
+  readonly error: string | null
+}
+
+interface StandIn {
+  readonly edit: TasksEdit
+  readonly tab: TabRow
+  readonly unmark: () => void
+  came: boolean
+}
+
+const NO_TASKS: TasksPayload = { tasks: [], attention: [], gates: [] }
 const TAB_READ_GAP_MS = 300
 const VISITS_KEY = "rove.web.visits"
 const SUBSCRIBE = { patches: true, archived: "later", builtinMods: true }
@@ -67,6 +80,7 @@ export class AppModel {
   private tabScope: Set<string> | null = new Set()
   private readonly tabSets = new Map<string, string>()
   private readonly tabReads = new Map<string, number>()
+  private readonly tabsTaken = new Map<string, number>()
   private readonly tabsReading = new Set<string>()
   private firstReadAt = Number.NEGATIVE_INFINITY
   private readonly lastTabByTask = new Map<string, string>()
@@ -78,10 +92,9 @@ export class AppModel {
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
   readonly opening = createStore<ReadonlySet<string>>(new Set())
-  readonly preparing = createStore<string | null>(null)
-  private selectIntent = 0
+  readonly provisioning = createStore<Readonly<Record<string, Provision>>>({})
+  private readonly standIns = new Map<string, StandIn>()
   fillingTab = false
-  private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
   readonly viewing: ViewingReport
   private taskShown = true
   private readonly bootPersist: { readonly schedule: () => void; readonly flush: () => void }
@@ -93,6 +106,7 @@ export class AppModel {
     readonly client: BridgeClient,
     opts?: { readonly cacheBoot?: boolean },
   ) {
+    client.holds = heldForStart
     const cacheBoot = opts?.cacheBoot ?? true
     this.viewing = new ViewingReport(client)
     this.archived = new ArchivedSync(client, cacheBoot, {
@@ -181,12 +195,6 @@ export class AppModel {
     this.reportViewing()
   }
 
-  cancelPreparation(): void {
-    if (!this.preparing.get()) return
-    this.selectIntent++
-    this.preparing.set(null)
-  }
-
   select(taskId: string, tabId: string | null = null, reopen = false): void {
     if (isNarrow() && !layersSuppressed()) {
       const depth = layerDepth()
@@ -194,15 +202,9 @@ export class AppModel {
     }
     markSessionSwitch(taskId)
     this.onSelect()
-    const intent = ++this.selectIntent
-    this.preparing.set(null)
-    if (needsWorktree(this.tasks.get()?.tasks, taskId, reopen)) {
-      this.preparing.set(taskId)
-      if (this.provisioning.has(taskId)) this.provisioning.set(taskId, { intent, tabId })
-      else void this.provisionThenSelect(taskId, { intent, tabId })
-      return
-    }
     this.commitSelection(taskId, tabId)
+    if (!this.opening.get().has(taskId) && needsWorktree(this.tasks.get()?.tasks, taskId, reopen))
+      void this.provision(taskId)
   }
 
   private rememberedTab(taskId: string, tabs: readonly TabRow[]): string | null {
@@ -232,24 +234,46 @@ export class AppModel {
     this.viewing.send(shown ? { taskId, ...(tabId ? { tabId } : {}), ...this.viewingExtras() } : null, leaving)
   }
 
-  private async provisionThenSelect(taskId: string, request: { intent: number; tabId: string | null }): Promise<void> {
-    this.provisioning.set(taskId, request)
-    let ok = true
+  private async provision(taskId: string): Promise<void> {
+    const say = (now: Provision | null) => {
+      const { [taskId]: _, ...rest } = this.provisioning.get()
+      this.provisioning.set(now ? { ...rest, [taskId]: now } : rest)
+    }
+    if (this.provisioning.get()[taskId]?.error === null) return
+    say({ error: null })
     try {
       await this.client.request("task.ensureWorktree", { taskId })
+      say(null)
+      const payload = this.tasks.get()
+      if (payload) this.tasks.set(provisioned(taskId)(payload))
     } catch (err) {
-      ok = false
-      toast(err instanceof Error ? err.message : String(err), "error")
+      say({ error: err instanceof Error ? err.message : String(err) })
     }
-    const latest = this.provisioning.get(taskId) ?? request
-    this.provisioning.delete(taskId)
-    if (latest.intent === this.selectIntent) this.preparing.set(null)
-    if (!ok) return
-    const payload = this.tasks.get()
-    if (!payload?.tasks.some((task) => task.id === taskId)) return
-    this.tasks.set(provisioned(taskId)(payload))
-    if (latest.intent === this.selectIntent) this.commitSelection(taskId, latest.tabId)
   }
+
+  standIn(row: TaskRow, tab: TabRow): void {
+    this.standOut(row.id, false)
+    const edit = rowAdded(row)
+    this.standIns.set(row.id, { edit, tab, unmark: this.markOpening(row.id), came: false })
+    this.edits.set(edit, false)
+    if (this.served) this.acceptTasks(this.served, true)
+    else this.tasks.set(edit(this.tasks.get() ?? NO_TASKS))
+    this.tabs.set({ ...this.tabs.get(), [row.id]: [tab] })
+  }
+
+  standOut(taskId: string, came: boolean): void {
+    const one = this.standIns.get(taskId)
+    if (!one) return
+    this.standIns.delete(taskId)
+    one.unmark()
+    if (came && !this.serves(taskId)) this.edits.set(one.edit, true)
+    else this.edits.delete(one.edit)
+    if (came) void this.refreshTabsNow(taskId)
+    else if (this.served) this.acceptTasks(this.served, true)
+  }
+
+  serves = (taskId: string): boolean => this.served?.tasks.some((task) => task.id === taskId) === true
+  hasFirstTab = (taskId: string): boolean => this.standIns.get(taskId)?.came === true
 
   selectWhenListed(taskId: string): void {
     if ([...(this.tasks.get()?.tasks ?? []), ...this.remote.get()].some((t) => t.id === taskId)) this.select(taskId)
@@ -306,7 +330,7 @@ export class AppModel {
   ): Promise<void> {
     const shown = this.tabs.get()[taskId]
     if (shown) {
-      this.tabReads.set(taskId, (this.tabReads.get(taskId) ?? 0) + 1)
+      this.tabsTaken.set(taskId, this.tabReads.get(taskId) ?? 0)
       this.tabs.set({ ...this.tabs.get(), [taskId]: edit(shown) })
       this.reselectIfClosed(taskId)
     }
@@ -435,24 +459,42 @@ export class AppModel {
 
   private applyTabs(rows: readonly (readonly [string, readonly TabRow[]])[]): void {
     if (rows.length === 0) return
-    this.receiveTabs(rows)
+    this.receiveTabs(rows.map(([id, tabs]) => [id, this.tabsOrStandIn(id, tabs)] as const))
     for (const [taskId] of rows) this.reselectIfClosed(taskId)
     this.bootPersist.schedule()
   }
 
-  private async readTabs(taskIds: readonly string[]): Promise<void> {
+  private tabsOrStandIn(taskId: string, tabs: readonly TabRow[]): readonly TabRow[] {
+    const one = this.standIns.get(taskId)
+    if (!one) return tabs
+    if (tabs.length === 0) return [one.tab]
+    one.came = true
+    tabCame(taskId)
+    return tabs
+  }
+
+  private nextTabRead(taskId: string): number {
+    const read = (this.tabReads.get(taskId) ?? 0) + 1
+    this.tabReads.set(taskId, read)
+    return read
+  }
+
+  private takesTabs(taskId: string, read: number): boolean {
+    if (read <= (this.tabsTaken.get(taskId) ?? 0)) return false
+    this.tabsTaken.set(taskId, read)
+    return true
+  }
+
+  private async readTabs(asked: readonly string[]): Promise<void> {
+    const taskIds = asked.filter((id) => !this.standIns.has(id) || this.serves(id))
     if (taskIds.length > 1 && this.batchTabsSupported) {
       const reads = new Map<string, number>()
-      for (const taskId of taskIds) {
-        const read = (this.tabReads.get(taskId) ?? 0) + 1
-        this.tabReads.set(taskId, read)
-        reads.set(taskId, read)
-      }
+      for (const taskId of taskIds) reads.set(taskId, this.nextTabRead(taskId))
       try {
         const res = await this.client.request<{ tabsByTask?: Record<string, TabRow[]> }>("tasks.tabs", { taskIds })
         if (res && typeof res.tabsByTask === "object" && res.tabsByTask !== null) {
           const current = ([id, tabs]: [string, unknown]) =>
-            Array.isArray(tabs) && this.tabReads.get(id) === reads.get(id)
+            Array.isArray(tabs) && this.takesTabs(id, reads.get(id) ?? 0)
           this.applyTabs(Object.entries(res.tabsByTask).filter(current))
           if (!this.tabsSettled.get()) this.tabsSettled.set(true)
           return
@@ -473,10 +515,9 @@ export class AppModel {
     const batched: [string, readonly TabRow[], number][] = []
     await Promise.all(
       taskIds.map(async (taskId) => {
-        const read = (this.tabReads.get(taskId) ?? 0) + 1
-        this.tabReads.set(taskId, read)
+        const read = this.nextTabRead(taskId)
         const reply = await this.client.request<{ tabs: TabRow[] }>("task.tabs", { taskId }).catch(() => null)
-        if (!reply || this.tabReads.get(taskId) !== read) return
+        if (!reply || !this.takesTabs(taskId, read)) return
         if (taskIds.length === 1 || this.selection.get().taskId === taskId) {
           this.applyTabs([[taskId, reply.tabs]])
         } else {
@@ -485,7 +526,7 @@ export class AppModel {
       }),
     )
     this.applyTabs(
-      batched.filter(([id, , read]) => this.tabReads.get(id) === read).map(([id, tabs]) => [id, tabs] as const),
+      batched.filter(([id, , read]) => this.tabsTaken.get(id) === read).map(([id, tabs]) => [id, tabs] as const),
     )
     if (!this.tabsSettled.get()) this.tabsSettled.set(true)
   }

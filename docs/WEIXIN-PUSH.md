@@ -28,6 +28,8 @@ Messages from unknown accounts are silently dropped and logged under **Refused s
 
 ```bash
 rove weixin status            # view binding, reply windows, refused ids
-rove weixin allow <user-id>   # allow another WeChat user
+rove weixin allow <user-id>   # let another WeChat user talk to the bot
 rove weixin deny <user-id>    # revoke access
 ```
+
+Someone you allow can write to the bot; the bot knows the message is not from you, and its answers go to you. [Slash commands](WEIXIN-COMMANDS.md) stay yours.

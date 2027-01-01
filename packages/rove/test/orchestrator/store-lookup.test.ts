@@ -65,7 +65,7 @@ describe("TaskIndexStore finds a session by id", () => {
       for (const id of known) expect(store.get(id)).toBe(store.list().find((t) => t.id === id))
     }
     const changes: Array<() => Promise<unknown>> = [
-      () => store.create({ ...row("new"), title: "new" } as unknown as Task),
+      () => store.create({ ...row("new"), id: undefined, title: "new" } as unknown as Task),
       () => store.update("t1", { title: "renamed", archived: true }),
       () => store.move("t2", 1),
       () => store.moveToFront("t4", ids()),
@@ -89,7 +89,7 @@ describe("TaskIndexStore finds a session by id", () => {
     expect(store.get("t3")).toBeUndefined()
 
     await other.remove("t5")
-    const added = await other.create({ ...row("elsewhere") } as unknown as Task)
+    const added = await other.create({ ...row("elsewhere"), id: undefined } as unknown as Task)
     await store.update("t2", { title: "again" })
     matches()
     expect(store.get("t5")).toBeUndefined()

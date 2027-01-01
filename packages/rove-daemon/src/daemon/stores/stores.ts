@@ -15,6 +15,7 @@ import { snapshotTurn } from "../checkpoints/turn-snapshots.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import {
+  defaultAutoContinuePath,
   defaultDeliveriesPath,
   defaultDispatchesPath,
   defaultFarArchivesPath,
@@ -25,6 +26,7 @@ import {
   defaultWorkflowRunsDir,
 } from "../infra/paths.ts"
 import { makeGhPrUrlRunner } from "../pr/pr-gh-runner.ts"
+import { autoContinueEnabled } from "../quota/engine-lifecycle-config.ts"
 import { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
@@ -32,6 +34,7 @@ import { readPidFile } from "../runtime/socket-guard.ts"
 import { startTicker } from "../runtime/ticker.ts"
 import { Spaces } from "../spaces/spaces.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
+import { AutoContinue } from "../tasks/auto-continue.ts"
 import { FarArchiveRunner } from "../tasks/far-archive-runner.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
@@ -58,6 +61,7 @@ export interface DaemonStores {
   readonly inbox: AttentionInboxStore
   readonly agentTurns: AgentTurnsStore
   readonly openTurns: OpenTurns
+  readonly autoContinue: AutoContinue
   readonly heldReports: HeldReports
   readonly outcomes: TaskOutcomesStore
   readonly deletions: TaskDeletionRunner
@@ -215,8 +219,22 @@ export async function initDaemonStores(
   const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
   const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
   const checkpoints = new CheckpointQueue()
+  const autoContinue = new AutoContinue({
+    path: defaultAutoContinuePath(homeDir),
+    enabled: () => autoContinueEnabled(),
+    items: () => core.inbox.snapshot(),
+    hold: (key, at) => core.inbox.update(key, at, "hold"),
+    resume: async (taskId, tabId) => {
+      if (!runtime.invokeApi || !socketPath) return false
+      const reply = await runtime.invokeApi("interrupted-resume", { "task-id": taskId, tab: tabId }, socketPath)
+      return reply.ok && (reply.result as { resumed?: number } | undefined)?.resumed === 1
+    },
+  })
   const openTurns = new OpenTurns({
-    onTurn: (edge) => snapshotTurn(orch, checkpoints, edge),
+    onTurn: (edge) => {
+      snapshotTurn(orch, checkpoints, edge)
+      if (edge.kind === "end") autoContinue.finished(edge.taskId, edge.tabId)
+    },
     path: defaultOpenTurnsPath(homeDir),
     hostPid: () => readPidFile(defaultPtyHostPidPath(homeDir)),
     hostGone: async () => (await listPtyHostSessions(homeDir))?.length === 0,
@@ -225,11 +243,17 @@ export async function initDaemonStores(
       const listed = tabs.get(taskId).state?.tabs.some((tab) => tab.id === tabId)
       return !!task && !task.archived && !task.deletion && listed === true
     },
-    onInterrupted: (taskId, tabId, cut, at) => core.inbox.recordInterrupted(taskId, tabId, cut, at),
+    onInterrupted: async (taskId, tabId, cut, at) => {
+      const held = core.inbox.heldState(taskId, tabId)
+      await core.inbox.recordInterrupted(taskId, tabId, autoContinue.plan(taskId, tabId, cut, held), at)
+      autoContinue.wake()
+    },
     drain: () => hookSpool?.drain() ?? Promise.resolve(),
     ownerOf: (taskId, tabId) => aliases.ownerOf(taskId, tabId),
   })
+  core.inbox.setRestoresQuiet(() => autoContinue.enabled())
   await openTurns.init()
+  await autoContinue.init()
   bus.onPublish((event) => {
     if (event.channel !== "tabs.changed") return
     const { taskId, state } = event.payload as TabsChangedPayload
@@ -272,6 +296,7 @@ export async function initDaemonStores(
   return {
     ...core,
     openTurns,
+    autoContinue,
     heldReports: new HeldReports(),
     deletions,
     farArchives: new FarArchiveRunner({

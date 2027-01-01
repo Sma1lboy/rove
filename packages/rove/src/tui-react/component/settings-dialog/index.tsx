@@ -18,10 +18,7 @@ import {
 } from "@sma1lboy/rove-client/settings/model.ts"
 import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
 import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
-import {
-  enginesNeedingHookInstall,
-  enginesWithHooksInstalled,
-} from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { enginesHoldingRove, enginesNeedingHookInstall } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { installSkillErrors } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
@@ -112,7 +109,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
   const integrations = useEngineIntegrations(section, engines.engineList())
   const needsHookInstall = enginesNeedingHookInstall(integrations.rows ?? [])
-  const hooksInstalled = enginesWithHooksInstalled(integrations.rows ?? [])
+  const hooksInstalled = enginesHoldingRove(integrations.rows ?? [])
   async function runHookInstall(): Promise<void> {
     await installEngineHooks()
     integrations.reprobe()

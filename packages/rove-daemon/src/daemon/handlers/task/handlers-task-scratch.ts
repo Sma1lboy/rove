@@ -13,6 +13,7 @@ export const SCRATCH_HANDLERS: readonly DaemonRequestHandler[] = [
       const noProject = optionalBoolean(payload, "noProject") || optionalBoolean(payload, "scratch")
       const dispatcher = payloadDispatcher(payload)
       const task = await ctx.orch.openDirectoryTask({
+        id: optionalString(payload, "id"),
         dir,
         vendor: optionalVendor(payload, "vendor"),
         noProject,

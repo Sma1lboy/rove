@@ -5,6 +5,7 @@ import { BlockWorkspace } from "../blocks/block-view.tsx"
 import { BotPanel } from "../bots/bot-panel.tsx"
 import { BotsView } from "../bots/bots-view.tsx"
 import { BridgeClient, bridgeUrl } from "../bridge.ts"
+import { type Forming, FormingPlate } from "../celestial/forming.tsx"
 import { DaytonaConnector } from "../connectors/daytona-connector.tsx"
 import { UpdateChip, UpdateView, updateState } from "../desktop/update-view.tsx"
 import { IssuesView } from "../kanban/issues-view.tsx"
@@ -144,6 +145,13 @@ function Tasks({ show }: { show: (tasks: never) => ReactNode }) {
   return payload ? show(payload.tasks as never) : null
 }
 
+const FORMING: readonly Forming[] = [
+  { body: "idle", ring: "idle", moon: "idle", outer: "idle" },
+  { body: "run", ring: "idle", moon: "wait", outer: "idle" },
+  { body: "fail", ring: "idle", moon: "idle", outer: "idle" },
+  { body: "done", ring: "done", moon: "done", outer: "done" },
+]
+
 const SHELL: Record<string, () => ReactNode> = {
   Sidebar: () => (
     <div className="flex h-full w-80 min-w-0 flex-col">
@@ -157,6 +165,17 @@ const SHELL: Record<string, () => ReactNode> = {
   ),
   "New session": () => <NewSessionView model={model} seed={{ repo: "/work/payments-api" }} />,
   Welcome: () => <WelcomePane model={model} />,
+  "Planet, forming": () => (
+    <div className="grid grid-cols-2 gap-4 p-4">
+      {FORMING.map((forming) => (
+        <FormingPlate
+          key={JSON.stringify(forming)}
+          forming={forming}
+          tint={forming.body === "idle" ? undefined : "#D97757"}
+        />
+      ))}
+    </div>
+  ),
   Mods: () => <ModsView model={model} />,
   "Mods manager": () => <ModsManager model={model} />,
   Update: () => <UpdateView client={client} />,

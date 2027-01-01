@@ -8,12 +8,13 @@ import {
 } from "@sma1lboy/rove-core/engine/adapters/copilot-local/hook-adapter.ts"
 import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
 const INSTALLED = {
   type: "command",
-  command: `rove hook session-start --engine copilot --hook-version ${ROVE_HOOK_VERSION}`,
+  command: hookLine(`rove hook session-start --engine copilot --hook-version ${ROVE_HOOK_VERSION}`),
 }
 const FOREIGN = { type: "command", bash: "'/Users/x/.copilot/hooks/peer-agent-state.sh'", timeoutSec: 10 }
 
@@ -33,7 +34,9 @@ describe("mergeCopilotHooks", () => {
     expect(sessionStart(dev)).toEqual([
       {
         type: "command",
-        command: `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine copilot --hook-version ${ROVE_HOOK_VERSION}`,
+        command: hookLine(
+          `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine copilot --hook-version ${ROVE_HOOK_VERSION}`,
+        ),
       },
     ])
     expect(sessionStart(mergeCopilotHooks(dev, true, PROD))).toEqual([INSTALLED])

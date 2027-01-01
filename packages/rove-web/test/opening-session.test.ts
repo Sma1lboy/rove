@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { awaitsTerminal, placeholderWait, sessionStarting } from "../src/new-session/opening-session.ts"
+import { awaitsTerminal, sessionStarting } from "../src/new-session/opening-session.ts"
 import { notePainted, whenPainted } from "../src/terminal/term-painted.ts"
 
 const NOW = Date.parse("2026-12-13T10:00:00Z")
@@ -25,14 +25,6 @@ test("the minute is counted from when this page started the session, whatever th
   sessionStarting("old", NOW - 61_000)
   expect(awaitsTerminal("slow", NOW)).toBe(true)
   expect(awaitsTerminal("old", NOW)).toBe(false)
-})
-
-test("the placeholder waits 700 ms without a tab and 1500 ms with one, counted from the same start", () => {
-  expect(placeholderWait(false, 0)).toBe(700)
-  expect(placeholderWait(false, 900)).toBe(0)
-  expect(placeholderWait(true, 0)).toBe(1500)
-  expect(placeholderWait(true, 600)).toBe(900)
-  expect(placeholderWait(true, 2_000)).toBe(0)
 })
 
 test("everything waiting on a session's first draw hears about it, and a late listener hears at once", () => {

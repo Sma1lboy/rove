@@ -1,5 +1,7 @@
 # WeChat slash commands
 
+Commands are for the owner, the account that scanned the QR code. Someone you [allowed](WEIXIN-PUSH.md#allow-or-deny-other-senders) who sends one gets a short reply saying so; everything else they write goes to the bot.
+
 Start every command with `/` (for example `/status`). Anything without a `/` goes to the bot WeChat is connected to; ask the bot to start work in a repository or to message another session.
 
 | Command | What happens | Equivalent `rove api` |

@@ -166,7 +166,6 @@ function Shell({ model }: { model: AppModel }) {
     }
     const off = newSession.subscribe(() => {
       if (newSession.get() !== null) {
-        model.cancelPreparation()
         enterWorkspace()
       }
     })
@@ -206,19 +205,16 @@ function Shell({ model }: { model: AppModel }) {
   const pageOn = useStore(page)
   const dragging = useStore(layoutMoving) === "drag"
   const composing = useStore(newSession) !== null
-  const preparing = useStore(model.preparing) !== null
   const reachable = remote.find((row) => row.id === selection.taskId && !row.machine?.stale)
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
   const sideOpen = useTaskPanel(task?.id ?? "").columns.some((col) => col.kind !== "chat")
   const ownView = useStore(packageView)
   const viewOn = usePackageDraws("package.view") && ownView !== null
-  const surface = narrow
-    ? surfaceFor(pane, !!task || !!remoteTask || preparing, pageOn !== null || composing || viewOn)
-    : null
+  const surface = narrow ? surfaceFor(pane, !!task || !!remoteTask, pageOn !== null || composing || viewOn) : null
   const launching = useStore(launchFocus) !== null
   const covered = pageOn !== null || composing || settingsOn || viewOn || launching
-  useEffect(() => model.setTaskShown(taskOnScreen(surface, covered, preparing)), [model, surface, covered, preparing])
+  useEffect(() => model.setTaskShown(taskOnScreen(surface, covered)), [model, surface, covered])
   const groupOn = useStore(botGroupFocus)
   const shownId = (task ?? remoteTask)?.id ?? null
   const listed = payload !== null

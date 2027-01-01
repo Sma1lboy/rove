@@ -247,6 +247,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   listTasks(): DaemonTask[]
   getTask(id: string): DaemonTask | undefined
   createTask(input: {
+    id?: string
     repo: string
     title?: string
     branch?: string
@@ -269,6 +270,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   ensureProject(repo: string): Promise<string>
   settleProjectRows(hasTabs: (taskId: string) => boolean): Promise<void>
   openDirectoryTask(input: {
+    id?: string
     dir: string
     vendor?: VendorId
     noProject?: boolean

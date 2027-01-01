@@ -10,11 +10,13 @@ import { engineEntry, identifiableEngineIds } from "../core/registry.ts"
 import { stateDirIsDefault } from "../core/vendor-home.ts"
 import { createEngineHookAdapter } from "../hooks/hook-adapter.ts"
 import { hookConfigIssues } from "../hooks/hook-config-check.ts"
-import { availableEngineIds } from "./account-detect.ts"
+import { availableEngineIds, installedEngineIds } from "./account-detect.ts"
 import type { AgentSetUp } from "./engine-health.ts"
 import { type HookInstallState, installedHookState } from "./integration-status.ts"
 
 const AGENT_SETUP_KEY = "agentSetup"
+
+const NO_NEW = "*"
 
 type Told = true | string
 
@@ -119,7 +121,8 @@ export async function keepAgentsSetUp(opts: { readonly refresh: boolean }): Prom
         if (!part) continue
         const state = part.state()
         if (state === "not-installed") {
-          if (offered.has(vendor) && told()[part.key] !== true) await putIn(part)
+          const notes = told()
+          if (offered.has(vendor) && notes[part.key] !== true && notes[NO_NEW] !== true) await putIn(part)
         } else if (opts.refresh && (state === "outdated" || make === hooksPart)) await putIn(part)
         else tell({ [part.key]: true })
       }
@@ -131,6 +134,7 @@ export async function keepAgentsSetUp(opts: { readonly refresh: boolean }): Prom
 }
 
 export async function setUpAgent(vendor: VendorId): Promise<void> {
+  tell({ [NO_NEW]: undefined })
   if (await carriedByPlugin(vendor)) return
   for (const make of PARTS) {
     const part = make(vendor)
@@ -147,13 +151,29 @@ export async function takeAgentOut(vendor: VendorId): Promise<void> {
   }
 }
 
-export async function takeHooksOut(): Promise<void> {
+const isThere = (vendor: VendorId): boolean =>
+  PARTS.some((make) => (make(vendor)?.state() ?? "not-installed") !== "not-installed")
+
+async function forEveryAgent(run: (vendor: VendorId) => Promise<void>, found: readonly VendorId[]): Promise<void> {
   for (const vendor of identifiableEngineIds()) {
-    const part = hooksPart(vendor)
-    if (!part || part.state() === "not-installed") continue
-    tell({ [part.key]: true })
-    await part.takeOut().catch(() => {})
+    if (found.includes(vendor) || isThere(vendor)) await run(vendor)
   }
+}
+
+export async function setUpEveryAgent(): Promise<void> {
+  tell({ [NO_NEW]: undefined })
+  await forEveryAgent(setUpAgent, await availableEngineIds())
+}
+
+export async function takeEveryAgentOut(): Promise<string[]> {
+  tell({ [NO_NEW]: true })
+  await forEveryAgent((vendor) => takeAgentOut(vendor).catch(() => {}), await installedEngineIds())
+  return identifiableEngineIds().flatMap((vendor) =>
+    PARTS.flatMap((make) => {
+      const part = make(vendor)
+      return part && part.state() !== "not-installed" ? [part.file] : []
+    }),
+  )
 }
 
 export async function agentSetUp(vendor: VendorId): Promise<AgentSetUp> {
@@ -162,13 +182,14 @@ export async function agentSetUp(vendor: VendorId): Promise<AgentSetUp> {
   if (parts.length === 0) return { state: "none" }
   const notes = told()
   for (const { file, key, state } of parts) {
+    if (notes[key] === true && state() === "not-installed") continue
     const unreadable = hookConfigIssues().find((issue) => issue.file === file)?.reason
     const reason = unreadable ?? (state() === "installed" ? undefined : notes[key])
     if (typeof reason === "string") return { state: "failed", file, unreadable: unreadable !== undefined, reason }
   }
   const missing = parts.filter((part) => part.state() === "not-installed")
   if (missing.length === 0) return { state: "in" }
-  return { state: missing.some((part) => notes[part.key] === true) ? "out" : "waiting" }
+  return { state: notes[NO_NEW] === true || missing.some((part) => notes[part.key] === true) ? "out" : "waiting" }
 }
 
 export function modsWantToolEvents(): boolean {

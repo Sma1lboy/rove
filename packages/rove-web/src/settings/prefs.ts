@@ -46,6 +46,7 @@ export interface Prefs {
   readonly crossTask: boolean
   readonly finishedAlerts: boolean
   readonly keyHints: boolean
+  readonly autoContinue: boolean
   readonly editorKind: string
   readonly worktreeBase: "default" | "nextToProject" | "custom"
   readonly scrollbackRows: number
@@ -165,6 +166,7 @@ const DEFAULTS: Prefs = {
   crossTask: true,
   finishedAlerts: true,
   keyHints: true,
+  autoContinue: true,
   editorKind: "auto",
   worktreeBase: "default",
   scrollbackRows: 1000,

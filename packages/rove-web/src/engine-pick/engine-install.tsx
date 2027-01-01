@@ -37,7 +37,33 @@ export interface EngineInstall {
   readonly start: () => void
 }
 
-export function useEngineInstall(model: AppModel, id: string, onDone?: () => void): EngineInstall {
+/* act-ok: 3 install button has busy */
+export function startInstall(model: AppModel, id: string, op = "engine.install", onDone?: () => void): void {
+  if (installs.get()[id]?.busy) return
+  const since = Date.now()
+  setInstall(id, { busy: true, since, heard: since })
+  model.client
+    .request(op, { id }, (line) => {
+      const said = [...(installs.get()[id]?.said ?? []), line].slice(-KEPT_LINES)
+      setInstall(id, { busy: true, since, heard: Date.now(), said })
+    })
+    .then(() => {
+      setInstall(id, { busy: false, done: true })
+      engineIconsChanged()
+      onDone?.()
+    })
+    .catch((err: unknown) => {
+      const detail = err instanceof BridgeRequestError ? err.detail : undefined
+      setInstall(id, {
+        busy: false,
+        error: err instanceof Error ? err.message : String(err),
+        needsNode: err instanceof BridgeRequestError && err.code === "NEEDS_NODE",
+        ...(typeof detail?.command === "string" ? { command: detail.command } : {}),
+      })
+    })
+}
+
+export function useEngineInstall(model: AppModel, id: string, onDone?: () => void, op?: string): EngineInstall {
   const state = useStore(installs)[id]
   const done = useRef<(() => void) | undefined>(undefined)
   useEffect(() => {
@@ -46,32 +72,7 @@ export function useEngineInstall(model: AppModel, id: string, onDone?: () => voi
       done.current = undefined
     }
   })
-  const start = () => {
-    if (installs.get()[id]?.busy) return
-    const since = Date.now()
-    setInstall(id, { busy: true, since, heard: since })
-    model.client
-      /* act-ok: 3 install button has busy */
-      .request("engine.install", { id }, (line) => {
-        const said = [...(installs.get()[id]?.said ?? []), line].slice(-KEPT_LINES)
-        setInstall(id, { busy: true, since, heard: Date.now(), said })
-      })
-      .then(() => {
-        setInstall(id, { busy: false, done: true })
-        engineIconsChanged()
-        done.current?.()
-      })
-      .catch((err: unknown) => {
-        const detail = err instanceof BridgeRequestError ? err.detail : undefined
-        setInstall(id, {
-          busy: false,
-          error: err instanceof Error ? err.message : String(err),
-          needsNode: err instanceof BridgeRequestError && err.code === "NEEDS_NODE",
-          ...(typeof detail?.command === "string" ? { command: detail.command } : {}),
-        })
-      })
-  }
-  return { state, start }
+  return { state, start: () => startInstall(model, id, op, () => done.current?.()) }
 }
 
 export function useForgetInstalled(): void {

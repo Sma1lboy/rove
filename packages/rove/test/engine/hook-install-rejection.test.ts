@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { CodexHookAdapter } from "@sma1lboy/rove-core/engine/adapters/codex-local/hook-adapter.ts"
 import { parseHookSettings } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
@@ -68,7 +69,7 @@ describe("installActivityHooks on a settings file it cannot parse", () => {
     expect(written()).toBe("")
     const doc = JSON.parse(await readFile(file, "utf8")) as { hooks: Record<string, unknown[]> }
     expect(doc.hooks.PreToolUse).toContainEqual({ matcher: "Bash", hooks: [] })
-    expect(JSON.stringify(doc)).toContain('"rove hook ')
+    expect(JSON.stringify(doc)).toContain(hookLine("rove hook "))
   })
 
   it("negative control: a missing file is a first launch, not a refusal", async () => {

@@ -58,6 +58,11 @@ function generalSettings(narrow: boolean): WebSettingHit[] {
           }),
         ]
       : []),
+    item("general", "general.autoContinue", ts("general.autoContinueShow"), {
+      groupLabel: gGeneralIface,
+      hint: ts("general.autoContinueHint"),
+      keywords: ["interrupted", "continue", "resume", "restart", "crash", "中断", "继续", "接着做", "重启"],
+    }),
     item("general", "general.worktree", ts("general.worktree"), {
       groupLabel: gGeneralFiles,
       keywords: [
@@ -351,6 +356,7 @@ function keysAndEngineSettings(engines: readonly SearchEngineItem[]): WebSetting
         "接入",
         "技能",
         "移除",
+        "卸载",
       ],
     }),
     item("engines", "engines.permissionBypass", ts("engines.permissionBypass"), {

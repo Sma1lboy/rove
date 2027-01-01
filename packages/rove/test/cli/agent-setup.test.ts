@@ -31,6 +31,7 @@ function rove<T = null>(body: string, stateHome = home): T {
   const script = `
     import { homedir } from "node:os"
     if (homedir() !== ${JSON.stringify(home)}) throw Error("unsafe home")
+    const HOOK_CMD = ${JSON.stringify(apiPath("cli/hook-cmd.ts"))}
     const s = await import(${JSON.stringify(corePath("engine/routing/agent-setup.ts"))})
     const { setUpAgentsAtLaunch } = await import(${JSON.stringify(apiPath("cli/hook-cmd.ts"))})
     const { patchStateFile } = await import(${JSON.stringify(corePath("state/store.ts"))})
@@ -156,4 +157,37 @@ it("turning the Claude plugin off brings Rove's own hooks and skill back", () =>
 it("a Rove on a state folder of its own touches no engine by itself", () => {
   start(path.join(root, "sandbox"))
   expect(has(".claude")).toBe(false)
+})
+
+it("taken out of every engine at once, Rove stays out of engines found later too, until one is set up again", () => {
+  addEngine("codex")
+  put(".config/opencode/opencode.json", "{}")
+  start()
+  expect(has(".codex/hooks.json")).toBe(true)
+  rove('const { runHookSubcommand } = await import(HOOK_CMD); await runHookSubcommand(["cleanup", "--all"])')
+  expect([read(SETTINGS), read(".codex/hooks.json")].join()).not.toContain("hook turn-complete")
+  expect([has(SKILL), has(".codex/skills/rove/SKILL.md")]).toEqual([false, false])
+
+  addEngine("cursor-agent")
+  fs.mkdirSync(at(".cursor"))
+  start()
+  look()
+  expect(has(".cursor/skills/rove")).toBe(false)
+  expect(has(SKILL)).toBe(false)
+  expect(state("cursor")).toEqual({ state: "out" })
+
+  rove('await s.setUpAgent("claude")')
+  look()
+  expect(has(SKILL)).toBe(true)
+  expect(has(".cursor/skills/rove/SKILL.md")).toBe(true)
+  expect(has(".codex/skills/rove/SKILL.md")).toBe(false)
+  rove("await s.setUpEveryAgent()")
+  expect(has(".codex/skills/rove/SKILL.md")).toBe(true)
+})
+
+it("names what it could not take out", () => {
+  start()
+  put(SETTINGS, `{ oops ${read(SETTINGS)}`)
+  expect(rove<string[]>("return s.takeEveryAgentOut()")).toEqual([at(SETTINGS)])
+  expect(has(SKILL)).toBe(false)
 })

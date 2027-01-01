@@ -3,7 +3,7 @@ import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-co
 import { vendorConfigHome } from "../../core/vendor-home.ts"
 import { type EngineSessionRef, promptContext, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
 import { JsonHookAdapter } from "../../hooks/json-hook-adapter.ts"
-import type { HookEventSpec } from "../../hooks/json-hooks.ts"
+import { type HookEventSpec, hasRoveActivityHooks, staysQuiet } from "../../hooks/json-hooks.ts"
 
 const EVENT_MAP: readonly HookEventSpec[] = [
   { event: "SessionStart", verb: "session-start" },
@@ -35,6 +35,10 @@ export class CodexHookAdapter extends JsonHookAdapter {
 
   globalSettingsPath(): string {
     return codexHooksPath()
+  }
+
+  protected override keepsLines(current: Record<string, unknown>): boolean {
+    return hasRoveActivityHooks(current, EVENT_MAP) && !hasRoveActivityHooks(current, EVENT_MAP, staysQuiet)
   }
 
   isUnattendedSession(env: NodeJS.ProcessEnv, payload?: Record<string, unknown>): boolean {

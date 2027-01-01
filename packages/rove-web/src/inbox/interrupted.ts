@@ -16,12 +16,25 @@ export const isInterrupted = (row: AttentionRow | undefined): row is Interrupted
 export const isResuming = (row: InterruptedRow, now = Date.now()): boolean =>
   now - (row.interrupted.resumingAt ?? 0) < RESUME_CLAIM_MS
 
+export const isAuto = (row: InterruptedRow, now = Date.now()): boolean =>
+  row.interrupted.autoAt !== undefined && !isResuming(row, now)
+
+const STAYS = {
+  asking: "workspace.interruptedAsking",
+  again: "workspace.interruptedAgain",
+  storm: "workspace.interruptedStorm",
+} as const
+
 export function interruptedText(row: InterruptedRow, now = Date.now()): string {
-  const { reason, stoppedAt, needs } = row.interrupted
-  if (needs !== undefined && !isResuming(row, now))
+  const { reason, stoppedAt, needs, stays, error } = row.interrupted
+  const resuming = isResuming(row, now)
+  if (needs !== undefined && !resuming)
     return needs ? t("workspace.interruptedMenu", { option: needs }) : t("workspace.interruptedNotReady")
+  if (error && !resuming) return t("workspace.interruptedError", { message: error })
   if (reason === "limit") return t("workspace.interruptedLimit")
   const time = now - stoppedAt < 12 * 3_600_000 ? clock(stoppedAt) : dayClock(stoppedAt)
+  if (isAuto(row, now)) return t("workspace.interruptedAuto", { time })
+  if (stays) return t(STAYS[stays], { time })
   return t(reason === "restart" ? "workspace.interruptedRestart" : "workspace.interruptedExit", { time })
 }
 
