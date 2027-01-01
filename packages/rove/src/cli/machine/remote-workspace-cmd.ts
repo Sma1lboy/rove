@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process"
 import { readFileSync, realpathSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
-import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
+import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { ensureMcpForwards, machineMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import { isRemoteWorkspace, readRemoteWorkspace, rxPath } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
@@ -182,14 +182,29 @@ function realPath(dir: string): string {
   }
 }
 
-type Run = (command: string, stdin?: string) => { readonly ok: boolean; readonly out: string }
+type Run = (command: string, stdin?: Buffer) => { readonly ok: boolean; readonly out: Buffer }
 
 const runThrough =
   (rx: string): Run =>
   (command, stdin) => {
-    const res = spawnSync(rx, [command], { input: stdin, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
-    return { ok: res.status === 0, out: res.status === 0 ? res.stdout : (res.stderr || res.stdout || "failed").trim() }
+    const { status, stdout, stderr } = spawnSync(rx, [command], { input: stdin, maxBuffer: 64 * 1024 * 1024 })
+    return { ok: status === 0, out: status === 0 || !stderr?.length ? (stdout ?? Buffer.alloc(0)) : stderr }
   }
+
+const MARK = "@@rove-file@@"
+
+const PRINT = 'm=$1; shift; printf %s "$m"; "$@"; e=$?; printf %s "$m"; exit $e'
+
+const SAVE = [
+  'mkdir -p -- "$(dirname -- "$1")" && t=$(mktemp) || exit 1;',
+  'cat > "$t" && [ "$(wc -c < "$t")" -eq "$2" ] ||',
+  '{ rm -f "$t"; echo "the new content did not arrive whole; $1 was not changed" >&2; exit 1; };',
+  'trap "" HUP INT TERM;',
+  'cat "$t" > "$1" || { echo "could not write $1; the new content is in $t" >&2; exit 1; };',
+  'rm -f "$t"',
+].join(" ")
+
+const remoteSh = (script: string, ...args: string[]): string => quoteShellArgv(["sh", "-c", script, "sh", ...args])
 
 const READ_LINES = 2000
 
@@ -236,37 +251,45 @@ const TOOLS = [
 export function callWorkspaceTool(run: Run, name: string, a: Record<string, unknown>): string {
   const path = typeof a.path === "string" ? a.path : ""
   if (!path) throw new Error("path is required")
-  const file = quoteShellArg(path)
-  const must = (res: { ok: boolean; out: string }): string => {
-    if (!res.ok) throw new Error(res.out)
+  const must = (command: string, stdin?: Buffer): Buffer => {
+    const res = run(command, stdin)
+    if (!res.ok) throw new Error(res.out.toString("utf8").trim() || "failed")
     return res.out
   }
-  const write = (content: string) => must(run(`mkdir -p -- ${quoteShellArg(dirname(path))} && cat > ${file}`, content))
+  const print = (...argv: string[]): Buffer => {
+    const out = must(remoteSh(PRINT, MARK, ...argv))
+    const from = out.indexOf(MARK)
+    const to = out.lastIndexOf(MARK)
+    if (from === to) throw new Error(`could not read ${path}`)
+    return out.subarray(from + MARK.length, to)
+  }
+  const write = (content: Buffer) => must(remoteSh(SAVE, path, String(content.length)), content)
   if (name === "read") {
     const rawOffset = Number(a.offset)
     const rawLimit = Number(a.limit)
     const from = Math.max(1, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 1)
     const count = Math.max(1, Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : READ_LINES)
-    const text = must(run(`sed -n '${from},${from + count}p' -- ${file}`))
+    const text = print("sed", "-n", "-e", `${from},${from + count}p`, "--", path).toString("utf8")
     const lines = text.split("\n")
     if (lines.length <= count + 1) return text
     return `${lines.slice(0, count).join("\n")}\n[cut at line ${from + count - 1}; pass offset to read on]`
   }
   if (name === "write") {
     if (typeof a.content !== "string") throw new Error("content is required")
-    write(a.content)
+    write(Buffer.from(a.content))
     return `wrote ${path}`
   }
   if (name === "edit") {
     const { old_string: from, new_string: to } = a
     if (typeof from !== "string" || typeof to !== "string" || !from)
       throw new Error("old_string and new_string are required")
-    const text = must(run(`cat -- ${file}`))
-    const hits = text.split(from).length - 1
+    const bytes = (value: string) => Buffer.from(value).toString("latin1")
+    const parts = print("cat", "--", path).toString("latin1").split(bytes(from))
+    const hits = parts.length - 1
     if (hits === 0) throw new Error(`old_string not found in ${path}`)
     if (hits > 1 && a.replace_all !== true)
       throw new Error(`old_string occurs ${hits} times in ${path}; add context to make it unique, or pass replace_all`)
-    write(text.split(from).join(to))
+    write(Buffer.from(parts.join(bytes(to)), "latin1"))
     return `edited ${path} (${hits} replacement${hits === 1 ? "" : "s"})`
   }
   throw new Error(`unknown tool: ${name}`)
