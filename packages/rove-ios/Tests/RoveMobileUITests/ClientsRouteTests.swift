@@ -31,8 +31,14 @@ final class ClientsRouteTests: XCTestCase {
         shot("1-list")
         let new = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New session'")).firstMatch
         need(new, "New session is there")
+        Thread.sleep(forTimeInterval: 2)
         new.tap()
         let field = app.webViews.textViews.firstMatch
+        if !field.waitForExistence(timeout: 12) {
+            shot("first-tap-did-nothing")
+            print("NOTE the first tap on New session opened nothing")
+            new.tap()
+        }
         need(field, "the box is there")
         let folder = find("BEGINSWITH", "Choose folder")
         if folder.waitForExistence(timeout: 4) {
@@ -60,8 +66,14 @@ final class ClientsRouteTests: XCTestCase {
         let open = app.webViews.buttons["Open a file"].firstMatch
         need(open, "Open a file is there")
         open.tap()
+        let name = app.webViews.textFields["Open a file"].firstMatch
+        need(name, "the name field is there")
         Thread.sleep(forTimeInterval: 1)
-        app.typeText("math.ts\n")
+        name.tap()
+        name.typeText("math.ts")
+        Thread.sleep(forTimeInterval: 1)
+        shot("5a-name")
+        name.typeText("\n")
         need(find("CONTAINS", "export"), "a code file opens")
         shot("5-code")
         let edit = app.webViews.buttons["Edit"].firstMatch

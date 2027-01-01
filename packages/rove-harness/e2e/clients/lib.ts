@@ -5,7 +5,7 @@ import { delimiter, join, resolve } from "node:path"
 import type { Page } from "@playwright/test"
 
 export const WIN = process.platform === "win32"
-export const ROOT = realpathSync(process.env.CLIENTS_ROOT ?? mkdtempSync(join(process.platform === "darwin" ? "/private/tmp" : tmpdir(), "rove-cl-")))
+export const ROOT = realpathSync.native(process.env.CLIENTS_ROOT ?? mkdtempSync(join(process.platform === "darwin" ? "/private/tmp" : tmpdir(), "rove-cl-")))
 export const HOME = join(ROOT, "home")
 export const PREFIX = join(ROOT, "cur")
 export const SHOTS = resolve(process.env.CLIENTS_SHOTS ?? join(ROOT, "shots"))
@@ -108,7 +108,7 @@ export async function end(): Promise<never> {
     const pid = Number.parseInt(existsSync(join(HOME, ".rove", name)) ? readFileSync(join(HOME, ".rove", name), "utf8") : "", 10)
     if (pid > 1) try { process.kill(pid, "SIGTERM") } catch {}
   }
-  if (failed) for (const f of ["daemon.log", "pty.log"]) if (existsSync(join(HOME, ".rove", f))) console.log(`--- ${f}\n${readFileSync(join(HOME, ".rove", f), "utf8").slice(-2500)}`)
+  if (failed) for (const f of ["daemon.log", "pty.log"]) if (existsSync(join(HOME, ".rove", f))) console.log(`--- ${f}\n${readFileSync(join(HOME, ".rove", f), "utf8").split("\n").filter((l) => !l.includes("idle-stop grace")).join("\n").slice(-6000)}`)
   console.log(`\n${failed ? `${failed} failed` : "all passed"}; root ${ROOT}`)
   process.exit(failed ? 1 : 0)
 }
