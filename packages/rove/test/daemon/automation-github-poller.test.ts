@@ -151,7 +151,7 @@ describe("GitHub event poller (no webhook, no public host)", () => {
     })
     const { deps } = fakeDeps({ store })
     const { io, value } = fakeIo()
-    const tracked = [{ repo: REPO, prStatus: { url: "https://github.com/org/repo/pull/9" } } as DaemonTask]
+    const tracked = [{ prStatus: { url: "https://github.com/org/repo/pull/9" } } as DaemonTask]
     const tick = () => pollGithubOnce({ ...deps, now: () => NOW }, value, () => tracked)
     const failing = (url: string, sha: string) =>
       pr(url, { headRefOid: sha, commits: { nodes: [{ commit: { statusCheckRollup: { state: "FAILURE" } } }] } })
