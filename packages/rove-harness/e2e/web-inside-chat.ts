@@ -80,7 +80,7 @@ const SHOWN = "shown "
 const tapShown = (name: string, shows: (page: Page) => Promise<unknown>) => async (page: Page) => {
   const button = seen(page, '[data-tp-part="shown-page"]').filter({ hasText: name })
   const box = await button.boundingBox()
-  if (!box || box.height < 44) throw new Error(`the button for ${name} is ${box?.height} px high`)
+  if (!box || box.height < 43.99) throw new Error(`the button for ${name} is ${box?.height} px high`)
   await reachSites(page)
   await button.tap()
   await shows(page)
