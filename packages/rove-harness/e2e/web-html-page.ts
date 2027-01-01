@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { attempt, panel, quick } from "./combined/open.ts"
-import { PHONE, WIDE, check, home, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, home, late, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 import { askedIn, countAsks, freshFrom, sentTo } from "./markup/sent.ts"
 import { button, keepShadows, tools } from "./markup/tools.ts"
 import { worktree } from "./tour/seed.ts"
@@ -72,6 +72,12 @@ const toPage = async (page: Page, phone: boolean) => {
   await (phone ? page.getByRole("menuitem", { name: "Preview", exact: true }).filter({ visible: true }).first() : button(page, "Preview")).click()
 }
 
+const openPage = async (page: Page, phone: boolean, name: string) => {
+  await quick(page, phone, name)
+  await panel(page).locator("[data-file-code] .cm-content").filter({ visible: true }).waitFor()
+  await toPage(page, phone)
+}
+
 const looking = (phone: boolean) => async (context: BrowserContext, task: string) => {
   const on = phone ? "phone" : "desktop"
   await put(task)
@@ -79,7 +85,7 @@ const looking = (phone: boolean) => async (context: BrowserContext, task: string
   await context.addInitScript(countAsks)
   const page = await visit(context, task, phone, false)
   await toFiles(page)
-  await quick(page, phone, "site.html")
+  await openPage(page, phone, "site.html")
   check(`${on}: the page shows`, await shows(page, "Two days, one bag."))
   const words = await panel(page).first().innerText()
   check(`${on}: no Preview, Source or Edit row and no notes bar around it`, !/Preview|Source|Edit|Notes?\b/.test(words), words)
@@ -111,7 +117,7 @@ const looking = (phone: boolean) => async (context: BrowserContext, task: string
 async function quickAgain(page: Page, phone: boolean) {
   if (!phone) return
   await toFiles(page)
-  await quick(page, phone, "site.html")
+  await openPage(page, phone, "site.html")
   await shows(page, "Two days")
 }
 
@@ -136,23 +142,43 @@ const leftOver = async (context: BrowserContext, task: string) => {
     check("and its page opens beside it", await shows(page, "Trip to the coast"))
   })
   await attempt(page, "notes written before and not sent are still there", async () => {
-    await quick(page, false, "quiet.html")
+    await openPage(page, false, "quiet.html")
     await shows(page, "Takes the line")
     await panel(page).getByRole("button", { name: /note/i }).filter({ visible: true }).first().click()
     check("notes written before and not sent are still there", await until(async () => (await panel(page).first().innerText()).includes("kept from before")))
   })
 }
 
+const cannotShare = () => {
+  if (window === window.top && "MediaDevices" in window) Object.defineProperty(MediaDevices.prototype, "getDisplayMedia", { value: undefined })
+}
+
+const SLOW_MS = 9000
+const slow = async (context: BrowserContext, task: string) => {
+  await put(task)
+  await context.addInitScript(keepShadows)
+  await context.addInitScript(cannotShare)
+  await late(context, ["file.read"], SLOW_MS)
+  const page = await visit(context, task, false, false)
+  await toFiles(page)
+  await openPage(page, false, "site.html")
+  await pencil(page).click()
+  await add(page).waitFor()
+  const marks = seat(page)
+  const refused = page.getByText("This page can't be marked up here")
+  const taken = async () => (await (await marks.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length)) === 2
+  const ready = await until(async () => (await refused.count()) > 0 || (await taken().catch(() => false)), SLOW_MS + 12_000)
+  check("the pencil pressed while the page still loads waits for the page, and then marks it", ready && (await refused.count()) === 0 && (await add(page).isVisible()))
+}
+
 const bad = async (context: BrowserContext, task: string) => {
   await put(task)
-  await context.addInitScript(() => {
-    if (window === window.top && "MediaDevices" in window) Object.defineProperty(MediaDevices.prototype, "getDisplayMedia", { value: undefined })
-  })
+  await context.addInitScript(cannotShare)
   const page = await visit(context, task, false, false)
   await toFiles(page)
   const gives = async (name: string, what: string, ms: number) =>
     attempt(page, what, async () => {
-      await quick(page, false, name)
+      await openPage(page, false, name)
       if (!(await shows(page, name === "site.html" ? "Trip" : "Takes the line"))) throw new Error("the page does not show")
       await page.waitForTimeout(400)
       await until(async () => (await page.getByText("This page can't be marked up here").count()) === 0)
@@ -166,7 +192,7 @@ const bad = async (context: BrowserContext, task: string) => {
   await gives("quiet.html", "a page that never answers: Rove says so and puts the pencil away", 12_000)
 
   await attempt(page, "a page that answers with a drawing of its own making", async () => {
-    await quick(page, false, "evil.html")
+    await openPage(page, false, "evil.html")
     await shows(page, "Takes the line")
     await pencil(page).click()
     await add(page).waitFor()
@@ -195,6 +221,7 @@ await walk(
     ["desktop", WIDE, looking(false)],
     ["phone", PHONE, looking(true)],
     ["left", WIDE, leftOver],
+    ["slow", WIDE, slow],
     ["bad", WIDE, bad],
   ],
   { after: () => void away.stop(true) },
