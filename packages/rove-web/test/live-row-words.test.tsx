@@ -169,15 +169,15 @@ test("a command that only the terminal's edge broke stays one line, and a script
   expect(closed(drawn(over("python3 - <<'EOF'\nimport json…")))).toBe("运行 一段 Python 脚本")
 })
 
-test("a step that failed says so in its closed row, also when Claude only counts it", () => {
+test("a step that did not work says so quietly in its closed row, also when Claude only counts it", () => {
   for (const html of [drawn([FOLDER]), drawn([FOLDER, row(), call("Read", "a.md")])]) {
-    expect(closed(html)).toMatch(/^看目录 失败/)
-    expect(html).toContain('data-row-lead="failed"')
+    expect(closed(html)).toMatch(/^看目录 没成功/)
+    expect(html).not.toMatch(/data-row-lead="failed"|text-destructive/)
   }
-  expect(closed(drawn([row({ text: "  Ran 3 shell commands · 1 failed", fg: GREY })]))).toBe("运行 一段脚本 1 次失败")
-  expect(closed(drawn([call("Bash", "ls nowhere", "#dc5a5a")]))).toStartWith("看目录 nowhere 失败")
+  expect(closed(drawn([row({ text: "  Ran 3 shell commands · 1 failed", fg: GREY })]))).toBe("运行 一段脚本")
+  expect(closed(drawn([call("Bash", "ls nowhere", "#dc5a5a")]))).toStartWith("看目录 nowhere 没成功")
   const refused = [call("Bash", "ls nowhere", "#dc5a5a"), under("Interrupted · What should Claude do instead?")]
-  expect(words(drawn(refused))).not.toContain("失败")
+  expect(words(drawn(refused))).not.toMatch(/失败|没成功/)
 })
 
 test("a step that asks for permission keeps its words and its closed row through the answer", () => {
@@ -200,8 +200,10 @@ test("Claude's tips and its start-up line are no steps, a notice the person need
   expect(words(drawn([said, warned("Auto-memory’s MEMORY.md is over 200 lines")]))).toContain("over 200 lines")
 })
 
-test("an error stays open, and a step that waits says that it waits for the person", () => {
-  expect(closed(drawn([call("Bash", LONG, "#dc5a5a"), under("Error: Exit code 1")]))).toContain("Error: Exit code 1")
+test("an error stands in the opened step, and a step that waits says that it waits for the person", () => {
+  const broke = drawn([call("Bash", LONG, "#dc5a5a"), under("Error: Exit code 1")])
+  expect(closed(broke)).not.toContain("Exit code")
+  expect(words(broke)).toContain("Error: Exit code 1")
   expect(closed(drawn([call("Bash", LONG), under("Waiting for permission…")]))).toContain("等你批准")
 })
 

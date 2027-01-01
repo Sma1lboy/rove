@@ -245,6 +245,7 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
 type ToolRowProps = {
   tool: ToolLine
   failed: boolean
+  stopped?: boolean
   declined?: boolean
   output?: string
   ran?: number
@@ -275,6 +276,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const rove = roveApiBrief(props.tool.input, titleOf)
   const own = ownFileBrief(props.tool, props.running === true, props.failed)
   const broke = props.failed && !props.declined
+  const stopped = broke && props.stopped === true
+  const more = broke ? 1 : 0
   const asked = askedQuestions(props.tool.input)
   const picked = props.failed ? [] : askedAnswers(props.output)
   const left = askLeft(props.output)
@@ -318,7 +321,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         ...props.tool,
         name: "Rove",
         summary: rove.summary,
-        full: props.failed ? (props.show.output ? undefined : props.output?.trim() || undefined) : rove.full,
+        full: props.failed ? (props.show.output || broke ? undefined : props.output?.trim() || undefined) : rove.full,
       }
     : own
       ? { ...props.tool, ...own }
@@ -358,7 +361,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const matched = !liveId || liveId === props.tool.callId || inThisScript
   const output = props.output ?? (props.running && matched ? sharedByRunningCalls?.output : "")
   const tail =
-    !props.declined && picked.length === 0 && (show.output || props.running) && output
+    !props.declined && picked.length === 0 && (show.output || props.running || (broke && !question)) && output
       ? output.trimEnd().split("\n")
       : null
   const line: ReactNode = (
@@ -382,8 +385,12 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         </span>
       )}
       {broke && (
-        <span key="failed" className={s.CHAT_TOOL_FAILED}>
-          {t(question ? "transcript.askFailed" : "transcript.failed")}
+        <span
+          key="failed"
+          className={stopped ? s.CHAT_TOOL_FAILED : s.CHAT_ROW_WHEN}
+          data-tp-part={stopped ? undefined : "tool-missed"}
+        >
+          {t(question ? "transcript.askFailed" : stopped ? "transcript.failed" : "transcript.missed")}
         </span>
       )}
       {note && (
@@ -396,14 +403,18 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const marks = {
     "data-tp-part": "tool",
     "data-tool": tool.name.toLowerCase(),
-    "data-failed": broke || undefined,
+    "data-failed": stopped || undefined,
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
   const made = rove?.bot && !props.running && !props.failed ? <MadeBot bot={rove.bot} /> : null
   if (!full && !edit && !tail)
     return (
       <>
-        <ChatRow lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"} className={spacing} {...marks}>
+        <ChatRow
+          lead={stopped ? "failed" : props.running && !waiting ? "running" : "ok"}
+          className={spacing}
+          {...marks}
+        >
           {line}
         </ChatRow>
         {made}
@@ -426,14 +437,15 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         )}
         {edit && <EditBlock {...edit} />}
         {tail && (
-          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={broke || undefined}>
-            {tail.length > OUTPUT_LINES && (
+          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={stopped || undefined}>
+            {tail.length > OUTPUT_LINES + more && broke && `${tail[0]}\n`}
+            {tail.length > OUTPUT_LINES + more && (
               <span className="text-subtle">
-                … +{tail.length - OUTPUT_LINES}
+                … +{tail.length - OUTPUT_LINES - more}
                 {"\n"}
               </span>
             )}
-            {tail.slice(-OUTPUT_LINES).join("\n")}
+            {tail.slice(tail.length > OUTPUT_LINES + more ? -OUTPUT_LINES : 0).join("\n")}
             {props.running && "\n".repeat(Math.max(0, OUTPUT_LINES - tail.length))}
           </pre>
         )}
@@ -446,8 +458,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
 export function ToolsFold(props: {
   count: number
   earlier?: boolean
-  bad: number
-  calm?: boolean
+  bad?: boolean
   open?: boolean
   className?: string
   children: ReactNode
@@ -462,11 +473,7 @@ export function ToolsFold(props: {
       summary={
         <>
           <span>{t(props.earlier ? "transcript.toolsEarlier" : "transcript.tools", { count: props.count })}</span>
-          {props.bad > 0 && (
-            <span className={props.calm ? "flex-none" : s.CHAT_TOOL_FAILED}>
-              {t("transcript.toolsFailed", { count: props.bad })}
-            </span>
-          )}
+          {props.bad && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: 1 })}</span>}
         </>
       }
     >

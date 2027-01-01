@@ -115,7 +115,7 @@ function Transcript() {
               "The sum is rounded per line.\nRounding once at the end fixes the cent, and nothing else reads the rounded lines."
             }
           />
-          <ToolsFold count={3} bad={1} open>
+          <ToolsFold count={3} bad open>
             <ToolRow
               tool={{ callId: "1", name: "Read", summary: "src/refund.ts" }}
               failed={false}

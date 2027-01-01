@@ -108,7 +108,6 @@ function buildHeadlessResult(o: {
   return {
     live: headless.working || compacting || headless.ask !== null,
     compacting,
-    cardWaits: headless.ask !== null,
     screen: texts.length > 0 || compacting || running || headless.ask || headless.error ? headless : null,
     from: null,
     thread: (
@@ -206,7 +205,6 @@ export function useLiveChat(o: {
   screen: object | null
   tails: ReadonlyMap<number, number>
   hidden?: string | undefined
-  cardWaits?: boolean
 } {
   const { model, task, entries, transcript } = o
   const locale = useLocale()
@@ -401,7 +399,6 @@ export function useLiveChat(o: {
   return {
     live,
     compacting: false,
-    cardWaits: screen?.menu != null,
     screen: tail ? screen : null,
     from: tail?.from ?? null,
     hidden,
