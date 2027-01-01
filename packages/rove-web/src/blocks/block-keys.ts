@@ -1,8 +1,10 @@
 import { activateTab } from "../browser/browser-tabs.ts"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import type { AppModel } from "../model.ts"
 import { PANEL_KINDS, type PanelKind } from "../panels/panel-model.ts"
 import { closeBrowserTab, closePanelColumn, editBrowserColumn } from "../panels/panel-state.ts"
 import { isNarrow } from "../shell/layout.ts"
+import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
 import { closeTabAsking } from "../split/split-actions.tsx"
 import { activate, leafWith, remove } from "./block-model.ts"
 import { blocksOf, editBlocks, focusedTabs } from "./block-state.ts"
@@ -32,10 +34,17 @@ function held(model: AppModel) {
   return taskId && at && at.tabs.length > 0 ? { taskId, ...at } : null
 }
 
+export const blockTabs = (model: AppModel): readonly string[] | null => held(model)?.tabs ?? null
+
 export function gotoBlockTab(model: AppModel, index: number): boolean {
   const at = held(model)
   const id = at?.tabs[index]
-  if (at && id) pickTab(model, at.taskId, id)
+  if (at && id) {
+    const moves = id !== at.active
+    if (moves) leaveField()
+    pickTab(model, at.taskId, id)
+    if (moves && sessionTab(id)) scheduleWorkspaceFocus()
+  }
   return at !== null
 }
 

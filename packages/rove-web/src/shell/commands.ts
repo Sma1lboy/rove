@@ -15,6 +15,7 @@ export interface WebCommand {
   readonly native?: boolean
   readonly held?: boolean
   readonly live?: (model: AppModel) => boolean
+  readonly whileTyping?: (model: AppModel, chord: string) => boolean
   readonly run: (model: AppModel, chord?: string) => void
 }
 
