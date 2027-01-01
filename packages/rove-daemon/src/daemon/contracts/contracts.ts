@@ -33,6 +33,7 @@ export type {
 } from "./attention-contracts.ts"
 export {
   ATTENTION_INBOX_STATES,
+  CONTINUE_NOTE,
   attentionInboxItemKey,
   isAttentionInboxState,
   isRoutineInboxState,

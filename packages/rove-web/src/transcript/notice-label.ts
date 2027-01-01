@@ -29,6 +29,7 @@ const ROVE_LABEL = {
   gate: "transcript.roveGate",
   skip: "inbox.skipped",
   routine: "transcript.roveRoutine",
+  continue: "transcript.roveContinue",
 } as const
 
 const STATUS = {
@@ -47,6 +48,7 @@ const isCommand = (notice: Notice): boolean => isTask(notice) && notice.summary.
 
 export function noticeSummary(notice: Notice): string {
   if (notice.rove === "gate") return askLabel(notice.summary).text
+  if (notice.rove === "continue") return ""
   if (!isCommand(notice)) return notice.summary
   return notice.status === "completed" ? "" : (notice.summary.match(/"(.+)"/)?.[1] ?? notice.summary)
 }

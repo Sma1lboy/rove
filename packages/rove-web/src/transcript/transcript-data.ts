@@ -110,7 +110,7 @@ export interface Notice {
   readonly status?: string
   readonly summary: string
   readonly details: string
-  readonly rove?: "peer" | "report" | "worker" | "gate" | "skip" | "routine"
+  readonly rove?: "peer" | "report" | "worker" | "gate" | "skip" | "routine" | "continue"
   readonly from?: string
 }
 

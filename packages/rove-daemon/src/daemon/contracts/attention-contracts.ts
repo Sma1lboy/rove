@@ -19,6 +19,8 @@ export type EngineActivityKind =
 
 export const AUTO_CONTINUE_KEY = "sessions.autoContinue"
 
+export const CONTINUE_NOTE = "[ROVE CONTINUE]"
+
 export interface TurnInterruption {
   readonly reason: "engine_exit" | "restart" | "limit"
   readonly startedAt: number

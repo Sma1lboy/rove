@@ -1314,6 +1314,18 @@
               ]
             },
             {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 29
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[ROVE CONTINUE] The previous turn was cut off before it finished. Check the current state of the workspace, then continue from where it stopped. Before you repeat a push, a deploy or a message, check whether it already happened."
+                }
+              ]
+            },
+            {
               "role": "assistant",
               "timestamp": {
                 "$ago_min": 28

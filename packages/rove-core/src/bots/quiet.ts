@@ -18,7 +18,7 @@ export const withoutHandoff = (text: string): string => text.replace(HANDOFF, ""
 
 export const withoutEngineNotes = (text: string): string => withoutSkipNotes(withoutHandoff(text))
 
-export const ROVE_SENT = /^\[ROVE (PEER|REPORT|WORKER|GATE|ROUTINE)\b[^\]]*\] ?([\s\S]*)$/
+export const ROVE_SENT = /^\[ROVE (PEER|REPORT|WORKER|GATE|ROUTINE|CONTINUE)\b[^\]]*\] ?([\s\S]*)$/
 export const ENGINE_NOTE = /^<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)>([\s\S]*)<\/\1>$/
 
 const FROM_ROVE = new Set(["peer", "report", "worker", "routine"])
