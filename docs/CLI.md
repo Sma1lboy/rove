@@ -102,7 +102,7 @@ Options:
 
 - **0:** Success (including no-op state checks like `daemon stop` when stopped).
 - **1:** Runtime failure.
-- **2:** Invalid command, verb, or flag (prints usage).
+- **2:** Invalid command, verb, or flag (prints usage). Also `rove` and `rove <path>` without a terminal for input and output: they print one line and open nothing.
 
 ## Environment variables
 
