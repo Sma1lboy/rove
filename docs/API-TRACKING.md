@@ -68,7 +68,7 @@ Work only from a bot's own session, in its chat or in one of its groups, and onl
 - `memory-delete --topic NAME`: deletes a memory and its index line. `was` in the reply is the deleted text.
 - `memory-save (--text TEXT | --text-file PATH|-) --expect VERSION [--topic NAME]`: replaces a whole file, only if it is still the `version` that `memory` returned (`MEMORY_CHANGED` otherwise). It does not make a new memory; `memory-add` does.
 
-When a line of the open list is saved but its reminder could not be set, the command succeeds and the reply has `reminderError`. Rove sets the reminder when you next come back to it.
+When a line of the open list is saved but its reminder could not be set, the command succeeds and the reply has `reminderError`. Rove sets the reminder when it next starts, or when you come back to it.
 
 ## bot groups
 

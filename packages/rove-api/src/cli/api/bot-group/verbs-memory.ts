@@ -57,9 +57,8 @@ async function reminded(
   text: string,
   at?: number,
 ): Promise<{ reminderError?: string }> {
-  const set = () => remind(daemonOf(ctx), getBot(bot.id) ?? bot, text, at)
   try {
-    await set().catch(() => set())
+    await remind(daemonOf(ctx), getBot(bot.id) ?? bot, text, at)
     return {}
   } catch (err) {
     return { reminderError: errorMessage(err) }
@@ -178,7 +177,7 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
     name: "memory-add",
     brief: "Save a new memory with its index line, or add text to one.",
     group: "edit",
-    summary: `Save a memory. With --type and --description it writes memory/<topic>.md and its line in MEMORY.md together, and refuses a topic that exists. Without them it appends the text to an existing memory, unless it is already there. Your chat and every group you are in share one lock, and Rove keeps the \`modified\` time. \`--topic open\` is the list of things left with the owner: Rove dates the line, a line with the same text is replaced, and Rove wakes you to ask when your chat has been still for an hour (or at --at) and the owner is using Rove, or when they come back to it. ${WHO} ${INDEX} Returns { added, path, version, index }; \`reminderError\` means the open line is saved and only its reminder is not set yet.`,
+    summary: `Save a memory. With --type and --description it writes memory/<topic>.md and its line in MEMORY.md together, and refuses a topic that exists. Without them it appends the text to an existing memory, unless it is already there. Your chat and every group you are in share one lock, and Rove keeps the \`modified\` time. \`--topic open\` is the list of things left with the owner: Rove dates the line, a line with the same text is replaced, and Rove wakes you to ask when your chat has been still for an hour (or at --at) and the owner is using Rove, or when they come back to it. ${WHO} ${INDEX} Returns { added, path, version, index }; \`reminderError\` means the open line is saved and Rove sets its reminder at the next start.`,
     flags: [
       ...TEXT_FLAGS,
       TOPIC,

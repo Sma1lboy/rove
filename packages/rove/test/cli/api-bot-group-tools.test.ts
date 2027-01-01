@@ -322,20 +322,13 @@ it("memory-save makes no new memory: it names memory-add, which also writes the 
 
 it("a line of the open list that was saved is reported as saved, whatever happens to its reminder", async () => {
   me = { taskId: "T-scout", tabId: "tab-1" }
-  let cuts = 1
-  const calls: string[] = []
   const daemon = {
-    request: async (name: string) => {
-      if (cuts-- > 0) throw new Error("daemon connection closed")
-      calls.push(name)
-      return { automations: [] }
+    request: async () => {
+      throw new Error("daemon connection closed")
     },
   } as unknown as DaemonRpc
-  const add = (text: string) => invokeVerb("memory-add", ["--topic", "open", "--text", text], { client: daemon })
-  expect(await add("send the invoice")).not.toHaveProperty("reminderError")
-  expect(calls).toContain("automation.create")
-  cuts = Number.POSITIVE_INFINITY
-  expect(await add("call the bank")).toMatchObject({ added: true, reminderError: "daemon connection closed" })
+  const add = invokeVerb("memory-add", ["--topic", "open", "--text", "call the bank"], { client: daemon })
+  expect(await add).toMatchObject({ added: true, reminderError: "daemon connection closed" })
   expect(memoryFile("open")).toContain("call the bank")
 })
 
