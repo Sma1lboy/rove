@@ -92,7 +92,9 @@ async function walk(way: string, on: Browser, url: string, task: string, { major
   await updates("after the restart", "fourth")
 
   await stop()
-  await (await word("fourth"))?.evaluate(() => location.reload())
+  await (await word("fourth"))?.evaluate(() => void setTimeout(() => location.reload())).catch((err: Error) => {
+    if (!/Execution context was destroyed/.test(err.message)) throw err
+  })
   check(`${name}: a page opened while the dev server is down says so`, (await shows("text=Could not reach")) !== null, await held())
   await page.waitForTimeout(2_500)
   await shoot("2-reloaded")
