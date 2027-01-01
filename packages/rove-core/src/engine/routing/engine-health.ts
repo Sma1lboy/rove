@@ -1,5 +1,9 @@
 export type EngineHooks = "installed" | "outdated" | "not-installed" | "unsupported"
 
+export type AgentSetUp =
+  | { readonly state: "in" | "out" | "waiting" | "none" }
+  | { readonly state: "failed"; readonly file: string; readonly unreadable: boolean; readonly reason: string }
+
 interface StatusLike {
   readonly account: { readonly kind: string } | null
   readonly accountError?: string

@@ -8,8 +8,6 @@ import type { OpTable } from "../types.ts"
 import { restartFailed } from "./update.ts"
 
 interface DevDeps {
-  readonly installHooks: () => Promise<void>
-  readonly uninstallHooks: () => Promise<void>
   readonly resetState: () => void
   readonly restartDaemon: () => Promise<void>
 }
@@ -17,20 +15,6 @@ interface DevDeps {
 const realDeps: DevDeps = {
   restartDaemon: async () => {
     await restartDaemon()
-  },
-  installHooks: async () => {
-    const { ensureGlobalRoveHooks } = await import("@sma1lboy/rove-api/cli/hook-cmd.ts")
-    await ensureGlobalRoveHooks({ quiet: true })
-  },
-  uninstallHooks: async () => {
-    const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts")
-    await Promise.all(
-      activityHookAdapters().map(async (adapter) => {
-        try {
-          await adapter.removeActivityHooks(adapter.globalSettingsPath())
-        } catch {}
-      }),
-    )
   },
   resetState: () => {
     replaceStateFile({})
@@ -46,24 +30,6 @@ const realDeps: DevDeps = {
 
 export function createDevOps(deps: DevDeps): OpTable {
   return {
-    "engines.hooks.install": {
-      kind: "write",
-      destructive: true,
-      wraps: "Settings → Engines install row: ensureGlobalRoveHooks into every engine's own config",
-      async run() {
-        await deps.installHooks()
-        return {}
-      },
-    },
-    "engines.hooks.uninstall": {
-      kind: "write",
-      destructive: true,
-      wraps: "Settings → Engines uninstall row: removeActivityHooks for every hook adapter",
-      async run() {
-        await deps.uninstallHooks()
-        return {}
-      },
-    },
     "dev.reset": {
       kind: "write",
       destructive: true,

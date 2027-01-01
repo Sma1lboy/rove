@@ -21,7 +21,7 @@ built-in engine registers an entry exposing:
 - `createHookAdapter` — installs activity hooks into the engine's own config
   file so sessions report normalized events.
 - `skillsDir` — the user-level dir the engine loads agent skills from, or null
-  when the engine isn't set up here; `rove skill install` copies into it.
+  when the engine isn't set up here; `keepAgentsSetUp` and `rove skill install` copy into it.
 - `createTurnDetector` — turn-completion detection for the chat tab.
 - `defaultCommand` / `displayName` / `effortLevels` / `terminalTitle` /
   `quotaUsage` — launch argv, labels, reasoning-effort flags, OSC title
@@ -67,8 +67,8 @@ flowchart LR
     C --> D[task activity badge<br/>+ mod events]
 ```
 
-Install is **default-on and global**: on every Rove launch,
-`ensureGlobalRoveHooks` (in `src/cli/hook-cmd.ts`) writes Rove's hooks into
+Install is **default-on and global**: when the daemon or the TUI starts,
+`keepAgentsSetUp` (`packages/rove-core/src/engine/routing/agent-setup.ts`) writes Rove's hooks into
 each hook-supporting engine's user-level config file. The merge is idempotent
 and merge-safe — your own hooks for the same events are preserved; Rove
 replaces only its own entries, identified by the `rove hook` command

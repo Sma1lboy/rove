@@ -234,26 +234,23 @@ const lookAgain = () => act(async () => window.dispatchEvent(new Event("focus"))
 
 test("the first page shows every step from the start, and git gets its tick like the others", async () => {
   await show((m) => <WelcomePane model={m} />)
-  expect(checks()).toEqual(["engine false", "login false", "connect false", "git false"])
+  expect(checks()).toEqual(["engine false", "login false", "git false"])
   const row = (id: string) => container.querySelector(`[data-check="${id}"]`)
-  expect(row("connect")?.querySelector("button")).toBeNull()
-  expect(row("connect")?.textContent).toContain("Lets Rove see what an agent is doing")
   expect(row("git")?.textContent).toContain("Lets sessions work side by side without getting in each other's way")
   const claude = { id: "claude", name: "Claude Code" }
-  env = { engines: [], signedOut: [claude], connected: false, git: false, appleGit: true, start: null }
+  env = { engines: [], signedOut: [claude], git: false, appleGit: true, start: null }
   await lookAgain()
-  expect(checks()).toEqual(["engine true", "login false", "connect false", "git false"])
-  expect(row("connect")?.querySelector("button")?.textContent).toBe("Connect")
-  env = { engines: [claude], signedOut: [], connected: true, git: true, start: null }
+  expect(checks()).toEqual(["engine true", "login false", "git false"])
+  env = { engines: [claude], signedOut: [], git: true, start: null }
   await lookAgain()
-  expect(checks()).toEqual(["engine true", "login true", "connect true", "git true"])
+  expect(checks()).toEqual(["engine true", "login true", "git true"])
   expect(row("git")?.textContent).toContain("git is installed")
 })
 
 test("a computer that had git from the start shows no row for it", async () => {
   env = { engines: [], signedOut: [], git: true, start: null }
   await show((m) => <WelcomePane model={m} />)
-  expect(checks()).toEqual(["engine false", "login false", "connect false"])
+  expect(checks()).toEqual(["engine false", "login false"])
 })
 
 const OTHER_WORDS: Record<Locale, RegExp> = { en: /engine|hook|skill/i, zh: /引擎|智能体|钩子|技能/ }
@@ -280,18 +277,18 @@ for (const lang of ["en", "zh"] as const)
       vi.waitFor(
         async () => {
           await act(async () => {})
-          expect(box()?.querySelector('[data-setting-id="engines.skill"]')).toBeTruthy()
+          expect(box()?.querySelector('[data-setting-id="engines.list"]')).toBeTruthy()
         },
         { timeout: 20_000 },
       )
     await press(container.querySelector('[data-check="engine"] button'))
     await listed()
-    expect(box()?.textContent).toContain(lang === "en" ? "Let Rove see what agents are doing" : "让 Rove 看到 agent 在做什么")
+    expect(box()?.textContent).toContain(lang === "en" ? "Switch an agent off" : "关掉某个 agent")
     expect(wordsIn(box())).not.toMatch(OTHER_WORDS[lang])
     await act(async () => closeDialog())
     await act(async () => openSettings(model, "engines"))
     await listed()
-    expect(box()?.textContent).toContain(lang === "en" ? "Engine integrations" : "引擎接入")
+    expect(box()?.textContent).toContain(lang === "en" ? "Switch an engine off" : "关掉某个引擎")
   })
 
 for (const narrow of [false, true])

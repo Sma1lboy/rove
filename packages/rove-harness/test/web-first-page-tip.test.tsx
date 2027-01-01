@@ -24,13 +24,13 @@ test("a row of the first page repeats its words in a tooltip only when they are 
   const model = new AppModel(new BridgeClient(() => { throw new Error("no server") }))
   model.client.request = (async (op: string) =>
     op === "welcome.env"
-      ? { engines: [{ id: "claude", name: "Claude Code" }], signedOut: [], git: true, connected: true, start: null }
+      ? { engines: [{ id: "claude", name: "Claude Code" }], signedOut: [], git: true, start: null }
       : { rows: [], connectors: [] }) as never
   const container = document.createElement("div")
   document.body.append(container)
   const root = createRoot(container)
   await act(async () => root.render(<WelcomePane model={model} />))
-  const label = [...container.querySelectorAll("[data-check=connect] span")].find((one) => one.textContent === "Agents are connected to Rove")
+  const label = [...container.querySelectorAll("[data-check=engine] span")].findLast((one) => one.textContent === "Agent installed: Claude Code")
   if (!label) throw new Error(container.textContent ?? "")
   const tip = async () => {
     label.dispatchEvent(new MouseEvent("pointerout", { bubbles: true }))
@@ -41,6 +41,6 @@ test("a row of the first page repeats its words in a tooltip only when they are 
   }
   expect(await tip()).toEqual([])
   Object.defineProperty(label, "scrollWidth", { configurable: true, value: 300 })
-  expect(await tip()).toEqual(["Agents are connected to Rove"])
+  expect(await tip()).toEqual(["Agent installed: Claude Code"])
   await act(async () => root.unmount())
 })
