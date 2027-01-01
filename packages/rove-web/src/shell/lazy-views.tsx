@@ -32,14 +32,19 @@ export function chunk<M>(importer: () => Promise<M | undefined>): Chunk<M> {
   return c
 }
 
+function useChunk<M>(c: Chunk<M>): { readonly error: unknown } | undefined {
+  const [, loaded] = useReducer((n: number) => n + 1, 0)
+  const [failed, setFailed] = useState<{ error: unknown }>()
+  const ready = c.mod !== undefined
+  useEffect(() => {
+    if (!ready) void c.load().then(loaded, (error: unknown) => setFailed({ error }))
+  }, [ready, c])
+  return failed
+}
+
 export function view<M, K extends keyof M>(c: Chunk<M>, key: K): M[K] {
   function View(props: Record<string, unknown>) {
-    const [, loaded] = useReducer((n: number) => n + 1, 0)
-    const [failed, setFailed] = useState<{ error: unknown }>()
-    const ready = c.mod !== undefined
-    useEffect(() => {
-      if (!ready) void c.load().then(loaded, (error: unknown) => setFailed({ error }))
-    }, [ready, c])
+    const failed = useChunk(c)
     if (failed) throw failed.error
     if (!c.mod) return null
     const C = c.mod[key] as ComponentType<Record<string, unknown>>
@@ -63,6 +68,11 @@ export function preloadSettings(): void {
 
 export function preloadChat(): void {
   void panels.load().catch(() => {})
+}
+
+export function useChatArrived(): boolean {
+  const failed = useChunk(panels)
+  return failed !== undefined || panels.mod !== undefined
 }
 
 export function preloadViews(): void {
