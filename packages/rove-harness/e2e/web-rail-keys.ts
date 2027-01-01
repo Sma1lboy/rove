@@ -96,10 +96,30 @@ await visit(async (page) => {
   check(after.buttons.length + after.rows.length === 0, `closing the Inbox with the pointer left a ring: ${JSON.stringify(after)}`)
 })
 
+await visit(async (page) => {
+  await inbox(page).focus()
+  await page.keyboard.press("Enter")
+  await dialog(page).waitFor()
+  await page.mouse.move(2, 2)
+  const last = dialog(page).locator("li").last()
+  const handled = last.getByRole("button", { name: "Handled" })
+  check(!(await handled.isVisible()), "a row's buttons show before the row has the pointer or the focus")
+  await last.locator("[data-inbox-main]").focus()
+  const shown = await handled.waitFor({ timeout: 2000 }).then(() => true, () => false)
+  check(shown, "a row with the focus does not show its buttons")
+  const held = () => last.evaluate((el) => el.contains(document.activeElement) && !document.activeElement?.matches("[data-inbox-main]"))
+  await page.keyboard.press("Tab")
+  if (!(await held())) {
+    await last.locator("[data-inbox-main]").focus()
+    await page.keyboard.press("Alt+Tab")
+  }
+  check((await held()) && (await handled.isVisible()), "Tab from a row does not reach its buttons, or hides them")
+})
+
 await browser.close()
 site.close()
 if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("sidebar keys: Enter presses the focused button, one place looks focused, and tips stay inside their dialog")
+console.log("sidebar keys: Enter presses the focused button, one place looks focused, Tab reaches a row's hidden buttons, and tips stay inside their dialog")
