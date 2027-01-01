@@ -1,9 +1,7 @@
 import { withoutReactions } from "../cards/react.ts"
 import { applyBoard, takeBoardBlock } from "./group-board.ts"
-import { groupFault } from "./group-fault.ts"
 import { type RunOptions, runMember } from "./group-member.ts"
 import { settleOffer } from "./group-offer.ts"
-import { withGroupPages } from "./group-pages.ts"
 import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
 import { type Wake, runsInSession } from "./group-session.ts"
 import {
@@ -33,6 +31,8 @@ import {
   quietPost,
   wantsBoard,
 } from "./group.ts"
+import { groupFault } from "./group/fault.ts"
+import { withGroupPages } from "./group/pages.ts"
 import type { BotRecord } from "./store.ts"
 
 export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"

@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
-import { addGroupPage } from "@sma1lboy/rove-core/bots/group-pages.ts"
 import type { GroupPage } from "@sma1lboy/rove-core/bots/group.ts"
+import { addGroupPage } from "@sma1lboy/rove-core/bots/group/pages.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { validPath } from "@sma1lboy/rove-daemon/daemon/contracts/panel-target.ts"

@@ -2,8 +2,8 @@ import type { BoardItem, GroupHandoff, GroupQueued } from "@sma1lboy/rove-core/b
 import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 
 import { t } from "../i18n/index.ts"
+import { demoGroupPage } from "./chat/shown-pages.ts"
 import { archiveDemo, demoFind } from "./group-archive.ts"
-import { demoGroupPage } from "./shown-pages.ts"
 
 const rich = new URLSearchParams(globalThis.location?.search).has("rich")
 const RICH =

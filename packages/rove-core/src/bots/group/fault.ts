@@ -1,4 +1,4 @@
-import type { GroupFault } from "./group.ts"
+import type { GroupFault } from "../group.ts"
 
 const AUTH =
   /not (logged|signed) in|please (run \/login|log ?in|sign in)|auth(entication)? (required|failed)|\b401 unauthori[sz]ed|invalid (api|x-api) key|(oauth )?token (has )?(expired|been revoked)/i

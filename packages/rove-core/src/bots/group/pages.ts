@@ -1,8 +1,8 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { reactsOnly } from "../cards/react.ts"
-import { groupDir, lockedGroup } from "./group-store.ts"
-import type { GroupPage } from "./group.ts"
+import { reactsOnly } from "../../cards/react.ts"
+import { groupDir, lockedGroup } from "../group-store.ts"
+import type { GroupPage } from "../group.ts"
 
 const PAGES = 5
 

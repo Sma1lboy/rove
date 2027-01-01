@@ -1,6 +1,6 @@
 import type { GroupPage } from "@sma1lboy/rove-core/bots/group.ts"
-import bots from "./bots-fixture.json"
-import { addDemoFile } from "./files.ts"
+import bots from "../bots-fixture.json"
+import { addDemoFile } from "../files.ts"
 
 const PAGE = "site/index.html"
 const on = new URLSearchParams(globalThis.location?.search).has("shown")

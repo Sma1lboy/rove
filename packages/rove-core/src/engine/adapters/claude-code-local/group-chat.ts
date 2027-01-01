@@ -6,7 +6,6 @@ import { z } from "zod"
 import { sendWithFileNews } from "../../../bots/chat-handoff.ts"
 import { shareFiles } from "../../../bots/group-files.ts"
 import { runMember } from "../../../bots/group-member.ts"
-import { groupPages, withGroupPages } from "../../../bots/group-pages.ts"
 import { JUDGE_PART, historyText, judgePrompt, readVerdict } from "../../../bots/group-prompt.ts"
 import {
   changeMemberSession,
@@ -30,6 +29,7 @@ import {
   groupMentions,
   groupNamed,
 } from "../../../bots/group.ts"
+import { groupPages, withGroupPages } from "../../../bots/group/pages.ts"
 import { botEngine } from "../../../bots/session.ts"
 import { type BotRecord, botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
