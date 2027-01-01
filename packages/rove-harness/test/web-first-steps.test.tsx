@@ -79,6 +79,7 @@ interface Held {
 let engines: ReturnType<typeof engine>[]
 let env: Record<string, unknown>
 let held: Record<string, Held>
+let opensTerminal = false
 
 beforeAll(async () => void (await import("rove-web/src/shell/lazy-settings.tsx")), 120_000)
 
@@ -90,6 +91,7 @@ beforeEach(() => {
   engines = [engine("claude", "Claude Code", { isDefault: true }), engine("codex", "Codex")]
   env = { engines: [], signedOut: [], git: false, appleGit: true, start: null }
   held = {}
+  opensTerminal = false
 })
 
 afterEach(async () => {
@@ -113,6 +115,11 @@ async function show(view: (model: AppModel) => ReactElement): Promise<AppModel> 
     if (["engine.install", "bots.create", "bots.createAsking"].includes(op)) {
       const { promise, resolve, reject } = Promise.withResolvers<unknown>()
       held[op] = { line: line ?? (() => {}), resolve, reject }
+      return promise
+    }
+    if (op === "welcome.install" && opensTerminal) {
+      const { promise, resolve, reject } = Promise.withResolvers<unknown>()
+      held[op] = { line: () => {}, resolve, reject }
       return promise
     }
     if (op === "engines.settings") return Promise.resolve({ engines })
@@ -295,6 +302,21 @@ test("what the bridge says is missing decides the git step: first when agents ne
   await lookAgain()
   expect(stage()).toBe("install")
   expect(container.querySelector("[data-lack=git]")?.textContent).toContain("sudo pacman -S git")
+})
+
+test("pressing for a terminal says so at once, and a second press does not open another", async () => {
+  opensTerminal = true
+  env = { engines: [], signedOut: [], git: false, start: null, missing: [{ id: "git", needs: "worktrees", how: "terminal", command: "sudo apk add git" }] }
+  const model = await show((m) => <WelcomePane model={m} />)
+  const link = container.querySelector<HTMLElement>("[data-lack-press=git]")
+  await act(async () => {
+    link?.click()
+    link?.click()
+  })
+  expect(container.querySelector("[data-lack=git]")?.textContent).toBe("Opening a terminal…")
+  expect(asked(model).filter((call) => call.startsWith("welcome.install"))).toHaveLength(1)
+  await act(async () => held["welcome.install"]?.reject(new Error("no tab")))
+  expect(container.querySelector("[data-lack-press=git]")).not.toBeNull()
 })
 
 const OTHER_WORDS: Record<Locale, RegExp> = { en: /engine|hook|skill/i, zh: /引擎|智能体|钩子|技能/ }

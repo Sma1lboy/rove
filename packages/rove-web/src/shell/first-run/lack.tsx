@@ -22,6 +22,7 @@ const GIVE_UP_MS = 30 * 60_000
 const OP = "welcome.install" // act-ok: 3 the line under the button changes at once
 
 export const asked = createStore<Readonly<Record<string, true>>>({})
+const opening = createStore<Lack["id"] | null>(null)
 
 async function closeOnceThere(model: AppModel, id: Lack["id"], taskId: string): Promise<void> {
   const until = Date.now() + GIVE_UP_MS
@@ -42,11 +43,13 @@ async function closeOnceThere(model: AppModel, id: Lack["id"], taskId: string): 
 
 export function solveLack(model: AppModel, lack: Lack, legacy: boolean, again: () => void): void {
   if (lack.how === "self" || (lack.how === "window" && isTouch())) return
+  if (opening.get() === lack.id) return
   asked.set({ ...asked.get(), [lack.id]: true })
   if (lack.how === "install") {
     startInstall(model, lack.id, OP, again)
     return
   }
+  opening.set(lack.id)
   void model.client
     /* act-ok: 3 the line under the button changes at once */
     .request<{ taskId?: string }>(legacy ? "welcome.installAppleTools" : OP, legacy ? undefined : { id: lack.id })
@@ -56,7 +59,10 @@ export function solveLack(model: AppModel, lack: Lack, legacy: boolean, again: (
       void closeOnceThere(model, lack.id, reply.taskId).catch(() => {})
     })
     .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error"))
-    .finally(again)
+    .finally(() => {
+      opening.set(null)
+      again()
+    })
 }
 
 export const lackPressLabel = (lack: Lack): string | undefined => {
@@ -78,6 +84,7 @@ export function LackLine(props: {
   const what = LACK_NAME[lack.id]
   const install = useEngineInstall(model, lack.id, props.again, OP)
   const wasAsked = useStore(asked)[lack.id] === true
+  const opens = useStore(opening) === lack.id
   const solve = () => solveLack(model, lack, props.legacy, props.again)
   const why = t(lack.id === "git" ? "firstRun.gitWhy" : "firstRun.nodeWhy")
   const label = lackPressLabel(lack)
@@ -108,6 +115,7 @@ export function LackLine(props: {
         {install.state.command && <code className={FR_LACK_COMMAND}>{install.state.command}</code>}
       </>
     )
+  else if (lack.how === "terminal" && opens) words = <output>{t("firstRun.lackOpening")}</output>
   else if (lack.how === "window" && wasAsked)
     words = (
       <>

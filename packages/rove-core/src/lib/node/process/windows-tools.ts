@@ -1,6 +1,6 @@
 import { type SpawnOptions, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { createWriteStream } from "node:fs"
+import { createWriteStream, existsSync } from "node:fs"
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -90,13 +90,18 @@ function run(program: string, args: readonly string[], options: SpawnOptions = {
   })
 }
 
+export async function putInPlace(ready: string, place: string): Promise<void> {
+  if (existsSync(place)) await rename(place, `${place}-old-${Date.now()}`)
+  await rename(ready, place)
+}
+
 async function unpackNode(zip: string, programs: string): Promise<void> {
   await mkdir(programs, { recursive: true })
   const staging = await mkdtemp(join(programs, "nodejs-new-"))
   try {
     await run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-xf", zip, "-C", staging])
     const arch = process.arch === "arm64" ? "arm64" : "x64"
-    await rename(join(staging, `node-${NODE_VERSION}-win-${arch}`), join(programs, "nodejs"))
+    await putInPlace(join(staging, `node-${NODE_VERSION}-win-${arch}`), join(programs, "nodejs"))
   } finally {
     await rm(staging, { recursive: true, force: true })
   }

@@ -15,7 +15,7 @@ A new user often has no git. On Windows nothing in Rove works without Git for Wi
 - NixOS and immutable systems are only told what to do.
 - On Windows Rove downloads one pinned version of each, checks its SHA-256, and installs it itself:
   - **Git**: its own silent installer, started with `__COMPAT_LAYER=RunAsInvoker`. It then installs for this user, in `%LOCALAPPDATA%\Programs\Git`, without an administrator question. When Rove already runs as administrator it installs for everyone.
-  - **Node.js**: the zip, unpacked to `%LOCALAPPDATA%\Programs\nodejs`. Its installer always wants an administrator. Only Rove has this folder on its `PATH`.
+  - **Node.js**: the zip, unpacked to `%LOCALAPPDATA%\Programs\nodejs`. Its installer always wants an administrator. A folder already there without a working Node.js is moved aside to `nodejs-old-<time>`, never deleted. Only Rove has this folder on its `PATH`.
 - The folders where these programs land are on Rove's `PATH` from the start, before they exist. So the running daemon, bridge and tabs find a program the moment it is there.
 - Ask for a program with `whichNow`, never `Bun.which(name)`: that one searches the `PATH` the process started with.
 - A synchronous git call, or `Bun.spawn`, gets `env: process.env`. Without it Bun 1.3 on Windows, and `Bun.spawn` everywhere, also search the `PATH` from the start (`git-calls-pass-env.test.ts`).

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import {
   ensureHostedSessionHost,
   listHostedSessions,
@@ -64,7 +64,12 @@ async function onWindows(): Promise<void> {
   const refused = await ask("engine.install", { id: "claude" }).catch((err: { code?: string }) => err.code)
   expect("an agent cannot be installed yet, and says why", refused === "NEEDS_GIT")
   await press("welcome.install", "git")
+  const broken = join(process.env.LOCALAPPDATA ?? "", "Programs", "nodejs")
+  mkdirSync(broken, { recursive: true })
+  writeFileSync(join(broken, "half.txt"), "left by an install that stopped")
   await press("welcome.install", "node")
+  const aside = readdirSync(dirname(broken)).filter((name) => name.startsWith("nodejs-old-"))
+  expect("a broken Node.js folder was moved aside, not deleted", existsSync(join(broken, "..", aside[0] ?? "-", "half.txt")))
   expect("nothing is missing any more, without a restart", (await missing()).length === 0)
   console.log(Bun.which("git"), Bun.which("node"), resolveSessionShell())
 

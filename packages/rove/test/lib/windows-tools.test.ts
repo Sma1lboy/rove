@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { downloadChecked } from "@sma1lboy/rove-core/lib/node/process/windows-tools.ts"
+import { downloadChecked, putInPlace } from "@sma1lboy/rove-core/lib/node/process/windows-tools.ts"
 import { expect, it } from "vitest"
 
 it("a download is used only when it is the exact file Rove names", async () => {
@@ -24,5 +24,22 @@ it("a download is used only when it is the exact file Rove names", async () => {
   } finally {
     server.close()
     rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+it("a half-installed folder is moved aside, with what was in it", async () => {
+  const programs = mkdtempSync(join(tmpdir(), "rove-place-"))
+  const at = (...path: string[]) => join(programs, ...path)
+  try {
+    mkdirSync(at("nodejs"))
+    writeFileSync(at("nodejs", "mine.txt"), "mine")
+    mkdirSync(at("new"))
+    writeFileSync(at("new", "node.exe"), "node")
+    await putInPlace(at("new"), at("nodejs"))
+    expect(readdirSync(at("nodejs"))).toEqual(["node.exe"])
+    const old = readdirSync(programs).find((name) => name.startsWith("nodejs-old-")) ?? ""
+    expect(readFileSync(at(old, "mine.txt"), "utf8")).toBe("mine")
+  } finally {
+    rmSync(programs, { recursive: true, force: true })
   }
 })
