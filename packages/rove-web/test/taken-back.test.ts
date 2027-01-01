@@ -1,12 +1,13 @@
-import { afterAll, beforeEach, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { GroupQueued } from "@sma1lboy/rove-core/bots/group.ts"
 import { cancelQueued } from "../src/bots/group-queue.ts"
 import { BridgeClient } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
-import { outbox } from "../src/transcript/outbox-store.ts"
+import { lost, outbox } from "../src/transcript/outbox-store.ts"
 import { cancelFollowUp, putBack } from "../src/transcript/queue/follow-ups.ts"
+import { hiddenQueued } from "../src/transcript/queue/hidden.ts"
 import { reclaimQueued } from "../src/transcript/queue/queue-list.tsx"
 import { dropSends, sends } from "../src/unsent/log.ts"
 import { FakeSocket, connected, dropAndWaitForRetry, fakePage } from "./fixtures/fake-bridge-socket.ts"
@@ -28,8 +29,10 @@ const text = "Rewrite the refund job, but keep the old webhook until Friday"
 const queued = { id: "g-1", text, members: [] } as unknown as GroupQueued
 
 fakePage()
-beforeEach(() => {
+afterEach(() => {
   outbox.set({})
+  lost.clear()
+  hiddenQueued.set(new Set())
   dropSends(() => true)
   setDraft(box, "")
 })

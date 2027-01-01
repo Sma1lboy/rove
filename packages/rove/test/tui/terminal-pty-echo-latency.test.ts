@@ -27,13 +27,18 @@ describe("XtermTaskPty snapshot coalesce", () => {
       published++
     })
 
-    const started = Date.now()
-    for (let i = 0; i < 40; i++) await pty.pump(`chunk ${i}\r\n`)
-    const elapsed = Date.now() - started
-
-    const ceiling = Math.ceil(elapsed / SNAPSHOT_COALESCE_MS) + 1
-    expect(published).toBeGreaterThan(0)
-    expect(published).toBeLessThanOrEqual(ceiling)
+    await pty.pump("first")
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+    vi.advanceTimersByTime(SNAPSHOT_COALESCE_MS)
+    published = 0
+    for (let i = 0; i < 40; i++) {
+      const pumped = pty.pump(`chunk ${i}\r\n`)
+      await vi.advanceTimersByTimeAsync(0)
+      await pumped
+    }
+    expect(published).toBe(1)
+    vi.advanceTimersByTime(SNAPSHOT_COALESCE_MS)
+    expect(published).toBe(2)
 
     pty.kill()
   })

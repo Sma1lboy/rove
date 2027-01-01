@@ -116,15 +116,7 @@ describe("relay transport", () => {
     return { relay, sock, ws, got }
   }
 
-  const nextTask = () =>
-    new Promise<void>((resolve) => {
-      const { port1, port2 } = new MessageChannel()
-      port1.onmessage = () => {
-        port1.close()
-        resolve()
-      }
-      port2.postMessage(0)
-    })
+  const handedOver = async (relay: ReturnType<typeof relayTransport>) => void (await relay.fetch("/session"))
 
   test("a reply decrypted while an event is being handled reaches the page after that event", async () => {
     const { relay, sock, got } = await openSocket()
@@ -134,36 +126,43 @@ describe("relay transport", () => {
     field.addEventListener("input", () => during.push([...got]))
     field.dispatchEvent(new Event("input"))
     let answered = false
-    void relay.fetch("/session").then(() => {
+    const reply = relay.fetch("/session").then(() => {
       answered = true
     })
     for (let i = 0; i < 50; i++) await Promise.resolve()
     expect(during).toEqual([[]])
     expect(got).toEqual([])
     expect(answered).toBe(false)
-    await nextTask()
-    await nextTask()
+    await reply
     expect(got).toEqual(["list"])
     expect(answered).toBe(true)
   })
 
   test("messages that arrive together are handed over in order in one task, then the close", async () => {
-    const { sock, got } = await openSocket()
+    const { relay, sock, ws, got } = await openSocket()
+    let inFirstTask = 0
+    ws.onmessage = (ev) => {
+      if (got.push(String(ev.data)) === 1)
+        queueMicrotask(() => {
+          inFirstTask = got.length
+        })
+    }
     for (let i = 0; i < 100; i++) sock.onmessage?.(String(i))
     sock.onclose?.()
-    await nextTask()
+    await handedOver(relay)
+    expect(inFirstTask).toBe(101)
     expect(got).toEqual([...Array.from({ length: 100 }, (_, i) => String(i)), "close"])
   })
 
   test("a message whose handler throws does not take the following ones with it", async () => {
-    const { sock, ws, got } = await openSocket()
+    const { relay, sock, ws, got } = await openSocket()
     const report = spyOn(globalThis, "reportError").mockImplementation(() => {})
     ws.onmessage = (ev) => {
       if (ev.data === "bad") throw new Error("handler broke")
       got.push(String(ev.data))
     }
     for (const data of ["first", "bad", "third"]) sock.onmessage?.(data)
-    await nextTask()
+    await handedOver(relay)
     expect(report).toHaveBeenCalledTimes(1)
     report.mockRestore()
     expect(got).toEqual(["first", "third"])
