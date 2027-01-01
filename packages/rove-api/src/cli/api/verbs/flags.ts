@@ -186,6 +186,13 @@ const RETIRED_FLAGS: Readonly<Record<string, string>> = {
     "--tier was removed: name the engine yourself with --command, --model and --effort (`rove api engine-list` shows what each engine takes)",
 }
 
+const TARGET_FLAGS: Readonly<Record<string, string>> = {
+  "task-id": "a session's id (`list` shows them)",
+  "task-ids": "session ids separated by commas (`list` shows them)",
+  group: "the groupId that `add --count` returned",
+  tab: "a tab id like tab-2 (`get-task` shows them)",
+}
+
 export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
   const known = new Set(verb.flags.map((f) => f.name))
   for (const key of flags.keys()) {
@@ -196,6 +203,14 @@ export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
         helpStep(verb.name),
       )
     }
+  }
+  for (const [name, want] of Object.entries(TARGET_FLAGS)) {
+    if (flags.get(name) === "")
+      throw new ApiError(
+        `--${name} is empty (an unset variable?), so nothing was done: pass ${want}`,
+        "MISSING_FLAG",
+        name === "tab" ? helpStep(verb.name) : { nextCommandArgs: ["api", "list"] },
+      )
   }
   for (const f of verb.flags) {
     const satisfied =

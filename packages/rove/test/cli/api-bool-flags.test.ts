@@ -50,3 +50,17 @@ describe("add validates prompt flags before it creates anything", () => {
     expect(client.requestNames).not.toContain("task.create")
   })
 })
+
+describe("an empty target, like an unset shell variable, never falls back to another session", () => {
+  it.each([
+    ["send", ["--task-id", "", "--prompt", "hi"]],
+    ["send", ["--task-id=", "--prompt", "hi"]],
+    ["send", ["--task-id", "T", "--tab", "", "--prompt", "hi"]],
+    ["read-output", ["--task-id", ""]],
+    ["collect", ["--group", "", "--repo", "/r"]],
+  ])("%s %j is refused before anything is asked of the daemon", async (verb, argv) => {
+    const client = new FakeClient({})
+    await expectApiError(() => invokeVerb(verb, argv, { client, runtime: stubRuntime() }), "MISSING_FLAG")
+    expect(client.requests).toEqual([])
+  })
+})
