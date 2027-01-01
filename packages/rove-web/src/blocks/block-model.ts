@@ -24,6 +24,7 @@ export interface Blocks {
   readonly side?: string
   readonly zoom?: string
   readonly front?: string
+  readonly used?: readonly string[]
   readonly was?: BlockNode
   readonly next: number
 }
@@ -127,11 +128,17 @@ function settle(blocks: Blocks, root: BlockNode | null): Blocks {
   }
 }
 
+const USED = 12
+const fronted = ({ used = [] }: Blocks, tab: string): Pick<Blocks, "front" | "used"> => ({
+  front: tab,
+  used: [tab, ...used.filter((one) => one !== tab)].slice(0, USED),
+})
+
 function surfaced(blocks: Blocks, tab: string): Blocks {
   const at = leafWith(blocks, tab)
   if (!at) return blocks
   const { zoom, ...rest } = blocks
-  return { ...rest, front: tab, ...(zoom === at.id ? { zoom } : {}) }
+  return { ...rest, ...fronted(blocks, tab), ...(zoom === at.id ? { zoom } : {}) }
 }
 
 function without(node: BlockNode, tab: string): BlockNode {
@@ -206,7 +213,7 @@ export function focusLeaf(blocks: Blocks, id: string): Blocks {
   return {
     ...rest,
     focus: id,
-    ...(at.active ? { front: at.active } : {}),
+    ...(at.active ? fronted(blocks, at.active) : {}),
     ...(id !== mainLeaf(blocks).id ? { side: id } : {}),
   }
 }
@@ -430,6 +437,7 @@ function swap(blocks: Blocks, old: string, tab: string): Blocks {
     ...blocks,
     root: mapLeaves(blocks.root, (one) => ({ ...one, tabs: one.tabs.map(to), active: one.active && to(one.active) })),
     ...(blocks.front ? { front: to(blocks.front) } : {}),
+    ...(blocks.used ? { used: blocks.used.map(to) } : {}),
   }
 }
 
