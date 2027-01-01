@@ -23,14 +23,14 @@ A file outside the session opens too, if your account on that computer can read 
 
 - **It follows the disk.** When an agent changes the file, you see the new version within a few seconds, or about 10 on another computer.
 - **Quote** puts the code you selected into the message box, with its path and line numbers.
-- **Edit** lets you [change it here](WEB-FILES-EDIT.md).
+- **Type** in a text file to [change it here](WEB-FILES-EDIT.md). On a phone, press **More** > **Edit** first.
 
 Opening a file at a line shows its source. Open it again without a line for the preview. Tables, notebooks, diagrams and recordings [open as a page](BROWSER-PREVIEW.md).
 
 ## Limits
 
 - Text over 64 MB is not shown.
-- Over the relay, a recording stays as it was loaded. Press **Reload** for the new one.
+- Over the relay, a recording stays as it was loaded. Press its name, then **Reload**, for the new one. On a phone, **More** > **Reload**.
 - People you [share a session with](SHARING.md) cannot list, search, open or change files.
 
 On a phone, use the **Files** view. In a bot's chat, press the folder button at the top.

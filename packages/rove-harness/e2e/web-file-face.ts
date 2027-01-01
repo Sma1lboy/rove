@@ -8,7 +8,7 @@ import { button } from "./markup/tools.ts"
 import { worktree } from "./tour/seed.ts"
 
 const CODE = `export const WAITS = [5, 60]\nexport const ${WORD} = WAITS.length\n`
-const BIG = `${Array.from({ length: 90_000 }, (_, i) => `export const value${i} = "a line of a very long file, number ${i}"`).join("\n")}\n`
+const BIG = `${Array.from({ length: 800_000 }, (_, i) => `export const value${i} = "a line of a very long file, number ${i}"`).join("\n")}\n`
 const DRAWN = ["notes.md", "flow.mmd", "rows.csv", "book.ipynb", "shape.svg"]
 const FIXED = ["photo.png", "tone.wav", "paper.pdf"]
 
@@ -96,9 +96,9 @@ const kinds = async (context: BrowserContext, task: string) => {
   })
 
   await attempt(page, "a file over the size limit", async () => {
-    await quick(page, false, "big.ts:69990")
+    await quick(page, false, "big.ts:20000")
     await named(page, "big.ts").waitFor()
-    const line = panel(page).locator('[data-row="69989"]')
+    const line = panel(page).locator('[data-row="19999"]')
     check("a file too large to edit is still read, on the line asked for", await until(async () => (await line.count()) > 0 && (await line.isVisible()), 30_000), await said(page))
     await own("big.ts")
     await look(page, "face-big")

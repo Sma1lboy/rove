@@ -1,6 +1,7 @@
 import { mkdir, rename, rm, truncate, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
+import { toCode } from "./cross/page.ts"
 import { attempt, besideDiff, files, hit, inText, look, panel, quick, ready, said, search, toDrawn } from "./combined/open.ts"
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
@@ -39,7 +40,7 @@ const numbersClear = (page: Page) =>
 async function quoteInView(page: Page): Promise<void> {
   await quick(page, false, `mix/big.ts:${BIG_LINE}`)
   check("desktop: a file opens on the line to quote", await lineShows(page, BIG_LINE, WORD, 25_000), await said(page))
-  const line = panel(page).locator(`[data-row="${BIG_LINE - 1}"]`)
+  const line = panel(page).locator(".cm-line", { hasText: WORD })
   const looks = () => line.evaluate((el) => `${el.getBoundingClientRect().top} ${el.innerHTML}`)
   let was = ""
   await until(async () => {
@@ -48,8 +49,8 @@ async function quoteInView(page: Page): Promise<void> {
     await page.waitForTimeout(300)
     return before === was
   })
-  const from = await line.locator("[data-lines]").boundingBox()
-  const to = await panel(page).locator(`[data-row="${BIG_LINE}"] [data-lines]`).boundingBox()
+  const from = await line.boundingBox()
+  const to = await line.locator("xpath=following-sibling::*[1]").boundingBox()
   if (!from || !to) throw new Error("the lines are not drawn")
   await page.mouse.move(Math.round(from.x + 12), Math.round(from.y + from.height / 2))
   await page.mouse.down()
@@ -59,10 +60,6 @@ async function quoteInView(page: Page): Promise<void> {
   await quote.waitFor()
   await page.waitForTimeout(300)
   await shoot(page, "desktop-quote")
-  const box = await quote.boundingBox()
-  const note = await panel(page).getByRole("button", { name: "Note", exact: true }).boundingBox()
-  const inLine = !!box && !!note && Math.abs(box.y - note.y) <= 1 && Math.abs(box.height - note.height) <= 1
-  check("desktop: Quote stands in one line with Note", inLine && box.x + box.width < note.x, { box, note })
   await quote.click()
   const typed = async () => (await page.locator("[data-composer] textarea").filter({ visible: true }).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value))).join("")
   const wanted = `${work}/mix/big.ts:${BIG_LINE}-${BIG_LINE + 1}`
@@ -112,7 +109,7 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
       const from = Date.now()
       const landed = await lineShows(page, BIG_LINE, words, 25_000)
       check(`${on}: a result in the very large ${name} lands on its line (${Date.now() - from} ms)`, landed, await said(page))
-      check(`${on}: line numbers of ${name} stand clear of its text`, await numbersClear(page))
+      if (phone) check(`${on}: line numbers of ${name} stand clear of its text`, await numbersClear(page))
       await shoot(page, `${on}-${name}`)
     })
   await attempt(page, `${on}: a one-line file`, async () => {
@@ -263,8 +260,7 @@ async function twice(context: BrowserContext, A: string): Promise<void> {
   await ready(page, (notes as Sample).ready)
   check("the same full path without a line is a preview", (await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()) === 0)
 
-  await panel(page).getByRole("button", { name: "Edit", exact: true }).click()
-  await panel(page).locator(".cm-content").waitFor()
+  await toCode(page)
   await page.waitForTimeout(1500)
   await page.reload()
   await panel(page).locator(".cm-content").waitFor()

@@ -2,9 +2,11 @@
 
 Fix a line yourself without leaving Rove. Your text is saved as you type, and an agent's change is never overwritten without asking.
 
-![retry.ts open in Edit beside the file list, with coloured code, line numbers and the word Saved](assets/clients/web-files-edit.png)
+![retry.ts open beside the file list, with coloured code, line numbers and the word Saved](assets/clients/web-files-edit.png)
 
-Open a text file and press **Edit** (on a phone, **More** > **Edit**). **View** goes back.
+Open a text file and type. On a phone, press **More** > **Edit** first; **View** goes back.
+
+The file's name at the top opens its menu: undo, redo, find and replace, **Diff** when the file has changes, copy its path. Files with a drawn view (Markdown, tables, diagrams, notebooks, SVG) open in it; **Source** opens the text, **Preview** goes back. JSON opens as text with its tree under **Preview**, and an HTML file with its page under **Preview**.
 
 | Key | What it does |
 |---|---|
@@ -48,7 +50,7 @@ A file that is not UTF-8 asks for its encoding first: GBK / GB18030, Big5, Shift
 
 ## Limits
 
-- Files over 50 MB, and files of an `ssh://` workspace, cannot be edited here.
+- Files over 50 MB, and files of an `ssh://` workspace, open to read only.
 - On another computer with an older Rove, the limit is 4 MB in UTF-8.
 - If the browser has no room for unsaved text, **Not stored yet** shows until it is saved.
 - Safari on an iPhone does not ask before it reloads a page. Safari may also close a busy page without asking.

@@ -7,6 +7,7 @@ export const DOC_TOP_REST = "pointer-events-none! ml-auto"
 
 const FILL = "border-hairline border-(--doc-edge) bg-(--doc-control)"
 export const DOC_GROUP = `flex h-[33px] flex-none items-center rounded-full ${FILL} touch:h-11`
+export const DOC_GROUP_NAME = `${DOC_GROUP} min-w-0 shrink! [&>button]:min-w-0 [&>button]:shrink! [&_span]:truncate`
 export const DOC_FLOAT = "rounded-lg bg-(--doc-control) text-foreground"
 
 const PRESS =

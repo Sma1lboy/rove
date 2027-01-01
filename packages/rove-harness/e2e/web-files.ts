@@ -92,10 +92,10 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
   const lineShows = async (line: number, text: string) => {
     const at = await page.waitForFunction(
       ([row, text]) => {
-        const el = [...document.querySelectorAll<HTMLElement>(`section[data-kind='browser'] [data-row="${row}"]`)].find(
+        const el = [...document.querySelectorAll<HTMLElement>(`section[data-kind='browser'] [data-row="${row}"], section[data-kind='browser'] .cm-line`)].find(
           (one) => one.clientHeight > 0 && one.textContent?.includes(text as string),
         )
-        const box = el?.closest("[data-diff-scroll]")?.getBoundingClientRect()
+        const box = el?.closest("[data-diff-scroll], .cm-scroller")?.getBoundingClientRect()
         if (!el || !box) return null
         const { top, bottom } = el.getBoundingClientRect()
         return top >= box.top && bottom <= box.bottom ? { at: Math.round(((top - box.top) / box.height) * 100) } : null

@@ -7,7 +7,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import type { MenuItem } from "../ui.ts"
 import { DocGroup, DocTool, DocTop, openBelow } from "../ui/controls/doc-bar.tsx"
-import { DOC_BELOW, DOC_PAPER, DOC_ROOMY, DOC_STATE } from "../ui/controls/doc-paper.ts"
+import { DOC_BELOW, DOC_FITS, DOC_GROUP_NAME, DOC_PAPER, DOC_STATE } from "../ui/controls/doc-paper.ts"
 import { copy } from "../ui/copy-text.ts"
 
 export interface FileHeadProps {
@@ -21,7 +21,7 @@ export interface FileHeadProps {
 function Saved({ doc }: { doc: TextDoc }) {
   const note = useSaveNote(doc)
   return note && !note.tone ? (
-    <span className={DOC_ROOMY}>
+    <span className={DOC_FITS}>
       <DocGroup>
         <span className={DOC_STATE}>
           <SaveNote doc={doc} />
@@ -63,9 +63,9 @@ export function FileHead(props: FileHeadProps & { doc?: TextDoc; tools?: SourceT
         </>
       }
     >
-      <DocGroup>
+      <div className={DOC_GROUP_NAME}>
         <DocTool look="words" icon="file" menu label={name} text={name} onClick={(e) => openBelow(e, menu())} />
-      </DocGroup>
+      </div>
     </DocTop>
   )
 }
