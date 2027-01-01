@@ -134,6 +134,11 @@ export const DESKTOP: readonly Scenario[] = [
         for (const f of moved.splice(0)) await rename(join(assets, `${f}.away`), join(assets, f)).catch(() => {})
       }
       let reloads = 0
+      const t0 = Date.now()
+      page.on("response", (r) => { if (r.status() >= 400 || (reloads === 0 && r.url().includes("/assets/"))) console.log("DBG", Date.now() - t0, r.status(), r.url().split("/").pop()) })
+      page.on("framenavigated", (f) => console.log("DBG", Date.now() - t0, "nav", f.url().slice(-40)))
+      await page.evaluate(() => addEventListener("vite:preloadError", (e) => console.log("DBGP", document.hidden, document.activeElement?.tagName, String(Reflect.get(e, "payload")).slice(0, 200)), true))
+      page.on("console", (m) => { if (m.text().startsWith("DBGP")) console.log(Date.now() - t0, m.text()) })
       try {
         await run.step("the web client is rebuilt (the chunks this page knows are gone, a reload gets the new ones)", async () => {
           const entry = await page.evaluate(() =>
@@ -152,6 +157,7 @@ export const DESKTOP: readonly Scenario[] = [
           })
         })
         await run.step("the page comes back and stays while the cursor is in the message box", async () => {
+          console.log("DBG", Date.now() - t0, "back")
           await comeBack(page, false)
           await Bun.sleep(3000)
           must(reloads === 0, "the page reloaded under the cursor")
