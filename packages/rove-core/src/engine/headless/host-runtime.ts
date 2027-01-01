@@ -255,8 +255,8 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const stop = () => {
     if (!turn.interrupted) turn.interrupt(false)
   }
-  const wentIn = ({ id, text, at = Date.now() }: FollowUp) => {
-    if (ctx.onFollowUps && !SLASH_COMMAND.test(text))
+  const wentIn = ({ id, text, at = Date.now(), unlisted }: FollowUp) => {
+    if (ctx.onFollowUps && !unlisted && !SLASH_COMMAND.test(text))
       live.set({ followUpsSent: [...(live.get().followUpsSent ?? []).slice(1 - SENT_KEPT), { id, text, at }] })
   }
   const goIn = (item: FollowUp) => {
@@ -291,7 +291,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const peers = peerHold({
     asking: () => live.get().ask !== null,
     watched: () => reporter.ownerWatching(),
-    deliver: reply,
+    deliver: (text, id) => void ((!live.get().ask && pending.keepUnread(id, text)) || reply(text)),
     path: ctx.followUpsPath ? `${ctx.followUpsPath}.peers` : null,
   })
   const actions = { turnStart, setCompacting, compacted, keep, pending, read, yieldToWaiting, peers }
