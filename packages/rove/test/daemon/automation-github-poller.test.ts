@@ -1,3 +1,4 @@
+import { extractPrTriggerEvents } from "@sma1lboy/rove-daemon/daemon/automations/automation-events.ts"
 import {
   type GithubPollState,
   type GithubPollerIo,
@@ -187,6 +188,46 @@ describe("GitHub event poller (no webhook, no public host)", () => {
     for (io.mine of [[], [at("FAILURE")], [at("PENDING")], [at("FAILURE")], [], [at("FAILURE")], [at("FAILURE", "b")]])
       fired.push(await tick())
     expect(fired).toEqual([0, 1, 0, 0, 0, 0, 1])
+  })
+
+  it.each([
+    ["open", {}],
+    ["archived", { archived: true }],
+    ["being deleted", { deletion: { phase: "pending" } }],
+    ["on an ssh repo, where PRs are not polled", { repo: "ssh://host/repo", prStatus: undefined }],
+  ])("a red check starts one run when the session with the PR is %s, also once it is open again", async (_, state) => {
+    const store = await tempStore()
+    await store.create({
+      name: "pr watch",
+      prompt: "Fix CI",
+      eventTriggers: [{ kind: "ci_failed" }],
+      missedRunGraceMinutes: 60,
+    })
+    const { deps } = fakeDeps({ store })
+    const { io, value } = fakeIo()
+    const url = "https://github.com/org/repo/pull/3"
+    const observed = new Map()
+    const look = async (checkState: string, rollup: string, over: object) => {
+      const status = { provider: "github", lifecycle: "open", checkState, number: 3, url, headSha: "aaa" }
+      const polled = "prStatus" in over ? {} : { status }
+      const sessionPrs = [{ url, addedAt: "", ...polled }]
+      const task = {
+        id: "t1",
+        repo: REPO,
+        branch: "feat/x",
+        prStatus: status,
+        sessionPrs,
+        ...over,
+      } as unknown as DaemonTask
+      io.mine = [
+        pr(url, { headRefOid: "aaa", commits: { nodes: [{ commit: { statusCheckRollup: { state: rollup } } }] } }),
+      ]
+      const own = extractPrTriggerEvents(observed, [task]).length
+      return own + (await pollGithubOnce({ ...deps, now: () => NOW }, value, () => [task]))
+    }
+    expect(await look("pending", "PENDING", state)).toBe(0)
+    expect(await look("failing", "FAILURE", state)).toBe(1)
+    expect(await look("failing", "FAILURE", "archived" in state ? {} : state)).toBe(0)
   })
 
   it("leaves a routine alone while real GitHub webhook deliveries reach it", async () => {
