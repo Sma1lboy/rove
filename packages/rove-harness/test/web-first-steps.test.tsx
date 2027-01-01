@@ -12,6 +12,7 @@ import { openSettings } from "rove-web/src/shell/lazy-views.tsx"
 import { firstDraft, takeFirstDraft } from "rove-web/src/shell/first-run/first-draft.tsx"
 import { WelcomePane } from "rove-web/src/shell/welcome-view.tsx"
 import { useStore } from "rove-web/src/store.ts"
+import { restoreDrafts } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { EngineFailure } from "rove-web/src/terminal/failure/engine-failure.tsx"
 import { closeDialog, dialog, menu, newSession } from "rove-web/src/ui.ts"
 
@@ -126,7 +127,7 @@ async function show(view: (model: AppModel) => ReactElement): Promise<AppModel> 
     if (op === "engine.add") {
       if (String((_args as { command?: string }).command).startsWith("nope"))
         return Promise.reject(new BridgeRequestError("NO_PROGRAM", "nope is not on this computer", { program: "nope" }))
-      engines = [...engines, engine("my-agent", "My Agent", { custom: true })]
+      engines = [...engines, engine("my-agent", "My Agent", { custom: true, binaryFound: true })]
       return Promise.resolve({ id: "my-agent" })
     }
     if (op === "engines.settings") return Promise.resolve({ engines })
@@ -301,7 +302,7 @@ test("what is written while the agent installs is in the new session's message b
   vi.useRealTimers()
 })
 
-test("what was written is still there after a look elsewhere, and leaving in the middle of an input method word does not hold the page", async () => {
+test("what was written is still there after a look elsewhere and after a reload, and leaving in the middle of an input method word does not hold the page", async () => {
   env = { engines: [], signedOut: [], git: true, start: null }
   await show((m) => <WelcomePane model={m} />)
   await press(container.querySelector("[data-field=first-run-install]"))
@@ -317,6 +318,8 @@ test("what was written is still there after a look elsewhere, and leaving in the
   await show((m) => <WelcomePane model={m} />)
   const back = container.querySelector<HTMLTextAreaElement>("[data-field=first-draft] textarea")
   expect(back?.value).toBe("keep me")
+  restoreDrafts()
+  expect(firstDraft.get()).toBe("keep me")
   await act(async () => back?.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })))
   await act(async () => root?.unmount())
   await expect(Promise.race([takeFirstDraft(), new Promise((r) => setTimeout(() => r("stuck"), 50))])).resolves.toBe("keep me")

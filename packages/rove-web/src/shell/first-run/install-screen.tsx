@@ -65,6 +65,8 @@ interface Row {
   readonly name: string
   readonly install?: string | null
   readonly custom?: boolean
+  readonly binary?: string | null
+  readonly binaryFound?: boolean | null
 }
 
 const HOLD_MS = 1400
@@ -138,8 +140,9 @@ export function InstallScreen({ model }: { model: AppModel }) {
   const [, beat] = useState(0)
   const touch = isTouch()
 
+  const gone = (agent: string): boolean => rows.some((e) => e.id === agent && e.custom && e.binaryFound === false)
   const haveFor = (agent: string): Have =>
-    rows.find((e) => e.id === agent)?.custom ? "ready" : env ? haveOf(env, agent) : "none"
+    gone(agent) ? "none" : rows.find((e) => e.id === agent)?.custom ? "ready" : env ? haveOf(env, agent) : "none"
   const have = haveFor(id)
   const lacks = env ? lacksOf(env) : []
   const legacy = env?.missing === undefined
@@ -249,7 +252,15 @@ export function InstallScreen({ model }: { model: AppModel }) {
       !lackRuns(blocker) &&
       main("first-run-lack", label, () => solveLack(model, blocker, legacy, again))
   } else if (stage === "install") {
-    lines = <p className={FR_SAY}>{command === null ? t("firstRun.noInstall", { name }) : accountOf(id, name)}</p>
+    lines = (
+      <p className={FR_SAY}>
+        {gone(id)
+          ? t("firstRun.customMissing", { program: row?.binary ?? name })
+          : command === null
+            ? t("firstRun.noInstall", { name })
+            : accountOf(id, name)}
+      </p>
+    )
     slot =
       command === null ? (
         <Button size="xl" data-field="first-run-set-up" onClick={() => setUpAgent(model)}>

@@ -1,10 +1,16 @@
 import { TextArea } from "@sma1lboy/rove-ui/forms/textarea.tsx"
 import { useEffect } from "react"
 import { t } from "../../i18n/index.ts"
-import { createStore, useStore } from "../../store.ts"
+import { type Store, useStore } from "../../store.ts"
+import { getDraft, setDraft, subscribeDrafts } from "../../terminal/composer/term-drafts.ts"
 import { FR_DRAFT, FR_DRAFT_NOTE, FR_SAY } from "../../ui/pages/first-run.ts"
 
-export const firstDraft = createStore("")
+const KEPT = "form/first-run"
+export const firstDraft: Store<string> = {
+  get: () => getDraft(KEPT),
+  set: (next) => setDraft(KEPT, next),
+  subscribe: subscribeDrafts,
+}
 
 let composing = false
 let waiting: (() => void)[] = []
