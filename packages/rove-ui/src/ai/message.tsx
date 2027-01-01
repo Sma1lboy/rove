@@ -123,7 +123,7 @@ export function MessageActions({
       className={cn(
         "-mx-2 flex min-h-7 items-center gap-0.5 transition-opacity duration-120 ease-out motion-reduce:transition-none touch:gap-1",
         shown === "hover" &&
-          "opacity-0 group-has-focus/message:opacity-100 group-hover/message:opacity-100 touch:opacity-100",
+          "opacity-0 group-focus/message:opacity-100 group-has-focus/message:opacity-100 group-hover/message:opacity-100 touch:opacity-100",
         className,
       )}
     >

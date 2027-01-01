@@ -100,7 +100,7 @@ export const engDotClass = (tone: EngTone): string => `size-1.75 flex-none round
 
 export const ENG_PILL = `rounded-full px-3 py-0.5 font-sans text-meta font-medium normal-nums capitalize ${chipTint("primary")}`
 export const ENG_MAKE_DEFAULT =
-  "rounded-full bg-control px-3 py-0.5 text-meta leading-[inherit] font-medium whitespace-nowrap text-foreground opacity-0 transition-[opacity,background-color] duration-120 ease-[ease] group-hover/eng:opacity-100 group-has-focus/eng:opacity-100 hover:bg-selected motion-reduce:transition-none touch:opacity-100"
+  "rounded-full bg-control px-3 py-0.5 text-meta leading-[inherit] font-medium whitespace-nowrap text-foreground opacity-0 transition-[opacity,background-color] duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus/eng:opacity-100 group-has-focus/eng:opacity-100 hover:bg-selected motion-reduce:transition-none touch:opacity-100"
 
 export const ENG_PHONE_ROW = "relative flex min-h-13 items-center gap-3 px-4 py-2 [--rule-x:--spacing(14)]"
 export const engPhoneInstallClass = (under: boolean): string =>

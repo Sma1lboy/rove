@@ -208,13 +208,16 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
               )}
             </span>
             {badge && !done && <span className={`${INBOX_BADGE} ${TONE_CLASS[badge.tone]}`}>{t(badge.stateKey)}</span>}
-            <span className={`${INBOX_AGE} ${peeking ? "invisible" : acts ? INBOX_AGE_YIELDS : ""}`}>
+            <span
+              className={`${INBOX_AGE} ${peeking ? "invisible" : acts ? INBOX_AGE_YIELDS : ""}`}
+              data-yields={acts ? "" : undefined}
+            >
               {compactAge(now - card.at)}
             </span>
             {done && <span className="sr-only">{t("inbox.jumpReview")}</span>}
           </button>
           {acts && (
-            <span className={`${INBOX_ACTIONS} ${peeking ? "" : INBOX_ACTIONS_REST}`}>
+            <span className={`${INBOX_ACTIONS} ${peeking ? "" : INBOX_ACTIONS_REST}`} data-row-actions="">
               {peek && (
                 <Button
                   variant={peeking ? "iconOn" : "icon"}
