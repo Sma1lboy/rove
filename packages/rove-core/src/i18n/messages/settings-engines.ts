@@ -74,8 +74,8 @@ export const en = {
     },
     setUp: {
       label: "Rove",
-      unreadable: "Rove couldn't set itself up: {file} has a mistake in it. Fix the file, then try again.",
-      unwritable: "Rove couldn't set itself up: it can't write to {file} ({reason}).",
+      unreadable: "{name}'s settings file has a mistake in it, so Rove isn't set up. Fix the file, then try again.",
+      unwritable: "Rove isn't set up, because it can't write to {name}'s folder.",
       out: "Taken out. Rove doesn't see what this engine is doing, and the engine doesn't know how to use Rove.",
       waiting: "Not set up yet. Rove does it by itself once this engine has been used.",
       retry: "Try again",
@@ -223,8 +223,8 @@ export const zh: typeof en = {
     },
     setUp: {
       label: "Rove",
-      unreadable: "Rove 没能接入：{file} 里有错。改好这个文件再重试。",
-      unwritable: "Rove 没能接入：写不了 {file}（{reason}）。",
+      unreadable: "{name} 的设置文件有错，Rove 没接上。改好文件再重试。",
+      unwritable: "Rove 写不进 {name} 的文件夹，没接上。",
       out: "已移除。Rove 看不到这个引擎在做什么，它也不会用 Rove。",
       waiting: "还没接入。这个引擎用过一次后，Rove 会自己接好。",
       retry: "重试",
