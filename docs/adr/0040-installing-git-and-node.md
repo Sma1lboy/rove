@@ -19,6 +19,7 @@ A new user often has no git. On Windows nothing in Rove works without Git for Wi
 - The folders where these programs land are on Rove's `PATH` from the start, before they exist. So the running daemon, bridge and tabs find a program the moment it is there.
 - Ask for a program with `whichNow`, never `Bun.which(name)`: that one searches the `PATH` the process started with.
 - A synchronous git call, or `Bun.spawn`, gets `env: process.env`. Without it Bun 1.3 on Windows, and `Bun.spawn` everywhere, also search the `PATH` from the start (`git-calls-pass-env.test.ts`).
+- An installer does not inherit `PSModulePath`. When Rove was started from PowerShell 7, Windows PowerShell finds the wrong modules there and the agents' installers fail.
 
 ## Rejected
 

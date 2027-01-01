@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { createEngineInstallOps } from "../src/ops/settings/engine-install.ts"
-import { runInstaller } from "../src/ops/settings/install-job.ts"
+import { installerEnv, runInstaller } from "../src/ops/settings/install-job.ts"
 import type { OpContext } from "../src/ops/types.ts"
 
 function setup(over: { found?: boolean; npm?: boolean; works?: boolean; shell?: boolean } = {}) {
@@ -79,4 +79,10 @@ test.skipIf(process.platform === "win32")("an installer has no terminal to wait 
     (l) => lines.push(l),
   )
   expect(lines.slice(-2)).toEqual(["quiet", "red"])
+})
+
+test("an installer does not get PowerShell 7's modules, which Windows PowerShell cannot load", () => {
+  expect(installerEnv({ PSModulePath: "C:\\Program Files\\PowerShell\\7\\Modules", PATH: "C:\\bin" })).toEqual({
+    PATH: "C:\\bin",
+  })
 })

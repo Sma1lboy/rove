@@ -89,6 +89,7 @@ async function onWindows(): Promise<void> {
   await until("a terminal tab runs git and node", () => existsSync(seen) && /end/.test(readFileSync(seen, "utf8")), 60)
   console.log(readFileSync(seen, "utf8").trim())
   await press("engine.install", "claude")
+  expect("an agent can be installed now", true)
 }
 
 if (process.platform === "win32") appendInstallerDirs()

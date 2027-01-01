@@ -10,11 +10,16 @@ const LINE_MAX = 300
 
 type Tell = (line: string) => void
 
+export function installerEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => name.toLowerCase() !== "psmodulepath"))
+}
+
 export function runInstaller(command: string, onLine: Tell): Promise<void> {
   const windows = process.platform === "win32"
   return new Promise((resolve) => {
     const child = spawn(resolveSessionShell(), ["-ilc", command], {
       cwd: homedir(),
+      env: installerEnv(),
       detached: !windows,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
