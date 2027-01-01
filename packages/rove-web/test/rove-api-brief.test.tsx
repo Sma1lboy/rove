@@ -133,7 +133,7 @@ test("a rove call that failed keeps its name and its failure; the error shows on
       showOutput,
     )
     expect(send).toContain("Passing word to a session")
-    expect(send).toContain("failed")
+    expect(send).toContain("didn’t work")
     expect(send.split("TASK_NOT_FOUND").length - 1).toBe(1)
     expect(send).not.toContain("/Users/demo")
   }

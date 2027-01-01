@@ -69,6 +69,11 @@ function versionSkewError(message: string): ApiError {
   })
 }
 
+export function reportsFailure(verb: string, result: unknown): boolean {
+  const { failures, status } = (result ?? {}) as { failures?: unknown; status?: unknown }
+  return (typeof failures === "number" && failures > 0) || (verb === "delete" && status === "failed")
+}
+
 export function errorBody(err: ApiError): ApiErrorBody {
   return { message: err.message, code: err.code, ...err.data }
 }

@@ -98,10 +98,18 @@ describe("Codex trust preserves TOML", () => {
     expect(fs.readFileSync(file, "utf8")).toBe(raw)
   })
 
+  it("takes over the lock of a Rove that died while it held it", () => {
+    const file = config(".codex/config.toml", "# keep me\n")
+    const lock = config(".codex/config.toml.rove.lock", "999999")
+    trustCodexWorktree("/fixture/test", home)
+    expect(fs.readFileSync(file, "utf8")).toContain('trust_level = "trusted"')
+    expect(fs.existsSync(lock)).toBe(false)
+  }, 10_000)
+
   it("does not write or release a rival's lock after timeout", () => {
     const file = config(".codex/config.toml", "# keep me\n")
     const lock = config(".codex/config.toml.rove.lock", String(process.pid))
-    expect(() => trustCodexWorktree("/fixture/test", home)).toThrow("Timed out")
+    expect(() => trustCodexWorktree("/fixture/test", home)).toThrow("is locked by another Rove")
     expect(fs.readFileSync(file, "utf8")).toBe("# keep me\n")
     expect(fs.readFileSync(lock, "utf8")).toBe(String(process.pid))
   }, 10_000)

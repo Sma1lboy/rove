@@ -84,7 +84,7 @@ test("static, running and live-status rows share the same leading slot width and
   const staticTool: ToolLine = { callId: "c1", name: "Read", summary: "/tmp/a.png" }
   const runningToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} running show={{}} />)
   const doneToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} show={{}} />)
-  const failedToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed show={{}} />)
+  const failedToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed stopped show={{}} />)
   const liveStatusHtml = renderToStaticMarkup(<TurnStatus live="T/tab-1" running="Read a.png" />)
   const liveToolHtml = renderToStaticMarkup(
     <ScreenBlocks
@@ -111,7 +111,7 @@ test("static, running and live-status rows share the same leading slot width and
 test("hovering a tool call pops nothing up: no row, fold, group or status text carries a title", () => {
   const tool: ToolLine = { callId: "c1", name: "Bash", summary: "git log", full: "git log --oneline -n 20" }
   const html = renderToStaticMarkup(
-    <ToolsFold count={2} bad={1}>
+    <ToolsFold count={2} bad>
       <ToolRow tool={{ callId: "c2", name: "Read", summary: "a.ts" }} failed={false} show={{}} />
       <ToolRow tool={tool} failed show={{}} />
       <ToolRow tool={tool} failed={false} running show={{}} />

@@ -57,7 +57,7 @@ export const EntryView = memo(function EntryView(props: {
   ended: ReadonlyMap<string, string>
   live: boolean
   tail: number
-  answered?: boolean
+  stopped?: string
   thinking?: string
   show: TranscriptShow
   flash: boolean
@@ -111,6 +111,7 @@ export const EntryView = memo(function EntryView(props: {
         key={i}
         tool={tool}
         failed={props.failed.has(tool.callId)}
+        stopped={props.stopped === tool.callId}
         declined={props.declined.has(tool.callId)}
         output={props.outputs.get(tool.callId)}
         ran={ended >= began ? ended - began : undefined}
@@ -123,9 +124,7 @@ export const EntryView = memo(function EntryView(props: {
   }
   const lines = steps.map(row)
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
-  const bad = (folded > 0 ? steps.slice(0, folded) : steps).filter(
-    (tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId),
-  ).length
+  const bad = props.stopped !== undefined && steps.slice(0, folded).some((tool) => tool.callId === props.stopped)
   const isMineAsParticipant =
     perspective?.role === "participant" &&
     entry.via?.connector === "participant" &&
@@ -203,7 +202,6 @@ export const EntryView = memo(function EntryView(props: {
           count={folded}
           earlier={folded < steps.length}
           bad={bad}
-          calm={props.answered}
           open={props.show.open}
           className={hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
         >

@@ -5,7 +5,7 @@ import { useSelector } from "../../store.ts"
 import { ChatRow, RowText } from "../../ui/chat/transcript-row.tsx"
 import * as s from "../../ui/chat/transcript.ts"
 import { turnProgress } from "../headless-live.ts"
-import { runFor } from "../transcript-parts.tsx"
+import { runFor } from "./durations.ts"
 import { QUIET_MS, type TurnFacts, planText, turnText, waitedText } from "./turn.ts"
 
 export function TurnStatus({

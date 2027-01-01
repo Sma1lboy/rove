@@ -17,6 +17,7 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
+import { duration, runFor } from "./live/durations.ts"
 import { inWords } from "./live/row-words.ts"
 import { withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
@@ -47,24 +48,6 @@ export interface TranscriptShow {
 const OUTPUT_LINES = 8
 const PHONE_ROW_COLUMNS = 34
 const EDIT_LINES = 14
-
-export function duration(ms: number): string {
-  if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
-  if (ms < 10_000) {
-    const seconds = Math.round(ms / 100) / 10
-    if (seconds < 10) return `${seconds.toFixed(1)}s`
-  }
-  const total = Math.round(ms / 1000)
-  if (total < 60) return `${total}s`
-  const minutes = Math.floor(total / 60)
-  if (minutes < 60) return `${minutes}m ${String(total % 60).padStart(2, "0")}s`
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
-}
-
-export function runFor(ms: number): string {
-  const secs = Math.max(1, Math.floor(ms / 1000))
-  return secs < 60 ? `${secs}s` : duration(secs * 1000)
-}
 
 function editSides(input: unknown): { before: string; after: string } | null {
   if (!input || typeof input !== "object") return null
@@ -240,6 +223,7 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
 type ToolRowProps = {
   tool: ToolLine
   failed: boolean
+  stopped?: boolean
   declined?: boolean
   output?: string
   ran?: number
@@ -274,6 +258,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const picked = props.failed ? [] : askedAnswers(props.output)
   const left = askLeft(props.output)
   const broke = props.failed && !props.declined && !left
+  const stopped = broke && props.stopped === true
+  const more = broke ? 1 : 0
   const question = asked.length > 0 && picked.length === 0
   const said = question && left?.kind === "said"
   const kept = [...(left?.picked.values() ?? [])]
@@ -316,7 +302,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         ...props.tool,
         name: "Rove",
         summary: rove.summary,
-        full: props.failed ? (props.show.output ? undefined : props.output?.trim() || undefined) : rove.full,
+        full: props.failed ? (props.show.output || broke ? undefined : props.output?.trim() || undefined) : rove.full,
       }
     : own
       ? { ...props.tool, ...own }
@@ -356,7 +342,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const matched = !liveId || liveId === props.tool.callId || inThisScript
   const output = props.output ?? (props.running && matched ? sharedByRunningCalls?.output : "")
   const tail =
-    !props.declined && picked.length === 0 && (show.output || props.running) && output
+    !props.declined && picked.length === 0 && (show.output || props.running || (broke && !question)) && output
       ? output.trimEnd().split("\n")
       : null
   const line: ReactNode = (
@@ -380,8 +366,12 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         </span>
       )}
       {broke && (
-        <span key="failed" className={s.CHAT_TOOL_FAILED}>
-          {t(question ? "transcript.askFailed" : "transcript.failed")}
+        <span
+          key="failed"
+          className={stopped ? s.CHAT_TOOL_FAILED : s.CHAT_ROW_WHEN}
+          data-tp-part={stopped ? undefined : "tool-missed"}
+        >
+          {t(question ? "transcript.askFailed" : stopped ? "transcript.failed" : "transcript.missed")}
         </span>
       )}
       {note && (
@@ -394,14 +384,18 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const marks = {
     "data-tp-part": "tool",
     "data-tool": tool.name.toLowerCase(),
-    "data-failed": broke || undefined,
+    "data-failed": stopped || undefined,
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
   const made = rove?.bot && !props.running && !props.failed ? <MadeBot bot={rove.bot} /> : null
   if (!full && !edit && !tail)
     return (
       <>
-        <ChatRow lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"} className={spacing} {...marks}>
+        <ChatRow
+          lead={stopped ? "failed" : props.running && !waiting ? "running" : "ok"}
+          className={spacing}
+          {...marks}
+        >
           {line}
         </ChatRow>
         {made}
@@ -424,14 +418,15 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         )}
         {edit && <EditBlock {...edit} />}
         {tail && (
-          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={broke || undefined}>
-            {tail.length > OUTPUT_LINES && (
+          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={stopped || undefined}>
+            {tail.length > OUTPUT_LINES + more && broke && `${tail[0]}\n`}
+            {tail.length > OUTPUT_LINES + more && (
               <span className="text-subtle">
-                … +{tail.length - OUTPUT_LINES}
+                … +{tail.length - OUTPUT_LINES - more}
                 {"\n"}
               </span>
             )}
-            {tail.slice(-OUTPUT_LINES).join("\n")}
+            {tail.slice(tail.length > OUTPUT_LINES + more ? -OUTPUT_LINES : 0).join("\n")}
             {props.running && "\n".repeat(Math.max(0, OUTPUT_LINES - tail.length))}
           </pre>
         )}
@@ -444,8 +439,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
 export function ToolsFold(props: {
   count: number
   earlier?: boolean
-  bad: number
-  calm?: boolean
+  bad?: boolean
   open?: boolean
   className?: string
   children: ReactNode
@@ -460,11 +454,7 @@ export function ToolsFold(props: {
       summary={
         <>
           <span>{t(props.earlier ? "transcript.toolsEarlier" : "transcript.tools", { count: props.count })}</span>
-          {props.bad > 0 && (
-            <span className={props.calm ? "flex-none" : s.CHAT_TOOL_FAILED}>
-              {t("transcript.toolsFailed", { count: props.bad })}
-            </span>
-          )}
+          {props.bad && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: 1 })}</span>}
         </>
       }
     >

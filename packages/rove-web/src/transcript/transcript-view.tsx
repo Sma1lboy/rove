@@ -22,7 +22,8 @@ import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
 import { withoutStep } from "./live/one-row.ts"
 import { ScreenTail } from "./live/screen-tail.tsx"
-import { answeredTurns } from "./live/turn.ts"
+import { useTurnRests } from "./live/turn-rest.ts"
+import { stoppingSteps } from "./live/turn.ts"
 import { firstSent } from "./outbox-store.ts"
 import { OpeningWords, outbox } from "./outbox.tsx"
 import { useReactions } from "./reactions.ts"
@@ -174,7 +175,6 @@ export function TranscriptView({
     screen,
     tails,
     hidden,
-    cardWaits,
   } = session ? STILL : now
   const settled = useMemo(
     () =>
@@ -277,9 +277,10 @@ export function TranscriptView({
   })
   const { fork, points } = useForks({ model, taskId: task.id, tabId: rewind && ownTab, entries: settled, live })
   const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind, fork })
+  const rests = useTurnRests(live)
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
-    const answered = answeredTurns(settled, live, cardWaits)
+    const stopping = stoppingSteps({ entries: settled, failed, declined }, !rests)
     return settled.map((entry, i) => (
       <CardOpen.Provider key={entry.index} value={i > lastUser}>
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
@@ -294,7 +295,7 @@ export function TranscriptView({
           ended={ended}
           live={live}
           tail={tails.get(entry.index) ?? 0}
-          answered={answered.has(entry.index)}
+          stopped={entry.tools.find((tool) => stopping.has(tool.callId))?.callId}
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}
@@ -311,7 +312,6 @@ export function TranscriptView({
     ))
   }, [
     settled,
-    cardWaits,
     model,
     task.id,
     failed,
@@ -320,6 +320,7 @@ export function TranscriptView({
     toolImages,
     ended,
     live,
+    rests,
     tails,
     thinking,
     show,

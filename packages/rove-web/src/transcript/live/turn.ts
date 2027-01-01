@@ -28,20 +28,23 @@ export function runningTurn(entries: readonly Entry[]): RunningTurn {
   return { ...(Number.isNaN(since) ? {} : { since }), tools, tails }
 }
 
-export function answeredTurns(entries: readonly Entry[], live: boolean, waits = false): ReadonlySet<number> {
-  const answered = new Set<number>()
-  let well: boolean | undefined = live ? waits : undefined
+export function stoppingSteps(
+  { entries, failed, declined }: Pick<Transcript, "entries" | "failed" | "declined">,
+  live: boolean,
+): ReadonlySet<string> {
+  const stopping = new Set<string>()
+  let ends = !live
   for (const entry of [...entries].reverse()) {
     if (entry.role === "user") {
-      well = entry.interrupted ? false : undefined
+      ends = true
       continue
     }
-    const aside = entry.notice || entry.compaction || entry.fileNews
-    if (well === undefined && !aside)
-      well = entry.role === "assistant" && entry.text.trim() !== "" && entry.tools.length === 0 && !entry.interrupted
-    if (well) answered.add(entry.index)
+    if (!ends || entry.notice || entry.compaction || entry.fileNews) continue
+    ends = false
+    const id = entry.tools.at(-1)?.callId
+    if (id && failed.has(id) && !declined.has(id)) stopping.add(id)
   }
-  return answered
+  return stopping
 }
 
 export function foldedSteps(count: number, tail: number): number {

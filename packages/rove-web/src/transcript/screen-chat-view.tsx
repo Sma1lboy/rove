@@ -134,7 +134,6 @@ function Tool({
   steps,
   detail,
   asks,
-  calm,
   words,
 }: {
   block: Extract<ScreenBlock, { kind: "tool" }>
@@ -142,7 +141,6 @@ function Tool({
   steps?: readonly ToolLine[]
   detail?: ReactNode
   asks: boolean
-  calm?: boolean
   words?: StepBrief | undefined
 }) {
   const titleOf = useContext(TaskTitles)
@@ -153,7 +151,7 @@ function Tool({
   const stopped = block.result.some((said) => STOPPED.test(said))
   const failed = count?.failed || Number(block.state === "failed" && !stopped)
   const several = count !== null && count.steps > 1
-  const loud = failed > 0 && !(calm && several)
+  const missed = failed > 0 && !several
   const running = block.state === "running"
   const waits = running && block.result.some((said) => (asks ? /^waiting\b/i : /^waiting for perm/i).test(said))
   const command = !block.name || block.arg === brief.summary ? "" : block.arg
@@ -166,18 +164,14 @@ function Tool({
         file={brief.file}
         className={running && !waits ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
       />
-      {failed > 0 && (
-        <span className={loud ? s.CHAT_TOOL_FAILED : "flex-none"}>
-          {t(several ? "transcript.toolsFailed" : "transcript.failed", { count: failed })}
-        </span>
-      )}
+      {missed && <span className={s.CHAT_ROW_WHEN}>{t("transcript.missed")}</span>}
       {waits && <span className={s.CHAT_ROW_WHEN}>{t("transcript.awaitingApproval")}</span>}
     </>
   )
   if (!full && !detail && block.result.length === 0 && block.diff.length === 0)
     return (
       <ChatRow
-        lead={loud ? "failed" : failed > 0 ? "ok" : block.state}
+        lead={block.state === "failed" ? "ok" : block.state}
         className={s.CHAT_ROW_STEP}
         data-tp-part="tool"
         data-state={block.state}
@@ -188,7 +182,6 @@ function Tool({
   return (
     <ChatFoldRow
       lead={running && !waits ? "running" : "fold"}
-      open={block.state === "failed" || block.result.some((said) => /^error\b/i.test(said))}
       className={s.CHAT_ROW_STEP}
       summary={line}
       data-tp-part="tool"
@@ -225,7 +218,6 @@ function Block({
   saved?: ToolLine
   steps?: readonly ToolLine[]
   asks: boolean
-  calm?: boolean
   words?: StepBrief | undefined
 }) {
   const count = block.kind === "note" && counted(block.text)
@@ -415,7 +407,6 @@ export function ScreenBlocks({
             steps={steps?.get(i)?.tools}
             words={words?.get(i) ?? undefined}
             asks={menu !== null && i === typed.length - 1}
-            calm={menu !== null}
           />
         ),
       )}
