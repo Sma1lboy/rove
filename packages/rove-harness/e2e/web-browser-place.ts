@@ -427,7 +427,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       same(`${name}: ${what}, reloaded before the scroll was reported`, left, await read())
     })
   const MD = "section[data-kind='browser'] .overflow-auto"
-  const CODE = `section[data-kind='browser'] ${viewport === "phone" ? ".overflow-y-auto" : ".cm-scroller"}`
+  const CODE = `section[data-kind='browser'] .cm-scroller`
   await seedFiles(dir)
   await file("long Markdown", "LONG.md", MD, 4000)
   await file("long code file", "long.ts", CODE, 15_000)

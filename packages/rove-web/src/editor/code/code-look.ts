@@ -1,4 +1,14 @@
-import { bracketMatching, codeFolding, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language"
+import {
+  bracketMatching,
+  codeFolding,
+  foldEffect,
+  foldGutter,
+  foldKeymap,
+  foldable,
+  foldedRanges,
+  indentOnInput,
+  unfoldEffect,
+} from "@codemirror/language"
 import { EditorState, type Extension, Prec, RangeSetBuilder, countColumn } from "@codemirror/state"
 import {
   Decoration,
@@ -13,6 +23,7 @@ import {
   lineNumbers,
 } from "@codemirror/view"
 import { isTouch } from "../../keys/key-hints.ts"
+import { isNarrow } from "../../shell/layout.ts"
 
 const WORD = Decoration.mark({ class: "cm-whole" })
 const WORD_BREAK = Decoration.mark({ class: "cm-whole cm-break" })
@@ -79,16 +90,30 @@ const wrapping = ViewPlugin.fromClass(
   },
 )
 
+function foldAt(view: EditorView, { from, to }: { from: number; to: number }): boolean {
+  let folded: { from: number; to: number } | null = null
+  foldedRanges(view.state).between(from, to, (start, end) => {
+    folded = { from: start, to: end }
+    return false
+  })
+  const range = folded ?? foldable(view.state, from, to)
+  if (!range) return false
+  view.dispatch({ effects: (folded ? unfoldEffect : foldEffect).of(range) })
+  return true
+}
+
 const LOOK = EditorView.theme({
   ".cm-scroller": { lineHeight: "round(1.7em, 1px)" },
-  ".cm-content": { padding: "54px 0 96px" },
+  ".cm-content": { padding: "var(--code-top, 54px) 0 96px" },
   ".cm-line": { padding: "0 16px 0 14px" },
   ".cm-whole": { whiteSpace: "nowrap" },
   ".cm-break::after": { content: '"\\200b"' },
   ".cm-gutters": { paddingLeft: "8px", userSelect: "none" },
   ".cm-lineNumbers .cm-gutterElement": { minWidth: "28px", padding: "0 2px 0 4px", fontVariantNumeric: "tabular-nums" },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklab, var(--ink) 4%, transparent)" },
+  "&.cm-still .cm-activeLine": { backgroundColor: "transparent" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--ink)" },
+  "&.cm-still .cm-activeLineGutter": { color: "inherit" },
   ".cm-foldGutter .cm-gutterElement": {
     width: "14px",
     textAlign: "center",
@@ -99,6 +124,7 @@ const LOOK = EditorView.theme({
   ".cm-gutters:hover .cm-foldGutter .cm-gutterElement, .cm-foldGutter .cm-gutterElement:has([data-folded])": {
     opacity: "1",
   },
+  "@media (pointer: coarse)": { ".cm-foldGutter .cm-gutterElement": { opacity: "0.6" } },
   ".cm-foldPlaceholder": {
     backgroundColor: "var(--inset)",
     border: "none",
@@ -130,7 +156,7 @@ const LOOK = EditorView.theme({
 })
 
 export const codeLook = (): Extension => [
-  lineNumbers(),
+  lineNumbers(isTouch() ? { domEventHandlers: { click: foldAt } } : {}),
   foldGutter({
     markerDOM: (open) => {
       const mark = document.createElement("span")
@@ -146,7 +172,7 @@ export const codeLook = (): Extension => [
   indentOnInput(),
   EditorState.allowMultipleSelections.of(true),
   isTouch() ? [] : drawSelection(),
-  EditorView.scrollMargins.of(() => ({ top: 54, bottom: 24 })),
+  EditorView.scrollMargins.of(() => (isNarrow() ? { top: 8, bottom: 72 } : { top: 54, bottom: 24 })),
   wrapping,
   keymap.of(foldKeymap),
   LOOK,

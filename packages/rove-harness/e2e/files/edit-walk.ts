@@ -25,7 +25,7 @@ const until = async (ready: () => Promise<boolean>): Promise<boolean> => {
 export async function editWalk({ page, phone, dir, outside, open, step, check, shot }: EditWalk): Promise<void> {
   const file = join(dir, "script.ts")
   const disk = () => readFile(file, "utf8")
-  const editor = page.locator("[data-text-editor] .cm-content").filter({ visible: true })
+  const editor = page.locator("[data-text-editor] .cm-content[contenteditable=true]").filter({ visible: true })
   const conflict = page.locator("[data-text-conflict]").filter({ visible: true })
   const act = (name: string) => conflict.getByRole("button", { name, exact: true }).click()
   const mode = async (name: "View" | "Edit") => {
@@ -59,7 +59,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     await shot("edit")
   })
   const unfold = async (find: Locator) => {
-    if (!phone) await find.getByRole("button", { name: "Replace", exact: true }).first().click()
+    await find.getByRole("button", { name: "Replace", exact: true }).first().click()
   }
   await step("undo and find", async () => {
     await editor.click()
@@ -151,7 +151,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     await panel.waitFor({ state: "detached" })
     if (phone) {
       const tools = await page.locator("[role=toolbar] button").filter({ visible: true }).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ top, width, height }) => ({ top, width, height })))
-      check("undo, redo and find are 44px and near the thumb", tools.length === 3 && tools.every((one) => one.width >= 44 && one.height >= 44 && one.top > 500), tools)
+      check("undo, redo, find and Done are 44px and near the thumb", tools.length === 4 && tools.every((one) => one.width >= 44 && one.height >= 44 && one.top > 500), tools)
     }
     await shot("edit-tools")
     await mode("View")
@@ -203,7 +203,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
   await chmod(file, 0o644)
   if (phone) await step("view after editing", async () => {
     await mode("View")
-    await page.locator("section[data-kind='browser'] [data-row]", { hasText: "mine" }).filter({ visible: true }).waitFor()
+    await page.locator("section[data-kind='browser'] .cm-content[contenteditable=false] .cm-line", { hasText: "mine" }).filter({ visible: true }).waitFor()
     check("edit: the view shows what was saved", true)
   })
   if (phone)
@@ -230,7 +230,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
   })
   await step("edit from the middle of a file", async () => {
     await open("long:2000")
-    if (phone) await page.locator('section[data-kind="browser"] [data-row="1999"]').filter({ visible: true }).waitFor()
+    if (phone) await page.locator('section[data-kind="browser"] .cm-line', { hasText: "value2000 " }).filter({ visible: true }).waitFor()
     await Bun.sleep(900)
     await mode("Edit")
     await editor.getByText("value2000 ").waitFor()

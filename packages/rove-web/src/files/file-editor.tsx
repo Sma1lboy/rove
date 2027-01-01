@@ -1,20 +1,15 @@
 import { Select } from "@sma1lboy/rove-ui/select.tsx"
-import { type ReactNode, useCallback, useMemo, useState } from "react"
+import { type ReactNode, useMemo } from "react"
 import { ENCODINGS, ENCODING_NAMES, type Encoding } from "../artifacts/data/decode.ts"
 import type { FileJump } from "../browser/file-jump.ts"
-import { addToMessage } from "../docs/doc-actions.tsx"
 import { SaveAlert } from "../docs/doc-head.tsx"
-import { EditorTools, type SourceTools } from "../editor/editor-tools.tsx"
-import { SourceEditor } from "../editor/lazy-editor.ts"
-import { type Passage, passageQuote } from "../editor/passage.ts"
-import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
 import { unsaved, useTextDoc } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { SOURCE_BAR } from "../ui/controls/editor.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
-import { CodePaper } from "./code-paper.tsx"
+import { CodePaper, type Writing } from "./code-paper.tsx"
 import { FileBelow, FileHead, type FileHeadProps } from "./file-head.tsx"
 import { type FileSource, fileSource } from "./file-source.ts"
 import { useOpenedAgain } from "./open-again.ts"
@@ -47,59 +42,38 @@ export function FileEditor(props: {
   taskId: string
   path: string
   shown: boolean
-  quoteTo: string
   jump?: FileJump
   mark?: FileJump
-  modes?: ReactNode
-  head?: FileHeadProps | undefined
+  head: FileHeadProps
+  write: Writing
   reading?: ReactNode
 }) {
   useLocale()
-  const { model, taskId, path, shown, quoteTo, jump, mark, modes, head, reading } = props
+  const { model, taskId, path, shown, jump, mark, head, write, reading } = props
+  const narrow = useNarrow()
   const source = useMemo(() => fileSource(model, taskId, path), [model, taskId, path])
   const { doc, state } = useTextDoc(source, shown)
-  const quote = useCallback(
-    (passage: Passage) => {
-      const text = passageQuote(source.path(), passage)
-      if (text) void addToMessage(model, { id: quoteTo }, text, false)
-    },
-    [model, source, quoteTo],
-  )
   const retry = () => void doc.refresh()
   useOpenedAgain(taskId, path, state.phase === "failed" && retry)
   const readOnly = state.disk?.readOnly
-  const [tools, setTools] = useState<SourceTools | null>(null)
   const picked = source.picked()
 
   const pick = (state.conflict?.disk?.readOnly === "encoding" ||
     (picked && state.disk?.encoding && !unsaved(state))) && (
     <EncodingPick source={source} onPick={() => void doc.readAgain()} />
   )
-  const bar = head ? (
-    <>
-      <FileHead {...head} doc={doc} />
-      <SaveAlert doc={doc} />
-    </>
-  ) : (
-    <div className={SOURCE_BAR}>
-      {modes}
-      <SaveNote doc={doc} />
-      {pick && <span className="ml-auto flex min-w-0 shrink-99">{pick}</span>}
-      {state.phase === "ready" && !readOnly && <EditorTools tools={tools} />}
-    </div>
-  )
-
   const page = (body: ReactNode) =>
-    head ? (
-      <FileBelow>
-        {bar}
-        {body}
-      </FileBelow>
-    ) : (
+    narrow ? (
       <>
-        {bar}
+        <SaveAlert doc={doc} />
         {body}
       </>
+    ) : (
+      <FileBelow>
+        <FileHead {...head} doc={doc} />
+        <SaveAlert doc={doc} />
+        {body}
+      </FileBelow>
     )
 
   if (state.phase === "loading" || state.phase === "failed")
@@ -131,20 +105,5 @@ export function FileEditor(props: {
         {t(!readOnly ? "editor.fileGone" : readOnly === "too-large" ? "editor.fileTooLarge" : "editor.fileNotText")}
       </p>,
     )
-  if (head) return <CodePaper doc={doc} source={source} head={head} pick={pick} jump={jump} mark={mark} />
-  return page(
-    <>
-      <ConflictBar doc={doc} />
-      <SourceEditor
-        doc={doc}
-        label={source.name}
-        lineNumbers
-        jump={jump}
-        mark={mark}
-        quoteKey={source.key}
-        onQuote={quote}
-        onTools={setTools}
-      />
-    </>,
-  )
+  return <CodePaper doc={doc} source={source} head={head} pick={pick} jump={jump} mark={mark} write={write} />
 }

@@ -9,12 +9,13 @@ import {
   undoDepth,
 } from "@codemirror/commands"
 import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search"
-import { Compartment, EditorState, type Extension } from "@codemirror/state"
+import { Compartment, EditorState, type Extension, Prec } from "@codemirror/state"
 import { EditorView, keymap, lineNumbers as numbers } from "@codemirror/view"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { type FileJump, type FilePlace, jumpRanges, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { passageHosts } from "../transcript/quote-selection.tsx"
@@ -66,6 +67,15 @@ const LOOK = EditorView.theme({
     fontSize: "var(--fs-meta)",
   },
 })
+
+const stillness = (still: boolean): Extension =>
+  still
+    ? [
+        EditorView.editable.of(false),
+        EditorView.editorAttributes.of({ class: "cm-still" }),
+        Prec.highest(EditorState.readOnly.of(true)),
+      ]
+    : []
 
 const phrases = () =>
   EditorState.phrases.of({
@@ -125,6 +135,7 @@ export function SourceEditor(props: {
   goTo?: Passage | null
   onTools?: (tools: SourceTools | null) => void
   bubble?: HTMLElement
+  still?: boolean
 }) {
   const {
     doc,
@@ -138,12 +149,14 @@ export function SourceEditor(props: {
     marks,
     goTo,
     bubble,
+    still = false,
   } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   const place = useRef<KeptPlace | null>(null)
+  const writable = useRef<Compartment | null>(null)
   const quote = useRef(props.onQuote)
   quote.current = props.onQuote
   const note = useRef(props.onNote)
@@ -159,6 +172,7 @@ export function SourceEditor(props: {
     const parent = host.current
     if (!parent) return
     const language = new Compartment()
+    writable.current = new Compartment()
     const spoken = languageFor(doc.source.name)
     const later = spoken instanceof Promise ? spoken : null
     const say = ({ state }: EditorView) =>
@@ -173,11 +187,12 @@ export function SourceEditor(props: {
       parent,
       state: startState(readOnly ? null : doc.slot, doc.state.get().text, ending, [
         EditorState.readOnly.of(readOnly),
+        writable.current.of(stillness(still)),
         EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?|\n/g, ending)),
         phrases(),
         history(),
         findPanel(
-          () => bubble !== undefined || !isNarrow(),
+          () => !isNarrow(),
           (panel) => flushSync(() => setFind(panel)),
         ),
         highlightSelectionMatches(),
@@ -232,6 +247,13 @@ export function SourceEditor(props: {
     }
   }, [doc, ending, label, lineNumbers, readOnly, locale, placeKey, bubble])
 
+  useEffect(() => {
+    const view = editor.current
+    if (!view || !writable.current) return
+    if (still) view.contentDOM.blur()
+    view.dispatch({ effects: writable.current.reconfigure(stillness(still)) })
+  }, [still])
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `outside` counts the replacements that did not come from this editor
   useEffect(() => {
     const view = editor.current
@@ -264,7 +286,7 @@ export function SourceEditor(props: {
     if (!el || !quoteKey) return
     passageHosts.set(el, {
       ownsSelection: true,
-      ...(bubble ? { floats: () => false } : {}),
+      ...(bubble && !isTouch() ? { floats: () => false } : {}),
       pick: () => {
         const picked = editor.current && selectedPassage(editor.current)
         return picked ? () => quote.current?.(picked) : null

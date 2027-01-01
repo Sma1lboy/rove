@@ -11,7 +11,7 @@ export interface SourceTools {
   readonly find: () => void
 }
 
-export function EditorTools({ tools }: { tools: SourceTools | null }) {
+export function EditorTools({ tools, reading = false }: { tools: SourceTools | null; reading?: boolean }) {
   const tool = (icon: IconName, label: string, off: boolean, run?: () => void) => (
     <Button variant="icon" className={FIND_HIT} aria-label={label} title={label} disabled={off} onClick={run}>
       <Icon name={icon} />
@@ -24,8 +24,8 @@ export function EditorTools({ tools }: { tools: SourceTools | null }) {
       aria-label={t("docs.edit")}
       onMouseDown={(e) => e.preventDefault()}
     >
-      {tool("undo", t("rich.undo"), !tools?.canUndo, tools?.undo)}
-      {tool("forward", t("rich.redo"), !tools?.canRedo, tools?.redo)}
+      {!reading && tool("undo", t("rich.undo"), !tools?.canUndo, tools?.undo)}
+      {!reading && tool("forward", t("rich.redo"), !tools?.canRedo, tools?.redo)}
       {tool("search", t("editor.findReplace"), !tools, tools?.find)}
     </span>
   )

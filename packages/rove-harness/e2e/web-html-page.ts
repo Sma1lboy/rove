@@ -106,6 +106,7 @@ const looking = (phone: boolean) => async (context: BrowserContext, task: string
 
   await quickAgain(page, phone)
   await toCode(page, phone)
+  if (phone) await button(page, "Edit").click()
   const code = panel(page).locator("[data-file-code] .cm-content").filter({ visible: true })
   await code.click()
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End")

@@ -257,7 +257,7 @@ const chatOn = (phone: boolean) => async (context: BrowserContext) => {
     await back()
     await link("code.ts").first().click()
     await panel(page).getByText("beta").first().waitFor()
-    const line = panel(page).locator(phone ? '[data-row="199"]' : ".cm-line", { hasText: "beta" }).filter({ visible: true }).first()
+    const line = panel(page).locator(".cm-line", { hasText: "beta" }).filter({ visible: true }).first()
     const near = async () => {
       const box = await line.boundingBox().catch(() => null)
       return box !== null && box.y > 60 && box.y < 840

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
-import { pageMenu } from "../browser/phone-browser-more.tsx"
+import { usePageMenu } from "../browser/phone-browser-more.tsx"
 import { EditorTools, type SourceTools } from "../editor/editor-tools.tsx"
 import { RichEditor, SourceEditor } from "../editor/lazy-editor.ts"
 import { mixedLineEndings } from "../editor/mixed-endings.ts"
@@ -143,17 +143,8 @@ export function DocView({
   }, [ready, jump, doc, show])
   const relist = () => void requestRemembered(model, "doc.list", { taskId: task.id }).catch(() => {})
   const menu = () => docMenu(model, latest.current, { name, path: source.path() }, relist)
-  const menuNow = useRef(menu)
-  menuNow.current = menu
   const narrow = useNarrow()
-  useEffect(() => {
-    if (!narrow || !shown) return
-    const items = () => menuNow.current()
-    pageMenu.items = items
-    return () => {
-      if (pageMenu.items === items) pageMenu.items = null
-    }
-  }, [narrow, shown])
+  usePageMenu(narrow && shown, menu)
   const gone = state.phase === "gone" && shown
   useEffect(() => {
     if (!gone) return

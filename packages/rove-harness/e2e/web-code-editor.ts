@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { attempt, panel, quick } from "./combined/open.ts"
 import { end, has, words } from "./cross/page.ts"
-import { WIDE, check, editor, home, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, editor, home, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const LONG_LINE = `  box{display:flex;justify-content:space-between;align-items:baseline;margin-inline-start:12px;letter-spacing:.02em;color:var(--first-quiet-colour)}`
@@ -232,7 +232,63 @@ const large = async (context: BrowserContext, task: string) => {
     })
 }
 
+const phone = async (context: BrowserContext, task: string) => {
+  const dir = await worktree(home, task)
+  const disk = () => readFile(join(dir, "hand.ts"), "utf8")
+  await writeFile(join(dir, "hand.ts"), CODE)
+  const page = await visit(context, task, true)
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).last().tap()
+  const typing = () => code(page).getAttribute("contenteditable")
+  const number = (n: number) => panel(page).locator(".cm-lineNumbers .cm-gutterElement").getByText(String(n), { exact: true })
+
+  await attempt(page, "phone: reading and typing", async () => {
+    await quick(page, true, "hand.ts")
+    await line(page, "const inner").waitFor()
+    await page.waitForTimeout(600)
+    check("phone: a file opens to read, and a tap brings no keyboard", (await typing()) === "false")
+    const before = await line(page, "const inner").boundingBox()
+    const edit = await page.locator("[data-code-tools]").getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).boundingBox()
+    check("phone: Edit is where the thumb is", !!edit && edit.y > 600 && edit.x > 195 && edit.height >= 44, edit)
+    await press("Edit")
+    check("phone: and lets you type", await until(async () => (await typing()) === "true"))
+    const after = await line(page, "const inner").boundingBox()
+    check("phone: no line moves when typing starts", JSON.stringify(before) === JSON.stringify(after), { before, after })
+    await end(page)
+    await page.keyboard.type("// by hand\n")
+    check("phone: what is typed is saved", await until(async () => (await disk()) === `${CODE}// by hand\n`), await disk())
+    await shoot(page, "phone-typing")
+    await press("Done")
+    check("phone: Done puts the keyboard away", await until(async () => (await typing()) === "false" && (await page.evaluate(() => document.activeElement === document.body))))
+  })
+
+  await attempt(page, "phone: folding", async () => {
+    await number(1).tap()
+    check("phone: a tap on a line's number folds it", await until(async () => !(await code(page).innerText()).includes("const inner")))
+    await number(1).tap()
+    check("phone: and another opens it", await until(async () => (await code(page).innerText()).includes("const inner")))
+  })
+
+  await attempt(page, "phone: a comment", async () => {
+    await line(page, "const inner").evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const chosen = document.getSelection()
+      chosen?.removeAllRanges()
+      chosen?.addRange(range)
+    })
+    await page.locator("[data-note-selection]").filter({ visible: true }).tap()
+    await panel(page).locator("[data-doc-note-form] textarea").fill("say why one is added")
+    await press("Add note")
+    await panel(page).locator("[data-doc-notes]").getByRole("button", { name: /^1 note/ }).waitFor()
+    check("phone: code is commented on while reading", await until(async () => (await panel(page).locator(".cm-passage").first().innerText()).includes("const inner")))
+    const [tools, bar] = [await page.locator("[data-code-tools]").getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).boundingBox(), await panel(page).locator("[data-doc-notes]").boundingBox()]
+    check("phone: and the notes do not cover Edit", !!tools && !!bar && tools.y + tools.height <= bar.y, { tools, bar })
+    await shoot(page, "phone-note")
+  })
+}
+
 await walk([
   ["working", WIDE, working],
   ["large", WIDE, large],
+  ["phone", PHONE, phone],
 ])
