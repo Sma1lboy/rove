@@ -84,7 +84,7 @@ Files live under `~/.rove/weixin/` (or `$ROVE_HOME_DIR/.rove/weixin/`), director
 | File | Holds |
 |---|---|
 | `account.json` | Bot id, token, owner, allowed users, the Rove bot that answers |
-| `state.json` | Poll position, reply windows, refused senders |
+| `state.json` | Poll position, reply windows, refused senders, recent message ids |
 | `undelivered.jsonl` | Failed or out-of-window outbound messages |
 
 Bot tokens are never written to the daemon log.
