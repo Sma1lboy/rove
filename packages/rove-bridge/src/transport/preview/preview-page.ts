@@ -110,8 +110,18 @@ var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=new RegExp(${JS
 });
 ${relayed ? `${FIND_OUTER}\n${COOKIES_IN_OUTER}` : cookiesByRequest(own)}
 if("cookieStore" in window)Object.defineProperty(window,"cookieStore",{configurable:true,value:undefined});
-${relayed ? `if(parent!==outer)return;\n${linkTo("OWN")}` : linkScript("ROVE")}
+${relayed ? `if(parent!==outer)return;\n${linkTo("OWN")}` : `${CALLS_ANOTHER_PORT}\n${linkScript("ROVE")}`}
 })();`
+
+const CALLS_ANOTHER_PORT = `var told=false,fetched=window.fetch,opens=XMLHttpRequest.prototype.open;
+var failed=function(raw){
+  var to=URL.parse?URL.parse(raw,location.href):new URL(raw,location.href);
+  if(told||!to||to.origin===location.origin||LOOP.test(to.origin)||!/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$/.test(to.hostname))return;
+  fetched(to.origin,{mode:"no-cors",credentials:"omit"}).then(function(){told=true;parent.postMessage({type:"rove.preview.calls"},ROVE)},function(){});
+};
+window.fetch=function(input,init){return fetched.call(this,input,init).catch(function(e){if(e instanceof TypeError)failed(input&&input.url||String(input));throw e})};
+XMLHttpRequest.prototype.open=function(method,url){this.addEventListener("error",function(){failed(String(url))});return opens.apply(this,arguments)};
+addEventListener("error",function(e){var el=e.target;if(el instanceof HTMLScriptElement||el instanceof HTMLLinkElement)failed(el.src||el.href)},true);`
 
 const POLICY_META =
   /<meta\b[^>]*(?:\bhttp-equiv\s*=\s*["']?content-security-policy|\bname\s*=\s*["']?referrer\b)[^>]*>/gi
