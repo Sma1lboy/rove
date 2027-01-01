@@ -60,15 +60,17 @@ function foldedTools(bar: Element | null): MenuItem[] {
     .sort((a, b) => Number("unavailable" in a) - Number("unavailable" in b))
 }
 
-export function BrowserMoreTools({ on }: { on: boolean }) {
+export function BrowserMoreTools({ on, also }: { on: boolean; also?: readonly MenuItem[] | undefined }) {
   return (
-    <div className={BROWSER_MORE}>
+    <div className={also ? "contents" : BROWSER_MORE}>
       <Button
         variant={on ? "iconOn" : "icon"}
         title={t("browser.moreTools")}
         aria-label={t("browser.moreTools")}
         aria-haspopup="menu"
-        onClick={(e: MouseEvent) => openMenu(e, foldedTools((e.currentTarget as Element).closest("form")))}
+        onClick={(e: MouseEvent) =>
+          openMenu(e, [...(also ?? []), ...foldedTools((e.currentTarget as Element).closest("form"))])
+        }
       >
         <Icon name="more" narrow="md" />
       </Button>

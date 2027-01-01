@@ -50,7 +50,7 @@ export const BROWSER_MACHINE =
 export const BROWSER_FRAME =
   "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none in-data-shooting:pointer-events-none in-data-shooting:rounded-none"
 export const ARTIFACT_FRAME =
-  "min-h-0 min-w-0 w-full flex-1 border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
+  "min-h-0 min-w-0 w-full flex-1 border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none in-data-shooting:pointer-events-none"
 export const ARTIFACT_NOTE =
   "m-0 line-clamp-3 flex-none px-3 py-1 font-sans text-meta [overflow-wrap:anywhere] text-subtle-foreground"
 export const BROWSER_STAGE =

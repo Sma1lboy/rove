@@ -158,7 +158,7 @@ export const MANIFEST: readonly Entry[] = [
     id: "html-preview-images",
     caption: "An HTML file from Files, with its relative images",
     on: ["desktop", "phone"],
-    steps: [{ click: "Fix login redirect loop" }, { click: { label: "Files" } }, { click: "docs" }, { click: "report.html" }, { wait: "Source" }],
+    steps: [{ click: "Fix login redirect loop" }, { click: { label: "Files" } }, { click: "docs" }, { click: "report.html" }, { wait: { css: '[aria-label="Mark up this page"]' } }],
     phoneSteps: [
       { click: "Fix login redirect loop" },
       { wait: { css: '[aria-label^="Views"]' } },

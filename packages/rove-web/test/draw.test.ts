@@ -29,7 +29,15 @@ test("what a page sends as its drawing is checked before it is used", () => {
   const good = { svg: "<svg ></svg>", width: 390, height: 200.5, gaps: [{ what: "video", share: 0.2, marked: true }] }
   expect(drawingOf(good)).toEqual(good as never)
   expect(drawingOf({ ...good, gaps: [{ what: "<b>" }, null] })?.gaps).toEqual([])
-  for (const bad of [null, "x", { ...good, svg: "<html>" }, { ...good, width: 1e9 }, { ...good, height: Number.NaN }])
+  expect(drawingOf({ ...good, gaps: [{ what: "font", share: -5 }] })?.gaps[0]?.share).toBe(0)
+  for (const bad of [
+    { ...good, width: 9000, height: 9000 },
+    null,
+    "x",
+    { ...good, svg: "<html>" },
+    { ...good, width: 1e9 },
+    { ...good, height: Number.NaN },
+  ])
     expect(drawingOf(bad)).toBeNull()
 })
 

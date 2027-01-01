@@ -9,6 +9,7 @@ import {
   hasDesktopBrowser,
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
+import type { FilePlace } from "../browser/file-jump.ts"
 import { openedAgain } from "../files/open-again.ts"
 import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow, returnedPlace } from "../shell/layout.ts"
@@ -28,6 +29,7 @@ import {
 import {
   type Column,
   type DiffColumn,
+  type FileFace,
   type PanelKind,
   type TaskPanel,
   closeColumn,
@@ -271,11 +273,11 @@ export function openDiff(view: Preview, auto?: true): void {
   openedAgain(view.taskId, view.path)
 }
 
-export function openFile(taskId: string, path: string, place?: Parameters<typeof showFile>[3]): void {
+export function openFile(taskId: string, path: string, place?: FilePlace, face?: FileFace): void {
   rememberFile(taskId, path)
   clearPanelDismissed(taskId, "files")
   clearPanelDismissed(taskId, "browser")
-  editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, place))
+  editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, place, face))
   front(taskId, "browser")
   if (isNarrow()) narrowTo(taskId, "browser")
   openedAgain(taskId, path)

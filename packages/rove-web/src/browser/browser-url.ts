@@ -1,4 +1,5 @@
 import { siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+import { artifactKind } from "../artifacts/artifact.ts"
 
 export type Frameable = "yes" | "self" | "unreachable" | "remote" | "proxy"
 
@@ -7,6 +8,14 @@ const FILE = "file:"
 export const fileAddress = (path: string): string => `${FILE}${path}`
 
 export const filePath = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null)
+
+const CODE = "code:"
+
+export const sourceAddress = (path: string): string => `${CODE}${path}`
+
+export const sourceOf = (url: string): string | null => (url.startsWith(CODE) ? url.slice(CODE.length) : null)
+
+export const isWebPage = (path: string): boolean => artifactKind(path) === "html"
 
 const DOC = "doc:"
 

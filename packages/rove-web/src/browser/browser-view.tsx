@@ -1,14 +1,19 @@
 import { hostOf, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
+import { PageMarkup } from "../artifacts/page-view.tsx"
+import { useLeftInCode } from "../files/left-in-code.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
 import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
+import { openFile } from "../panels/panel-state.ts"
 import { PreviewHost } from "../sessions/preview-host.tsx"
 import { useNarrow } from "../shell/layout.ts"
+import { narrowBack } from "../shell/nav-history.ts"
 import { useStore } from "../store.ts"
 import {
   BROWSER,
@@ -36,7 +41,16 @@ import { useLoopbackProbe } from "./browser-loopback-probe.ts"
 import { PickButton } from "./browser-pick.tsx"
 import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
 import { type BrowserTab, type FrameMove, browserTabLabel, browserUrl } from "./browser-tabs.ts"
-import { canFrame, filePath, fileShown, frameNote, isLoopbackHost, normalizePath, normalizeUrl } from "./browser-url.ts"
+import {
+  canFrame,
+  filePath,
+  fileShown,
+  frameNote,
+  isLoopbackHost,
+  isWebPage,
+  normalizePath,
+  normalizeUrl,
+} from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader, useReloads } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
@@ -82,6 +96,7 @@ export function BrowserView({
   const path = filePath(url)
   const address = path === null ? url : fileShown(path, root)
   const reader = useFileReader(model, taskId, path)
+  useLeftInCode(taskId, tab, reader)
   const [settled, setSettled] = useState(0)
   const [problem, setProblem] = useState<"invalid" | null>(null)
   const [reloads, readAgain] = useReloads(path)
@@ -105,6 +120,7 @@ export function BrowserView({
   const far = Boolean(home && site && (site.host === "localhost" || lan))
   const isNative = hasDesktopBrowser() && !far
   const narrow = useNarrow()
+  const page = path !== null && isWebPage(path)
   const barless = narrow && path !== null
   const [direct, setDirect] = useState(openedDirect)
   const verdict =
@@ -305,17 +321,19 @@ export function BrowserView({
       </button>
     </>
   )
+  const markable = framed || page
+  const markOn = annotating && markable
   const acts = (
     <>
       {native?.state && framed && <BrowserOwnerSwitch owner={native.state.owner} onPick={native.setOwner} />}
-      <div className={BROWSER_TOOLS_MID} data-browser-tool="">
-        {(canCapture() || isNative || (verdict === "proxy" && !inIosApp())) && (
+      <div className={page ? "contents" : BROWSER_TOOLS_MID} data-browser-tool="">
+        {(page || canCapture() || isNative || (verdict === "proxy" && !inIosApp())) && (
           <Button
-            variant={annotating && framed ? "iconOn" : "icon"}
-            disabled={!framed}
+            variant={markOn ? "iconOn" : "icon"}
+            disabled={!markable}
             title={t("browser.annotate")}
             aria-label={t("browser.annotate")}
-            aria-pressed={annotating && framed}
+            aria-pressed={markOn}
             onClick={() => setAnnotating(!annotating)}
           >
             <Icon name="edit" narrow="md" />
@@ -335,15 +353,20 @@ export function BrowserView({
       </div>
       <div className={BROWSER_TOOLS_WIDE} data-browser-tool="">
         {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
-        <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />
+        {!page && <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />}
       </div>
-      <BrowserMoreTools on={annotating && framed} />
+      <BrowserMoreTools
+        on={markOn}
+        also={
+          page ? [{ label: t("artifact.source"), run: () => openFile(taskId, path, undefined, "code") }] : undefined
+        }
+      />
     </>
   )
 
   const markup = annotating && (
     <BrowserAnnotate
-      key={native ? reloads : `${reloads}#${loads}#${frameSrc}`}
+      key={page || native ? reloads : `${reloads}#${loads}#${frameSrc}`}
       model={model}
       taskId={taskId}
       url={url}
@@ -351,11 +374,19 @@ export function BrowserView({
       frame={frame}
       nativeId={native?.state?.id}
       onClose={() => setAnnotating(false)}
+      onSent={
+        barless
+          ? () => {
+              setAnnotating(false)
+              narrowBack()
+            }
+          : undefined
+      }
     />
   )
 
   return (
-    <div className={BROWSER}>
+    <div className={`${BROWSER} relative`}>
       <AddressBar
         address={address}
         path={path}
@@ -387,22 +418,24 @@ export function BrowserView({
       )}
       {path !== null ? (
         reader && (
-          <PreviewHost
-            key={tab.id}
-            model={model}
-            view={{
-              ...reader,
-              scope: "working",
-              file: true,
-              ...(reader.taskId === taskId ? {} : { borrowed: true }),
-              ...(tab.jump?.url === url ? { jump: tab.jump } : {}),
-            }}
-            notesTo={{ taskId, path }}
-            reloadAt={`${reloads}:${tab.read ?? ""}`}
-            active={shown && !hidden}
-            restored={restored}
-            onClose={onClose}
-          />
+          <PageMarkup.Provider value={page ? { stage, frame, over: markup } : null}>
+            <PreviewHost
+              key={tab.id}
+              model={model}
+              view={{
+                ...reader,
+                scope: "working",
+                file: true,
+                ...(reader.taskId === taskId ? {} : { borrowed: true }),
+                ...(tab.jump?.url === url ? { jump: tab.jump } : {}),
+              }}
+              notesTo={{ taskId, path }}
+              reloadAt={`${reloads}:${tab.read ?? ""}`}
+              active={shown && !hidden}
+              restored={restored}
+              onClose={onClose}
+            />
+          </PageMarkup.Provider>
         )
       ) : framed && leaving.card ? (
         leaving.card
@@ -447,6 +480,13 @@ export function BrowserView({
         <BrowserErrorCard message={message} retryable={retryableError} externalHref={externalHref} onRetry={retry} />
       ) : null}
       {native && framed && path === null && markup}
+      {barless && page && !annotating && (
+        <div className="absolute right-4 bottom-4">
+          <GlassButton kind="mark-up" label={t("browser.annotate")} onClick={() => setAnnotating(true)}>
+            <Icon name="edit" size="lg" />
+          </GlassButton>
+        </div>
+      )}
       {narrow && !barless && url && (
         <div className={BROWSER_TOOLS} data-browser-tools="">
           {nav}

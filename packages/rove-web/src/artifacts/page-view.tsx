@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, type RefObject, createContext, useContext, useEffect, useRef, useState } from "react"
+import { linkFile } from "../browser/preview/frame-link.ts"
 import { t } from "../i18n/index.ts"
 import {
   SANDBOX_FRAME,
@@ -11,13 +12,19 @@ import {
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useMode } from "../sessions/task-colors.ts"
-import { ARTIFACT_FRAME, ARTIFACT_NOTE } from "../ui/shell/panel.ts"
+import { ARTIFACT_FRAME, ARTIFACT_NOTE, BROWSER_STAGE } from "../ui/shell/panel.ts"
 import { readArtifactPlace, readArtifactScroll, writeArtifactPlace } from "./artifact-scroll.ts"
 import { HTML_POLICY, htmlDocument } from "./artifact.ts"
 import { type FileReply, NAMES_SHOWN, type PageBundle, bundlePage, notLoadedNames, pageSaid } from "./page-bundle.ts"
 
 export const ARTIFACT_PAGE = framePage("artifact-frame.html")
 const MAX_BLOCKED = 20
+
+export const PageMarkup = createContext<{
+  readonly stage: RefObject<HTMLDivElement | null>
+  readonly frame: RefObject<HTMLIFrameElement | null>
+  readonly over: ReactNode
+} | null>(null)
 
 export function PageView(props: {
   model: AppModel
@@ -31,7 +38,10 @@ export function PageView(props: {
   const { model, taskId, path, source, stale, reloadAt, onRead } = props
   const mode = useMode()
   const scrollKey = `${taskId}\0${path}`
-  const frame = useRef<HTMLIFrameElement>(null)
+  const own = useRef<HTMLIFrameElement>(null)
+  const markup = useContext(PageMarkup)
+  const frame = markup?.frame ?? own
+  const link = useRef<ReturnType<typeof linkFile> | null>(null)
   const [bundle, setBundle] = useState<PageBundle | null>(null)
   const [ready, setReady] = useState(false)
   const [shown, setShown] = useState(false)
@@ -73,12 +83,26 @@ export function PageView(props: {
     [],
   )
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another attempt is another frame
+  useEffect(() => {
+    if (!markup || scriptsOff || !frame.current) return
+    const made = linkFile(frame.current)
+    link.current = made
+    return () => {
+      link.current = null
+      made.stop()
+    }
+  }, [attempt, scriptsOff, frame, markup !== null])
+
   useKeepFocus(frame)
   useFrameMessages(frame, (data) => {
     const said = pageSaid(data, location.origin)
     if (!said) return
     if (said.ready) setReady(true)
-    if (said.shown) setShown(true)
+    if (said.shown) {
+      setShown(true)
+      link.current?.shown()
+    }
     if (said.refused) setRefused(true)
     if (said.place) writeArtifactPlace(scrollKey, said.place)
     const uri = said.blocked
@@ -96,7 +120,7 @@ export function PageView(props: {
       scroll: readArtifactScroll(scrollKey),
       place: readArtifactPlace(scrollKey),
     })
-  }, [ready, bundle, scriptsOff, mode, scrollKey])
+  }, [ready, bundle, scriptsOff, mode, scrollKey, frame])
 
   const names = notLoadedNames(bundle?.notLoaded ?? [], blocked)
   const listed = names.slice(0, NAMES_SHOWN).join(", ")
@@ -109,25 +133,28 @@ export function PageView(props: {
           {fill(t("artifact.notLoaded"), { files: rest > 0 ? `${listed} +${rest}` : listed })}
         </p>
       )}
-      {scriptsOff ? (
-        <iframe
-          key="static"
-          title={path}
-          sandbox=""
-          srcDoc={bundle ? htmlDocument(bundle.html, mode, HTML_POLICY) : undefined}
-          className={ARTIFACT_FRAME}
-        />
-      ) : (
-        <iframe
-          key={`live-${attempt}`}
-          ref={frame}
-          title={path}
-          {...SANDBOX_FRAME}
-          src={ARTIFACT_PAGE}
-          onLoad={onLoad}
-          className={`${ARTIFACT_FRAME} ${shown ? (stale ? "opacity-50 select-none" : "") : "opacity-0"}`}
-        />
-      )}
+      <div ref={markup?.stage} className={BROWSER_STAGE}>
+        {scriptsOff ? (
+          <iframe
+            key="static"
+            title={path}
+            sandbox=""
+            srcDoc={bundle ? htmlDocument(bundle.html, mode, HTML_POLICY) : undefined}
+            className={ARTIFACT_FRAME}
+          />
+        ) : (
+          <iframe
+            key={`live-${attempt}`}
+            ref={frame}
+            title={path}
+            {...SANDBOX_FRAME}
+            src={ARTIFACT_PAGE}
+            onLoad={onLoad}
+            className={`${ARTIFACT_FRAME} ${shown ? (stale ? "opacity-50 select-none" : "") : "opacity-0"}`}
+          />
+        )}
+        {markup?.over}
+      </div>
     </>
   )
 }

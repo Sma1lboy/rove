@@ -298,3 +298,5 @@ chat-math.chromium	chromium	site web			bun e2e/web-chat-math.ts
 chat-math.webkit	webkit	site web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-math.ts
 space-hidden.chromium	chromium	web	60		ROVE_WALK_BROWSER=chromium bun e2e/web-space-hidden.ts --out /tmp/shots
 space-hidden.webkit	webkit	web webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-hidden.ts --out /tmp/shots
+html-page.chromium	chromium	web			bun e2e/web-html-page.ts
+html-page.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-html-page.ts

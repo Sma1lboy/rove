@@ -6,6 +6,7 @@ import { pixelsOf, shadeAt } from "./pixels.ts"
 
 const MOST_CHARS = 120_000_000
 const MOST_PX = 10_000
+const MOST_AREA = 32_000_000
 const MOST_GAPS = 500
 const LARGE = 0.25
 const NAMES: Readonly<Record<Lost, string>> = {
@@ -23,14 +24,18 @@ export function drawingOf(raw: unknown): Drawing | null {
   const { svg, width, height, gaps } = raw as Partial<Record<keyof Drawing, unknown>>
   const fits = (n: unknown): n is number => typeof n === "number" && n >= 1 && n <= MOST_PX
   if (typeof svg !== "string" || svg.length > MOST_CHARS || !svg.startsWith("<svg ")) return null
-  if (!fits(width) || !fits(height) || !Array.isArray(gaps)) return null
-  const known = gaps
-    .slice(0, MOST_GAPS)
-    .flatMap((one: Partial<Gap> | null): Gap[] =>
-      one && LOST.includes(one.what as Lost)
-        ? [{ what: one.what as Lost, share: Number(one.share) || 0, marked: one.marked === true }]
-        : [],
-    )
+  if (!fits(width) || !fits(height) || width * height > MOST_AREA || !Array.isArray(gaps)) return null
+  const known = gaps.slice(0, MOST_GAPS).flatMap((one: Partial<Gap> | null): Gap[] =>
+    one && LOST.includes(one.what as Lost)
+      ? [
+          {
+            what: one.what as Lost,
+            share: Math.min(1, Math.max(0, Number(one.share) || 0)),
+            marked: one.marked === true,
+          },
+        ]
+      : [],
+  )
   return { svg, width, height, gaps: known }
 }
 

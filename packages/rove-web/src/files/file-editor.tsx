@@ -48,9 +48,10 @@ export function FileEditor(props: {
   jump?: FileJump
   mark?: FileJump
   modes?: ReactNode
+  end?: ReactNode
 }) {
   useLocale()
-  const { model, taskId, path, shown, quoteTo, jump, mark, modes } = props
+  const { model, taskId, path, shown, quoteTo, jump, mark, modes, end } = props
   const source = useMemo(() => fileSource(model, taskId, path), [model, taskId, path])
   const { doc, state } = useTextDoc(source, shown)
   const quote = useCallback(
@@ -76,6 +77,7 @@ export function FileEditor(props: {
         </span>
       )}
       {state.phase === "ready" && !readOnly && <EditorTools tools={tools} />}
+      {end}
     </div>
   )
 

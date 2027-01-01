@@ -16,7 +16,7 @@ import {
   navigate,
   stepTab,
 } from "../browser/browser-tabs.ts"
-import { docOf, filePath } from "../browser/browser-url.ts"
+import { docOf, filePath, isWebPage, sourceOf } from "../browser/browser-url.ts"
 import { nativeTabTitles } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -99,6 +99,11 @@ export function closeItem(model: AppModel, task: TaskRow, item: BlockItem): void
   else if (item.kind === "term" && item.tab) closeTabAsking(model, task.id, item.tab.id)
 }
 
+const namesFile = (url: string): boolean => {
+  const path = filePath(url)
+  return path === null ? docOf(url) !== null || sourceOf(url) !== null : !isWebPage(path)
+}
+
 function pages(task: TaskRow, column: BrowserColumn, titles: Readonly<Record<string, string>>): BlockItem[] {
   const hosts = column.tabs.map((tab) => browserHost(browserUrl(tab)))
   const twice = new Set(hosts.filter((host, i) => host && hosts.indexOf(host) !== i))
@@ -109,7 +114,7 @@ function pages(task: TaskRow, column: BrowserColumn, titles: Readonly<Record<str
       kind: "page",
       label: labelFor(task.id, tab, titles, twice) || t("panel.blockPage"),
       hint: url || t("panel.blockPage"),
-      icon: docOf(url) !== null || filePath(url) !== null ? "file" : "world",
+      icon: namesFile(url) ? "file" : "world",
       closable: true,
       page: tab,
     }

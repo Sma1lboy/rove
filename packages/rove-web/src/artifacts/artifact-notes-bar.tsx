@@ -77,7 +77,7 @@ export function ArtifactNotesBar({
     if (delivered === "sent") toast(t("artifactNotes.sent", { count: list.length }))
   }
 
-  if (tucked && !open && notes.length === 0) return null
+  if (tucked && !open && notes.length === 0 && !form.where.trim() && !form.body.trim()) return null
   return (
     <div className="flex max-h-1/2 min-h-0 flex-none flex-col border-t-hairline border-line font-sans text-meta">
       <div className="flex items-center gap-3 px-3 py-2 narrow:px-2">
