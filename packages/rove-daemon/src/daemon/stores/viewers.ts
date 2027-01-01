@@ -19,6 +19,8 @@ export interface Viewer extends ViewerInfo {
   readonly tabId?: string
 }
 
+export const onPhone = (viewer: ViewerInfo): boolean => viewer.surface === "web" && viewer.narrow === true
+
 const SURFACES: readonly string[] = ["tui", "web", "phone"]
 
 export function parseViewerInfo(payload: Record<string, unknown>, viewer: string): ViewerInfo {

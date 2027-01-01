@@ -14,7 +14,7 @@ import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow, returnedPlace } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { type Preview, newSession, page } from "../ui.ts"
-import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
+import { type PanelPush, applyBehind, applyPlan, planPanelPush } from "./panel-contract.ts"
 import { forgetTrail, narrowTo, narrowView } from "./panel-layout.ts"
 import {
   clearBrowserDismissed,
@@ -459,6 +459,10 @@ export function focusDesktopBrowserTab(opts: {
 
 export function applyPanelPush(push: PanelPush, hereTaskId: string | null): void {
   const plan = planPanelPush(push, { taskId: hereTaskId, narrow: isNarrow() })
+  if (!plan.reload && isNarrow() && hereTaskId === push.taskId && narrowView.get() === plan.tab) {
+    editPanel(push.taskId, (panel) => applyBehind(panel, plan))
+    return
+  }
   if (!plan.reload && isPanelDismissed(push.taskId, push.view)) {
     if (push.view === "browser") {
       updateSilentBrowser(push.taskId, (panel) => applyPlan(panel, plan, push.at))

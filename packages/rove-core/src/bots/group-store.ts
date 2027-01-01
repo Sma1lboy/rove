@@ -11,6 +11,7 @@ import {
   GROUP_TURN_MS,
   type GroupFile,
   type GroupMember,
+  type GroupPage,
   type GroupPost,
   type GroupQueued,
   type GroupQuote,
@@ -294,11 +295,12 @@ export function readMessage(id: string, ref: string): { quote: GroupQuote; threa
 
 type BotPost = Pick<GroupTurn, "author" | "call" | "status" | "fault">
 
-function startTurn(old: BotGroup, { text, files, quote, thread }: GroupPost, by?: BotPost) {
+function startTurn(old: BotGroup, { text, files, pages, quote, thread }: GroupPost, by?: BotPost) {
   const group = { ...old, seq: old.seq + 1, updated: Math.max(Date.now(), old.updated + 1) }
   const turn: SavedTurn = {
     text,
     ...(files && { files }),
+    ...(pages && { pages }),
     ...(quote && { quote }),
     ...(thread && { thread }),
     ...by,
@@ -381,15 +383,15 @@ export function postBotMessage(
   by: BotPost,
   replyTo?: string,
   files?: readonly GroupFile[],
+  pages?: readonly GroupPage[],
 ): { seq: number; again?: true } {
   return locked(id, ({ group }) => {
     for (let seq = group.seq; seq > 0 && seq > group.seq - DEDUPE_TURNS && by.call; seq--) {
       const seen = readTurn(id, seq)
       if (seen.call === by.call && seen.author?.taskId === by.author?.taskId) return { seq, again: true as const }
     }
-    return {
-      seq: startTurn(group, resolvePost(id, { text, ...(files?.length ? { files } : {}) }, replyTo), by).turn.seq,
-    }
+    const post = { text, ...(files?.length ? { files } : {}), ...(pages?.length ? { pages } : {}) }
+    return { seq: startTurn(group, resolvePost(id, post, replyTo), by).turn.seq }
   })
 }
 

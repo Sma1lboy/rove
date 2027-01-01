@@ -170,6 +170,38 @@ test("manual collapse suppresses agent panel-show reopen and updates parked tab 
   expect(columnOf(keptPanel("F"), "browser")).toMatchObject({ kind: "browser" })
 })
 
+test("on a phone a page an agent opens waits behind the page being read, and is the one shown otherwise", async () => {
+  const { narrowView } = await import("../src/panels/panel-layout.ts")
+  const wide = window.matchMedia
+  Object.assign(window, { matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) })
+  const browser = () => {
+    const col = columnOf(keptPanel("PH"), "browser")
+    if (col?.kind !== "browser") throw new Error("no browser")
+    return { urls: col.tabs.map(browserUrl), shown: browserUrl(col.tabs.find((tab) => tab.id === col.active)!) }
+  }
+  try {
+    narrowView.set("chat")
+    applyPanelPush({ taskId: "PH", view: "files", path: "index.html", at: 1 }, "PH")
+    expect(narrowView.get()).toBe("chat")
+    expect(browser()).toEqual({ urls: ["file:index.html"], shown: "file:index.html" })
+
+    narrowView.set("browser")
+    applyPanelPush({ taskId: "PH", view: "files", path: "menu.html", at: 2 }, "PH")
+    applyPanelPush({ taskId: "PH", view: "browser", url: "http://localhost:3000/", at: 3 }, "PH")
+    expect(browser()).toEqual({
+      urls: ["file:index.html", "file:menu.html", "http://localhost:3000/"],
+      shown: "file:index.html",
+    })
+
+    narrowView.set("chat")
+    applyPanelPush({ taskId: "PH", view: "files", path: "menu.html", at: 4 }, "PH")
+    expect(browser().shown).toBe("file:menu.html")
+  } finally {
+    narrowView.set("terminal")
+    Object.assign(window, { matchMedia: wide })
+  }
+})
+
 test("focusDesktopBrowserTab ignores wrong-session auto-open and respects dismissal unless forced", () => {
   focusDesktopBrowserTab({
     taskId: "BG",
