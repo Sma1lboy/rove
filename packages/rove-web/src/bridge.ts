@@ -1,6 +1,6 @@
 import { BridgeRequestError, type ConnState, type ConnView, type Hello } from "./bridge/contract.ts"
 import type { Pending, Unsent } from "./bridge/pending.ts"
-import { plainError } from "./bridge/plain-error.ts"
+import { ANSWER_TEXT, plainError } from "./bridge/plain-error.ts"
 import { COALESCED_OPS, READ_OPS } from "./bridge/read-ops.ts"
 import { CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
@@ -17,12 +17,6 @@ import { dropSend, logged, onceKey, recordSend } from "./unsent/log.ts"
 export { BridgeRequestError, type ConnState, type ConnView, type Hello }
 
 const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]cli[\\/][^\\/]+\.js/
-
-const ANSWER_TEXT: Readonly<Record<string, string>> = {
-  ANSWER_TOO_LARGE: "connect.answerTooLarge",
-  ANSWER_WAITS: "connect.answerWaits",
-  WORKTREE_GONE: "connect.folderGone",
-}
 
 const DEDUPED_MS = 10 * 60_000
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
@@ -53,6 +47,7 @@ const ONE_SHOTS_KEPT = 50
 
 export class BridgeClient {
   readonly replaced: Store<boolean> = createStore(false)
+  readonly misunderstood: Store<number> = createStore(0)
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
   private ws: WebSocket | null = null
   private nextId = 1
@@ -127,6 +122,7 @@ export class BridgeClient {
   }
 
   private refusal(code: string, message: string, detail?: Readonly<Record<string, unknown>>): BridgeRequestError {
+    if (code === "UNKNOWN_OP" || code === "BAD_ARGS") this.misunderstood.set(this.misunderstood.get() + 1)
     if (typeof detail?.machine === "string" || !OLD_FILE_GONE.test(message))
       return new BridgeRequestError(code, message, detail)
     this.replaced.set(true)

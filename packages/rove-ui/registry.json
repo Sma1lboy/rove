@@ -853,6 +853,11 @@
           "target": "@ui/rove/pull-down.ts"
         },
         {
+          "path": "src/dialog-parts/submit.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/dialog-parts/submit.ts"
+        },
+        {
           "path": "src/dialog-parts/typed-fields.ts",
           "type": "registry:ui",
           "target": "@ui/rove/dialog-parts/typed-fields.ts"

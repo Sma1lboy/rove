@@ -15,3 +15,9 @@ export function plainError(message: string): string {
   }
   return message
 }
+
+export const ANSWER_TEXT: Readonly<Record<string, string>> = {
+  ANSWER_TOO_LARGE: "connect.answerTooLarge",
+  ANSWER_WAITS: "connect.answerWaits",
+  WORKTREE_GONE: "connect.folderGone",
+}

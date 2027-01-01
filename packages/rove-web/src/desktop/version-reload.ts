@@ -93,6 +93,18 @@ export function browserDeps(offer?: (reload: () => void) => void): VersionWatchD
 }
 
 const BUILD_CHECK_GAP_MS = 10_000
+const LOOK_MS = 100
+const PRESS_MS = 1000
+const rest = (ms: number) => new Promise((next) => setTimeout(next, ms))
+
+async function untilSafe(deps: VersionWatchDeps, wanted: () => boolean, askAgainMs = 1000): Promise<void> {
+  const mayReload = () => wanted() || deps.safe?.() !== false
+  do {
+    while (!mayReload()) await rest(LOOK_MS)
+    for (let ms = 0; ms < PRESS_MS && !wanted(); ms += LOOK_MS) await rest(LOOK_MS)
+    while (deps.reachable && !(await deps.reachable())) await rest(askAgainMs)
+  } while (!mayReload())
+}
 
 export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps = browserDeps()): () => void {
   let served: string | null = null
@@ -158,26 +170,41 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
     }
     settle()
   }
+  let newer: string | null = null
+  const reloadOnceSafe = async (version: string) => {
+    const idle = newer === null
+    newer = version
+    if (!idle) return
+    await untilSafe(deps, () => newer === null)
+    const target = newer
+    newer = null
+    if (target !== null) reloadFor(RELOADED_FOR, target)
+  }
   const stopConn = client.conn.subscribe(() => {
     const { state, hello } = client.conn.get()
     if (state !== "open" || !hello) return
     void checkBuild(true)
     const action = versionAction(served, hello.roveVersion, read(RELOADED_FOR))
     if (action === "adopt") served = hello.roveVersion
-    if (action === "reload") reloadFor(RELOADED_FOR, hello.roveVersion)
+    if (action !== "reload") newer = null
+    else if (deps.safe?.() === false) void reloadOnceSafe(hello.roveVersion)
+    else reloadFor(RELOADED_FOR, hello.roveVersion)
   })
   if (!build) return stopConn
+  const stopRefused = client.misunderstood?.subscribe(() => {
+    offered = null
+    settle()
+  })
   const onVisibility = () => void checkBuild(false)
   build.visibility.addEventListener("visibilitychange", onVisibility)
   return () => {
     stopConn()
+    stopRefused?.()
     build.visibility.removeEventListener("visibilitychange", onVisibility)
   }
 }
 
 const CHUNK_RELOAD_GAP_MS = 10_000
-const LOOK_MS = 100
-const PRESS_MS = 1000
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
@@ -198,14 +225,9 @@ export function reloadOnStaleChunk(
   }
   const wanted = () => urgent || chunkWanted()
   const mayReload = () => wanted() || deps.safe?.() !== false
-  const rest = (ms: number) => new Promise((next) => setTimeout(next, ms))
   const reloadOnceReachable = async () => {
     waiting = true
-    do {
-      while (!mayReload()) await rest(LOOK_MS)
-      for (let ms = 0; ms < PRESS_MS && !wanted(); ms += LOOK_MS) await rest(LOOK_MS)
-      while (deps.reachable && !(await deps.reachable())) await rest(askAgainMs)
-    } while (!mayReload())
+    await untilSafe(deps, wanted, askAgainMs)
     reload()
   }
   target.addEventListener("vite:preloadError", (event) => {

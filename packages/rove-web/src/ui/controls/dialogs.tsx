@@ -1,6 +1,7 @@
 import * as Base from "@sma1lboy/rove-ui/dialog.tsx"
-import type { ComponentProps } from "react"
+import { type ComponentProps, useEffect, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
+import { getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
 import { closeDialog } from "../../ui.ts"
 
 type Own<P> = Omit<P, "onClose" | "closeLabel" | "closeButton" | "cancelLabel" | "unsaved">
@@ -30,9 +31,12 @@ export function DialogShell({
   return <Base.DialogShell {...props} {...chrome} unsaved={keeps ? undefined : unsaved} />
 }
 
-export const TextDialog = (props: Own<ComponentProps<typeof Base.TextDialog>>) => (
-  <Base.TextDialog {...props} {...useChrome()} />
-)
+export function TextDialog(props: Own<ComponentProps<typeof Base.TextDialog>>) {
+  const [key] = useState(() => `dialog/${props.title}/${props.initial ?? ""}`)
+  const [kept] = useState(() => getDraft(key))
+  useEffect(() => () => setDraft(key, ""), [key])
+  return <Base.TextDialog {...props} {...useChrome()} kept={kept} onType={(value) => setDraft(key, value)} />
+}
 
 export const ConfirmDialog = (props: Own<ComponentProps<typeof Base.ConfirmDialog>>) => (
   <Base.ConfirmDialog {...props} {...useChrome()} />
