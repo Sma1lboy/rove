@@ -305,6 +305,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 taskId={task?.id}
                 tabId={selection.tabId}
                 noRepo={hasNoRepo(task)}
+                address={browserTab !== null}
                 title={browserTab ? tabName(browserTab.tab) : task?.label}
                 onTitle={
                   task && !bot && !browserTab

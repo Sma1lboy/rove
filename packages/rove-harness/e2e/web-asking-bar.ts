@@ -55,6 +55,7 @@ export async function askingBar(browser: Browser, origin: string, shots?: string
     console.log(`  chat: ${JSON.stringify(chat)}`)
     if (chat.bar !== null) failures.push("the chat that asks shows the bottom bar over its keys")
     if (chat.keysEnd === null || chat.keysEnd > HEIGHT || chat.field === null || chat.keys === null || chat.field > chat.keys) failures.push(`the keys under the question have no room: ${JSON.stringify(chat)}`)
+    if ((chat.keysEnd ?? 0) - (chat.keys ?? 0) !== 56) failures.push(`the keys take ${(chat.keysEnd ?? 0) - (chat.keys ?? 0)}px, not the bar's 56`)
     await page.locator('[data-nav="back"]').filter({ visible: true }).first().tap()
     await barOn("list")
     for (const id of ["inbox", "bots", "more", "new", "sessions"]) {

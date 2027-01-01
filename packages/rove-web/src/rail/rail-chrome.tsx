@@ -8,6 +8,7 @@ import { type MouseEvent, type ReactNode, memo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup, useGroups } from "../bots/bot-groups.ts"
 import type { BridgeClient } from "../bridge.ts"
+import { AddressCancel, AddressSlot, addressEdit } from "../browser/address/address-slot.tsx"
 import { macHost, useMacToolbar } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { tasksText } from "../keys/keymap-text.ts"
@@ -154,6 +155,7 @@ export function NarrowBackBar({
   onBack = narrowBack,
   root = false,
   page = false,
+  address = false,
 }: {
   client: BridgeClient
   taskId?: string
@@ -168,9 +170,11 @@ export function NarrowBackBar({
   onBack?: () => void
   root?: boolean
   page?: boolean
+  address?: boolean
 }) {
   useLocale()
   const view = useStore(narrowView)
+  const editing = useStore(addressEdit)
   const [picking, setPicking] = useState(false)
   useStore(navState)
   useStore(linkBack)
@@ -186,12 +190,13 @@ export function NarrowBackBar({
     )
   const bar = (
     <PhoneBar
-      back={{ label: backLabel(), onClick: onBack }}
-      title={center || onTitle ? undefined : title}
+      back={{ label: backLabel(), onClick: onBack, ...(address && { away: editing !== null }) }}
+      title={center || onTitle || address ? undefined : title}
       center={center}
     >
       {onTitle && title && <PhoneBarTitle title={title} onMenu={onTitle} />}
-      {action}
+      {address && <AddressSlot name={title} />}
+      {address && editing ? <AddressCancel cancel={editing.cancel} /> : action}
       {!action && extra}
       {taskId && !action && (
         <GlassButton

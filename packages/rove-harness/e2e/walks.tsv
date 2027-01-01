@@ -235,6 +235,8 @@ file-back.chromium	chromium	site			bun e2e/web-file-back.ts
 file-back.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-file-back.ts
 inside-chat.chromium	chromium	site			bun e2e/web-inside-chat.ts
 inside-chat.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-inside-chat.ts
+phone-address.chromium	chromium	site			bun e2e/web-phone-address.ts
+phone-address.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-address.ts
 swipe-breaks.chromium	chromium	site			bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site			bun e2e/web-source-view.ts

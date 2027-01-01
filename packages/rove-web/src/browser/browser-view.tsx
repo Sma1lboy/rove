@@ -3,7 +3,6 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
-import { flushSync } from "react-dom"
 import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
 import { useMachineRetry } from "../machines/machine-away.ts"
@@ -13,18 +12,15 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import {
   BROWSER,
-  BROWSER_BAR,
-  BROWSER_BAR_FAR,
   BROWSER_FRAME,
-  BROWSER_MACHINE,
   BROWSER_STAGE,
   BROWSER_TOOLS,
   BROWSER_TOOLS_MID,
   BROWSER_TOOLS_WIDE,
-  BROWSER_URL,
   PANEL_BANNER,
   SIDE_EMPTY,
 } from "../ui/shell/panel.ts"
+import { AddressBar } from "./address/address-bar.tsx"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
 import {
@@ -39,18 +35,8 @@ import { CookieImportButton } from "./browser-cookies-dialog.tsx"
 import { useLoopbackProbe } from "./browser-loopback-probe.ts"
 import { PickButton } from "./browser-pick.tsx"
 import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
-import { type BrowserTab, type FrameMove, browserUrl } from "./browser-tabs.ts"
-import {
-  atRest,
-  canFrame,
-  elideToBar,
-  filePath,
-  fileShown,
-  frameNote,
-  isLoopbackHost,
-  normalizePath,
-  normalizeUrl,
-} from "./browser-url.ts"
+import { type BrowserTab, type FrameMove, browserTabLabel, browserUrl } from "./browser-tabs.ts"
+import { canFrame, filePath, fileShown, frameNote, isLoopbackHost, normalizePath, normalizeUrl } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader, useReloads } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
@@ -94,7 +80,7 @@ export function BrowserView({
   const path = filePath(url)
   const address = path === null ? url : fileShown(path, root)
   const reader = useFileReader(model, taskId, path)
-  const [draft, setDraft] = useState(address)
+  const [settled, setSettled] = useState(0)
   const [problem, setProblem] = useState<"invalid" | null>(null)
   const [reloads, readAgain] = useReloads(path)
   const [spins, setSpins] = useState(0)
@@ -105,7 +91,6 @@ export function BrowserView({
   const lastFrameSrcRef = useRef("")
   const stage = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
-  const bar = useRef<HTMLInputElement>(null)
   const hello = useStore(model.client.conn).hello
   const peerLocal = hello?.peer?.local
   const bridgeSupportsProxy = hello?.localProxy === true
@@ -128,24 +113,8 @@ export function BrowserView({
           : "remote"
         : canFrame(url, window.location, peerLocal, isNative, { ports: proxySupported, lan, own })
 
-  useEffect(() => {
-    setDraft(address)
-    setProblem(null)
-  }, [address])
-
-  const [editing, setEditing] = useState(false)
-  const pressedIn = useRef(false)
-  const [barWidth, setBarWidth] = useState(0)
-  useEffect(() => {
-    const el = bar.current
-    if (!el) return
-    const watch = new ResizeObserver(() => setBarWidth(el.clientWidth))
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
-  const plainDraft = editing || draft !== address ? draft : atRest(draft, path, root)
-  const shownDraft =
-    path === null || editing || !bar.current ? plainDraft : elideToBar(bar.current, plainDraft, barWidth)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another address is the cue
+  useEffect(() => setProblem(null), [address])
 
   const parsedUrl = verdict && url ? new URL(url) : null
   const host = parsedUrl?.hostname ?? ""
@@ -240,7 +209,7 @@ export function BrowserView({
     if (next === null) return
     setIframeFailed(false)
     if (next === url) {
-      setDraft(address)
+      setSettled((n) => n + 1)
       reload()
     } else {
       onNavigate(next)
@@ -372,58 +341,20 @@ export function BrowserView({
 
   return (
     <div className={BROWSER}>
-      <form
-        className={barless ? "hidden" : far ? BROWSER_BAR_FAR : BROWSER_BAR}
-        onSubmit={(e) => {
-          e.preventDefault()
-          bar.current?.blur()
-          load(draft)
-        }}
-      >
-        {!narrow && nav}
-        {far && (
-          <span
-            className={BROWSER_MACHINE}
-            title={t("browser.onMachine", { machine: machineLabel })}
-            data-browser-machine=""
-          >
-            {machineLabel}
-          </span>
-        )}
-        <input
-          ref={bar}
-          className={`browser-url mono ${BROWSER_URL}`}
-          value={shownDraft}
-          placeholder={t("browser.placeholder")}
-          onMouseDown={(e) => {
-            pressedIn.current = document.activeElement !== e.currentTarget
-          }}
-          onFocus={(e) => {
-            flushSync(() => setEditing(true))
-            if (!pressedIn.current) e.currentTarget.select()
-          }}
-          onMouseUp={(e) => {
-            const el = e.currentTarget
-            if (!pressedIn.current) return
-            pressedIn.current = false
-            if (el.selectionStart !== el.selectionEnd) return
-            e.preventDefault()
-            el.select()
-          }}
-          onBlur={() => {
-            pressedIn.current = false
-            setEditing(false)
-          }}
-          aria-label={t("browser.address")}
-          aria-invalid={problem !== null}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          inputMode="url"
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        {!narrow && acts}
-      </form>
+      <AddressBar
+        address={address}
+        path={path}
+        root={root}
+        invalid={problem !== null}
+        settled={settled}
+        machine={far ? machineLabel : undefined}
+        before={narrow ? null : nav}
+        after={narrow ? null : acts}
+        hidden={barless}
+        label={narrow && shown && !hidden && path === null ? browserTabLabel(url) : undefined}
+        onGo={load}
+        onLeave={() => setProblem(null)}
+      />
       {sealed && framed && !leaving.card && path === null && (
         <output className={PANEL_BANNER} data-browser-sealed="">
           <span className="min-w-0 flex-1">

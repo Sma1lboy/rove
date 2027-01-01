@@ -6,6 +6,7 @@ import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
 import { askingBar } from "./web-asking-bar.ts"
 import { insideChat } from "./web-inside-chat.ts"
+import { phoneAddress } from "./web-phone-address.ts"
 import { phoneEnds, terminalEnd } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
@@ -343,6 +344,7 @@ try {
   failures.push(...(await fileBack(browser, origin, [{ width: 390, full: false }])))
   failures.push(...(await askingBar(browser, origin)))
   failures.push(...(await insideChat(browser, origin)))
+  failures.push(...(await phoneAddress(browser, origin)))
   failures.push(...(await chatTaps(browser, origin)))
   failures.push(...(await urlBar(browser, origin)))
   failures.push(...(await newPicks(browser, origin)))
@@ -425,7 +427,7 @@ try {
     const address = web.getByRole("textbox", { name: "Address" }).filter({ visible: true })
     await address.waitFor()
     const field = await address.boundingBox()
-    check((field?.width ?? 0) > 390 - 48, `the address bar is ${field?.width}px wide, not its own row`)
+    check((field?.width ?? 0) > 240, `the address bar is ${field?.width}px wide between Back and More`)
     check((field?.height ?? 0) >= 44, `the address bar is ${field?.height}px high`)
     check(!(await web.locator("[data-browser-tools]").count()), "an empty tab shows buttons it cannot use")
     await web.evaluate(() =>
