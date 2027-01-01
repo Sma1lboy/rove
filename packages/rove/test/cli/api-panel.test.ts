@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { PANEL_SHOW_VERB } from "@sma1lboy/rove-api/cli/api/handlers/session/handlers-panel.ts"
+import { limitFiles } from "@sma1lboy/rove-api/cli/api/runtime/file-limit.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
@@ -88,7 +90,7 @@ describe("panel-show --view browser --path", () => {
     invokeVerb("panel-show", ["--task-id", "t1", "--view", view, "--path", path], {
       client,
       runtime: stubRuntime(),
-      caller: { cli: false, insideWorktree: "mcp:standard" },
+      ...{ caller: { cli: false, insideWorktree: "mcp:standard" } },
     })
   const shown = () => client.requests.filter(({ name }) => name === "panel.show").map(({ payload }) => payload)
 
@@ -134,6 +136,8 @@ describe("panel-show --view browser --path", () => {
   })
 
   it("keeps a caller that is limited to the worktree inside it, whatever leads out", async () => {
+    const limits = limitFiles(PANEL_SHOW_VERB, { view: "files", path: "a.html" }, "mcp:standard")
+    expect(limits).toMatchObject({ "inside-worktree": "mcp:standard" })
     symlinkSync(join(base, "tree-2/secret.html"), join(worktree, "link.html"))
     symlinkSync(join(base, "tree-2"), join(worktree, "up"))
     symlinkSync(join(worktree, ".git"), join(worktree, "history"))
