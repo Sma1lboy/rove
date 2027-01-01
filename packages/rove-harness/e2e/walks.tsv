@@ -47,6 +47,8 @@ long-drafts.webkit	webkit	web webkit	460		ROVE_WALK_BROWSER=webkit bun e2e/web-f
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
 term-link-tip.chromium	chromium	web			bun e2e/web-term-link-tip.ts
+no-folder.chromium	chromium	web		10	bun e2e/web-no-folder.ts
+no-folder.webkit	webkit	web webkit		10	ROVE_WALK_BROWSER=webkit bun e2e/web-no-folder.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
 late-terminal.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-late-terminal.ts
 engine-known.chromium	chromium	web			bun e2e/web-engine-known.ts

@@ -22,7 +22,7 @@ import { roveCliShimExport } from "../core/rove-cli-shim.ts"
 import { tmuxShimEnabled, tmuxShimExports } from "../core/tmux-shim-env.ts"
 import { withWorktreeProtocol } from "../core/worktree-protocol.ts"
 import { launchesEngineItself, wrappedLaunchPrefix } from "../core/wrapped-launch-trust.ts"
-import { isBotWork } from "../headless/kept-mode.ts"
+import { isRoveFolder } from "../headless/kept-mode.ts"
 import { NESTED_ENGINE_ENV_RESET } from "../hooks/hook-events.ts"
 import { prepareEngineProfileEnv } from "../routing/profiles.ts"
 import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
@@ -332,12 +332,12 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     { repo: input.task.repo, path: input.worktreePath },
     ...(repos ?? []).filter((r) => !r.primary).map((r) => ({ repo: r.repo, path: r.worktreePath })),
   ]
-  const botWork = !remote && isBotWork(input.worktreePath)
-  const trusts = botWork || (!remote && input.task.kind === "task")
+  const roveFolder = !remote && isRoveFolder(canonicalize(input.worktreePath))
+  const trusts = roveFolder || (!remote && input.task.kind === "task")
   const itself = trusts && launchesEngineItself(input.argv, protocol)
   const trust = !itself
     ? undefined
-    : botWork
+    : roveFolder
       ? protocol.trustWorktreeArgv?.([canonicalize(input.worktreePath)], { exact: true })
       : protocol.trustWorktreeArgv?.(worktrees.map((w) => w.path))
   const wrapped = trusts && !itself ? wrappedLaunchPrefix(input.argv, protocol, worktrees) : ""

@@ -4,6 +4,7 @@ import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { CheckpointsLeft, LostWork } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import { dropEmptySessionFolder, isSessionFolder } from "@sma1lboy/rove-daemon/daemon/worktree/session-folder.ts"
 import { folderOf, savesCheckpoints } from "./checkpoints.ts"
 import { canonPath } from "./core-helpers.ts"
 import { type DirtyFinding, DirtyWorktreeError, WorktreeRemoveFailedError } from "./errors.ts"
@@ -190,6 +191,8 @@ export class TaskDeletionCoordinator {
       if (task.kind === "task" || task.keepsCheckpoints) await this.dropCheckpoints(task)
       await this.store.remove(task.id)
       this.forgetTask(task.id)
+      if (isSessionFolder(task.worktreePath) && this.othersIn(task).length === 0)
+        await dropEmptySessionFolder(task.worktreePath)
     })
   }
 
