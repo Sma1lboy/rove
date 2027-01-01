@@ -9,8 +9,9 @@ export function sessionPrKey(taskId: string, url: string): string {
 }
 
 export function pollableSessionPrs(task: Task): NonNullable<Task["sessionPrs"]> {
+  if (!task.sessionPrs?.length) return []
   if (task.repo.startsWith("ssh://") || task.worktreePath?.startsWith("ssh://")) return []
-  return task.sessionPrs ?? []
+  return task.sessionPrs
 }
 
 export interface SessionPrPassContext {

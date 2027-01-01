@@ -40,6 +40,7 @@ async function runAgainstHungMachine(
     script,
     `import { mergeTaskList } from ${JSON.stringify(resolveCore("api-merge.ts"))}
 import { pickMachine, routeTarget } from ${JSON.stringify(resolveCore("forward.ts"))}
+import { knownUnreachable } from ${JSON.stringify(resolveCore("reachability.ts"))}
 import { addMachine } from ${JSON.stringify(resolveCore("registry.ts"))}
 import { saveLink } from ${JSON.stringify(resolveCore("relay/store.ts"))}
 const config = ${relay ? relayHung(server) : SSH_HUNG}
@@ -75,15 +76,12 @@ describe("a machine whose ssh never answers", { timeout: 25_000 }, () => {
     async (transport) => {
       const run = await runAgainstHungMachine(
         `await mergeTaskList({ tasks: [] }, { machines: () => [hung], deadlineMs: 300, recheck: () => {} })
-         const again = performance.now()
-         const merged = await mergeTaskList({ tasks: [] }, { machines: () => [hung], recheck: () => {} })
-         return { ...merged, againMs: performance.now() - again }`,
+         while (!knownUnreachable(hung)) await new Promise((next) => setTimeout(next, 5))
+         return mergeTaskList({ tasks: [] }, { machines: () => [hung], deadlineMs: 600_000, recheck: () => {} })`,
         transport,
       )
       expect(run.stderr).toBe("")
       expect(run.out).toMatchObject({ unreachableMachines: ["hung"] })
-      expect(run.ms).toBeLessThan(10_000)
-      expect((run.out as { againMs: number }).againMs).toBeLessThan(1_000)
     },
   )
 

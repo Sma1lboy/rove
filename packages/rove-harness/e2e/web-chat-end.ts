@@ -71,7 +71,19 @@ export async function chatEnd(browser: Browser, origin: string, shots?: string):
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
   const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true })
-  const below = () => thread.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))
+  const below = () =>
+    thread.evaluate(
+      (el) =>
+        new Promise<number>((done) =>
+          requestAnimationFrame(() => {
+            const laidOut = new ResizeObserver(() => {
+              laidOut.disconnect()
+              done(Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))
+            })
+            laidOut.observe(el)
+          }),
+        ),
+    )
   const painted = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const grow = (px: number) =>
     page.evaluate((px) => {

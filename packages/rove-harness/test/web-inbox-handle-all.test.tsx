@@ -155,3 +155,42 @@ test("a row names a branch somebody chose, and leaves out one that Rove made up"
   expect(lines.join("\n")).not.toMatch(/f8v068|10-30/)
   expect(lines.find((line) => line?.includes("核对退款"))).toContain("a · refund-signatures")
 })
+
+test.each(["phone", "desktop"] as const)("a row just handled goes and is no recent session until the %s Inbox is opened again", async (where) => {
+  const { page, rows } = pages[where]
+  const { model } = inbox(`${where}-gone`)
+  const ids = ["one", "two"].map((id) => `${where}-gone-${id}`)
+  model.visits.set(ids.map((taskId, at) => ({ taskId, tabId: null, at })) as never)
+  const payload = model.tasks.get()
+  const shown = () => [...document.querySelectorAll(rows)].map((row) => ids.find((id) => row.textContent?.includes(id)))
+  const waiting = async (keep: readonly string[]) => {
+    const attention = payload?.attention.filter((row) => keep.includes(row.taskId ?? ""))
+    await act(async () => model.tasks.set({ ...payload, attention } as never))
+    await later(1000)
+  }
+  await show(model, page)
+  expect(shown().sort()).toEqual(ids)
+  await waiting([ids[1] as string])
+  expect(shown()).toEqual([ids[1]])
+  await waiting(ids)
+  expect(shown().sort()).toEqual(ids)
+  await waiting([])
+  expect(shown()).toEqual([])
+  await show(model, null)
+  await show(model, page)
+  expect(shown().sort()).toEqual(ids)
+})
+
+test("a session with several visited tabs stands once under Recent, where it was last", async () => {
+  const { model } = inbox("recent")
+  const tab = (id: string) => ({ id, title: `${id} title`, kind: "engine" })
+  model.tasks.set({ ...model.tasks.get(), attention: [] } as never)
+  model.tabs.set({ "recent-one": [tab("tab-1"), tab("tab-2")], "recent-two": [tab("tab-1")] } as never)
+  const visit = (taskId: string, tabId: string | null, at: number) => ({ taskId, tabId, at })
+  model.visits.set([visit("recent-one", "tab-2", 4), visit("recent-two", "tab-1", 3), visit("recent-one", "tab-1", 2), visit("recent-one", null, 1)] as never)
+  await show(model, pages.desktop.page)
+  const lines = [...document.querySelectorAll(pages.desktop.rows)].map((row) => row.textContent)
+  expect(lines).toHaveLength(2)
+  expect(lines[0]).toContain("tab-2 title")
+  expect(lines[1]).toContain("recent-two")
+})

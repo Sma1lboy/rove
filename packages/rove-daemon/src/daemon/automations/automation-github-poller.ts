@@ -12,7 +12,7 @@ import { startTicker } from "../runtime/ticker.ts"
 import { gitBinary } from "../worktree/git-binary.ts"
 import type { AutomationEventTrigger, AutomationTriggerEvent } from "./automation-event-contracts.ts"
 import { matchEventTrigger } from "./automation-event-contracts.ts"
-import { webhookMatchesTriggers } from "./automation-events.ts"
+import { trackedPrsOf, webhookMatchesTriggers } from "./automation-events.ts"
 import { type RunnerDeps, runAutomationOnce } from "./automation-runner.ts"
 
 export const DEFAULT_GITHUB_POLL_MS = 60_000
@@ -187,16 +187,6 @@ function prEvent(kind: "pr_review_requested" | "ci_failed", action: string, pr: 
   }
 }
 
-function trackedPrUrls(tasks: readonly DaemonTask[]): Set<string> {
-  const urls = new Set<string>()
-  for (const task of tasks) {
-    if (task.prStatus?.url) urls.add(task.prStatus.url)
-    for (const extra of task.extraRepos ?? []) if (extra.prStatus?.url) urls.add(extra.prStatus.url)
-    for (const pr of task.sessionPrs ?? []) urls.add(pr.url)
-  }
-  return urls
-}
-
 async function pollAccount(
   io: GithubPollerIo,
   state: GithubPollState,
@@ -222,15 +212,16 @@ async function pollAccount(
   const mine = nodesOf(parsed, "mine")
   if (mine && want.ci) {
     const prev = state.failing
-    const failing: Record<string, string> = {}
+    const failed = new Map(Object.entries(prev ?? {}))
     for (const pr of mine) {
       if (!FAILING_ROLLUP.has(String(pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? ""))) continue
       const url = String(pr.url)
       const sha = str(pr.headRefOid) ?? ""
-      failing[url] = sha
-      if (prev && prev[url] !== sha && !tracked.has(url)) events.push(prEvent("ci_failed", "failing", pr))
+      failed.delete(url)
+      failed.set(url, sha)
+      if (prev && prev[url] !== sha && !tracked.has(url.toLowerCase())) events.push(prEvent("ci_failed", "failing", pr))
     }
-    state.failing = failing
+    state.failing = Object.fromEntries([...failed].slice(-SEEN_MAX))
   }
   return events
 }
@@ -280,7 +271,8 @@ export async function pollGithubOnce(
   state.repos = Object.fromEntries(Object.entries(state.repos ?? {}).filter(([slug]) => slugs.has(slug)))
 
   const polled: PolledEvent[] = []
-  if (want.review || want.ci) polled.push(...(await pollAccount(io, state, trackedPrUrls(tasks()), want)))
+  if (want.review || want.ci)
+    polled.push(...(await pollAccount(io, state, new Set(trackedPrsOf(tasks()).map(({ key }) => key)), want)))
   for (const slug of slugs) polled.push(...(await pollRepo(io, state, slug, now)))
   await io.save(state)
 

@@ -45,10 +45,9 @@ describe("runAutomationPrecheck", () => {
   })
 
   it("returns as soon as the command exits under an interactive bash, not after the watchdog sleep", async () => {
-    const result = await runAutomationPrecheck({ command: "exit 0", timeoutSeconds: 10 }, CWD, "/bin/bash")
+    const result = await runAutomationPrecheck({ command: "exit 0", timeoutSeconds: 600 }, CWD, "/bin/bash")
     expect(result.timedOut).toBe(false)
     expect(result.exitCode).toBe(0)
-    expect(result.durationMs).toBeLessThan(4000)
   })
 
   it("fails closed on a timeout rather than letting the run proceed", async () => {

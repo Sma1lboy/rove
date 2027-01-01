@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { type CellQueryInput, parseCellPixelReply, queryCellPixelSize } from "../../src/tui/lib/cell-pixel-size.ts"
 
 function fakeStdin(script: string | null, opts: { isRaw?: boolean; paused?: boolean } = {}) {
@@ -60,6 +60,8 @@ describe("parseCellPixelReply", () => {
 })
 
 describe("queryCellPixelSize", () => {
+  afterEach(() => void vi.useRealTimers())
+
   it("writes CSI 16 t behind a DA1 fence and resolves the terminal's answer", async () => {
     const { stdin } = fakeStdin("\x1b[6;34;16t")
     const stdout = fakeStdout()
@@ -69,9 +71,8 @@ describe("queryCellPixelSize", () => {
 
   it("settles on a bare DA1 reply — a terminal that ignored the size query has answered", async () => {
     const { stdin } = fakeStdin("\x1b[?62;22c")
-    const started = Date.now()
+    vi.useFakeTimers()
     expect(await queryCellPixelSize({ stdin, stdout: fakeStdout(), timeoutMs: 5000 })).toBeNull()
-    expect(Date.now() - started).toBeLessThan(2000)
   })
 
   it("restores the raw mode and the paused state it found", async () => {
@@ -104,9 +105,8 @@ describe("queryCellPixelSize", () => {
 
   it("settles immediately on a zeros answer instead of waiting out the timeout", async () => {
     const { stdin } = fakeStdin("\x1b[6;0;0t")
-    const started = Date.now()
+    vi.useFakeTimers()
     expect(await queryCellPixelSize({ stdin, stdout: fakeStdout(), timeoutMs: 5000 })).toBeNull()
-    expect(Date.now() - started).toBeLessThan(2000)
   })
 
   it("never touches a non-tty stdin or a redirected stdout", async () => {

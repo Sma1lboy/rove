@@ -48,6 +48,7 @@ test("the bridge's own webhook path passes raw bytes and only the allowlisted he
 test("a relay hook frame is acked with the daemon's answer for that frame's id", async () => {
   const acked = Promise.withResolvers<unknown>()
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     fetch: (r, srv) => (srv.upgrade(r) ? undefined : new Response("no", { status: 400 })),
     websocket: {

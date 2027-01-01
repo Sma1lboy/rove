@@ -20,6 +20,8 @@ type Kind =
   | "plan"
   | "agent"
   | "skill"
+  | "listed"
+  | "roveUse"
 
 interface Act {
   readonly kind: Kind
@@ -34,6 +36,7 @@ export interface StepBrief {
   readonly file?: boolean
   readonly asks?: true
   readonly said?: string
+  readonly whole?: true
 }
 
 export type TitleOf = (taskId: string) => string | undefined
@@ -98,7 +101,8 @@ const SHELL = /^(?:ba|z|da)?sh$/
 const MANAGERS = new Set(["bun", "npm", "pnpm", "yarn", "pip", "pip3", "uv", "brew", "cargo", "go", "make", "swift"])
 const TESTERS = new Set(["vitest", "jest", "pytest", "playwright"])
 
-const SCRIPTED = /\n|(?:^|[;&|(]\s*)(?:for|while|until|if|case|select|function)\s/
+const SCRIPTED = /\n|^\s*cd\b|(?:^|[;&|(]\s*)(?:for|while|until|if|case|select|function)\s/
+const FOLDERS = /(?:~|(?<![\w:/]))\/(?:[^\s'"/]+\/)+/g
 
 const loose = (args: readonly string[]): string[] =>
   args.filter((word, i) => !/^[-<>&\d]/.test(word) && !word.includes("$") && !VALUED.test(args[i - 1] ?? ""))
@@ -144,6 +148,7 @@ function segmentActs(given: readonly string[], titleOf: TitleOf, depth: number):
     if (pattern && !/[\p{L}\p{N}]/u.test(pattern)) return []
     return [{ kind: "find", what: pattern ? quote(pattern) : base(plain[0] ?? "") }]
   }
+  if (program === "git" && plain[0] === "ls-files") return [{ kind: "listed", what: "" }]
   if (program === "git") return [{ kind: "git", what: plain[0] ?? "" }]
   if (program === "curl" || program === "wget")
     return [{ kind: "web", what: args.map((word) => (/^https?:/.test(word) ? host(word) : "")).find(Boolean) ?? "" }]
@@ -212,7 +217,7 @@ const GIT_CHANGES = /^(?:commit|push|merge|rebase|cherry-pick)$/
 function briefOf(acts: readonly Act[]): StepBrief | null {
   if (acts.length === 0) return null
   const changed = acts.find((act) => act.kind === "git" && GIT_CHANGES.test(act.what))
-  const count = (kind: Kind) => acts.filter((act) => act.kind === kind).length * (kind === "list" ? 0.5 : 1)
+  const count = (kind: Kind) => acts.filter((act) => act.kind === kind).length * (/^list/.test(kind) ? 0.5 : 1)
   const kind =
     TELLS_MOST.find((each) => count(each) > 0) ??
     (changed ? "git" : [...new Set(acts.map((act) => act.kind))].sort((a, b) => count(b) - count(a))[0])
@@ -231,6 +236,7 @@ function briefOf(acts: readonly Act[]): StepBrief | null {
     summary,
     line: summary ? `${name} ${summary}` : name,
     ...(/^(?:edit|read|look)$/.test(kind) && summary ? { file: true } : {}),
+    ...(/^(?:listed|roveUse)$/.test(kind) ? { whole: true } : {}),
   }
 }
 
@@ -264,7 +270,8 @@ function toolActs(name: string, input: unknown, titleOf: TitleOf): Act[] {
     const now = Array.isArray(todos) ? todos.find((todo) => todo?.status === "in_progress") : undefined
     return [{ kind: "plan", what: clip(String(now?.activeForm ?? now?.content ?? get("subject", "activeform"))) }]
   }
-  if (own === "skill") return [{ kind: "skill", what: get("skill") }]
+  if (own === "skill")
+    return [get("skill") === "rove" ? { kind: "roveUse", what: "" } : { kind: "skill", what: get("skill") }]
   if (/^(?:task|agent|spawn_agent)$/.test(own)) return [{ kind: "agent", what: clip(get("description")) }]
   const file = get("file_path", "path", "notebook_path", "targetfile", "absolutepath", "filepath")
   const sought = get("pattern", "query", "q")
@@ -295,7 +302,9 @@ export function stepBrief(
   const brief =
     briefOf(toolActs(tool.name, tool.input, titleOf)) ??
     (typeof command === "string" && command.trim() !== ""
-      ? briefOf([{ kind: "run", what: SCRIPTED.test(command) ? t("step.someScript") : clip(command) }])
+      ? briefOf([
+          { kind: "run", what: SCRIPTED.test(command) ? t("step.someScript") : clip(command.replace(FOLDERS, "")) },
+        ])
       : null)
   if (brief && brief.name !== "Rove" && /^(?:bash|powershell)$/i.test(tool.name) && typeof said === "string" && said)
     return locale.get() !== "en" && inEnglish(said)

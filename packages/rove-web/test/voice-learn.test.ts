@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
 import { pressing } from "../src/lib/press/once.ts"
 import { toasts } from "../src/ui.ts"
@@ -9,6 +9,11 @@ const take = (before: string, at: number, end: number, spoken: string) => {
   const next = `${before.slice(0, at)}${glue}${spoken}${before.slice(end)}`
   return { next, span: [at + glue.length, at + glue.length + spoken.length] as const }
 }
+
+afterEach(() => {
+  pressing.set({})
+  toasts.set([])
+})
 
 test("a take inserted before an earlier one shifts it, and both still point at what was heard", () => {
   const first = take("", 0, 0, "把 Jithub 改一下")
@@ -28,8 +33,6 @@ test("typing between takes starts the record over: the old spans no longer point
 })
 
 test("undo pressed twice asks the bridge once", async () => {
-  pressing.set({})
-  toasts.set([])
   const calls: string[] = []
   const client = {
     request: (op: string) => {

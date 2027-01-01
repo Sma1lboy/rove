@@ -76,7 +76,8 @@ animation unless the product already has them.
 - **A phone list row ends with its status dots alone**: no age under them, no count beside a group's name.
 - **Rove's phone tab bar** (`PhoneTabBar` in `packages/rove-web/src/ui/phone/phone.tsx`, wired in
   `src/rail/rail-phone.tsx`): Sessions, Bots, + (new session), Inbox, More, each icon with a caption, under the list, the new session page,
-  pages and chats; a session's terminal has none. It hides while the keyboard is up, and in a chat whose engine waits
+  pages and chats; a session's terminal has none, nor does a page opened from inside a chat
+  (`useInsideChat`: Browser, Files, a file, the diff, a space). It hides while the keyboard is up, and in a chat whose engine waits
   at its own menu the terminal key row takes its place at the same 55px height. A theme that draws `phone.tabs`
   replaces it.
 - **A phone screen composes `packages/rove-web/src/ui/phone/phone.tsx` and `packages/rove-ui/src/sheet.tsx`.** A page's

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { blockNotice, liveTail, noteDetails } from "../src/transcript/screen-chat.ts"
+import { liveTail, withoutSending } from "../src/transcript/live/live-tail.ts"
+import { blockNotice, noteDetails } from "../src/transcript/screen-chat.ts"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
 describe("what a folded line stands for", () => {
@@ -85,7 +86,7 @@ describe("where the screen takes over from history", () => {
       entry(6, "user", "顺便做了呗"),
       entry(7, "assistant", "三件一起做:桌面 Chat 列加输入框。"),
     ]
-    expect(liveTail(after, blocks)).toEqual({ from: 6, blocks: blocks.slice(1) })
+    expect(liveTail(after, blocks)).toEqual({ from: 7, blocks: blocks.slice(1), askedSaved: true })
   })
 
   test("a message another session sent is matched with its folded row, so it is not drawn again as typed text", () => {
@@ -99,7 +100,11 @@ describe("where the screen takes over from history", () => {
     )
     const notice = { kind: "peer", rove: "peer", summary: "", details: "Fix the **greeting**, then test." } as const
     const peer: Entry = { ...entry(6, "system", ""), notice }
-    expect(liveTail([...history, peer], [sent, running])).toEqual({ from: 6, blocks: [sent, running] })
+    expect(liveTail([...history, peer], [sent, running])).toEqual({
+      from: 7,
+      blocks: [sent, running],
+      askedSaved: true,
+    })
     expect(blockNotice(sent)?.details).toBe("Fix the greeting, then test.")
     expect(blockNotice(text("fix the greeting"))).toBeNull()
   })
@@ -126,6 +131,57 @@ describe("where the screen takes over from history", () => {
     ]
     expect(liveTail(after, [heading, running])).toEqual({ from: 6, blocks: [heading, running] })
     expect(liveTail(after, [quote, running])).toEqual({ from: 7, blocks: [quote, running] })
+  })
+
+  const asked = (text: string): ScreenBlock => ({ kind: "user", parts: [{ kind: "para", inline: [{ text }] }] })
+
+  test("after a send the turn before stays as it is, although its messages are still on the screen", () => {
+    const before = [asked("fix the greeting"), said("I'll read greet.py and then change it.")]
+    const next = asked("now the tests")
+    expect(liveTail(history, [...before, next])).toEqual({ from: null, blocks: [next] })
+    const kept = [...history, entry(6, "user", "now the tests")]
+    expect(liveTail(kept, [...before, next, running])).toEqual({ from: 7, blocks: [next, running], askedSaved: true })
+  })
+
+  test("the same message sent again is a turn of its own", () => {
+    const again = [asked("fix the greeting"), said("I'll read greet.py and then change it."), asked("fix the greeting")]
+    expect(liveTail(history, again, false, 5)).toEqual({ from: null, blocks: [again[2]] })
+    const kept = [...history, entry(6, "user", "fix the greeting")]
+    expect(liveTail(kept, [...again, running])).toEqual({
+      from: 7,
+      blocks: [again[2] as ScreenBlock, running],
+      askedSaved: true,
+    })
+  })
+
+  test("a sent message stands once while it is on its way, and in its own words once it is saved", () => {
+    const words = "read one-two-three-four-five and say what it holds"
+    const wrapped = asked("read one-two- three-four-five and say what it holds")
+    const tail = liveTail(history, [wrapped, running])
+    expect(withoutSending(tail, [words])).toEqual({ from: null, blocks: [running], underSent: true })
+    expect(withoutSending(tail, ["something else"])).toEqual(tail)
+    expect(liveTail([...history, entry(6, "user", words)], [wrapped, running])).toMatchObject({
+      from: 7,
+      askedSaved: true,
+    })
+  })
+
+  test("a finished turn is never drawn from the screen again, whatever the engine does next", () => {
+    const over = [asked("fix the greeting"), said("I'll read greet.py and then change it.")]
+    const step: ScreenBlock = { ...running, state: "ok" }
+    expect(liveTail(history, over, false, 5)).toEqual({ from: null, blocks: [] })
+    expect(liveTail(history, [...over, step], false, 5)).toEqual({ from: null, blocks: [] })
+    expect(liveTail(history, [over[0] as ScreenBlock, step], false, 4)).toEqual({
+      from: null,
+      blocks: [asked("fix the greeting"), step],
+    })
+    expect(liveTail(history, [...over, step, running], false, 5)).toEqual({ from: null, blocks: [running] })
+  })
+
+  test("a reply that is saved before the screen shows it does not double the message it answers", () => {
+    const kept = [...history, entry(6, "user", "now the tests"), entry(7, "assistant", "All green.")]
+    const next = asked("now the tests")
+    expect(liveTail(kept, [next], false, 5)).toEqual({ from: 7, blocks: [next], askedSaved: true })
   })
 
   test("a reply history has not got yet is added after it", () => {

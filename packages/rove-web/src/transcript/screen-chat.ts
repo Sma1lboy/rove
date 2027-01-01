@@ -38,7 +38,7 @@ const SHORT_BACK = 8
 
 const LINK_TARGET = /\]\([^()\s]*\)/g
 
-const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
+export const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
 
 export function blockNotice(block: ScreenBlock): Notice | null {
   if (block.kind !== "user") return null
@@ -58,7 +58,7 @@ function blockKey(block: ScreenBlock): string {
   return key.slice(0, KEY_CHARS)
 }
 
-function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
+export function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
   const key = blockKey(block)
   if (key === "") return undefined
   const role = blockNotice(block) ? "system" : block.kind === "user" ? "user" : "assistant"
@@ -135,29 +135,11 @@ export function noteDetails(
   return out
 }
 
-export function liveTail(
-  entries: readonly Entry[],
-  blocks: readonly ScreenBlock[],
-  appendOnly = false,
-): { from: number | null; blocks: readonly ScreenBlock[] } {
-  const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
-  const saved = appendOnly ? entries.slice(entries.map((entry) => entry.role).lastIndexOf("user") + 1) : entries
-  for (const [i, block] of blocks.entries()) {
-    const same = whole(block) ? entryOf(saved, block) : undefined
-    if (appendOnly && same) return { from: null, blocks: [] }
-    if (same) return { from: same.index, blocks: blocks.slice(i) }
-  }
-  const start = blocks.findIndex(whole)
-  if (start !== -1) return { from: null, blocks: blocks.slice(start) }
-  const last = blocks.at(-1)
-  return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
-}
-
 export const screenIsLive = (chat: ScreenChat): boolean =>
   chat.working || chat.menu !== null || chat.blocks.some((block) => block.kind === "user" && block.queued)
 
 const inlineText = (inline: readonly ScreenInline[]): string => inline.map((piece) => piece.text).join("")
-const partText = (part: ScreenPart): string =>
+export const partText = (part: ScreenPart): string =>
   part.kind === "code"
     ? part.lines.join("\n")
     : part.kind === "table"
@@ -220,6 +202,12 @@ export function typedBlocks(blocks: readonly ScreenBlock[], hidden: number): rea
       out.push(block)
       continue
     }
+    const whole = replyText([block]).length
+    if (whole <= room) {
+      out.push(block)
+      room -= whole
+      continue
+    }
     const parts: ScreenPart[] = []
     for (const part of block.parts) {
       const size = partText(part).length
@@ -233,8 +221,7 @@ export function typedBlocks(blocks: readonly ScreenBlock[], hidden: number): rea
       room -= size
       if (room <= 0) break
     }
-    if (parts.length > 0) out.push({ ...block, parts })
-    if (room <= 0) return out
+    return parts.length > 0 ? [...out, { ...block, parts }] : out
   }
   return out
 }

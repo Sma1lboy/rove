@@ -5,6 +5,7 @@ import { LongParse } from "../src/editor/rich/markdown/parse-long.ts"
 import { Pieces } from "../src/transcript/markdown/markdown-body.tsx"
 import { MarkdownRender } from "../src/transcript/markdown/markdown-render.tsx"
 import { type Part, piecesOf } from "../src/transcript/markdown/pieces.ts"
+import { stepsOf } from "./cost/regex-steps.ts"
 
 const whole = (source: string) => renderToStaticMarkup(<MarkdownRender source={source} lines />)
 const drawn = (source: string, parts: readonly Part[]) =>
@@ -172,10 +173,8 @@ describe("a document drawn or read in pieces is the document drawn or read whole
   })
 
   test("a list with one blank line near its end is cut as fast as any other", () => {
-    const source = `${"- a\n".repeat(60_000)}\n- b\n`
-    const from = performance.now()
-    expect(piecesOf(source)).not.toBeNull()
-    expect(performance.now() - from).toBeLessThan(1500)
+    const steps = (rows: number) => stepsOf(() => expect(piecesOf(`${"- a\n".repeat(rows)}\n- b\n`)).not.toBeNull())
+    expect(steps(8000) / steps(2000)).toBeLessThan(5)
   })
 
   test("anything put after anything", () => {

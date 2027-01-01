@@ -162,6 +162,7 @@ async function readHostedTerminal<T>(
   since?: number,
 ): Promise<T | null> {
   const { Terminal } = await import("@xterm/headless")
+  const { Unicode11Addon } = await import("@xterm/addon-unicode11")
   const look = (from?: number) =>
     rpc.request<PtyPeekResult>("pty.peek", { key, ...(from ? { sinceOffset: from } : { preamble: true }) })
   let peek = await look(since)
@@ -176,6 +177,8 @@ async function readHostedTerminal<T>(
     allowProposedApi: true,
     scrollback: 0,
   })
+  terminal.loadAddon(new Unicode11Addon())
+  terminal.unicode.activeVersion = "11"
   try {
     const bytes = Buffer.from(peek.data, "base64")
     if (bytes.length) await new Promise<void>((resolve) => terminal.write(bytes, resolve))
@@ -193,14 +196,16 @@ export interface SeenScreen {
   readonly offset: number
   readonly inputAt?: number
   readonly handAt?: number
+  readonly run?: string
 }
 
 export const hostedScreenSeen = (rpc: HostedSessionRpc, key: string): Promise<SeenScreen | null> =>
-  readHostedTerminal(rpc, key, (terminal, { offset, inputAt, handAt }) => ({
+  readHostedTerminal(rpc, key, (terminal, { offset, inputAt, handAt, pid, launchedAt = 0 }) => ({
     rows: screenRows(terminal),
     offset,
     inputAt,
     handAt,
+    run: `${pid ?? 0}.${launchedAt}`,
   }))
 
 export const hostedScreen = (rpc: HostedSessionRpc, key: string): Promise<string | null> =>

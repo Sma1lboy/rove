@@ -4,6 +4,7 @@ import { type Server, type Socket, createServer, connect as dial } from "node:ne
 import { hostname, networkInterfaces, tmpdir } from "node:os"
 import { join } from "node:path"
 import { isPrivateV4 } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+import { HERE_PATH } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
 import type { PortFailure, forwardPort } from "@sma1lboy/rove-core/machines/ports/port-forward.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
 import { LocalPortProxy } from "../src/transport/local-proxy.ts"
@@ -85,6 +86,23 @@ class Machines {
     for (const conn of this.conns) conn.destroy()
     this.conns.clear()
   }
+}
+
+const LINES_AT_ONCE = 50
+
+async function openLine(origin: string, pass: string): Promise<(path: string) => Promise<string>> {
+  const { hostname: name, port, host } = new URL(origin)
+  const socket = dial(Number(port), name)
+  cleanup.push(() => socket.destroy())
+  const get = (path: string): Promise<string> => {
+    const reply = Promise.withResolvers<string>()
+    socket.once("error", reply.reject)
+    socket.once("data", (said) => reply.resolve(String(said).split("\r\n")[0] as string))
+    socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nCookie: ${pass}\r\nReferer: ${origin}/\r\n\r\n`)
+    return reply.promise
+  }
+  expect(await get(HERE_PATH)).toStartWith("HTTP/1.1 204")
+  return get
 }
 
 const PORT = 5173
@@ -258,8 +276,11 @@ describe("when the page stops answering", () => {
   test("two hundred requests at once all arrive", async () => {
     const { machines, enter } = await rove()
     machines.at.set("deck", site("deck").port)
-    const page = await enter("D")
-    const got = await Promise.all(Array.from({ length: 200 }, (_, i) => page.get(`/f${i}`).then((r) => r.status)))
-    expect(got.filter((status) => status === 200)).toHaveLength(200)
+    const { origin, pass } = await enter("D")
+    const lines: Awaited<ReturnType<typeof openLine>>[] = []
+    while (lines.length < 200)
+      lines.push(...(await Promise.all(Array.from({ length: LINES_AT_ONCE }, () => openLine(origin, pass)))))
+    const got = await Promise.all(lines.map((get, i) => get(`/f${i}`)))
+    expect(got.filter((line) => line.startsWith("HTTP/1.1 200"))).toHaveLength(got.length)
   })
 })
