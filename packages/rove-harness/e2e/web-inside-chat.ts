@@ -2,7 +2,7 @@ import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { whereStopped } from "./browser.ts"
 import { tellCrashes } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
-import { openWebSite } from "./web-site.ts"
+import { openWebSite, siteFile } from "./web-site.ts"
 import { drag, finger, until } from "./web-swipe-breaks.ts"
 
 const WIDTH = 390
@@ -159,12 +159,12 @@ export async function insideChat(browser: Browser, origin: string, full = false,
           const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, colorScheme })
           await context.route(SITE, (route) => route.fulfill({ contentType: "text/html", body: "<h1>Demo page</h1>" }))
           await context.route("**/*.css", async (route) => {
-            const got = await route.fetch()
+            const got = await siteFile(route)
             const css = (await got.text()).replace(/env\(safe-area-inset-(top|bottom)[^)]*\)/g, (_, side: "top" | "bottom") => `${SAFE[side]}px`)
             await route.fulfill({ response: got, body: css })
           })
           await context.route("**/*.js", async (route) => {
-            const got = await route.fetch()
+            const got = await siteFile(route)
             const body = LINKED.reduce((all, said) => all.replaceAll(said, `${said} ${LINK}`), (await got.text()).replaceAll("我得先知道你在哪。", `我得先知道你在哪。 ${LINK}`))
             await route.fulfill({ response: got, body })
           })

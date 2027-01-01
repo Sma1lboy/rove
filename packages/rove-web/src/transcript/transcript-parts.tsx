@@ -329,7 +329,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
               ...(kept.length > 0 && { summary: kept.join(" · ") }),
             }
           : inWords(props.tool, titleOf, props.plain === true, inProject)
-  const shownName = useToolName(tool.name)
+  const sentence = "sentence" in tool && tool.sentence === true
+  const shownName = useToolName(sentence ? "" : tool.name)
   const asSaved = tool.summary === props.tool.summary
   const file = asSaved ? namesFile(tool.input) : "file" in tool && tool.file === true
   const verbatim = file || (asSaved && isVerbatim(tool.input))
@@ -354,7 +355,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       )}
       <RowText
         key="text"
-        text={verbatim ? tool.summary : withoutName(tool.name, tool.summary)}
+        text={verbatim || sentence ? tool.summary : withoutName(tool.name, tool.summary)}
         file={file}
         className={props.running && !waiting ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
         data-tp-part="tool-arg"

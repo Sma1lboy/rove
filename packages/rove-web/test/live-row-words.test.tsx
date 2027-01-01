@@ -89,10 +89,11 @@ test("a step that Claude only counts is named by the saved one, or by a short pl
     closed(drawn([row({ text: "⏺", fg: GREY }, ` ${text} (ctrl+o to expand)`)], saved))
   const saved = { name: "Read", callId: "c", summary: "", input: { file_path: "/w/docs/side-panel.md" } }
   expect(counted("Reading 1 file…", saved)).toBe("读 side-panel.md")
-  expect(counted("Reading 1 file…")).toBe("读 文件")
-  expect(counted("Searching for 2 patterns, reading 3 files…")).toBe("读 文件")
-  expect(counted("Running 2 shell commands…")).toBe("运行 一段脚本")
-  expect(closed(drawn([row({ text: "  Reading 1 file… (ctrl+o to expand)", fg: GREY })]))).toBe("读 文件")
+  expect(counted("Reading 1 file…")).toBe("读 1 个文件")
+  expect(counted("Searching for 2 patterns, reading 3 files…")).toBe("读 3 个文件")
+  expect(counted("Searching for 2 patterns…")).toBe("搜 2 个关键词")
+  expect(counted("Running 2 shell commands…")).toBe("运行 2 条命令")
+  expect(closed(drawn([row({ text: "  Reading 1 file… (ctrl+o to expand)", fg: GREY })]))).toBe("读 1 个文件")
   expect(closed(drawn([row({ text: "⏺", fg: GREY }, " Running tests (unit) (ctrl+o to expand)")]))).toBe(
     "Running tests (unit)",
   )
@@ -100,7 +101,7 @@ test("a step that Claude only counts is named by the saved one, or by a short pl
 
 test("a saved description names the step, and the one before does not name another kind of step", () => {
   const described = { name: "Bash", callId: "c", summary: "", input: { command: LONG, description: "找重试的地方" } }
-  expect(closed(drawn([call("Bash", LONG)], described))).toContain("找重试的地方")
+  expect(closed(drawn([call("Bash", LONG)], described))).toBe("找重试的地方")
   expect(closed(drawn([call("Read", "a.md")], described))).toBe("读 a.md")
 })
 
@@ -123,11 +124,11 @@ test("a line that counts several parts reads the same while it runs and when it 
   ]
   for (const language of ["zh", "en"] as const) {
     locale.set(language)
-    const files = `${t("step.read")} ${t("step.files")}`
+    const files = `${t("step.read")} ${t("step.files", { n: 2 })}`
     expect(closed(drawn([row({ text: "⏺", fg: GREY }, ` ${RUNNING}`)]))).toBe(files)
     expect(closed(drawn([line(RUNNING)]))).toBe(files)
     expect(closed(drawn([line(DONE)]))).toBe(files)
-    expect(closed(drawn([line("Read 1 file")]))).toBe(files)
+    expect(closed(drawn([line("Read 1 file")]))).toBe(`${t("step.read")} ${t("step.filesOne")}`)
     const named = `${t("step.read")} ${t("step.more", { first: "index.html", n: 1 })}`
     expect(closed(drawn([line(RUNNING)], undefined, null, steps))).toBe(named)
     expect(closed(drawn([line(DONE)], undefined, null, steps))).toBe(named)
@@ -174,7 +175,7 @@ test("a step that did not work says so quietly in its closed row, also when Clau
     expect(closed(html)).toMatch(/^看目录 没成功/)
     expect(html).not.toMatch(/data-row-lead="failed"|text-destructive/)
   }
-  expect(closed(drawn([row({ text: "  Ran 3 shell commands · 1 failed", fg: GREY })]))).toBe("运行 一段脚本")
+  expect(closed(drawn([row({ text: "  Ran 3 shell commands · 1 failed", fg: GREY })]))).toBe("运行 3 条命令")
   expect(closed(drawn([call("Bash", "ls nowhere", "#dc5a5a")]))).toStartWith("看目录 nowhere 没成功")
   const refused = [call("Bash", "ls nowhere", "#dc5a5a"), under("Interrupted · What should Claude do instead?")]
   expect(words(drawn(refused))).not.toMatch(/失败|没成功/)

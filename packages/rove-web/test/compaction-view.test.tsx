@@ -269,6 +269,7 @@ test("the message a session was started with shows in Chat until the engine has 
 })
 
 test("a new bot says it is getting ready, without a clock, until something was said in its chat", () => {
+  const prevStorage = globalThis.localStorage
   const bot = {
     id: "BOT-NEW",
     label: "Star",
@@ -307,7 +308,15 @@ test("a new bot says it is getting ready, without a clock, until something was s
     expect(statusOf(bot, atWork, "", false)).toContain("turn-time")
     expect(statusOf(bot, [], "", "loading")).toBe("")
     expect(statusOf({ ...bot, connector: undefined } as TaskRow, [])).not.toContain("Getting ready")
+    statusOf(bot, [])
+    const reply = { source: "history", history: { firstIndex: 0, messages: [] }, cursor: "c", olderCursor: null }
+    const kept = JSON.stringify([{ taskId: bot.id, tab: "tab-1", reply }])
+    Object.assign(globalThis, { localStorage: { ...fakeLocal, getItem: () => kept } })
+    const chat = renderToStaticMarkup(<TranscriptView model={makeModel(bot)} task={bot} active />)
+    expect(chat).toContain("Getting ready")
+    expect(chat).not.toContain("It has started")
   } finally {
+    Object.assign(globalThis, { localStorage: prevStorage })
     turnProgress.set({})
     headlessLive.set({})
   }

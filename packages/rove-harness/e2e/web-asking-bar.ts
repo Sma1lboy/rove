@@ -2,7 +2,7 @@ import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { whereStopped } from "./browser.ts"
 import { tellCrashes } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
-import { openWebSite } from "./web-site.ts"
+import { openWebSite, siteFile } from "./web-site.ts"
 
 const HEIGHT = 844
 const SAFE = { top: 47, bottom: 34 }
@@ -25,7 +25,7 @@ export async function askingBar(browser: Browser, origin: string, shots?: string
   const failures: string[] = []
   const context = await browser.newContext({ viewport: { width: 390, height: HEIGHT }, hasTouch: true, isMobile: true })
   await context.route("**/*.css", async (route) => {
-    const got = await route.fetch()
+    const got = await siteFile(route)
     const body = (await got.text()).replace(/env\(safe-area-inset-(top|bottom)[^)]*\)/g, (_, side: "top" | "bottom") => `${SAFE[side]}px`)
     await route.fulfill({ response: got, body })
   })

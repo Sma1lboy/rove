@@ -37,6 +37,7 @@ export interface StepBrief {
   readonly file?: boolean
   readonly asks?: true
   readonly said?: string
+  readonly sentence?: true
   readonly whole?: true
 }
 
@@ -106,7 +107,7 @@ const SCRIPTED = /\n|^\s*cd\b|(?:^|[;&|(]\s*)(?:for|while|until|if|case|select|f
 const FOLDERS = /(?:~|(?<![\w:/]))\/(?:[^\s'"/]+\/)+/g
 
 const loose = (args: readonly string[]): string[] =>
-  args.filter((word, i) => !/^[-<>&\d]/.test(word) && !word.includes("$") && !VALUED.test(args[i - 1] ?? ""))
+  args.filter((word, i) => !/^[-<>&\d]/.test(word) && !/\$[\w{(@*#?!$]/.test(word) && !VALUED.test(args[i - 1] ?? ""))
 
 function writtenFile(args: readonly string[]): string | undefined {
   const at = args.findIndex((word) => /^>{1,2}(?!&)/.test(word))
@@ -310,7 +311,7 @@ export function stepBrief(
   if (brief && brief.name !== "Rove" && /^(?:bash|powershell)$/i.test(tool.name) && typeof said === "string" && said)
     return locale.get() !== "en" && inEnglish(said)
       ? { ...brief, said }
-      : { name: brief.name, summary: clip(said), line: clip(said) }
+      : { name: brief.name, summary: clip(said), line: clip(said), sentence: true }
   if (brief) return brief
   const name = tool.name.replace(/^mcp__/, "").replace(/_+/g, " ")
   return { name, summary: "", line: name }
@@ -360,6 +361,7 @@ const COUNTED: readonly (readonly [says: RegExp, kind: Kind])[] = [
 ]
 const THOUGHT = /^(?:thinking|thought)(?: for \d.*)?$/
 const THINGS = ["files", "patterns", "directory", "directories", "commands", "urls", "pages", "times"]
+const NOUNS: Partial<Record<Kind, string>> = { read: "files", edit: "files", find: "patterns", run: "commands" }
 const FAILED = /^(\d+) failed$/
 
 interface Counted {
@@ -386,7 +388,8 @@ export function counted(text: string): Counted | null {
       const [, number, thing = ""] = clause.match(/ (\d+)(?: (?:shell |bash )?(\w+))?$/) ?? []
       if (!number || !THINGS.some((known) => known.startsWith(thing))) return null
       const kind = COUNTED.find(([says]) => says.test(clause))?.[1]
-      const what = kind === "run" ? t("step.someScript") : /^(?:web|list)$/.test(kind ?? "") ? "" : t("step.files")
+      const noun = kind && NOUNS[kind]
+      const what = noun ? t(`step.${noun}${number === "1" ? "One" : ""}`, { n: number }) : ""
       steps += Number(number)
       if (kind) acts.push(...Array.from({ length: Math.min(Number(number), 99) }, () => ({ kind, what })))
     }

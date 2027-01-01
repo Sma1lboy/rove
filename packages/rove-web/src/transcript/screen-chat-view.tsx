@@ -147,7 +147,7 @@ function Tool({
   const count = block.name ? null : counted(block.arg)
   const brief =
     words ?? (count && steps?.length ? countedBrief(count, steps, titleOf) : screenBrief(block, titleOf, saved))
-  const shownName = useToolName(brief.name)
+  const shownName = useToolName(brief.sentence ? "" : brief.name)
   const stopped = block.result.some((said) => STOPPED.test(said))
   const failed = count?.failed || Number(block.state === "failed" && !stopped)
   const several = count !== null && count.steps > 1
@@ -160,7 +160,7 @@ function Tool({
     <>
       {shownName && <span className={s.CHAT_TOOL_NAME}>{shownName}</span>}
       <RowText
-        text={brief.file ? brief.summary : withoutName(brief.name, brief.summary)}
+        text={brief.file || brief.sentence ? brief.summary : withoutName(brief.name, brief.summary)}
         file={brief.file}
         className={running && !waits ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
       />
