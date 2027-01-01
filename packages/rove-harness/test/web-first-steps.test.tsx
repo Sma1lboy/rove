@@ -298,10 +298,15 @@ test("a computer whose agent is ready starts the first session with it in one pr
 
 test("the first page offers the other agents: a press names one on the button, and More ends with a custom one that is added only when its program is there", async () => {
   engines = [...engines, engine("pi", "Pi"), engine("opencode", "OpenCode")]
-  env = { engines: [], signedOut: [], git: true, start: null }
+  env = { engines: [], signedOut: [{ id: "pi", name: "Pi" }], git: true, start: null }
   const model = await show((m) => <WelcomePane model={m} />)
   const cells = () => [...container.querySelectorAll("[data-field=agent-row] [data-chip]")].map((cell) => cell.getAttribute("data-chip"))
-  expect(cells()).toEqual(["claude", "codex", "pi"])
+  expect(cells()).toEqual(["pi", "claude", "codex"])
+  expect(container.querySelector("[data-chip=pi] [data-have]")?.getAttribute("data-have")).toBe("out")
+  expect(container.querySelector("[data-chip=pi] .sr-only")?.textContent).toBe("Sign in")
+  const more = container.querySelector<HTMLElement>("[data-field=agent-more]")
+  expect(more?.closest("[role=radiogroup]")).toBeNull()
+  expect(more?.tabIndex).toBe(0)
   await press(container.querySelector("[data-chip=codex]"))
   expect(container.querySelector("[data-field=first-run-install]")?.textContent).toBe("Install Codex")
   await press(container.querySelector("[data-field=agent-more]"))
@@ -328,6 +333,7 @@ test("the first page offers the other agents: a press names one on the button, a
   expect(asked(model)).toContain('engine.add {"command":"my-agent --fast"}')
   expect(container.querySelector("[aria-checked=true]")?.getAttribute("data-chip")).toBe("my-agent")
   expect(stage()).toBe("ready")
+  expect(document.activeElement?.getAttribute("data-chip")).toBe("my-agent")
   menu.set(null)
 })
 

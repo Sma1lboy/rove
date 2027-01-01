@@ -54,64 +54,74 @@ export function AgentRow(props: {
     if (on.current) void fall(on.current)
   }, [props.value])
 
+  const landing = useRef(false)
+  useEffect(() => {
+    if (!landing.current || on.current?.dataset.chip !== props.value) return
+    landing.current = false
+    on.current.focus()
+  })
+
   return (
-    <ChipRow
-      label={t("firstRun.rowLabel")}
-      field="agent-row"
-      look={{ row: FR_ROW, chip: FR_AGENT }}
-      chosenRef={on}
-      value={props.value}
-      onChange={props.onPick}
-      choices={shown.map((a) => {
-        const have = props.have(a.id)
-        return {
-          id: a.id,
-          label: a.name,
-          body: (
-            <>
-              <span className={FR_AGENT_ICON}>
-                <EngineIcon icon={icons.get(a.id)} seed={a.name} large />
-              </span>
-              <span className={FR_AGENT_NAME}>{a.name}</span>
-              {have !== "none" && (
-                <span className={FR_AGENT_HAVE[have]}>
-                  {t(have === "ready" ? "firstRun.haveReady" : "firstRun.haveOut")}
+    <div className={FR_ROW} data-field="agent-row">
+      <ChipRow
+        label={t("firstRun.rowLabel")}
+        look={{ row: "contents", chip: FR_AGENT }}
+        chosenRef={on}
+        value={props.value}
+        onChange={props.onPick}
+        choices={shown.map((a) => {
+          const have = props.have(a.id)
+          return {
+            id: a.id,
+            label: a.name,
+            body: (
+              <>
+                <span className="relative">
+                  <span className={FR_AGENT_ICON}>
+                    <EngineIcon icon={icons.get(a.id)} seed={a.name} large />
+                  </span>
+                  {have !== "none" && <i className={FR_AGENT_HAVE[have]} data-have={have} />}
                 </span>
-              )}
-            </>
-          ),
-        }
-      })}
-      tail={
-        <Button
-          variant="row"
-          className={FR_AGENT}
-          tabIndex={-1}
-          data-field="agent-more"
-          onClick={(e) =>
-            menuUnder(e.currentTarget, [
-              ...rest.map((a) => ({
-                label: a.name,
-                icon: <EngineIcon icon={icons.get(a.id)} seed={a.name} />,
-                run: () => props.onPick(a.id),
-              })),
-              {
-                label: t("firstRun.custom"),
-                icon: <EngineIcon icon={undefined} blank />,
-                section: "custom",
-                run: () => addCustomAgent(props.model, props.onAdded),
-              },
-            ])
+                <span className={FR_AGENT_NAME}>{a.name}</span>
+                {have !== "none" && (
+                  <span className="sr-only">{t(have === "ready" ? "firstRun.haveReady" : "firstRun.haveOut")}</span>
+                )}
+              </>
+            ),
           }
-        >
-          <span className={FR_MORE_DOTS} aria-hidden="true">
-            <i className={FR_MORE_DOT} />
-            <i className={FR_MORE_DOT} />
-            <i className={FR_MORE_DOT} />
-          </span>
-          <span className={FR_AGENT_NAME}>{t("firstRun.more")}</span>
-        </Button>
-      }
-    />
+        })}
+      />
+      <Button
+        variant="row"
+        className={FR_AGENT}
+        data-field="agent-more"
+        onClick={(e) =>
+          menuUnder(e.currentTarget, [
+            ...rest.map((a) => ({
+              label: a.name,
+              icon: <EngineIcon icon={icons.get(a.id)} seed={a.name} />,
+              run: () => props.onPick(a.id),
+            })),
+            {
+              label: t("firstRun.custom"),
+              icon: <EngineIcon icon={undefined} blank />,
+              section: "custom",
+              run: () =>
+                addCustomAgent(props.model, (id) => {
+                  landing.current = true
+                  props.onAdded(id)
+                }),
+            },
+          ])
+        }
+      >
+        <span className={FR_MORE_DOTS} aria-hidden="true">
+          <i className={FR_MORE_DOT} />
+          <i className={FR_MORE_DOT} />
+          <i className={FR_MORE_DOT} />
+        </span>
+        <span className={FR_AGENT_NAME}>{t("firstRun.more")}</span>
+      </Button>
+    </div>
   )
 }

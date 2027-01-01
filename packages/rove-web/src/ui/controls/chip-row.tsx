@@ -22,7 +22,6 @@ export function ChipRow<T extends string>(props: {
   flow?: keyof typeof STEP
   stacked?: boolean
   look?: { readonly row: string; readonly chip: string }
-  tail?: ReactNode
   chosenRef?: Ref<HTMLButtonElement>
   onChange: (id: T) => void
   onEnter?: () => void
@@ -81,7 +80,6 @@ export function ChipRow<T extends string>(props: {
           </button>
         )
       })}
-      {props.tail}
     </div>
   )
 }

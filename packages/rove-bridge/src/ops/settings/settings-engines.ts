@@ -1,5 +1,5 @@
 import { homedir } from "node:os"
-import { join, parse } from "node:path"
+import { parse } from "node:path"
 import { engineSpec } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import {
@@ -28,6 +28,7 @@ import {
   engineDisplayName,
   engineInstallWay,
   engineRenamedFrom,
+  parseEngineCommand,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
@@ -274,15 +275,10 @@ async function runEngineRename(deps: EngineDeps, args: Args) {
 
 const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/
 
-function programOf(command: string): string {
-  const word = command.match(/^"([^"]+)"|^'([^']+)'|^(\S+)/)
-  const program = word?.[1] ?? word?.[2] ?? word?.[3] ?? ""
-  return program.startsWith("~/") ? join(homedir(), program.slice(2)) : program
-}
-
 async function runEngineAdd(deps: EngineDeps, args: Args) {
-  const command = typeof args.command === "string" ? args.command.trim().split(/\s+/).join(" ") : ""
-  const program = programOf(command)
+  const typed = typeof args.command === "string" ? args.command.trim().split(/\s+/).join(" ") : ""
+  const command = typed.replace(/^(["']?)~\//, `$1${homedir()}/`)
+  const program = parseEngineCommand(command)[0] ?? ""
   const name = (typeof args.name === "string" ? args.name.trim() : "") || parse(program).name
   const image = typeof args.image === "string" ? args.image : ""
   const plain = (text: string, max: number) =>
@@ -296,7 +292,8 @@ async function runEngineAdd(deps: EngineDeps, args: Args) {
     throw new BridgeError("BAD_ARGS", `image must be a PNG data URL under ${ICON_MAX} characters`)
   }
   if (!(await deps.programFound(program))) {
-    throw new BridgeError("NO_PROGRAM", `${program} is not on this computer`, { program })
+    const said = parseEngineCommand(typed)[0] ?? typed
+    throw new BridgeError("NO_PROGRAM", `${said} is not on this computer`, { program: said })
   }
   const ids = await engineIds(deps, deps.load())
   const slug =

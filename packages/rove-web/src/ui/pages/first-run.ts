@@ -40,7 +40,8 @@ export const FR_AGENT_ICON =
   "grid size-8 origin-bottom place-items-center opacity-50 grayscale transition-[opacity,filter,transform] duration-200 ease-out group-hover:opacity-85 group-aria-checked:scale-[1.22] group-aria-checked:opacity-100 group-aria-checked:grayscale-0 motion-reduce:transition-none"
 export const FR_AGENT_NAME =
   "relative pb-1.5 text-center text-balance after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-3.5 after:-translate-x-1/2 after:scale-x-[.2] after:bg-primary after:opacity-0 after:transition after:duration-200 after:content-[''] group-aria-checked:after:scale-x-100 group-aria-checked:after:opacity-100 group-focus-visible:after:w-8 motion-reduce:after:transition-none"
-export const FR_AGENT_HAVE = { ready: "text-success", out: "text-warning" } as const
+const HAVE_DOT = "absolute -top-0.5 -right-1 size-1.5 rounded-full"
+export const FR_AGENT_HAVE = { ready: `${HAVE_DOT} bg-success`, out: `${HAVE_DOT} bg-warning` } as const
 export const FR_MORE_DOTS = "flex size-8 items-center justify-center gap-0.75 opacity-50 group-hover:opacity-85"
 export const FR_MORE_DOT = "size-0.75 bg-current"
 export const FR_CUSTOM_ICON = "flex items-center gap-3"

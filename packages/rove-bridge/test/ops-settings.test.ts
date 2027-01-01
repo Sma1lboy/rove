@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { homedir } from "node:os"
 import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
@@ -426,7 +427,12 @@ describe("engine switches keep the section's invariants", () => {
     await expect(run(ops, "engine.add", { command: '"/no where/nope" -x' })).rejects.toMatchObject({
       detail: { program: "/no where/nope" },
     })
-    expect(state.customEngineIds).toEqual(["my-agent", "aider", "codex-2"])
+    await run(ops, "engine.add", { command: "~/tools/mine --yes" })
+    expect(state["engineCommand.mine"]).toBe(`${homedir()}/tools/mine --yes`)
+    await expect(run(ops, "engine.add", { command: "~/tools/nope" })).rejects.toMatchObject({
+      detail: { program: "~/tools/nope" },
+    })
+    expect(state.customEngineIds).toEqual(["my-agent", "aider", "codex-2", "mine"])
     await expect(run(ops, "engine.add", { name: "x", command: " " })).rejects.toThrow("command")
   })
 

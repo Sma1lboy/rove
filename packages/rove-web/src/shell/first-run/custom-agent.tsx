@@ -6,7 +6,7 @@ import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { engineIconsChanged, readIconFile } from "../../sessions/engine-icons.ts"
-import { closeDialog, dialog } from "../../ui.ts"
+import { closeDialog, closeDialogWithoutRestore, dialog } from "../../ui.ts"
 import { EngineIcon } from "../../ui/brand/engine-icon.tsx"
 import { DialogShell } from "../../ui/controls/dialogs.tsx"
 import { FIELD, FIELD_LABEL } from "../../ui/controls/form.ts"
@@ -50,7 +50,8 @@ function CustomAgentDialog({ model, onAdded }: { model: AppModel; onAdded: (id: 
         ...(image ? { image } : {}),
       })
       engineIconsChanged()
-      closeDialog()
+      if (reply?.id) closeDialogWithoutRestore()
+      else closeDialog()
       if (reply?.id) onAdded(reply.id)
     } catch (err) {
       setError(said(err))
