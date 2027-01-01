@@ -4,7 +4,7 @@ import { withHostDelivery } from "../session/delivery-lock.ts"
 import { type SeenScreen, hostedScreenSeen } from "../session/hosted-screen-readiness.ts"
 import type { HostedSessionRpc } from "../session/hosted-session-host.ts"
 import { cardId, stateOf, untouched } from "./answer-question.ts"
-import { menuOnScreen } from "./question-card.ts"
+import { cardName, menuOnScreen } from "./question-card.ts"
 
 const LOOK_MS = 50
 const LIMIT_MS = 3_000
@@ -17,6 +17,7 @@ export interface CardPress {
 
 export interface CardSeen {
   readonly id: string | null
+  readonly name?: string
 }
 
 const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, LOOK_MS))
@@ -24,7 +25,7 @@ const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 async function look(rpc: HostedSessionRpc, key: string, protocol: string | undefined) {
   const seen = await hostedScreenSeen(rpc, key)
   const menu = seen && menuOnScreen(protocol, seen.rows)
-  return seen && menu ? { seen, menu, id: cardId(menu, seen.handAt) } : null
+  return seen && menu ? { seen, menu, id: cardId(menu, seen), name: cardName(menu) } : null
 }
 
 export async function readCard(
@@ -37,7 +38,7 @@ export async function readCard(
   while (Date.now() < until) {
     const now = await look(rpc, key, protocol)
     if (!now) return { id: null }
-    if (now.id === known || untouched(now.seen)) return { id: now.id }
+    if (now.id === known || untouched(now.seen)) return { id: now.id, name: now.name }
     await pause()
   }
   return { id: null }
@@ -54,15 +55,15 @@ export async function pressCard(
   protocol: string | undefined,
   press: CardPress,
 ): Promise<CardSeen & { readonly pressed: boolean }> {
-  const changedFrom = async (menu: ScreenMenu, handAt: number | undefined): Promise<string | null> => {
+  const changedFrom = async (menu: ScreenMenu, handAt: number | undefined): Promise<CardSeen> => {
     const until = Date.now() + LIMIT_MS
     while (Date.now() < until) {
       const now = await look(rpc, key, protocol)
-      if (!now || now.seen.handAt !== handAt) return null
-      if (stateOf(now.menu) !== stateOf(menu)) return now.id
+      if (!now || now.seen.handAt !== handAt) break
+      if (stateOf(now.menu) !== stateOf(menu)) return { id: now.id, name: now.name }
       await pause()
     }
-    return null
+    return { id: null }
   }
   return withHostDelivery(key, async () => {
     const until = Date.now() + LIMIT_MS
@@ -73,7 +74,7 @@ export async function pressCard(
       const data = press.option === undefined ? press.keys : (menu.options[press.option]?.keys ?? press.keys)
       const sent = await write(rpc, key, seen, data)
       if (sent.written === false) continue
-      return { pressed: true, id: await changedFrom(menu, sent.handAt) }
+      return { pressed: true, ...(await changedFrom(menu, sent.handAt)) }
     }
     return { pressed: false, id: null }
   })

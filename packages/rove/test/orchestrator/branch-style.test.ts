@@ -57,6 +57,11 @@ describe("deriveConventionBranch", () => {
     expect(new Set([zh, emoji, ja]).size).toBe(3)
   })
 
+  it.each(["租金 32 元", "10:30 到 21:00 提醒我", "2026"])("takes no name without a letter from %j", (title) => {
+    expect(deriveConventionBranch(title, bare, ID)).toBe("task-abc123")
+    expect(deriveConventionBranch(title, typed, ID)).toBe("feat/task-abc123")
+  })
+
   it("still slugs the Latin part of a mixed-script title", () => {
     expect(deriveConventionBranch("修复 login flow", bare, ID)).toBe("login-flow")
     expect(deriveConventionBranch("fix 中文标题", typed, ID)).toBe("fix/task-abc123")
@@ -97,10 +102,10 @@ describe("isDerivedBranch", () => {
   )
 
   it("knows a name made only of numbers after the title changed", () => {
-    expect(isDerivedBranch("10-30-21-00", "提醒", ID)).toBe(true)
+    for (const name of ["10-30-21-00", "32", "feat/32"]) expect(isDerivedBranch(name, "提醒", ID)).toBe(true)
   })
 
-  it.each(["main", "refund-signatures", "fix/4711", "4711", "task-force", "jackson/login", "release-2026"])(
+  it.each(["main", "refund-signatures", "task-force", "jackson/login", "release-2026"])(
     "leaves %s, which somebody chose",
     (name) => expect(isDerivedBranch(name, "修复登录", ID)).toBe(false),
   )
