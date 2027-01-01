@@ -193,7 +193,7 @@ const links = (phone: boolean) => async (context: BrowserContext, A: string): Pr
   let outside = 0
   context.on("page", () => outside++)
   await (await menu(fourth, "the app")).click()
-  const inside = fourth.locator("section[data-kind='browser'] input").filter({ visible: true })
+  const inside = fourth.locator("input.browser-url").filter({ visible: true })
   check(`${at}: a page on this machine opens in Rove's own browser`, (await until(async () => (await inside.evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value))).some((one) => one.includes("4321")), 5000)) && outside === 0, outside)
 }
 
