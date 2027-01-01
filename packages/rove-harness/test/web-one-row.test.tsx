@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import headless from "@xterm/headless"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
+import { screenRows } from "@sma1lboy/rove-core/engine/screen/screen-rows.ts"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { locale } from "rove-web/src/i18n/index.ts"
 import { AppModel } from "rove-web/src/model.ts"
@@ -9,6 +11,7 @@ import { liveKey } from "rove-web/src/transcript/headless-live.ts"
 import { outbox } from "rove-web/src/transcript/outbox.tsx"
 import { TranscriptView } from "rove-web/src/transcript/transcript-view.tsx"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { QuestionScreen, drawn } from "./question-screen.ts"
 
 const screen = vi.hoisted(() => {
   for (const name of ["localStorage", "sessionStorage"]) {
@@ -257,4 +260,44 @@ test("after a send the turn before keeps its rows and the line above the box say
   await draw(...before)
   expect(words(container).replace(status(), "")).toBe(folded)
   expect(status()).not.toMatch(/ls-files|status/)
+})
+
+const questionCard = async () => {
+  const shown = new QuestionScreen([{ header: "Pets", title: "Which pets?", options: ["Cat", "Dog"], several: true }])
+  const term = new headless.Terminal({ allowProposedApi: true, cols: 120, rows: 16 })
+  const written = new Promise<void>((done) => term.write(drawn(shown.lines()), done))
+  await wait(50)
+  await written
+  return screenRows(term)
+}
+
+test("a question stands once, in its card, also when the screen has lost the message that led to it", async () => {
+  const questions = [{ question: "Which pets?", header: "Pets", multiSelect: true, options: [{ label: "Cat" }, { label: "Dog" }] }]
+  const ask = { type: "tool_call", callId: "q", name: "AskUserQuestion", input: { questions } }
+  const card = await questionCard()
+  const message = "ask me with one call which of the two pets I want to take home today"
+  screen.rows = [line(""), line("  pets I want to take home today"), line(""), ...card]
+  await open([user(message), { role: "assistant", timestamp: new Date().toISOString(), blocks: [ask] }])
+  const above = () => words(container.querySelector('[data-tp-part="transcript"]')).split("Which pets?")[0]
+  expect(container.querySelector('[data-tp-part="live-menu"]')).not.toBeNull()
+  expect(above()).not.toContain("提问")
+  const before = above()
+  screen.rows = [asked(message), line(""), ...card]
+  for (const cb of screen.heard) cb()
+  await wait(100)
+  expect(above()).toBe(before)
+})
+
+test("a page opened while a question waits shows it once, although the first screen it reads still looks idle", async () => {
+  const message = "ask me which pet"
+  const ask = { type: "tool_call", callId: "q", name: "AskUserQuestion", input: { questions: [{ question: "Which pets?" }] } }
+  const idle = [RULE, [{ text: "❯ ", fg: GREY }], RULE]
+  screen.rows = [asked(message), line(""), ...idle]
+  await open([user(message), { role: "assistant", timestamp: new Date().toISOString(), blocks: [ask] }])
+  await wait(5000)
+  screen.rows = [asked(message), line(""), ...(await questionCard())]
+  for (const cb of screen.heard) cb()
+  await wait(100)
+  expect(container.querySelector('[data-tp-part="live-menu"]')).not.toBeNull()
+  expect(container.querySelector('[data-tp-part="tool-name"]')).toBeNull()
 })

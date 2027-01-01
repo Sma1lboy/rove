@@ -233,7 +233,10 @@ export function useLiveChat(o: {
   const finished = useRef({ chat: "", at: -1 })
   const here = liveKey(task.id, engineTab ?? "")
   if (finished.current.chat !== here) finished.current = { chat: here, at: -1 }
-  if (screen && !live) finished.current.at = entries.at(-1)?.index ?? -1
+  const latest = entries.at(-1)
+  const unanswered = latest?.role === "user" && !latest.interrupted
+  if (screen && !live && !unanswered && !runningTool(runningTurn(entries), transcript))
+    finished.current.at = latest?.index ?? -1
   const done = headless ? -1 : finished.current.at
   const whole = useMemo(() => {
     if (!screen || !live) return null
@@ -265,7 +268,8 @@ export function useLiveChat(o: {
     [model, labelsKey, locale],
   )
   const chat = liveKey(task.id, engineTab ?? "")
-  const { tail, hidden } = useOneRow({ chat, tail: whole, screen: screen?.blocks, entries, transcript, titleOf })
+  const row = useOneRow({ chat, tail: whole, screen: screen?.blocks, entries, transcript, titleOf })
+  const { tail } = row
   const steps = useMemo(
     () => (tail && transcript ? noteDetails(transcript.entries, transcript.thoughts, tail.blocks) : undefined),
     [tail, transcript],
@@ -287,6 +291,7 @@ export function useLiveChat(o: {
   const runningLine = runningStep?.line
   const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
   const asks = runningStep?.asks === true
+  const hidden = row.hidden ?? (screen?.menu?.question && openStep?.asks ? open?.callId : undefined)
   const askedAt = asks ? Date.parse(open?.at ?? "") : Number.NaN
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
