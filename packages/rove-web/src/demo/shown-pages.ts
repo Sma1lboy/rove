@@ -4,19 +4,11 @@ import { addDemoFile } from "./files.ts"
 
 const PAGE = "site/index.html"
 const on = new URLSearchParams(globalThis.location?.search).has("shown")
-const inChinese = globalThis.navigator?.language.startsWith("zh") ?? false
-
-const WORDS = inChinese
-  ? {
-      ask: "把首页改好，改好后打开页面给我看。",
-      done: "改好了。点上面的按钮就能看到页面。",
-      group: "首页改好了，可以看了。",
-    }
-  : {
-      ask: "Fix the home page, then open it so I can see it.",
-      done: "Done. Tap the button above to see the page.",
-      group: "The home page is ready to look at.",
-    }
+const WORDS = {
+  ask: "Fix the home page, then open it so I can see it.",
+  done: "Done. Tap the button above to see the page.",
+  group: "The home page is ready to look at.",
+}
 
 const said = (role: string, blocks: readonly object[], minutes: number) => ({
   role,
