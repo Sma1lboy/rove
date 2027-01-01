@@ -25,6 +25,7 @@ import {
   FR_SAY,
   FR_SCREEN,
   FR_SLOT,
+  FR_SOLO,
   FR_STEPS,
   FR_TIME,
   FR_TIME_FROM,
@@ -59,6 +60,13 @@ interface Flow {
   readonly signing?: boolean
   readonly opening?: boolean
   readonly lacked?: boolean
+}
+export interface Only {
+  readonly id: string
+  readonly back: string
+  readonly onBack: () => void
+  readonly onSignIn: () => void
+  readonly onSignedIn: () => void
 }
 interface Row {
   readonly id: string
@@ -122,16 +130,16 @@ function Step({ state, children }: { state: StepState; children: ReactNode }) {
   )
 }
 
-export function InstallScreen({ model }: { model: AppModel }) {
+export function InstallScreen({ model, only }: { model: AppModel; only?: Only }) {
   useLocale()
-  const paused = useStore(dialog) !== null
+  const paused = useStore(dialog) !== null && !only
   const flowsNow = useStore(flows)
   const picked = useStore(chosen)
   const asks = useStore(asked)
   const words = useStore(firstDraft)
   const watching = Object.values(flowsNow).some((flow) => flow.began || flow.signing) || Object.keys(asks).length > 0
   const { env, rows, failed, again } = useEnv(model, watching, paused)
-  const id = picked ?? (env ? firstAgent(env) : "claude")
+  const id = only?.id ?? picked ?? (env ? firstAgent(env) : "claude")
   const flow = flowsNow[id] ?? {}
   const install = useEngineInstall(model, id, again)
   const icons = useEngineIcons(model)
@@ -180,16 +188,19 @@ export function InstallScreen({ model }: { model: AppModel }) {
     if (sent.current) return
     sent.current = true
     setTimeout(() => setLeaving(true), hold)
-    setTimeout(
-      () =>
-        void takeFirstDraft().then((prompt) => {
-          flows.set({})
-          chosen.set(null)
-          const repo = env?.start?.repo
-          openNewSessionFrom({ engine: id, ...(repo ? { repo } : { ungrouped: true }), ...(prompt ? { prompt } : {}) })
-        }),
-      hold + LEAVE_MS,
-    )
+    setTimeout(() => {
+      if (only) {
+        flows.set({})
+        only.onBack()
+        return
+      }
+      void takeFirstDraft().then((prompt) => {
+        flows.set({})
+        chosen.set(null)
+        const repo = env?.start?.repo
+        openNewSessionFrom({ engine: id, ...(repo ? { repo } : { ungrouped: true }), ...(prompt ? { prompt } : {}) })
+      })
+    }, hold + LEAVE_MS)
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaves once, when the last step lands
   useEffect(() => {
@@ -206,7 +217,8 @@ export function InstallScreen({ model }: { model: AppModel }) {
     if (!chip || flow.opening) return
     chosen.set(id)
     setFlow(id, { began: true, signing: true, opening: true })
-    void signInTo(model, chip)
+    only?.onSignIn()
+    void signInTo(model, chip, only?.onSignedIn)
       .catch(() => setFlow(id, { signing: false }))
       .finally(() => setFlow(id, { opening: false }))
   }
@@ -346,12 +358,18 @@ export function InstallScreen({ model }: { model: AppModel }) {
         )}
       </p>
     )
-    slot = main("start-first-task", t("firstRun.start"), () => finish(0))
+    slot = main("start-first-task", t(only ? "firstRun.back" : "firstRun.start"), () => finish(0))
   } else if (stage === "done") {
     title = t("firstRun.done", { name })
   }
 
   const began = flow.began === true || busy || broke
+  if (only && !title && stage !== "blocked") title = name
+  const solo = only !== undefined
+  const running = install.state !== undefined
+  useEffect(() => {
+    if (solo && running) setFlow(id, { began: true })
+  }, [solo, running, id])
   const lackStep = (lack: Lack) => (
     <Step key={lack.id} state={lackRuns(lack) ? "now" : "later"}>
       {LACK_NAME[lack.id]}
@@ -360,14 +378,24 @@ export function InstallScreen({ model }: { model: AppModel }) {
   const side = lacks.filter((lack) => (lack !== blocker || stage !== "blocked") && !along.includes(lack))
 
   return (
-    <div className={`${FIRST_RUN} ${FR_SCREEN} ${leaving ? "opacity-0" : ""}`} data-field="welcome" data-stage={stage}>
-      <div className={FIRST_RUN_COLUMN}>
-        <div className="flex flex-col gap-1">
-          <h1 className="m-0 font-sans text-title font-semibold text-ink">{t("firstRun.title")}</h1>
-          <p className={FR_SAY}>{t("firstRun.body")}</p>
-        </div>
+    <div
+      className={`${FIRST_RUN} ${FR_SCREEN} ${leaving ? "opacity-0" : ""}`}
+      data-field={only ? "install-page" : "welcome"}
+      data-stage={stage}
+    >
+      <div className={only ? `${FIRST_RUN_COLUMN} ${FR_SOLO}` : FIRST_RUN_COLUMN}>
+        {only ? (
+          <Button variant="link" className="self-start" data-field="install-back" onClick={only.onBack}>
+            {`‹ ${only.back}`}
+          </Button>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <h1 className="m-0 font-sans text-title font-semibold text-ink">{t("firstRun.title")}</h1>
+            <p className={FR_SAY}>{t("firstRun.body")}</p>
+          </div>
+        )}
         <FormingPlate forming={forming} className={FR_PLATE} {...(tint ? { tint } : {})} />
-        {!began && (stage === "install" || stage === "ready" || stage === "signin") && (
+        {!only && !began && (stage === "install" || stage === "ready" || stage === "signin") && (
           <AgentRow
             model={model}
             agents={rows.length > 0 ? rows : [{ id, name }]}
@@ -424,7 +452,7 @@ export function InstallScreen({ model }: { model: AppModel }) {
             ))}
           </div>
         )}
-        {(flow.began || words !== "") && env !== null && <FirstDraft name={name} />}
+        {!only && (flow.began || words !== "") && env !== null && <FirstDraft name={name} />}
       </div>
     </div>
   )

@@ -26,6 +26,8 @@ interface Install {
 }
 
 const installs = createStore<Readonly<Record<string, Install>>>({})
+const watching = new Map<string, Set<() => void>>()
+export const installSeen = (id: string): boolean => installs.get()[id] !== undefined
 
 function setInstall(id: string, next?: Install): void {
   const { [id]: _was, ...rest } = installs.get()
@@ -51,6 +53,7 @@ export function startInstall(model: AppModel, id: string, op = "engine.install",
       setInstall(id, { busy: false, done: true })
       engineIconsChanged()
       onDone?.()
+      for (const run of watching.get(id) ?? []) run()
     })
     .catch((err: unknown) => {
       const detail = err instanceof BridgeRequestError ? err.detail : undefined
@@ -65,14 +68,28 @@ export function startInstall(model: AppModel, id: string, op = "engine.install",
 
 export function useEngineInstall(model: AppModel, id: string, onDone?: () => void, op?: string): EngineInstall {
   const state = useStore(installs)[id]
-  const done = useRef<(() => void) | undefined>(undefined)
+  const done = useRef(onDone)
+  done.current = onDone
   useEffect(() => {
-    done.current = onDone
-    return () => {
-      done.current = undefined
-    }
+    const run = () => done.current?.()
+    const all = watching.get(id) ?? new Set()
+    watching.set(id, all.add(run))
+    return () => void all.delete(run)
+  }, [id])
+  return { state, start: () => startInstall(model, id, op) }
+}
+
+const awaited = new Set<string>()
+export function onceInstalled(id: string, run: () => void): void {
+  if (awaited.has(id)) return
+  awaited.add(id)
+  const stop = installs.subscribe(() => {
+    const state = installs.get()[id]
+    if (state?.busy || state?.error) return
+    stop()
+    awaited.delete(id)
+    if (state?.done) run()
   })
-  return { state, start: () => startInstall(model, id, op, () => done.current?.()) }
 }
 
 export function useForgetInstalled(): void {
@@ -107,8 +124,13 @@ export function EngineInstallButtons(props: {
   readonly under?: string
   readonly size?: "sm" | "md"
   readonly primary?: boolean
+  readonly onOpen?: () => void
 }) {
-  const { state, start } = props.install
+  const { state } = props.install
+  const start = () => {
+    props.install.start()
+    props.onOpen?.()
+  }
   const { command, done } = state ?? {}
   if (done) return null
   return (
