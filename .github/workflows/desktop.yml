@@ -1,6 +1,9 @@
 name: Desktop
 on:
   workflow_dispatch:
+    inputs:
+      parts: { default: "cli desktop tui web" }
+      kinds: { default: "Linux arm64 x64 Windows" }
 permissions:
   contents: read
   actions: read
@@ -10,6 +13,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   dmg:
+    if: contains(inputs.parts, 'desktop')
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -27,6 +31,7 @@ jobs:
         with: { name: dmg, path: packages/rove-desktop/release/*.dmg, if-no-files-found: error }
   walk:
     needs: dmg
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +39,7 @@ jobs:
           - { os: ubuntu-latest, kind: Linux, looks: "chromium,webkit,firefox,chromium-phone,webkit-phone", tui: true }
           - { os: macos-26, kind: arm64, looks: "webkit,chromium,firefox", tui: true }
           - { os: macos-15-intel, kind: x64, looks: "", tui: false }
-          - { os: windows-latest, kind: Windows, looks: "chromium,firefox", tui: false }
+          - { os: windows-latest, kind: Windows, looks: "chromium,firefox,chrome", tui: false }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     defaults: { run: { shell: bash } }
@@ -56,13 +61,17 @@ jobs:
           tar xzOf pkg/*.tgz package/package.json > pkg/manifest.json
           node -e 'const m=require("./pkg/manifest.json");console.log(m.version,m.gitHead);if(m.gitHead!=="6839cb11a5b804d57636b239b364369ec769f522")process.exit(1)'
           case "${{ matrix.kind }}" in
+            *) [[ "${{ inputs.parts }}" == *desktop* ]] || { echo "no app wanted"; } ;;
+          esac
+          [[ "${{ inputs.parts }}" == *desktop* ]] && case "${{ matrix.kind }}" in
             Linux|Windows) gh run download "$DESK_RUN" -n "rove-desktop-${{ matrix.kind }}" -D app ;;
             *) gh run download "$GITHUB_RUN_ID" -n dmg -D app ;;
           esac
-          find app -type f | head
+          find app -type f | head || true
           here=$(pwd -W 2>/dev/null || pwd)
           echo "CLIENTS_TGZ=$here/$(ls pkg/*.tgz)" >> "$GITHUB_ENV"
           echo "CLIENTS_MANIFEST=$here/pkg/manifest.json" >> "$GITHUB_ENV"
+          [[ "${{ inputs.parts }}" == *desktop* ]] || exit 0
           case "${{ matrix.kind }}" in
             Linux) a=$(find app -name '*.AppImage') ;;
             Windows) a=$(find app -name '*.exe' | head -1) ;;
@@ -70,10 +79,10 @@ jobs:
           esac
           echo "CLIENTS_APP=$here/$a" >> "$GITHUB_ENV"
       - name: Command line
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(inputs.parts, 'cli') && contains(inputs.kinds, matrix.kind) }}
         run: cd packages/rove-harness/e2e/clients && bun cli.ts
       - name: Desktop app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(inputs.parts, 'desktop') && contains(inputs.kinds, matrix.kind) }}
         run: |
           cd packages/rove-harness/e2e/clients
           if [ "$RUNNER_OS" = Linux ]; then
@@ -81,10 +90,10 @@ jobs:
             xvfb-run -a -s "-screen 0 1440x900x24" bun desktop.ts
           else bun desktop.ts; fi
       - name: Terminal interface
-        if: ${{ !cancelled() && matrix.tui }}
+        if: ${{ !cancelled() && matrix.tui && contains(inputs.parts, 'tui') && contains(inputs.kinds, matrix.kind) }}
         run: cd packages/rove-harness/e2e/clients && bun tui.ts
       - name: Web page
-        if: ${{ !cancelled() && matrix.looks != '' }}
+        if: ${{ !cancelled() && matrix.looks != '' && contains(inputs.parts, 'web') && contains(inputs.kinds, matrix.kind) }}
         env: { CLIENTS_LOOKS: "${{ matrix.looks }}" }
         run: cd packages/rove-harness/e2e/clients && bun web.ts
       - uses: actions/upload-artifact@v4

@@ -72,6 +72,7 @@ export function seed(): void {
   copyFileSync(join(import.meta.dirname, "stand-in.mjs"), join(HOME, "claude.mjs"))
   const engine = REAL ? {} : { "engineCommand.claude": `node ${slash(join(HOME, "claude.mjs"))}` }
   writeFileSync(join(HOME, ".config/rove/state.json"), JSON.stringify({ welcomed: true, skillHintSeen: "1", locale: "en", "sidebar.rowStyle": "twoLine", ...engine }))
+  if (REAL) writeFileSync(join(HOME, ".claude.json"), JSON.stringify({ hasCompletedOnboarding: true, lastOnboardingVersion: "99.0.0", theme: "dark", bypassPermissionsModeAccepted: true }))
   mkdirSync(join(REPO, "src"), { recursive: true })
   writeFileSync(join(REPO, "src/math.ts"), "export function add(a: number, b: number) {\n  return a + b\n}\n")
   writeFileSync(join(REPO, "README.md"), "# acme-api\n")

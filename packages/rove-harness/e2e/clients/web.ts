@@ -17,7 +17,7 @@ await main(async () => {
   for (const look of looks) {
     at(`${look}${relay ? " through the relay" : ""}`)
     const [kind, phone] = look.split("-")
-    const browser = await KINDS[kind as keyof typeof KINDS].launch()
+    const browser = await (kind === "chrome" ? chromium.launch({ channel: "chrome" }) : KINDS[kind as keyof typeof KINDS].launch())
     console.log(kind, browser.version())
     const context = await browser.newContext(phone ? PHONE : WIDE)
     let w = await web(port, relay ? ["--preset", "relay"] : [])
