@@ -10,7 +10,7 @@ export function spotlightLeftover(argv: readonly string[], cwd: string): string 
   const at = argv.findIndex((arg) => arg === "--repo" || arg.startsWith("--repo="))
   const repo = at < 0 ? "." : argv[at] === "--repo" ? (argv[at + 1] ?? ".") : argv[at]!.slice("--repo=".length)
   const git = (...args: string[]) =>
-    spawnSync("git", args, { cwd: resolve(cwd, repo), encoding: "utf8" }).stdout?.trim() ?? ""
+    spawnSync("git", args, { env: process.env, cwd: resolve(cwd, repo), encoding: "utf8" }).stdout?.trim() ?? ""
   if (!git("rev-parse", "-q", "--verify", BASELINE)) return null
   const [top, gitDir, commonDir] = git(
     "rev-parse",

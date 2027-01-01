@@ -20,7 +20,12 @@ export interface EngineProbeResult {
 
 export async function probeGit(): Promise<GitProbeResult> {
   try {
-    const proc = Bun.spawn(["git", "--version"], { stdin: "ignore", stdout: "pipe", stderr: "ignore" })
+    const proc = Bun.spawn(["git", "--version"], {
+      env: process.env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+    })
     const text = (await new Response(proc.stdout).text()).trim()
     if ((await proc.exited) === 0 && text) return { line: `git:      ✓ ${text}`, found: true }
   } catch {}

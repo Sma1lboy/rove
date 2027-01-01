@@ -1,3 +1,4 @@
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import {
@@ -189,13 +190,10 @@ function detectContribEngines(useCache: boolean): readonly VendorId[] {
   if (useCache && cachedContribVendors && now - cachedContribVendors.at < VENDOR_CACHE_TTL_MS) {
     bins = cachedContribVendors.ids
   } else {
-    const which: ((bin: string) => string | null) | undefined = globalThis.Bun?.which
-    bins = which
-      ? CONTRIB_ENGINE_IDS.filter((id) => {
-          const bin = CONTRIB_ENGINES[id]?.defaultCommand[0]
-          return bin ? which(bin) !== null : false
-        })
-      : []
+    bins = CONTRIB_ENGINE_IDS.filter((id) => {
+      const bin = CONTRIB_ENGINES[id]?.defaultCommand[0]
+      return bin ? Boolean(whichNow(bin)) : false
+    })
     if (useCache) cachedContribVendors = { at: now, ids: bins }
   }
   return [...bins, ...modEngineIds()]

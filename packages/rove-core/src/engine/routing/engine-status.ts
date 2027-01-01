@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { statSync } from "node:fs"
 import path from "node:path"
 import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { listPresetIds } from "../core/engine-presets"
@@ -35,8 +36,8 @@ export interface EngineStatusDeps {
 }
 
 function whichOnPath(bin: string): string | null {
-  const bunWhich = globalThis.Bun?.which
-  if (bunWhich) return bunWhich(bin)
+  const found = whichNow(bin)
+  if (found !== undefined) return found
   const out = spawnSync(process.platform === "win32" ? "where" : "which", [bin], { encoding: "utf8" })
   if (out.status !== 0) return null
   return (

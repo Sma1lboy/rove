@@ -13,6 +13,7 @@ export function sourceBuild(moduleUrl: string = import.meta.url): SourceBuild | 
   let commit: string | null = null
   try {
     commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      env: process.env,
       cwd: fileURLToPath(new URL(".", moduleUrl)),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],

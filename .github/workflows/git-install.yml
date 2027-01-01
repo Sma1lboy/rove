@@ -6,7 +6,11 @@ on:
     branches: [main]
     paths:
       - 'packages/rove-core/src/lib/node/process/git-install.ts'
+      - 'packages/rove-core/src/lib/node/process/installer-dirs.ts'
+      - 'packages/rove-core/src/lib/node/process/windows-tools.ts'
       - 'packages/rove-daemon/src/daemon/infra/platform-shell.js'
+      - 'packages/rove-bridge/src/ops/machines/welcome.ts'
+      - 'packages/rove-bridge/src/ops/settings/install-job.ts'
       - 'packages/rove-harness/e2e/git-install/**'
       - '.github/workflows/git-install.yml'
 permissions:
@@ -22,6 +26,11 @@ jobs:
       fail-fast: false
       matrix:
         image: ['ubuntu:latest', 'debian:stable-slim', 'fedora:latest', 'archlinux:latest', 'opensuse/tumbleweed:latest', 'oven/bun:1.3.14-alpine']
+        who: [root]
+        include:
+          - { image: 'ubuntu:latest', who: 'sudo without a password' }
+          - { image: 'ubuntu:latest', who: 'sudo with a password' }
+          - { image: 'fedora:latest', who: 'sudo with a password' }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,14 +43,22 @@ jobs:
       - name: In the container
         env:
           IMAGE: ${{ matrix.image }}
+          WHO: ${{ matrix.who }}
         run: |
           bun=(-v "$(command -v bun):/usr/local/bin/bun:ro")
           case "$IMAGE" in oven/*) bun=() ;; esac
-          docker run --rm --entrypoint sh -v "$PWD:/rove" -w /rove "${bun[@]}" "$IMAGE" \
-            -c 'bun --conditions=browser packages/rove-harness/e2e/git-install/check.ts'
+          docker run --rm --entrypoint sh -v "$PWD:/rove" -w /rove "${bun[@]}" -e WHO="$WHO" "$IMAGE" \
+            packages/rove-harness/e2e/git-install/in-container.sh
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { who: 'an administrator', bun: 1.3.14 }
+          # Bun 1.3.14 cannot read this runner's checkout as another user.
+          - { who: 'not an administrator', bun: 1.4.3 }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,13 +66,10 @@ jobs:
       - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.14
+          bun-version: ${{ matrix.bun }}
       - run: bun install --frozen-lockfile
-      - name: Remove Git
+      - name: Take Git and Node.js away, then press
         shell: pwsh
-        run: |
-          Start-Process "C:\Program Files\Git\unins000.exe" "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES" -Wait
-          while (Test-Path "C:\Program Files\Git\cmd\git.exe") { Start-Sleep 1 }
-      - name: Without Git
-        shell: pwsh
-        run: bun --conditions=browser packages/rove-harness/e2e/git-install/check.ts
+        env:
+          WHO: ${{ matrix.who }}
+        run: packages/rove-harness/e2e/git-install/on-windows.ps1
