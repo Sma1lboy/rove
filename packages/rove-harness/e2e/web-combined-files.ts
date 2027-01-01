@@ -56,7 +56,7 @@ async function quoteInView(page: Page): Promise<void> {
   await page.mouse.down()
   await page.mouse.move(Math.round(to.x + 130), Math.round(to.y + to.height / 2), { steps: 8 })
   await page.mouse.up()
-  const quote = page.locator("[data-quote-selection][data-open='true']")
+  const quote = page.locator(".cm-tooltip [role=toolbar]").filter({ visible: true }).getByRole("button", { name: "Quote", exact: true })
   await quote.waitFor()
   await page.waitForTimeout(300)
   await shoot(page, "desktop-quote")

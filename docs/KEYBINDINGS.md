@@ -94,6 +94,8 @@ In a browser where `ctrl+w` closes the browser tab, use `ctrl+a` `w` instead. `c
 
 In rove-web on a computer, `ctrl+1` … `ctrl+9`, `ctrl+[` and `ctrl+]` also work while you write: in the message box of a session or a bot, a web page's address field and the code editor. What you typed stays, and coming back to a chat puts the cursor where it was. On Linux and Windows, `ctrl+[` and `ctrl+]` in the code editor change the indent instead, and a number with no tab is left to the browser. Keys pressed while an input method is choosing words are left to it.
 
+In the code editor of rove-web, `ctrl+shift+[` and `ctrl+shift+]` fold and unfold the block at the cursor (`cmd+option+[` and `]` on macOS), `ctrl+alt+[` and `]` fold and unfold all, and `ctrl+d` (`cmd+d`) also selects the next place with the same text.
+
 ## Horizontal keys: `h` / `l`
 
 Whenever no text field has focus, `h` and `l` mirror `←` and `→` in pickers, dialogs, schedule fields, Kanban cards, and the Files tree. In the sidebar, `l` opens the highlighted row and `right` focuses the engine pane.

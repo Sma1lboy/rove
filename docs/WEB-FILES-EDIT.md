@@ -13,8 +13,20 @@ The file's name at the top opens its menu: undo, redo, find and replace, **Diff*
 | `ctrl+s` | Save now |
 | `ctrl+f` | Find and replace |
 | `ctrl+z` | Undo |
+| `ctrl+d` | Also select the next place with the same text, and type in both |
+| `ctrl`-click | Add a cursor there |
+| `ctrl+shift+[`, `ctrl+shift+]` | Fold or unfold the block at the cursor |
 
-On macOS, use `cmd`. On a phone, undo, redo and find are in the bar at the bottom. Undo takes back your own edits only, until the page is reloaded.
+On macOS, use `cmd`, and `cmd+option+[` and `]` to fold. On a phone, undo, redo and find are in the bar at the bottom. Undo takes back your own edits only, until the page is reloaded.
+
+To fold a block with the mouse, point at the line numbers and press the arrow. In the find box, **Replace** opens the replace field. A line over 5,000 characters, as in minified code, has no colours.
+
+## Comment on the code
+
+On a computer, select some code: **Comment** and **Quote** show above it.
+
+- **Comment** writes a note on the selected code. The notes are counted at the bottom; send them to the session together when you are done.
+- **Quote** puts the code into the message box, with its path and line numbers.
 
 ## When an agent changes it too
 

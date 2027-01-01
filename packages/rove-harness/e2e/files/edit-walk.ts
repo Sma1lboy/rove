@@ -1,7 +1,7 @@
 import { toCode } from "../cross/page.ts"
 import { chmod, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 export interface EditWalk {
   readonly page: Page
@@ -58,12 +58,16 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     await page.getByText("Saved", { exact: true }).filter({ visible: true }).first().waitFor()
     await shot("edit")
   })
+  const unfold = async (find: Locator) => {
+    if (!phone) await find.getByRole("button", { name: "Replace", exact: true }).first().click()
+  }
   await step("undo and find", async () => {
     await editor.click()
     await page.keyboard.press("ControlOrMeta+z")
     check("edit: undo is saved too", await until(async () => !(await disk()).includes("// three")), await disk())
     await page.keyboard.press("ControlOrMeta+f")
     await page.locator("[data-source-find] input[name='search']").fill("two")
+    await unfold(page.locator("[data-source-find]"))
     await page.locator("[data-source-find] input[name='replace']").fill("second")
     await page.locator("[data-source-find] button[name='replaceAll']").click()
     check("edit: replace all is saved", await until(async () => (await disk()).includes("function second()")), await disk())
@@ -111,6 +115,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     const panel = page.locator("[data-source-find]").filter({ visible: true })
     const words = panel.locator("input[name='search']")
     await words.waitFor()
+    await unfold(panel)
     check("find: opening it puts the cursor in the field", await until(() => words.evaluate((el) => el === document.activeElement)))
     await page.keyboard.type("value1")
     const said = async (want: string) => until(async () => (await panel.locator("output").innerText()) === want)

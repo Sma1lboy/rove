@@ -22,7 +22,7 @@ A file outside the session opens too, if your account on that computer can read 
 ## While a file is open
 
 - **It follows the disk.** When an agent changes the file, you see the new version within a few seconds, or about 10 on another computer.
-- **Quote** puts the code you selected into the message box, with its path and line numbers.
+- **Select some code** to [comment on it](WEB-FILES-EDIT.md#comment-on-the-code) or quote it into the message box, with its path and line numbers.
 - **Type** in a text file to [change it here](WEB-FILES-EDIT.md). On a phone, press **More** > **Edit** first.
 
 Opening a file at a line shows its source. Open it again without a line for the preview. Tables, notebooks, diagrams and recordings [open as a page](BROWSER-PREVIEW.md).

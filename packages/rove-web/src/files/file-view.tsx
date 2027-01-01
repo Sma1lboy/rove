@@ -30,7 +30,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import type { MenuItem, Preview } from "../ui.ts"
 import { FileEditor } from "./file-editor.tsx"
-import { FileHead, FilePaper } from "./file-head.tsx"
+import { FileBelow, FileHead, FilePaper } from "./file-head.tsx"
 import { canEdit, savedFiles } from "./file-source.ts"
 
 interface Shown {
@@ -168,17 +168,19 @@ function FileFace(
       head={narrow ? undefined : head}
       reading={reading}
     />
+  ) : narrow ? (
+    reading
   ) : (
-    <>
-      {!narrow && <FileHead {...head} />}
+    <FileBelow>
+      <FileHead {...head} />
       {reading}
-    </>
+    </FileBelow>
   )
   if (narrow) return code
   return (
     <FilePaper>
       {drawn && kind ? (
-        <>
+        <FileBelow>
           <FileHead {...head} />
           <ArtifactView
             model={model}
@@ -188,7 +190,7 @@ function FileFace(
             reloadAt={reloadAt}
             notesTo={{ taskId: task.id, path }}
           />
-        </>
+        </FileBelow>
       ) : (
         code
       )}

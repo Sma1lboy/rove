@@ -8,11 +8,9 @@ import {
   undo,
   undoDepth,
 } from "@codemirror/commands"
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search"
 import { Compartment, EditorState, type Extension } from "@codemirror/state"
 import { EditorView, keymap, lineNumbers as numbers } from "@codemirror/view"
-import { tags } from "@lezer/highlight"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { type FileJump, type FilePlace, jumpRanges, jumpWaits, takeJump } from "../browser/file-jump.ts"
@@ -21,6 +19,9 @@ import { isNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { EDITOR_HOST } from "../ui/controls/editor.ts"
+import { codeBubble } from "./code/code-bubble.ts"
+import { codeColours } from "./code/code-colours.ts"
+import { codeLook } from "./code/code-look.ts"
 import type { SourceTools } from "./editor-tools.tsx"
 import { type FindPanel, findPanel } from "./find-panel.ts"
 import { hitMarks, markHit } from "./hit-marks.ts"
@@ -33,21 +34,6 @@ import { markPassages, passageMarks } from "./passage-marks.ts"
 import type { Passage } from "./passage.ts"
 import { SourceFind } from "./source-find.tsx"
 import type { TextDoc } from "./text-doc.ts"
-
-const INK = HighlightStyle.define([
-  { tag: [tags.heading, tags.strong], fontWeight: "600" },
-  { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: [tags.link, tags.url], color: "var(--primary)" },
-  { tag: [tags.processingInstruction, tags.comment, tags.meta], color: "var(--syntax-comment)" },
-  { tag: [tags.monospace, tags.string], color: "var(--syntax-string)" },
-  { tag: [tags.attributeName, tags.propertyName], color: "var(--syntax-function)" },
-  { tag: [tags.keyword, tags.tagName], color: "var(--syntax-keyword)" },
-  { tag: [tags.number, tags.bool], color: "var(--syntax-number)" },
-  { tag: tags.function(tags.variableName), color: "var(--syntax-function)" },
-  { tag: [tags.typeName, tags.className], color: "var(--syntax-type)" },
-  { tag: tags.operator, color: "var(--syntax-operator)" },
-])
 
 const LOOK = EditorView.theme({
   "&": { height: "100%", color: "var(--ink)", backgroundColor: "transparent" },
@@ -138,8 +124,21 @@ export function SourceEditor(props: {
   marks?: readonly Passage[]
   goTo?: Passage | null
   onTools?: (tools: SourceTools | null) => void
+  bubble?: HTMLElement
 }) {
-  const { doc, label, lineNumbers = false, readOnly = false, jump, mark, quoteKey, placeKey, marks, goTo } = props
+  const {
+    doc,
+    label,
+    lineNumbers = false,
+    readOnly = false,
+    jump,
+    mark,
+    quoteKey,
+    placeKey,
+    marks,
+    goTo,
+    bubble,
+  } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
@@ -178,7 +177,7 @@ export function SourceEditor(props: {
         phrases(),
         history(),
         findPanel(
-          () => !isNarrow(),
+          () => bubble !== undefined || !isNarrow(),
           (panel) => flushSync(() => setFind(panel)),
         ),
         highlightSelectionMatches(),
@@ -186,7 +185,8 @@ export function SourceEditor(props: {
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ "aria-label": label }),
         language.of(later ? [] : (spoken as Extension)),
-        syntaxHighlighting(INK),
+        codeColours,
+        bubble ? [codeLook(), codeBubble(bubble)] : [],
         LOOK,
         passageMarks,
         hitMarks,
@@ -230,7 +230,7 @@ export function SourceEditor(props: {
       setFind(null)
       view.destroy()
     }
-  }, [doc, ending, label, lineNumbers, readOnly, locale, placeKey])
+  }, [doc, ending, label, lineNumbers, readOnly, locale, placeKey, bubble])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `outside` counts the replacements that did not come from this editor
   useEffect(() => {
@@ -242,12 +242,12 @@ export function SourceEditor(props: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a rebuilt editor has to be marked again
   useEffect(() => {
     if (marks) editor.current?.dispatch({ effects: markPassages.of(marks) })
-  }, [marks, doc, ending, label, lineNumbers, readOnly, locale])
+  }, [marks, doc, ending, label, lineNumbers, readOnly, locale, bubble])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a rebuilt editor has to be marked again
   useEffect(() => {
     editor.current?.dispatch({ effects: markHit.of(mark) })
-  }, [mark, doc, ending, label, lineNumbers, readOnly, locale])
+  }, [mark, doc, ending, label, lineNumbers, readOnly, locale, bubble])
 
   useEffect(() => {
     if (!editor.current || !jumpWaits(jump)) return
@@ -264,6 +264,7 @@ export function SourceEditor(props: {
     if (!el || !quoteKey) return
     passageHosts.set(el, {
       ownsSelection: true,
+      ...(bubble ? { floats: () => false } : {}),
       pick: () => {
         const picked = editor.current && selectedPassage(editor.current)
         return picked ? () => quote.current?.(picked) : null
@@ -274,12 +275,12 @@ export function SourceEditor(props: {
       },
     })
     return () => void passageHosts.delete(el)
-  }, [quoteKey])
+  }, [quoteKey, bubble])
 
   return (
     <>
       <div ref={host} className={EDITOR_HOST} data-quote-to={quoteKey} data-text-editor="" />
-      {find && createPortal(<SourceFind panel={find} />, find.dom)}
+      {find && createPortal(<SourceFind panel={find} folds={bubble !== undefined} />, find.dom)}
     </>
   )
 }

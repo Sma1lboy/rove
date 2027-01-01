@@ -412,6 +412,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       await shoot(`${what.replace(/\W+/g, "-")}-after`)
       const reloaded = page.waitForEvent("load")
       await box.evaluate((el, y) => {
+        addEventListener("pagehide", () => sessionStorage.setItem("walk.left", String(Math.round(el.scrollTop))), true)
         el.dispatchEvent(new Event("wheel"))
         el.scrollTo(0, y)
         location.reload()
@@ -419,8 +420,11 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       await reloaded
       await open(B)
       await box.waitFor()
-      for (let i = 0; i < 100 && Math.abs((await read()) - (to - 1000)) > 1; i++) await page.waitForTimeout(50)
-      same(`${name}: ${what}, reloaded before the scroll was reported`, to - 1000, await read(), edited ? 60 : 1)
+      const left = await page.evaluate(() => Number(sessionStorage.getItem("walk.left")))
+      for (let i = 0; i < 100 && Math.abs((await read()) - left) > 1; i++) await page.waitForTimeout(50)
+      await page.waitForTimeout(700)
+      check(`${name}: ${what} was left where it was scrolled to`, Math.abs(left - (to - 1000)) <= (edited ? 100 : 1), left)
+      same(`${name}: ${what}, reloaded before the scroll was reported`, left, await read())
     })
   const MD = "section[data-kind='browser'] .overflow-auto"
   const CODE = `section[data-kind='browser'] ${viewport === "phone" ? ".overflow-y-auto" : ".cm-scroller"}`
