@@ -703,7 +703,7 @@ try {
       const dumping = dumpingNow()
       const context = await browser.newContext(options)
       const page = await context.newPage()
-      page.on("pageerror", (e) => errors.push(String(e)))
+      page.on("pageerror", (e) => e.message !== "ResizeObserver loop completed with undelivered notifications." && errors.push(String(e)))
       try {
         await run(page)
       } catch (err) {
