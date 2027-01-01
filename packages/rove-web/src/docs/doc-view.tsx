@@ -189,19 +189,21 @@ export function DocView({
       </div>
     )
   const notesBar = (
-    <DocNotesBar
-      model={model}
-      task={task}
-      docKey={source.key}
-      name={name}
-      sessions={sessions}
-      path={() => source.path()}
-      text={() => doc.state.get().text}
-      onShow={(place) => {
-        setHistory(false)
-        show(place)
-      }}
-    />
+    <div className="contents">
+      <DocNotesBar
+        model={model}
+        task={task}
+        docKey={source.key}
+        name={name}
+        sessions={sessions}
+        path={() => source.path()}
+        text={() => doc.state.get().text}
+        onShow={(place) => {
+          setHistory(false)
+          show(place)
+        }}
+      />
+    </div>
   )
   if (state.phase === "gone")
     return (

@@ -68,20 +68,25 @@ async function started(context: BrowserContext, A: string, phone: boolean): Prom
   await choose(page, "repo", /acme-api/)
   await page.waitForTimeout(600)
   await shoot(page, `new-far-${name}`)
-  const start = page.getByRole("button", { name: "Start session" }).filter({ visible: true })
-
+  const button = (words: string) => page.getByRole("button", { name: words, exact: true }).filter({ visible: true }).first()
+  const failed = page.locator('[data-tp-part="unsent"]').filter({ visible: true }).getByRole("alert")
   await writeFile("/srv/ctl/down", "")
   Bun.spawnSync(["pkill", "-f", "daemon relay"])
   try {
-    await start.click()
-    check(`${name}: a picture that cannot be copied is an error, not a message without it`, await until(async () => /deck|unreachable|copy/i.test(await page.locator('[data-field="start-error"]').innerText().catch(() => "")), 60_000), await page.locator("body").innerText())
-    check(`${name}: and stays in the form`, (await thumb(page).count()) > 0)
+    await button("Start session").click()
+    check(`${name}: a picture that cannot be copied is an error, not a message without it`, await until(async () => /copy the file to deck/i.test(await failed.innerText().catch(() => "")), 60_000), await page.locator("body").innerText())
+    check(`${name}: nothing was started without it`, tasks().every((id) => before.has(id)))
     await shoot(page, `new-far-failed-${name}`)
   } finally {
     await rm("/srv/ctl/down", { force: true })
   }
+  if (phone) {
+    await button("Edit").click()
+    check(`${name}: Edit brings the message back to the form, with its picture`, await until(async () => (await thumb(page).count()) > 0, 10_000))
+  }
   await until(async () => {
-    if (await start.isEnabled().catch(() => false)) await start.click({ timeout: 1000 }).catch(() => {})
+    await button(phone ? "Start session" : "Send again").click({ timeout: 1000 }).catch(() => {})
+    if (phone && (await failed.count())) await button("Edit").click({ timeout: 1000 }).catch(() => {})
     await page.waitForTimeout(3000)
     return tasks().some((id) => !before.has(id))
   }, 90_000)

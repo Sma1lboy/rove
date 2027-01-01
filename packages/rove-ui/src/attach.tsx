@@ -177,7 +177,7 @@ function Item(props: {
         <button
           type="button"
           aria-label={props.removeLabel(item.name)}
-          className="absolute -top-1.5 -right-1.5 z-10 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-icon border-none bg-transparent p-0 text-foreground opacity-0 [&>svg]:[filter:drop-shadow(0_0_1px_var(--background))_drop-shadow(0_0_2px_var(--background))_drop-shadow(0_0_2px_var(--background))] transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-3.25 touch:after:content-['']"
+          className="absolute -top-1.5 -right-1.5 z-10 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-icon border-none bg-transparent p-0 text-foreground opacity-0 [&>svg]:[filter:drop-shadow(0_0_1px_var(--background))_drop-shadow(0_0_2px_var(--background))_drop-shadow(0_0_2px_var(--background))] transition-[opacity,scale] duration-120 ease-snap group-has-focus:scale-100 group-has-focus:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-3.25 touch:after:content-['']"
           onClick={() => onRemove(item.id)}
         >
           <Icon name="close" size="sm" />

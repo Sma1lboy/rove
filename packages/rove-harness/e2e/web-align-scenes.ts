@@ -80,7 +80,6 @@ const ALL: readonly Scene[] = [
   { name: "retry-edited", steps: ["menu:Verify refund webhook signatures", "More", "Retry with edited prompt…"] },
   { name: "resume-handoff", steps: ["menu:Verify refund webhook signatures", "Continue in another engine…"], phone: ["menu:Verify refund webhook signatures", "More", "Continue in another engine…"] },
   { name: "handoff", steps: ["menu:Fix flaky refund webhook test", "Continue in another engine…"], phone: ["menu:Fix flaky refund webhook test", "More", "Continue in another engine…"] },
-  { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-opening", steps: ["Add retry backoff"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   { name: "session-engine-failed", steps: ["open:T-NIGHTLY"] },

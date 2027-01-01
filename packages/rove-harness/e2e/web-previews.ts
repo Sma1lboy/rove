@@ -12,7 +12,7 @@ import { type World, bridgeCall } from "./away/harness.ts"
 import { phoneBack } from "./phone-back.ts"
 import { diagrams } from "./previews/diagrams.ts"
 import { type Look, crashed, panel, pick, seen, showsChat, stuck, visit } from "./previews/look.ts"
-import { FLOW, HOUR, LINKED, OUTSIDE, block, hoursOfSound, put } from "./previews/samples.ts"
+import { FLOW, HOUR, LINKED, OUTSIDE, block, draws, hoursOfSound, put } from "./previews/samples.ts"
 import { matching, step } from "./steps.ts"
 import { sh } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -73,7 +73,7 @@ async function chats(look: Look, title: string, id: string): Promise<void> {
     const opened = await seen(async () => {
       if (own) await pick(look, on, id)
       await on.locator('[data-tp-part="transcript"] [data-mention="file"]', { hasText: name }).filter({ visible: true }).first().click()
-      await panel(on).locator(ready).filter({ visible: true }).first().waitFor()
+      await draws(panel(on), ready)
     })
     check(`${at}: a link to ${name} opens its preview`, opened)
     if (!opened) await on.screenshot({ path: join(out, `${at.replace(/\W+/g, "-")}-${name}.png`) })
@@ -97,7 +97,7 @@ const finder = (look: Look, page: Page) => async (name: string, ready: string, m
   await input.fill(name.startsWith("/") ? name : join(look.dir, name))
   await input.press("Enter")
   await input.waitFor({ state: "detached" })
-  return seen(() => panel(page).locator(ready).filter({ visible: true }).first().waitFor({ timeout: ms }))
+  return seen(() => draws(panel(page), ready, ms))
 }
 
 async function files(look: Look): Promise<void> {

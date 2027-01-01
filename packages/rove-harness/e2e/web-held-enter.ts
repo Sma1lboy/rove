@@ -50,8 +50,8 @@ async function visit(page: Page): Promise<void> {
   await page.addStyleTag({ content: "[data-demo-load] { display: none }" })
 }
 
-const shown = (page: Page, path: string) => page.locator(`[data-file-view$="${path}"]`).filter({ visible: true }).count()
-const anyFile = async (page: Page) => (await page.locator("[data-file-view]").filter({ visible: true }).count()) > 0
+const shown = (page: Page, path: string) => page.locator(`[data-file-view$="${path}"], [data-file-code$="${path}"]`).filter({ visible: true }).count()
+const anyFile = async (page: Page) => (await page.locator("[data-file-view], [data-file-code]").filter({ visible: true }).count()) > 0
 
 async function files(scene: Scene): Promise<void> {
   const { page, check } = scene

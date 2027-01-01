@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, say } from "./away/fixture.ts"
 import { PHONE, WIDE, address, browser, check, home, pick, shoot, visit, walk } from "./docs/stand.ts"
 import { standInClaude } from "./far/claude.ts"
-import { FLOW, LINKED, block, put } from "./previews/samples.ts"
+import { FLOW, LINKED, block, draws, put } from "./previews/samples.ts"
 import { api, worktree } from "./tour/seed.ts"
 
 if (!process.env.ROVE_WALK_BRIDGE) {
@@ -22,6 +22,7 @@ const seen = (page: Page, selector: string, ms = 20_000) =>
       () => true,
       () => false,
     )
+const opens = (page: Page, ready: string) => draws(page.locator("section[data-kind='browser']").filter({ visible: true }).first(), ready).then(() => true, () => false)
 const said = async (page: Page) => (await page.locator("body").innerText()).slice(-500)
 
 async function plays(page: Page): Promise<unknown> {
@@ -63,7 +64,7 @@ async function files(A: string, phone: boolean): Promise<void> {
       await page.waitForTimeout(1000)
       if (!(await row(file).count())) await row("out").click()
       await row(file).click()
-      check(`${name}: ${file} of a session on another computer opens`, await seen(page, `section[data-kind='browser'] ${ready}`), await said(page))
+      check(`${name}: ${file} of a session on another computer opens`, await opens(page, ready), await said(page))
       check(`${name}: ${file} is not this computer's file`, !(await page.locator("body").innerText()).includes(WRONG))
       if (file === "clip.webm") {
         const at = await plays(page)
@@ -100,7 +101,7 @@ async function chat(phone: boolean): Promise<void> {
     await onceMoreIfItCrashed(async () => {
       const page = await openChat(phone)
       await page.locator('[data-tp-part="transcript"] [data-mention="file"]', { hasText: file }).filter({ visible: true }).first().click()
-      check(`${name}: a link to ${file} opens it`, await seen(page, `section[data-kind='browser'] ${ready}`), await said(page))
+      check(`${name}: a link to ${file} opens it`, await opens(page, ready), await said(page))
       await page.context().close()
     })
 }

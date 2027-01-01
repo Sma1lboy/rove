@@ -1,5 +1,6 @@
 import { copyFile, mkdir, open as openFile, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import type { Locator } from "@playwright/test"
 
 export const HOUR = 3600
 export const FLOW = "flowchart TD\n  A[Start] --> B[Check the order]\n  B --> C[Done]"
@@ -42,6 +43,13 @@ export const LINKED = [
   ["notes.ipynb", '[data-cell]:has-text("Latency notes")'],
   ["flow.mmd", 'img[alt="Diagram"]'],
 ] as const
+export async function draws(panel: Locator, ready: string, timeout = 20_000): Promise<void> {
+  const drawn = panel.locator(ready).filter({ visible: true }).first()
+  const text = panel.getByRole("button", { name: "Preview", exact: true }).filter({ visible: true }).first()
+  await drawn.or(text).first().waitFor({ timeout })
+  if (await text.isVisible()) await text.click()
+  await drawn.waitFor({ timeout })
+}
 export const OUTSIDE = "http://127.0.0.1:9/never.webm"
 
 export async function put(dir: string): Promise<void> {
