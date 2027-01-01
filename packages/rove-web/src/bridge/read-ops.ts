@@ -4,7 +4,6 @@ export const COALESCED_OPS = new Set([
   "prefs.get",
   "engines.list",
   "daemon.info",
-  "skill.missing",
   "keybindings.get",
   "builtinMods.list",
   "machines.list",

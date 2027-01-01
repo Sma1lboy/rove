@@ -35,6 +35,8 @@ test("a reply eases smoothly from trickle to burst, keeps English words whole, a
   expect(typedFrom(text, 1000)).toBeNull()
   noteTyped(text.slice(0, 40), 30, 1000)
   expect(typedFrom(text, 2000)).toBe(30)
+  noteTyped("Signature", 9, 1000)
+  expect(typedFrom(text, 2000)).toBe(9)
   expect(typedFrom("Another reply entirely, nothing in common with it.", 2000)).toBeNull()
   expect(typedFrom(text, 60_000)).toBeNull()
 })

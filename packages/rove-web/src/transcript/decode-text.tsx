@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react"
-import { MarkdownView } from "./markdown-view.tsx"
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { MarkdownView, RISE_MS } from "./markdown-view.tsx"
 
 const CATCHUP_S = 0.18
 const MIN_CPS = 45
@@ -44,7 +44,7 @@ export function stepWordAware(text: string, shown: number, budget: number): numb
 }
 
 export function typedFrom(text: string, now = Date.now()): number | null {
-  if (last.head === "" || now - last.at > CARRY_MS || headOf(text) !== last.head) return null
+  if (last.head === "" || now - last.at > CARRY_MS || !headOf(text).startsWith(last.head)) return null
   return Math.min(last.shown, text.length)
 }
 
@@ -53,7 +53,7 @@ export function noteTyped(text: string, shown: number, now = Date.now()): void {
 }
 
 export function useTyped(text: string, typeFromMountIfTrue = false): string {
-  const shown = useRef(typeFromMountIfTrue ? (typedFrom(text) ?? 0) : text.length)
+  const shown = useRef(typedFrom(text) ?? (typeFromMountIfTrue ? 0 : text.length))
   const latest = useRef(text)
   latest.current = text
   const velocity = useRef(0)
@@ -94,8 +94,50 @@ export function useTyped(text: string, typeFromMountIfTrue = false): string {
   return !behind || still() ? text : text.slice(0, shown.current)
 }
 
+let fades: number[] = []
+
+function fadeOnce(
+  words: Iterable<HTMLElement>,
+  since: number[],
+  known: WeakSet<HTMLElement>,
+  now = performance.now(),
+): void {
+  let i = 0
+  for (const word of words) {
+    const began = since[i]
+    if (began === undefined) since[i] = now
+    else if (!known.has(word)) {
+      if (now - began < RISE_MS) word.style.animationDelay = `${began - now}ms`
+      else word.style.animation = "none"
+    }
+    known.add(word)
+    i++
+  }
+}
+
+function useFadeOnce(box: RefObject<HTMLDivElement | null>, text: string): void {
+  const carried = useRef<number[]>(undefined)
+  carried.current ??= typedFrom(text) === null ? [] : fades
+  const since = carried.current
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const known = new WeakSet<HTMLElement>()
+    const look = () => {
+      fades = since
+      fadeOnce(el.querySelectorAll<HTMLElement>("[data-rise]"), since, known)
+    }
+    look()
+    const changes = new MutationObserver(look)
+    changes.observe(el, { childList: true, subtree: true })
+    return () => changes.disconnect()
+  }, [box, since])
+}
+
 export function TypedMarkdown({ source, fromStart, cards }: { source: string; fromStart?: boolean; cards?: boolean }) {
-  return <MarkdownView rise cards={cards} source={useTyped(source, fromStart)} />
+  const box = useRef<HTMLDivElement>(null)
+  useFadeOnce(box, source)
+  return <MarkdownView rise box={box} cards={cards} source={useTyped(source, fromStart)} />
 }
 
 export function ReplyMarkdown({ source, typing, cards }: { source: string; typing: boolean; cards: boolean }) {
