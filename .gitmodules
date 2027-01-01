@@ -10,3 +10,8 @@
 	path = vendor/relay-kit
 	url = https://github.com/Sma1lboy/relay-kit.git
 	branch = rove
+[submodule "vendor/mygo"]
+	shallow = true
+	path = vendor/mygo
+	url = https://github.com/Sma1lboy/mygo.git
+	branch = rove

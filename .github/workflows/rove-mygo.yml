@@ -1,0 +1,98 @@
+name: rove-mygo
+
+on:
+  push:
+    branches: ["native/react-mygo", "native/mygo-**"]
+  pull_request:
+    branches: [main, "native/react-mygo"]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "packages/rove-mygo/**"
+      - "packages/rove-web/src/**"
+      - "packages/rove-ui/src/**"
+      - "vendor/mygo"
+      - ".github/workflows/rove-mygo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rove-mygo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Bundle rove-web and open its pages without a window
+        run: bun run --cwd packages/rove-mygo check:headless
+      - name: Events, focus and selection
+        run: bun run --cwd packages/rove-mygo test
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/rove-mygo
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init --depth 1 vendor/mygo
+        working-directory: .
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/rove-mygo/go.mod
+          cache-dependency-path: packages/rove-mygo/go.sum
+      - run: test -z "$(gofmt -l app)" || { gofmt -l app; exit 1; }
+      - run: go vet -unsafeptr=false -tags automation ./app
+      - run: go build -tags mygo_noinspector -o "$RUNNER_TEMP/rove-mygo" ./app
+
+  check:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: packages/rove-mygo
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init --depth 1 vendor/mygo vendor/opentui vendor/relay-kit
+        working-directory: .
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/rove-mygo/go.mod
+          cache-dependency-path: packages/rove-mygo/go.sum
+      - run: bun install --frozen-lockfile
+        working-directory: .
+      - name: Build
+        run: bun check/run.ts digest
+      - name: Every part of the check, one after another
+        run: |
+          set -o pipefail
+          failed=""
+          for part in $(grep -o 'wants("[^"]*")' check/run.ts | cut -d'"' -f2 | sort -u); do
+            echo "== $part"
+            bun check/run.ts --no-build "$part" 2>&1 | tee ".build/check-output-$part.log" || failed="$failed $part"
+          done
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: rove-mygo-check
+          path: |
+            packages/rove-mygo/.build/check-*
+            packages/rove-mygo/.build/check/**
+          include-hidden-files: true
+          if-no-files-found: ignore

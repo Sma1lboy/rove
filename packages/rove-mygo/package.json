@@ -1,0 +1,32 @@
+{
+  "name": "rove-mygo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "rove-web, unchanged, drawn by MyGo (a Go GPU UI toolkit) instead of a browser. macOS only.",
+  "type": "module",
+  "scripts": {
+    "setup": "bun scripts/setup.ts",
+    "build": "bun scripts/build.ts",
+    "bundle": "bun scripts/bundle.ts",
+    "demo": "bun scripts/demo.ts",
+    "check": "bun check/run.ts",
+    "check:headless": "bun check/headless.ts",
+    "latency": "bun check/latency.ts",
+    "test": "bun test test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "rove-web": "workspace:*"
+  },
+  "devDependencies": {
+    "@tailwindcss/node": "4.3.3",
+    "@tailwindcss/oxide": "4.3.3",
+    "@types/bun": "1.3.14",
+    "@types/css-tree": "^2.3.10",
+    "css-tree": "3.2.1",
+    "lightningcss": "1.33.0",
+    "playwright-core": "1.61.1",
+    "typescript": "5.8.2"
+  }
+}

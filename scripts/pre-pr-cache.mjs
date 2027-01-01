@@ -52,6 +52,11 @@ export const OWN_EXTERNAL_INPUTS = {
   ],
   "rove-bridge": ["docs/examples/themes/", "docs/assets/themes/", "packages/rove-landing/scripts/"],
   "rove-landing": ["docs/examples/themes/", "docs/assets/themes/", "packages/rove-core/src/theme/"],
+  "rove-mygo": [
+    "packages/rove-android/app/src/main/res/font/",
+    "packages/rove-desktop/build/icon.png",
+    "vendor/mygo/",
+  ],
   "rove-web": ["docs/examples/themes/", "scripts/update.sh"],
 }
 

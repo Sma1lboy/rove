@@ -1,0 +1,17 @@
+{
+  "extends": "../rove-web/tsconfig.json",
+  "include": ["src/**/*", "scripts/**/*", "check/**/*", "test/**/*"],
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["bun"],
+    "paths": {
+      "@web/*": ["../rove-web/src/*"],
+      "react": ["../rove-web/node_modules/@types/react"],
+      "react/*": ["../rove-web/node_modules/@types/react/*"],
+      "react-dom/*": ["../rove-web/node_modules/@types/react-dom/*"]
+    },
+    "resolveJsonModule": true,
+    "noUnusedLocals": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-mygo.tsbuildinfo"
+  }
+}

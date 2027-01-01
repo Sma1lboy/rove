@@ -1,0 +1,11 @@
+{
+  "home": [6, 4],
+  "bots": [4, 3],
+  "kanban": [7, 3],
+  "routines": [7, 7],
+  "issues": [7, 3],
+  "mods": [12, 6],
+  "connectors": [12, 3],
+  "settings": [18, 4],
+  "chat": [4, 17]
+}
