@@ -202,6 +202,12 @@ export function typedBlocks(blocks: readonly ScreenBlock[], hidden: number): rea
       out.push(block)
       continue
     }
+    const whole = replyText([block]).length
+    if (whole <= room) {
+      out.push(block)
+      room -= whole
+      continue
+    }
     const parts: ScreenPart[] = []
     for (const part of block.parts) {
       const size = partText(part).length
@@ -215,8 +221,7 @@ export function typedBlocks(blocks: readonly ScreenBlock[], hidden: number): rea
       room -= size
       if (room <= 0) break
     }
-    if (parts.length > 0) out.push({ ...block, parts })
-    if (room <= 0) return out
+    return parts.length > 0 ? [...out, { ...block, parts }] : out
   }
   return out
 }
