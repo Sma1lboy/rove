@@ -123,7 +123,7 @@ export const MANIFEST: readonly Entry[] = [
     steps: [{ click: "Install Rove" }, { wait: "Try again" }],
   },
 
-  { id: "welcome", caption: "First run: welcome checklist", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { css: "[data-field=first-run-checks]" } }] },
+  { id: "welcome", caption: "First run: install an agent", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { css: "[data-field=welcome]" } }] },
   { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines"), phoneSteps: phonePage.routines },
   { id: "empty-inbox", caption: "Inbox, empty", home: "empty", steps: [{ click: { t: "rail.inbox" } }] },
   { id: "empty-settings-engines", caption: "Settings › Engines on a fresh home", home: "empty", pages: 3, steps: settings("engines") },

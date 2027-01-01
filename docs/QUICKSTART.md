@@ -6,7 +6,7 @@ A **worktree** is a separate copy of your project on its own branch, so two agen
 
 ## Desktop app
 
-The easiest way to start. [Download the app](DESKTOP.md#download) for macOS, Windows or Linux. If Rove is not installed, click **Install Rove**. The first page then shows what is still missing. Click **Start your first session**, choose a folder, type what you want done, and click the arrow.
+The easiest way to start. [Download the app](DESKTOP.md#download) for macOS, Windows or Linux. If Rove is not installed, click **Install Rove**. The first page then installs a coding agent and opens its sign-in. After that, choose a folder, type what you want done, and click the arrow.
 
 ## In a browser
 

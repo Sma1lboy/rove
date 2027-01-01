@@ -910,8 +910,9 @@ test("the first-run login fix is busy and starts one shell", async () => {
   const fix = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Sign in"))
   expect(fix, container.textContent ?? "").toBeDefined()
   await click(fix)
-  expect(fix?.getAttribute("aria-busy")).toBe("true")
-  await click(fix)
+  const again = container.querySelector("[data-field=first-run-sign-again]")
+  expect(again?.getAttribute("aria-busy")).toBe("true")
+  await click(again)
   expect(starts).toHaveLength(1)
 })
 
