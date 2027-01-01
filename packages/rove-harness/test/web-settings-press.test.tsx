@@ -515,7 +515,6 @@ test("making an engine default shows at once, and engine buttons send once while
     (m) => <EnginesSection model={m} />,
     (op) => {
       if (op === "engines.settings") return settings
-      if (op === "skill.missing") return { engines: ["codex"] }
       if (op === "bots.endpoint") return { baseUrl: "", model: "", keyHint: "" }
       if (op === "prefs.get") return { prefs: prefsStore.get().prefs }
       if (op === "engines.list") return {
@@ -765,7 +764,6 @@ test("removing one engine profile dots only that profile button", async () => {
     (m) => <EnginesSection model={m} />,
     (op) => {
       if (op === "engines.settings") return settings
-      if (op === "skill.missing") return { engines: ["codex"] }
       if (op === "bots.endpoint") return { baseUrl: "", model: "", keyHint: "" }
       if (op === "prefs.get") return { prefs: prefsStore.get().prefs }
       if (op === "engines.list") return { engines: [] }

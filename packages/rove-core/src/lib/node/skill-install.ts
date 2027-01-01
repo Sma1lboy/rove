@@ -7,7 +7,7 @@ import { bundledSkillDir, copyBundledSkill, copySkillTree } from "./skill-copy.t
 
 export { bundledSkillDir, copyBundledSkill }
 
-export const ROVE_SKILL_VERSION = 254
+export const ROVE_SKILL_VERSION = 255
 
 const SKILL_NAME = "rove"
 
@@ -52,12 +52,6 @@ export function skillTargets(vendors: readonly VendorId[] = identifiableEngineId
     out.push({ vendor, displayName: engineEntry(vendor).displayName, dir, ...readSkillCopy(dir) })
   }
   return out
-}
-
-export function missingSkillNames(installed: readonly VendorId[]): string[] {
-  return skillTargets(installed)
-    .filter((t) => t.state === "not-installed")
-    .map((t) => t.displayName)
 }
 
 export interface SkillOverview {

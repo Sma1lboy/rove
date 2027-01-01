@@ -42,7 +42,6 @@ export const RAIL_NAV =
 export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-2 py-2"
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 
-export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
 export const RAIL_NAV_BADGE =
   "ml-2 rounded-full bg-secondary px-1.5 py-0.5 font-sans text-meta leading-none text-subtle-foreground"
 
