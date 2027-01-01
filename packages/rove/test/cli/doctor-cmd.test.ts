@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -110,6 +110,17 @@ describe("runDoctorSubcommand", () => {
       vi.unstubAllEnvs()
       server.close()
     }
+  })
+
+  it.skipIf(process.platform === "win32")("names a leftover daemon socket that existsSync cannot see", async () => {
+    const path = join(home, ".rove", "daemon.sock")
+    symlinkSync(join(home, "gone"), path)
+    expect(existsSync(path)).toBe(false)
+    mocks.request.mockRejectedValue(new Error("offline"))
+
+    await runDoctorSubcommand([])
+
+    expect(output()).toContain(`orphan socket file present: ${path}`)
   })
 
   it("reports daemon, Hosted PTY, and installed tmux health", async () => {
