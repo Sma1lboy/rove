@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import {
   AUTOMATION_EVENT_KINDS,
@@ -118,7 +119,7 @@ export const requirementChecks = {
     if (isBuiltinModId(id)) return isBuiltinModInstalled(id)
     return loadModRegistry().mods.some((m) => m.id === id && m.enabled)
   },
-  cli: (name: string): boolean => Bun.which(name) !== null,
+  cli: (name: string): boolean => Boolean(whichNow(name)),
 }
 
 export function missingRequirements(req: PackageRequires, has = requirementChecks): string[] {

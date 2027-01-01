@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, statSync } from "node:fs"
 import path from "node:path"
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import { userHome } from "../core/vendor-home.ts"
 
 export interface BinaryDiscoveryDeps {
@@ -27,8 +28,8 @@ const defaultBinaryDeps: BinaryDiscoveryDeps = {
     return userHome()
   },
   which(name) {
-    const bunWhich = (globalThis as { Bun?: { which?: (bin: string) => string | null } }).Bun?.which
-    if (typeof bunWhich === "function") return bunWhich(name) ?? undefined
+    const found = whichNow(name)
+    if (found !== undefined) return found ?? undefined
     const cmd = process.platform === "win32" ? "where" : "which"
     const out = spawnSync(cmd, [name], { encoding: "utf8" })
     if (out.status !== 0) return undefined

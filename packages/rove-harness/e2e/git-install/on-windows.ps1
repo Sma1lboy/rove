@@ -35,7 +35,8 @@ if ($env:WHO -like "not*") {
   New-LocalUser person -Password $password | Out-Null
   Add-LocalGroupMember Users person
   icacls C:\first /grant "person:(OI)(CI)M" /T /Q | Out-Null
-  icacls $rove /grant "person:(OI)(CI)M" /T /Q /C | Out-Null
+  New-Item -ItemType Directory -Force "$rove\packages\rove-daemon\.cache" | Out-Null
+  icacls "$rove\packages\rove-daemon\.cache" /grant "person:(OI)(CI)M" /Q | Out-Null
   $start.Credential = New-Object pscredential("person", $password)
   $start.LoadUserProfile = $true
   $start.WorkingDirectory = "C:\first"

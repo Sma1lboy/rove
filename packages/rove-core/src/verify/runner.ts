@@ -2,6 +2,7 @@ import { spawn } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import { VERIFY_OUTPUT_SCHEMA } from "./rubric.ts"
 import type { ReviewTrail, VerifyEngineId, VerifyModelOutput, VerifyUsage } from "./types.ts"
 
@@ -19,7 +20,7 @@ export interface EnginePickResult {
   readonly heterogeneous: boolean
 }
 
-const defaultWhich = (cmd: string): string | null => Bun.which(cmd)
+const defaultWhich = (cmd: string): string | null => whichNow(cmd) ?? null
 
 export function pickVerifierEngine(opts: EnginePickOptions): EnginePickResult {
   const which = opts.which ?? defaultWhich

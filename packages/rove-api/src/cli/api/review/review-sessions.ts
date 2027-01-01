@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { withEngineHostedArgs, withEngineModel } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import {
@@ -154,7 +155,7 @@ export async function visibleReview(ctx: Context, input: VerifierRunInput): Prom
   const start = Date.now()
   const priorities = projectPriorities(input.cwd)
   const engine = input.engine
-  const bin = Bun.which(engine)
+  const bin = whichNow(engine)
   if (!bin) throw Error(`Review engine missing: ${engine}`)
   const command = reviewerCommand(bin, engine, input.model)
   const { runVerb } = await import("../runtime/invoke.ts")

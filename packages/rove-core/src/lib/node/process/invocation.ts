@@ -1,6 +1,7 @@
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { whichNow } from "@sma1lboy/rove-core/lib/node/process/which.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 export function roveCliInvocation(options: { sameInstall?: boolean } = {}): string[] {
@@ -16,7 +17,7 @@ export function roveCliInvocation(options: { sameInstall?: boolean } = {}): stri
 
 export function roveHookInvocation(): string[] {
   if (import.meta.url.endsWith(".js")) return [ROVE_PRODUCT_NAME]
-  if (Bun.which(ROVE_PRODUCT_NAME)) return [ROVE_PRODUCT_NAME]
+  if (whichNow(ROVE_PRODUCT_NAME)) return [ROVE_PRODUCT_NAME]
   return roveCliInvocation()
 }
 
