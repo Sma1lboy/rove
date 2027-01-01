@@ -61,7 +61,96 @@ async function moves(page: Page, name: string): Promise<{ pose: string; moved: b
   return { pose, moved: seen.size > 1 || (resting && !/ 0$/.test([...seen][0] ?? "")) }
 }
 
+const SLOWED = 4
+const CHANGE_MS = 4500
+const AROUND = 14
+const TOP = { x: 0, y: 0, width: 390, height: 120 }
+
+async function stray(page: Page, reader: Page): Promise<number> {
+  const faces = await page.locator("[data-bot-head], [data-nav=bot-reply]").evaluateAll((all) =>
+    all.map((el) => {
+      const { left, top, right, bottom } = el.getBoundingClientRect()
+      return { left, top, right, bottom }
+    }),
+  )
+  const png = (await page.screenshot({ clip: TOP })).toString("base64")
+  return reader.evaluate(
+    async ({ png, faces, around, width }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${png}`
+      await image.decode()
+      const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height })
+      const ctx = canvas.getContext("2d") as CanvasRenderingContext2D
+      ctx.drawImage(image, 0, 0)
+      const { data } = ctx.getImageData(0, 0, image.width, image.height)
+      const scale = image.width / width
+      let coloured = 0
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0]
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 60) continue
+        const x = ((i / 4) % image.width) / scale
+        const y = Math.floor(i / 4 / image.width) / scale
+        const inside = faces.some(
+          (f) => x > f.left - around && x < f.right + around && y > f.top - around && y < f.bottom + around,
+        )
+        if (!inside) coloured++
+      }
+      return Math.round(coloured / scale ** 2)
+    },
+    { png, faces, around: AROUND, width: TOP.width },
+  )
+}
+
+async function staysInPlace(what: string, late: boolean, change: (page: Page) => Promise<void>): Promise<void> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const reader = await context.newPage()
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  await page.addInitScript(
+    ({ slowed, late }) => {
+      if (late) sessionStorage.setItem("rove.demo.load", "hold")
+      const frame = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (draw) => frame((at) => draw(at / slowed))
+    },
+    { slowed: SLOWED, late },
+  )
+  await page.goto(`${site.origin}/demo.html?bots&unread`)
+  await page.getByText("Alfred", { exact: true }).filter({ visible: true }).first().click()
+  await page.locator("[data-nav=bot-reply] image").first().waitFor()
+  await page.locator("[data-bot-head] image").first().waitFor()
+  await page.waitForTimeout(SETTLE_MS)
+  const body = () => page.locator("[data-bot-head] image, [data-nav=bot-reply] image").evaluateAll((all) => all.map((el) => el.getAttribute("href")).join(" "))
+  const was = await body()
+  await change(page)
+  let worst = 0
+  const until = Date.now() + CHANGE_MS
+  for (let i = 0; Date.now() < until; i++) {
+    const now = await stray(page, reader)
+    if (SHOTS && (i === 6 || now > worst * 1.2)) {
+      mkdirSync(SHOTS, { recursive: true })
+      await page.screenshot({ path: `${SHOTS}/${late ? "late-look" : "next-bot"}-${now > 200 ? "too-big" : "during"}.png` })
+    }
+    worst = Math.max(worst, now)
+  }
+  if ((await body()) === was) failures.push(`${what}: the face never changed`)
+  if (worst > 200) failures.push(`${what}: a face is drawn over the top of the page (${worst} px² outside its button)`)
+  step()
+  await context.close()
+}
+
 try {
+  await staysInPlace("the next unread bot changes", false, (page) =>
+    page.evaluate(() => {
+      const demo = Reflect.get(window, "__roveDemo")
+      const now = demo.answer("tasks.subscribe")
+      const attention = now.attention.filter((row: { taskId: string }) => row.taskId !== "B-MOMO")
+      demo.put("tasks.subscribe", { ...now, attention })
+      demo.push("tasks", demo.answer("tasks.subscribe"))
+    }),
+  )
+  await staysInPlace("a bot's look arrives late", true, (page) =>
+    page.evaluate(() => Reflect.get(window, "__roveDemo").load.set("live")),
+  )
   for (const width of [1440, 390]) {
     const phone = width < 560
     const page = await browser.newPage({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone })
