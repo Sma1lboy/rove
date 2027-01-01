@@ -177,6 +177,7 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
 
 const CHUNK_RELOAD_GAP_MS = 10_000
 const LOOK_MS = 100
+const PRESS_MS = 1000
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
@@ -195,12 +196,14 @@ export function reloadOnStaleChunk(
     } catch {}
     deps.reload()
   }
-  const mayReload = () => urgent || chunkWanted() || deps.safe?.() !== false
+  const wanted = () => urgent || chunkWanted()
+  const mayReload = () => wanted() || deps.safe?.() !== false
   const rest = (ms: number) => new Promise((next) => setTimeout(next, ms))
   const reloadOnceReachable = async () => {
     waiting = true
     do {
       while (!mayReload()) await rest(LOOK_MS)
+      for (let ms = 0; ms < PRESS_MS && !wanted(); ms += LOOK_MS) await rest(LOOK_MS)
       while (deps.reachable && !(await deps.reachable())) await rest(askAgainMs)
     } while (!mayReload())
     reload()

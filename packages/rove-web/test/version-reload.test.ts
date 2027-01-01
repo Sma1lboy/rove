@@ -141,10 +141,12 @@ test("a file loaded ahead that is gone waits for the typing to end, or for someo
     expect(reloads).toBe(0)
     end(typing)
     await new Promise((r) => setTimeout(r, 300))
-    return reloads
+    const soon = reloads
+    await new Promise((r) => setTimeout(r, 1200))
+    return [soon, reloads]
   }
-  expect(await run((typing) => void Object.assign(typing, { now: false }))).toBe(1)
-  expect(await run(() => void requireChunk(Promise.resolve(undefined)))).toBe(1)
+  expect(await run((typing) => void Object.assign(typing, { now: false }))).toEqual([0, 1])
+  expect(await run(() => void requireChunk(Promise.resolve(undefined)))).toEqual([1, 1])
 })
 
 test("a theme bundle that fails to import is not taken for a stale chunk", async () => {
