@@ -234,7 +234,7 @@ export function useLiveChat(o: {
   const here = liveKey(task.id, engineTab ?? "")
   if (finished.current.chat !== here) finished.current = { chat: here, at: -1 }
   if (screen && !live) finished.current.at = entries.at(-1)?.index ?? -1
-  const done = finished.current.at
+  const done = headless ? -1 : finished.current.at
   const whole = useMemo(() => {
     if (!screen || !live) return null
     const tail = liveTail(entries, screen.blocks, task.engine?.protocol === "codex", done)
