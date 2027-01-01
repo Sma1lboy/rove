@@ -237,7 +237,7 @@ export const LIVE_MENU_TABS =
   "mx-1 my-1 min-w-0 group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
 export const LIVE_MENU_TAB_ROW = "flex-nowrap! overflow-x-auto touch:[scrollbar-width:none] touch:[&_[role=tab]]:px-1"
 export const LIVE_MENU_HEAD = "flex items-start gap-1"
-export const LIVE_MENU_SKIP = "ml-auto flex-none"
+export const LIVE_MENU_SKIP = "ml-auto mr-px flex-none narrow:mr-0"
 export const LIVE_MENU_TITLE =
   "m-0 min-w-0 flex-1 wrap-anywhere px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2"
 export const LIVE_MENU_OPTION =

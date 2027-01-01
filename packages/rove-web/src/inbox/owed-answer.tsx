@@ -31,7 +31,7 @@ export function OwedAnswer({ model, gate }: { model: AppModel; gate: GateRow }) 
   return (
     <Arrive fresh plain leave={() => true}>
       <div
-        className={UNSENT_NOTICE}
+        className={`${UNSENT_NOTICE} narrow:group-data-bot/chat:px-[19px]`}
         role="alert"
         data-owed-answer={gate.id}
         data-owed-state={sending ? "sending" : (gate.wait?.reason ?? "owed")}
