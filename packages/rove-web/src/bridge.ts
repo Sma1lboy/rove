@@ -53,6 +53,7 @@ const ONE_SHOTS_KEPT = 50
 
 export class BridgeClient {
   readonly replaced: Store<boolean> = createStore(false)
+  readonly misunderstood: Store<number> = createStore(0)
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
   private ws: WebSocket | null = null
   private nextId = 1
@@ -127,6 +128,7 @@ export class BridgeClient {
   }
 
   private refusal(code: string, message: string, detail?: Readonly<Record<string, unknown>>): BridgeRequestError {
+    if (code === "UNKNOWN_OP" || code === "BAD_ARGS") this.misunderstood.set(this.misunderstood.get() + 1)
     if (typeof detail?.machine === "string" || !OLD_FILE_GONE.test(message))
       return new BridgeRequestError(code, message, detail)
     this.replaced.set(true)

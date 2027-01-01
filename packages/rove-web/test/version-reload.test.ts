@@ -349,3 +349,57 @@ test("without storage a new build is only offered, so a page can't reload itself
   fake.state.offered?.()
   expect(reloads).toBe(1)
 })
+
+test("an update waits for the typing to end, and is dropped when the old version comes back", async () => {
+  const run = async (end: (typing: { now: boolean; back: boolean }, hello: (version: string) => void) => void) => {
+    const { client, hello, drop } = fakeClient()
+    const typing = { now: true, back: false }
+    let reloads = 0
+    watchBridgeVersion(client, { storage: memoryStorage(), reload: () => reloads++, safe: () => !typing.now })
+    hello("1")
+    drop()
+    hello("2")
+    drop()
+    hello("2")
+    await new Promise((r) => setTimeout(r, 300))
+    expect(reloads).toBe(0)
+    end(typing, hello)
+    await new Promise((r) => setTimeout(r, 1500))
+    drop()
+    hello(typing.back ? "1" : "2")
+    return reloads
+  }
+  expect(await run((typing) => void Object.assign(typing, { now: false }))).toBe(1)
+  expect(
+    await run((typing, hello) => {
+      hello("1")
+      Object.assign(typing, { now: false, back: true })
+    }),
+  ).toBe(0)
+})
+
+test("a request the new version refuses offers the reload again while the page waits", async () => {
+  const { client, hello } = fakeClient()
+  const misunderstood = createStore(0)
+  let offers = 0
+  let reloads = 0
+  watchBridgeVersion(Object.assign(client, { misunderstood }), {
+    storage: memoryStorage(),
+    reload: () => reloads++,
+    safe: () => false,
+    build: {
+      own: "a",
+      served: async () => "b",
+      safe: () => false,
+      offer: () => offers++,
+      visibility: { hidden: false, addEventListener: () => {}, removeEventListener: () => {} },
+    },
+  })
+  hello("1")
+  await Bun.sleep(5)
+  hello("2")
+  await Bun.sleep(5)
+  expect(offers).toBe(1)
+  misunderstood.set(1)
+  expect([offers, reloads]).toEqual([2, 0])
+})

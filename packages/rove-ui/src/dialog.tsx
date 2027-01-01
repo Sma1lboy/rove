@@ -255,6 +255,8 @@ export function TextDialog(
   props: {
     title: string
     initial?: string
+    kept?: string
+    onType?: (value: string) => void
     submitLabel: string
     allowEmpty?: boolean
     multiline?: boolean
@@ -264,14 +266,23 @@ export function TextDialog(
     onSubmit: (value: string) => Promise<void>
   } & DialogChrome,
 ) {
-  const [value, setValue] = useState(props.initial ?? "")
+  const [value, setValue] = useState(props.kept || (props.initial ?? ""))
+  const type = (next: string) => {
+    setValue(next)
+    props.onType?.(next)
+  }
   const area = useRef<HTMLTextAreaElement>(null)
   const line = useRef<HTMLInputElement>(null)
   const grow = useGrow(value, area)
   const { busy, error, submit } = useSubmit(props.onClose)
   useEffect(() => (area.current ?? line.current)?.focus(), [])
   return (
-    <DialogShell title={props.title} {...chromeOf(props)} onClose={busy ? () => {} : props.onClose}>
+    <DialogShell
+      title={props.title}
+      typed={value !== (props.initial ?? "")}
+      {...chromeOf(props)}
+      onClose={busy ? () => {} : props.onClose}
+    >
       <form
         className={DIALOG_BODY}
         onSubmit={(e) => {
@@ -287,7 +298,7 @@ export function TextDialog(
             aria-invalid={error ? true : undefined}
             rows={4}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault()
@@ -306,7 +317,7 @@ export function TextDialog(
             spellCheck={false}
             {...(props.fileName ? { autoCapitalize: "off", autoCorrect: "off" } : {})}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             onFocus={(e) => {
               const dot = props.fileName ? value.lastIndexOf(".") : -1
               e.currentTarget.setSelectionRange(0, dot > 0 ? dot : value.length)

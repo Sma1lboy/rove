@@ -136,7 +136,7 @@ async function field(browser: Browser, { name, open }: Field): Promise<void> {
     const back = await until(holds(page), 3000)
     const again = back || (await open(page).then(() => until(holds(page), 2000), (err: Error) => (console.log(`  ${err.message.split("\n")[0]}`), false)))
     await shoot("after")
-    console.log(`  after ${itself ? "the page's own" : "a"} reload the words are ${back ? "there" : again ? "there once it is opened again" : "LOST"}`)
+    check(`${name}: after a reload the words are there, at the latest once it is opened again`, again, { back })
   } catch (err) {
     await shoot("failed")
     check(`${name}: the walk reaches it`, false, (err as Error).message.split("\n").slice(0, 4).join(" "))
