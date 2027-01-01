@@ -16,7 +16,7 @@ const slash = (p: string) => p.replaceAll("\\", "/")
 for (const d of [HOME, PREFIX, SHOTS, join(HOME, ".config/rove"), join(HOME, ".runtime"), join(ROOT, "tmp")]) mkdirSync(d, { recursive: true })
 
 const GIT = Object.fromEntries(["AUTHOR", "COMMITTER"].flatMap((w) => [[`GIT_${w}_NAME`, "dev"], [`GIT_${w}_EMAIL`, "dev@example.com"]]))
-const KEEP = /^(PATH|PATHEXT|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PROGRAMDATA|PROGRAMFILES.*|COMMONPROGRAM.*|NUMBER_OF_PROCESSORS|PROCESSOR_.*|OS|DISPLAY|XAUTHORITY|LANG|USER|USERNAME|LOGNAME|ANTHROPIC_BASE_URL|ANTHROPIC_AUTH_TOKEN|PLAYWRIGHT_BROWSERS_PATH)$/i
+const KEEP = /^(PATH|PATHEXT|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PROGRAMDATA|PROGRAMFILES.*|COMMONPROGRAM.*|NUMBER_OF_PROCESSORS|PROCESSOR_.*|OS|DISPLAY|XAUTHORITY|LANG|USER|USERNAME|LOGNAME|ANTHROPIC_BASE_URL|ANTHROPIC_AUTH_TOKEN|PLAYWRIGHT_BROWSERS_PATH|PSMODULE.*|ALLUSERSPROFILE|PUBLIC|COMPUTERNAME)$/i
 const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => KEEP.test(k))) as Record<string, string>
 const pathKey = Object.keys(base).find((k) => k.toLowerCase() === "path") ?? "PATH"
 export const env: Record<string, string> = {
