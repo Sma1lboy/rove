@@ -3,11 +3,11 @@ import type { PanelShowPayload } from "./channels-events.ts"
 
 export const PANEL_VIEWS = ["browser", "files", "diff"] as const
 
-export function validPath(path: string): string {
+export function validPath(path: string, anywhere = false): string {
   const clean = normalize(path)
   if (
     path.includes("\0") ||
-    isAbsolute(path) ||
+    (isAbsolute(path) && !anywhere) ||
     clean === ".." ||
     clean.startsWith("../") ||
     path.split(/[\\/]/).includes("..")
@@ -38,7 +38,7 @@ export function panelTarget(raw: unknown): PanelShowPayload | null {
       view: known,
       at,
       ...(typeof url === "string" && known === "browser" ? { url: validUrl(url).href } : {}),
-      ...(typeof path === "string" && known !== "browser" ? { path: validPath(path) } : {}),
+      ...(typeof path === "string" && known !== "browser" ? { path: validPath(path, known === "files") } : {}),
       ...(reload === true ? { reload } : {}),
     }
   } catch {

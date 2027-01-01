@@ -71,9 +71,6 @@ export const en = {
       install: "Install ({count})",
       noEngines: "No engine here takes the skill",
       failed: "Install failed: {reason}",
-      bannerTitle: "ROVE SKILL NOT INSTALLED",
-      bannerHint: "{engines} can't drive Rove yet (start sessions, read other sessions). Click here to install.",
-      bannerHintWeb: "{engines} can't drive Rove yet.",
     },
     integrations: {
       title: "Engine integrations",
@@ -211,9 +208,6 @@ export const zh: typeof en = {
       install: "安装（{count}）",
       noEngines: "这台机器上没有能装技能的引擎",
       failed: "安装失败：{reason}",
-      bannerTitle: "ROVE 技能未安装",
-      bannerHint: "{engines} 还不能操作 Rove（开会话、读其他会话）。点这里安装。",
-      bannerHintWeb: "{engines} 还不能操作 Rove。",
     },
     integrations: {
       title: "引擎接入",

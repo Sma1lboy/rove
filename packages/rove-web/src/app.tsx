@@ -15,10 +15,8 @@ import { usePrefixLayer } from "./keys/prefix.tsx"
 import { loadUserKeys } from "./keys/user-keys.ts"
 import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
 import { requireChunk } from "./lib/chunk-load.ts"
-import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { useHiddenPages, usePageNav } from "./mods/pages-host.tsx"
-import { checkSkill } from "./mods/skill-status.ts"
 import { type NarrowView, narrowView } from "./panels/panel-layout.ts"
 import { useTaskPanel } from "./panels/panel-state.ts"
 import { chatOnScreen, lastGroup, noteChatOpen } from "./rail/phone-return.ts"
@@ -153,19 +151,6 @@ function Shell({ model }: { model: AppModel }) {
       window.removeEventListener("focus", reload)
     }
   }, [hello, model.client])
-  useEffect(() => {
-    let cancelIdle: (() => void) | null = null
-    const off = model.client.onOpen(() => {
-      cancelIdle?.()
-      cancelIdle = scheduleIdle(() => void checkSkill(model.client), 1200)
-    })
-    const stop = everyVisible(30_000, () => void checkSkill(model.client))
-    return () => {
-      cancelIdle?.()
-      off()
-      stop()
-    }
-  }, [model.client])
   useEffect(() => watchChatConnectors(model.client), [model.client])
   useModChords(model)
   useWorkspaceKeys(model)

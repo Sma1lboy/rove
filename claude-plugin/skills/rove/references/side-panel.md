@@ -129,7 +129,9 @@ rove api viewers --task-id <id>
   in text.
 - Plain HTML files need no server: `--view browser --path <file or folder>` shows them. Start one
   only for a project that needs it (a build, `fetch`, module imports, a CDN).
-- `--path` lies inside the task's worktree, relative or absolute, with no `..`; `--url` is
+- `--path` lies inside the task's worktree, relative or absolute, with no `..`. A page or file in
+  another session's worktree or project opens too, by its absolute path (not in `--view diff`):
+  show it there, without a copy. `--url` is
   `http(s)` only (plain `http` is framed for localhost unless viewed in Rove
   Desktop). Task defaults to `$ROVE_TASK_ID`, then the active task. Open files
   or diffs when it helps what the human is doing, not for every file you touch.

@@ -28,6 +28,7 @@ export interface WeixinRuntimeState {
   readonly syncBuf: string
   readonly peers: Readonly<Record<string, WeixinPeer>>
   readonly rejected: readonly { readonly userId: string; readonly at: number }[]
+  readonly seen: readonly string[]
 }
 
 export interface UndeliveredEntry {
@@ -129,12 +130,13 @@ export class WeixinStore {
 
   readState(accountId: string): WeixinRuntimeState {
     const raw = readJson(this.statePath) as Partial<WeixinRuntimeState> | null
-    if (!raw || raw.accountId !== accountId) return { accountId, syncBuf: "", peers: {}, rejected: [] }
+    if (!raw || raw.accountId !== accountId) return { accountId, syncBuf: "", peers: {}, rejected: [], seen: [] }
     return {
       accountId,
       syncBuf: typeof raw.syncBuf === "string" ? raw.syncBuf : "",
       peers: raw.peers && typeof raw.peers === "object" ? raw.peers : {},
       rejected: Array.isArray(raw.rejected) ? raw.rejected : [],
+      seen: Array.isArray(raw.seen) ? raw.seen.filter((id): id is string => typeof id === "string") : [],
     }
   }
 

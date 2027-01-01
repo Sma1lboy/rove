@@ -24,6 +24,7 @@ import {
 } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
+import { installSkillErrors } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -33,7 +34,6 @@ import { type LocaleId, currentLang, setLocaleLang, useT } from "../../i18n"
 import { useAccessor } from "../../lib/use-accessor"
 import { useCursorFollow } from "../../lib/use-cursor-follow"
 import { useDialog, useDialogPaddingX } from "../../ui/dialog"
-import { installSkillNow } from "../../workspace/skill-status"
 import {
   confirmResetState,
   confirmRestartDaemon,
@@ -123,7 +123,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
   const [skillError, setSkillError] = useState<string | null>(null)
   function runSkillInstall(): void {
-    setSkillError(installSkillNow())
+    setSkillError(installSkillErrors())
     integrations.reprobe()
   }
   const keyEditor = useKeybindingEditor()

@@ -1,7 +1,8 @@
 import { realpath } from "node:fs/promises"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path"
 import type { GroupPage } from "@sma1lboy/rove-core/bots/group.ts"
 import { addGroupPage } from "@sma1lboy/rove-core/bots/group/pages.ts"
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { validPath } from "@sma1lboy/rove-daemon/daemon/contracts/panel-target.ts"
@@ -61,9 +62,23 @@ async function fromWorktree(ctx: VerbContext, taskId: string, typed: string): Pr
   return inside === undefined ? typed : inside || "."
 }
 
-async function insideWorktree(ctx: VerbContext, taskId: string, typed: string): Promise<string> {
+async function inOtherProject(ctx: VerbContext, typed: string): Promise<boolean> {
+  const rows = await taskRows(daemonOf(ctx), ["worktreePath", "repo"]).catch(() => [])
+  const roots = new Set(rows.flatMap(({ worktreePath, repo }) => [worktreePath, repo]))
+  const real = await realpath(typed).catch(() => null)
+  if (!real) return false
+  for (const root of roots) {
+    if (!root || !isAbsolute(root) || execHostForWorktreePath(root).isRemote) continue
+    const rel = relative(await realpath(root).catch(() => root), real)
+    if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel) && !rel.split(sep).includes(".git")) return true
+  }
+  return false
+}
+
+async function insideWorktree(ctx: VerbContext, taskId: string, typed: string, view = "files"): Promise<string> {
   const whole = isAbsolute(typed) && !typed.split(/[\\/]/).includes("..")
   const path = whole ? await fromWorktree(ctx, taskId, typed) : typed
+  if (whole && view !== "diff" && isAbsolute(path) && (await inOtherProject(ctx, path))) return normalize(path)
   try {
     return validPath(path)
   } catch (err) {
@@ -80,7 +95,8 @@ async function pageAt(ctx: VerbContext, taskId: string, typed: string): Promise<
     if (named || !(err instanceof ApiError) || err.code !== "NOT_FOUND") throw err
     throw new ApiError(`${path} is not an HTML file, nor a folder with an index.html`, "NOT_FOUND")
   })
-  if (outside) throw new ApiError(`${page} leads out of the task's worktree, or into .git`, "OUTSIDE_WORKTREE")
+  if (outside && !(isAbsolute(page) && (await inOtherProject(ctx, page))))
+    throw new ApiError(`${page} leads out of the task's worktree, or into .git`, "OUTSIDE_WORKTREE")
   return page
 }
 
@@ -118,7 +134,7 @@ export const PANEL_SHOW_VERB: VerbSpec = {
       type: "string",
       placeholder: "FILE",
       description:
-        "A file inside the task's worktree, relative to it or absolute (no `..`). Browser view: an HTML file, or a folder with an index.html; it runs sandboxed, with the CSS, scripts, pictures and fonts beside it, no network, and is read again when it changes.",
+        "A file inside the task's worktree, relative to it or absolute (no `..`). Except in the diff view, also the absolute path of a file in another session's worktree or project: no copy is needed. Browser view: an HTML file, or a folder with an index.html; it runs sandboxed, with the CSS, scripts, pictures and fonts beside it, no network, and is read again when it changes.",
     },
   ],
   handler: async (ctx) => {
@@ -131,6 +147,6 @@ export const PANEL_SHOW_VERB: VerbSpec = {
     if (made) return showPanel(ctx, { view: "files", path: made })
     const taskId = seat?.me.taskId ?? (await requireTargetTaskId(ctx))
     if (view === "browser") return showPanel(ctx, { view: "files", path: await pageAt(ctx, taskId, path) })
-    return showPanel(ctx, { view, url, path: await insideWorktree(ctx, taskId, path) })
+    return showPanel(ctx, { view, url, path: await insideWorktree(ctx, taskId, path, view) })
   },
 }
