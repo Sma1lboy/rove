@@ -12,7 +12,7 @@ const SETTLE_MS = 200
 const LATE_MS = 150
 const STILL_MS = 2_000
 const TAP_MS = 700
-const OWN = "input, textarea, select, [contenteditable]"
+const OWN = "input, textarea, select, [contenteditable]:not([contenteditable=false])"
 const PANEL = "[data-back-panel]"
 
 export const backSwiping = createStore<"app" | "covered" | "panel" | null>(null)
