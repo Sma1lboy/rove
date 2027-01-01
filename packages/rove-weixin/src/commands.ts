@@ -53,6 +53,8 @@ export const HELP_TEXT = [
   "Put / in front of a command (/status). Anything else goes to your bot.",
 ].join("\n")
 
+const GUEST_COMMAND_REPLY = "Sorry, commands are only for the owner. Anything without a / in front goes to the bot."
+
 type Resolved<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reply: string }
 
 function resolveRepo(repos: readonly string[], ref: string): Resolved<string> {
@@ -75,8 +77,8 @@ function failure(err: unknown): string {
   return `Failed: ${err instanceof Error ? err.message : String(err)}`
 }
 
-export function formatAgentBlocked(status: AgentStatus): string | null {
-  const note = status.detail?.trim()
+export function formatAgentBlocked(status: AgentStatus, owner: boolean): string | null {
+  const note = owner ? status.detail?.trim() : undefined
   const suffix = note ? `: ${note}` : ""
   switch (status.state) {
     case "dead":
@@ -115,7 +117,8 @@ export async function handleInbound(
   sender?: string,
 ): Promise<InboundResult> {
   const trimmed = text.trim()
-  if (trimmed.startsWith("/")) return { reply: await handleCommand(trimmed.slice(1), ops) }
+  if (trimmed.startsWith("/"))
+    return { reply: sender ? GUEST_COMMAND_REPLY : await handleCommand(trimmed.slice(1), ops) }
   try {
     const taskId = await ops.botSession(botId)
     if (!taskId) return { reply: NO_BOT_REPLY, unbound: true }
@@ -133,6 +136,7 @@ export async function handleInbound(
       return {
         reply: "The bot did not confirm your message. It may have arrived: look in Rove before you send it again.",
       }
+    if (sender) return { reply: "Your message did not reach the bot. Please send it again later." }
     return { reply: `${failure(err)}\nYour message did not reach the bot. Send /help for commands.` }
   }
 }

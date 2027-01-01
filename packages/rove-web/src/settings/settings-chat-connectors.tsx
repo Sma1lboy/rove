@@ -257,6 +257,9 @@ function ChatCard({
                     </span>
                   ))}
                 </div>
+                {row.id === "weixin" && (allow.length > 0 || editing === "allow") && (
+                  <span className={SETTINGS_NOTE}>{c("chatCommandsYours")}</span>
+                )}
                 {editing === "allow" && (
                   <PhoneConnectorInlineEdit
                     initial=""
@@ -391,6 +394,9 @@ function ChatCard({
               <Button variant="link" disabled={busy} onClick={() => setEditing("allow")}>
                 {c("chatAdd")}
               </Button>
+            )}
+            {row.id === "weixin" && (allow.length > 0 || editing === "allow") && (
+              <span className={SETTINGS_NOTE}>{c("chatCommandsYours")}</span>
             )}
           </Fact>
           {row.tone !== undefined && (
