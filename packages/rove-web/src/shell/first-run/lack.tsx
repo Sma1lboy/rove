@@ -19,7 +19,7 @@ import { LACK_NAME, type Lack } from "./stages.ts"
 
 const LOOK_MS = 2_000
 const GIVE_UP_MS = 30 * 60_000
-const OP = "welcome.install"
+const OP = "welcome.install" // act-ok: 3 the line under the button changes at once
 
 export const asked = createStore<Readonly<Record<string, true>>>({})
 
