@@ -119,6 +119,16 @@ try {
   const asked = await until(() => asks(page, picked.id))
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${process.env.ROVE_NO_FOLDER_NAME ?? "after"}-home.png`) })
   check("and there Claude still asks", asked, screen(picked.id).slice(-300))
+  const before = new Set(list().map((task) => task.id))
+  await page.goto(bridge.url)
+  await page.locator("[data-rail-body]").getByText("Ungrouped").first().click({ button: "right" })
+  await page.getByRole("menuitem", { name: "New shell" }).click()
+  let shell: Row | undefined
+  await until(() => {
+    shell = list().find((task) => !before.has(task.id))
+    return shell !== undefined
+  })
+  check("New shell opens in the home folder", shell !== undefined && realpathSync(shell.worktreePath) === realpathSync(home.home), shell?.worktreePath)
   const [empty, used] = made as [Row, Row]
   if (existsSync(used.worktreePath) && dirname(used.worktreePath) === sessions) {
     await writeFile(join(used.worktreePath, "haiku.md"), "rain\n")

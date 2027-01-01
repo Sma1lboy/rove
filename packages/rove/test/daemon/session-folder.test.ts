@@ -83,6 +83,11 @@ describe("a session without a folder", () => {
     expect(existsSync(homedir())).toBe(true)
   })
 
+  it("is a plain shell in the home folder when no engine was asked for", async () => {
+    const shell = await open({ dir: homedir(), noProject: true, shell: true })
+    expect(shell).toMatchObject({ noProject: true, worktreePath: realpathSync(homedir()) })
+  })
+
   it("loses its folder with the session only when nothing is in it and nobody else uses it", async () => {
     const [empty, used, shared] = [await noFolder(), await noFolder(), await noFolder()]
     writeFileSync(join(used.worktreePath, "notes.md"), "mine")

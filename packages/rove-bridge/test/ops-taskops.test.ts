@@ -260,6 +260,11 @@ describe("task.openScratch", () => {
     })
   })
 
+  test("says when it is for a plain shell, which stays in the home folder", async () => {
+    const { calls } = await run("task.openScratch", { shell: true }, { "task.openDir": { taskId: "S1" } })
+    expect(calls.at(-1)).toMatchObject({ rpc: "task.openDir", payload: { dir: "/home/me", shell: true } })
+  })
+
   test("a picked engine is remembered for Scratch; the one-click + opens on the remembered one", async () => {
     let last = "claude"
     taskOpDeps.rememberEngine = (engine) => {

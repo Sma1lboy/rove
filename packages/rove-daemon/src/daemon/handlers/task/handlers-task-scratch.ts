@@ -16,7 +16,7 @@ export const SCRATCH_HANDLERS: readonly DaemonRequestHandler[] = [
         dir,
         vendor: optionalVendor(payload, "vendor"),
         noProject,
-        ownFolder: noProject && samePath(dir, homedir()),
+        ownFolder: noProject && !optionalBoolean(payload, "shell") && samePath(dir, homedir()),
         title: optionalString(payload, "title"),
         model: optionalString(payload, "model"),
         modelEffort: optionalString(payload, "effort"),
