@@ -45,7 +45,7 @@ async function showInGroup(ctx: VerbContext, seat: GroupSeat, target: PanelTarge
 }
 
 const GROUP_NOTE =
-  "ready, and not open yet: your next message in the group carries a button that opens it with one tap. Post that message now"
+  "ready, and not open yet: your next message in the group carries a button that opens it with one tap. Post that message now, without attaching the same file"
 
 const READ_FILE = REVIEW_VERBS.find(({ name }) => name === "worktree-file") as VerbSpec
 

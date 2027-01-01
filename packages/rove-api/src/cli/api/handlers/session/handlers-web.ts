@@ -230,7 +230,7 @@ async function navInWeb(ctx: VerbContext, url: string, err: unknown): Promise<un
     return {
       note: [
         shown.shown === 0 && Number(shown.phones) > 0
-          ? `Rove Desktop is not running. This page: ${note}.`
+          ? `Rove Desktop is not running and not needed. The page is ${note}.`
           : `Rove Desktop is not running, so this went to Rove Web's Browser panel: ${note}.`,
         "The other `web` commands work only in Rove Desktop.",
         ...(ignored.length > 0 ? [`Not used there: ${ignored.join(", ")}.`] : []),

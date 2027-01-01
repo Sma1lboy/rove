@@ -55,7 +55,7 @@ const NOTES = {
     "not opened: the person closed this view in this session. It is there when they press its icon, which now has a dot",
   kept: "kept, and opens when the person looks at this session in Rove Web (on a phone, this step in the chat is a button that shows it); nothing else is needed",
   phone:
-    "the person has this session open on a phone. Nothing opened there by itself: this step in the chat is now a button, and one tap on it shows the page",
+    "ready: the person has this session open on a phone, where a page never opens over the chat. A button for it stands in the chat just above your answer, and one tap shows it",
 }
 
 function noteFor(shown: number, seen: boolean, phones: number): string {
