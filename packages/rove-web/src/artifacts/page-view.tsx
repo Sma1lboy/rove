@@ -1,4 +1,14 @@
-import { type ReactNode, type RefObject, createContext, useContext, useEffect, useRef, useState } from "react"
+import {
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { linkFile } from "../browser/preview/frame-link.ts"
 import { t } from "../i18n/index.ts"
 import {
@@ -84,7 +94,7 @@ export function PageView(props: {
   )
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another attempt is another frame
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!markup || scriptsOff || !frame.current) return
     const made = linkFile(frame.current)
     link.current = made
@@ -153,7 +163,7 @@ export function PageView(props: {
             className={`${ARTIFACT_FRAME} ${shown ? (stale ? "opacity-50 select-none" : "") : "opacity-0"}`}
           />
         )}
-        {markup?.over}
+        <Fragment key={attempt}>{markup?.over}</Fragment>
       </div>
     </>
   )

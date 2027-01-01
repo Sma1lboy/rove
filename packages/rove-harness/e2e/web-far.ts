@@ -2,6 +2,8 @@ import { execFileSync, spawn } from "node:child_process"
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
+import { quick } from "./combined/open.ts"
+import { toCode } from "./cross/page.ts"
 import { ask } from "./far/ask.ts"
 import { PHONE, WIDE, address, check, dir, editor, home, shoot, until, visit, walk } from "./docs/stand.ts"
 import { phoneBack } from "./phone-back.ts"
@@ -100,14 +102,10 @@ async function same(context: BrowserContext, A: string, B: string): Promise<void
   const page = await visit(context, B)
   await page.getByText("Same folder here").filter({ visible: true }).first().waitFor()
   await file(page, "package.json").click()
-  const place = page.getByRole("textbox", { name: "Address" }).filter({ visible: true })
-  await place.click()
-  await place.press("ControlOrMeta+a")
-  await page.keyboard.insertText(path)
-  await place.press("Enter")
+  await quick(page, false, path)
   await page.getByText(FAR).or(page.getByText("HUB COPY")).filter({ visible: true }).first().waitFor()
   check("the tab shows the far computer's file", (await panel(page)).includes(FAR), await panel(page))
-  await page.getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).click()
+  await toCode(page)
   await editor(page).click()
   await page.keyboard.press("ControlOrMeta+End")
   await page.keyboard.type("typed in the tab")
@@ -244,7 +242,7 @@ async function kept(context: BrowserContext, A: string): Promise<void> {
     await page.keyboard.press("ControlOrMeta+End")
   }
   await file(page, "draft.txt").click()
-  await page.getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).click()
+  await toCode(page)
   await toEnd()
   await page.keyboard.insertText("before the cut. ")
   check("an edit is saved on the far computer", await until(async () => (await disk()).includes("before the cut."), 15_000), await disk())

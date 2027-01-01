@@ -107,6 +107,10 @@ function FileFace(
   useEffect(() => {
     if (!jump) leaveLine(key)
   }, [jump, key])
+  const leftInCode = page && (inSource || inEditor)
+  useEffect(() => {
+    if (leftInCode) showSource(key, false)
+  }, [leftInCode, key])
   useEffect(() => {
     if (!drawn || fixed || !jumpWaits(jump)) return
     if (kind === "json") showDrawn(key, false)

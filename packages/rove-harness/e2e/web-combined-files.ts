@@ -1,7 +1,7 @@
 import { mkdir, rename, rm, truncate, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, search } from "./combined/open.ts"
+import { attempt, besideDiff, files, hit, inText, look, panel, quick, ready, said, search, toDrawn } from "./combined/open.ts"
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { readable } from "./readable.ts"
@@ -70,9 +70,7 @@ async function quoteInView(page: Page): Promise<void> {
 }
 
 const toPage = async (page: Page, phone: boolean, sample: Sample) => {
-  if (sample.name !== "page.html") return
-  await ready(page, "[data-file-code]")
-  await look(page, phone, "Preview")
+  await toDrawn(page, phone, sample.ready)
 }
 
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
@@ -92,10 +90,10 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
       await hitAgain(sample, line)
       await quick(page, phone, `mix/${sample.name}`)
       await page.waitForTimeout(600)
-      const code = (await panel(page).locator("[data-file-code]").filter({ visible: true }).count()) > 0
-      const source = code ? 1 : await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()
-      check(`${on}: opened again without a line, ${sample.name} is ${code ? "its code, as every web page opened from Files" : "a preview"}`, code === (sample.name === "page.html") && (code || source === 0))
-      if (source) await look(page, phone, "Preview")
+      const code = (await inText(page)) > 0
+      const asCode = sample.name === "page.html" || (sample.name === "tree.json" && !phone)
+      check(`${on}: opened again without a line, ${sample.name} is ${asCode ? "its code" : "a preview"}`, code === asCode)
+      if (code) await look(page, phone, "Preview")
     })
   async function hitAgain(sample: Sample, line: number): Promise<void> {
     await files(page, phone)
@@ -133,7 +131,7 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
       await attempt(page, `${on}: quick open ${sample.name} ${where}`, async () => {
         await quick(page, phone, `${root}mix/${sample.name}`)
         await page.waitForTimeout(400)
-        if (await panel(page).locator("[data-diff-scroll], [data-file-code]").filter({ visible: true }).count()) await look(page, phone, "Preview")
+        await toDrawn(page, phone, sample.ready)
         await ready(page, sample.ready)
         check(`${on}: ${sample.name} opens ${where}`, await until(() => sample.shows(page, 1)), await said(page))
         if (sample.line === undefined) {
@@ -168,7 +166,7 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
       await put(work, sample, n)
       await quick(page, phone, `mix/${sample.name}`)
       await page.waitForTimeout(400)
-      if (await panel(page).locator("[data-diff-scroll], [data-file-code]").filter({ visible: true }).count()) await look(page, phone, "Preview")
+      await toDrawn(page, phone, sample.ready)
       await ready(page, sample.ready)
       await until(() => sample.shows(page, n))
       await put(work, sample, ++n)

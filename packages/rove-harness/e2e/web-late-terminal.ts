@@ -232,7 +232,7 @@ try {
     await start()
     await page.keyboard.type("ME.md")
     await page.keyboard.press("Enter")
-    check("open a file: Enter after the terminal started opens the typed file", await until(async () => (await page.locator('[data-file-view$="README.md"]').filter({ visible: true }).count()) > 0, 5_000))
+    check("open a file: Enter after the terminal started opens the typed file", await until(async () => (await page.locator('[data-file-code$="README.md"]').filter({ visible: true }).count()) > 0, 5_000))
   })
   await play("message box on a phone", PHONE, "", (scene) => field(scene, "message box on a phone", "zsay", "form[data-composer] textarea"))
   const site = Bun.serve({

@@ -139,8 +139,6 @@ try {
     await page.getByRole("button", { name: "Open a file", exact: true }).filter({ visible: true }).first().click()
     await page.locator('input[aria-label="Open a file"]').fill("retry.ts")
     await page.locator('.palette [title="src/charges/retry.ts"]').click()
-    const file = page.locator("section[data-kind='browser']").filter({ visible: true }).first()
-    await file.getByRole("button", { name: "Edit", exact: true }).click()
     const code = page.locator("[data-text-editor] .cm-content")
     await code.waitFor()
     const beside = page.locator("[data-block-tab^='page:']")

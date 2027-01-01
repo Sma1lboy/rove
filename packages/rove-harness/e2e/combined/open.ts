@@ -42,6 +42,14 @@ export async function look(page: Page, phone: boolean, name: "Preview" | "Source
   await page.getByText(name, { exact: true }).filter({ visible: true }).last().click()
 }
 
+export const inText = (page: Page) => panel(page).locator("[data-diff-scroll], .cm-content").filter({ visible: true }).count()
+export async function toDrawn(page: Page, phone: boolean, ready: string): Promise<void> {
+  const drawn = panel(page).locator(ready).filter({ visible: true }).first()
+  const text = panel(page).locator("[data-diff-scroll], .cm-content").filter({ visible: true }).first()
+  await drawn.or(text).first().waitFor()
+  if (await text.isVisible()) await look(page, phone, "Preview")
+}
+
 export const said = async (page: Page) => (await panel(page).first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)
 
 export async function attempt(page: Page, what: string, body: () => Promise<void>): Promise<void> {

@@ -26,6 +26,18 @@ export const end = async (page: Page) => {
 }
 export const has = (page: Page, text: string, ms?: number) => until(async () => (await words(page)).includes(text), ms)
 
+export async function toCode(page: Page): Promise<void> {
+  const code = editor(page).first()
+  const source = panel(page).getByRole("button", { name: "Source", exact: true }).filter({ visible: true }).first()
+  await code.or(source).first().waitFor()
+  if (await source.isVisible()) await source.click()
+  await code.waitFor()
+}
+export async function inFileMenu(page: Page, name: string): Promise<void> {
+  await panel(page).locator("[data-doc-top] button[aria-haspopup='menu']").filter({ visible: true }).first().click()
+  await page.getByRole("menuitem", { name, exact: true }).filter({ visible: true }).first().click()
+}
+
 export const hand = (phone: boolean) => {
   const files = async (page: Page) => {
     if (await field(page).count()) return
@@ -45,6 +57,7 @@ export const hand = (phone: boolean) => {
   }
   const mode = async (page: Page, name: string) => {
     if (phone) return menu(page, name)
+    if (name === "Edit") return toCode(page)
     await panel(page).getByRole("button", { name, exact: true }).filter({ visible: true }).first().click()
   }
   const typeEnd = async (page: Page, text: string) => {

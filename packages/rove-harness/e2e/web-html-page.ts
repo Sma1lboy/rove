@@ -153,22 +153,26 @@ const cannotShare = () => {
   if (window === window.top && "MediaDevices" in window) Object.defineProperty(MediaDevices.prototype, "getDisplayMedia", { value: undefined })
 }
 
-const SLOW_MS = 9000
-const slow = async (context: BrowserContext, task: string) => {
+const SLOW_MS = 8000
+const slow = (what: "file" | "frame") => async (context: BrowserContext, task: string) => {
   await put(task)
   await context.addInitScript(keepShadows)
   await context.addInitScript(cannotShare)
-  await late(context, ["file.read"], SLOW_MS)
+  if (what === "file") await late(context, ["file.read"], SLOW_MS)
+  else
+    await context.route(/artifact-frame\.html/, async (route) => {
+      await Bun.sleep(SLOW_MS)
+      await route.continue().catch(() => {})
+    })
   const page = await visit(context, task, false, false)
   await toFiles(page)
   await openPage(page, false, "site.html")
   await pencil(page).click()
-  await add(page).waitFor()
   const marks = seat(page)
   const refused = page.getByText("This page can't be marked up here")
   const taken = async () => (await (await marks.frame()).evaluate(() => document.querySelectorAll("[data-rove-marks]").length)) === 2
   const ready = await until(async () => (await refused.count()) > 0 || (await taken().catch(() => false)), SLOW_MS + 12_000)
-  check("the pencil pressed while the page still loads waits for the page, and then marks it", ready && (await refused.count()) === 0 && (await add(page).isVisible()))
+  check(`the pencil pressed while the ${what} of a page still loads waits for it, and then marks the page`, ready && (await refused.count()) === 0 && (await add(page).isVisible()))
 }
 
 const bad = async (context: BrowserContext, task: string) => {
@@ -221,7 +225,8 @@ await walk(
     ["desktop", WIDE, looking(false)],
     ["phone", PHONE, looking(true)],
     ["left", WIDE, leftOver],
-    ["slow", WIDE, slow],
+    ["slow-file", WIDE, slow("file")],
+    ["slow-frame", WIDE, slow("frame")],
     ["bad", WIDE, bad],
   ],
   { after: () => void away.stop(true) },

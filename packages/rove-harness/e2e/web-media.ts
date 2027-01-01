@@ -1,3 +1,4 @@
+import { inFileMenu } from "./cross/page.ts"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { copyFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -304,14 +305,11 @@ async function file(browser: Browser, engine: string) {
   expect((await page.getByRole("button", { name: "Source" }).count()) === 0, `${engine}: it offers no text view`)
   if (SHOTS && engine === "chromium") await shoot(page, "media-file")
   await playFrom(page, "video", 5)
-  const reload = page.getByRole("button", { name: "Reload", exact: true }).first()
-  await reload.evaluate((button: HTMLElement) => {
-    const el = document.querySelector("video")
-    if (!el) return
+  await page.locator("video").evaluate((el: HTMLMediaElement) => {
     el.dataset.before = ""
     void el.play().catch(() => undefined)
-    button.click()
   })
+  await inFileMenu(page, "Reload")
   await page.locator("video:not([data-before])").waitFor()
   const again = await page.locator("video").evaluate(async (el: HTMLMediaElement) => {
     const on = () => el.currentTime > 5 && !el.paused
@@ -359,8 +357,7 @@ async function relayFile(browser: Browser, engine: string) {
   await page.waitForTimeout(6_000)
   const same = await page.locator("video[data-before]").count()
   expect(same === 1, `${engine}, relay: a recording you loaded stays when the file changes`)
-  const reload = page.getByRole("button", { name: "Reload", exact: true }).first()
-  await reload.click()
+  await inFileMenu(page, "Reload")
   await page.getByRole("button", { name: /Load and play/ }).click()
   await page.locator('video[src^="blob:"]').waitFor()
   const loaded = await page.locator("video").evaluate((el: HTMLMediaElement) => Reflect.get(window, "blobOf")(el.src).size as number)

@@ -1,3 +1,4 @@
+import { toCode } from "../cross/page.ts"
 import { chmod, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
@@ -31,7 +32,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     if (phone) {
       await page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first().click()
       await page.getByRole("menuitemradio", { name, exact: true }).or(page.getByRole("menuitem", { name, exact: true })).first().click()
-    } else await page.locator("section[data-kind='browser']").getByRole("button", { name, exact: true }).click()
+    } else await toCode(page)
   }
   const typeAtEnd = async (text: string) => {
     await editor.click()
