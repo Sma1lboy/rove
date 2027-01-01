@@ -146,7 +146,7 @@ const leftOver = async (context: BrowserContext, task: string) => {
 const bad = async (context: BrowserContext, task: string) => {
   await put(task)
   await context.addInitScript(() => {
-    if (window === window.top && navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", { value: undefined })
+    if (window === window.top && "MediaDevices" in window) Object.defineProperty(MediaDevices.prototype, "getDisplayMedia", { value: undefined })
   })
   const page = await visit(context, task, false, false)
   await toFiles(page)
