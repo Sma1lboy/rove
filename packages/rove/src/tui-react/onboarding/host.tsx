@@ -2,7 +2,6 @@
 
 import { TextAttributes } from "@opentui/core"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { installSkillErrors, skillTargets } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ShellKind } from "../../cli/completion-scripts.ts"
@@ -19,7 +18,6 @@ export interface OnboardingChoices {
   readonly completions: boolean
 }
 
-type StepId = "completions" | "skill"
 type WelcomePageKind = "engine" | "questions" | "keys"
 
 const PAD_X = 1
@@ -29,15 +27,11 @@ export function WelcomeDialogView(props: {
   probe?: () => Promise<WelcomeEnv>
   onDone: (choices: OnboardingChoices) => void
   onAnswers?: (choices: OnboardingChoices) => void
-  installSkill?: () => string
 }): ReactNode {
   const { theme } = useTheme()
   const t = useT()
-  const [skillLine, setSkillLine] = useState<string | null>(null)
-  const steps: readonly StepId[] = props.shell === null ? ["skill"] : ["completions", "skill"]
-  const [stepIndex, setStepIndex] = useState(0)
   const [yes, setYes] = useState(true)
-  const [answers, setAnswers] = useState<Partial<Record<StepId, boolean>>>({})
+  const [answer, setAnswer] = useState<boolean | null>(null)
   const [page, setPage] = useState<WelcomePageKind>("engine")
   const [env, setEnv] = useState<WelcomeEnv | null>(null)
   const probe = props.probe ?? probeWelcomeEnv
@@ -51,32 +45,18 @@ export function WelcomeDialogView(props: {
     }
   }, [probe])
 
-  const step = steps[stepIndex] as StepId
-  const answeredSteps = steps.slice(0, page === "questions" ? stepIndex : steps.length)
-
-  function finish(finalAnswers: Partial<Record<StepId, boolean>>): void {
-    props.onDone({ completions: finalAnswers.completions ?? false })
-  }
-
   function confirm(choice: boolean = yes): void {
     if (page === "engine") {
-      if (env !== null) setPage("questions")
+      if (env !== null) setPage(props.shell === null ? "keys" : "questions")
       return
     }
     if (page === "keys") {
-      finish(answers)
+      props.onDone({ completions: answer ?? false })
       return
     }
-    const next = { ...answers, [step]: choice }
-    setAnswers(next)
-    if (step === "skill" && choice) setSkillLine((props.installSkill ?? (() => installSkillLine(t)))())
-    props.onAnswers?.({ completions: next.completions ?? false })
-    if (stepIndex + 1 >= steps.length) {
-      setPage("keys")
-      return
-    }
-    setStepIndex(stepIndex + 1)
-    setYes(true)
+    setAnswer(choice)
+    props.onAnswers?.({ completions: choice })
+    setPage("keys")
   }
 
   useBindings(() => ({
@@ -89,12 +69,7 @@ export function WelcomeDialogView(props: {
     ],
   }))
 
-  function labelFor(s: StepId): string {
-    return s === "completions"
-      ? t("onboarding.completionsLabel", { shell: props.shell ?? "" })
-      : t("onboarding.skillLabel")
-  }
-  const explain = step === "completions" ? t("onboarding.completionsExplain") : t("onboarding.skillExplain")
+  const label = t("onboarding.completionsLabel", { shell: props.shell ?? "" })
 
   return (
     <box paddingLeft={PAD_X} paddingRight={PAD_X} gap={1} flexShrink={1}>
@@ -107,21 +82,17 @@ export function WelcomeDialogView(props: {
         </text>
       </box>
       <box flexDirection="column" flexShrink={1}>
-        {page !== "engine" && answeredSteps.length > 0 ? (
-          <box flexDirection="column" paddingBottom={1}>
-            {answeredSteps.map((answered) => (
-              <box key={answered} flexDirection="row" gap={1}>
-                <text fg={answers[answered] ? theme.success : theme.textMuted} wrapMode="none">
-                  {answers[answered] ? "✓" : "–"}
-                </text>
-                <text fg={theme.text} wrapMode="none">
-                  {labelFor(answered)}
-                </text>
-                <text fg={theme.textMuted} wrapMode="none">
-                  {`· ${!answers[answered] ? t("onboarding.skipped") : answered === "skill" ? skillLine : t("onboarding.queued")}`}
-                </text>
-              </box>
-            ))}
+        {answer !== null ? (
+          <box flexDirection="row" gap={1} paddingBottom={1}>
+            <text fg={answer ? theme.success : theme.textMuted} wrapMode="none">
+              {answer ? "✓" : "–"}
+            </text>
+            <text fg={theme.text} wrapMode="none">
+              {label}
+            </text>
+            <text fg={theme.textMuted} wrapMode="none">
+              {`· ${t(answer ? "onboarding.queued" : "onboarding.skipped")}`}
+            </text>
           </box>
         ) : null}
         {page === "engine" ? (
@@ -142,17 +113,12 @@ export function WelcomeDialogView(props: {
           </box>
         ) : (
           <>
-            <box flexDirection="row">
-              <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" flexGrow={1}>
-                {labelFor(step)}
-              </text>
-              <text fg={theme.textMuted} wrapMode="none">
-                {t("onboarding.stepCounter", { n: String(stepIndex + 1), total: String(steps.length) })}
-              </text>
-            </box>
+            <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
+              {label}
+            </text>
             <box paddingBottom={1}>
               <text fg={theme.textMuted} wrapMode="word">
-                {explain}
+                {t("onboarding.completionsExplain")}
               </text>
             </box>
             {[true, false].map((option) => {
@@ -170,11 +136,6 @@ export function WelcomeDialogView(props: {
                   <text fg={active ? theme.selectedListItemText : theme.text} wrapMode="none">
                     {option ? t("onboarding.optionYes") : t("onboarding.optionNo")}
                   </text>
-                  {option && step === "skill" ? (
-                    <text fg={active ? theme.selectedListItemText : theme.textMuted} wrapMode="none">
-                      {t("onboarding.recommended")}
-                    </text>
-                  ) : null}
                 </box>
               )
             })}
@@ -194,15 +155,6 @@ export function WelcomeDialogView(props: {
       </box>
     </box>
   )
-}
-
-function installSkillLine(t: ReturnType<typeof useT>): string {
-  const engines = skillTargets().map((target) => target.displayName)
-  if (engines.length === 0) return t("onboarding.skillNoEngines")
-  const error = installSkillErrors()
-  return error
-    ? t("onboarding.skillFailed", { reason: error })
-    : t("onboarding.skillInstalled", { engines: engines.join(", ") })
 }
 
 function show(dialog: DialogContext, opts: { shell: ShellKind | null; onDone: (c: OnboardingChoices) => void }): void {

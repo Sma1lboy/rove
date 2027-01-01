@@ -369,7 +369,13 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["bots.endpoint"] = next
     return next
   }
-  if (op === "skill.install" || op === "engine.install") return { error: null }
+  if (op === "engine.setUp" || op === "engine.takeOut") {
+    const settings = ops["engines.settings"]
+    for (const row of isObj(settings) && Array.isArray(settings.engines) ? settings.engines : [])
+      if (isObj(row) && row.id === args.id) row.setUp = { state: op === "engine.setUp" ? "in" : "out" }
+    return {}
+  }
+  if (op === "engine.install") return { error: null }
   if (op === "bots.roleSave") {
     const role = {
       id: typeof args.id === "string" && args.id ? args.id : "role-demo-1",

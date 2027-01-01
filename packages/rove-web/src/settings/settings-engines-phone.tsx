@@ -19,6 +19,7 @@ import {
   ENG_TITLE,
   engPhoneInstallClass,
 } from "../ui/pages/settings.ts"
+import { canTakeOut } from "./engines/set-up.tsx"
 import { ts } from "./settings-copy.ts"
 import {
   EngineFacts,
@@ -41,19 +42,21 @@ export function EnginesPhone(props: {
   const opened = props.engines.find((e) => e.id === open)
   return (
     <>
-      <PhoneGroup>
-        {props.engines.map((e) => (
-          <EngineRow
-            key={e.id}
-            model={props.model}
-            reload={props.reload}
-            engine={e}
-            icon={props.icons.get(e.id)}
-            run={props.run}
-            onOpen={() => setOpen(e.id)}
-          />
-        ))}
-      </PhoneGroup>
+      <div className={SETTINGS_FLASH} data-setting-id="engines.setUp">
+        <PhoneGroup>
+          {props.engines.map((e) => (
+            <EngineRow
+              key={e.id}
+              model={props.model}
+              reload={props.reload}
+              engine={e}
+              icon={props.icons.get(e.id)}
+              run={props.run}
+              onOpen={() => setOpen(e.id)}
+            />
+          ))}
+        </PhoneGroup>
+      </div>
       {opened && (
         <EngineSheet
           model={props.model}
@@ -128,7 +131,7 @@ function EngineSheet(props: {
       {(close) => (
         <div className={SHEET_LIST}>
           <div className={ENG_SHEET_FACTS}>
-            <EngineFacts engine={e} install={install} />
+            <EngineFacts engine={e} install={install} run={run} />
           </div>
           {renaming ? (
             <div className={ENG_SHEET_FACTS}>
@@ -160,6 +163,16 @@ function EngineSheet(props: {
                 </SheetRow>
               )}
               {e.custom && <SheetRow onClick={() => setRenaming(true)}>{t("settings.engines.rename")}</SheetRow>}
+              {canTakeOut(e) && (
+                <SheetRow
+                  onClick={() => {
+                    /* act-ok: 3 taking out waits for engine reload */
+                    void run("engine.takeOut", { id: e.id }).catch(() => {})
+                  }}
+                >
+                  {ts("engines.setUp.takeOut", { name: e.name })}
+                </SheetRow>
+              )}
               {(e.custom || e.customized) && (
                 <SheetRow
                   tone={e.custom ? "danger" : "ink"}

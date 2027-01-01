@@ -10,7 +10,8 @@ const body = (source: string, props: { rise?: boolean; cards?: boolean } = {}) =
   html(source, props)
     .replace(/ class="[^"]*"/g, "")
     .replace(/^<div><div>|<\/div><\/div>$/g, "")
-const streamed = (source: string) => body(source, { rise: true }).replace(/<span>([^<]*)<\/span>/g, "$1")
+const streamed = (source: string) =>
+  body(source, { rise: true }).replace(/<span(?: data-rise="")?>([^<]*)<\/span>/g, "$1")
 
 describe("what an agent writes renders as Markdown", () => {
   test.each([
