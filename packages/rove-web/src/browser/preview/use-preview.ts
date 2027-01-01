@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import type { BridgeClient } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { relayTransportInstance } from "../../relay/relay-transport.ts"
@@ -10,10 +10,18 @@ import { servePreview } from "./relay-serve.ts"
 
 const SAID = { port: "browser.previewPort", cookies: "browser.previewCookies", away: "browser.previewAway" } as const
 
-export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads: number, home?: PortHome) {
-  const [trouble, setTrouble] = useState<{ readonly what: PreviewTrouble; readonly at: string } | null>(null)
+export function usePreview(
+  client: BridgeClient,
+  proxy: ProxyFrameState,
+  reloads: number,
+  home?: PortHome,
+  openDirect?: () => void,
+) {
+  const [trouble, setTrouble] = useState<{ readonly what: keyof typeof SAID; readonly at: string } | null>(null)
   const homeNow = useRef(home)
   homeNow.current = home
+  const direct = useRef(openDirect)
+  direct.current = openDirect
   const got = proxy.status === "ready" ? proxy.grant : null
   const grant = got && "origin" in got ? got : null
   const sealed = got !== null && "sealed" in got && got.sealed === true
@@ -21,6 +29,13 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
   const site = proxy.status === "ready" ? proxy.site : null
   const origin = grant?.origin ?? outer
   const at = origin ? `${origin} ${reloads}` : ""
+  const onTrouble = useCallback(
+    (what: PreviewTrouble) => {
+      if (direct.current) direct.current()
+      else if (what !== "calls") setTrouble({ what, at })
+    },
+    [at],
+  )
   const preview = useMemo<PreviewWatch | null>(
     () =>
       !site
@@ -37,7 +52,7 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
                   return next
                 },
               },
-              onTrouble: (what) => setTrouble({ what, at }),
+              onTrouble,
             }
           : sealed
             ? { origin: "null", onTrouble: () => {} }
@@ -53,10 +68,10 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
                     })
                     return { proof, ...servePreview(client, site, relay, homeNow.current) }
                   },
-                  onTrouble: (what) => setTrouble({ what, at }),
+                  onTrouble,
                 }
               : null,
-    [client, grant, sealed, outer, site, at],
+    [client, grant, sealed, outer, site, onTrouble],
   )
   const now = origin && trouble?.at === at ? trouble.what : null
   return {

@@ -118,7 +118,10 @@ export interface Proxies {
   readonly ports?: boolean
   readonly lan?: boolean
   readonly own?: string
+  readonly direct?: boolean
 }
+
+const LOOPBACK_SITES = new Set(["localhost", "127.0.0.1", "[::1]"])
 
 export function canFrame(
   url: string,
@@ -132,7 +135,8 @@ export function canFrame(
   if (native) return "yes"
   const site = siteOf(url, proxies.own)
   const plain = site?.host === "localhost" && !site.tls
-  if (plain && local) return "yes"
+  const keepsSignIn = target.hostname === page.hostname || !LOOPBACK_SITES.has(page.hostname)
+  if (plain && local && (keepsSignIn || !proxies.ports || proxies.direct)) return "yes"
   if (site && (plain ? proxies.ports : proxies.lan)) return "proxy"
   if (site?.host === "localhost") return local ? "yes" : "remote"
   return target.protocol === "https:" ? "yes" : "unreachable"

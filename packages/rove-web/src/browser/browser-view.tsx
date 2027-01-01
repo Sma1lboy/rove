@@ -1,4 +1,4 @@
-import { siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
+import { hostOf, siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
@@ -47,6 +47,8 @@ import { useLeaving } from "./preview/use-leaving.tsx"
 import { usePortState } from "./preview/use-port-state.ts"
 import { usePreview } from "./preview/use-preview.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
+
+let openedDirect: ReadonlySet<string> = new Set()
 
 export function BrowserView({
   model,
@@ -104,6 +106,7 @@ export function BrowserView({
   const isNative = hasDesktopBrowser() && !far
   const narrow = useNarrow()
   const barless = narrow && path !== null
+  const [direct, setDirect] = useState(openedDirect)
   const verdict =
     !url || path !== null
       ? null
@@ -111,7 +114,19 @@ export function BrowserView({
         ? proxySupported && hello?.farPorts && (plain || lan)
           ? "proxy"
           : "remote"
-        : canFrame(url, window.location, peerLocal, isNative, { ports: proxySupported, lan, own })
+        : canFrame(url, window.location, peerLocal, isNative, {
+            ports: proxySupported,
+            lan,
+            own,
+            direct: site !== null && direct.has(hostOf(site)),
+          })
+  const openDirect =
+    plain && !far && (peerLocal ?? isLoopbackHost(window.location.hostname))
+      ? () => {
+          openedDirect = new Set([...openedDirect, hostOf(site)])
+          setDirect(openedDirect)
+        }
+      : undefined
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another address is the cue
   useEffect(() => setProblem(null), [address])
@@ -124,7 +139,7 @@ export function BrowserView({
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
   const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" ? site : null, reloads, home)
-  const { preview, sealed, roveAt, alone, trouble } = usePreview(model.client, proxy, reloads, home)
+  const { preview, sealed, roveAt, alone, trouble } = usePreview(model.client, proxy, reloads, home, openDirect)
   const farDown = usePortState(model.client, home, far ? site : null, proxy.status === "ready")
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
