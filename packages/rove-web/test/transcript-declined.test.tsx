@@ -37,7 +37,7 @@ const rowsOf = (raw: string[], live: string[] = []) => {
     )
 }
 
-test("a call the person refused reads as their choice; a call that broke, or a rule refused, still reads as failed", () => {
+test("a call the person refused reads as their choice; a call that broke, or a rule refused, reads as one that did not work", () => {
   const prev = locale.get()
   try {
     locale.set("en")
@@ -66,7 +66,7 @@ test("a call the person refused reads as their choice; a call that broke, or a r
     expect(rows[0]).not.toContain("failed")
     expect(rows[1]).toContain("denied")
     expect(rows[1]).not.toContain("failed")
-    expect(rows[2]).toContain("data-failed")
+    expect(rows[2]).toContain("didn’t work")
     expect(entryMarkdown(tx.entries[0]!, tx.failed, tx.declined)).toContain("(declined)")
   } finally {
     locale.set(prev)
@@ -163,7 +163,7 @@ test("a question still open, held for later or skipped says which, and a held ap
     expect(rows[3]).not.toContain(">denied<")
     expect(rows[4]).toContain("no answer recorded")
     expect(rows[5]).toContain("ended without an answer")
-    expect(rows[5]).toContain("data-failed")
+    expect(rows[5]).not.toMatch(/didn’t work|data-failed/)
     for (const row of rows) expect(row).not.toContain("AskUserQuestion</span>")
   } finally {
     locale.set(prev)
