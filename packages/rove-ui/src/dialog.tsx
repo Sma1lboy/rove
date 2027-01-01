@@ -4,6 +4,7 @@ import { createPortal, flushSync } from "react-dom"
 import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
 import { useOverlayLayer } from "./dialog-parts/layer"
+import { errorText, useSubmit } from "./dialog-parts/submit"
 import { showField, useTypedFields } from "./dialog-parts/typed-fields"
 import {
   ACTIONS,
@@ -55,10 +56,6 @@ const chromeOf = ({ onClose, closeLabel, closeButton, unsaved }: DialogChrome): 
 const NO_RESTORE = { current: false }
 
 const sentence = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1)
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
 
 export function DialogClose({ label = "Close", onClick }: { label?: string; onClick: () => void }) {
   const narrow = usePhoneWide()
@@ -227,28 +224,6 @@ export function DialogShell(
       {ask}
     </div>
   )
-}
-
-function useSubmit(onClose: () => void) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const running = useRef(false)
-  const submit = async (action: () => Promise<void>) => {
-    if (running.current) return
-    running.current = true
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      onClose()
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      running.current = false
-      setBusy(false)
-    }
-  }
-  return { busy, error, setError, submit }
 }
 
 export function TextDialog(

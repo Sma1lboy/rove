@@ -39,3 +39,13 @@ export const READ_OPS: ReadonlySet<string> = new Set([
   "push.status",
   "auth.status",
 ])
+
+export const SEND_ON_RECONNECT = new Set([
+  "task.spawn",
+  "task.create",
+  "task.openScratch",
+  "tab.send",
+  "bots.groupSend",
+  "attachment.put",
+  "attachment.part",
+])
