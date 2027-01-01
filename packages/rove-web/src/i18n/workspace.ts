@@ -33,10 +33,10 @@ export const en = {
     reset: "Reset",
     interruptedExit: "Interrupted at {time}: the engine quit",
     interruptedRestart: "Interrupted by a restart, last active at {time}",
-    interruptedAuto: "Interrupted at {time}, continuing in a moment",
-    interruptedAsking: "Interrupted at {time} while waiting for your answer",
+    interruptedAuto: "Interrupted at {time}, continuing soon",
+    interruptedAsking: "Interrupted at {time} while waiting for you",
     interruptedAgain: "Interrupted again at {time}",
-    interruptedStorm: "Interrupted at {time}, the third time in 30 minutes",
+    interruptedStorm: "Interrupted at {time}, third time in 30 min",
     interruptedError: "Could not continue: {message}",
     interruptedLimit:
       "This session waited for its usage limit, and Rove could not confirm that it went on. Check it, then press Continue.",
