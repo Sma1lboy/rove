@@ -40,7 +40,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PUSH_FAILED` | Branch push failed during `publish` or `land` |
 | `MACHINE_VERSION_SKEW` | Remote Rove is too old for the request |
 | `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |
-| `MISSING_TARGET` | No `--task-id`, calling session, or active session |
+| `MISSING_TARGET` | No `--task-id`, calling session, or active session. Also `send` without `--task-id` from a process with `$ROVE_TASK_ID` that Rove cannot confirm runs in that session; the hint names the session that started it |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
 | `BAD_REF` | `verify` got an empty or unknown `--base`, or found no base ref to diff against |
 | `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository. Also `verify`, `publish`, `integrate`, `sync`, and `delete --delete-remote` on a session whose worktree is on another machine (run `verify` with `--machine`) or in an `ssh://` workspace: the message names the computer to do it on, and nothing was done here |
