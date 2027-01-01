@@ -6,6 +6,7 @@ export interface FolderListing {
   readonly names: readonly string[]
   readonly git: readonly string[]
   readonly dir: string | null
+  readonly home?: string
 }
 
 const TYPED_FOLDER_CAP = 6
