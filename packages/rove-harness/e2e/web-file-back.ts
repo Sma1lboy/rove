@@ -207,11 +207,8 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await openChat(page, who)
           await openLink(page, FILE)
           await rest(page)
-          if (who === BOT) await seen(page, '[data-phone-tabs] [data-tab="sessions"]').tap()
-          else {
-            await page.evaluate(() => sessionStorage.clear())
-            await page.reload()
-          }
+          await page.evaluate(() => sessionStorage.clear())
+          await page.reload()
           await rest(page)
           await text(page, "Alfred").tap()
           await rest(page)
