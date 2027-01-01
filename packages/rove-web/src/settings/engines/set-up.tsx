@@ -68,7 +68,7 @@ export function EveryAgent({ engines, run }: { engines: readonly EngineSetting[]
   }
   return (
     <div className={`${ENG_ALL} ${SETTINGS_FLASH}`} data-setting-id="engines.setUp">
-      <Button variant="link" className={ENG_QUIET} busy={busy} onClick={press}>
+      <Button variant="link" className={`${ENG_QUIET} touch:-my-3 touch:min-h-11`} busy={busy} onClick={press}>
         {ts(there ? "engines.setUp.takeAllOut" : "engines.setUp.putAll")}
       </Button>
     </div>
