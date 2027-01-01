@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import type { AppModel } from "../model.ts"
 import { type StartFailure, startFailureOf } from "../terminal/failure/engine-failure.tsx"
-import { UploadFailure } from "../transcript/uploads/errors.ts"
-import { backToComposer } from "../transcript/uploads/refs.ts"
-import { type NewSessionStart, dismissTaskToasts, newSession, toast } from "../ui.ts"
-import { holdOpening, holdWords } from "../unsent/opening.ts"
-import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
+import { type NewSessionStart, dismissTaskToasts, newSession } from "../ui.ts"
 import { startError } from "./new-session-machine.tsx"
-import { failureShownHere, forgetWords, openedWith, sessionStarting } from "./opening-session.ts"
+import { failureShownHere, openedWith, sessionStarting } from "./opening-session.ts"
 
 type Args = Record<string, unknown>
 
@@ -137,74 +132,4 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
     setError,
     retry,
   }
-}
-
-export function useLeaveOnOpen(
-  model: AppModel,
-  seed: NewSessionStart,
-  clear: () => void,
-  attachmentsKey: string | undefined = seed.retryOf ? undefined : ATTACHMENTS_KEY,
-) {
-  const typed = useRef<string | null>(null)
-  const withFiles = useRef("")
-  const keptAttachments = useRef<string | null>(null)
-  const opened = useRef<string | null>(null)
-  const held = useRef(() => {})
-  const hold = (repo: string | undefined, sent: string): void => {
-    if (!seed.retryOf) held.current = holdWords(repo, sent)
-  }
-  const open = (id: string, prompt: string, sent = prompt) => {
-    held.current()
-    const unmark = model.markOpening(id)
-    const arrived = holdOpening(id, sent)
-    const release = () => {
-      arrived()
-      unmark()
-    }
-    if (!seed.retryOf) {
-      typed.current = prompt
-      withFiles.current = sent
-      opened.current = id
-      openedWith(id, sent)
-      if (attachmentsKey) {
-        try {
-          keptAttachments.current = sessionStorage.getItem(attachmentsKey)
-        } catch {}
-      }
-      keepDraft("")
-      clear()
-      model.selectWhenListed(id)
-      if (newSession.get() === seed && model.selection.get().taskId === id) newSession.set(null)
-    }
-    return release
-  }
-  const guard =
-    (start: (at?: Date) => Promise<void>) =>
-    async (at?: Date): Promise<void> => {
-      try {
-        await start(at)
-      } catch (err) {
-        if (opened.current) forgetWords(opened.current)
-        if (typed.current === null) throw err
-        const failed = startFailureOf(err) && err instanceof BridgeRequestError ? err.detail?.taskId : undefined
-        if (typeof failed === "string") {
-          backToComposer(model, failed, failedTab(err as BridgeRequestError), [{ text: withFiles.current }], {
-            after: true,
-          })
-          void model.refreshTabsNow(failed)
-          return
-        }
-        if (!promptDraft()) keepDraft(typed.current)
-        if (attachmentsKey && keptAttachments.current) {
-          try {
-            const current = sessionStorage.getItem(attachmentsKey)
-            if (!current || current === "[]") sessionStorage.setItem(attachmentsKey, keptAttachments.current)
-          } catch {}
-        }
-        if (!(err instanceof UploadFailure)) toast(startError(err), "error")
-      } finally {
-        held.current()
-      }
-    }
-  return { open, hold, guard, left: () => typed.current !== null }
 }

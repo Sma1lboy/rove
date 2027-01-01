@@ -34,7 +34,7 @@ const KNOWN_DENSE: Record<string, number> = {
   "packages/rove-ui/src": 62,
   "packages/rove-web/src/bots": 42,
   "packages/rove-web/src/i18n": 31,
-  "packages/rove-web/src/new-session": 30,
+  "packages/rove-web/src/new-session": 29,
   "packages/rove-web/src/rail": 41,
   "packages/rove-web/src/settings": 41,
   "packages/rove-web/src/transcript": 44,

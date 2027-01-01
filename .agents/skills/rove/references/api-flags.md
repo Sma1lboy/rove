@@ -326,7 +326,7 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --no-dispatcher --isolate-in --title --branch --base-branch --base-for
                   --worktree-name --command --effort --model --profile --count
                   --agents <claude:2,codex:1> --agent-models <claude=opus,codex=gpt-5.2>
-                  --agent-efforts <claude=high,codex=xhigh> --group-id
+                  --agent-efforts <claude=high,codex=xhigh> --id --group-id
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file

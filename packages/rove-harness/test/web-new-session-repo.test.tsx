@@ -5,9 +5,10 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
 import { promptDraft } from "rove-web/src/new-session/new-session-draft.ts"
+import { starts } from "rove-web/src/new-session/start/starting.ts"
 import { NewSessionView } from "rove-web/src/new-session/new-session-page.tsx"
 import { restoreDrafts } from "rove-web/src/terminal/composer/term-drafts.ts"
-import { newSession, toasts } from "rove-web/src/ui.ts"
+import { newSession } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {
   for (const name of ["localStorage", "sessionStorage"]) {
@@ -63,6 +64,7 @@ function setup(overrides: Record<string, (args?: Record<string, unknown>) => unk
     calls.push({ op, args })
     const custom = overrides[op]
     if (custom) return custom(args) as never
+    if (op === "tasks.subscribe") return { tasks: [], attention: [], gates: [] } as never
     if (op === "repos.list") return { repos: ["/w/finda-app"] } as never
     if (op === "fs.subdirs") {
       const path = String(args?.path ?? "")
@@ -351,6 +353,7 @@ describe("After a folder is picked", () => {
 })
 
 describe("New session recovery", () => {
+  const NO_ENGINE_KNOWN = { "engines.list": () => ({ engines: [] }) }
   async function submitTwice() {
     const form = container.querySelector("form")
     if (!form) throw new Error("missing form")
@@ -359,28 +362,30 @@ describe("New session recovery", () => {
     })
   }
 
-  test("the page hands over to the session once it exists; a failed first message is a toast and the text goes back to the draft", async () => {
-    const { model, calls } = setup({
-      "task.openCheckout": () => ({ taskId: "existing" }),
-      "tab.new": () => {
-        throw new BridgeRequestError("SESSION_FAILED", "Engine unavailable", { taskId: "existing" })
-      },
-    })
-    const seed = { repo: "/w/finda-app", prompt: "Review checkout", worktree: false }
+  test.each([false, true])("Send leaves for the session at once; a start that fails keeps the message and the reason there (worktree: %s)", async (worktree) => {
+    const gate = Promise.withResolvers<never>()
+    const { model, calls } = setup({ "task.openCheckout": () => gate.promise, "task.spawn": () => gate.promise })
+    const seed = { repo: "/w/finda-app", prompt: "Review checkout", worktree }
     newSession.set(seed)
-    model.tasks.set({ tasks: [{ id: "existing" }] } as never)
     root = createRoot(container)
     await act(async () => root?.render(<NewSessionView model={model} seed={seed} />))
+    await flush()
     await submitTwice()
-    expect(calls.map((c) => c.op).filter((op) => /^(task\.openCheckout|tab\.new)$/.test(op))).toEqual(["task.openCheckout", "tab.new"])
     expect(newSession.get()).toBeNull()
-    expect(toasts.get().map((item) => item.text)).toContainEqual(expect.stringContaining("Engine unavailable"))
-    expect(promptDraft()).toBe("Review checkout")
+    expect(promptDraft()).toBe("")
+    const id = model.selection.get().taskId ?? ""
+    expect(model.tasks.get()?.tasks).toMatchObject([{ id, repo: "/w/finda-app", kind: worktree ? "task" : "dir" }])
+    const made = calls.filter((c) => c.op === (worktree ? "task.spawn" : "task.openCheckout"))
+    expect(made.map((c) => c.args?.ids)).toEqual([id])
+    await act(async () => gate.reject(new Error("No space left")))
+    await vi.waitFor(() => expect(starts.get()[id]?.error).toBeDefined())
+    expect(starts.get()[id]).toMatchObject({ words: expect.stringContaining("Review checkout"), error: "No space left" })
   })
 
   test("a failed start leaves the prompt editable and focused again", async () => {
     const gate = Promise.withResolvers<never>()
     const { model } = setup({
+      ...NO_ENGINE_KNOWN,
       "task.spawn": () => gate.promise,
     })
     root = createRoot(container)
@@ -418,6 +423,7 @@ describe("New session recovery", () => {
     try {
       const gate = Promise.withResolvers<never>()
       const { model } = setup({
+        ...NO_ENGINE_KNOWN,
         "task.spawn": () => gate.promise,
       })
       root = createRoot(container)
@@ -443,6 +449,7 @@ describe("New session recovery", () => {
 
   test("failed worktree delivery sends the edited prompt to the existing session", async () => {
     const { model, calls } = setup({
+      ...NO_ENGINE_KNOWN,
       "task.spawn": () => {
         throw new BridgeRequestError("SESSION_FAILED", "Start failed", { taskId: "T1" })
       },
@@ -471,6 +478,7 @@ describe("New session recovery", () => {
 
   test("losing the reply to creation blocks another submit", async () => {
     const { model, calls } = setup({
+      ...NO_ENGINE_KNOWN,
       "task.openScratch": () => {
         throw new BridgeRequestError("NOT_CONNECTED", "connection lost")
       },

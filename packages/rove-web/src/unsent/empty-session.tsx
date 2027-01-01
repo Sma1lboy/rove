@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
@@ -15,6 +16,7 @@ import { removeLeft } from "./left-notice.tsx"
 export function EmptySession({ model, task }: { model: AppModel; task: TaskRow }) {
   const left = (useStore(outbox)[liveKey(task.id, "tab-1")] ?? []).filter((item) => item.failed !== undefined)
   const checking = left.some((item) => item.sending)
+  const provision = useStore(model.provisioning)[task.id]
   const prompt = left.map((item) => item.text).join("\n\n")
   const start = async () => {
     try {
@@ -32,7 +34,8 @@ export function EmptySession({ model, task }: { model: AppModel; task: TaskRow }
           <RefText model={model} text={prompt} />
         </blockquote>
       )}
-      <Button tone="primary" disabled={checking} onClick={() => void start()}>
+      <ErrorLine>{provision?.error}</ErrorLine>
+      <Button tone="primary" busy={provision?.error === null} disabled={checking} onClick={() => void start()}>
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
       <Button onClick={() => openNewSessionFor(task)}>{t("menu.newTask")}</Button>

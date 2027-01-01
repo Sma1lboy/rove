@@ -9,6 +9,7 @@ import type {
 import type { ExtraRepoInput } from "./multi-repo.ts"
 
 export interface CreateTaskInput {
+  readonly id?: string
   readonly repo: string
   readonly title?: string
   readonly branch?: string

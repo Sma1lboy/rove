@@ -76,6 +76,7 @@ async function createParallelTasks(
   opts: {
     readonly repo: string
     readonly groupId: string
+    readonly ids: readonly string[]
     readonly title: string
     readonly baseRef: string | undefined
     readonly repoSet: RepoSetFields
@@ -94,6 +95,7 @@ async function createParallelTasks(
     const payload: Record<string, unknown> = {
       repo: opts.repo,
       groupId: opts.groupId,
+      ...(opts.ids[i] ? { id: opts.ids[i] } : {}),
       ...opts.dispatcher,
       ...enginePayload(engine, opts.pins.get(vendor)?.effort, opts.pins.get(vendor)?.model, opts.profile),
     }
@@ -190,12 +192,17 @@ export async function addParallel(
   const pins = roundPins(ctx, plan)
   const profile = profileFor(ctx, plan)
   const warnings = [...pins].flatMap(([engine, pin]) => foreignModelWarnings([engine], pin.model))
-  const groupId = ulid()
+  const ids = args.str("id")?.split(",") ?? []
+  if (ids.length > 0 && ids.length !== plan.length) {
+    throw new ApiError(`--id names ${ids.length} tasks and this round has ${plan.length}`, "BAD_FLAG", helpStep("add"))
+  }
+  const groupId = ids[0] ?? ulid()
 
   const dispatcher = args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)
   const { created, createFailure } = await createParallelTasks(daemon, plan, {
     repo,
     groupId,
+    ids,
     title,
     baseRef,
     repoSet,

@@ -107,6 +107,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
       const repo = requireString(payload, "repo")
       const dispatcher = payloadDispatcher(payload)
       const task = await ctx.orch.createTask({
+        id: optionalString(payload, "id"),
         repo,
         title: optionalString(payload, "title"),
         branch: optionalString(payload, "branch"),

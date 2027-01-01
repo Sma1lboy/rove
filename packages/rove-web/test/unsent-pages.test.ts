@@ -51,7 +51,7 @@ const { sendFromBox, holdUploads } = await import("../src/unsent/box.ts")
 const { dropSends, sends } = await import("../src/unsent/log.ts")
 const { settleChat, watchUnsent } = await import("../src/unsent/claim.ts")
 const { queuedIn, takeBack } = await import("../src/unsent/take-back.ts")
-const { holdOpening, holdWords } = await import("../src/unsent/opening.ts")
+const { holdWords } = await import("../src/unsent/opening.ts")
 const { forgetToken } = await import("../src/relay/auth.ts")
 const { forgetPages, KEEP_MS } = await import("../src/unsent/pages.ts")
 const { NEW_SESSION_DRAFT, getDraft, setDraft } = await import("../src/terminal/composer/term-drafts.ts")
@@ -86,6 +86,8 @@ function page(answer: (call: Call) => unknown) {
     tabs: createStore({}),
     selection: createStore({ taskId: null, tabId: null }),
     select: () => {},
+    hasLiveTasks: () => true,
+    serves: (taskId: string) => taskId === "T-UNSENT",
   } as unknown as AppModel
   return { model, calls, sent: () => calls.filter((call) => call.op === "tab.send" || call.op === "bots.groupSend") }
 }
@@ -154,16 +156,16 @@ test("a chat message nobody answered is back after the app is killed, says so, a
 })
 
 test("the first message of a session that was never made goes back to the New session box, once", async () => {
-  holdWords("/work/api", "fix login")
+  holdWords("NEVER-MADE", "/work/api", "fix login")
   kill()
   expect(await reopen(reads())).toEqual([])
   expect(getDraft(NEW_SESSION_DRAFT)).toBe("fix login")
   expect(toasts.get()).toHaveLength(1)
-  holdWords("/work/api", "fix login")
+  holdWords("NEVER-MADE", "/work/api", "fix login")
   kill()
   await reopen(reads())
   expect(getDraft(NEW_SESSION_DRAFT)).toBe("fix login")
-  holdWords(undefined, "and this")()
+  holdWords("NEVER-MADE", undefined, "and this")()
   kill()
   await reopen(reads())
   expect(getDraft(NEW_SESSION_DRAFT)).toBe("fix login")
@@ -171,11 +173,11 @@ test("the first message of a session that was never made goes back to the New se
 })
 
 test("the first message of a session that has no tab yet stays with that session, unless the agent got it", async () => {
-  holdOpening(at.taskId, "fix login")
+  holdWords(at.taskId, undefined, "fix login")
   kill()
   expect(await reopen(reads())).toMatchObject([{ text: "fix login", failed: { unconfirmed: true }, sending: false }])
   forgetAll()
-  holdOpening(at.taskId, "add a test")
+  holdWords(at.taskId, undefined, "add a test")
   kill()
   expect(await reopen(reads([user("add a test", Date.now() + 1000)]))).toEqual([])
 })

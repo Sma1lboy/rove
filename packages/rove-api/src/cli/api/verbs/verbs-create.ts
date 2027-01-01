@@ -183,6 +183,13 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
           "With --agents: a reasoning effort per engine, as engine=level pairs, each checked against that engine's levels. An engine not named here takes --effort, or its nearest level.",
       },
       {
+        name: "id",
+        type: "string",
+        placeholder: "ULID",
+        description:
+          "The new task's id, chosen by the caller so it can show the task before the reply. A new ULID; with --count/--agents one per task, comma-separated, and the first also names the group. Not for a child cut from its parent's branch or sharing its folder (CONFLICTING_FLAGS).",
+      },
+      {
         name: "group-id",
         type: "string",
         placeholder: "ID",

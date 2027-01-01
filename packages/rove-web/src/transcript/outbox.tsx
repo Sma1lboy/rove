@@ -6,7 +6,9 @@ import { flyFromComposer } from "../bots/bot-hello.tsx"
 import { t } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { useStore } from "../store.ts"
+import { canStartAgain, dropStart, editStart, startAgain } from "../new-session/start/start-session.ts"
+import { starts } from "../new-session/start/starting.ts"
+import { useSelector, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { LeftActions, editLeft, removeLeft } from "../unsent/left-notice.tsx"
@@ -84,27 +86,29 @@ export const Sending = () => (
   </output>
 )
 
-export function OpeningWords(props: { model: AppModel; taskId: string; text: string; held?: boolean }) {
-  markShown(props.text)
+export function OpeningWords({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) {
+  const error = useSelector(starts, (all) => all[taskId]?.error)
+  useStore(model.tasks)
+  markShown(text)
   return (
     <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
-      <div className={s.chatBubble(false)}>
-        <Sent model={props.model} taskId={props.taskId} text={props.text} />
+      <div className={s.chatBubble(error !== undefined)}>
+        <Sent model={model} taskId={taskId} text={text} />
       </div>
-      {!props.held && <Sending />}
+      {error !== undefined && (
+        <div className={s.CHAT_UNSENT} role="alert">
+          <LeftActions
+            item={{}}
+            why={error}
+            onAgain={canStartAgain(model, taskId) ? () => void startAgain(model, taskId) : undefined}
+            onEdit={model.serves(taskId) ? undefined : () => editStart(model, taskId)}
+            onRemove={() => dropStart(model, taskId)}
+          />
+        </div>
+      )}
     </article>
   )
 }
-
-export const OpeningChat = (props: { model: AppModel; taskId: string; text: string; underTabs?: boolean }) => (
-  <div className={s.CHAT} data-tp-part="transcript">
-    <div className={props.underTabs ? s.CHAT_THREAD : s.CHAT_THREAD_WIDE}>
-      <div className={s.CHAT_THREAD_ROWS}>
-        <OpeningWords model={props.model} taskId={props.taskId} text={props.text} />
-      </div>
-    </div>
-  </div>
-)
 
 export function Outbox({
   model,

@@ -220,7 +220,15 @@ export class BridgeClient {
     this.tried.set(once, at)
   }
 
+  holds: (op: string, args: Readonly<Record<string, unknown>>) => Promise<Readonly<Record<string, unknown>>> | null =
+    () => null
+
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
+    const held = this.holds(op, args)
+    return held ? held.then((now) => this.send<T>(op, now, onProgress)) : this.send<T>(op, args, onProgress)
+  }
+
+  private send<T>(op: string, args: Record<string, unknown>, onProgress?: (line: string) => void): Promise<T> {
     if (!onProgress && COALESCED_OPS.has(op)) {
       const key = `${op}:${JSON.stringify(args)}`
       const existing = this.inflight.get(key)

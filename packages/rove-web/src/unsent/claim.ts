@@ -4,6 +4,7 @@ import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { ATTACHMENTS_KEY, promptDraft } from "../new-session/new-session-draft.ts"
+import { FIRST_TAB, starts } from "../new-session/start/starting.ts"
 import { claimSpaceWrites } from "../spaces/kept-writes.ts"
 import { NEW_SESSION_DRAFT, appendQuote } from "../terminal/composer/term-drafts.ts"
 import {
@@ -47,12 +48,32 @@ function backToNewSession(model: AppModel, send: Send): void {
   toast(t("chatbar.leftUnsent"), "error", { label: t("chatbar.leftOpen"), run })
 }
 
+async function backFromStart(model: AppModel, send: Send): Promise<void> {
+  const id = String(send.args.id)
+  if (starts.get()[id]) return
+  await tasksLive(model)
+  if (!model.serves(id)) return backToNewSession(model, send)
+  const doubt = { at: send.at, once: send.once, failed: { unconfirmed: true as const }, sending: true }
+  lost.add(leaveUnsent(id, FIRST_TAB, { text: wordsOf(send), ...doubt }))
+  await settle(model)
+}
+
+const tasksLive = (model: AppModel): Promise<void> =>
+  new Promise((done) => {
+    if (model.hasLiveTasks()) return done()
+    const off = model.tasks.subscribe(() => {
+      if (!model.hasLiveTasks()) return
+      off()
+      done()
+    })
+  })
+
 function take(model: AppModel, { chat, sends: list }: PageRecord<KeptChat>): void {
   if (chat) adopt(chat, fresh)
   for (const send of list) {
     if (!fresh(send.at) || (send.failed && typedAgain(send))) continue
     if (send.op === NEW_SESSION_OP) {
-      backToNewSession(model, send)
+      void backFromStart(model, send)
       continue
     }
     if (send.op !== "tab.send" || send.taking) {

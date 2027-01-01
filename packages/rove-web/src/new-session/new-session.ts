@@ -110,6 +110,7 @@ export interface StartInput {
   readonly effort?: string
   readonly pinsOf?: Readonly<Record<string, EnginePins>>
   readonly clones?: readonly string[]
+  readonly ids?: string
 }
 
 export interface SpawnReply {
@@ -137,6 +138,7 @@ export function spawnArgs(input: StartInput): Record<string, unknown> {
       ? { extraRepos: extras.map((e) => ({ repo: e.repo, ...(e.baseRef ? { baseRef: e.baseRef } : {}) })) }
       : {}),
     ...(clones.length > 0 ? { clones } : {}),
+    ...(input.ids ? { ids: input.ids } : {}),
     ...(!compare && input.repos.length + clones.length > 1 && input.branch ? { branch: input.branch } : {}),
     ...(input.at
       ? { scheduleAt: input.at.toISOString(), schedulePrompt: input.prompt }
@@ -164,7 +166,7 @@ export async function startUngrouped(
   engine: string,
   message: string,
   pins: EnginePins = {},
-  onOpening?: (taskId: string) => () => void,
+  ids?: string,
 ): Promise<string> {
   const pick = engine ? { engine } : {}
   const title = message.trim() ? deriveTitleFromPrompt(message) : ""
@@ -173,15 +175,11 @@ export async function startUngrouped(
     ...pick,
     ...setPins(pins),
     ...(title ? { title } : {}),
+    ...(ids ? { ids } : {}),
   })
-  const release = onOpening?.(taskId)
-  try {
-    /* act-ok: 3 new session form shows starting */
-    await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message.trim() })
-    return taskId
-  } finally {
-    release?.()
-  }
+  /* act-ok: 2 the session's chat shows the sent message */
+  await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message.trim() })
+  return taskId
 }
 
 export async function startInCheckout(
@@ -193,7 +191,7 @@ export async function startInCheckout(
   at?: Date,
   pins: EnginePins = {},
   onLaunch: (id: string) => void = () => {},
-  onOpening?: (taskId: string) => () => void,
+  ids?: string,
 ): Promise<string | undefined> {
   const pick = engine ? { engine } : {}
   const title = prompt.trim() ? deriveTitleFromPrompt(prompt) : ""
@@ -204,16 +202,12 @@ export async function startInCheckout(
     ...pick,
     ...(title ? { title } : {}),
     ...setPins(pins),
+    ...(ids ? { ids } : {}),
     ...(at ? { scheduleAt: at.toISOString(), schedulePrompt: message } : {}),
   })
   if (pendingStartId && !at) onLaunch(pendingStartId)
   if (at || !taskId) return undefined
-  const release = onOpening?.(taskId)
-  try {
-    /* act-ok: 3 new session form shows starting */
-    await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message })
-    return taskId
-  } finally {
-    release?.()
-  }
+  /* act-ok: 2 the session's chat shows the sent message */
+  await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message })
+  return taskId
 }

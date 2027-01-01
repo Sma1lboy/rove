@@ -15,13 +15,13 @@ import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts
 import type { Task, TaskId, TaskIndex } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
-import { ulid } from "./ulid.ts"
+import { isUlid, ulid } from "./ulid.ts"
 
 export interface TaskIndexStoreOptions {
   readonly homeDir?: string
 }
 
-export type TaskCreateInput = Omit<Task, "id" | "createdAt" | "updatedAt">
+export type TaskCreateInput = Omit<Task, "id" | "createdAt" | "updatedAt"> & { readonly id?: string }
 
 const CURRENT_VERSION = 3 as const
 
@@ -182,13 +182,15 @@ export class TaskIndexStore {
     return this.cache.tasks.slice()
   }
 
-  async create(partial: TaskCreateInput): Promise<Task> {
+  async create({ id, ...partial }: TaskCreateInput): Promise<Task> {
     this.assertLoaded()
+    if (id !== undefined && !isUlid(id)) throw new Error(`INVALID_TASK_ID: ${id} is not a ULID`)
+    if (id !== undefined && this.get(id)) throw new Error(`TASK_EXISTS: ${id} is already a task`)
     const now = new Date().toISOString()
     const task: Task = ungroupHomeDir({
       vendor: partial.vendor ?? DEFAULT_TASK_VENDOR,
       ...partial,
-      id: toTaskId(ulid()),
+      id: toTaskId(id ?? ulid()),
       createdAt: now,
       updatedAt: now,
     })

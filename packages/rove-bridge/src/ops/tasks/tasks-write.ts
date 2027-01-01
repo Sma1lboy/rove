@@ -13,6 +13,7 @@ import {
   gitRef,
   knownRepo,
   model,
+  newTaskIds,
   optEffort,
   optGitRef,
   optModel,
@@ -284,8 +285,10 @@ export const TASK_WRITE_OPS: OpTable = {
       return { pendingStartId: pending.id }
     }
     const dir = problem ? repo : (await c.api.rpc<{ repo: string }>("project.ensure", { repo })).repo
+    const id = newTaskIds(a)
     const res = await c.api.rpc<{ taskId: string }>("task.openDir", {
       dir,
+      ...(id ? { id } : {}),
       vendor: engine ?? taskOpDeps.preferredEngine(),
       ...(title ? { title } : {}),
       ...(mdl ? { model: mdl } : {}),
