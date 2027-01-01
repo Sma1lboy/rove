@@ -28,12 +28,12 @@ test("a session named by its whole first sentence takes one line of its notice, 
 })
 
 test("a check on the first page has a tip only for the part of its words that is cut off", async () => {
-  const env = { engines: [{ id: "claude", name: "Claude", login: "ok" }], signedOut: [], connected: true, git: true }
+  const env = { engines: [{ id: "claude", name: "Claude", login: "ok" }], signedOut: [], git: true }
   const request = async () => env
   const model = { client: { request, conn: createStore({ state: "open" }) } } as unknown as AppModel
   await requestRemembered(model, "welcome.env")
   const rows = [...renderToStaticMarkup(<WelcomePane model={model} />).matchAll(/<li[^>]*data-check.*?<\/li>/g)].join()
   expect(rows).toContain("Claude")
   expect(rows).not.toContain("title=")
-  expect(rows.match(/data-tip-cut/g)).toHaveLength(3)
+  expect(rows.match(/data-tip-cut/g)).toHaveLength(2)
 })

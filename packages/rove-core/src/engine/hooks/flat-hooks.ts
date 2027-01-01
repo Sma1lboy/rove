@@ -40,7 +40,7 @@ export function mergeFlatHooks(
   inv: readonly string[] = roveHookInvocation(),
 ): Record<string, unknown> {
   const verbs = format.eventMap.map((spec) => spec.verb)
-  const { hooks: rawHooks, ...rest } = current
+  const rawHooks = current.hooks
   const hooks: Record<string, unknown> = isObject(rawHooks) ? { ...rawHooks } : {}
   const quoting = hookCommandQuoting()
   for (const { event, verb } of format.eventMap) {
@@ -53,5 +53,5 @@ export function mergeFlatHooks(
     if (kept.length > 0) hooks[event] = kept
     else delete hooks[event]
   }
-  return format.unversioned ? { ...rest, hooks } : { version: 1, ...rest, hooks }
+  return format.unversioned ? { ...current, hooks } : { version: 1, ...current, hooks }
 }

