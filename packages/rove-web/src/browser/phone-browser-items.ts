@@ -1,9 +1,15 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { artifactKind, isMedia } from "../artifacts/artifact.ts"
-import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import {
+  editorShown,
+  fileViewKey,
+  notesAsked,
+  showEditor,
+  showSource,
+  sourceShown,
+} from "../artifacts/file-view-state.ts"
 import { fileByHand } from "../files/cut-short.ts"
 import { canEdit } from "../files/file-source.ts"
-import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { closeBrowserTab, editBrowserColumn, openFile } from "../panels/panel-state.ts"
@@ -51,7 +57,7 @@ export function phoneBrowserItems(
     )
     const editing = editable && editorShown.get().has(key)
     const editItem: MenuItem[] = editable
-      ? [{ label: t("docs.edit"), section: "look", checked: editing, run: () => startEditing(key) }]
+      ? [{ label: t("docs.edit"), section: "look", checked: editing, run: () => showEditor(key) }]
       : []
     if (isWebPage(path))
       items.push({

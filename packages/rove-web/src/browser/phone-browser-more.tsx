@@ -1,7 +1,7 @@
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
-import { useEffect, useReducer, useState } from "react"
+import { useEffect, useReducer, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { rowsAround } from "../lib/every-row.ts"
@@ -15,7 +15,20 @@ import { useStore } from "../store.ts"
 import { type MenuItem, menu } from "../ui.ts"
 import { type BrowserColumn, type BrowserTab, browserTabLabel, browserUrl } from "./browser-tabs.ts"
 
-export const pageMenu: { items: (() => MenuItem[]) | null } = { items: null }
+const pageMenu: { items: (() => MenuItem[]) | null } = { items: null }
+
+export function usePageMenu(on: boolean, menu: () => MenuItem[]): void {
+  const now = useRef(menu)
+  now.current = menu
+  useEffect(() => {
+    if (!on) return
+    const items = () => now.current()
+    pageMenu.items = items
+    return () => {
+      if (pageMenu.items === items) pageMenu.items = null
+    }
+  }, [on])
+}
 
 export const tabName = (tab: BrowserTab): string => browserTabLabel(browserUrl(tab)) || t("panel.browser")
 

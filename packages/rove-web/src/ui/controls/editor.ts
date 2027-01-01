@@ -1,3 +1,4 @@
+import { glass } from "@sma1lboy/rove-ui/glass.ts"
 import { FIELD_FRAME } from "@sma1lboy/rove-ui/recipes.ts"
 
 export const EDITOR_HOST = "min-h-0 min-w-0 flex-1 overflow-hidden text-body"
@@ -27,8 +28,7 @@ export const DOC_FILES =
 
 export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-item border-hairline border-border/60 bg-[white]"
 
-export const SOURCE_BAR =
-  "flex flex-none items-center gap-x-3 px-2 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
+export const CODE_TOOLS = `absolute right-3 bottom-3 z-3 flex items-center gap-1 rounded-full p-1 pl-2 font-sans in-has-[.cm-panels-bottom]:hidden ${glass()}`
 
 export const DOC_TOOLS =
   "hidden flex-none items-center border-t-hairline border-border bg-background px-2 py-1 w-narrow:flex touch:flex"

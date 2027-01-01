@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises"
 import type { Browser, Page } from "@playwright/test"
 import { PHONE, type Target, WIDE, holds, openEditor, openSession, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
@@ -42,7 +43,8 @@ async function toFile(page: Page, at: Target): Promise<void> {
 
 const NARROW = { viewport: { width: 500, height: 900 } }
 async function uncoloured(browser: Browser, at: Target, file: (name: string, text: string) => Promise<string>, name: string) {
-  await file(name, Array.from({ length: 40 }, (_, i) => `export const value${i + 1} = ${i + 1}`).join("\n"))
+  const text = Array.from({ length: 40 }, (_, i) => `export const value${i + 1} = ${i === 39 ? '"caf\u00e9"' : i + 1}`).join("\n")
+  await writeFile(await file(name, text), Buffer.from(text, "latin1"))
   const page = await (await browser.newContext(NARROW)).newPage()
   const release = await hold(page, /\/assets\/diff-syntax-prism-[\w-]+\.js/)
   await onPhone(page, at, name)

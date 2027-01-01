@@ -6,18 +6,12 @@ import { t } from "../i18n/index.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import { openDiff, openFile } from "../panels/panel-state.ts"
 
-export function OtherViewLink(props: { taskId: string; path: string; file: boolean; beside?: boolean }) {
+export function OtherViewLink(props: { taskId: string; path: string; file: boolean }) {
   const open = () =>
     props.file
       ? openDiff({ taskId: props.taskId, path: props.path, scope: "working" })
       : openFile(props.taskId, props.path, undefined, "code")
   const label = t(props.file ? "preview.modeDiff" : "preview.modeFile")
-  if (props.beside)
-    return (
-      <Button variant="pill" hit="tight" className="ml-auto" onClick={open}>
-        {label}
-      </Button>
-    )
   return (
     <div className="flex flex-none items-center gap-3 px-2 pt-2 font-sans text-meta">
       <Button hit="tight" onClick={open}>

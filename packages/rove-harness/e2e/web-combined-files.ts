@@ -29,12 +29,9 @@ const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
     .catch(() => false)
 
 const numbersClear = (page: Page) =>
-  panel(page).locator(`[data-row="${BIG_LINE - 1}"]`).evaluate((row) => {
-    const words = document.createRange()
-    const [number, text] = [[...row.children].filter((one) => /^\d+$/.test(one.textContent ?? "")).at(-1), row.querySelector("[data-lines]")]
-    if (!number || !text) return false
-    words.selectNodeContents(number)
-    return words.getBoundingClientRect().right <= text.getBoundingClientRect().left
+  panel(page).locator(".cm-line", { hasText: WORD }).first().evaluate((line) => {
+    const numbers = line.closest(".cm-scroller")?.querySelector(".cm-gutters")
+    return !!numbers && numbers.getBoundingClientRect().right <= line.getBoundingClientRect().left
   })
 
 async function quoteInView(page: Page): Promise<void> {

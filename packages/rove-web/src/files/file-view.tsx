@@ -8,6 +8,7 @@ import {
   fileViewKey,
   leaveLine,
   showDrawn,
+  showEditor,
   showLine,
   showSource,
   sourceShown,
@@ -17,6 +18,7 @@ import { type BrowserTab, browserUrl } from "../browser/browser-tabs.ts"
 import { isWebPage } from "../browser/browser-url.ts"
 import { useFileReader, useReloads } from "../browser/file-home.ts"
 import { jumpWaits } from "../browser/file-jump.ts"
+import { usePageMenu } from "../browser/phone-browser-more.tsx"
 import { hasWorkingDiff } from "../diff/file-status.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
@@ -24,7 +26,6 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff, openFile } from "../panels/panel-state.ts"
 import { relayed } from "../relay/relay-transport.ts"
-import { PreviewHost } from "../sessions/preview-host.tsx"
 import { PreviewView } from "../sessions/preview-view.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
@@ -62,17 +63,7 @@ export function FileView(props: Shown) {
   const reloadAt = `${reloads}:${tab.read ?? ""}`
   return (
     <div data-file-code={path} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {narrow && !isWebPage(path) ? (
-        <PreviewHost
-          {...props}
-          view={view}
-          active={props.shown}
-          reloadAt={reloadAt}
-          notesTo={{ taskId: task.id, path }}
-        />
-      ) : (
-        <FileFace {...props} view={view} narrow={narrow} reloadAt={reloadAt} readAgain={readAgain} />
-      )}
+      <FileFace {...props} view={view} narrow={narrow} reloadAt={reloadAt} readAgain={readAgain} />
     </div>
   )
 }
@@ -95,7 +86,13 @@ function FileFace(
   const inSource = useStore(sourceShown).has(key)
   const inEditor = useStore(editorShown).has(key)
   const inTree = useStore(drawnShown).has(key)
-  const drawn = kind !== null && !page && (fixed || (kind === "json" ? inTree : !inSource && !inEditor))
+  const tree = kind === "json" && !narrow
+  const drawn = kind !== null && !page && (fixed || (tree ? inTree : !inSource && !inEditor))
+  const writeKey = page ? `${key}\0code` : key
+  const write = {
+    on: useStore(editorShown).has(writeKey),
+    set: (on: boolean) => (on ? showEditor(writeKey) : showSource(writeKey, kind !== null && !page)),
+  }
   const editable = canEdit(view.path, useRow(model, taskId))
   const changes = useFileChanges(model, taskId, view.path, shown && (drawn || !editable) && !(media && relayed))
   const reloadAt = `${props.reloadAt}|${useStore(savedFiles).get(key) ?? ""}|${changes}`
@@ -113,30 +110,32 @@ function FileFace(
   }, [leftInCode, key])
   useEffect(() => {
     if (!drawn || fixed || !jumpWaits(jump)) return
-    if (kind === "json") showDrawn(key, false)
+    if (tree) showDrawn(key, false)
     else showLine(key)
-  }, [drawn, fixed, jump, key, kind])
+  }, [drawn, fixed, jump, key, tree])
 
   const flip = () => {
     if (page) openFile(task.id, path)
-    else if (kind === "json") showDrawn(key, !drawn)
+    else if (tree) showDrawn(key, !drawn)
     else showSource(key, drawn)
   }
+  const diffItem: MenuItem[] = hasWorkingDiff(diff.value?.files ?? [], view.path)
+    ? [
+        {
+          label: t("preview.modeDiff"),
+          section: "go",
+          run: () => openDiff({ taskId, path: view.path, scope: "working" }),
+        },
+      ]
+    : []
+  usePageMenu(narrow && shown, () => diffItem)
   const items: MenuItem[] = [
     { label: t("browser.reload"), section: "go", run: props.readAgain },
     ...(tab.at > 0 ? [{ label: t("browser.back"), section: "go", run: () => props.onStep(tab.at - 1) }] : []),
     ...(tab.at < tab.urls.length - 1
       ? [{ label: t("browser.forward"), section: "go", run: () => props.onStep(tab.at + 1) }]
       : []),
-    ...(hasWorkingDiff(diff.value?.files ?? [], view.path)
-      ? [
-          {
-            label: t("preview.modeDiff"),
-            section: "go",
-            run: () => openDiff({ taskId, path: view.path, scope: "working" }),
-          },
-        ]
-      : []),
+    ...diffItem,
   ]
   const head = {
     model,
@@ -162,10 +161,10 @@ function FileFace(
       taskId={taskId}
       path={view.path}
       shown={shown && !drawn}
-      quoteTo={task.id}
       jump={jumpWaits(jump) ? jump : undefined}
       mark={jump}
-      head={narrow ? undefined : head}
+      head={head}
+      write={write}
       reading={reading}
     />
   ) : narrow ? (
@@ -176,7 +175,19 @@ function FileFace(
       {reading}
     </FileBelow>
   )
-  if (narrow) return code
+  if (narrow && drawn && kind)
+    return (
+      <ArtifactView
+        model={model}
+        taskId={taskId}
+        path={view.path}
+        kind={kind}
+        reloadAt={reloadAt}
+        notesTucked
+        notesTo={{ taskId: task.id, path }}
+      />
+    )
+  if (narrow && !editable) return code
   return (
     <FilePaper>
       {drawn && kind ? (
