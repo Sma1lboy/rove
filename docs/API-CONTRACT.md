@@ -4,7 +4,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 
 - **Success:** single JSON object on stdout, exit `0` (`--pretty` indents, `--envelope` wraps).
 - **Error:** `{ "error": { "message", "code", "hint"?, "nextCommandArgs"? } }` on stderr. Match on `code`, never `message`.
-- **Exit codes:** `0` success · `1` runtime/RPC error · `2` usage or flag error · `3` partial parallel round (`PARTIAL_FANOUT`), a command on several sessions or a `batch` with at least one failed item (`failures` above 0, also when all failed), or `should-run` / `send --if-runnable` skip (payload still on stdout).
+- **Exit codes:** `0` success · `1` runtime/RPC error · `2` usage or flag error · `3` partial parallel round (`PARTIAL_FANOUT`), a command on several sessions or a `batch` with at least one failed item (`failures` above 0, also when all failed), a `delete --wait` whose removal failed (`status: "failed"`), or `should-run` / `send --if-runnable` skip (payload still on stdout).
 - `rove api <verb> --help` prints verb usage and exits `0`.
 - Flag syntax: `--key value` or `--key=value`, bare booleans (`--force`) or explicit (`--pinned=false`). `spawn-task` aliases `add`.
 - Engines are chosen by `--command` (engine id from `engine-list` or a raw command line; see [Engines](./ENGINES-CUSTOM.md#engine-presets-and-protocols)).
