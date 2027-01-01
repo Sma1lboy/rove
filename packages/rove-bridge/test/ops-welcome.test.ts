@@ -76,8 +76,8 @@ describe("welcome.env", () => {
     on("win32", "winget install git")
     expect(await missing()).toMatchObject({
       missing: [
-        { id: "git", needs: "agents" },
-        { id: "node", needs: "agents" },
+        { id: "git", needs: "agents", how: "install" },
+        { id: "node", needs: "agents", how: "install" },
       ],
     })
     welcomeDeps.gitReady = () => true
@@ -127,6 +127,22 @@ describe("welcome.env", () => {
       { rpc: "task.openDir", payload: { shell: true, noProject: true } },
       { verb: "tab-new", argv: expect.arrayContaining(["--task-id=T1", "--type=sudo apk add git"]) },
     ])
+  })
+
+  test("a Windows download that fails says why and gives the command to run by hand", async () => {
+    Object.assign(welcomeDeps, {
+      platform: "win32",
+      gitReady: () => false,
+      gitInstall: () => ({ command: "winget install git" }),
+      installWindowsTool: async () => {
+        throw new Error("Could not download Git for Windows")
+      },
+    })
+    await expect(install()).rejects.toMatchObject({
+      code: "INSTALL_FAILED",
+      message: "Could not download Git for Windows",
+      detail: { command: "winget install git" },
+    })
   })
 
   test("a system Rove must not change is refused, and the command is never taken from the page", async () => {

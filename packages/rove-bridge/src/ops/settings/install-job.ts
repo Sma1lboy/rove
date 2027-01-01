@@ -65,11 +65,12 @@ export function createInstallJobs(): InstallJobs {
   const work = async (plan: () => Promise<Install | null>, { watching, said }: Omit<Job, "done">) => {
     const install = await plan()
     if (!install) return { installed: true as const }
-    await install.run((line) => {
+    const hear = (line: string) => {
       said.push(line)
       if (said.length > KEPT_LINES) said.shift()
       for (const tell of watching) tell(line)
-    })
+    }
+    await install.run(hear).catch((err: unknown) => hear(err instanceof Error ? err.message : String(err)))
     if (await install.found()) return { installed: true as const }
     throw new BridgeError("INSTALL_FAILED", said.join("\n") || `the installer of ${install.name} printed nothing`, {
       command: install.command,

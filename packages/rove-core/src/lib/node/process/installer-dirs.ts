@@ -3,13 +3,26 @@ import { userHome } from "../../../engine/core/vendor-home.ts"
 
 const HOME_DIRS = [".local/bin", ".kimi-code/bin"]
 
+const localAppData = (home: string, env: NodeJS.ProcessEnv): string =>
+  env.LOCALAPPDATA ?? join(home, "AppData", "Local")
+
+export const windowsProgramsDir = (env: NodeJS.ProcessEnv = process.env, home: string = userHome()): string =>
+  join(localAppData(home, env), "Programs")
+
 function windowsDirs(home: string, env: NodeJS.ProcessEnv): string[] {
-  const local = env.LOCALAPPDATA ?? join(home, "AppData", "Local")
+  const local = localAppData(home, env)
+  const everyone = env.ProgramFiles ?? "C:\\Program Files"
+  const programs = windowsProgramsDir(env, home)
   return [
     join(home, ".amp", "bin"),
     join(local, "Programs", "OpenAI", "Codex", "bin"),
     join(local, "omp"),
     join(local, "Microsoft", "WinGet", "Links"),
+    join(programs, "Git", "cmd"),
+    join(everyone, "Git", "cmd"),
+    join(programs, "nodejs"),
+    join(everyone, "nodejs"),
+    join(env.APPDATA ?? join(home, "AppData", "Roaming"), "npm"),
   ]
 }
 

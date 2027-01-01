@@ -19,6 +19,7 @@ import {
   installsWithoutPassword,
 } from "@sma1lboy/rove-core/lib/node/process/git-install.ts"
 import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
+import { installWindowsTool } from "@sma1lboy/rove-core/lib/node/process/windows-tools.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -74,6 +75,7 @@ export const welcomeDeps = {
   gitInstall: (): GitInstall => gitInstall(),
   installsAlone: (): Promise<boolean> => installsWithoutPassword(),
   runInstaller,
+  installWindowsTool,
   nodeReady: (): boolean => resolveNodeBinary() !== null,
   sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
   run: (command: string, args: readonly string[]): Promise<number | null> =>
@@ -110,6 +112,7 @@ const installs = createInstallJobs()
 
 async function howToInstall({ command, system }: GitInstall): Promise<Missing["how"]> {
   if (welcomeDeps.platform === "darwin") return "window"
+  if (welcomeDeps.platform === "win32") return "install"
   if (welcomeDeps.platform !== "linux" || !command || system) return "self"
   return (await welcomeDeps.installsAlone()) ? "install" : "terminal"
 }
@@ -128,7 +131,13 @@ async function missingHere(git: boolean): Promise<Missing[]> {
     })
   }
   if (windows && !welcomeDeps.nodeReady())
-    missing.push({ id: "node", needs: "agents", how: "self", command: WINDOWS_NODE_COMMAND })
+    missing.push({
+      id: "node",
+      needs: "agents",
+      how: "install",
+      command: WINDOWS_NODE_COMMAND,
+      ...(installs.running("node") ? { running: true } : {}),
+    })
   return missing
 }
 
@@ -196,7 +205,7 @@ export const welcomeOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "the command gitInstall built for this computer: run by Rove where no password is needed, else in a new terminal tab where the person types it; the client names only the program",
+      "on Windows installWindowsTool (a pinned download, checked, for this user only); elsewhere the command gitInstall built: run by Rove where no password is needed, else in a new terminal tab where the person types it; the client names only the program",
     async run(args, ctx) {
       const id = oneOf(args, "id", ["git", "node"])
       if (installs.running(id)) return installs.join(id, async () => null, ctx.progress)
@@ -213,8 +222,11 @@ export const welcomeOps: OpTable = {
       const plan = async () => ({
         name: id,
         command,
-        run: (onLine: (line: string) => void) => welcomeDeps.runInstaller(command, onLine),
-        found: () => welcomeDeps.gitReady(),
+        run: (onLine: (line: string) => void) =>
+          welcomeDeps.platform === "win32"
+            ? welcomeDeps.installWindowsTool(id, onLine)
+            : welcomeDeps.runInstaller(command, onLine),
+        found: () => (id === "git" ? welcomeDeps.gitReady() : welcomeDeps.nodeReady()),
       })
       return installs.join(id, plan, ctx.progress)
     },

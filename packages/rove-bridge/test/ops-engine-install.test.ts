@@ -3,13 +3,14 @@ import { createEngineInstallOps } from "../src/ops/settings/engine-install.ts"
 import { runInstaller } from "../src/ops/settings/install-job.ts"
 import type { OpContext } from "../src/ops/types.ts"
 
-function setup(over: { found?: boolean; npm?: boolean; works?: boolean } = {}) {
+function setup(over: { found?: boolean; npm?: boolean; works?: boolean; shell?: boolean } = {}) {
   let found = over.found === true
   const ran: string[] = []
   const setUps: boolean[] = []
   const gate = Promise.withResolvers<void>()
   const ops = createEngineInstallOps({
     found: async () => found,
+    hasShell: () => over.shell !== false,
     hasNpm: async () => over.npm === true,
     setUp: async () => void setUps.push(found),
     run: async (command, onLine) => {
@@ -63,6 +64,12 @@ test("an engine that only comes through npm names Node.js instead of running a c
   beside.finish()
   await pressed
   expect(beside.ran).toEqual(["npm install -g @ibm/bob"])
+})
+
+test("on a Windows computer without Git an agent's installer is not started; the page hears that Git comes first", async () => {
+  const { press, ran } = setup({ shell: false })
+  await expect(press("claude")).rejects.toMatchObject({ code: "NEEDS_GIT" })
+  expect(ran).toEqual([])
 })
 
 test.skipIf(process.platform === "win32")("an installer has no terminal to wait at", async () => {
