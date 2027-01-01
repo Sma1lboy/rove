@@ -1,14 +1,13 @@
-import { appendFileSync, closeSync, mkdirSync, openSync, unlinkSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
+import { withLockSync } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 import { TomlError, type TomlTable, parse as parseToml } from "smol-toml"
 import { readSharedConfigSync } from "../../core/shared-config-write.ts"
 import { vendorConfigHome, vendorWriteHomeDeps } from "../../core/vendor-home.ts"
 
 const TRUST_LINE = 'trust_level = "trusted"'
 const LOCK_NAME = "config.toml.rove.lock"
-const LOCK_TIMEOUT_MS = 5_000
-const LOCK_POLL_MS = 10
 const MAX_DUPLICATE_REPAIRS = 5
 
 export function trustCodexWorktree(worktreePath: string, home?: string): void {
@@ -16,7 +15,7 @@ export function trustCodexWorktree(worktreePath: string, home?: string): void {
   const file = path.join(dir, "config.toml")
   const header = `[projects.${JSON.stringify(worktreePath)}]`
   mkdirSync(dir, { recursive: true })
-  withConfigLock(path.join(dir, LOCK_NAME), () => {
+  withLockSync(path.join(dir, LOCK_NAME), () => {
     const before = readSharedConfigSync(file) ?? ""
     const { text, doc } = parseTrustConfig(before)
     const exists = isObject(doc.projects) && Object.hasOwn(doc.projects, worktreePath)
@@ -62,29 +61,4 @@ function parseTrustConfig(original: string): { text: string; doc: TomlTable } {
     }
   }
   throw new Error("Codex trust config is invalid; leaving it unchanged")
-}
-
-function withConfigLock(lockPath: string, fn: () => void): void {
-  let fd: number
-  const deadline = Date.now() + LOCK_TIMEOUT_MS
-  const sleeper = new Int32Array(new SharedArrayBuffer(4))
-  for (;;) {
-    try {
-      fd = openSync(lockPath, "wx")
-      break
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error
-      if (Date.now() >= deadline) throw new Error("Timed out waiting for Codex config lock")
-      Atomics.wait(sleeper, 0, 0, LOCK_POLL_MS)
-    }
-  }
-  try {
-    writeFileSync(fd, String(process.pid))
-    fn()
-  } finally {
-    closeSync(fd)
-    try {
-      unlinkSync(lockPath)
-    } catch {}
-  }
 }

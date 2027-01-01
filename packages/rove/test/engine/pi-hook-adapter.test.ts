@@ -158,7 +158,9 @@ describe("trustPiWorktree", () => {
     await mkdir(join(home, ".pi", "agent"), { recursive: true })
     const store = join(home, ".pi", "agent", "trust.json")
     await writeFile(store, "not json at all")
-    trustPiWorktree(join(home, "worktree"), { env: () => undefined, home: () => home })
+    expect(() => trustPiWorktree(join(home, "worktree"), { env: () => undefined, home: () => home })).toThrow(
+      SyntaxError,
+    )
     expect(await readFile(store, "utf8")).toBe("not json at all")
   })
 

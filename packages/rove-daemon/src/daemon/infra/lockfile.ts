@@ -74,6 +74,8 @@ export async function release(lockPath: string, token: string): Promise<void> {
   }
 }
 
+export const retryDelayMs = (): number => 1 + Math.random() * 4
+
 function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
@@ -110,7 +112,7 @@ export function acquireSync(lockPath: string, timeoutMs = 5_000): string {
       if (Date.now() >= deadline) {
         throw new LockfileError(`${lockPath} is locked by another Rove instance (pid ${holderPid})`, holderPid)
       }
-      sleepSync(25)
+      sleepSync(retryDelayMs())
       continue
     }
     console.warn(`[rove] removing stale lockfile at ${lockPath} (was held by pid ${holderPid}, process gone)`)
