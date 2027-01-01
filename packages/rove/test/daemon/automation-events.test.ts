@@ -178,6 +178,49 @@ describe("PR poller event watcher (ci_failed and pr_review_requested)", () => {
     })
     expect(extractPrTriggerEvents(observed, [reviewReq], false)).toEqual([])
   })
+
+  const url = "https://github.com/Org/repo/pull/30"
+  const status = (checkState: string, headSha = "aaa1111", extra: object = {}) =>
+    ({
+      provider: "github",
+      lifecycle: "open",
+      checkState,
+      number: 30,
+      url,
+      headSha,
+      ...extra,
+    }) as DaemonTask["prStatus"]
+  const attached = (pr: DaemonTask["prStatus"]) => [{ url: url.toLowerCase(), addedAt: "", status: pr }]
+
+  it("counts one PR once, though its session and another one list it and learn of the failure at different times", () => {
+    const observed = new Map()
+    const snapshot = (own: string, copy: string, lead: string): DaemonTask[] => [
+      taskWithPr("lead", { branch: "main", sessionPrs: attached(status(lead)) }),
+      taskWithPr("t1", { prStatus: status(own), sessionPrs: attached(status(copy)) }),
+    ]
+    extractPrTriggerEvents(observed, snapshot("pending", "pending", "pending"), true)
+    const events = [
+      snapshot("pending", "failing", "pending"),
+      snapshot("failing", "failing", "pending"),
+      snapshot("failing", "failing", "failing"),
+    ].flatMap((tasks) => extractPrTriggerEvents(observed, tasks))
+    expect(events).toMatchObject([{ kind: "ci_failed", branch: "feat/demo" }])
+
+    const review = { reviewDecision: "CHANGES_REQUESTED" }
+    const asked = taskWithPr("t1", {
+      prStatus: status("failing", "aaa1111", review),
+      sessionPrs: attached(status("failing", "aaa1111", review)),
+    })
+    expect(extractPrTriggerEvents(observed, [asked])).toMatchObject([{ kind: "pr_review_requested" }])
+  })
+
+  it("does not fire again when the checks of the same commit run again, and fires for the next commit", () => {
+    const observed = new Map()
+    const seen = (checkState: string, headSha?: string) =>
+      extractPrTriggerEvents(observed, [taskWithPr("t1", { prStatus: status(checkState, headSha) })]).length
+    expect([seen("pending"), seen("failing"), seen("pending"), seen("failing")]).toEqual([0, 1, 0, 0])
+    expect([seen("pending", "bbb2222"), seen("failing", "bbb2222")]).toEqual([0, 1])
+  })
 })
 
 describe("webhook filtering and local event hooks", () => {
