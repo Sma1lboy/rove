@@ -90,6 +90,8 @@ interface Started {
   readonly machine?: string
 }
 
+const homeOf = (model: AppModel): string => lastReply<{ home: string }>(model, "fs.subdirs", { path: "~/" })?.home ?? ""
+
 export function useSessionSubmit(input: SessionSubmitInput) {
   const [progress, setProgress] = useState("")
 
@@ -318,7 +320,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
       const known = repos.map((path) => lastReply<ProbeResult>(model, "repo.probe", { path }))
       const plain = known.some((res) => res?.git === false)
       const where: Omit<StartRowsInput, "engines" | "words" | "after"> = ungrouped
-        ? { kind: "dir", repo: "", noProject: true }
+        ? { kind: "dir", repo: homeOf(model), noProject: true }
         : { kind: startsInPlace(worktree, plain, repos.length) ? "dir" : "task", repo: known[0]?.repo ?? primary }
       const extra = repos.length > 1 ? { extraRepoCount: repos.length - 1 } : {}
       return goTo({ ...where, ...extra, ...pins }, first, (ids, ask) => create(repos, [], ask, ids))
