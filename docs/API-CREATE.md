@@ -23,6 +23,7 @@ Key modes and flags:
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.
 - `--worktree-name NAME`: explicit worktree directory segment (refuses collisions with `WORKTREE_NAME_TAKEN`).
 - `--require-report` / `--expect-report`: arms delivery reports (`deliveryId`).
+- `--id ULID`: the new session's id, chosen by the caller, so it can show the session before the reply comes. With `--count` or `--agents`, one per session, comma-separated; the first also names the group. An id already in use is refused (`TASK_EXISTS`), and it does not go with a child that shares its parent's folder or is cut from its branch.
 - `--group-id ID`: records one new session under a group of your choice, for `list`, `collect` and the `--group` selectors.
 
 ## edit

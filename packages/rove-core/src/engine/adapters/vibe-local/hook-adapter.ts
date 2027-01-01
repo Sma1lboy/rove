@@ -2,7 +2,6 @@ import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { claudeStyleConfigDir } from "../../hooks/claude-style-hook-adapter.ts"
 import {
   type EngineHookAdapter,
@@ -13,7 +12,7 @@ import {
   GATED_TOOL_VERBS,
   type HookEditOutcome,
   type HookEventSpec,
-  hookCommandQuoting,
+  hookCommand,
   roveHookArgs,
 } from "../../hooks/json-hooks.ts"
 import {
@@ -50,7 +49,7 @@ export function renderVibeHookBlock(
   const lines: string[] = []
   for (const spec of VIBE_HOOK_EVENT_MAP) {
     if (!opts.toolEvents && GATED_TOOL_VERBS.has(spec.verb)) continue
-    const command = quoteShellArgv([...inv, "hook", spec.verb, ...roveHookArgs("vibe")], hookCommandQuoting())
+    const command = hookCommand([...inv, "hook", spec.verb, ...roveHookArgs("vibe")])
     lines.push("[[hooks]]")
     lines.push(`name = ${JSON.stringify(`rove-${spec.verb}`)}`)
     lines.push(`type = ${JSON.stringify(spec.event)}`)

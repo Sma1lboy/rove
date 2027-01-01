@@ -19,6 +19,7 @@ import { installTooltips } from "./lib/tooltip.ts"
 import { followVisualViewport } from "./lib/viewport.ts"
 import { computerOfLink } from "./machines/linked-computer.ts"
 import { AppModel } from "./model.ts"
+import { resumeStarts } from "./new-session/start/start-session.ts"
 import { watchPanel } from "./panels/panel-report.ts"
 import { followDirect } from "./relay/direct/follow.ts"
 import { openWithoutToken, passwordLoginOn } from "./relay/login.ts"
@@ -72,6 +73,7 @@ function start(token: string): void {
   )
   if (model.selection.get().taskId) preloadTerminal()
   followDirect(client, token, bridgeUrl())
+  resumeStarts(model)
   client.start()
   void localeReady.then(() => {
     watchUnsent(model)

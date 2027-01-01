@@ -84,6 +84,12 @@ export function enginesNeedingHookInstall(rows: readonly EngineIntegration[]): r
   return rows.filter((row) => row.hooksSupported && row.hookState !== "installed").map((row) => row.vendor)
 }
 
-export function enginesWithHooksInstalled(rows: readonly EngineIntegration[]): readonly VendorId[] {
-  return rows.filter((row) => row.hooksSupported && row.hookState !== "not-installed").map((row) => row.vendor)
+export function enginesHoldingRove(rows: readonly EngineIntegration[]): readonly VendorId[] {
+  return rows
+    .filter(
+      (row) =>
+        (row.hooksSupported && row.hookState !== "not-installed") ||
+        (row.skillDir && row.skillState !== "not-installed"),
+    )
+    .map((row) => row.vendor)
 }

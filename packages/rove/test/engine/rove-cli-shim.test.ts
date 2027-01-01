@@ -54,6 +54,14 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     )
   })
 
+  test("a session that outlives every Rove runs its hooks in silence, and says so for any other command", () => {
+    const { entry, launcherDir } = fixture()
+    const line = roveCliShimExport([join(launcherDir, "gone-bun"), entry])
+    const nowhere = join(launcherDir, "nowhere")
+    expect(inSession(line, nowhere, "rove hook turn-complete --engine claude 2>&1; echo $?")).toBe("0\n")
+    expect(inSession(line, nowhere, "rove api bots 2>&1; echo $?")).toMatch(/rove[\s\S]*127\n$/)
+  })
+
   test("when its Rove is gone, the one Rove Desktop keeps comes before PATH", () => {
     const { entry, launcherDir } = fixture()
     const line = roveCliShimExport([join(launcherDir, "gone-bun"), entry])

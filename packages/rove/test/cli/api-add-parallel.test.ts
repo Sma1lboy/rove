@@ -124,6 +124,22 @@ describe("add --count (parallel round)", () => {
     expect(client.requests).toEqual([])
   })
 
+  it("takes the ids its caller picked, one each, and the first names the group; a wrong count makes nothing", async () => {
+    const client = fanClient()
+    const add = (count: string) =>
+      invokeVerb("add", ["--repo", "/repo/x", "--prompt", "go", "--id", "A,B", "--count", count], {
+        client,
+        runtime: stubRuntime({ deliverPrompt: recordingDelivery().deliver }),
+      })
+    await expectApiError(() => add("3"), "BAD_FLAG")
+    expect(client.requests.filter((r) => r.name === "task.create")).toEqual([])
+    await add("2")
+    expect(client.requests.filter((r) => r.name === "task.create").map((r) => r.payload)).toMatchObject([
+      { id: "A", groupId: "A" },
+      { id: "B", groupId: "A" },
+    ])
+  })
+
   it("stamps a shared groupId and #i/N titles on every sibling", async () => {
     const client = fanClient()
     const { deliver } = recordingDelivery()

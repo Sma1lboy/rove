@@ -3,7 +3,11 @@ import { stateDirIsDefault } from "@sma1lboy/rove-core/engine/core/vendor-home.t
 import { activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
 import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { hookEnv, hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
-import { keepAgentsSetUp, modsWantToolEvents } from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
+import {
+  keepAgentsSetUp,
+  modsWantToolEvents,
+  takeEveryAgentOut,
+} from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
 import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
@@ -82,6 +86,8 @@ export const HOOK_USAGE = [
   "",
   "User-facing hook maintenance (activity verbs are invoked internally by engines):",
   "  cleanup   Remove settings-managed activity hooks after an engine mod takes over",
+  "            --all: take Rove's hooks and skill out of every engine, for example before",
+  "            you uninstall Rove; Settings → Engines puts them back",
   "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
   "",
 ].join("\n")
@@ -97,6 +103,12 @@ export async function runHookSubcommand(argv: readonly string[]): Promise<void> 
     return
   }
   if (verb === "cleanup") {
+    if (rest.length === 1 && rest[0] === "--all") return takeRoveOut()
+    if (rest.length > 0) {
+      process.stderr.write(`rove hook cleanup: unknown option "${rest.join(" ")}"\n\n${HOOK_USAGE}`)
+      process.exitCode = 2
+      return
+    }
     await runHookCleanup()
     return
   }
@@ -218,6 +230,16 @@ async function runHookCleanup(): Promise<void> {
       "",
     ].join("\n"),
   )
+}
+
+async function takeRoveOut(): Promise<void> {
+  const left = await takeEveryAgentOut()
+  if (left.length === 0) {
+    process.stdout.write("rove hook cleanup: Rove's hooks and skill are out of every engine.\n")
+    return
+  }
+  process.stderr.write(`rove hook cleanup: still there, remove them by hand:\n${left.map((f) => `  ${f}\n`).join("")}`)
+  process.exitCode = 1
 }
 
 async function runHookSetup(_argv: readonly string[]): Promise<void> {

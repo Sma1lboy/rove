@@ -7,6 +7,7 @@ import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { locale, t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
+import { openingWords } from "../new-session/opening-session.ts"
 import { useSelector, useStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
@@ -27,6 +28,7 @@ import {
 import { CardGone, useCardPress } from "./live/card-press.ts"
 import { liveTail, withoutSending, withoutWaiting } from "./live/live-tail.ts"
 import { useOneRow } from "./live/one-row.ts"
+import { useOpeningLine } from "./live/opening-line.ts"
 import { askAnswered, labelTool, stepBrief } from "./live/step-brief.ts"
 import { useStepWords } from "./live/step-words.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
@@ -231,6 +233,7 @@ export function useLiveChat(o: {
   })
   const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
   const unsent = useStore(outbox)[liveKey(task.id, sendTab ?? "")]
+  const opened = useSelector(openingWords, (all) => all[task.id])
   const finished = useRef({ chat: "", at: -1 })
   const here = liveKey(task.id, engineTab ?? "")
   if (finished.current.chat !== here) finished.current = { chat: here, at: -1 }
@@ -244,8 +247,8 @@ export function useLiveChat(o: {
     const tail = liveTail(entries, screen.blocks, task.engine?.protocol === "codex", done)
     const waiting = unsent?.filter(waitsInRow).map((item) => item.text) ?? []
     const sending = unsent?.filter((item) => !item.waits || item.sending).map((item) => item.text) ?? []
-    return withoutSending(withoutWaiting(tail, waiting), sending)
-  }, [screen, live, entries, unsent, done, task.engine?.protocol])
+    return withoutSending(withoutWaiting(tail, waiting), opened === undefined ? sending : [...sending, opened])
+  }, [screen, live, entries, unsent, opened, done, task.engine?.protocol])
   const compacting = headless?.compacting === true
   const readsScreen = screenChatParser(task.engine?.protocol) !== null
   const terminalBusy =
@@ -310,8 +313,11 @@ export function useLiveChat(o: {
     !writing &&
     !compacting &&
     entries.every((entry) => entry.role !== "user" && !(entry.role === "assistant" && entry.text))
+  const opening = useOpeningLine(model, task, entries)
   const status =
-    !busy || (unsaid && o.begins === undefined) ? (
+    !busy && opening ? (
+      <TurnStatus key={chat} live={chat} since={opening.since} running={opening.text} />
+    ) : !busy || (unsaid && o.begins === undefined) ? (
       false
     ) : unsaid && o.begins ? (
       <ChatRow as="output" lead="running" data-tp-part="live-status">

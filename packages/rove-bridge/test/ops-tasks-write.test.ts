@@ -23,6 +23,21 @@ describe("task.spawn", () => {
     await refused("task.spawn", { repo: "/Users/me/app", shell: true, prompt: "p" })
   })
 
+  test("the page names the sessions it starts: the ids reach add, not an agent on another machine, and nothing but ULIDs does", async () => {
+    const [one, two] = ["01MB7ZYKR6AA07MVHT48DEAY1V", "01MB7ZYKR7FS3C63PYYHPDVQYV"]
+    const spawn = { repo: "/Users/me/app", prompt: "p" }
+    const argv = async (args: Record<string, unknown>) =>
+      (await run("task.spawn", args, { add: { taskId: one, task: {} } })).calls.flatMap((call) =>
+        "argv" in call ? call.argv.filter((flag) => flag.startsWith("--id=")) : [],
+      )
+    expect(await argv({ ...spawn, ids: one })).toEqual([`--id=${one}`])
+    expect(await argv({ ...spawn, ids: `${one},${two}`, count: 2 })).toEqual([`--id=${one},${two}`])
+    expect(await argv({ repo: "github.com/me/app", machine: "mac", engineThere: true, prompt: "p", ids: one })).toEqual(
+      [],
+    )
+    await refused("task.spawn", { ...spawn, ids: "../x" })
+  })
+
   test("on another machine the agent stays here by default: add runs in this daemon with the workspace there", async () => {
     const { calls } = await run(
       "task.spawn",

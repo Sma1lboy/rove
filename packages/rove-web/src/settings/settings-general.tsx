@@ -91,6 +91,13 @@ export function GeneralSection({ model }: { model: AppModel }) {
           onPick={(next) => set("tabStrip", next)}
         />
         <ChatFirstRow model={model} />
+        <Toggle
+          settingId="general.autoContinue"
+          label={ts("general.autoContinueShow")}
+          hint={ts("general.autoContinueHint")}
+          checked={prefs.autoContinue}
+          onChange={(next) => set("autoContinue", next)}
+        />
       </Group>
       <Group title={t("settings.general.groupFiles")}>
         <Choice

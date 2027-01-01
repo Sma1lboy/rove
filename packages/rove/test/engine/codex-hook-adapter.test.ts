@@ -117,6 +117,20 @@ describe("CodexHookAdapter install/remove roundtrip (real file)", () => {
     expect(hooks.PostToolUse).toBeUndefined()
   })
 
+  it("a hook the person approved in Codex keeps its exact line, a first install is quiet without rove", async () => {
+    const stop = async () => JSON.stringify((await readHooks()).Stop)
+    await adapter.installActivityHooks(file)
+    expect(await stop()).toContain("|| exit 0; ")
+    await adapter.installActivityHooks(file)
+    expect(await stop()).toContain("|| exit 0; ")
+
+    const approved = "rove hook turn-complete --engine codex --hook-version 1"
+    await writeFile(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: approved }] }] } }))
+    await adapter.installActivityHooks(file)
+    expect((await readHooks()).Stop).toEqual([{ hooks: [{ type: "command", command: approved }] }])
+    expect(JSON.stringify(await readHooks())).not.toContain("exit 0")
+  })
+
   it("removal strips rove's hooks but keeps the user's", async () => {
     await writeFile(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "user-stop" }] }] } }))
     await adapter.installActivityHooks(file)

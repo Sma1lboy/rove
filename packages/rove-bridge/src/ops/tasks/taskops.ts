@@ -37,7 +37,7 @@ import { codeWorktree, flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
 import { attempt, machineOf } from "../machines/machine-outcome.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 import { engineInputHasText } from "./input-typed.ts"
-import { effortLevel, engineId, model, optEffort, optModel, taskOpDeps } from "./tasks-shared.ts"
+import { effortLevel, engineId, model, newTaskIds, optEffort, optModel, taskOpDeps } from "./tasks-shared.ts"
 
 const SUBDIR_CAP = 200
 const PATH_MAX = 1000
@@ -286,8 +286,10 @@ async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const mdl = optModel(a)
   const effort = optEffort(a)
   const title = optStr(a, "title")
+  const id = newTaskIds(a)
   const res = await ctx.api.rpc<{ taskId: string }>("task.openDir", {
     dir: home,
+    ...(id ? { id } : {}),
     noProject: true,
     ...(a.shell === true ? { shell: true } : {}),
     vendor: picked ?? taskOpDeps.preferredEngine(),

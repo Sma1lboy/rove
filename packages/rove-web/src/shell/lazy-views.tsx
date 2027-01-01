@@ -61,6 +61,10 @@ export function preloadSettings(): void {
   void settings.load().catch(() => {})
 }
 
+export function preloadChat(): void {
+  void panels.load().catch(() => {})
+}
+
 export function preloadViews(): void {
   const warm = () => {
     for (const c of [overlays, panels, settings, inbox, newSession, pages]) void c.load().catch(() => {})

@@ -99,6 +99,10 @@ export function TranscriptView({
   const sendTab = tab ?? engineTab ?? (chatsAsBot(task) ? botTab([]) : "")
   const sending = useSelector(outbox, (all) => firstSent(all[liveKey(task.id, sendTab)]))
   const opened = useSelector(openingWords, (all) => all[task.id])
+  const unsentHere = useSelector(outbox, (all) =>
+    all[liveKey(task.id, sendTab)]?.some((item) => item.failed !== undefined),
+  )
+  const sentAgain = useSelector(outbox, (all) => all[liveKey(task.id, sendTab)]?.some((item) => item.text === opened))
   const engineGone = useSelector(model.tabs, (tabs) =>
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
   )
@@ -106,9 +110,10 @@ export function TranscriptView({
   const nothingSaid = loader.state.kind === "terminal" && loader.state.said === false
   const waits = loader.state.kind === "terminal" && !fresh ? (loader.state.asks ?? loader.state.waits) : undefined
   const exited = useSelector(model.tabs, (tabs) =>
-    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false && row.exit),
+    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false && row.exit !== undefined),
   )
   const opening = !waits && (task.rowStatus?.kind === "needs-input" || exited) ? undefined : opened
+  const neverBegan = loader.state.kind === "terminal" && loader.state.tail.length === 0 && exited === true
   const loading = loader.state.kind === "loading"
   const wordsFirst = loading && !fresh && opening !== undefined
   const first =
@@ -116,10 +121,12 @@ export function TranscriptView({
     waits !== undefined ||
     (loader.state.kind === "terminal" &&
       !fresh &&
-      (sending || opening !== undefined) &&
+      (sending || unsentHere || opening !== undefined) &&
       screenChatParser(task.engine?.protocol) !== null)
   const state =
-    wordsFirst || (loader.state.kind === "terminal" && (fresh || first || nothingSaid)) ? NEW_CHAT : loader.state
+    wordsFirst || (loader.state.kind === "terminal" && (fresh || first || nothingSaid || neverBegan))
+      ? NEW_CHAT
+      : loader.state
   const loadedHere = useRef(false)
   if (loading) loadedHere.current = !wordsFirst
   const arrived = loadedHere.current && !loading
@@ -181,6 +188,9 @@ export function TranscriptView({
       from !== null ? entries.filter((entry) => entry.index < from) : hidden ? withoutStep(entries, hidden) : entries,
     [entries, from, hidden],
   )
+
+  const unsaid =
+    opening !== undefined && ready !== null && !fresh && !sentAgain && !entries.some((entry) => entry.role === "user")
 
   const scrollTo = (index: number) => {
     const el = thread.current
@@ -378,7 +388,7 @@ export function TranscriptView({
       <Button onClick={() => leaveEarlierChat()}>{t("transcript.earlierBack")}</Button>
     </div>
   )
-  const blank = entries.length === 0 && !screen && !first
+  const blank = entries.length === 0 && !screen && !first && !unsaid
   const hello = blank && !live && startedOver
   const greets = startedOver && (!isConversation(task) || (blank && !sending))
   const speaker = mainChatOf(model.tasks.get()?.tasks ?? [], task)?.label ?? task.label
@@ -426,9 +436,7 @@ export function TranscriptView({
                 )}
                 {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}
-                {first && !sending && opening !== undefined && (
-                  <OpeningWords model={model} taskId={task.id} text={opening} held={waits !== undefined} />
-                )}
+                {unsaid && <OpeningWords model={model} taskId={task.id} text={opening} />}
                 {waits ? (
                   <EngineWaits model={model} task={task} tabId={sendTab || "tab-1"} waits={waits} />
                 ) : (

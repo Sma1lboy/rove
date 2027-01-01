@@ -584,6 +584,14 @@ test("making an engine default shows at once, and engine buttons send once while
     saves["engine.takeOut"]?.[0]?.resolve({})
     await flush()
   })
+  settings = { ...settings, engines: settings.engines.map((e) => ({ ...e, setUp: { state: "out" } })) }
+  await click(button("Take Rove out of all agents"))
+  await act(async () => {
+    saves["engine.takeOut"]?.[1]?.resolve({ left: [] })
+    await flush()
+  })
+  expect(button("Take Rove out of all agents")).toBeUndefined()
+  expect(button("Set up Rove in all agents")).toBeDefined()
 })
 
 test("the bot endpoint queues different saves in order and keeps the newer field when an older reply lands", async () => {
@@ -902,8 +910,9 @@ test("the first-run login fix is busy and starts one shell", async () => {
   const fix = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Sign in"))
   expect(fix, container.textContent ?? "").toBeDefined()
   await click(fix)
-  expect(fix?.getAttribute("aria-busy")).toBe("true")
-  await click(fix)
+  const again = container.querySelector("[data-field=first-run-sign-again]")
+  expect(again?.getAttribute("aria-busy")).toBe("true")
+  await click(again)
   expect(starts).toHaveLength(1)
 })
 

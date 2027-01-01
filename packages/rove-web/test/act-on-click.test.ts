@@ -75,7 +75,6 @@ const EXPLAINED: Readonly<Record<string, string>> = {
   "transcript/uploads/engine.ts attachment.put": "upload body protocol, not a click",
   "ui/review/note-row.tsx review.edit": "button label keys, not a call",
   "unsent/claim.ts bots.groupSend": "unsent resend claim, not a click",
-  "unsent/opening.ts tab.send": "holds the prompt text, no request here",
   "unsent/take-back.ts bots.groupSend": "names the kept message, no request here",
   "unsent/take-back.ts tab.send": "names the kept message, no request here",
   "voice/dictation.ts voice.send": "dictation speech send/retry, not a click",

@@ -4,7 +4,7 @@ import { useState } from "react"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { t } from "../../i18n/index.ts"
 import { updateEpisode } from "../../inbox/inbox-open.ts"
-import { interruptedText, isResuming, useInterrupted, useResumeInterrupted } from "../../inbox/interrupted.ts"
+import { interruptedText, isAuto, isResuming, useInterrupted, useResumeInterrupted } from "../../inbox/interrupted.ts"
 import { useRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
 import { useNarrow } from "../../shell/layout.ts"
@@ -62,6 +62,7 @@ export function InterruptedNotice({
     )
   }
   const resuming = busy || isResuming(row)
+  const auto = !busy && isAuto(row)
   const why = alive
     ? undefined
     : (failure ?? (exit?.cause === "unknown" || exit?.cause === "stopped" ? undefined : exit))
@@ -71,12 +72,12 @@ export function InterruptedNotice({
         <span className="min-w-0 flex-1">{interruptedText(row)}</span>
         {!why && (
           <Button variant="link" hit="tight" disabled={resuming} onClick={() => void resume([{ taskId, tabId }])}>
-            {t(resuming ? "workspace.continuing" : "workspace.continue")}
+            {t(resuming ? "workspace.continuing" : auto ? "workspace.continueNow" : "workspace.continue")}
           </Button>
         )}
         {!resuming && (
-          <Button variant="link" hit="tight" onClick={() => void updateEpisode(model, row, "handle")}>
-            {t("workspace.dismiss")}
+          <Button variant="link" hit="tight" onClick={() => void updateEpisode(model, row, auto ? "hold" : "handle")}>
+            {t(auto ? "workspace.notYet" : "workspace.dismiss")}
           </Button>
         )}
         {why && (

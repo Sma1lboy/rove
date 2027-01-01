@@ -23,6 +23,7 @@ When Rove starts, it puts two things into every engine it finds that is switched
 
 - **Your settings stay yours.** Rove adds and changes only its own entries. It leaves a file it cannot read alone; the engine then shows **Rove not set up** in **Settings → Engines**, with the file to fix and **Try again**.
 - **Take it out:** open the engine in **Settings → Engines** and choose **Take Rove out**. Deleting the entries or the skill folder by hand works too. Rove remembers and does not put them back; **Set up Rove here** or `rove skill install` does.
+- **Take it out everywhere:** **Take Rove out of all agents**, below the engine list in **Settings → Engines**, or `rove hook cleanup --all`. Rove then sets up no engine by itself, also none it finds later, until you set one up again or press **Set up Rove in all agents** in the same place. Do this before you uninstall Rove: uninstalling does not remove the hooks and the skill.
 - **Another settings folder:** Rove sets up the folder its background service sees, for example the `CLAUDE_CONFIG_DIR` it was started with. A [profile](ENGINES-PROFILES.md) copies the hooks and shares the skill when its first session starts.
 - **Another computer:** the Rove there sets up the engines there.
 

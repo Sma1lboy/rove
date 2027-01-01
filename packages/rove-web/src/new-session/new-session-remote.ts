@@ -89,6 +89,7 @@ export interface RemoteStartInput {
   readonly model?: string
   readonly effort?: string
   readonly sentBefore?: boolean
+  readonly ids?: string
 }
 
 export function remoteSpawnArgs(input: RemoteStartInput): Record<string, unknown> {
@@ -102,6 +103,7 @@ export function remoteSpawnArgs(input: RemoteStartInput): Record<string, unknown
     ...(input.engine ? { engine: input.engine } : {}),
     ...(input.engineThere ? { engineThere: true } : {}),
     ...(input.engineThere && input.sentBefore ? { sentBefore: true } : {}),
+    ...(input.ids ? { ids: input.ids } : {}),
     ...setPins(input),
     ...(input.pick.clone && !input.engineThere && input.prompt ? { background: true } : {}),
   }

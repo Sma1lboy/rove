@@ -73,7 +73,7 @@ text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:1
 
 <g id="r3">
   <rect class="inset" x="32" y="244" width="190" height="76" rx="8"/>
-  <text class="xs ok" x="48" y="266">owner · allowed</text>
+  <text class="xs ok" x="48" y="266">owner only</text>
   <text class="s" x="48" y="288"><tspan class="acc">/status</tspan><tspan class="dim" x="108">/gates</tspan><tspan class="dim" x="162">/answer</tspan></text>
   <text class="xs dim" x="48" y="306">leading slash</text>
 

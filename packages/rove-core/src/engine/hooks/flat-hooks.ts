@@ -1,13 +1,6 @@
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
-import {
-  type HookEventSpec,
-  type HookSettingsParse,
-  hookCommandQuoting,
-  isRoveHook,
-  roveHookArgs,
-} from "./json-hooks.ts"
+import { type HookEventSpec, type HookSettingsParse, hookCommand, isRoveHook, roveHookArgs } from "./json-hooks.ts"
 
 export interface FlatHookFormat {
   readonly vendor: string
@@ -42,12 +35,11 @@ export function mergeFlatHooks(
   const verbs = format.eventMap.map((spec) => spec.verb)
   const rawHooks = current.hooks
   const hooks: Record<string, unknown> = isObject(rawHooks) ? { ...rawHooks } : {}
-  const quoting = hookCommandQuoting()
   for (const { event, verb } of format.eventMap) {
     const prior = Array.isArray(hooks[event]) ? (hooks[event] as unknown[]) : []
     const kept = prior.filter((entry) => !isRoveHook(entry, verbs))
     if (install) {
-      const command = quoteShellArgv([...inv, "hook", verb, ...roveHookArgs(format.vendor)], quoting)
+      const command = hookCommand([...inv, "hook", verb, ...roveHookArgs(format.vendor)])
       kept.push(format.withType ? { type: "command", command } : { command })
     }
     if (kept.length > 0) hooks[event] = kept

@@ -124,6 +124,8 @@ export const ENG_FACTS_RULED =
   "m-0 grid grid-cols-[max-content_minmax(0,1fr)] text-meta leading-[1.5] *:border-t-hairline *:border-t-border *:py-2 [&>dt]:pr-4 [&>:nth-child(-n+2)]:border-t-0 [&>:nth-child(-n+2)]:pt-0"
 export const ENG_FACT_PATH = "font-mono"
 export const ENG_FACT_COMMAND = "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
+export const ENG_ALL = "flex px-4"
+export const ENG_QUIET = "text-muted-foreground hover:text-foreground"
 export const ENG_ACTIONS = "flex items-center gap-2"
 export const ENG_COMMAND_FORM = "flex min-w-0 flex-1 items-center gap-2"
 export const ENG_ACTION_END = "ml-auto"

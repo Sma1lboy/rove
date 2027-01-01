@@ -6,6 +6,7 @@ import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { autoMachineFor, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import { cloneDirFor, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
+import { isUlid } from "@sma1lboy/rove-core/orchestrator/index/ulid.ts"
 import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -25,7 +26,7 @@ import {
 import { repoIdOf } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { knownEngineRows } from "../../rove-ops-engines.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { absPath, isAbsPath } from "../args.ts"
+import { absPath, isAbsPath, optText } from "../args.ts"
 import { copyThere } from "../files/attachments.ts"
 import type { Args, OpContext } from "../types.ts"
 
@@ -146,6 +147,12 @@ export function engineId(args: Args, name: string): string {
 }
 
 export const FANOUT_CAP = 10
+
+export function newTaskIds(args: Args): string | undefined {
+  const ids = optText(args, "ids", FANOUT_CAP * 27)
+  if (ids && !ids.split(",").every(isUlid)) throw new BridgeError("BAD_ARGS", "ids are ULIDs, comma-separated")
+  return ids
+}
 
 export function parseAgents(args: Args, name = "agents"): Array<{ id: string; n: number }> {
   const raw = args[name]

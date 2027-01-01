@@ -7,6 +7,7 @@ import {
 } from "@sma1lboy/rove-core/engine/adapters/cursor-local/hook-adapter.ts"
 import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
@@ -21,7 +22,7 @@ describe("mergeCursorHooks", () => {
     const doc = mergeCursorHooks({}, true, PROD)
     expect(doc.version).toBe(1)
     expect(sessionStart(doc)).toEqual([
-      { command: `rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}` },
+      { command: hookLine(`rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}`) },
     ])
   })
 
@@ -29,11 +30,13 @@ describe("mergeCursorHooks", () => {
     const dev = mergeCursorHooks({}, true, DEV)
     expect(sessionStart(dev)).toEqual([
       {
-        command: `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}`,
+        command: hookLine(
+          `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}`,
+        ),
       },
     ])
     expect(sessionStart(mergeCursorHooks(dev, true, PROD))).toEqual([
-      { command: `rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}` },
+      { command: hookLine(`rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}`) },
     ])
   })
 
@@ -46,7 +49,7 @@ describe("mergeCursorHooks", () => {
     const after = mergeCursorHooks(before, true, PROD)
     expect(sessionStart(after)).toEqual([
       FOREIGN,
-      { command: `rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}` },
+      { command: hookLine(`rove hook session-start --engine cursor --hook-version ${ROVE_HOOK_VERSION}`) },
     ])
     expect((after.hooks as Record<string, unknown>).beforeShellExecution).toEqual([{ command: "audit.sh" }])
     expect(after.permissions).toEqual({ allow: ["*"] })

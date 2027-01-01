@@ -47,8 +47,10 @@ export async function openDirSession(
   const effort = effortFor(ctx, engines)
   const model = modelFor(ctx, engines)
   const profile = profileFor(ctx, engines)
+  const id = ctx.args.str("id")
   const opened = await daemon.request<{ task: SerializedTask }>("task.openDir", {
     dir,
+    ...(id ? { id } : {}),
     ...extra,
     ...(choice.vendor ? { vendor: choice.vendor } : {}),
     ...(title ? { title } : {}),

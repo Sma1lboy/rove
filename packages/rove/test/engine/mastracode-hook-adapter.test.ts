@@ -10,6 +10,7 @@ import {
 } from "@sma1lboy/rove-core/engine/adapters/mastracode-local/hook-adapter.ts"
 import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const PROD = ["rove"]
 const DEV = ["bun", "/repo/packages/rove/src/cli/rove.ts"]
@@ -20,7 +21,10 @@ function entries(doc: Record<string, unknown>, event: string): unknown[] {
 }
 
 function installed(verb: string): Record<string, string> {
-  return { type: "command", command: `rove hook ${verb} --engine mastracode --hook-version ${ROVE_HOOK_VERSION}` }
+  return {
+    type: "command",
+    command: hookLine(`rove hook ${verb} --engine mastracode --hook-version ${ROVE_HOOK_VERSION}`),
+  }
 }
 
 describe("mergeMastracodeHooks", () => {
@@ -45,7 +49,9 @@ describe("mergeMastracodeHooks", () => {
     expect(entries(dev, "SessionStart")).toEqual([
       {
         type: "command",
-        command: `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine mastracode --hook-version ${ROVE_HOOK_VERSION}`,
+        command: hookLine(
+          `bun /repo/packages/rove/src/cli/rove.ts hook session-start --engine mastracode --hook-version ${ROVE_HOOK_VERSION}`,
+        ),
       },
     ])
     expect(entries(mergeMastracodeHooks(dev, true, PROD), "SessionStart")).toEqual([installed("session-start")])

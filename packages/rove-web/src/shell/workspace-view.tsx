@@ -13,8 +13,8 @@ import { RemoteNotice } from "../machines/machines-view.tsx"
 import { type AppModel, selectedRow } from "../model.ts"
 import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
-import { awaitsTerminal, openingWords } from "../new-session/opening-session.ts"
-import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
+import { openingWords } from "../new-session/opening-session.ts"
+import { OpeningChat, useOpening } from "../new-session/start/opening-view.tsx"
 import { type NarrowView, chatAtMenu, forgetTrail, narrowView } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
@@ -43,7 +43,6 @@ import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-sl
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { useWaking } from "../transcript/outbox-store.ts"
-import { OpeningChat } from "../transcript/outbox.tsx"
 import {
   type NewSessionStart,
   actionDrafts,
@@ -67,7 +66,6 @@ import {
   HEAD_ROW,
   PAGE_CANVAS,
   PANE,
-  PANE_COVER,
   PHONE_BOT_MAIN,
   PHONE_BOT_TOP,
   PLACEHOLDER_BOX,
@@ -85,6 +83,7 @@ import {
   RestingPane,
   TranscriptView,
   WorktreesView,
+  preloadChat,
 } from "./lazy-views.tsx"
 import { trackNav } from "./nav-history.ts"
 import { followSelection } from "./selection/follow-selection.ts"
@@ -96,6 +95,7 @@ type WorkspaceProps = { model: AppModel; narrow: boolean }
 
 function ComposerPane({ model, narrow, seed }: WorkspaceProps & { seed: NewSessionStart }) {
   const backBar = usePackageDraws("phone.tabs") || temporarySession(seed)
+  useEffect(preloadChat, [])
   return (
     <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
       {narrow && backBar && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
@@ -148,12 +148,10 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const taskInk = useTaskColor(task?.id)
   const waking = useWaking(task?.id)
   const composing = useStore(newSession)
-  const preparing = useSlowSetup(useStore(model.preparing))
   const starting = useStore(model.opening).has(task?.id ?? "")
-  const terminalDue = !!task && !task.archived && task.connector !== "inbox" && (starting || awaitsTerminal(task.id))
-  const words = useSelector(openingWords, (all) => all[task?.id ?? ""])
-  const opening = useOpening(task && terminalDue ? task.id : null, tabs.length > 0, starting)
-  const tabless = tabsKnown && tabs.length === 0 && !opening.pending
+  const said = useSelector(openingWords, (all) => (task?.id ?? "") in all)
+  const opening = useOpening(model, task)
+  const tabless = tabsKnown && tabs.length === 0 && !opening
   const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
   const mode = useMode()
@@ -230,14 +228,6 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       <main key="launch" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <LaunchView model={model} id={launching} />
-      </main>
-    )
-  }
-  if (preparing) {
-    return (
-      <main key="preparing" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
-        <PreparingWorktree title={selectedRow(payload, preparing)?.title} />
       </main>
     )
   }
@@ -372,13 +362,8 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
               />
             </div>
           )}
-          {task && words !== undefined && opening.pending && !panelOn && !chatOn && (
-            <OpeningChat model={model} taskId={task.id} text={words} underTabs={narrow} />
-          )}
-          {task && words === undefined && opening.shown && !panelOn && !chatOn && (
-            <div className={PANE_COVER}>
-              <PreparingWorktree title={task.title} opening />
-            </div>
+          {task && opening && (said || tabs.length === 0) && !panelOn && !chatOn && (
+            <OpeningChat model={model} task={task} underTabs={narrow} />
           )}
           {task && tabless && !panelOn && !chatOn && task.connector !== "inbox" && noTabs(task)}
           {task && tabless && !panelOn && task.connector === "inbox" && (

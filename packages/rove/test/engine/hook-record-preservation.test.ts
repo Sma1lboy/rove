@@ -1,6 +1,7 @@
 import { mergeWorktreeSyncHook } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
 import { mergeActivityHooks, removeWorktreeWatchHook } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { describe, expect, it } from "vitest"
+import { hookLine } from "./hook-line.ts"
 
 const user = { type: "command", command: "echo user", timeout: 73 }
 const group = (command: string) => ({
@@ -17,7 +18,7 @@ describe("shared hook groups", () => {
     const installed = mergeActivityHooks(current, true, events, ["rove"])
     expect(installed).toMatchObject({
       extra: true,
-      hooks: { Stop: [kept, { hooks: [{ command: "rove hook turn-complete" }] }] },
+      hooks: { Stop: [kept, { hooks: [{ command: hookLine("rove hook turn-complete") }] }] },
     })
     expect(mergeActivityHooks(installed, false, events, ["rove"])).toEqual({ extra: true, hooks: { Stop: [kept] } })
     expect(current.hooks.Stop[0].hooks).toHaveLength(2)

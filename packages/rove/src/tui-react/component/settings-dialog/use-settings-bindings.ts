@@ -72,6 +72,7 @@ function buildRowActivators(args: SettingsDialogBindingsArgs): {
     crossTask: () => prefs.toggleCrossTask(),
     finishedAlerts: () => prefs.toggleFinishedAlerts(),
     keyHints: () => toggleKeyHints(kv),
+    autoContinue: () => prefs.toggleAutoContinue(),
     prefixTapPresentation: (row) => prefs.selectPrefixTapPresentation(row.presentation),
     updateChannel: () => prefs.cycleUpdateChannel(),
     updateNotify: () => prefs.toggleUpdateNotify(),

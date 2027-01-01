@@ -151,7 +151,7 @@ function showTyping(s: BridgeState, to: string, taskId: string, tab: string | un
       hasReplied: () => s.deps.store.lastOutboundAt(s.account?.ownerUserId || to) >= sentAt,
       sentAt,
       onBlocked: async (blocked) => {
-        const notice = formatAgentBlocked(blocked)
+        const notice = formatAgentBlocked(blocked, to === s.account?.ownerUserId)
         if (!notice) return
         s.deps.log("weixin", `agent blocked for ${redact(to)} (${blocked.state})`)
         await deliver(s, to, notice)
@@ -207,14 +207,19 @@ async function handleInbound(s: BridgeState, message: IlinkMessage): Promise<voi
   if (!stillBound(s)) return
   for (const miss of media.failed) s.deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
   const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
-  const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
-  const sentAt = s.now()
   const owner = from === s.account.ownerUserId
+  const missed = media.failed.map(
+    (miss) => `Could not download your ${miss.kind}${owner ? ` (${miss.reason})` : ""}; send it again.`,
+  )
+  const sentAt = s.now()
   const sender = owner ? undefined : from
   const result = body
     ? await routeInbound(body, s.deps.ops, s.account.bot, sender)
     : {
-        reply: missed.length > 0 ? "" : "Could not read this message (a voice note without a transcript?). Send /help.",
+        reply:
+          missed.length > 0
+            ? ""
+            : `Could not read this message (a voice note without a transcript?).${owner ? " Send /help." : ""}`,
       }
   const kind = body.trim().startsWith("/") ? "command" : "agent"
   if (result.unbound) {

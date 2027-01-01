@@ -150,10 +150,10 @@ export const botLookWrap = (moreBelow: boolean): string =>
 export const BOT_LOOK_SCROLL = "-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2"
 export const botLookFade = (edge: "top" | "bottom", on: boolean): string =>
   `pointer-events-none absolute -inset-x-2.5 ${
-    edge === "top" ? "top-0 h-5 bg-gradient-to-b" : "bottom-0 h-8 bg-gradient-to-t"
-  } from-popover to-transparent transition-opacity duration-120 ease-out motion-reduce:transition-none ${
-    on ? "opacity-100" : "opacity-0"
-  }`
+    edge === "top"
+      ? "top-0 h-5 bg-[linear-gradient(var(--color-popover),transparent)]"
+      : "bottom-0 h-8 bg-[linear-gradient(to_top,var(--color-popover),transparent)]"
+  } transition-opacity duration-120 ease-out motion-reduce:transition-none ${on ? "opacity-100" : "opacity-0"}`
 export const BOT_LOOK_ON = "border-border-strong bg-selected"
 export const BOT_LOOK_GRID = "grid grid-cols-[repeat(auto-fill,minmax(2.625rem,1fr))] gap-2"
 export const BOT_LOOK_SWATCHES = "flex flex-wrap items-center gap-1 py-0.5 touch:gap-2"

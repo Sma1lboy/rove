@@ -123,7 +123,7 @@ export function fromTab(): "inbox" | "more" | "sessions" | null {
 
 function rowOnScreen(model: AppModel): TaskRow | undefined {
   const place = currentPlace(model)
-  if (place?.kind !== "task" || botGroupFocus.get() || launchFocus.get() || model.preparing.get()) return undefined
+  if (place?.kind !== "task" || botGroupFocus.get() || launchFocus.get()) return undefined
   const row = rowOf(model, place.taskId)
   return row && !row.archived && !row.machine?.stale && !worktreeGone(row) ? row : undefined
 }

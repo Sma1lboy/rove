@@ -248,6 +248,11 @@ function engineHarness(initial: Record<string, unknown> = {}, installed: string[
     setUpState: async (id) => ({ state: id === "codex" ? "out" : "in" }),
     setUp: async (id) => void touched.push(`in ${id}`),
     takeOut: async (id) => void touched.push(`out ${id}`),
+    setUpAll: async () => void touched.push("in all"),
+    takeAllOut: async () => {
+      touched.push("out all")
+      return ["/left"]
+    },
   }
   return { state, touched, ops: createEngineOps(deps) }
 }
@@ -262,7 +267,9 @@ describe("engines.settings", () => {
     await run(ops, "engine.takeOut", { id: "claude" })
     await run(ops, "engine.setUp", { id: "codex" })
     await expect(run(ops, "engine.takeOut", { id: "../x" })).rejects.toThrow()
-    expect(touched).toEqual(["out claude", "in codex"])
+    expect((await run(ops, "engine.takeOut", { all: true })).result).toEqual({ left: ["/left"] })
+    await run(ops, "engine.setUp", { all: true })
+    expect(touched).toEqual(["out claude", "in codex", "out all", "in all"])
   })
 
   test("lists built-ins, custom and detected engines with their launch command; no email", async () => {

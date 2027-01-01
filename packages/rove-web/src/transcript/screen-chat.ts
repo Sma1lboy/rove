@@ -317,7 +317,7 @@ export function chatReadable(model: Sessions, taskId: string, picked: string | n
   const key = liveKey(taskId, tab.id)
   const unsent = outbox.get()[key]?.length
   const opening = !tab.exit && taskId in openingWords.get()
-  if (engineStarting(key, tab)) openedStarting.add(key)
+  if (engineStarting(key, tab) || opening) openedStarting.add(key)
   else if (tab.engineAlive !== false || !tab.exit?.failure) openedStarting.delete(key)
   if (tab.engineAlive === false && !openedStarting.has(key) && !unsent && !opening) return false
   const asks = asksTerminal.get()[taskId]

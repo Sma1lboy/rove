@@ -49,6 +49,9 @@ let clock: number
 const logs: string[] = []
 
 const status = mock(async () => current)
+const gates = mock(async () => [])
+const answerGate = mock(async () => ({ delivered: true }))
+const clearReport = mock(async () => {})
 const send = mock(async () => ({ tab: "tab-1" }))
 const botSession = mock(async (bot: string | null | undefined) => (bot === "scout" ? TASK : null))
 const notify = mock(async (_text: string) => {})
@@ -60,9 +63,9 @@ const ops: RoveOps = {
   tasks: async () => [{ id: TASK, title: "Fix login", repo: "/r/app" }],
   repos: async () => ["/r/app"],
   send,
-  gates: async () => [],
-  answerGate: async () => ({ delivered: true }),
-  clearReport: async () => {},
+  gates,
+  answerGate,
+  clearReport,
   notifyingRoutineRuns: routineRuns,
   botSession,
   notify,
@@ -102,7 +105,7 @@ beforeEach(async () => {
   clock = Date.now()
   logs.length = 0
   bridge = null
-  for (const fn of [status, send, botSession, notify, routineRuns]) fn.mockClear()
+  for (const fn of [status, gates, answerGate, clearReport, send, botSession, notify, routineRuns]) fn.mockClear()
   agentRunning = false
   currentAgentStatus = null
 })
@@ -144,6 +147,49 @@ describe("inbound", () => {
     fake.deliver({ from: FAKE_OWNER, text: "/help", id: "after" })
     await fake.waitForSends(2)
     expect(fake.sends.map((s) => s.to)).toEqual(["friend@im.wechat", FAKE_OWNER])
+  })
+
+  it("keeps commands to the owner: an allowed person gets one polite line and their words still reach the bot", async () => {
+    const friend = "friend@im.wechat"
+    store.writeAccount({ ...(store.readAccount() ?? fail()), allow: [friend] })
+    start()
+    const commands = ["/status", "/gates", "/answer g-5 a", "/clear d-4", "/help", "/状态", "/anything"]
+    for (const [i, text] of commands.entries()) fake.deliver({ from: friend, text, id: `c-${i}` })
+    const replies = await fake.waitForSends(commands.length)
+    expect(new Set(replies.map((r) => r.text))).toEqual(
+      new Set(["Sorry, commands are only for the owner. Anything without a / in front goes to the bot."]),
+    )
+    expect(replies.every((r) => r.to === friend)).toBe(true)
+    for (const op of [status, gates, answerGate, clearReport]) expect(op).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+
+    fake.deliver({ from: friend, text: "status 怎么样了", id: "said" })
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    expect(String((send.mock.calls as unknown[][])[0]?.[2])).toStartWith(`[WeChat from ${friend}] status 怎么样了`)
+  })
+
+  it("tells an allowed person that the bot could not take a message, and leaves the details to the owner", async () => {
+    const friend = "friend@im.wechat"
+    store.writeAccount({ ...(store.readAccount() ?? fail()), allow: [friend] })
+    start()
+    currentAgentStatus = { state: "permission_needed", at: clock, detail: "rm -rf /r/app/build" }
+    fake.deliver({ from: friend, text: "在吗", id: "f-1" })
+    fake.deliver({ from: FAKE_OWNER, text: "在吗", id: "o-1" })
+    await fake.waitForSends(2)
+    send.mockImplementation(async () => {
+      throw new Error("cannot open /r/app")
+    })
+    fake.deliver({ from: friend, text: "还在吗", id: "f-2" })
+    fake.deliver({ from: FAKE_OWNER, text: "还在吗", id: "o-2" })
+    await fake.waitForSends(4)
+    send.mockImplementation(async () => ({ tab: "tab-1" }))
+    const to = (who: string) => fake.sends.filter((one) => one.to === who).map((one) => one.text)
+    expect(to(friend)).toEqual([
+      "The bot is waiting for approval in Rove before it can continue.",
+      "Your message did not reach the bot. Please send it again later.",
+    ])
+    expect(to(FAKE_OWNER)[0]).toContain("rm -rf /r/app/build")
+    expect(to(FAKE_OWNER)[1]).toContain("cannot open /r/app")
   })
 
   it("re-sends once without the context token when iLink calls it stale", async () => {

@@ -58,6 +58,7 @@ export function roveCliShimScript(
     `PATH=$(printf '%s' ":$PATH:" | awk -v d=${d} 'BEGIN{RS=":";ORS=":"} $0!="" && $0!=d')`,
     'PATH="${PATH%:}"',
     "export PATH",
+    '[ "$1" != hook ] || command -v rove >/dev/null 2>&1 || exit 0',
     'exec rove "$@"',
     "",
   ].join("\n")
