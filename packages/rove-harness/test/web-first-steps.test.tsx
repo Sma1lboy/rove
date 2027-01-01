@@ -266,6 +266,30 @@ test("the first page installs the agent where it is: one press, what the install
   expect(container.querySelector("[data-field=first-run-sign-in]")?.textContent).toBe("Sign in to Claude Code")
 })
 
+test("what is written while the agent installs is in the new session's message box, and nothing is sent", async () => {
+  vi.useFakeTimers()
+  env = { engines: [], signedOut: [], git: true, start: null }
+  const model = await show((m) => <WelcomePane model={m} />)
+  expect(container.querySelector("[data-field=first-draft]")).toBeNull()
+  await press(container.querySelector("[data-field=first-run-install]"))
+  const area = container.querySelector<HTMLTextAreaElement>("[data-field=first-draft] textarea")
+  expect(area?.getAttribute("aria-label")).toBe("Meanwhile, write the first thing you want Claude Code to do")
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, "  list three things to do first ")
+    area?.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  env = { engines: [claude], signedOut: [], git: true, start: null }
+  await act(async () => held["engine.install"]?.resolve({ installed: true }))
+  await lookAgain()
+  expect(stage()).toBe("done")
+  expect(container.querySelector("[data-field=first-draft]")).toBeNull()
+  await act(async () => vi.advanceTimersByTime(2000))
+  expect(newSession.get()).toMatchObject({ engine: "claude", prompt: "list three things to do first" })
+  expect(asked(model).filter((line) => line.startsWith("task."))).toEqual([])
+  newSession.set(null)
+  vi.useRealTimers()
+})
+
 test("a computer that had git from the start shows no step for it, and an agent that turns up after a failed install starts a session", async () => {
   env = { engines: [], signedOut: [], git: true, start: null }
   await show((m) => <WelcomePane model={m} />)

@@ -36,6 +36,7 @@ import {
 import { tc } from "../tui-copy.ts"
 import { AgentRow } from "./agent-row.tsx"
 import { accountOf, sourceOf, tintOf } from "./agents.ts"
+import { FirstDraft, firstDraft } from "./first-draft.tsx"
 import { LackLine, asked, lackPressLabel, solveLack } from "./lack.tsx"
 import { setUpAgent } from "./set-up-path.ts"
 import { signInTo } from "./sign-in.ts"
@@ -166,6 +167,7 @@ export function InstallScreen({ model }: { model: AppModel }) {
       flows.set({})
       chosen.set(null)
       asked.set({})
+      firstDraft.set("")
     },
     [],
   )
@@ -179,7 +181,9 @@ export function InstallScreen({ model }: { model: AppModel }) {
       flows.set({})
       chosen.set(null)
       const repo = env?.start?.repo
-      openNewSessionFrom({ engine: id, ...(repo ? { repo } : { ungrouped: true }) })
+      const prompt = firstDraft.get().trim()
+      firstDraft.set("")
+      openNewSessionFrom({ engine: id, ...(repo ? { repo } : { ungrouped: true }), ...(prompt ? { prompt } : {}) })
     }, hold + LEAVE_MS)
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaves once, when the last step lands
@@ -407,6 +411,7 @@ export function InstallScreen({ model }: { model: AppModel }) {
             ))}
           </div>
         )}
+        {flow.began && stage !== "done" && env !== null && <FirstDraft name={name} />}
       </div>
     </div>
   )
