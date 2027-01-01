@@ -1,6 +1,15 @@
-import { blankBrowser, openUrl, parseBrowser } from "../browser/browser-tabs.ts"
+import { type BrowserColumn, type BrowserTab, blankBrowser, openUrl, parseBrowser } from "../browser/browser-tabs.ts"
 import type { PanelKind } from "./panel-model.ts"
-import { type Column, type DiffScope, type TaskPanel, inKindOrder, newPanel, showFile } from "./panel-model.ts"
+import {
+  type Column,
+  type DiffScope,
+  PANEL_KINDS,
+  type TaskPanel,
+  columnOf,
+  inKindOrder,
+  newPanel,
+  showFile,
+} from "./panel-model.ts"
 
 export const REMEMBERED_TASKS = 50
 export const REMEMBERED_WIDTHS = 500
@@ -184,19 +193,97 @@ export function saveStowed(stowed: StowedKinds): void {
 export const stowAll = (panels: Readonly<Record<string, TaskPanel>>): StowedKinds =>
   Object.fromEntries(Object.entries(panels).map(([id, panel]) => [id, panel.columns.map((col) => col.kind)]))
 
+export interface SavedPanel {
+  readonly panel: TaskPanel
+  readonly away: readonly PanelKind[]
+}
+
+const NOTHING: SavedPanel = { panel: { columns: [], weights: {} }, away: [] }
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+function mergedPages(
+  was: BrowserColumn | undefined,
+  mine: BrowserColumn | undefined,
+  theirs: BrowserColumn | undefined,
+): BrowserColumn | undefined {
+  const [old, own, other] = [was, mine, theirs].map((col) => new Map(col?.tabs.map((tab) => [tab.id, tab]))) as [
+    Map<string, BrowserTab>,
+    Map<string, BrowserTab>,
+    Map<string, BrowserTab>,
+  ]
+  const tabs = [
+    ...[...own.values()].flatMap((tab) => {
+      const before = old.get(tab.id)
+      if (!before) return [tab]
+      const now = other.get(tab.id)
+      return now ? [same(before, tab) ? now : tab] : []
+    }),
+    ...[...other.values()].filter((tab) => !own.has(tab.id) && !old.has(tab.id)),
+  ]
+  const [first] = tabs
+  if (!first) return undefined
+  const open = (id: string | undefined): id is string => tabs.some((tab) => tab.id === id)
+  const recent = [...new Set([...(theirs?.recent.filter((id) => !own.has(id)) ?? []), ...(mine?.recent ?? [])])].filter(
+    open,
+  )
+  const active = [mine && mine.active !== was?.active ? mine.active : theirs?.active, mine?.active, recent.at(-1)].find(
+    open,
+  )
+  return {
+    kind: "browser",
+    tabs,
+    active: active ?? first.id,
+    recent,
+    next: Math.max(mine?.next ?? 1, theirs?.next ?? 1),
+  }
+}
+
+export function mergedPanel(was: SavedPanel, mine: SavedPanel, theirs: SavedPanel): SavedPanel {
+  const pick = <T>(of: (one: SavedPanel) => T): T => of(same(of(was), of(mine)) ? theirs : mine)
+  const pagesOf = ({ panel }: SavedPanel) => panel.columns.find((col): col is BrowserColumn => col.kind === "browser")
+  const columns = PANEL_KINDS.flatMap((kind) => {
+    const col =
+      kind === "browser"
+        ? mergedPages(pagesOf(was), pagesOf(mine), pagesOf(theirs))
+        : pick(({ panel }) => columnOf(panel, kind))
+    return col ? [col] : []
+  })
+  const width = pick(({ panel }) => panel.width)
+  const place = (kind: PanelKind) => (one: SavedPanel) => (columnOf(one.panel, kind) ? one.away.includes(kind) : null)
+  return {
+    panel: { columns, weights: pick(({ panel }) => panel.weights), ...(width === undefined ? {} : { width }) },
+    away: columns.map((col) => col.kind).filter((kind) => pick(place(kind)) ?? place(kind)(theirs)),
+  }
+}
+
+export function savedPanels(): Map<string, SavedPanel> {
+  const stowed = readStowed()
+  return new Map(Object.entries(readPanels()).map(([id, panel]) => [id, { panel, away: stowed[id] ?? [] }]))
+}
+
 export function savePanels(
   panels: Readonly<Record<string, TaskPanel>>,
   changed: Iterable<string>,
   stowedOf: (taskId: string) => readonly Column[] = () => [],
+  known?: Map<string, SavedPanel>,
 ): void {
   let saved = readPanels()
   const stowed = { ...readStowed() }
+  const written = new Map<string, SavedPanel>()
   for (const id of changed) {
-    const panel = panels[id] ?? { columns: [], weights: {} }
-    const away = stowedOf(id).filter((col) => !panel.columns.some((open) => open.kind === col.kind))
-    saved = remember(saved, id, { ...panel, columns: inKindOrder([...panel.columns, ...away]) })
-    stowed[id] = away.map((col) => col.kind)
+    const panel = panels[id] ?? NOTHING.panel
+    const stow = stowedOf(id).filter((col) => !panel.columns.some((open) => open.kind === col.kind))
+    const mine = {
+      panel: { ...panel, columns: inKindOrder([...panel.columns, ...stow]) },
+      away: stow.map((col) => col.kind),
+    }
+    const theirs = known && saved[id]
+    const next = theirs ? mergedPanel(known.get(id) ?? NOTHING, mine, { panel: theirs, away: stowed[id] ?? [] }) : mine
+    written.set(id, mine)
+    saved = remember(saved, id, next.panel)
+    stowed[id] = next.away
   }
   storage()?.setItem(KEY, JSON.stringify(saved))
   saveStowed(Object.fromEntries(Object.entries(stowed).filter(([id]) => id in saved)))
+  for (const [id, mine] of written) known?.set(id, mine)
 }

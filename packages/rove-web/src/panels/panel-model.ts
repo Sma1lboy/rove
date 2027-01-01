@@ -30,6 +30,7 @@ export interface TaskPanel {
   readonly columns: readonly Column[]
   readonly weights: Readonly<Partial<Record<PanelKind, number>>>
   readonly width?: number
+  readonly nextPage?: number
 }
 
 export function newPanel(): TaskPanel {
@@ -59,14 +60,19 @@ function addColumn(panel: TaskPanel, col: Column): TaskPanel {
 export function showKind(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (columnOf(panel, kind)) return panel
   const col: Column =
-    kind === "diff" ? { kind, path: ".", scope: "working", auto: true } : kind === "browser" ? blankBrowser() : { kind }
+    kind === "diff"
+      ? { kind, path: ".", scope: "working", auto: true }
+      : kind === "browser"
+        ? blankBrowser(panel.nextPage)
+        : { kind }
   return addColumn(panel, col)
 }
 
 export function showFile(panel: TaskPanel, path: string, at?: number, place?: FilePlace): TaskPanel {
   const jump = place && jumpTo(place)
   const open = columnOf(panel, "browser")
-  if (open?.kind !== "browser") return addColumn(panel, openFileTab(blankBrowser(), fileAddress(path), at, jump))
+  if (open?.kind !== "browser")
+    return addColumn(panel, openFileTab(blankBrowser(panel.nextPage), fileAddress(path), at, jump))
   const next = openFileTab(open, fileAddress(path), at, jump)
   return next === open ? panel : replaceColumn(panel, next)
 }
@@ -104,7 +110,7 @@ export function showBrowser(
   opts?: { readonly newTab?: boolean; readonly reuseSameOrigin?: boolean; readonly place?: FilePlace },
 ): TaskPanel {
   const open = columnOf(panel, "browser")
-  const shown = openUrl(open?.kind === "browser" ? open : blankBrowser(), url, opts)
+  const shown = openUrl(open?.kind === "browser" ? open : blankBrowser(panel.nextPage), url, opts)
   const next = opts?.place ? jumpInTab(shown, url, jumpTo(opts.place)) : shown
   return open?.kind === "browser" ? replaceColumn(panel, next) : addColumn(panel, next)
 }
