@@ -214,7 +214,7 @@ export function Row(props: {
   const tools = said && (
     <div
       data-msg-actions=""
-      className={`pointer-events-none absolute right-1 ${m.offer ? "top-0.5" : "bottom-0.5"} z-1 flex h-(--act) ${m.reacted ? "rounded-item bg-background" : ""} opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-has-focus/msg:pointer-events-auto touch:group-has-focus/msg:opacity-100`}
+      className={`pointer-events-none absolute right-1 ${m.offer ? "top-0.5" : "bottom-0.5"} z-1 flex h-(--act) ${m.reacted ? "rounded-item bg-background" : ""} opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus/msg:pointer-events-auto touch:group-has-focus/msg:pointer-events-auto touch:group-focus/msg:opacity-100 touch:group-has-focus/msg:opacity-100`}
     >
       <Tool part="reply" label={t("bots.reply")} icon={<Icon name="reply" />} onClick={() => act.reply(m)} />
       <CopyButton variant="row" data-msg-action="copy" className={TOOL} label={t("bots.copy")} text={m.text} />
