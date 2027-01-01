@@ -5,6 +5,7 @@ import type { Notice } from "./transcript-data.ts"
 
 export const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
 export const InBotChat = createContext(false)
+export const InProject = createContext<(path: string) => string | undefined>(() => undefined)
 export const useToolName = (name: string): string => (useContext(InBotChat) && name === "Rove" ? "" : name)
 
 const ROVE_LABEL = {

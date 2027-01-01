@@ -4,7 +4,7 @@ import { locale } from "../src/i18n/index.ts"
 import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/mods/rove-api-brief.ts"
 import { stepBrief } from "../src/transcript/live/step-brief.ts"
 import { labelTool } from "../src/transcript/live/step-brief.ts"
-import { InBotChat } from "../src/transcript/notice-label.ts"
+import { InBotChat, InProject } from "../src/transcript/notice-label.ts"
 import { ToolRow } from "../src/transcript/transcript-parts.tsx"
 
 const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
@@ -258,4 +258,25 @@ test("listing tracked files and reading Rove's skill say so in both languages", 
   locale.set("zh")
   expect(both()).toEqual(["列出文件", "看 Rove 的用法"])
   locale.set("en")
+})
+
+test("a row names a file by its place in the project, running, saved and opened", () => {
+  const root = "/Users/lin/.rove/worktrees/lin-noodles-2c68ef86e706/monitor/"
+  const inside = (path: string) => (path.startsWith(root) ? path.slice(root.length) : undefined)
+  const row = (file_path: string, plain: boolean) => {
+    const summary = `…/monitor/${file_path.slice(root.length)}`
+    const tool = { callId: "c", name: "Read", input: { file_path }, summary, full: file_path }
+    return renderToStaticMarkup(
+      <InProject.Provider value={inside}>
+        <ToolRow plain={plain} tool={tool} failed={false} output="x" show={{ output: true }} />
+      </InProject.Provider>,
+    ).replace(/<[^>]+>/g, "")
+  }
+  for (const plain of [true, false])
+    for (const file of ["index.html", "src/pages/menu/index.html"]) {
+      expect(row(`${root}${file}`, plain)).toContain("index.html")
+      expect(row(`${root}${file}`, plain)).not.toMatch(/lin-noodles|monitor|Users/)
+    }
+  expect(row(`${root}src/pages/menu/index.html`, false)).toContain("src/pages/menu/index.html")
+  expect(row("/etc/hosts", false)).toContain("/etc/hosts")
 })
