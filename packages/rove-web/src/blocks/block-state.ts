@@ -8,6 +8,7 @@ import {
   leafOf,
   leafWith,
   leavesOf,
+  mapLeaves,
   newBlocks,
   tabsOf,
 } from "./block-model.ts"
@@ -58,17 +59,34 @@ const all = createStore<Readonly<Record<string, Blocks>>>(parseBlocks(kept))
 const FRESH = newBlocks()
 
 const unsaved = new Set<string>()
+const known = new Map(Object.entries(all.get()))
+
+const arranged = (one: Blocks): string => JSON.stringify(mapLeaves(one.root, (leaf) => ({ ...leaf, active: null })))
+
+function merged(was: Blocks | undefined, mine: Blocks, theirs: Blocks | undefined): Blocks {
+  if (!was || !theirs || arranged(was) !== arranged(mine) || arranged(was) === arranged(theirs)) return mine
+  const active = (leaf: Leaf): string | null => {
+    const picked = leafOf(mine, leaf.id)?.active
+    return picked && leaf.tabs.includes(picked) ? picked : leaf.active
+  }
+  return {
+    ...theirs,
+    root: mapLeaves(theirs.root, (leaf) => ({ ...leaf, active: active(leaf) })),
+    focus: leafOf(theirs, mine.focus) ? mine.focus : theirs.focus,
+  }
+}
 
 function save(): void {
   if (unsaved.size === 0) return
   try {
     const saved = parseBlocks(storage()?.getItem(KEY))
-    for (const id of unsaved) {
+    const next = [...unsaved].map((id) => [id, all.get()[id], saved[id]] as const)
+    for (const [id, mine, theirs] of next) {
       delete saved[id]
-      const mine = all.get()[id]
-      if (mine) saved[id] = mine
+      if (mine) saved[id] = merged(known.get(id), mine, theirs)
     }
     storage()?.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-KEPT))))
+    for (const [id, mine] of next) if (mine) known.set(id, mine)
     unsaved.clear()
   } catch (err) {
     console.warn("[blocks] layout not saved", err)
@@ -119,6 +137,9 @@ const sessionTabs = (now: Blocks, tabId: string | undefined, chatOnly: boolean):
       (id.startsWith("chat:") || (!chatOnly && id.startsWith("term:"))) &&
       (tabId === undefined || id.slice(5) === tabId),
   )
+
+export const pagesInFront = (taskId: string): string[] =>
+  leavesOf(blocksOf(taskId).root).flatMap(({ active }) => (active?.startsWith("page:") ? [active.slice(5)] : []))
 
 export function tabShown(taskId: string, tab: string): boolean {
   const now = all.get()[taskId]
