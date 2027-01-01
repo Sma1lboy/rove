@@ -4,6 +4,7 @@ import { engine, touching, whereStopped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
+import { askingBar } from "./web-asking-bar.ts"
 import { insideChat } from "./web-inside-chat.ts"
 import { phoneEnds, terminalEnd } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
@@ -340,6 +341,7 @@ try {
   failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
   failures.push(...(await swipeBreaks(browser, origin, undefined, ONE_LOOK)))
   failures.push(...(await fileBack(browser, origin, [{ width: 390, full: false }])))
+  failures.push(...(await askingBar(browser, origin)))
   failures.push(...(await insideChat(browser, origin)))
   failures.push(...(await chatTaps(browser, origin)))
   failures.push(...(await urlBar(browser, origin)))
