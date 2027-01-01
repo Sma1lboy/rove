@@ -51,10 +51,10 @@ export function FileEditor(props: {
   mark?: FileJump
   modes?: ReactNode
   head?: FileHeadProps | undefined
-  large?: ReactNode
+  reading?: ReactNode
 }) {
   useLocale()
-  const { model, taskId, path, shown, quoteTo, jump, mark, modes, head, large } = props
+  const { model, taskId, path, shown, quoteTo, jump, mark, modes, head, reading } = props
   const source = useMemo(() => fileSource(model, taskId, path), [model, taskId, path])
   const { doc, state } = useTextDoc(source, shown)
   const quote = useCallback(
@@ -112,13 +112,14 @@ export function FileEditor(props: {
           </p>
           <EncodingPick source={source} onPick={() => void doc.readAgain()} />
         </div>
+        {reading}
       </>
     )
-  if (state.phase === "ready" && readOnly === "too-large" && large)
+  if (state.phase === "ready" && readOnly === "too-large" && reading)
     return (
       <>
         {bar}
-        {large}
+        {reading}
       </>
     )
   if (state.phase === "gone" || readOnly)

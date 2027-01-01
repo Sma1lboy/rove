@@ -89,8 +89,11 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
     const tab = page.getByText(name, { exact: true }).filter({ visible: true })
     await tab.first().waitFor()
     await page.waitForTimeout(150)
-    if (!phone && /\.(json|jsonl|ndjson|geojson)$/.test(name))
-      await page.getByRole("button", { name: "Preview", exact: true }).filter({ visible: true }).click()
+    if (!phone && /\.(json|jsonl|ndjson|geojson)$/.test(name)) {
+      const drawn = page.getByRole("button", { name: "Preview", exact: true }).filter({ visible: true })
+      await drawn.or(page.getByRole("button", { name: "Source", exact: true }).filter({ visible: true })).first().waitFor()
+      if (await drawn.isVisible()) await drawn.click()
+    }
     await page.locator(ready).filter({ visible: true }).first().waitFor({ timeout: 60_000 })
     return Date.now() - from
   }

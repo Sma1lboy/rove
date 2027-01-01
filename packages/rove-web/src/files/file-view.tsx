@@ -125,6 +125,9 @@ function FileFace(
   const items: MenuItem[] = [
     { label: t("browser.reload"), section: "go", run: props.readAgain },
     ...(tab.at > 0 ? [{ label: t("browser.back"), section: "go", run: () => props.onStep(tab.at - 1) }] : []),
+    ...(tab.at < tab.urls.length - 1
+      ? [{ label: t("browser.forward"), section: "go", run: () => props.onStep(tab.at + 1) }]
+      : []),
     ...(hasWorkingDiff(diff.value?.files ?? [], view.path)
       ? [
           {
@@ -163,7 +166,7 @@ function FileFace(
       jump={jumpWaits(jump) ? jump : undefined}
       mark={jump}
       head={narrow ? undefined : head}
-      large={reading}
+      reading={reading}
     />
   ) : (
     <>

@@ -108,7 +108,7 @@ const kinds = async (context: BrowserContext, task: string) => {
     await quick(page, false, "old.txt")
     await panel(page).locator("[data-pick-encoding]").waitFor()
     await own("old.txt")
-    check("a file in an old encoding asks for it under its own name", true)
+    check("a file in an old encoding asks for it, over its text", await until(async () => (await said(page)).includes("caf")), await said(page))
   })
 }
 

@@ -62,7 +62,7 @@ async function uncoloured(browser: Browser, at: Target, file: (name: string, tex
       await page.mouse.move(from.x + 90, from.y + from.height / 2)
       await page.mouse.down()
     },
-    drag: () => page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 }),
+    drag: () => page.mouse.move(to.x + 300, to.y + to.height / 2, { steps: 8 }),
   }
 }
 

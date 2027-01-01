@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { ENGINE, conflict, field, hand, has, long, panel, shown, words } from "./cross/page.ts"
+import { ENGINE, conflict, field, hand, has, inFileMenu, long, panel, shown, words } from "./cross/page.ts"
 import { PHONE, WIDE, check, home, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
@@ -67,7 +67,7 @@ const listOn = (phone: boolean) => async (context: BrowserContext, A: string, B:
   }
   const go = async (way: "Back" | "Forward", to: string) => {
     if (phone) await (way === "Back" ? menu(page, way) : quick(page, to))
-    else await panel(page).getByRole("button", { name: way, exact: true }).click()
+    else await inFileMenu(page, way)
   }
   const back = async (way: "Back" | "Forward", here: string, there: string) => {
     await go(way, here)
