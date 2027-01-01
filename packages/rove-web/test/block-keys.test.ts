@@ -17,9 +17,12 @@ give("window", {
   innerWidth: 1440,
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
 })
-const { activate, leafOf, leafWith, newBlocks, place } = await import("../src/blocks/block-model.ts")
-const { blocksOf, setBlocks } = await import("../src/blocks/block-state.ts")
+const { activate, leafOf, leafWith, leavesOf, newBlocks, place } = await import("../src/blocks/block-model.ts")
+const { blockSize, blocksOf, setBlocks } = await import("../src/blocks/block-state.ts")
 const { closeBlockTab, gotoBlockTab, stepBlockTab } = await import("../src/blocks/block-keys.ts")
+const { keptPanel, openBrowser, showPanel, togglePanel } = await import("../src/panels/panel-state.ts")
+const { showChat } = await import("../src/transcript/transcript-focus.ts")
+const { drawnRoot } = await import("../src/blocks/block-layout.ts")
 const { isPanelDismissed } = await import("../src/panels/panel-marks.ts")
 
 const picked: string[] = []
@@ -71,4 +74,25 @@ test("a session with no layout yet leaves the keys to the session's own tabs", (
   expect(stepBlockTab(other, 1)).toBe(false)
   expect(gotoBlockTab(other, 0)).toBe(false)
   expect(closeBlockTab(other)).toBe(false)
+})
+
+test("in a window where a page covers the rest, showing Files or the chat brings it to the front and closes nothing", () => {
+  const inFront = () => leavesOf(drawnRoot(blocksOf("F"), blockSize.get())).map((leaf) => leaf.active)
+  showPanel("F", "files")
+  openBrowser("F", "http://localhost:4010/")
+  const wide = place(place(newBlocks(["chat:tab-1"]), "files", "side"), "page:t1", "side")
+  setBlocks("F", activate(wide, "page:t1"), false)
+
+  blockSize.set({ w: 660, h: 800 })
+  expect(inFront()).toEqual(["chat:tab-1", "page:t1"])
+  togglePanel("F", "files")
+  expect(inFront()).toEqual(["chat:tab-1", "files"])
+  togglePanel("F", "files")
+  expect(keptPanel("F").columns.map((column) => column.kind)).toEqual(["browser"])
+
+  blockSize.set({ w: 538, h: 800 })
+  setBlocks("F", activate(wide, "page:t1"), false)
+  showChat("F")
+  expect(inFront()).toEqual(["chat:tab-1"])
+  blockSize.set(null)
 })

@@ -6,7 +6,7 @@ import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { engineIn, useBlocks } from "../blocks/block-state.ts"
+import { blockSize, engineIn, useBlocks } from "../blocks/block-state.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -174,6 +174,7 @@ function WaitLine({ task }: { task: TaskRow }) {
 function useEngineInView(model: AppModel, task: TaskRow, tabId: string | undefined): boolean {
   const covered = useNarrow()
   const blocks = useBlocks(task.id)
+  useStore(blockSize)
   const shown = useStore(model.selection)
   if (covered || shown.taskId !== task.id) return false
   return blocks ? engineIn(blocks, tabId) : tabId === undefined || shown.tabId === tabId

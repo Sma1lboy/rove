@@ -24,6 +24,7 @@ export interface Blocks {
   readonly side?: string
   readonly zoom?: string
   readonly front?: string
+  readonly was?: BlockNode
   readonly next: number
 }
 
@@ -63,10 +64,11 @@ export function leafWith(blocks: Blocks, tab: string): Leaf | undefined {
 
 export const tabsOf = (blocks: Blocks): readonly string[] => leavesOf(blocks.root).flatMap((one) => one.tabs)
 
-const isSession = (tab: string): boolean => tab.startsWith("chat:") || tab.startsWith("term:")
+const STAND_IN = "none"
+const isSession = (tab: string): boolean => tab.startsWith("chat:") || tab.startsWith("term:") || tab === STAND_IN
 
 export function minWidthOf(one: Leaf): number {
-  if (one.tabs.length === 0 || one.tabs.some((tab) => isSession(tab) || tab === "none")) return BLOCK_MIN_W
+  if (one.tabs.length === 0 || one.tabs.some(isSession)) return BLOCK_MIN_W
   return one.tabs.every((tab) => LISTS.has(tab)) ? LIST_MIN_W : VIEW_MIN_W
 }
 
@@ -151,16 +153,20 @@ function insert(node: BlockNode, leafId: string, tab: string, index?: number): B
   })
 }
 
+function pair(old: BlockNode, fresh: Leaf, edge: Edge, share = 0.5): Split {
+  const before = edge === "left" || edge === "up"
+  return {
+    kind: "split",
+    dir: edge === "left" || edge === "right" ? "row" : "col",
+    children: before ? [fresh, old] : [old, fresh],
+    weights: before ? [share, 1 - share] : [1 - share, share],
+  }
+}
+
 function beside(node: BlockNode, target: string, fresh: Leaf, edge: Edge, share = 0.5): BlockNode {
   const dir: Dir = edge === "left" || edge === "right" ? "row" : "col"
   const before = edge === "left" || edge === "up"
-  const pair = (old: BlockNode): Split => ({
-    kind: "split",
-    dir,
-    children: before ? [fresh, old] : [old, fresh],
-    weights: before ? [share, 1 - share] : [1 - share, share],
-  })
-  if (node.kind === "leaf") return node.id === target ? pair(node) : node
+  if (node.kind === "leaf") return node.id === target ? pair(node, fresh, edge, share) : node
   const at = node.children.findIndex((child) => child.kind === "leaf" && child.id === target)
   if (at >= 0 && node.dir === dir) {
     const weight = node.weights[at] ?? 1
@@ -289,6 +295,17 @@ export function remove(blocks: Blocks, tab: string): Blocks {
   return settle(blocks, tidy(without(blocks.root, tab)))
 }
 
+export function moveBetween(blocks: Blocks, tab: string, drawn: readonly string[], index: number): Blocks {
+  const open = (id: string): boolean => id !== tab && !!leafWith(blocks, id)
+  const next = drawn.slice(index).find(open)
+  const near = [next, drawn.slice(0, index).reverse().find(open)].filter((id) => id !== undefined)
+  const own = leafWith(blocks, tab)
+  const beside =
+    near.find((id) => own?.tabs.includes(id)) ?? near.find((id) => isPage(id) === isPage(tab)) ?? near.at(-1)
+  const to = beside && leafWith(blocks, beside)
+  return to ? moveTab(blocks, tab, to.id, to.tabs.indexOf(beside) + (beside === next ? 0 : 1)) : blocks
+}
+
 export function moveTab(blocks: Blocks, tab: string, to: string, index?: number): Blocks {
   const from = leafWith(blocks, tab)
   if (!from || !leafOf(blocks, to)) return blocks
@@ -298,12 +315,40 @@ export function moveTab(blocks: Blocks, tab: string, to: string, index?: number)
   return surfaced(settle({ ...blocks, focus: to, ...(to !== mainLeaf(blocks).id ? { side: to } : {}) }, root), tab)
 }
 
-export function splitOff(blocks: Blocks, tab: string, target: string, edge: Edge): Blocks {
-  const from = leafWith(blocks, tab)
-  if (!from || !leafOf(blocks, target)) return blocks
-  if (from.id === target && from.tabs.length === 1) return blocks
+function around(node: BlockNode, ids: ReadonlySet<string>, put: (group: BlockNode) => BlockNode): BlockNode {
+  if (leavesOf(node).every((one) => ids.has(one.id))) return put(node)
+  if (node.kind === "leaf") return node
+  const hits = node.children.flatMap((child, i) => (leavesOf(child).some((one) => ids.has(one.id)) ? [i] : []))
+  const [first, ...rest] = hits
+  if (first === undefined) return node
+  const pick = <T>(list: readonly T[]): T[] => rest.map((i) => list[i] as T)
+  const own = node.weights[first] ?? 1
+  const more = pick(node.weights)
+  const group = (one: BlockNode): BlockNode =>
+    put(rest.length > 0 ? { ...node, children: [one, ...pick(node.children)], weights: [own, ...more] } : one)
+  const left = <T>(list: readonly T[], one: T): T[] =>
+    list.flatMap((item, i) => (i === first ? [one] : rest.includes(i) ? [] : [item]))
+  return {
+    ...node,
+    children: left(node.children, around(node.children[first] as BlockNode, ids, group)),
+    weights: left(
+      node.weights,
+      more.reduce((a, b) => a + b, own),
+    ),
+  }
+}
+
+export function splitOff(
+  blocks: Blocks,
+  tab: string,
+  target: string,
+  edge: Edge,
+  drawn: readonly string[] = leafOf(blocks, target)?.tabs ?? [],
+): Blocks {
+  if (!leafWith(blocks, tab) || !drawn.some((id) => id !== tab && leafWith(blocks, id))) return blocks
   const id = `b${blocks.next}`
-  const root = tidy(beside(without(blocks.root, tab), target, leaf(id, [tab]), edge))
+  const ids = new Set(drawn.flatMap((one) => leafWith(blocks, one)?.id ?? []))
+  const root = tidy(around(without(blocks.root, tab), ids, (group) => pair(group, leaf(id, [tab]), edge)))
   return surfaced(settle({ ...blocks, focus: id, side: id, next: blocks.next + 1 }, root), tab)
 }
 
@@ -343,18 +388,78 @@ export interface Wanted {
   readonly home: Home
   readonly quiet?: boolean
   readonly at?: string
+  readonly away?: true
+}
+
+const outline = (node: BlockNode | null): string =>
+  node === null ? "" : node.kind === "leaf" ? node.id : `${node.dir}(${node.children.map(outline).join(" ")})`
+
+function regained(blocks: Blocks): Blocks {
+  const { was } = blocks
+  if (!was) return blocks
+  const here = new Set(tabsOf(blocks))
+  const then = new Set(leavesOf(was).flatMap((one) => one.tabs))
+  const shared = (node: BlockNode): string =>
+    outline(
+      tidy(mapLeaves(node, (one) => ({ ...one, tabs: one.tabs.filter((tab) => here.has(tab) && then.has(tab)) }))),
+    )
+  if (shared(was) !== shared(blocks.root)) return blocks
+  const back = mapLeaves(was, (one) => {
+    const now = leafOf(blocks, one.id)
+    if (!now) return one
+    const tabs = [...now.tabs]
+    one.tabs.forEach((tab, i) => {
+      if (!here.has(tab)) tabs.splice(tabs.indexOf(one.tabs[i - 1] ?? "") + 1, 0, tab)
+    })
+    return { ...now, tabs, active: one.active && !here.has(one.active) ? one.active : now.active }
+  })
+  const known = new Set(leavesOf(was).map((one) => one.id))
+  const all = leavesOf(blocks.root)
+  const next = all.find((one) => known.has(one.id))?.id ?? ""
+  const root = all.reduce<BlockNode>((node, one, i) => {
+    if (known.has(one.id)) return node
+    const last = all[i - 1]
+    return beside(node, last?.id ?? next, one, last ? "right" : "left", SIDE_SHARE)
+  }, back)
+  return settle(blocks, tidy(root))
+}
+
+function swap(blocks: Blocks, old: string, tab: string): Blocks {
+  const to = (id: string): string => (id === old ? tab : id)
+  return {
+    ...blocks,
+    root: mapLeaves(blocks.root, (one) => ({ ...one, tabs: one.tabs.map(to), active: one.active && to(one.active) })),
+    ...(blocks.front ? { front: to(blocks.front) } : {}),
+  }
 }
 
 export function reconcile(blocks: Blocks, wanted: readonly Wanted[]): Blocks {
-  const ids = new Set(wanted.map((one) => one.id))
-  let next = tabsOf(blocks).reduce((acc, tab) => (ids.has(tab) ? acc : remove(acc, tab)), blocks)
-  for (const one of wanted) {
+  const here = wanted.filter((one) => !one.away)
+  const ids = new Set(here.map((one) => one.id))
+  const old = tabsOf(blocks)
+  if (old.every((tab) => ids.has(tab)) && here.every((one) => old.includes(one.id))) return blocks
+  const full = regained(blocks)
+  const back = here.filter((one) => !old.includes(one.id) && leafWith(full, one.id))
+  const seats = old.filter((tab) => isSession(tab) && !ids.has(tab))
+  let next = back.length > 0 ? full : blocks
+  for (const tab of tabsOf(next)) if (!ids.has(tab) && !seats.includes(tab)) next = remove(next, tab)
+  for (const one of here) {
     if (leafWith(next, one.id)) continue
     const term = `term:${one.id.slice(5)}`
     const twin = one.id.startsWith("chat:") ? leafWith(next, term) : undefined
-    next = twin
-      ? { ...next, root: keepActive(insert(next.root, twin.id, one.id, twin.tabs.indexOf(term)), twin, false) }
-      : place(next, one.id, one.at ? { leaf: one.at } : one.home, !one.quiet)
+    const seat =
+      one.home === "main" && !one.at
+        ? (seats.find((tab) => tab.slice(0, 5) === one.id.slice(0, 5)) ?? seats[0])
+        : undefined
+    if (twin)
+      next = { ...next, root: keepActive(insert(next.root, twin.id, one.id, twin.tabs.indexOf(term)), twin, false) }
+    else if (seat) next = swap(next, seats.splice(seats.indexOf(seat), 1)[0] as string, one.id)
+    else next = place(next, one.id, one.at ? { leaf: one.at } : one.home, !one.quiet)
   }
-  return next
+  for (const tab of seats) next = remove(next, tab)
+  for (const one of back) if (one.home === "side" && !one.quiet) next = activate(next, one.id, false)
+  const away = new Set(wanted.filter((one) => one.away).map((one) => one.id))
+  const waits = (tab: string): boolean => away.has(tab) || (ids.has(STAND_IN) && isSession(tab) && !ids.has(tab))
+  const { was: _was, ...rest } = next
+  return tabsOf(full).some(waits) ? { ...rest, was: full.root } : rest
 }

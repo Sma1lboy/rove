@@ -7,10 +7,12 @@ import {
   type Edge,
   type Leaf,
   type Split,
+  leafOf,
+  leafWith,
   leavesOf,
   mapLeaves,
   minWidthOf,
-  moveTab,
+  moveBetween,
   splitOff,
   splitRoot,
 } from "./block-model.ts"
@@ -70,6 +72,18 @@ export function fit(root: BlockNode, w: number, h: number, lead?: string): Block
     }
   }
   return node
+}
+
+export interface Size {
+  readonly w: number
+  readonly h: number
+}
+
+export function drawnRoot(blocks: Blocks, size: Size | null): BlockNode {
+  const zoomed = blocks.zoom ? leafOf(blocks, blocks.zoom) : undefined
+  if (zoomed || !size) return zoomed ?? blocks.root
+  const held = leafOf(blocks, blocks.focus)?.active ?? undefined
+  return fit(blocks.root, size.w, size.h, blocks.front && leafWith(blocks, blocks.front) ? blocks.front : held)
 }
 
 export function splitAt(root: BlockNode, path: readonly number[]): Split | undefined {
@@ -200,7 +214,15 @@ export function dropBox(box: LeafBox, drop: Drop): Box {
   return { ...body, y: box.y + box.h / 2, h: box.h / 2 }
 }
 
-export function applyDrop(blocks: Blocks, tab: string, drop: Drop): Blocks {
+export function applyDrop(
+  blocks: Blocks,
+  tab: string,
+  drop: Drop,
+  drawn: readonly Leaf[] = leavesOf(blocks.root),
+): Blocks {
   if (drop.kind === "root") return splitRoot(blocks, tab, drop.edge)
-  return drop.kind === "tab" ? moveTab(blocks, tab, drop.leaf, drop.index) : splitOff(blocks, tab, drop.leaf, drop.edge)
+  const tabs = drawn.find((one) => one.id === drop.leaf)?.tabs ?? []
+  return drop.kind === "tab"
+    ? moveBetween(blocks, tab, tabs, drop.index)
+    : splitOff(blocks, tab, drop.leaf, drop.edge, tabs)
 }

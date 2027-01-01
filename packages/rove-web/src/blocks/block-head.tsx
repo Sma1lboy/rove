@@ -29,7 +29,17 @@ import {
 } from "../ui/shell/blocks.ts"
 import { type BlockItem, closeItem } from "./block-items.tsx"
 import { BlockLauncher, BlockMore, launchRoom } from "./block-launcher.tsx"
-import { type Edge, type Leaf, closeLeaf, leafWith, moveTab, place, splitOff, zoom } from "./block-model.ts"
+import {
+  type Edge,
+  type Leaf,
+  closeLeaf,
+  leafWith,
+  moveBetween,
+  moveTab,
+  place,
+  splitOff,
+  zoom,
+} from "./block-model.ts"
 import { editBlocks } from "./block-state.ts"
 import { wishFor } from "./block-wish.ts"
 
@@ -92,16 +102,12 @@ const splitItems = (taskId: string, leaf: Leaf, tab: string): MenuItem[] =>
     : (["right", "down"] as const satisfies readonly Edge[]).map((edge) => ({
         label: t(edge === "right" ? "panel.blockSplitRight" : "panel.blockSplitDown"),
         section: "split",
-        run: () => editBlocks(taskId, (blocks) => splitOff(blocks, tab, leaf.id, edge)),
+        run: () => editBlocks(taskId, (blocks) => splitOff(blocks, tab, leaf.id, edge, leaf.tabs)),
       }))
 
 function moveItems(taskId: string, leaf: Leaf, tab: string): MenuItem[] {
   const shown = leaf.tabs.indexOf(tab)
-  const step = (by: number) => () =>
-    editBlocks(taskId, (blocks) => {
-      const kept = leafWith(blocks, tab)
-      return kept ? moveTab(blocks, tab, kept.id, Math.max(0, kept.tabs.indexOf(tab) + by)) : blocks
-    })
+  const step = (by: number) => () => editBlocks(taskId, (blocks) => moveBetween(blocks, tab, leaf.tabs, shown + by))
   return [
     ...(shown > 0 ? [{ label: t("panel.moveLeft"), section: "move", run: step(-1) }] : []),
     ...(shown < leaf.tabs.length - 1 ? [{ label: t("panel.moveRight"), section: "move", run: step(2) }] : []),

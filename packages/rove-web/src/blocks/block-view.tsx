@@ -33,10 +33,11 @@ import {
   type DividerBox,
   type Drop,
   type LeafBox,
+  type Size,
   applyDrop,
+  drawnRoot,
   dropAt,
   dropBox,
-  fit,
   layout,
   rootDropAt,
   rootDropBox,
@@ -56,13 +57,8 @@ import {
   tabsOf,
 } from "./block-model.ts"
 import { seedBlocks } from "./block-seed.ts"
-import { blockBusy, editBlocks, noteFocused, setBlocks, useBlocks } from "./block-state.ts"
+import { blockBusy, blockSize, editBlocks, noteFocused, setBlocks, useBlocks } from "./block-state.ts"
 import { grantWishes, wishOf } from "./block-wish.ts"
-
-interface Size {
-  readonly w: number
-  readonly h: number
-}
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 const NO_BOXES: { leaves: LeafBox[]; dividers: DividerBox[] } = { leaves: [], dividers: [] }
@@ -74,19 +70,18 @@ const under = (box: Box): Box => ({
   h: Math.max(0, box.h - BLOCK_HEAD_PX),
 })
 
-let lastSize: Size | null = null
-
 function useSize(): [RefObject<HTMLDivElement | null>, Size | null] {
   const host = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<Size | null>(lastSize)
+  const [size, setSize] = useState(blockSize.get())
   useLayoutEffect(() => {
     const el = host.current
     if (!el) return
     const read = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
       if (w <= 0 || h <= 0) return
-      const next = lastSize && lastSize.w === w && lastSize.h === h ? lastSize : { w, h }
-      lastSize = next
+      const last = blockSize.get()
+      const next = last && last.w === w && last.h === h ? last : { w, h }
+      blockSize.set(next)
       setSize(next)
     }
     read()
@@ -156,7 +151,7 @@ export const BlockWorkspace = memo(function BlockWorkspace({ model, task, tabs, 
     item.page !== undefined && browser?.kind === "browser" && browser.active !== item.page.id
   const blocks = reconcile(
     base,
-    placed
+    items
       .filter((item) => !item.optional || leafWith(base, item.id))
       .map((item) => {
         const at = leafWith(base, item.id) ? undefined : wishOf(item.id)
@@ -164,6 +159,7 @@ export const BlockWorkspace = memo(function BlockWorkspace({ model, task, tabs, 
           id: item.id,
           home: homeOf(item),
           ...(at ? { at } : {}),
+          ...(item.parked ? { away: true as const } : {}),
           ...(item.dormant || behind(item) ? { quiet: true } : {}),
         }
       }),
@@ -218,8 +214,7 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
   const byId = new Map(items.map((item) => [item.id, item] as const))
   const zoomed = seen.zoom ? leafOf(seen, seen.zoom) : undefined
   const held = leafOf(seen, seen.focus)?.active ?? undefined
-  const lead = seen.front && leafWith(seen, seen.front) ? seen.front : held
-  const shownRoot = zoomed ?? (size ? fit(seen.root, size.w, size.h, lead) : seen.root)
+  const shownRoot = drawnRoot(seen, size)
   const folded = !!zoomed || leavesOf(shownRoot).length !== leavesOf(seen.root).length
   const boxes = active && size ? layout(shownRoot, size.w, size.h) : NO_BOXES
   const boxOf = new Map<string, LeafBox>()
@@ -285,12 +280,10 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
       const index = rects.filter((rect) => rect.left + rect.width / 2 < hit.x).length
       const at = box.leaf.tabs.indexOf(id)
       if (own && (index === at || index === at + 1)) return null
-      const kept = leafOf(blocks, box.leaf.id)?.tabs ?? box.leaf.tabs
-      const before = box.leaf.tabs[index]
       const edge =
         index < rects.length ? (rects[index] as DOMRect).left - 2 : (rects.at(-1)?.right ?? frame.left + box.x + 4) + 2
       return {
-        drop: { kind: "tab", leaf: box.leaf.id, index: before ? kept.indexOf(before) : kept.length },
+        drop: { kind: "tab", leaf: box.leaf.id, index },
         show: { x: edge - frame.left - 1, y: box.y + 6, w: 2, h: BLOCK_HEAD_PX - 12 },
         mark: true,
       }
@@ -375,7 +368,10 @@ const BlockFrame = memo(function BlockFrame(props: FrameProps) {
       }}
       onDragEnd={(e) => {
         const aim = drag ? aimAt(releaseOf(e), drag.id) : null
-        if (drag && aim) editBlocks(task.id, (now) => applyDrop(now, drag.id, aim.drop))
+        if (drag && aim) {
+          const leaves = boxes.leaves.map((box) => box.leaf)
+          editBlocks(task.id, (now) => applyDrop(now, drag.id, aim.drop, leaves))
+        }
         settle()
       }}
       onDragCancel={settle}
