@@ -229,6 +229,20 @@ describe("runApiSubcommand", () => {
     },
   )
 
+  test.each([
+    ["failed", [{ id: "a", deletion: { phase: "error", error: "Permission denied" } }], 3],
+    ["removed", [], 0],
+  ])("delete --wait on one session whose removal %s exits with that outcome", async (status, tasks, code) => {
+    fake.request.mockImplementation(async (name: string) =>
+      name === "task.delete" ? { tasks: [], taskId: "a", queued: true, deleted: ["a"] } : { tasks: tasks as never[] },
+    )
+    const run = runApiSubcommand(["delete", "--task-id", "a", "--wait"])
+    if (code) await expect(run).rejects.toThrow(`exit(${code})`)
+    else await run
+    expect(exitSpy).toHaveBeenCalledTimes(code ? 1 : 0)
+    expect(JSON.parse(stdoutText())).toMatchObject({ taskId: "a", queued: true, status })
+  })
+
   test("a command on several sessions that all worked exits 0", async () => {
     fake.request.mockResolvedValue({ tasks: [] })
     await runApiSubcommand(["update", "--task-ids", "a,b", "--status", "done"])
