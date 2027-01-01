@@ -58,6 +58,17 @@ function fresh(id: string, createdAt: string | undefined): boolean {
   return prefsStore.get().prefs.sessionWave && !played.has(id) && age >= 0 && age < START_MS
 }
 
+function endOf(canvas: HTMLCanvasElement): number {
+  const box = canvas.getBoundingClientRect()
+  let end = box.height
+  for (const el of document.querySelectorAll("[data-keep-clear]")) {
+    const kept = el.getBoundingClientRect()
+    if (kept.width > 0 && kept.height > 0 && kept.right > box.left && kept.left < box.right && kept.bottom > box.top)
+      end = Math.min(end, Math.max(0, kept.top - box.top))
+  }
+  return end
+}
+
 function sweep(canvas: HTMLCanvasElement, origin: { x: number; y: number } | null): () => void {
   const ctx = canvas.getContext("2d")
   if (!ctx) return () => {}
@@ -93,8 +104,10 @@ function sweep(canvas: HTMLCanvasElement, origin: { x: number; y: number } | nul
     const fade = 1 - p * p
     const hueShift = Math.floor(p * 240)
     pixels.fill(0)
+    const end = endOf(canvas)
     for (let y = 0; y < rows; y++) {
       const py = y * CELL
+      if (py + DOT > end) break
       const yMax = py + DOT < h ? py + DOT : h
       const rowOff = y * cols
       const bayerRow = (y & 3) * 4
