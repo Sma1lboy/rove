@@ -10,7 +10,6 @@ import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { installSkill } from "../mods/skill-status.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, startNewTask, toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
@@ -33,12 +32,11 @@ interface WelcomeEnv {
   readonly signedOut: readonly (EngineChip & { readonly signIn?: string })[]
   readonly git: boolean
   readonly appleGit?: boolean
-  readonly connected?: boolean
   readonly start: { readonly repo: string } | null
 }
 
 interface Check {
-  readonly id: "engine" | "login" | "connect" | "git"
+  readonly id: "engine" | "login" | "git"
   readonly ok: boolean
   readonly label: string
   readonly fix: string
@@ -60,12 +58,6 @@ const CONNECTOR_ICON = {
 const programName = (line: string): string => line.replaceAll("'", "").split("/").pop() || line
 
 type Fixing = (id: Check["id"], fix: () => Promise<unknown>) => void
-
-async function connectAgents(model: AppModel): Promise<void> {
-  /* act-ok: 3 the button is busy */
-  await model.client.request("engines.hooks.install")
-  await installSkill(model.client)
-}
 
 function checksFor(env: WelcomeEnv, model: AppModel, fixing: Fixing): Check[] {
   const names = (list: readonly EngineChip[]) => list.map((e) => e.name).join(", ")
@@ -98,20 +90,6 @@ function checksFor(env: WelcomeEnv, model: AppModel, fixing: Fixing): Check[] {
         : {}),
       run: () => login && fixing("login", () => signInTo(model, login)),
     },
-    ...(installed && env.connected === undefined
-      ? []
-      : [
-          {
-            id: "connect" as const,
-            ok: env.connected === true,
-            label: t(
-              env.connected ? "firstRun.connected" : installed ? "firstRun.connectMissing" : "firstRun.connectWaiting",
-            ),
-            why: t("firstRun.connectWhy"),
-            fix: t("firstRun.connect"),
-            run: () => fixing("connect", () => connectAgents(model)),
-          },
-        ]),
     ...(env.appleGit || (env.git && lackedGit.has(model))
       ? [
           {
@@ -174,8 +152,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
   }
   const checks = env === null ? [] : checksFor(env, model, fix)
   const next = checks.find((c) => !c.ok)
-  const shows = (check: Check) =>
-    !check.ok && (check === next || check.id === "git" || (check.id === "connect" && env?.connected === false))
+  const shows = (check: Check) => !check.ok && (check === next || check.id === "git")
 
   return (
     <div className={FIRST_RUN} data-field="welcome">

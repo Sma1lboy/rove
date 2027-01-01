@@ -6,7 +6,6 @@ import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connecto
 import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
-import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { RELAY_PREAMBLE } from "@sma1lboy/rove-core/machines/relay-preamble.ts"
 import { renewWindowsLinks } from "@sma1lboy/rove-core/machines/windows/renew.ts"
@@ -41,6 +40,7 @@ import { daemonRuntime } from "../../core/daemon-runtime.ts"
 import { type RoveCore, createRoveCore } from "../../core/index.ts"
 import { sweepIndexLeftovers } from "../../orchestrator/index/sweep.ts"
 import { resolveModBinPath } from "../mod/mod-bin-path.ts"
+import { watchAgentSetUp } from "./agent-setup-watch.ts"
 import { keepBotsCurrent } from "./bot-renewal.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
@@ -172,6 +172,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   let core: RoveCore | undefined
   let connectors: readonly ChatConnector[] = []
   let stopRenewal = () => {}
+  let stopSetUp = () => {}
   let relayHost: { stop(): void; keepAlive(): boolean } | null = null
   const server = await startDaemonServer(
     async () => {
@@ -199,6 +200,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
         cancelAllLogins()
         relayHost?.stop()
         stopRenewal()
+        stopSetUp()
         for (const connector of connectors) connector.stop()
         await core?.close()
       },
@@ -211,14 +213,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   console.log(`${CLI_NAME} daemon: listening on ${server.socketPath}`)
   adoptOwnServices()
   relayHost = await startRelayHost(server.socketPath, () => server.reevaluateIdle())
-  try {
-    for (const { target, error } of refreshOutdatedSkills()) {
-      if (error) logDaemonError("skill-refresh", new Error(`${target.dir}: ${error}`))
-      else logDaemonInfo("skill-refresh", `refreshed ${target.dir}`)
-    }
-  } catch (err) {
-    logDaemonError("skill-refresh", err)
-  }
+  stopSetUp = await watchAgentSetUp()
   try {
     renewWindowsLinks()
   } catch (err) {

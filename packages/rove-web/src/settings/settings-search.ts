@@ -336,13 +336,22 @@ function keysAndEngineSettings(engines: readonly SearchEngineItem[]): WebSetting
       keywords: ["engines", "agent", "default engine", "cli", "coding agent", "引擎"],
     }),
     ...engineEntries,
-    item("engines", "engines.integrations", ts("engines.integrations.title"), {
-      hint: ts("engines.integrations.hint"),
-      keywords: ["hooks", "integrations", "install", "uninstall", "activity", "集成"],
-    }),
-    item("engines", "engines.skill", ts("engines.skill.title"), {
-      hint: ts("engines.skill.hint"),
-      keywords: ["skill", "agent skill", "install", "技能"],
+    item("engines", "engines.setUp", ts("engines.setUp.searchTitle"), {
+      hint: ts("engines.setUp.searchHint"),
+      keywords: [
+        "hooks",
+        "integrations",
+        "skill",
+        "agent skill",
+        "install",
+        "uninstall",
+        "remove",
+        "activity",
+        "集成",
+        "接入",
+        "技能",
+        "移除",
+      ],
     }),
     item("engines", "engines.permissionBypass", ts("engines.permissionBypass"), {
       groupLabel: ts("engines.permissionsTitle"),
