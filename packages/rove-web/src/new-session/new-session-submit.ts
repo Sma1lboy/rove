@@ -37,7 +37,7 @@ import {
 import { isAbsolutePath } from "./new-task-paths.ts"
 import { formatStartsAt } from "./schedule-start.ts"
 import { type StartRowsInput, startRows } from "./start/start-rows.ts"
-import { beginStart, dropStart, editStart, failStart, settleStart } from "./start/start-session.ts"
+import { arriveStart, beginStart, dropStart, editStart, failStart, settleStart } from "./start/start-session.ts"
 import { type Start, asStart } from "./start/starting.ts"
 
 export interface SessionSubmitInput {
@@ -190,7 +190,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     const attempt = async () => {
       try {
         const made = await spawn(ids.join(","), ask)
-        ids.forEach((id, i) => settleStart(model, id, made.ids[i] ?? id))
+        await Promise.all(ids.map((id, i) => arriveStart(model, id, made.ids[i] ?? id)))
         if (made.groupId && made.groupId !== first) openCompare(made.groupId)
         if (made.machine) toast(t("newSession.startedOn", { machine: made.machine }))
         offerArchive()

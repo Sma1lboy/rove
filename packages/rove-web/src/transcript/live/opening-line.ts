@@ -20,11 +20,12 @@ export function useOpeningLine(
   if (!opened || chatsAsBot(task) || start?.error || tab?.exit || task.rowStatus?.kind === "needs-input") return null
   if (entries.some((entry) => entry.role === "assistant")) return null
   const waits = start && (!tab || tab.alive === null)
+  const setsUp = waits || (start && tab?.engineAlive === false)
   const far = task.workspaceOn ?? task.machine?.label
   const text =
     waits && far
       ? t("newSession.startingOn", { machine: far })
-      : waits && task.kind === "task"
+      : setsUp && task.kind === "task"
         ? t("turn.folder")
         : t("turn.engine", { engine: task.engine?.name ?? "" })
   return { text, since: startedAt(task.id) }

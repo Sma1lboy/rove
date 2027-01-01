@@ -18,6 +18,7 @@ const MACHINES = {
   "machines.engines": { engines: [{ id: "claude", name: "Claude", installed: true }] },
 }
 const SETTLED_MS = 1800
+const SETUP: World = { lag: 500, folder: 800, engine: 22_000 }
 const FIRST_MS = 400
 const MORE = ["And keep the old column order.", "Then open a pull request."]
 
@@ -176,7 +177,7 @@ function still(name: string, frames: readonly Frame[], o: { grace?: number; tabs
   if (!rest.some((frame) => frame.line)) say("nothing said what was going on")
 }
 
-const replied = (page: Page) => page.getByText(REPLY).filter({ visible: true }).first().waitFor({ timeout: 20_000 })
+const replied = (page: Page) => page.getByText(REPLY).filter({ visible: true }).first().waitFor({ timeout: 40_000 })
 
 async function starts(name: string, world: World, o: Opts = {}): Promise<void> {
   const { page, send, snap, close } = await opened(name, world, o)
@@ -193,8 +194,9 @@ async function starts(name: string, world: World, o: Opts = {}): Promise<void> {
   await close()
 }
 
-async function typing(): Promise<void> {
-  const { page, send, snap, close } = await opened("typing", SLOW, {})
+async function typing(name: string, world: World): Promise<void> {
+  const { page, send, snap, close } = await opened(name, world, {})
+  await clear(page)
   await send()
   const box = page.locator("[data-composer] textarea").filter({ visible: true }).first()
   await box.waitFor()
@@ -204,19 +206,20 @@ async function typing(): Promise<void> {
   await box.press("Enter")
   await box.pressSequentially("half a thou", { delay: 25 })
   await snap("typed")
-  if ((await sent(page)).length) failures.push("typing: a message left before the first one had arrived")
+  if ((await sent(page)).length) failures.push(`${name}: a message left before the first one had arrived`)
   await replied(page)
   await box.pressSequentially("ght", { delay: 25 })
   await page.waitForTimeout(1500)
   await snap("sent")
+  still(name, await framesOf(page), { tabs: true })
   const order = await sent(page)
-  if (order.join("|") !== MORE.join("|")) failures.push(`typing: what was sent meanwhile went out as ${JSON.stringify(order)}`)
+  if (order.join("|") !== MORE.join("|")) failures.push(`${name}: what was sent meanwhile went out as ${JSON.stringify(order)}`)
   const left = await box.inputValue()
-  if (left !== "half a thought") failures.push(`typing: the box holds ${JSON.stringify(left)}`)
-  if (!(await box.evaluate((el) => document.activeElement === el))) failures.push("typing: the box lost the cursor")
+  if (left !== "half a thought") failures.push(`${name}: the box holds ${JSON.stringify(left)}`)
+  if (!(await box.evaluate((el) => document.activeElement === el))) failures.push(`${name}: the box lost the cursor`)
   for (const words of MORE) {
     const times = await page.locator("[data-tp-part=transcript] article").filter({ hasText: words, visible: true }).count()
-    if (times !== 1) failures.push(`typing: "${words}" stands in the chat ${times} times`)
+    if (times !== 1) failures.push(`${name}: "${words}" stands in the chat ${times} times`)
   }
   await close()
 }
@@ -362,7 +365,8 @@ const walks: Readonly<Record<string, () => Promise<void>>> = {
   "no-folder": () => starts("no-folder", SLOW, { noFolder: true }),
   phone: () => starts("phone", SLOW, { phone: true }),
   "phone-in-place": () => starts("phone-in-place", QUICK, { phone: true, inPlace: true }),
-  typing,
+  typing: () => typing("typing", SLOW),
+  "long-setup": () => typing("long-setup", SETUP),
   reload: () => reload(false),
   "reload-phone": () => reload(true),
   refused: () => refused("refused", "before", "No space left", {}),

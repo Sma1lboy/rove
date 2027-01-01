@@ -28,7 +28,9 @@ afterEach(() => {
 
 const { AppModel } = await import("../src/model.ts")
 const { startRows } = await import("../src/new-session/start/start-rows.ts")
-const { beginStart, failStart, settleStart, startAgain } = await import("../src/new-session/start/start-session.ts")
+const { arriveStart, beginStart, failStart, settleStart, startAgain } = await import(
+  "../src/new-session/start/start-session.ts"
+)
 const { asStart, starts } = await import("../src/new-session/start/starting.ts")
 const { openingWords } = await import("../src/new-session/opening-session.ts")
 const { draftKey, getDraft, setDraft } = await import("../src/terminal/composer/term-drafts.ts")
@@ -132,7 +134,7 @@ test("a start that fails keeps its session, its words and the reason, and trying
 })
 
 test("a session that was made but got no agent is tried again in place, not made a second time", async () => {
-  const { model, id, serve, sent, refuses } = await begun(async () => {
+  const { model, id, serve, sent, refuses, tabs } = await begun(async () => {
     throw new Error("made twice")
   })
   serve(["A", id])
@@ -141,9 +143,27 @@ test("a session that was made but got no agent is tried again in place, not made
   await startAgain(model, id)
   expect(starts.get()[id]?.error).toBe("still too many")
   refuses(null)
+  tabs(() => [{ id: "tab-1", kind: "engine", alive: true, engineAlive: true }])
   await startAgain(model, id)
   expect(starts.get()[id]).toBeUndefined()
   expect(sent.filter(({ op }) => op === "tab.new").at(-1)?.args).toMatchObject({ taskId: id, prompt: WORDS })
+})
+
+test("while the worktree's setup still runs in its tab the start is not over: words and messages wait for the agent", async () => {
+  const { model, id, serve, ops, tabs } = await begun()
+  const engine = { id: "tab-1", kind: "engine", alive: true, engineAlive: false }
+  serve(["A", id])
+  tabs(() => [engine])
+  await arriveStart(model, id)
+  void model.client.request("tab.send", { taskId: id, prompt: "one" })
+  await flush()
+  expect(starts.get()[id]?.words).toBe(WORDS)
+  expect(ops()).not.toContain("one")
+  tabs(() => [{ ...engine, engineAlive: true }])
+  await arriveStart(model, id)
+  await flush()
+  expect(starts.get()[id]).toBeUndefined()
+  expect(ops()).toContain("one")
 })
 
 test("an older Rove that picks its own id: the open chat moves over with what was typed", async () => {

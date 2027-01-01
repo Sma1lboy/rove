@@ -17,7 +17,11 @@ const OPENING_MAX_MS = 10_000
 export function useOpening(model: AppModel, task: TaskRow | null): boolean {
   const [over, end] = useState<string | null>(null)
   const launching = useStore(model.opening).has(task?.id ?? "")
-  const due = !!task && !task.archived && task.connector !== "inbox" && (launching || awaitsTerminal(task.id))
+  const ended = useSelector(
+    model.tabs,
+    (all) => all[task?.id ?? ""]?.some((tab) => tab.exit && !tab.engineAlive) === true,
+  )
+  const due = !!task && !ended && !task.archived && task.connector !== "inbox" && (launching || awaitsTerminal(task.id))
   const id = due ? task.id : null
   useEffect(() => {
     if (!id) return

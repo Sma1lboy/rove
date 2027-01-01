@@ -197,7 +197,7 @@ export function slowHost({ world, reply, kept }: { world: World; reply: string; 
             save()
             for (const one of batch) this.follow(one)
             const reply = op === "task.spawn" ? { taskIds: batch.map((one) => one.id), ...(engines.length > 1 ? { groupId: first } : {}) } : { taskId: first }
-            const done = op === "task.spawn" ? up(batch[0] as Made) - now() + 100 : 30
+            const done = op !== "task.spawn" ? 30 : broken() ? up(batch[0] as Made) - now() + 100 : ready(batch[0] as Made) - now() + 150
             this.later(done, () =>
               world.fail === "signIn" && op === "task.spawn"
                 ? this.say({ id, ok: false, error: { code: "SESSION_FAILED", message: "Claude is not signed in", taskId: first, tabId: "tab-1", failure: { cause: "signIn", engine: "Claude", fix: "claude login" } } })
@@ -238,7 +238,7 @@ export function slowHost({ world, reply, kept }: { world: World; reply: string; 
           Object.assign(one, { prompt: String(args.prompt), asked: now() + world.lag })
           save()
           this.later(world.lag, () => this.follow(one))
-          return answer({ tabId: "tab-1" }, world.engine + 100)
+          return answer({ tabId: "tab-1" }, 150)
         }
         if (op === "tab.send") {
           sent.push({ taskId: one.id, prompt: args.prompt, at: now() })

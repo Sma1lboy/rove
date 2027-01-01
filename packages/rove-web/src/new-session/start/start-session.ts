@@ -1,10 +1,10 @@
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
-import { everyRow } from "../../lib/every-row.ts"
+import { everyRow, rowOf } from "../../lib/every-row.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
 import type { AppModel } from "../../model.ts"
 import { NEW_SESSION_DRAFT, appendQuote, draftKey, getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
-import { startFailureOf } from "../../terminal/failure/engine-failure.tsx"
+import { type StartFailure, failureLine, startFailureOf } from "../../terminal/failure/engine-failure.tsx"
 import { liveKey } from "../../transcript/headless-live.ts"
 import { leaveUnsent, outbox } from "../../transcript/outbox-store.ts"
 import { ATTACH, boxAt, restoreInto } from "../../transcript/uploads/boxes.ts"
@@ -19,6 +19,7 @@ import { FIRST_TAB, type Start, asStart, closeGates, firstTab, openGates, starts
 const LOOK_MS = 1000
 const UNSEEN_MS = 8_000
 const NO_TAB_MS = 180_000
+const NO_AGENT_MS = 600_000
 const letGo = new Map<string, () => void>()
 const tries = new Map<string, () => Promise<void>>()
 
@@ -86,6 +87,22 @@ export function settleStart(model: AppModel, id: string, real = id): void {
   arrived()
 }
 
+function agentOf(model: AppModel, id: string): "up" | "waits" | StartFailure {
+  const tab = model.hasFirstTab(id) ? model.tabs.get()[id]?.find((row) => row.id === FIRST_TAB) : undefined
+  if (tab?.exit?.failure && !tab.engineAlive) return tab.exit.failure
+  const working = rowOf(model, id)?.tabStatus?.[FIRST_TAB]?.kind === "running"
+  return tab && (tab.engineAlive !== false || tab.exit || working) ? "up" : "waits"
+}
+
+export async function arriveStart(model: AppModel, id: string, real = id): Promise<void> {
+  if (real !== id) {
+    settleStart(model, id, real)
+    return
+  }
+  await model.refreshTabsNow(id)
+  watchStart(model, id, true)
+}
+
 export function dropStart(model: AppModel, id: string): void {
   end(id)
   forgetWords(id)
@@ -140,32 +157,50 @@ export async function startAgain(model: AppModel, id: string): Promise<void> {
   try {
     /* act-ok: 2 the sent message is the placeholder */
     await asStart(() => model.client.request("tab.new", args))
-    settleStart(model, id)
+    await arriveStart(model, id)
   } catch (err) {
     await failStart(model, id, err)
   }
 }
 
-export function watchStart(model: AppModel, id: string): void {
+export function watchStart(model: AppModel, id: string, arrived = false): void {
   let open = 0
+  let listed = false
   const look = () => {
     const start = starts.get()[id]
     if (!start || start.error) {
       clearInterval(timer)
       return
     }
-    if (model.hasFirstTab(id)) {
+    const agent = agentOf(model, id)
+    if (agent === "up" || Date.now() - start.at > NO_AGENT_MS) {
       settleStart(model, id)
+      clearInterval(timer)
       return
     }
+    if (agent !== "waits") {
+      void failStart(model, id, new BridgeRequestError("SESSION_FAILED", failureLine(agent), { failure: agent }))
+      clearInterval(timer)
+      return
+    }
+    const serves = model.serves(id)
+    if (arrived && listed && !serves) {
+      dropStart(model, id)
+      clearInterval(timer)
+      return
+    }
+    listed ||= serves
+    if (arrived || model.hasFirstTab(id)) void model.refreshTabsNow(id)
+    if (model.hasFirstTab(id)) return
     if (!model.hasLiveTasks() || model.client.conn.get().state !== "open") {
       open = 0
       return
     }
     open += LOOK_MS
-    if (open > (model.serves(id) ? NO_TAB_MS : UNSEEN_MS)) change(id, { error: t("chatbar.notArrived") })
+    if (open > (serves ? NO_TAB_MS : UNSEEN_MS)) change(id, { error: t("chatbar.notArrived") })
   }
   const timer = setInterval(look, LOOK_MS)
+  look()
 }
 
 export function resumeStarts(model: AppModel): void {

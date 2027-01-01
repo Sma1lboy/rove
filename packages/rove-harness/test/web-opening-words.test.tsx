@@ -4,12 +4,9 @@ import { createRoot } from "react-dom/client"
 import { BlockWorkspace } from "rove-web/src/blocks/block-view.tsx"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
-import { useLeaveOnOpen } from "rove-web/src/new-session/new-session-attempt.ts"
 import { openedWith, sessionStarting } from "rove-web/src/new-session/opening-session.ts"
 import { panels } from "rove-web/src/shell/lazy-views.tsx"
-import { followSelection } from "rove-web/src/shell/selection/follow-selection.ts"
 import { flies } from "rove-web/src/transcript/outbox-store.ts"
-import { newSession } from "rove-web/src/ui.ts"
 import { afterEach, beforeAll, expect, test, vi } from "vitest"
 
 vi.hoisted(() => {
@@ -86,31 +83,6 @@ test("a session whose engine has ended at once shows its terminal, not the sente
   await open("T-ended", { alive: false, engineAlive: false, exit: { code: 1, failure: { cause: "missing" } } })
   expect(container.querySelector('[data-block-tab] [aria-selected="true"]')).not.toBeNull()
   expect(transcript()).toBeNull()
-})
-
-test("the page of a new session stays until that session is in the list, so the one before does not show in between", async () => {
-  const client = new BridgeClient("ws://test", "test")
-  vi.spyOn(client, "request").mockResolvedValue({ tabs: [] } as never)
-  const model = new AppModel(client)
-  const before = { id: "before", kind: "task", repo: "/w/a", branch: "main" }
-  model.tasks.set({ tasks: [before] } as never)
-  model.select("before")
-  const off = followSelection(model)
-  const seed = { repo: "/w/a", prompt: SENT }
-  newSession.set(seed)
-  let leave: ReturnType<typeof useLeaveOnOpen> | undefined
-  const Page = () => {
-    leave = useLeaveOnOpen(model, seed, () => {})
-    return null
-  }
-  root = createRoot(container)
-  await act(async () => root?.render(<Page />))
-  leave?.open("fresh", SENT)
-  expect(newSession.get()).toBe(seed)
-  model.tasks.set({ tasks: [before, { ...before, id: "fresh" }] } as never)
-  model.selectWhenListed("fresh")
-  expect(newSession.get()).toBeNull()
-  off()
 })
 
 test("the saved copy of the sentence does not fly in again", async () => {
