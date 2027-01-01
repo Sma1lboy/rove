@@ -66,7 +66,7 @@ export interface Only {
   readonly back: string
   readonly onBack: () => void
   readonly onSignIn: () => void
-  readonly onSignedIn: () => void
+  readonly onSignedIn: (watching: boolean) => void
 }
 interface Row {
   readonly id: string

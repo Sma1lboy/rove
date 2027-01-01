@@ -2,8 +2,6 @@ import { SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { focusAfterPress } from "@sma1lboy/rove-ui/lib/focus-after-press.ts"
 import { useEffect, useRef, useState } from "react"
-import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
-import { panelRows } from "../engine-pick/engine-rows.ts"
 import { useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
@@ -47,7 +45,7 @@ import { voiceTouch } from "../voice/this-browser.ts"
 import { useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { WORKTREE_KEY, draftPlace, keepPlace, seedFiles, usePromptDraft } from "./new-session-draft.ts"
-import { missingEngine, useEngineCompare } from "./new-session-engines.tsx"
+import { BarEngineChip, missingEngine, useEngineCompare } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import {
   AgentPlaceChip,
@@ -461,9 +459,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             />
           </div>
           <div className={C.BAR_GROUP_END}>
-            <EngineSetChip
-              look="bar"
-              engines={panelRows(engineMenu.engines, shown.missing)}
+            <BarEngineChip
+              model={model}
+              engines={engineMenu.engines}
+              missing={shown.missing}
               sets={sets}
               onEngine={engineMenu.setEngine}
               compare={compare}
