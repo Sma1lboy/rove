@@ -20,7 +20,7 @@ export const en = {
         setUp: {
           out: "Taken out. Rove doesn't see what this agent is doing, and the agent doesn't know how to use Rove.",
           waiting: "Not set up yet. Rove does it by itself once this agent has been used.",
-          searchHint: "Rove adds them to each agent by itself. Open an agent to take them out.",
+          searchHint: "Rove adds them to each agent by itself. Take them out of one agent, or out of all of them here.",
         },
         permissionBypassHint:
           "Starts agents with their skip-permissions flag, unless your launch command already picks a mode.",
@@ -52,7 +52,7 @@ export const zh: typeof en = {
         setUp: {
           out: "已移除。Rove 看不到这个 agent 在做什么，它也不会用 Rove。",
           waiting: "还没接入。这个 agent 用过一次后，Rove 会自己接好。",
-          searchHint: "Rove 会自己装进每个 agent。打开某个 agent 可以移除。",
+          searchHint: "Rove 会自己装进每个 agent。可以从某一个里移除，也可以在这里全部移除。",
         },
         permissionBypassHint: "启动 agent 时带上跳过权限确认的参数，启动命令里已选权限模式的除外。",
       },

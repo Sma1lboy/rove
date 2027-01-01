@@ -243,4 +243,4 @@ Files a GitHub issue via `gh issue create` (defaults to `bug`, appends version/O
 ## Internal subcommands
 
 - **`rove pty-host`:** Background process owning terminal PTYs across UI exits and daemon restarts.
-- **`rove hook <verb>`:** Engine activity hook callback (always exits `0`). User-facing verbs: `rove hook cleanup` removes settings-managed Claude hooks after switching to the [Claude Code plugin](CONFIGURATION-INTEGRATIONS.md#claude-code-plugin); `rove hook setup` (deprecated) cleans up legacy worktree-sync hooks.
+- **`rove hook <verb>`:** Engine activity hook callback (always exits `0`). User-facing verbs: `rove hook cleanup` removes settings-managed Claude hooks after switching to the [Claude Code plugin](CONFIGURATION-INTEGRATIONS.md#claude-code-plugin); `rove hook cleanup --all` takes Rove's hooks and skill out of every engine ([what they are](CONFIGURATION-INTEGRATIONS.md#what-rove-adds-to-your-engines)); `rove hook setup` (deprecated) cleans up legacy worktree-sync hooks.
