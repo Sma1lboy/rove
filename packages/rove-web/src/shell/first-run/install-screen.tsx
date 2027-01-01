@@ -36,7 +36,7 @@ import {
 import { tc } from "../tui-copy.ts"
 import { AgentRow } from "./agent-row.tsx"
 import { accountOf, sourceOf, tintOf } from "./agents.ts"
-import { FirstDraft, firstDraft } from "./first-draft.tsx"
+import { FirstDraft, firstDraft, takeFirstDraft } from "./first-draft.tsx"
 import { LackLine, asked, lackPressLabel, solveLack } from "./lack.tsx"
 import { setUpAgent } from "./set-up-path.ts"
 import { signInTo } from "./sign-in.ts"
@@ -126,6 +126,7 @@ export function InstallScreen({ model }: { model: AppModel }) {
   const flowsNow = useStore(flows)
   const picked = useStore(chosen)
   const asks = useStore(asked)
+  const words = useStore(firstDraft)
   const watching = Object.values(flowsNow).some((flow) => flow.began || flow.signing) || Object.keys(asks).length > 0
   const { env, rows, failed, again } = useEnv(model, watching, paused)
   const id = picked ?? (env ? firstAgent(env) : "claude")
@@ -167,7 +168,6 @@ export function InstallScreen({ model }: { model: AppModel }) {
       flows.set({})
       chosen.set(null)
       asked.set({})
-      firstDraft.set("")
     },
     [],
   )
@@ -177,14 +177,16 @@ export function InstallScreen({ model }: { model: AppModel }) {
     if (sent.current) return
     sent.current = true
     setTimeout(() => setLeaving(true), hold)
-    setTimeout(() => {
-      flows.set({})
-      chosen.set(null)
-      const repo = env?.start?.repo
-      const prompt = firstDraft.get().trim()
-      firstDraft.set("")
-      openNewSessionFrom({ engine: id, ...(repo ? { repo } : { ungrouped: true }), ...(prompt ? { prompt } : {}) })
-    }, hold + LEAVE_MS)
+    setTimeout(
+      () =>
+        void takeFirstDraft().then((prompt) => {
+          flows.set({})
+          chosen.set(null)
+          const repo = env?.start?.repo
+          openNewSessionFrom({ engine: id, ...(repo ? { repo } : { ungrouped: true }), ...(prompt ? { prompt } : {}) })
+        }),
+      hold + LEAVE_MS,
+    )
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaves once, when the last step lands
   useEffect(() => {
@@ -411,7 +413,7 @@ export function InstallScreen({ model }: { model: AppModel }) {
             ))}
           </div>
         )}
-        {flow.began && stage !== "done" && env !== null && <FirstDraft name={name} />}
+        {(flow.began || words !== "") && env !== null && <FirstDraft name={name} />}
       </div>
     </div>
   )

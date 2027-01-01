@@ -5,11 +5,38 @@ import { FR_DRAFT, FR_DRAFT_NOTE, FR_SAY } from "../../ui/pages/first-run.ts"
 
 export const firstDraft = createStore("")
 
+let composing = false
+let waiting: (() => void)[] = []
+function composed(now: boolean): void {
+  composing = now
+  if (now) return
+  const go = waiting
+  waiting = []
+  setTimeout(() => {
+    for (const run of go) run()
+  }, 0)
+}
+
+export function takeFirstDraft(): Promise<string> {
+  const take = () => {
+    const words = firstDraft.get().trim()
+    firstDraft.set("")
+    return words
+  }
+  if (!composing) return Promise.resolve(take())
+  return new Promise((resolve) => waiting.push(() => resolve(take())))
+}
+
 export function FirstDraft({ name }: { name: string }) {
   const words = useStore(firstDraft)
   const label = t("firstRun.draftLabel", { name })
   return (
-    <div className={FR_DRAFT} data-field="first-draft">
+    <div
+      className={FR_DRAFT}
+      data-field="first-draft"
+      onCompositionStart={() => composed(true)}
+      onCompositionEnd={() => composed(false)}
+    >
       <p className={FR_SAY}>{label}</p>
       <TextArea
         label={label}

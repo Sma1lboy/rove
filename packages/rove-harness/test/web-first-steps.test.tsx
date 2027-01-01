@@ -9,6 +9,7 @@ import { AppModel } from "rove-web/src/model.ts"
 import { prefsStore } from "rove-web/src/settings/prefs.ts"
 import { EnginesSection } from "rove-web/src/settings/settings-engines.tsx"
 import { openSettings } from "rove-web/src/shell/lazy-views.tsx"
+import { firstDraft } from "rove-web/src/shell/first-run/first-draft.tsx"
 import { WelcomePane } from "rove-web/src/shell/welcome-view.tsx"
 import { useStore } from "rove-web/src/store.ts"
 import { EngineFailure } from "rove-web/src/terminal/failure/engine-failure.tsx"
@@ -282,12 +283,40 @@ test("what is written while the agent installs is in the new session's message b
   await act(async () => held["engine.install"]?.resolve({ installed: true }))
   await lookAgain()
   expect(stage()).toBe("done")
-  expect(container.querySelector("[data-field=first-draft]")).toBeNull()
+  const type = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, text)
+      area?.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  await type("list three things, then pick one")
+  await act(async () => area?.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })))
   await act(async () => vi.advanceTimersByTime(2000))
-  expect(newSession.get()).toMatchObject({ engine: "claude", prompt: "list three things to do first" })
+  expect(stage()).toBe("done")
+  await type("list three things, then pick one 好")
+  await act(async () => area?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })))
+  await act(async () => vi.advanceTimersByTime(10))
+  expect(newSession.get()).toMatchObject({ engine: "claude", prompt: "list three things, then pick one 好" })
   expect(asked(model).filter((line) => line.startsWith("task."))).toEqual([])
   newSession.set(null)
   vi.useRealTimers()
+})
+
+test("what was written is still there after a look elsewhere", async () => {
+  env = { engines: [], signedOut: [], git: true, start: null }
+  await show((m) => <WelcomePane model={m} />)
+  await press(container.querySelector("[data-field=first-run-install]"))
+  env = { engines: [], signedOut: [claude], git: true, start: null }
+  await act(async () => held["engine.install"]?.resolve({ installed: true }))
+  await lookAgain()
+  const area = container.querySelector<HTMLTextAreaElement>("[data-field=first-draft] textarea")
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, "keep me")
+    area?.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  await act(async () => root?.unmount())
+  await show((m) => <WelcomePane model={m} />)
+  expect(container.querySelector<HTMLTextAreaElement>("[data-field=first-draft] textarea")?.value).toBe("keep me")
+  firstDraft.set("")
 })
 
 test("a computer that had git from the start shows no step for it, and an agent that turns up after a failed install starts a session", async () => {
