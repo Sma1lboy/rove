@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { delimiter } from "node:path"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { firstOnPath } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
+import { probe } from "./probe.ts"
 
 export interface SystemFacts {
   readonly platform: NodeJS.Platform
@@ -16,6 +17,7 @@ export interface GitInstall {
   readonly system?: "nixos" | "immutable" | "unknown"
 }
 
+const PASSWORD_PROBE_MS = 5000
 const MAC_COMMAND = "xcode-select --install"
 const WINDOWS_GIT_COMMAND = "winget install --id Git.Git -e --source winget"
 export const WINDOWS_NODE_COMMAND = "winget install --id OpenJS.NodeJS.LTS -e --source winget"
@@ -69,9 +71,27 @@ function osField(osRelease: string, name: string): string {
   return (line?.slice(name.length + 1) ?? "").replaceAll(/["'\r]/g, "").toLowerCase()
 }
 
+const mayRun = new Map<string, Promise<boolean>>()
+
+export async function installsWithoutPassword(facts: SystemFacts = systemFacts()): Promise<boolean> {
+  if (facts.root) return true
+  const helper = rootHelper(facts)
+  if (!helper) return false
+  const known = mayRun.get(helper)
+  if (known) return known
+  const asked = probe(helper, ["-n", "true"], PASSWORD_PROBE_MS).then(
+    ({ code }) => code === 0,
+    () => false,
+  )
+  mayRun.set(helper, asked)
+  return asked
+}
+
+const rootHelper = (facts: SystemFacts): string | undefined => ["sudo", "doas"].find(facts.has)
+
 function asRoot(commands: readonly string[], facts: SystemFacts): string {
   if (facts.root) return commands.join("; ")
-  const helper = ["sudo", "doas"].find(facts.has)
+  const helper = rootHelper(facts)
   if (helper) return commands.map((command) => `${helper} ${command}`).join("; ")
   return `su - -c '${commands.join("; ")}'`
 }

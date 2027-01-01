@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { createEngineInstallOps, runInstaller } from "../src/ops/settings/engine-install.ts"
+import { createEngineInstallOps } from "../src/ops/settings/engine-install.ts"
+import { runInstaller } from "../src/ops/settings/install-job.ts"
 import type { OpContext } from "../src/ops/types.ts"
 
 function setup(over: { found?: boolean; npm?: boolean; works?: boolean } = {}) {

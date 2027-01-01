@@ -50,6 +50,7 @@ export const en = {
 
     humanOnlyWhy: "doctor does not install software or log in to accounts for you",
     git: "git is not on PATH",
+    gitInstallTitle: "Install git",
     gitAction: "install git with your OS package manager",
     gitActionMac: "xcode-select --install (Apple's command line tools include git)",
     gitActionWindows: "{command} (or download Git for Windows from https://git-scm.com/download/win)",
@@ -119,6 +120,7 @@ export const zh: typeof en = {
 
     humanOnlyWhy: "doctor 不会替你安装软件或登录账号",
     git: "PATH 上找不到 git",
+    gitInstallTitle: "安装 git",
     gitAction: "用你的系统包管理器安装 git",
     gitActionMac: "xcode-select --install（Apple 的命令行工具里带 git）",
     gitActionWindows: "{command}（或从 https://git-scm.com/download/win 下载 Git for Windows）",
