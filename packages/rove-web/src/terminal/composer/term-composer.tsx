@@ -18,14 +18,7 @@ import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "../../transcript/attachments.tsx"
 import { EngineChips, ModeChip, useChatPicker } from "../../transcript/chat-tools.tsx"
-import {
-  answerAsk,
-  headlessLive,
-  liveKey,
-  questionNow,
-  skipOf,
-  useHeadlessLive,
-} from "../../transcript/headless-live.ts"
+import { headlessLive, liveKey, questionNow, skipOf, useHeadlessLive } from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
 import { cancelFollowUp, putBack } from "../../transcript/queue/follow-ups.ts"
@@ -292,12 +285,10 @@ export function TermComposer({
   }
   const onEscape = (): boolean => {
     if (!empty) return false
-    const skip = [...(stack.current?.querySelectorAll<HTMLElement>("[data-ask-skip]") ?? [])]
-      .filter((x) => !x.closest("[aria-hidden]"))
-      .at(-1)
-    if (skip) skip.click()
-    else if (skipOf(live?.ask) !== undefined)
-      void answerAsk(model, taskId, tabId, live?.ask?.id, "deny").catch(() => {})
+    const asked =
+      skipOf(live?.ask) !== undefined ||
+      [...(stack.current?.querySelectorAll("[data-ask-skip]") ?? [])].some((x) => !x.closest("[aria-hidden]"))
+    if (asked) (document.activeElement as HTMLElement | null)?.blur()
     else if (running && !stopping) stop()
     else return false
     return true

@@ -63,19 +63,26 @@ async function chat(
     act(async () => void from?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, repeat })))
   const shown = (question: string) =>
     [...container.querySelectorAll("p")].some((p) => p.textContent === question && !p.closest("[aria-hidden]"))
-  return { did, esc, shown, field: () => container.querySelector("textarea") }
+  const cross = () => container.querySelector<HTMLElement>("[data-ask-skip]:not([aria-hidden] *)")
+  const skip = () => act(async () => cross()?.click())
+  return { did, esc, shown, cross, skip, field: () => container.querySelector("textarea") }
 }
 
-test("Esc skips the open question first and only the next Esc stops the turn; undo brings the question back", async () => {
-  const { did, esc, shown, field } = await chat([card("g-1")])
+test("Esc answers nothing and stops nothing while a question is open; the × skips it, undo brings it back, and then Esc stops the turn", async () => {
+  const { did, esc, shown, cross, skip, field } = await chat([card("g-1")])
+  await act(async () => field()?.focus())
   await esc(field())
-  await esc(field(), true)
+  expect(document.activeElement).not.toBe(field())
+  await esc(cross())
+  expect(shown("g-1?")).toBe(true)
+  expect(did()).toEqual([])
+  await skip()
   expect(shown("g-1?")).toBe(false)
   expect(did()).toEqual([["gate.skip", ["g-1"]]])
   await act(async () => toasts.get()[0]?.action?.run())
   expect(did().at(-1)).toEqual(["gate.unskip", ["g-1"]])
   expect(shown("g-1?")).toBe(true)
-  await esc(container.querySelector("[data-ask-skip]:not([aria-hidden] *)"))
+  await skip()
   await esc(field())
   expect(did().slice(2)).toEqual([["gate.skip", ["g-1"]], "tab.interrupt"])
 })
@@ -87,10 +94,10 @@ test("with something typed, Esc in the message box leaves both the question and 
   expect(did()).toEqual([])
 })
 
-test("Esc skips the engine's own question, never answers a permission card, and a held card has no skip button", async () => {
+test("Esc leaves the engine's own question alone, stops the turn at a permission card, and a held card has no skip button", async () => {
   const question = await chat([], { id: "q", title: "Which?", body: [], options: [{ key: "0", label: "A" }], question: true })
   await question.esc(question.field())
-  expect(question.did()).toEqual(["live.control"])
+  expect(question.did()).toEqual([])
   await act(async () => root?.unmount())
   const approval = await chat([card("g-2", { held: true })], {
     id: "p",
@@ -106,10 +113,10 @@ test("Esc skips the engine's own question, never answers a permission card, and 
 
 test("undoing a skip shows the question at once and hides it again when the undo is refused", async () => {
   const unskip = Promise.withResolvers<unknown>()
-  const { did, esc, shown, field } = await chat([card("g-undo")], null, (op) =>
+  const { did, skip, shown } = await chat([card("g-undo")], null, (op) =>
     op === "gate.unskip" ? unskip.promise : Promise.resolve({}),
   )
-  await esc(field())
+  await skip()
   expect(shown("g-undo?")).toBe(false)
   await act(async () => {
     toasts.get()[0]?.action?.run()
