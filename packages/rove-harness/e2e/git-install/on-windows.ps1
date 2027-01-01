@@ -13,10 +13,11 @@ Rename-Item "C:\Program Files\nodejs" "nodejs-gone"
 `$env:USERPROFILE = [Environment]::GetFolderPath("UserProfile")
 `$env:HOMEDRIVE = `$env:USERPROFILE.Substring(0, 2)
 `$env:HOMEPATH = `$env:USERPROFILE.Substring(2)
-`$env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
-`$env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
+`$env:APPDATA = "`$env:USERPROFILE\AppData\Roaming"
+`$env:LOCALAPPDATA = "`$env:USERPROFILE\AppData\Local"
 `$env:TEMP = "`$env:LOCALAPPDATA\Temp"
 `$env:TMP = `$env:TEMP
+New-Item -ItemType Directory -Force `$env:APPDATA, `$env:TEMP | Out-Null
 Remove-Item Env:SHELL, Env:HOME, Env:GIT_INSTALL_ROOT -ErrorAction SilentlyContinue
 whoami /groups | findstr /c:"Mandatory Label" /c:"BUILTIN\Administrators"
 Set-Location "$rove"
