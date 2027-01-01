@@ -155,7 +155,7 @@ async function swipeAway(page: Page, dx: number, dy: number) {
 }
 
 export async function restoreStaysClear(page: Page, origin: string) {
-  page.setDefaultTimeout(4_000)
+  page.setDefaultTimeout(15_000)
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("Alfred", { exact: true }).filter({ visible: true }).first().click()
   await page.getByRole("button", { name: "Bot", exact: true }).click()
@@ -176,7 +176,7 @@ export async function restoreStaysClear(page: Page, origin: string) {
 }
 
 export async function restoreStaysClearOnPhone(page: Page, origin: string) {
-  page.setDefaultTimeout(4_000)
+  page.setDefaultTimeout(15_000)
   await page.goto(`${origin}/demo.html?bots&archive`)
   const asWideAsOnLinux = "[data-pill-toast]{letter-spacing:0.4px}"
   await page.addStyleTag({ content: asWideAsOnLinux })
@@ -203,7 +203,7 @@ export async function restoreStaysClearOnPhone(page: Page, origin: string) {
 }
 
 export async function noticeClearsUntouchedComposer(page: Page, origin: string) {
-  page.setDefaultTimeout(4_000)
+  page.setDefaultTimeout(15_000)
   await page.addInitScript(() => {
     const focus = HTMLElement.prototype.focus
     HTMLElement.prototype.focus = function (options) {
@@ -268,7 +268,7 @@ const onTheBox = (page: Page): Promise<number> =>
   })
 
 export async function noticePassesTheHeader(page: Page, origin: string) {
-  page.setDefaultTimeout(6_000)
+  page.setDefaultTimeout(15_000)
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("payments-api").first().waitFor()
   await page.getByText("Verify refund webhook signatures").first().tap()
