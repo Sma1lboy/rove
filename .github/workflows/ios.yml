@@ -103,8 +103,10 @@ jobs:
           rc=0
           xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd \
             build-for-testing > /tmp/build.log 2>&1 || { tail -30 /tmp/build.log; exit 1; }
-          for round in 1 2 3 4; do
-            xcrun simctl uninstall "$SIM_UDID" run.rove.app || true
+          for round in 1 2 3; do
+            xcrun simctl shutdown "$SIM_UDID" || true
+            xcrun simctl erase "$SIM_UDID"
+            xcrun simctl bootstatus "$SIM_UDID" -b > /dev/null
             echo "-- round $round" >> "$GITHUB_WORKSPACE/shots/asked.txt"
             rm -rf /tmp/ios.xcresult
             one=0
