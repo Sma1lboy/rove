@@ -36,6 +36,12 @@ function emit(value: unknown, opts: OutputOpts): void {
   writeJson(opts.envelope ? successEnvelope(payload) : payload, opts.pretty)
 }
 
+function finish(result: unknown, opts: OutputOpts): void {
+  emit(result, opts)
+  const failures = result && typeof result === "object" && "failures" in result ? result.failures : 0
+  if (typeof failures === "number" && failures > 0) throw new Exit(3)
+}
+
 class Exit {
   constructor(readonly code: number) {}
 }
@@ -223,8 +229,9 @@ async function runApi(argv: readonly string[]): Promise<void> {
 
   try {
     const result = await callVerb(verb, parsed.flags, { client: session?.client ?? null })
-    emit(result, out)
+    finish(result, out)
   } catch (err) {
+    if (err instanceof Exit) throw err
     if (err instanceof ApiError && (err.code === "PARTIAL_FANOUT" || err.code === "SKIPPED")) {
       if (out.envelope) writeJson(errorEnvelope(err), out.pretty)
       else emit(err.data, out)
@@ -285,7 +292,7 @@ async function runForwarded(
     fail(apiErr.message, apiErr.code, out, USAGE_ERROR_CODES.has(apiErr.code) ? 2 : 1, apiErr.data)
   }
   if (envelope.ok) {
-    emit(envelope.result, out)
+    finish(envelope.result, out)
     return
   }
   const { message, code, ...data } = envelope.error
