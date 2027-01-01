@@ -289,6 +289,7 @@ async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const res = await ctx.api.rpc<{ taskId: string }>("task.openDir", {
     dir: home,
     noProject: true,
+    ...(a.shell === true ? { shell: true } : {}),
     vendor: picked ?? taskOpDeps.preferredEngine(),
     ...(mdl ? { model: mdl } : {}),
     ...(effort ? { effort } : {}),

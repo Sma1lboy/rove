@@ -230,14 +230,21 @@ function stepAntigravity(
       return state
     }
     const { callId, questions } = call
+    const { output, message } = antigravityAnswers(questions, text)
     push(state, {
       role: "user",
-      blocks: [{ type: "tool_result", callId, output: antigravityAnswers(questions, text), isError: false }],
+      blocks: [{ type: "tool_result", callId, output, isError: false }],
       timestamp,
       sessionId,
     })
+    if (message) state.messages.push(...userMessages(message, completedAt(text) ?? timestamp, sessionId))
   }
   return state
+}
+
+const completedAt = (output: string): string | null => {
+  const at = Date.parse(/^Completed At: (\S+)/m.exec(output)?.[1] ?? "")
+  return Number.isNaN(at) ? null : new Date(at).toISOString().replace(".000Z", "Z")
 }
 
 export const antigravityFold = (sessionId: string, encoded = true): JsonlFold<AntigravityState> => ({
@@ -256,6 +263,21 @@ export function parseAntigravityTranscript(raw: string, sessionId: string, encod
     at += Buffer.byteLength(line) + 1
   }
   return state.messages
+}
+
+const LAST_MESSAGES = 20
+
+export async function writtenCallId(
+  session: string,
+  asked: { readonly questions: readonly { readonly question: string }[] },
+): Promise<string | null> {
+  const window = await antigravityHistoryReader()
+    .readHistoryWindow?.(session, { limit: LAST_MESSAGES })
+    .catch(() => null)
+  const calls = (window?.messages ?? []).flatMap(({ blocks }) => blocks.filter((block) => block.type === "tool_call"))
+  const last = calls.findLast(({ input }) => Array.isArray((input as { questions?: unknown } | null)?.questions))
+  const first = (last?.input as { questions: { question?: unknown }[] } | undefined)?.questions[0]?.question
+  return last && String(first ?? "").trim() === asked.questions[0]?.question ? last.callId : null
 }
 
 export function parseAntigravitySessionModel(raw: string): string | null {

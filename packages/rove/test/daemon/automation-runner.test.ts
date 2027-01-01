@@ -141,6 +141,20 @@ describe("runAutomationOnce", () => {
     expect(store.runsFor(a.id)[0]).toMatchObject({ blocked: { reason: "busy" }, error: "skipped: busy" })
   })
 
+  it.each([
+    ["text and then a verdict", `echo looking; echo '{"run":false,"reason":"busy"}'`, "skipped_blocked"],
+    ["text only", "echo nothing to do", "skipped_blocked"],
+    ["a rove api result with failed items", `echo '{"count":2,"failures":1,"results":[]}'`, "script_failed"],
+    ["such a result, cut because it is long", `echo '"status":"failed"}]}'`, "script_failed"],
+  ])("a script that exits 3 after %s", async (_name, command, status) => {
+    const store = await tempStore()
+    const { deps } = fakeDeps({ store })
+    const a = await store.create(
+      automation({ prompt: "", script: { command: `${command}; exit 3`, timeoutSeconds: 10 } }),
+    )
+    expect(await runAutomationOnce(deps, a, { scheduledFor: NOW, trigger: "manual" })).toBe(status)
+  })
+
   it("ignores the precheck on a manual trigger", async () => {
     const store = await tempStore()
     const { deps, created } = fakeDeps({ store })

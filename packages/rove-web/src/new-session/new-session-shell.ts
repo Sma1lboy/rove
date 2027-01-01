@@ -53,7 +53,7 @@ export async function startShell(
   }
   const { taskId } =
     place === null
-      ? await request<{ taskId: string }>("task.openScratch", line ? { title } : {}) // act-ok: 3 starting shell shows busy
+      ? await request<{ taskId: string }>("task.openScratch", { shell: true, ...(line ? { title } : {}) }) // act-ok: 3 starting shell shows busy
       : await request<{ taskId: string }>("task.openCheckout", { repo: place, title }) // act-ok: 3 starting shell shows busy
   /* act-ok: 3 starting shell shows busy */
   await request("tab.new", { taskId, kind: "shell", own: true, ...run })

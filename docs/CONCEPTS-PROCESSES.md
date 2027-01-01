@@ -30,6 +30,7 @@ See [Sessions](SESSIONS.md) for persistence and reboot rules.
 |---|---|
 | Session index | `~/.rove/tasks.json` |
 | Worktrees | `~/.rove/worktrees/<repo-key>/<task-slug>/` |
+| Folders of sessions started without one | `~/.rove/sessions/<date>-<random>/` |
 | Issue store | `~/.rove/issues.json` |
 | Daemon socket and log | `~/.rove/daemon.sock`, `~/.rove/daemon.log` |
 | Settings | `~/.config/rove/state.json` (`rove config`) |

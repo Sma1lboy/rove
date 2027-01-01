@@ -8,7 +8,7 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 
 | Button | What it does |
 |---|---|
-| **Choose folder** | A saved workspace, any folder, or no folder |
+| **Choose folder** | A saved workspace, any folder, or no folder (the session gets an [empty one of its own](CONCEPTS.md#ungrouped-sessions-and-status)) |
 | **Worktree** | On: a new branch in its own copy. Off: your current checkout |
 | Branch name | The branch the new one starts from |
 | Engine | The agent that runs, its model and reasoning effort, and **Compare engines** |

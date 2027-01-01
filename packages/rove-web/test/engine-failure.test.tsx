@@ -115,7 +115,7 @@ test("Sign in on a session's card runs under that session, and every shell it op
   ])
   sent.length = 0
   expect(await fixShell(request, request, "claude auth login")).toBe("S1")
-  expect(sent[0]).toEqual(["task.openScratch", { title: "claude auth login" }])
+  expect(sent[0]).toEqual(["task.openScratch", { shell: true, title: "claude auth login" }])
 })
 
 test("a session out of quota mid-turn offers the same next steps in its chat as in its terminal", () => {

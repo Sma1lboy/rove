@@ -6,7 +6,8 @@ export const en = {
   forgetProjectConfirm: "remove",
   deleteTitle: 'Remove session "{title}"?',
   deleteTitleDir: 'Remove session "{title}"?',
-  deleteBodyDir: "Ends this session and closes all its tabs. Nothing on disk changes: the folder and its files stay.",
+  deleteBodyDir:
+    "Ends this session and closes all its tabs. Your files stay where they are. A folder Rove made for it goes only if it is empty.",
   deleteBodyTask: "Ends this session, closes all its tabs and removes its worktree folder. The git branch stays.",
   deleteBodyRemote: "Ends this session, closes all its tabs and removes its worktree folder on {machine}.",
   deleteBodySandbox:
@@ -57,7 +58,7 @@ export const zh: typeof en = {
   forgetProjectConfirm: "移除",
   deleteTitle: "移除会话「{title}」？",
   deleteTitleDir: "移除会话「{title}」？",
-  deleteBodyDir: "结束这个会话，关闭它的所有标签页。磁盘上什么都不动：文件夹和里面的文件都会保留。",
+  deleteBodyDir: "结束这个会话，关闭它的所有标签页。文件都会保留。Rove 为它建的文件夹，只有空着才会删掉。",
   deleteBodyTask: "结束这个会话，关闭它的所有标签页，并删除它的 worktree 文件夹。git 分支会保留。",
   deleteBodyRemote: "结束这个会话，关闭它的所有标签页，并删除它在 {machine} 上的 worktree 文件夹。",
   deleteBodySandbox:

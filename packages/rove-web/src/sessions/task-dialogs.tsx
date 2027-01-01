@@ -171,7 +171,7 @@ export async function openTab(
 
 export async function openScratchShell(model: AppModel): Promise<void> {
   await once("scratch", t("menu.newShell"), async () => {
-    const made = await model.client.request<{ taskId: string }>("task.openScratch", {})
+    const made = await model.client.request<{ taskId: string }>("task.openScratch", { shell: true })
     await openTab(model, made.taskId, { kind: "shell" })
   })
 }

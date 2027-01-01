@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { sessionFoldersRoot } from "@sma1lboy/rove-daemon/daemon/worktree/session-folder.ts"
 import { pathSyntax, pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { homeDir, legacyRoveStateDir, roveStateDir } from "../../env.ts"
 
@@ -45,7 +46,7 @@ export function pathRejection(absPath: string, intent: ProjectIntent = "derived"
       .some((s) => THROWAWAY_SEGMENTS.has(s))
   )
     return "insideSandbox"
-  if (!isInside(raw, join(roveStateDir(), "repos"))) {
+  if (!isInside(raw, join(roveStateDir(), "repos")) && !pathWithin(sessionFoldersRoot(), raw)) {
     for (const root of roveInternalRoots()) {
       if (isInside(raw, root)) return "roveInternal"
     }

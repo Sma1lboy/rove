@@ -1,4 +1,6 @@
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
+import { messageTag } from "../../../cards/react.ts"
+import { ASK_DEFERRED, ASK_DISMISSED, ASK_IN_WORDS } from "../../headless/live.ts"
 
 export interface AntigravityCall {
   readonly name: string
@@ -77,10 +79,37 @@ export function antigravityCall(tool: string, args: unknown): AntigravityCall {
   return { name, input: known({ description: given.toolSummary, ...input }) }
 }
 
-export function antigravityAnswers(questions: unknown, output: string): string {
-  if (!Array.isArray(questions)) return output
-  return output.replace(/^A(\d+): (.*)$/gm, (line, n: string, answer: string) => {
-    const question = (questions[Number(n) - 1] as { question?: unknown } | undefined)?.question
-    return typeof question === "string" ? `${JSON.stringify(question)}=${JSON.stringify(answer)}` : line
+const LEFT = [ASK_IN_WORDS, ASK_DEFERRED, ASK_DISMISSED]
+
+function givenAnswer(body: string, count: number): string | null {
+  const marks = Array.from({ length: count }, (_, i) => `${i ? "\n" : ""}A${i + 1}: `)
+  const size = (body.length - marks.join("").length) / count
+  const answer = body.slice(4, 4 + size)
+  return marks.map((mark) => mark + answer).join("") === body ? answer : null
+}
+
+export interface AskResult {
+  readonly output: string
+  readonly message?: string
+}
+
+export function antigravityAnswers(questions: unknown, output: string): AskResult {
+  const at = Array.isArray(questions) ? output.search(/^A1: /m) : -1
+  if (!Array.isArray(questions) || at < 0) return { output }
+  const head = output.slice(0, at)
+  const asked = questions.map((one) => String((one as { question?: unknown } | null)?.question ?? ""))
+  const answer = givenAnswer(output.slice(at), asked.length)
+  if (answer !== null) {
+    if (messageTag(answer)) return { output: head + ASK_IN_WORDS, message: answer }
+    if (LEFT.some((left) => answer.startsWith(left))) {
+      const [left = "", ...rest] = answer.split("\n\n")
+      return { output: head + left, ...(rest.length > 0 ? { message: rest.join("\n\n") } : {}) }
+    }
+    if (asked.length > 1 && answer.startsWith(`${JSON.stringify(asked[0])}=`)) return { output: head + answer }
+  }
+  const lines = output.slice(at).replace(/^A(\d+): (.*)$/gm, (line, n: string, label: string) => {
+    const question = asked[Number(n) - 1]
+    return question ? `${JSON.stringify(question)}=${JSON.stringify(label)}` : line
   })
+  return { output: head + lines }
 }
