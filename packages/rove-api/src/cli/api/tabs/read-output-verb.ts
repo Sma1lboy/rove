@@ -35,7 +35,7 @@ export const READ_OUTPUT_VERB: VerbSpec = {
   brief: "Read what a task's engine did; --final returns only its last message.",
   group: "read",
   summary:
-    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. --final returns only the last assistant message, the cheap way to read what a finished task concluded. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's first page (no --cursor, no --source) carries `startedOver: true` when a conversation in its home ended before the one shown began (after /clear).",
+    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. --final returns only the last assistant message, the cheap way to read what a finished task concluded, and what the person answered it on the way. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's first page (no --cursor, no --source) carries `startedOver: true` when a conversation in its home ended before the one shown began (after /clear).",
   flags: [
     {
       name: "task-id",
@@ -76,7 +76,7 @@ export const READ_OUTPUT_VERB: VerbSpec = {
       name: "final",
       type: "bool",
       description:
-        "Return only `.final` ({ index, at, text }): the last message the engine wrote, up to 16k characters with the middle of a longer one left out (null when it wrote none). An engine with no structured history answers with its terminal tail as usual.",
+        "Return only `.final` ({ index, at, text }): the last message the engine wrote, up to 16k characters with the middle of a longer one left out (null when it wrote none). `.answered` ({ at, questions, answer }) lists what the person already answered when the engine asked in its question card, so do not ask it again or say it was never asked. An engine with no structured history answers with its terminal tail as usual.",
     },
     {
       name: "limit",
