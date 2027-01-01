@@ -1,5 +1,6 @@
 export const en = {
   address: "Address",
+  clearAddress: "Clear address",
   placeholder: "https://… or localhost:3000",
   back: "Back",
   forward: "Forward",
@@ -131,6 +132,7 @@ export const en = {
 
 export const zh: typeof en = {
   address: "地址",
+  clearAddress: "清空地址",
   placeholder: "https://… 或 localhost:3000",
   back: "后退",
   forward: "前进",
