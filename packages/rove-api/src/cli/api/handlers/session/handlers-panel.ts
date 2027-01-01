@@ -1,7 +1,11 @@
-import { isAbsolute, join, relative, sep } from "node:path"
+import { realpath } from "node:fs/promises"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { addGroupPage } from "@sma1lboy/rove-core/bots/group-pages.ts"
+import type { GroupPage } from "@sma1lboy/rove-core/bots/group.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { validPath } from "@sma1lboy/rove-daemon/daemon/contracts/panel-target.ts"
+import { type GroupSeat, groupSeat } from "../../bot-group/group-seat.ts"
 import { F, VerbArgs } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../../verbs/types.ts"
 import { REVIEW_VERBS } from "../../verbs/verbs-review.ts"
@@ -19,12 +23,29 @@ export const VIEWERS_VERB: VerbSpec = {
   handler: (ctx) => simpleRpc(ctx, "ui.viewers", { taskId: ctx.args.str("task-id") }),
 }
 
-export async function showPanel(
-  ctx: VerbContext,
-  target: { view?: string; url?: string; path?: string },
-): Promise<Record<string, unknown>> {
+interface PanelTarget {
+  readonly view?: string
+  readonly url?: string
+  readonly path?: string
+}
+
+export async function showPanel(ctx: VerbContext, target: PanelTarget): Promise<Record<string, unknown>> {
+  const seat = await groupSeat(ctx)
+  if (seat) return showInGroup(ctx, seat, target)
   return simpleRpc(ctx, "panel.show", { taskId: await requireTargetTaskId(ctx), ...target })
 }
+
+async function showInGroup(ctx: VerbContext, seat: GroupSeat, target: PanelTarget): Promise<Record<string, unknown>> {
+  const taskId = seat.me.taskId
+  const reply = isAbsolute(target.path ?? "")
+    ? { target: { taskId, ...target }, shown: 0, phones: 0, remembered: 0, viewers: [] }
+    : await simpleRpc<Record<string, unknown>>(ctx, "panel.show", { taskId, ...target })
+  addGroupPage(seat.groupId, taskId, (reply.target ?? { taskId, ...target }) as GroupPage, seat.thread)
+  return { ...reply, note: GROUP_NOTE }
+}
+
+const GROUP_NOTE =
+  "ready, and not open yet: your next message in the group carries a button that opens it with one tap. Post that message now"
 
 const READ_FILE = REVIEW_VERBS.find(({ name }) => name === "worktree-file") as VerbSpec
 
@@ -63,12 +84,20 @@ async function pageAt(ctx: VerbContext, taskId: string, typed: string): Promise<
   return page
 }
 
+async function groupPath(typed: string, view: string): Promise<string | null> {
+  const draft = await realpath(process.cwd())
+  const real = await realpath(resolve(draft, typed)).catch(() => null)
+  if (real === null || (real !== draft && !real.startsWith(draft + sep))) return null
+  if (view !== "browser" || /\.html?$/i.test(real)) return real
+  return realpath(join(real, "index.html")).catch(() => null)
+}
+
 export const PANEL_SHOW_VERB: VerbSpec = {
   name: "panel-show",
   brief: "Bring up the web side panel on a view of a task.",
   group: "drive",
   summary:
-    'Bring up the web side panel on a view of a task: the Browser (--url, or --path for a plain HTML file that needs no server), a file in the Files view or the Diff view (--path). A web page on that task opens it once (no focus steal, no task switch; a view the person closed stays closed). With no such page it is kept, across daemon restarts too, and opens when the person looks at the task. A TUI or phone has no panel. Task defaults to $ROVE_TASK_ID, then the active task. Returns { note (what happened, in plain words), shown (pages that open it now), remembered (web pages connected, on any task), viewers (as `viewers`, for the task, `panelOpen` as it is after this command), url? { reachable, frameable, via?, iframeBlocked?, reason? } }. `url.via: "proxy"` = remote viewer reaches localhost via the bridge proxy; `url.via: "native"` = Rove Desktop renders natively without iframe limits.',
+    'Bring up the web side panel on a view of a task: the Browser (--url, or --path for a plain HTML file that needs no server), a file in the Files view or the Diff view (--path). A web page on that task opens it once (no focus steal, no task switch; a view the person closed stays closed). With no such page it is kept, across daemon restarts too, and opens when the person looks at the task. A TUI has no panel. On a phone nothing opens by itself: the step in the chat becomes a button that shows the page. From a bot running in a group chat, its next message there carries that button. Task defaults to $ROVE_TASK_ID, then the active task. Returns { target (what was shown), note (what happened, in plain words), shown (pages that open it now), phones (phones with the session open, never counted in `shown`), remembered (web pages connected, on any task), viewers (as `viewers`, for the task, `panelOpen` as it is after this command), url? { reachable, frameable, via?, iframeBlocked?, reason? } }. `url.via: "proxy"` = remote viewer reaches localhost via the bridge proxy; `url.via: "native"` = Rove Desktop renders natively without iframe limits.',
   flags: [
     F.taskId(false),
     {
@@ -97,7 +126,10 @@ export const PANEL_SHOW_VERB: VerbSpec = {
     if (path === undefined) return showPanel(ctx, { view, url })
     if (view === "browser" && url !== undefined)
       throw new ApiError("the Browser view takes --url or --path, not both", "BAD_FLAG")
-    const taskId = await requireTargetTaskId(ctx)
+    const seat = await groupSeat(ctx)
+    const made = seat && view !== "diff" ? await groupPath(path, view ?? "") : null
+    if (made) return showPanel(ctx, { view: "files", path: made })
+    const taskId = seat?.me.taskId ?? (await requireTargetTaskId(ctx))
     if (view === "browser") return showPanel(ctx, { view: "files", path: await pageAt(ctx, taskId, path) })
     return showPanel(ctx, { view, url, path: await insideWorktree(ctx, taskId, path) })
   },

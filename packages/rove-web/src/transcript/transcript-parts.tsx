@@ -284,7 +284,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const sharedByRunningCalls = props.shared
   const waiting =
     props.running === true && (question || (!!props.tool.callId && sharedByRunningCalls?.ask?.id === props.tool.callId))
-  const unseen = rove?.panel === true && /"shown":\s*0\b/.test(props.output ?? "")
+  const narrow = useNarrow()
+  const unseen = !narrow && rove?.panel === true && /"shown":\s*0\b/.test(props.output ?? "")
   const note = question
     ? said
       ? kept.length > 0
@@ -348,7 +349,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const asSaved = tool.summary === props.tool.summary
   const file = asSaved ? namesFile(tool.input) : "file" in tool && tool.file === true
   const verbatim = file || (asSaved && isVerbatim(tool.input))
-  const cut = useNarrow() && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
+  const cut = narrow && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
   const full = tool.full ?? (cut ? tool.summary : undefined)
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null

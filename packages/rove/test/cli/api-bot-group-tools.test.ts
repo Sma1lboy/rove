@@ -7,13 +7,14 @@ import { selfDeps } from "@sma1lboy/rove-api/cli/api/bot-group/group-self.ts"
 import { callDeps } from "@sma1lboy/rove-api/cli/api/bot-group/verbs-group.ts"
 import { appendMemory, readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { shareFiles } from "@sma1lboy/rove-core/bots/group-files.ts"
+import { groupPages, withGroupPages } from "@sma1lboy/rove-core/bots/group-pages.ts"
 import { takeWakes } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { dissolveGroup, postBotMessage, saveGroup } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { type BotGroup, groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
 import { botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { OWNER_BACK } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { expectApiError } from "./api-handler-fixtures.ts"
 
 let home: string
@@ -368,5 +369,55 @@ it("a chat attaches only files the bot made in its group folder", () => {
       expect(() => shareFiles([bad], folder)).toThrow()
   } finally {
     rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+it("a page shown from a group goes with the bot's next message there, also one made in the group's folder", async () => {
+  const group = makeGroup()
+  inGroup(group)
+  const folder = join(home, "draft")
+  mkdirSync(join(folder, "site"), { recursive: true })
+  writeFileSync(join(folder, "site/index.html"), "<p>hi")
+  writeFileSync(join(home, "private.html"), "<p>no")
+  vi.stubEnv("ROVE_TASK_ID", "T-scout")
+  vi.stubEnv("ROVE_TAB_ID", `grp-${group.id}`)
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(folder)
+  const asked: unknown[] = []
+  const daemon = {
+    request: async (name: string, payload: { taskId: string }) => {
+      if (name === "task.get") return { task: { id: payload.taskId, worktreePath: botHome("scout") } }
+      if (name !== "panel.show") return {}
+      asked.push(payload)
+      return { target: payload, shown: 0, phones: 0, remembered: 0, viewers: [], note: "kept" }
+    },
+  } as unknown as DaemonRpc
+  const show = (...args: string[]) => invokeVerb("panel-show", ["--view", "browser", ...args], { client: daemon })
+  try {
+    const page = (await show("--path", "site")) as { note: string; target: { path: string } }
+    expect(page.target.path).toMatch(/draft\/site\/index\.html$/)
+    expect(page.note).toContain("your next message in the group")
+    expect(asked).toEqual([])
+    await expectApiError(() => show("--path", "../private.html"), "BAD_FLAG")
+    await show("--url", "http://localhost:3000/")
+    expect(asked).toEqual([{ taskId: "T-scout", view: "browser", url: "http://localhost:3000/" }])
+
+    const me = { groupId: group.id, taskId: "T-scout" }
+    const post = (text: string) => withGroupPages(me, text, (pages) => pages?.map((p) => p.url ?? p.path))
+    expect(post("[react 👌]")).toBeUndefined()
+    expect(() =>
+      withGroupPages(me, "x", () => {
+        throw new Error("not posted")
+      }),
+    ).toThrow()
+    expect(post("Here it is")).toEqual([page.target.path, "http://localhost:3000/"])
+    expect(groupPages(group.id, "T-scout")).toEqual([])
+    expect(post("Anything else?")).toBeUndefined()
+
+    vi.stubEnv("ROVE_TAB_ID", "tab-1")
+    await show("--url", "http://localhost:3000/")
+    expect(groupPages(group.id, "T-scout")).toEqual([])
+  } finally {
+    cwd.mockRestore()
+    vi.unstubAllEnvs()
   }
 })

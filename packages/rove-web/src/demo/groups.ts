@@ -3,6 +3,7 @@ import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lb
 
 import { t } from "../i18n/index.ts"
 import { archiveDemo, demoFind } from "./group-archive.ts"
+import { demoGroupPage } from "./shown-pages.ts"
 
 const rich = new URLSearchParams(globalThis.location?.search).has("rich")
 const RICH =
@@ -64,6 +65,7 @@ const history = new Map<string, GroupTurn[]>([
             state: "done",
             at: Date.now() - 19 * 60_000,
             text: "Three to start with. They are ready to add.",
+            ...demoGroupPage,
             offer: {
               items: [
                 { kind: "todo", text: "Mock the refund webhook" },

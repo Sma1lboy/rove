@@ -157,6 +157,11 @@ export function openUrl(
   return addTab(col, [url])
 }
 
+export function openBehind(col: BrowserColumn, url: string): BrowserColumn {
+  if (col.tabs.some((tab) => browserUrl(tab) === url)) return col
+  return activateTab(addTab(col, [url]), col.active)
+}
+
 export const jumpInTab = (col: BrowserColumn, url: string, jump: FileJump): BrowserColumn => ({
   ...col,
   tabs: col.tabs.map((tab) => (tab.id === col.active ? { ...tab, jump: { ...jump, url } } : tab)),

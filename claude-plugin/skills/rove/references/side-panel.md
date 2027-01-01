@@ -63,7 +63,8 @@ live page, instead of spawning a detached headless browser:
 `rove api web nav <url>` opens the page wherever the user has Rove, and `note`
 in the reply says what happened. A session nobody is looking at keeps the page
 and opens it when the user comes to it, so `open`, `xdg-open` or `start` is
-never a fallback.
+never a fallback. On a phone nothing opens over the chat: your step becomes a
+button there, and one tap shows the page. Tell the user what `note` says.
 
 ## Rove Desktop: `rove api web`
 
@@ -118,7 +119,9 @@ rove api viewers --task-id <id>
 
 - `surface` is `tui`, `web` or `phone`; `panel: true` only on a web page with
   a side panel (desktop width). `shown: 0` means nobody sees it yet: `note`
-  says when it opens. Name the URL or path in your reply too.
+  says when it opens. `phones` counts the phones that have the session open: say
+  that the page is one tap away in the chat, not that it is open. Name the URL or
+  path in your reply too.
 - `url.via: "proxy"` means remote viewers reach `http://localhost:<port>` over
   Rove's local port proxy (`localProxy: true`); `url.via: "native"` means Rove
   Desktop (`nativeBrowser: true`) renders external sites natively with no iframe
