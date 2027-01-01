@@ -95,3 +95,15 @@ test("one page too many closes the one not looked at for longest, never one that
   two.editBrowserColumn("T", newTab)
   expect(pages(two)).toHaveLength(MAX_TABS + 1)
 })
+
+test("a page just opened in the other window is not the first to go when one is too many", async () => {
+  const first = await openWindow()
+  for (let i = 1; i < MAX_TABS; i++) first.openBrowser("T", `http://localhost:${i}/`)
+  const [one, two] = [await openWindow(), await openWindow()]
+  one.openBrowser("T", "http://localhost:50/")
+  two.openBrowser("T", "http://localhost:60/")
+  const again = await openWindow()
+  again.openBrowser("T", "http://localhost:70/")
+  expect(pages(again)).toEqual(expect.arrayContaining(["http://localhost:50/", "http://localhost:60/"]))
+  expect(pages(again)).not.toContain("http://localhost:1/")
+})

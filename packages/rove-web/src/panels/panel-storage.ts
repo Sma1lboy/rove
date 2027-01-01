@@ -223,9 +223,9 @@ function mergedPages(
   const [first] = tabs
   if (!first) return undefined
   const open = (id: string | undefined): id is string => tabs.some((tab) => tab.id === id)
-  const recent = [...new Set([...(theirs?.recent.filter((id) => !own.has(id)) ?? []), ...(mine?.recent ?? [])])].filter(
-    open,
-  )
+  const looked = mine?.recent ?? []
+  const elsewhere = theirs?.recent.filter((id) => !own.has(id)) ?? []
+  const recent = [...new Set([...looked.slice(0, -1), ...elsewhere, ...looked.slice(-1)])].filter(open)
   const active = [mine && mine.active !== was?.active ? mine.active : theirs?.active, mine?.active, recent.at(-1)].find(
     open,
   )
