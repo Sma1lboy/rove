@@ -112,6 +112,7 @@ function refreshAccount(s: BridgeState): boolean {
   if (!s.client || !s.account || next.token !== s.account.token || next.accountId !== s.account.accountId) {
     s.client = new IlinkClient(next.baseUrl || ILINK_BASE_URL, next.token, s.deps.fetch)
     s.state = s.deps.store.readState(next.accountId)
+    for (const id of s.state.seen) s.seen.add(id)
     s.health.clear()
     s.health.starting()
     s.deps.log("weixin", `bound to ${redact(next.accountId)} — polling`)
@@ -167,9 +168,14 @@ function showTyping(s: BridgeState, to: string, taskId: string, tab: string | un
   })
 }
 
-async function handleInbound(s: BridgeState, message: IlinkMessage): Promise<void> {
+function stillBound(s: BridgeState): boolean {
   const live = s.deps.store.readAccount()
-  if (live && s.account && live.token === s.account.token && live.accountId === s.account.accountId) s.account = live
+  if (!live || live.token !== s.account?.token || live.accountId !== s.account.accountId) return false
+  s.account = live
+  return true
+}
+
+async function handleInbound(s: BridgeState, message: IlinkMessage): Promise<void> {
   if (!s.account || !s.state) return
   const from = message.from_user_id?.trim() ?? ""
   if (!from || from === s.account.accountId || !isDirectUserMessage(message)) return
@@ -198,6 +204,7 @@ async function handleInbound(s: BridgeState, message: IlinkMessage): Promise<voi
   const text = messageText(message)
   const stem = `weixin-${new Date(s.now()).toISOString().slice(0, 10)}-${(id || randomUUID()).replace(/[^\w-]/g, "_")}`
   const media = await saveInboundMedia(message, s.deps.store.inboxDir, stem, s.deps.fetch ?? fetch)
+  if (!stillBound(s)) return
   for (const miss of media.failed) s.deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
   const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
   const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
@@ -290,13 +297,15 @@ async function pollLoop(s: BridgeState): Promise<void> {
     s.health.receiving()
     for (const message of resp.msgs ?? []) {
       if (s.stopped) return
+      if (!stillBound(s)) break
       try {
         await handleInbound(s, message)
       } catch (err) {
         s.deps.log("weixin", `inbound failed: ${err instanceof Error ? err.message : String(err)}`)
       }
+      if (s.state && stillBound(s)) saveState(s, { ...s.state, seen: [...s.seen] })
     }
-    if (s.stopped) return
+    if (!stillBound(s)) continue
     if (s.state && resp.get_updates_buf && resp.get_updates_buf !== s.state.syncBuf)
       saveState(s, { ...s.state, syncBuf: resp.get_updates_buf })
   }
