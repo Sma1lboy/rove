@@ -160,7 +160,7 @@ export function UsageChips({
   return (
     <div
       ref={root}
-      className={`${USAGE_LINES} ${inset ? "px-2" : ""} ${staleClass(quota.stale)}`}
+      className={`${USAGE_LINES} ${inset ? "pr-1.5 pl-2" : ""} ${staleClass(quota.stale)}`}
       aria-busy={quota.stale || undefined}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return

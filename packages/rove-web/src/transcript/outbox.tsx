@@ -1,4 +1,4 @@
-import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import type { HeadlessFollowUp, HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -219,8 +219,9 @@ export function SentFollowUps({
   })
   const flown = useRef(new Set<string>())
   for (const { id } of straight) flown.current.add(id)
-  const taken = (live.followUpsWaiting ?? []).flatMap(({ id, text, taken, at = 0 }) =>
-    taken ? [{ id, text, at }] : [],
+  const sentAt = new Map((own ?? []).map((item) => [followUpKey(item), item.at]))
+  const taken = (live.followUpsWaiting ?? []).flatMap((one) =>
+    goingIn(live, one) ? [{ id: one.id, text: one.text, at: one.at ?? sentAt.get(one.id) ?? 0 }] : [],
   )
   const loadedFrom = Date.parse(entries[0]?.at ?? "")
   const unseen = (sent ?? []).filter((one) => !(one.at < loadedFrom))
@@ -240,7 +241,6 @@ export function SentFollowUps({
 const goesStraightIn = (live: HeadlessLive | null | undefined, item: Unsent): boolean =>
   live?.takesMidTurn === "now" &&
   live.working &&
-  live.text === "" &&
   item.waits === true &&
   !item.hold &&
   !item.later &&
@@ -248,6 +248,9 @@ const goesStraightIn = (live: HeadlessLive | null | undefined, item: Unsent): bo
   item.failed === undefined &&
   !/^\//.test(item.text) &&
   !live.followUpsWaiting?.some((one) => one.id === followUpKey(item))
+
+const goingIn = (live: HeadlessLive, one: HeadlessFollowUp): boolean =>
+  one.taken === true || (one.step === true && live.takesMidTurn === "now" && !live.ask)
 
 const landIn = (el: HTMLElement | null): void => {
   if (!el || el.dataset.in) return
@@ -315,7 +318,7 @@ export function OutboxWaiting({
     all.filter((item) => item.sending === true && item.failed === undefined).map((item) => followUpKey(item)),
   )
   const sharedRows: WaitingRow[] = (shared ?? [])
-    .filter((item) => !item.taken && !sendingIds.has(item.id) && !hidden.has(item.id))
+    .filter((item) => !(live ? goingIn(live, item) : item.taken) && !sendingIds.has(item.id) && !hidden.has(item.id))
     .map((item) => {
       const said = { text: quoteOf(item), images: attached(item.text).images }
       return {

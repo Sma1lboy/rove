@@ -35,7 +35,6 @@ export const en = {
           title: "Let agents use Rove",
           hint: "An agent can then start, read and message other sessions.",
           noEngines: "No agent here can learn to use Rove",
-          bannerTitle: "AGENTS CAN'T USE ROVE YET",
         },
         integrations: {
           title: "Let Rove see what agents are doing",
@@ -91,7 +90,6 @@ export const zh: typeof en = {
           title: "让 agent 会用 Rove",
           hint: "这样 agent 就能自己开会话、读其他会话、给它们发消息。",
           noEngines: "这台机器上没有能学会用 Rove 的 agent",
-          bannerTitle: "agent 还不会用 Rove",
         },
         integrations: {
           title: "让 Rove 看到 agent 在做什么",

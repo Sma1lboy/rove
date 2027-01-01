@@ -87,7 +87,10 @@ const lightDot = async (page: Page) => {
   await page.evaluate(() => {
     const demo = Reflect.get(window, "__roveDemo")
     demo.put("routine.list", { ...demo.answer("routine.list"), automations: [] })
-    demo.put("skill.missing", { engines: ["claude"] })
+    demo.put("connectors.chat", {
+      connectors: [{ id: "lark", connected: true, botTaskId: "B1", health: { state: "down", fault: "keychain" } }],
+    })
+    demo.push("connectors", {})
     for (const key of Object.keys(localStorage)) if (key.startsWith("rove.web.reply.")) localStorage.removeItem(key)
     document.dispatchEvent(new Event("visibilitychange"))
   })

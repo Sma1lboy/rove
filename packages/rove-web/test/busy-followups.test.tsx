@@ -518,8 +518,11 @@ test("a message goes straight into the chat when the bot takes it at once, and i
   const waiting = [{ id: "f-1", text: "skip the docs" }]
   expect(where({ takesMidTurn: "now" })).toEqual([0, 1])
   expect(where({ takesMidTurn: "now", followUpsSent: [{ id: "f-1", text: "skip the docs", at }] })).toEqual([0, 1])
-  expect(where({ takesMidTurn: "now", text: "Once upon a time" })).toEqual([1, 0])
+  expect(where({ takesMidTurn: "now", text: "Once upon a time" })).toEqual([0, 1])
   expect(where({ takesMidTurn: "now", followUpsWaiting: waiting })).toEqual([1, 0])
+  const going = [{ ...waiting[0], step: true }] as never
+  expect(where({ takesMidTurn: "now", followUpsWaiting: going })).toEqual([0, 1])
+  expect(where({ takesMidTurn: "step", followUpsWaiting: going })).toEqual([1, 0])
   expect(where({ takesMidTurn: "now", followUpsWaiting: [{ ...waiting[0], taken: true, at }] as never })).toEqual([
     0, 1,
   ])

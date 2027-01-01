@@ -366,7 +366,7 @@ export interface PhoneTab {
   readonly icon: IconName
   readonly active: boolean
   readonly count?: number
-  readonly dot?: boolean
+  readonly dot?: string
   readonly lead?: boolean
   readonly onClick: () => void
 }
@@ -402,7 +402,7 @@ export function PhoneTabBar({
         <button
           key={tab.id}
           type="button"
-          aria-label={tab.name ?? (tab.count ? `${tab.label}, ${tab.count}` : tab.label)}
+          aria-label={tab.name ?? (tab.count || tab.dot ? `${tab.label}, ${tab.count || tab.dot}` : tab.label)}
           title={tab.label}
           aria-current={tab.active ? "page" : undefined}
           className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-2 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}

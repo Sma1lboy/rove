@@ -27,9 +27,9 @@ import { SpaceIcon } from "../spaces/space-icon.tsx"
 import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, type PageId, botGroupFocus, modFocus, openMenu, page, spaceFocus, startNewTask } from "../ui.ts"
-import { RailNavRow } from "../ui/rail/rail-nav.tsx"
+import { NavDot, RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
-import { RAIL_NAV, RAIL_NAV_BADGE, RAIL_NAV_CUE } from "../ui/shell/page.ts"
+import { RAIL_NAV, RAIL_NAV_BADGE } from "../ui/shell/page.ts"
 import { modsKnown } from "./installed-mods.ts"
 import { useCopy } from "./pages-kit.ts"
 
@@ -169,11 +169,7 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
         >
           {item.label}
           {item.id === "bots" && <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>}
-          {item.id === "connectors" && chatsDown && (
-            <span className={RAIL_NAV_CUE} title={chatsDown}>
-              {t("rail.connectorCue")}
-            </span>
-          )}
+          {item.id === "connectors" && chatsDown && <NavDot label={chatsDown} />}
         </RailNavRow>
       ))}
     </div>
