@@ -1,13 +1,16 @@
 import { spawnSync } from "node:child_process"
-import { readFileSync, readdirSync } from "node:fs"
-import { resolve } from "node:path"
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
 import {
   ensureHostedSessionHost,
   listHostedSessions,
   writeHosted,
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { gitReady } from "@sma1lboy/rove-core/lib/node/process/apple-git.ts"
+import { appendInstallerDirs } from "@sma1lboy/rove-core/lib/node/process/installer-dirs.ts"
 import { connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { createBridgeApi } from "../../../rove-bridge/src/ops/api.ts"
 import { AREA_OPS } from "../../../rove-bridge/src/ops/index.ts"
 import type { Missing } from "../../../rove-bridge/src/ops/machines/welcome.ts"
@@ -52,6 +55,43 @@ async function typePassword(): Promise<void> {
   await writeHosted(host.rpc, session?.key ?? "", `${PASSWORD}\r`)
 }
 
+const press = async (op: string, id: string) =>
+  console.log(JSON.stringify(await ask(op, { id }, { progress: (line) => console.log(`  | ${line}`) })))
+
+async function onWindows(): Promise<void> {
+  const api = createBridgeApi(await connectOrStartDaemon())
+  console.log("the daemon runs, started before git was there")
+  const refused = await ask("engine.install", { id: "claude" }).catch((err: { code?: string }) => err.code)
+  expect("an agent cannot be installed yet, and says why", refused === "NEEDS_GIT")
+  await press("welcome.install", "git")
+  await press("welcome.install", "node")
+  expect("nothing is missing any more, without a restart", (await missing()).length === 0)
+  console.log(Bun.which("git"), Bun.which("node"), resolveSessionShell())
+
+  const repo = mkdtempSync(join(tmpdir(), "first-repo-"))
+  const git = (...args: string[]) =>
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo, encoding: "utf8" })
+  git("init", "-b", "main")
+  git("commit", "--allow-empty", "-m", "first")
+  const added = await api.verb<{ taskId: string; worktreePath?: string }>("add", [
+    `--repo=${repo}`,
+    "--title=first",
+    "--worktree-only=true",
+  ])
+  const { task } = await api.verb<{ task: { worktreePath: string } }>("get-task", [`--task-id=${added.taskId}`])
+  expect("the same daemon makes a worktree", existsSync(join(task.worktreePath, ".git")))
+  await api.verb("tab-new", [
+    `--task-id=${added.taskId}`,
+    "--kind=shell",
+    "--type=(git --version; node --version; echo end) > seen.txt 2>&1",
+  ])
+  const seen = join(task.worktreePath, "seen.txt")
+  await until("a terminal tab runs git and node", () => existsSync(seen) && /end/.test(readFileSync(seen, "utf8")), 60)
+  console.log(readFileSync(seen, "utf8").trim())
+  await press("engine.install", "claude")
+}
+
+if (process.platform === "win32") appendInstallerDirs()
 expect("git is not here", !gitReady())
 const before = await missing()
 console.log(JSON.stringify(before))
@@ -65,10 +105,11 @@ const advice = doctor.stdout.split("\n").filter((line) => line.includes(command)
 console.log(advice.join("\n"))
 expect("rove doctor gives the same command", command !== "" && advice.length > 0)
 
-if (HOW) {
+if (process.platform === "win32") await onWindows()
+else if (HOW) {
   expect(`the press is "${HOW}"`, git?.how === HOW)
   if (HOW === "terminal") await typePassword()
-  else console.log(JSON.stringify(await ask("welcome.install", { id: "git" }, { progress: (line) => console.log(`  | ${line}`) })))
+  else await press("welcome.install", "git")
   await until("git is no longer missing, without a restart", async () => (await missing()).length === 0, 240)
   console.log(spawnSync("git", ["--version"], { encoding: "utf8" }).stdout?.trim())
 }

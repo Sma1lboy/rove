@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'packages/rove-core/src/lib/node/process/git-install.ts'
+      - 'packages/rove-core/src/lib/node/process/installer-dirs.ts'
+      - 'packages/rove-core/src/lib/node/process/windows-tools.ts'
       - 'packages/rove-daemon/src/daemon/infra/platform-shell.js'
       - 'packages/rove-bridge/src/ops/machines/welcome.ts'
       - 'packages/rove-bridge/src/ops/settings/install-job.ts'
@@ -49,7 +51,11 @@ jobs:
             packages/rove-harness/e2e/git-install/in-container.sh
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        who: ['an administrator', 'not an administrator']
     steps:
       - uses: actions/checkout@v5
         with:
@@ -59,11 +65,8 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile
-      - name: Remove Git
+      - name: Take Git and Node.js away, then press
         shell: pwsh
-        run: |
-          Start-Process "C:\Program Files\Git\unins000.exe" "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES" -Wait
-          while (Test-Path "C:\Program Files\Git\cmd\git.exe") { Start-Sleep 1 }
-      - name: Without Git
-        shell: pwsh
-        run: bun --conditions=browser packages/rove-harness/e2e/git-install/check.ts
+        env:
+          WHO: ${{ matrix.who }}
+        run: packages/rove-harness/e2e/git-install/on-windows.ps1
