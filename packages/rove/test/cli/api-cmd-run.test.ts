@@ -24,6 +24,12 @@ const { resetVerifiedSelfSession, takeIdentityWarning, verifiedSelfSession } = a
   "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 )
 
+type Write = typeof process.stdout.write
+const write = ((_text: string, done?: () => void) => {
+  done?.()
+  return true
+}) as Write
+
 let stdoutSpy: MockInstance
 let stderrSpy: MockInstance
 let exitSpy: ReturnType<typeof vi.fn>
@@ -40,8 +46,8 @@ beforeEach(() => {
   fake.openError = null
   fake.closed = 0
   fake.request.mockClear()
-  stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true)
-  stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true)
+  stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(write)
+  stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(write)
   exitSpy = vi.fn((code?: number) => {
     throw new Error(`exit(${code})`)
   })
@@ -61,6 +67,21 @@ describe("runApiSubcommand", () => {
     expect(err.code).toBe("MISSING_VERB")
     expect(err.message.split("\n")).toHaveLength(1)
     expect(err.nextCommandArgs).toEqual(["api", "schema"])
+  })
+
+  test("an error is written to the end before the command exits, however slowly it is read", async () => {
+    let read = () => {}
+    stderrSpy.mockImplementation(((_text: string, done: () => void) => {
+      read = done
+      return false
+    }) as Write)
+    const run = runApiSubcommand([]).catch((err: unknown) => err)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(stderrSpy).toHaveBeenCalled()
+    expect(exitSpy).not.toHaveBeenCalled()
+    read()
+    await run
+    expect(exitSpy).toHaveBeenCalledWith(2)
   })
 
   test("help prints usage to stdout without exiting", async () => {

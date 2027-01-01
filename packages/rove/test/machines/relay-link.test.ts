@@ -287,7 +287,7 @@ describe("machine relay", () => {
     const home = temp()
     const a = newPairingId()
     const b = newPairingId()
-    const via = (id: string) => ({ relay: { id, server: "https://relay.example", hostName: "h" } })
+    const via = (id: string) => ({ host: "h", relay: { id, server: "https://relay.example", hostName: "h" } })
     expect(localDaemonSocketPath("gpu", home, via(a))).not.toBe(localDaemonSocketPath("gpu", home, via(b)))
     const pairing = { secret: "s".repeat(43), server: "https://relay.example", peerName: "p", createdAt: "" }
     saveHostPairing(a, pairing, home)

@@ -41,14 +41,20 @@ function other(taskId: string, reducer: (s: SharedTabs) => SharedTabs): void {
   store.apply(taskId, diffTabs(copy, reducer(copy)))
 }
 
-beforeEach(async () => {
-  resetTabsSyncForTests()
-  listeners = new Set()
-  store = new TabsStore(undefined, {
+function startStore(saved: Record<string, SharedTabs> = {}): TabsStore {
+  const started = new TabsStore({ load: () => saved, save: () => {} }, {
     publish: (channel: string, payload: unknown) => {
       if (channel === "tabs.changed") for (const l of listeners) l(payload as TabsChangedPayload)
     },
   } as never)
+  started.init()
+  return started
+}
+
+beforeEach(async () => {
+  resetTabsSyncForTests()
+  listeners = new Set()
+  store = startStore()
   store.apply("t", [{ op: "seed", state: { tabs: ["tab-1", "tab-2", "tab-3"].map(row), nextOrdinal: 4 } }])
   detach = attachTabsTransport(transport())
   await flush()
@@ -117,5 +123,14 @@ describe("tabs-sync", () => {
     detach = attachTabsTransport(transport())
     await reloadTabs()
     expect(ids(tabsByTask.get("t"))).toEqual(["tab-2", "tab-3"])
+  })
+
+  it("keeps a tab closed when the daemon was restarted since this TUI attached", async () => {
+    other("t", (s) => ({ ...s, tabs: s.tabs.slice(0, 1) }))
+    store = startStore({ t: store.get("t").state as SharedTabs })
+    await reloadTabs()
+    commitTaskTabs("t", closeTab(tabsByTask.get("t") as TabsState, "tab-1", { allowEmpty: true }).state)
+    await flush()
+    expect(ids(tabsByTask.get("t"))).toEqual([])
   })
 })

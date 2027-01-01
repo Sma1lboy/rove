@@ -226,6 +226,16 @@ iframe.on { visibility: visible; }
               if (name.startsWith("on") && el[name] === null) el[name] = new Function("event", `with(document)with(this.form??{})with(this){${value}\n}`)
   }).observe(document, { childList: true, subtree: true })
 
+  addEventListener("message", (event) => {
+    if (!event.isTrusted || event.source !== parent || event.data?.rove !== "line") return
+    event.stopImmediatePropagation()
+    const [port] = event.ports
+    port.addEventListener("message", ({ data }) => {
+      if (typeof data?.run === "string") new Function("rovePort", data.run)(port)
+    })
+    port.start()
+  }, true)
+
   const page = new DOMParser().parseFromString(html, "text/html")
   for (const script of page.querySelectorAll("script")) {
     if (!JS.test(script.getAttribute("type") ?? "")) continue
@@ -244,7 +254,7 @@ iframe.on { visibility: visible; }
 <script>
 "use strict"
 const GUARD = document.getElementById("guard").textContent
-const GUARD_HASH = "sha256-c7wLw23jgNX2Vq28eua1isGwJlWtAOvaQiX9jlaIth4="
+const GUARD_HASH = "sha256-InfG23prwkuh8IZsqjRhcuZN+ZyPueLoUJBXt3qtgDs="
 const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:${window.trustedTypes ? "; require-trusted-types-for 'script'; trusted-types default" : ""}`
 let inner = null
 const sandboxed = self.origin === "null"
@@ -276,6 +286,8 @@ function pass({ scroll, place, blocked, refused }) {
 
 addEventListener("message", (event) => {
   const data = event.data
+  if (sandboxed && data?.rove === "line" && event.ports.length === 1 && fromParent(event))
+    return inner?.contentWindow.postMessage({ rove: "line" }, "*", [event.ports[0]])
   if (!data || data.rove !== "page" || !sandboxed) return
   if (fromParent(event)) show(data)
   else if (inner && event.source === inner.contentWindow) pass(data)

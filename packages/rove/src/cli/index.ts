@@ -267,6 +267,14 @@ const COMMANDS = new Map<string, CommandHandler>([
   ...DYNAMIC_COMMANDS,
 ])
 
+function requireTerminal(): void {
+  if (process.stdin.isTTY && process.stdout.isTTY) return
+  console.error(
+    `${CLI_NAME}: this opens the terminal client, which needs a terminal for input and output. In a script use \`${CLI_NAME} api --help\`; for the browser run \`${CLI_NAME} web\`.`,
+  )
+  process.exit(2)
+}
+
 async function main(): Promise<void> {
   const [, , ...rawArgs] = process.argv
   const [subcommand, ...rest] = rawArgs
@@ -307,6 +315,7 @@ async function main(): Promise<void> {
       printTopLevelUsage(process.stderr)
       process.exit(2)
     }
+    requireTerminal()
     const { followDaemon } = await import("./daemon/front-end.ts")
     await followDaemon()
     const { runOpenDirectory } = await import("./commands/open-dir-cmd.ts")
@@ -319,6 +328,7 @@ async function main(): Promise<void> {
     process.exit(2)
   }
 
+  requireTerminal()
   const { followDaemon } = await import("./daemon/front-end.ts")
   await followDaemon()
   const { publishRoveTerminalTitle } = await import("../tui/lib/outer-terminal-title.ts")

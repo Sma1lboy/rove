@@ -12,7 +12,7 @@ rove api panel-show --view browser --url http://localhost:5173
 
 On a phone, tap a `localhost` link in a terminal to open it here.
 
-It opens at once, also when an agent or a link brought it up.
+It opens at once, also when an agent or a link brought it up. An app with a sign-in keeps you signed in, unless it loads from a second local port and Rove itself is open at `127.0.0.1`; open Rove at `localhost` for those.
 
 ## Other addresses on your network
 

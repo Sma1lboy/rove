@@ -114,6 +114,9 @@ outbox.subscribe(() => {
 
 export const unanswered = (item: Unsent): boolean => item.once !== undefined && item.failed !== undefined
 
+export const waitsInRow = (item: Unsent): boolean =>
+  item.waits === true && !item.hold && !item.sending && item.failed === undefined
+
 export const firstSent = (items: readonly Unsent[] | undefined): boolean =>
   items?.some((item) => item.failed === undefined && !item.hold && (!item.waits || item.sending === true)) === true
 

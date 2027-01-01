@@ -8,7 +8,7 @@ import { UpdateChip } from "../desktop/update-view.tsx"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { useStillWaiting } from "../inbox/handle-all.ts"
 import { leftToBot } from "../inbox/inbox-helpers.ts"
-import { pendingCount } from "../inbox/inbox.ts"
+import { finishedCount, pendingCount } from "../inbox/inbox.ts"
 import { useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { PageNav, PhoneBotsLink } from "../mods/pages-host.tsx"
@@ -88,6 +88,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   )
   const waiting = useStillWaiting(payload)
   const unread = useMemo(() => pendingCount(waiting, tabs), [waiting, tabs])
+  const finished = useMemo(() => finishedCount(waiting, tabs), [waiting, tabs])
   const selectedId = selection.taskId
   const launching = useStore(launchFocus)
   const launches = useLaunches(model)
@@ -273,6 +274,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
             statusFilter={statusFilter}
             taskCount={allTasks.length + remoteTasks.length}
             unread={unread}
+            finished={finished}
             query={filters.search.active ? filters.search.query : ""}
             onSearch={(query) => filters.setSearch((s) => ({ ...s, active: query !== "", query }))}
             onOpenInbox={openInbox}

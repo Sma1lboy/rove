@@ -45,6 +45,13 @@ let originalArgv: string[]
 let exitSpy: ReturnType<typeof vi.fn>
 let errorSpy: MockInstance
 
+const streams = [process.stdin, process.stdout] as { isTTY?: boolean }[]
+const ownTty = streams.map((stream) => stream.isTTY)
+const setTty = (stdin: boolean | undefined, stdout: boolean | undefined) => {
+  for (const [i, isTTY] of [stdin, stdout].entries())
+    Object.defineProperty(streams[i], "isTTY", { value: isTTY, configurable: true, writable: true })
+}
+
 async function runCli(...args: string[]): Promise<void> {
   process.argv = ["bun", "/rove/src/cli/index.ts", ...args]
   vi.resetModules()
@@ -54,6 +61,7 @@ async function runCli(...args: string[]): Promise<void> {
 
 beforeEach(() => {
   originalArgv = process.argv
+  setTty(true, true)
   let exited = false
   exitSpy = vi.fn((code?: number) => {
     if (exited) return
@@ -69,6 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.argv = originalArgv
+  setTty(ownTty[0], ownTty[1])
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
@@ -79,6 +88,19 @@ describe("version, help, launch, and unknown commands", () => {
     await vi.waitFor(() => expect(process.listeners("exit")).toContain(spies.pendingWelcomeInstalls))
     expect(spies.startTui).toHaveBeenCalled()
     process.removeListener("exit", spies.pendingWelcomeInstalls)
+  })
+
+  test.each([
+    ["no input terminal", false, true, []],
+    ["output to a file", true, undefined, []],
+    ["a directory and no terminal", undefined, undefined, ["."]],
+  ])("%s: says so and ends instead of drawing where nobody can see or leave it", async (_name, input, output, args) => {
+    setTty(input, output)
+    await runCli(...args)
+    expect(exitSpy).toHaveBeenCalledWith(2)
+    expect(String(errorSpy.mock.calls[0]?.[0])).toContain("needs a terminal")
+    expect(spies.startTui).not.toHaveBeenCalled()
+    expect(spies.openDirectory).not.toHaveBeenCalled()
   })
 
   test.each(["--tmux", "--puretui", "reload", "kill-sessions"])(

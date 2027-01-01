@@ -8,6 +8,7 @@ import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { apiHelp, parseVerbFlags, splitLeadingGlobalFlags } from "./api-help.ts"
 import { forwardParams, retryOnMachine, takeMachineFlag } from "./api/runtime/forward-cli.ts"
 import { callVerb, errorBody, errorEnvelope, successEnvelope, toApiError } from "./api/runtime/invoke-core.ts"
+import { rideOverRestart } from "./api/runtime/over-restart.ts"
 import { validateAgainstSpec } from "./api/verbs/flags.ts"
 import { ApiError, type ParsedArgs, type VerbSpec } from "./api/verbs/types.ts"
 import { loadVerb } from "./api/verbs/verb-loader.ts"
@@ -21,8 +22,11 @@ interface OutputOpts {
   readonly pretty: boolean
 }
 
+let written = Promise.resolve()
+
 function writeJson(value: unknown, pretty: boolean, stream: NodeJS.WriteStream = process.stdout): void {
-  stream.write(`${pretty ? JSON.stringify(value, null, 2) : JSON.stringify(value)}\n`)
+  const text = `${pretty ? JSON.stringify(value, null, 2) : JSON.stringify(value)}\n`
+  written = new Promise((resolve) => stream.write(text, () => resolve()))
 }
 
 function emit(value: unknown, opts: OutputOpts): void {
@@ -32,11 +36,15 @@ function emit(value: unknown, opts: OutputOpts): void {
   writeJson(opts.envelope ? successEnvelope(payload) : payload, opts.pretty)
 }
 
+class Exit {
+  constructor(readonly code: number) {}
+}
+
 function fail(message: string, code: string, opts: OutputOpts, exitCode = 1, data?: Record<string, unknown>): never {
   const error = errorBody(new ApiError(message, code, data))
   if (opts.envelope) writeJson({ apiVersion: ROVE_API_VERSION, ok: false, error }, opts.pretty)
   else writeJson({ error }, opts.pretty, process.stderr)
-  process.exit(exitCode)
+  throw new Exit(exitCode)
 }
 
 function parseEnvelopeFlag(argv: readonly string[]): boolean {
@@ -140,7 +148,9 @@ async function maybeForwardExplicitMachine(
 async function openApiSession(verb: VerbSpec, out: OutputOpts): Promise<DaemonSession | null> {
   if (verb.offline) return null
   try {
-    return await openDaemonSession()
+    const session = await openDaemonSession()
+    rideOverRestart(session.client)
+    return session
   } catch (err) {
     fail(`could not reach or start the Rove daemon: ${errorMessage(err)}`, "BAD_DAEMON", out, 2, {
       hint: "check whether the daemon is up (and why it is not), then retry the same command",
@@ -150,6 +160,16 @@ async function openApiSession(verb: VerbSpec, out: OutputOpts): Promise<DaemonSe
 }
 
 export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
+  try {
+    await runApi(argv)
+  } catch (err) {
+    if (!(err instanceof Exit)) throw err
+    await written
+    process.exit(err.code)
+  }
+}
+
+async function runApi(argv: readonly string[]): Promise<void> {
   const help = await apiHelp(argv)
   if (help !== null) {
     process.stdout.write(`${help}\n`)
@@ -209,7 +229,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
       if (out.envelope) writeJson(errorEnvelope(err), out.pretty)
       else emit(err.data, out)
       session?.close()
-      process.exit(3)
+      throw new Exit(3)
     }
     const apiErr = toApiError(err)
     fail(apiErr.message, apiErr.code, out, USAGE_ERROR_CODES.has(apiErr.code) ? 2 : 1, apiErr.data)
@@ -272,7 +292,7 @@ async function runForwarded(
   if (code === "PARTIAL_FANOUT" || code === "SKIPPED") {
     if (out.envelope) writeJson(envelope, out.pretty)
     else emit(data, out)
-    process.exit(3)
+    throw new Exit(3)
   }
   fail(message, code, out, USAGE_ERROR_CODES.has(code) ? 2 : 1, retryOnMachine(data, entry.alias))
 }

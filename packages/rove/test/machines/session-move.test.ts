@@ -72,7 +72,10 @@ function targetHost(opts: { addRef?: string } = {}): FakeHost {
       sh(join(root, "dst"), "git", "worktree", "add", addWorktreeAt, opts.addRef ?? branch)
       return { taskId: "R1", worktreePath: addWorktreeAt }
     },
-    delete: () => ({}),
+    delete: () => {
+      sh(join(root, "dst"), "git", "worktree", "remove", "--force", addWorktreeAt)
+      return {}
+    },
   })
 }
 
@@ -154,6 +157,26 @@ describe("session-move", () => {
     await expect(run).rejects.toMatchObject({ code: "MOVE_VERIFY_FAILED" })
     expect(target.calls).toContainEqual(["delete", expect.objectContaining({ "task-id": "R1" })])
     expect(source.calls.map(([verb]) => verb)).toEqual(["get-task"])
+  })
+
+  test("a move that failed can be tried again", async () => {
+    const move = (to: FakeHost) => moveSession({ taskId: "T1", from: source, to, locateTranscript: locate })
+    await expect(move(targetHost({ addRef: "origin/main" }))).rejects.toMatchObject({ code: "MOVE_VERIFY_FAILED" })
+    expect(await move(targetHost())).toMatchObject({ targetTaskId: "R1", changedFiles: 3 })
+  })
+
+  test("work moves whatever part of it is staged", async () => {
+    const wt = join(root, "src-wt")
+    sh(wt, "git", "mv", "committed.txt", "renamed.txt")
+    writeFileSync(join(wt, "brief.txt"), "added, then deleted\n")
+    sh(wt, "git", "add", "brief.txt")
+    rmSync(join(wt, "brief.txt"))
+    sh(wt, "git", "rm", "-q", "--cached", "-f", "keep.txt")
+    await moveSession({ taskId: "T1", from: source, to: targetHost(), locateTranscript: locate })
+    const moved = join(root, "dst-wt")
+    expect(readFileSync(join(moved, "renamed.txt"), "utf8")).toBe("unpushed\n")
+    expect(readFileSync(join(moved, "keep.txt"), "utf8")).toBe("edited\n")
+    expect(["committed.txt", "brief.txt"].filter((name) => existsSync(join(moved, name)))).toEqual([])
   })
 
   test("without a transcript the move still lands and --delete-source removes the source", async () => {

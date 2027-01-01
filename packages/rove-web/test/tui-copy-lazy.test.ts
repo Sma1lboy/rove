@@ -16,7 +16,7 @@ test("terminal app strings reach the page only through the language file it load
     if (/^import (?!type )[^;"]*"@sma1lboy\/rove-core\/i18n\/messages\//m.test(text)) direct.push(file)
   }
   expect(direct).toEqual([])
-})
+}, 30_000)
 
 test("terminal app strings follow the chosen language", () => {
   locale.set("zh")

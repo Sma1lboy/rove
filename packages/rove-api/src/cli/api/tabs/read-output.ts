@@ -30,7 +30,7 @@ import {
   chainLatest,
   readWindow,
 } from "./read-output-chain.ts"
-import { liftReactions, readFinalMessage } from "./read-output-final.ts"
+import { liftReactions, readAnswered, readFinalMessage } from "./read-output-final.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -449,15 +449,16 @@ export async function readOutputFromDaemon(
   const engineError =
     !opts.skipLiveness && envelope.source === "history" && !tab && !session ? await engineScreenError(task) : undefined
   if (opts.final && envelope.source === "history") {
-    const final = await readFinalMessage(envelope, (cursor) => readTaskOutput({ ...input, cursor }, deps), {
-      bot: runsBot(task.connector),
-    })
+    const older = (cursor: string) => readTaskOutput({ ...input, cursor }, deps)
+    const final = await readFinalMessage(envelope, older, { bot: runsBot(task.connector) })
+    const answered = await readAnswered(envelope, older)
     return {
       vendor: vendor ?? null,
       ...(running ? { running: await running } : {}),
       taskId,
       source: "history",
       final,
+      ...(answered.length > 0 ? { answered } : {}),
       cursor: envelope.cursor,
       ...(engineError ? { engineError } : {}),
     }
