@@ -17,16 +17,19 @@ export const appClass = (o: {
   peek: boolean
   dragging: boolean
   covered?: boolean
-  tabs?: boolean
+  tabs?: "shown" | "hidden" | false
 }): string =>
   [
     "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto]",
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
       : "grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)]",
-    o.tabs
-      ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
-      : "",
+    o.tabs === "hidden"
+      ? "[--tabs-h:env(safe-area-inset-bottom)]"
+      : o.tabs
+        ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))]"
+        : "",
+    o.tabs ? "has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]" : "",
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
     o.dragging ? "is-dragging transition-none" : "",

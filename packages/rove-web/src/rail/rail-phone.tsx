@@ -29,7 +29,7 @@ import type { AppModel } from "../model.ts"
 import { type PageLink, linkMenu, usePageNav } from "../mods/pages-host.tsx"
 import { useReload } from "../mods/pages-kit.ts"
 import { skillMissing } from "../mods/skill-status.ts"
-import { chatAtMenu, narrowView } from "../panels/panel-layout.ts"
+import { chatAtMenu, isMain, narrowView } from "../panels/panel-layout.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { PrChip } from "../review/pr-chip.tsx"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
@@ -52,7 +52,7 @@ import { tc } from "../shell/tui-copy.ts"
 import { useSelector, useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
-import { botGroupFocus, newSession, page, startNewTask, temporarySession } from "../ui.ts"
+import { botGroupFocus, newSession, page, spaceSession, startNewTask, temporarySession } from "../ui.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "../ui/chat/bot.ts"
 import { ComputerSwitch } from "../ui/phone/phone-rows.tsx"
@@ -285,6 +285,16 @@ type Tab = "sessions" | "bots" | "new" | "inbox" | "more"
 const ICONS: Record<Tab, IconName> = { sessions: "message", bots: "ghost", new: "add", inbox: "inbox", more: "apps" }
 const ORDER: readonly Tab[] = ["sessions", "bots", "new", "inbox", "more"]
 
+export function useInsideChat(): boolean {
+  const pane = useStore(narrowPane)
+  const pageOn = useStore(page)
+  const draft = useStore(newSession)
+  const view = useStore(narrowView)
+  const session = useStore(spaceSession)
+  if (pane === "sidebar") return false
+  return pageOn === "space" ? session !== null : pageOn === null && draft === null && !isMain(view)
+}
+
 export function PhoneTabs({ model }: { model: AppModel }) {
   useLocale()
   const pane = useStore(narrowPane)
@@ -300,12 +310,13 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
   const chatsDown = useChatsDown(model.client)
+  const inside = useInsideChat()
   const task = payload?.tasks.find((row) => row.id === selection.taskId)
   const list = pane === "sidebar"
   const composing = !list && pageOn === null && draft !== null && !temporarySession(draft)
   const bot = chatsAsBot(task) || group !== null
   const chat = !list && pageOn === null && draft === null && (bot || view === "chat")
-  if (!list && pageOn === null && !composing && !chat) return null
+  if (inside || (!list && pageOn === null && !composing && !chat)) return null
   const current: Tab = composing
     ? "new"
     : list
