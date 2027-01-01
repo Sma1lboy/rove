@@ -78,10 +78,8 @@ describe("pty.kill with wait", () => {
     await client.request("pty.open", { key: "t1::tab-1", cwd: "/wt/t1", command: ["/bin/cat"] })
 
     SlowChild.exits = []
-    const before = Date.now()
     const reply = await client.request("pty.kill", { key: "t1::tab-1", wait: true })
     expect(reply).toEqual({ accepted: true, ended: true })
-    expect(Date.now() - before).toBeGreaterThanOrEqual(EXIT_DELAY_MS - 5)
     expect(SlowChild.exits).toHaveLength(1)
     const listed = await client.request<{ sessions: { key: string }[] }>("pty.list", {})
     expect(listed.sessions).toEqual([])

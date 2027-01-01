@@ -1,6 +1,6 @@
 import { fileMatchRanges, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
 import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 const paths = (query: string, files: readonly string[], opts = {}) => rankFiles(files, query, opts).map((r) => r.path)
 
@@ -92,12 +92,25 @@ describe("rankFiles", () => {
     expect(paths("main", files, { limit: 1 })).toEqual(["z/main.ts"])
   })
 
-  test("48,000 paths rank well inside one keystroke", { retry: 2 }, () => {
-    const files = Array.from({ length: 48_000 }, (_, i) => `packages/area-${i % 97}/src/module-${i}/component-${i}.tsx`)
-    const start = performance.now()
-    rankFiles(files, "area component 4711")
-    rankFiles(files, "componnet", { loose: true })
-    expect(performance.now() - start).toBeLessThan(1_000)
+  test("four times as many paths take about four times as many looks, and each path is read once a search", () => {
+    const looks = (count: number) => {
+      const files = Array.from({ length: count }, (_, i) => `packages/area-${i % 97}/src/module-${i}/part-${i}.tsx`)
+      let reads = 0
+      const counted = new Proxy(files, {
+        get: (all, key, own) => {
+          if (/^\d+$/.test(String(key))) reads++
+          return Reflect.get(all, key, own)
+        },
+      })
+      const looked = [vi.spyOn(String.prototype, "indexOf"), vi.spyOn(RegExp.prototype, "exec")]
+      rankFiles(counted, "area part 4711")
+      rankFiles(counted, "modlue", { loose: true })
+      const calls = looked.reduce((sum, one) => sum + one.mock.calls.length, 0)
+      vi.restoreAllMocks()
+      expect(reads).toBe(2 * count)
+      return calls
+    }
+    expect(looks(8000) / looks(2000)).toBeLessThan(5)
   })
 })
 

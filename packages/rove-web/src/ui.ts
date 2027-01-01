@@ -66,6 +66,7 @@ export interface Toast {
   readonly tone: ToastTone
   readonly action?: ToastAction
   readonly about?: string
+  readonly ms?: number
   readonly leaving?: boolean
 }
 
@@ -389,14 +390,13 @@ export interface ToastDriver {
   readonly dismiss: (id: number) => void
 }
 
+const durationOf = (item: Toast): number => item.ms ?? (item.action ? ACTION_TOAST_MS : TOAST_MS)
 let toastDriver: ToastDriver | null = null
 
 export function setToastDriver(next: ToastDriver | null): void {
   toastDriver = next
   if (!next) return
-  for (const item of toasts.get()) {
-    next.push(item, item.action ? ACTION_TOAST_MS : TOAST_MS, removeToastRecord)
-  }
+  for (const item of toasts.get()) next.push(item, durationOf(item), removeToastRecord)
 }
 
 function removeToastRecord(id: number): void {
@@ -419,9 +419,9 @@ export function toast(text: string, tone: ToastTone = "info", action?: ToastActi
     )
   if (duplicate) return
   const id = nextToast++
-  const item: Toast = { id, text, tone, ...(action ? { action } : {}), ...(about ? { about } : {}) }
+  const item: Toast = { id, text, tone, action, about, ms }
   toasts.set([...toasts.get(), item])
-  toastDriver?.push(item, ms ?? (action ? ACTION_TOAST_MS : TOAST_MS), removeToastRecord)
+  toastDriver?.push(item, durationOf(item), removeToastRecord)
 }
 
 export const LEAVE_MS = 140

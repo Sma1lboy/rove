@@ -12,7 +12,7 @@ import type { AppModel } from "../model.ts"
 import { menu } from "../ui.ts"
 import { BOT_AVATAR_INLINE } from "../ui/chat/bot.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
-import { KICKER } from "../ui/controls/text.ts"
+import { HINT, KICKER } from "../ui/controls/text.ts"
 import {
   INBOX_ACTIONS,
   INBOX_ACTIONS_REST,
@@ -22,7 +22,6 @@ import {
   INBOX_CARD,
   INBOX_CARDS,
   INBOX_CARD_MAIN,
-  INBOX_HINTS,
   INBOX_HINTS_ROW,
   INBOX_KICKER,
   INBOX_LABEL,
@@ -271,7 +270,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     <DialogShell title={t("inbox.title")} wide restoreFocus={restoreFocus}>
       <div ref={list} className={DIALOG_BODY}>
         <div className={INBOX_HINTS_ROW}>
-          <p className={`${KICKER} text-muted-foreground ${INBOX_HINTS} touch:hidden!`}>
+          <p className={`m-0 ${HINT} touch:hidden!`}>
             <Legend text={t("inbox.hints")} />
           </p>
           {filterBot && <InboxBotFilter bot={filterBot} onClear={onClearBot} />}

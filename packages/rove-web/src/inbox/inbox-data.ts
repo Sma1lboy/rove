@@ -108,13 +108,13 @@ function buildRecentCards(
   tabs: ReturnType<AppModel["tabs"]["get"]>,
   tasks: ReadonlyMap<string, TaskRow>,
   owners: ReadonlyMap<string, TaskRow>,
-  attention: readonly Card[],
+  waited: readonly Card[],
   botId: string | undefined,
 ): Card[] {
   if (botId) return []
   const nameOf = projectNamer([...tasks.values()])
   const pending = (v: Visit) =>
-    attention.some((c) => c.taskId === v.taskId && (!c.tabId || !v.tabId || c.tabId === v.tabId))
+    waited.some((c) => c.taskId === v.taskId && (!c.tabId || !v.tabId || c.tabId === v.tabId))
   const tabTitle = (taskId: string | null, tabId: string | null) =>
     (taskId && tabId && tabs[taskId]?.find((tab) => tab.id === tabId)?.title) || ""
   return visits
@@ -122,6 +122,7 @@ function buildRecentCards(
       (v: Visit) =>
         tasks.has(v.taskId) && !pending(v) && (!v.tabId || tabs[v.taskId]?.some((tab) => tab.id === v.tabId) !== false),
     )
+    .filter((v, i, all) => all.findIndex((one) => one.taskId === v.taskId) === i)
     .slice(0, RECENT_MAX)
     .map((v) => ({
       key: `r:${v.taskId}:${v.tabId}`,
@@ -224,7 +225,9 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     section,
     rows: attention.filter((c) => c.attention && inboxSection(c.attention) === section),
   })).filter((g) => g.rows.length)
-  const recent = buildRecentCards(visits, tabs, tasks, owners, attention, botId)
+  const waited = useRef(new Map<string, Card>()).current
+  for (const card of attention) waited.set(card.key, card)
+  const recent = buildRecentCards(visits, tabs, tasks, owners, [...waited.values()], botId)
   const cards = [...attention, ...recent]
 
   const closePeek = () => setPeeked(null)

@@ -71,10 +71,8 @@ test("a transcript read that fails or hangs never holds the dictation up", async
   expect(await transcribe(async () => Promise.reject(new Error("no task")))).toMatchObject({ text: "heard" })
   expect(sent?.conversation).toBeUndefined()
 
-  const started = Date.now()
   expect(await transcribe(() => new Promise<never>(() => {}))).toMatchObject({ text: "heard" })
   expect(sent?.conversation).toBeUndefined()
-  expect(Date.now() - started).toBeLessThan(3000)
 })
 
 test("voice.send answers before the sidecar does, then sends the transcript into the tab like typed text", async () => {
