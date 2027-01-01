@@ -5,6 +5,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "../src/bots/bot-panel.tsx"
 import type { BridgeClient } from "../src/bridge.ts"
 import { useChatsDown, watchChatConnectors } from "../src/connectors/chat-health.ts"
+import { ConnectorsView } from "../src/connectors/connectors-view.tsx"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { ChatConnector } from "../src/settings/settings-chat-connectors.tsx"
@@ -47,12 +48,12 @@ function setup(first: ConnectorHealth) {
     pushes.get("connectors")?.({})
     await new Promise((r) => setTimeout(r, 0))
   }
-  return { client, page, push }
+  return { client, model, page, push }
 }
 
 test("a chat app that stopped receiving says so on its card, in the bot's panel and as a named dot in the rail, until a push clears it", async () => {
   locale.set("en")
-  const { client, page, push } = setup({ state: "receiving" })
+  const { client, model, page, push } = setup({ state: "receiving" })
   const stop = watchChatConnectors(client)
   await new Promise((r) => setTimeout(r, 0))
   expect(page()).toContain("Receiving messages")
@@ -63,6 +64,8 @@ test("a chat app that stopped receiving says so on its card, in the bot's panel 
   expect(down).toContain("lark-cli config keychain-downgrade")
   expect(down).not.toContain("Answers here")
   expect(down).toMatch(/role="img" aria-label="Lark: Not receiving messages"[^>]*><\/span>/)
+
+  expect(renderToStaticMarkup(<ConnectorsView model={model} />)).toContain("keychain-downgrade")
 
   await push({ state: "receiving" })
   expect(page()).not.toContain("Not receiving")
