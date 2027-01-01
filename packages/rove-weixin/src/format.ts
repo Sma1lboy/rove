@@ -88,7 +88,7 @@ export function toBubbles(text: string): string[] {
   const pieces = plainRoveLinks(text)
     .trim()
     .split("\n")
-    .flatMap((line) => line.match(new RegExp(`[\\s\\S]{1,${BUBBLE_CHARS}}`, "g")) ?? [""])
+    .flatMap((line) => line.match(new RegExp(`[\\s\\S]{1,${BUBBLE_CHARS}}(?<![\\uD800-\\uDBFF])`, "g")) ?? [""])
   const bubbles: string[] = []
   let current: string | null = null
   for (const piece of pieces) {
@@ -105,6 +105,7 @@ export function toBubbles(text: string): string[] {
   const marker = `…(cut, ${cutLines} more lines)`
   const kept = bubbles.slice(0, MAX_BUBBLES)
   const last = kept[MAX_BUBBLES - 1] ?? ""
-  kept[MAX_BUBBLES - 1] = `${last.slice(0, BUBBLE_CHARS - marker.length - 1)}\n${marker}`
+  kept[MAX_BUBBLES - 1] =
+    `${last.slice(0, BUBBLE_CHARS - marker.length - 1).replace(/[\uD800-\uDBFF]$/, "")}\n${marker}`
   return kept
 }

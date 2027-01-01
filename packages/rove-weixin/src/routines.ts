@@ -27,7 +27,7 @@ export class RoutineTracker {
         current.add(run.id)
         if (this.handled.has(run.id)) continue
         if (!this.seeded) {
-          this.handled.add(run.id)
+          if (run.response || !awaitingReport(run)) this.handled.add(run.id)
           continue
         }
         if (run.response || automationRunNeedsAttention(run.status)) {
