@@ -17,7 +17,8 @@ const DRAWN_APART = /[\s\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_I
 
 export function cardName(menu: ScreenMenu): string {
   const options = menu.question ? choicesOf(menu) : menu.options
-  const parts = [menu.title, menu.tabs?.map((tab) => tab.label), menu.body, options.map(({ label }) => label)]
+  const tabs = menu.tabs && [menu.tabs.findIndex((tab) => tab.current), ...menu.tabs.map((tab) => tab.label)]
+  const parts = [menu.title, tabs, menu.body, options.map(({ label }) => label)]
   return JSON.stringify(parts).replace(DRAWN_APART, "")
 }
 

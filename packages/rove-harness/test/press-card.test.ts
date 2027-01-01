@@ -77,6 +77,18 @@ test("a joined emoji that one terminal draws whole and the other cuts is the sam
   expect(name("a + b?")).not.toBe(name("a - b?"))
 })
 
+test("two questions of one set that differ only in an emoji are two cards", async () => {
+  const set = [{ ...PETS, title: "How many 🍎?" }, { ...PETS, title: "How many 🍌?" }]
+  const screen = new QuestionScreen(set)
+  const name = async () =>
+    cardName(menuOnScreen("claude", (await hostedScreenRows(new Terminal(screen), KEY)) ?? []) as ScreenMenu)
+  const first = await name()
+  screen.feed("\r")
+  expect(await name()).toBe(first)
+  screen.at = 1
+  expect(await name()).not.toBe(first)
+})
+
 test("ticks follow one another at once, and each lands on its own row wherever the cursor is", async () => {
   const card = new QuestionScreen([PETS])
   const terminal = new Terminal(card)
