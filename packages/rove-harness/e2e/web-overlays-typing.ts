@@ -240,15 +240,14 @@ export async function noticeClearsUntouchedComposer(page: Page, origin: string) 
   }
   step("desktop: a notice leaves every button of the new session form free on a page whose text field was never focused")
   const text = page.locator("textarea").filter({ visible: true }).first()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator("main.workspace section").first().waitFor({ state: "attached" })
   await text.click()
   for (const [width, height] of [[1440, 900], [1024, 600]] as const) {
     await text.fill("")
     await page.setViewportSize({ width, height })
     await raise(` ${width}`)
     for (const line of Array.from({ length: 5 }, (_, i) => `${i} ${"what the person writes ".repeat(5)}`)) {
-      await page.keyboard.insertText(`${line}\n`)
+      await page.keyboard.insertText(line)
+      await page.keyboard.press("Shift+Enter")
       await noticeAtRest(page)
       await expect.poll(() => onTheBox(page), { message: `the notice on the message box at ${width}x${height}`, timeout: 1_500 }).toBe(0)
     }
