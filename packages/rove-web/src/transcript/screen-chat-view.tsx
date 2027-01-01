@@ -1,10 +1,9 @@
 import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { AskOption, AskTabs } from "../ui/chat/ask-card.tsx"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
@@ -301,10 +300,8 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
   return (
     <section ref={card} className={s.LIVE_MENU} data-tp-part="live-menu" data-keep-clear="">
       {menu.tabs && (
-        <Tabs
-          boxed
-          className={s.LIVE_MENU_TABS}
-          tabs={menu.tabs.map((tab, i) => ({ id: String(i), label: tab.done ? `✓ ${tab.label}` : tab.label }))}
+        <AskTabs
+          tabs={menu.tabs.map((tab, i) => ({ id: String(i), label: tab.label, done: tab.done }))}
           value={String(menu.tabs.findIndex((tab) => tab.current))}
           onChange={(id) => press(menu.tabs?.[Number(id)]?.keys ?? "")}
         />
@@ -349,44 +346,23 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
             />
           )
         }
-        const { text, best } = askLabel(label)
         const one = option.checked === undefined
         const chosen = one && picked === option.keys
         return (
-          <Button
+          <AskOption
             // biome-ignore lint/suspicious/noArrayIndexKey: a menu's options keep their order
             key={i}
-            data-menu-option=""
-            variant="row"
-            className={chosen ? `${s.LIVE_MENU_OPTION} bg-primary-soft` : s.LIVE_MENU_OPTION}
-            role={one ? undefined : "checkbox"}
-            aria-checked={option.checked}
-            aria-label={label}
-            aria-description={option.detail}
+            at={i}
+            label={label}
+            detail={option.detail}
+            checked={option.checked}
+            picked={chosen}
             aria-disabled={one && picked !== null && !chosen ? true : undefined}
-            aria-busy={chosen || undefined}
             onClick={() => {
               if (i === own) return setWriting(menu.title)
               return one ? single(option.keys) : press(option.keys)
             }}
-          >
-            <span className={s.LIVE_MENU_BADGE} aria-hidden="true">
-              {String.fromCharCode(65 + i)}
-            </span>
-            <span className={s.LIVE_MENU_TEXT}>
-              <span className={s.LIVE_MENU_LABEL}>
-                {option.checked !== undefined && <span className={s.liveCheck(option.checked)} />}
-                {best && <Mark is="star" className="flex-none text-primary" />}
-                <span className={best ? "font-semibold" : undefined}>{text}</span>
-              </span>
-              {option.detail && <span className={s.LIVE_MENU_DETAIL}>{option.detail}</span>}
-            </span>
-            {option.checked === undefined && (
-              <span className={s.LIVE_MENU_GO}>
-                <Chevron right />
-              </span>
-            )}
-          </Button>
+          />
         )
       })}
     </section>

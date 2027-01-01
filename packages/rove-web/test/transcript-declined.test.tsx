@@ -157,7 +157,7 @@ test("a question still open, held for later or skipped says which, and a held ap
     expect(rows[0]).toContain("waiting for your answer")
     expect(rows[0]).toContain(">Question<")
     expect(rows[0]).not.toContain('data-row-lead="running"')
-    expect(rows[1]).toContain("kept open for later")
+    expect(rows[1]).toContain("not answered at once")
     expect(rows[2]).toContain("skipped")
     expect(rows[3]).toContain("not run, held for your decision")
     expect(rows[3]).not.toContain(">denied<")

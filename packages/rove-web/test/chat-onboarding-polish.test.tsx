@@ -12,9 +12,10 @@ import { leaseGhosttySurface, liveGhosttyScreen } from "../src/terminal/desktop/
 import type { DesktopTerminalBridge } from "../src/terminal/desktop/desktop-terminal.ts"
 import { hasPainted } from "../src/terminal/term-painted.ts"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
+import { taskMetaKey } from "../src/transcript/notice-label.ts"
 import { hasLiveScreen, screenFacts } from "../src/transcript/screen-chat.ts"
 import { scrollToEnd, staysPinned, threadScrollHandlers } from "../src/transcript/transcript-follow.ts"
-import { TaskTitlesFrom, ToolRow, taskMetaKey } from "../src/transcript/transcript-parts.tsx"
+import { TaskTitlesFrom, ToolRow } from "../src/transcript/transcript-parts.tsx"
 
 const prevStorage = globalThis.sessionStorage
 const store = new Map<string, string>()

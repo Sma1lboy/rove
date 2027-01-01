@@ -1,10 +1,8 @@
 import { type BotLook, botLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { GATE_STACK } from "@sma1lboy/rove-ui/chat-composer.tsx"
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -14,30 +12,18 @@ import { overlayOpen, plainEscape } from "../keys/esc-interrupt.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
-import { askLabel } from "../ui/chat/ask-label.ts"
+import { AskOption, AskTabs } from "../ui/chat/ask-card.tsx"
 import {
   ASK_OPTIONS,
   ASK_OPTIONS_CAP,
-  ASK_OPTION_DETAIL,
-  ASK_OPTION_DOT,
-  ASK_OPTION_END,
-  ASK_OPTION_LEAD,
-  ASK_OPTION_PICKED,
-  ASK_OPTION_TEXT,
-  BOT_ASK,
   BOT_ASK_ANSWERED,
   BOT_ASK_CONTEXT,
   BOT_ASK_FACE,
-  BOT_ASK_HEAD,
   BOT_ASK_LOOK,
-  BOT_ASK_SKIP,
-  BOT_ASK_TABS,
-  BOT_ASK_TITLE,
   BOT_AVATAR_START,
-  askOptionClass,
 } from "../ui/chat/bot.ts"
 import { halfRowCut } from "../ui/chat/half-row.ts"
-import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
+import { LIVE_MENU, LIVE_MENU_HEAD, LIVE_MENU_SKIP, LIVE_MENU_TITLE } from "../ui/chat/transcript.ts"
 import { skipGates, useUnskipped } from "./gates/gate-skip.ts"
 import { SHOW_PICK_MS, answerGate } from "./inbox-peek.ts"
 import { OwedAnswer, pickedText } from "./owed-answer.tsx"
@@ -138,43 +124,31 @@ export function useGateSteps(model: AppModel, given: readonly GateRow[], onAnswe
 export type GateSteps = ReturnType<typeof useGateSteps>
 
 function GateStepTabs({ steps }: { steps: GateSteps }) {
-  const row = useRef<HTMLDivElement>(null)
-  const current = steps.current?.id
-  useLayoutEffect(() => {
-    const list = row.current?.querySelector<HTMLElement>("[role=tablist]")
-    const tab = current ? list?.querySelector<HTMLElement>("[aria-selected=true]") : null
-    if (!list || !tab) return
-    const past = tab.offsetLeft + tab.offsetWidth - list.clientWidth
-    list.scrollLeft = Math.min(tab.offsetLeft, Math.max(list.scrollLeft, past))
-  }, [current])
   if (steps.steps.length < 2 || !steps.current) return null
   return (
-    <div ref={row} className="min-w-0">
-      <Tabs
-        boxed
-        className={BOT_ASK_TABS}
-        tabs={steps.steps.map((gate, i) => ({
-          id: gate.id,
-          label: steps.answered.has(gate.id) ? `✓ ${i + 1}` : String(i + 1),
-        }))}
-        value={steps.current.id}
-        onChange={steps.go}
-      />
-    </div>
+    <AskTabs
+      tabs={steps.steps.map((gate, i) => ({
+        id: gate.id,
+        label: gate.header ?? String(i + 1),
+        done: steps.answered.has(gate.id),
+      }))}
+      value={steps.current.id}
+      onChange={steps.go}
+    />
   )
 }
 
 export function GateHead({ steps, className }: { steps: GateSteps; className: string }) {
   if (!steps.current) return null
   return (
-    <div className={BOT_ASK_TITLE}>
+    <>
       <GateStepTabs steps={steps} />
-      <div className={BOT_ASK_HEAD}>
-        <p className={`${className} min-w-0 flex-1`}>{steps.current.question}</p>
+      <div className={LIVE_MENU_HEAD}>
+        <p className={className}>{steps.current.question}</p>
         {steps.skip && (
           <Button
             variant="icon"
-            className={BOT_ASK_SKIP}
+            className={LIVE_MENU_SKIP}
             title={t("transcript.skipQuestion")}
             aria-label={t("transcript.skipQuestion")}
             data-ask-skip=""
@@ -184,7 +158,7 @@ export function GateHead({ steps, className }: { steps: GateSteps; className: st
           </Button>
         )}
       </div>
-    </div>
+    </>
   )
 }
 
@@ -278,17 +252,16 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
   return (
     <AskOptions key={gate.id}>
       {gate.options.map((option, at) => {
-        const { text, best } = askLabel(option.label, option.key === gate.recommended)
+        const picked = option.key === steps.chosen
         return (
-          <Button
+          <AskOption
             key={option.key}
-            variant="row"
-            aria-label={option.label}
-            aria-description={option.detail}
-            aria-busy={option.key === steps.chosen || undefined}
-            aria-disabled={steps.busy || (steps.chosen !== null && option.key !== steps.chosen) || undefined}
-            data-ask-option={best ? "best" : ""}
-            className={askOptionClass(option.key === steps.chosen)}
+            at={at}
+            label={option.label}
+            detail={option.detail}
+            recommended={option.key === gate.recommended}
+            picked={picked}
+            aria-disabled={steps.busy || (steps.chosen !== null && !picked) || undefined}
             onClick={(e) => {
               if (steps.busy || steps.chosen !== null) return
               const first = firstPress.current
@@ -297,24 +270,8 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
               void steps.answer({ option: option.key })
             }}
           >
-            <span className={ASK_OPTION_LEAD}>
-              {option.key === steps.chosen ? (
-                <Mark is="check" className="text-success" />
-              ) : best ? (
-                <Mark is="star" className="text-primary" />
-              ) : (
-                <span className={ASK_OPTION_DOT} />
-              )}
-            </span>
-            <span className={ASK_OPTION_TEXT}>
-              <span className={best ? "font-semibold" : undefined}>{text}</span>
-              {option.detail && <span className={ASK_OPTION_DETAIL}>{option.detail}</span>}
-            </span>
-            <span className={ASK_OPTION_END}>
-              <Chevron right className={option.key === steps.chosen ? "invisible" : ""} />
-            </span>
-            {option.key === steps.chosen && <span className={ASK_OPTION_PICKED}>{t("inbox.gateSelected")}</span>}
-          </Button>
+            {picked && <span className="sr-only">{t("inbox.gateSelected")}</span>}
+          </AskOption>
         )
       })}
     </AskOptions>
@@ -333,7 +290,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
   if (!gate) return null
   return (
     <div
-      className={BOT_ASK}
+      className={LIVE_MENU}
       data-tp-part="gate-ask"
       data-keep-clear=""
       onKeyDown={(e) => {
@@ -342,7 +299,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
         steps.skip()
       }}
     >
-      <GateHead steps={steps} className={`${PEEK_QUESTION} leading-body`} />
+      <GateHead steps={steps} className={`${LIVE_MENU_TITLE} whitespace-pre-wrap`} />
       <GateContext text={gate.context} className={BOT_ASK_CONTEXT} />
       <GateFace steps={steps} />
       <GateChoices steps={steps} />
@@ -387,6 +344,11 @@ export function GateAsks({
   return [...seen.current].map((key) => (
     <GateAsk key={key} model={model} gates={groups.get(key) ?? NONE} onAnswered={onAnswered} />
   ))
+}
+
+export function besides(askId: string | undefined, gates: readonly GateRow[] = NONE): readonly GateRow[] {
+  const asked = askId?.replace(/:\d+$/, "")
+  return asked === undefined ? gates : gates.filter((gate) => gate.group !== asked)
 }
 
 export function AskStack(props: {

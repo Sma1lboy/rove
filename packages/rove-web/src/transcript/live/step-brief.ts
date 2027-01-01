@@ -1,6 +1,7 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { locale, t } from "../../i18n/index.ts"
 import { changesSomething, commandSegments, ownFileBrief, roveApiBrief, roveWords } from "../../mods/rove-api-brief.ts"
+import { askLabel } from "../../ui/chat/ask-label.ts"
 import { shellCommandsInCodexExecScript } from "../tool-results.ts"
 import { type ToolLine, askedQuestions } from "../transcript-data.ts"
 
@@ -405,7 +406,7 @@ export function countedBrief(line: Counted, tools: readonly ToolLine[], titleOf:
   return briefOf(line.acts) ?? { name, summary: "", line: name }
 }
 
-type ScreenStep = Pick<Extract<ScreenBlock, { kind: "tool" }>, "name" | "arg" | "state">
+type ScreenStep = Pick<Extract<ScreenBlock, { kind: "tool" }>, "name" | "arg" | "state" | "answers">
 
 const plainText = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "")
 
@@ -423,8 +424,15 @@ export function sameStep(block: ScreenStep, tool: ToolLine, titleOf: TitleOf): b
   )
 }
 
+export const askAnswered = (menu: unknown, blocks: readonly ScreenBlock[] = []): boolean =>
+  !menu && blocks.some((block) => block.kind === "tool" && block.answers !== undefined)
+
 export function screenBrief(block: ScreenStep, titleOf: TitleOf, saved?: ToolLine): StepBrief {
   const running = block.state === "running"
+  if (block.answers) {
+    const name = t("transcript.roveGate")
+    return { name, summary: block.answers.map((answer) => askLabel(answer).text).join(" · "), line: name }
+  }
   if (!block.name) {
     const line = counted(block.arg)
     return line ? countedBrief(line, saved ? [saved] : [], titleOf) : { name: "", summary: block.arg, line: block.arg }

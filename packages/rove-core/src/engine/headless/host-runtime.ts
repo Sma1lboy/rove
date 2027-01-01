@@ -242,7 +242,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
     if (!card) return
     const key = replyKey(card, own)
     turn.answer?.(key)
-    if (key === ASK_REPLIED) keep(card)
+    if (key === ASK_REPLIED && !card.steps) keep(card)
   }
   const reply = (text: string, own = false) => {
     const shown = withoutEngineNotes(text)
