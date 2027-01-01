@@ -223,6 +223,7 @@ describe("mods and feedback", () => {
 
 function engineHarness(initial: Record<string, unknown> = {}, installed: string[] = ["gemini"]) {
   const state: Record<string, unknown> = { ...initial }
+  const touched: string[] = []
   const deps: EngineDeps = {
     load: () => ({ ...state }),
     update: (compute) => {
@@ -244,14 +245,26 @@ function engineHarness(initial: Record<string, unknown> = {}, installed: string[
     integrations: () => [],
     engineName: (id) => id,
     defaultCommand: (id) => [id, "--sandbox=none"],
-    installSkill: () => null,
+    setUpState: async (id) => ({ state: id === "codex" ? "out" : "in" }),
+    setUp: async (id) => void touched.push(`in ${id}`),
+    takeOut: async (id) => void touched.push(`out ${id}`),
   }
-  return { state, ops: createEngineOps(deps) }
+  return { state, touched, ops: createEngineOps(deps) }
 }
 
 const ALL = ["claude", "codex", "copilot", "kimi", "pi", "omp", "bob"]
 
 describe("engines.settings", () => {
+  test("says how Rove is set up in each engine, and takes it out of or puts it into the one named", async () => {
+    const { ops, touched } = engineHarness()
+    const { result } = await run<{ engines: { id: string; setUp: { state: string } }[] }>(ops, "engines.settings", {})
+    expect(result.engines.filter((e) => e.setUp.state === "out").map((e) => e.id)).toEqual(["codex"])
+    await run(ops, "engine.takeOut", { id: "claude" })
+    await run(ops, "engine.setUp", { id: "codex" })
+    await expect(run(ops, "engine.takeOut", { id: "../x" })).rejects.toThrow()
+    expect(touched).toEqual(["out claude", "in codex"])
+  })
+
   test("lists built-ins, custom and detected engines with their launch command; no email", async () => {
     const { ops } = engineHarness({
       customEngineIds: ["mine"],

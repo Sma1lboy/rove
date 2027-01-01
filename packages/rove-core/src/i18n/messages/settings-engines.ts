@@ -20,7 +20,7 @@ export const en = {
       signIn: "Sign in needed",
       integrationMissing: "Integration not installed",
       integrationOutdated: "Integration outdated",
-      integrationBlocked: "Integration blocked",
+      integrationBlocked: "Rove not set up",
     },
     detail: {
       program: "Program",
@@ -71,6 +71,19 @@ export const en = {
       install: "Install ({count})",
       noEngines: "No engine here takes the skill",
       failed: "Install failed: {reason}",
+    },
+    setUp: {
+      label: "Rove",
+      unreadable:
+        "Rove couldn't set itself up here: {file} has a mistake in it, so Rove left it alone. Fix the file, then try again. ({reason})",
+      unwritable: "Rove couldn't set itself up here: it can't write to {file}. ({reason})",
+      out: "Taken out. Rove doesn't see what this engine is doing, and the engine doesn't know how to use Rove.",
+      waiting: "Not set up yet. Rove does it by itself once this engine has been used.",
+      retry: "Try again",
+      put: "Set up Rove here",
+      takeOut: "Take Rove out of {name}",
+      searchTitle: "Rove's hooks and skill",
+      searchHint: "Rove adds them to each engine by itself. Open an engine to take them out.",
     },
     integrations: {
       title: "Engine integrations",
@@ -157,7 +170,7 @@ export const zh: typeof en = {
       signIn: "需要登录",
       integrationMissing: "未安装接入",
       integrationOutdated: "接入已过期",
-      integrationBlocked: "接入被拒绝",
+      integrationBlocked: "Rove 没接入",
     },
     detail: {
       program: "程序",
@@ -208,6 +221,18 @@ export const zh: typeof en = {
       install: "安装（{count}）",
       noEngines: "这台机器上没有能装技能的引擎",
       failed: "安装失败：{reason}",
+    },
+    setUp: {
+      label: "Rove",
+      unreadable: "Rove 没能接入：{file} 里有错，Rove 没有动它。改好这个文件再重试。（{reason}）",
+      unwritable: "Rove 没能接入：写不了 {file}。（{reason}）",
+      out: "已移除。Rove 看不到这个引擎在做什么，它也不会用 Rove。",
+      waiting: "还没接入。这个引擎用过一次后，Rove 会自己接好。",
+      retry: "重试",
+      put: "重新接入",
+      takeOut: "把 Rove 从 {name} 里移除",
+      searchTitle: "Rove 的 hooks 和技能",
+      searchHint: "Rove 会自己装进每个引擎。打开某个引擎可以移除。",
     },
     integrations: {
       title: "引擎接入",

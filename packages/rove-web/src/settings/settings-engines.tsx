@@ -6,7 +6,7 @@ import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { SETTINGS_FLASH, SETTINGS_GROUP_FOOT } from "@sma1lboy/rove-ui/settings-recipes.ts"
-import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { Group, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useRef, useState } from "react"
@@ -21,7 +21,6 @@ import { t } from "../i18n/index.ts"
 import { ahead, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
-import { installSkill } from "../mods/skill-status.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
@@ -42,7 +41,6 @@ import {
   ENG_SUB,
   ENG_SUMMARY,
   ENG_TITLE,
-  ENG_UPTODATE,
   SETTINGS_BODY,
   engChevronClass,
   engCollapseClass,
@@ -50,7 +48,7 @@ import {
   engNameClass,
 } from "../ui/pages/settings.ts"
 import { NotInstalled } from "./engines/absent.tsx"
-import { Integrations } from "./engines/hooks.tsx"
+import { canTakeOut } from "./engines/set-up.tsx"
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
@@ -158,7 +156,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
         ) : (
           <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
             <DndContext {...drag.context}>
-              <div className={ENG_LIST} {...drag.list}>
+              <div className={`${ENG_LIST} ${SETTINGS_FLASH}`} data-setting-id="engines.setUp" {...drag.list}>
                 {engines.map((e) => {
                   const place = drag.place(e.id)
                   return (
@@ -199,8 +197,6 @@ export function EnginesSection({ model }: { model: AppModel }) {
           narrow={narrow}
           reload={load}
         />
-        <Integrations engines={engines} run={run} />
-        <SkillSection engines={engines} client={client} reload={load} />
       </Stale>
       <PermissionBypass client={client} />
       <BotEndpoint client={client} />
@@ -320,6 +316,7 @@ function EngineDetail(props: {
       <EngineFacts
         engine={e}
         install={props.install}
+        run={run}
         command={
           editing ? (
             <EngineRename
@@ -396,18 +393,30 @@ function EngineDetail(props: {
           /* act-ok: 3 rename form has busy */
           onSave={(name) => press("engine.rename", { id: e.id, name }, () => setRenaming(false))}
         />
-      ) : e.custom || e.customized ? (
+      ) : e.custom || e.customized || canTakeOut(e) ? (
         <div className={ENG_ACTIONS}>
           {e.custom ? <Button onClick={() => setRenaming(true)}>{t("settings.engines.rename")}</Button> : null}
-          <Button
-            variant={e.custom ? "linkDanger" : "link"}
-            className={ENG_ACTION_END}
-            busy={busy === `${e.id}:engine.reset`}
-            /* act-ok: 3 reset waits for engine reload */
-            onClick={() => press("engine.reset", { id: e.id })}
-          >
-            {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
-          </Button>
+          {canTakeOut(e) ? (
+            <Button
+              variant="link"
+              busy={busy === `${e.id}:engine.takeOut`}
+              /* act-ok: 3 taking out waits for engine reload */
+              onClick={() => press("engine.takeOut", { id: e.id })}
+            >
+              {ts("engines.setUp.takeOut", { name: e.name })}
+            </Button>
+          ) : null}
+          {e.custom || e.customized ? (
+            <Button
+              variant={e.custom ? "linkDanger" : "link"}
+              className={ENG_ACTION_END}
+              busy={busy === `${e.id}:engine.reset`}
+              /* act-ok: 3 reset waits for engine reload */
+              onClick={() => press("engine.reset", { id: e.id })}
+            >
+              {e.custom ? t("settings.engines.remove") : t("settings.engines.reset")}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -441,44 +450,6 @@ function IconPicker(props: {
         </Button>
       ) : null}
     </>
-  )
-}
-
-function SkillSection(props: {
-  engines: readonly EngineSetting[]
-  client: BridgeClient
-  reload: () => unknown
-}) {
-  const [busy, setBusy] = useState(false)
-  const skillable = props.engines.filter((e) => e.skill !== "unsupported")
-  const current = skillable.filter((e) => e.skill === "installed").length
-  const needInstall = skillable.length - current
-  const install = () => {
-    if (busy) return
-    setBusy(true)
-    void installSkill(props.client)
-      .then(props.reload)
-      .catch(() => {})
-      .finally(() => setBusy(false))
-  }
-  return (
-    <Group settingId="engines.skill" title={ts("engines.skill.title")} hint={ts("engines.skill.hint")}>
-      <Row
-        label={
-          skillable.length > 0
-            ? ts("engines.integrations.summary", { installed: current, total: skillable.length })
-            : ts("engines.skill.noEngines")
-        }
-      >
-        {needInstall > 0 ? (
-          <Button tone="primary" busy={busy} onClick={install}>
-            {ts("engines.skill.install", { count: needInstall })}
-          </Button>
-        ) : skillable.length > 0 ? (
-          <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
-        ) : null}
-      </Row>
-    </Group>
   )
 }
 
