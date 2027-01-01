@@ -153,6 +153,22 @@ test("a text over a million characters goes to the small storage at once when th
 const MILLION = "x".repeat(1024 * 1024)
 const over = (word: string) => `${MILLION} ${word}`
 
+test("a long text that is stored is not at risk while only what is known about the disk is stored again", async () => {
+  const { hold, page } = browser()
+  const one = page()
+  await keep(one, over("typed"))
+  one.set("k", { ...draft(over("typed")), base: "a later save" })
+  expect(one.atRisk()).toBe(false)
+  hold()
+  one.flush(true)
+  expect(one.atRisk()).toBe(false)
+  expect((await textIn(page())).text).toBe(over("typed"))
+  one.set("k", draft(over("typed on")))
+  expect(one.atRisk()).toBe(true)
+  one.flush(true)
+  expect(one.atRisk()).toBe(true)
+})
+
 test("of a copy in each storage the newer one is opened, whichever storage has it, in the same tab and in another", async () => {
   const { drafts, local, page } = browser(Number.POSITIVE_INFINITY)
   const tab = storage()
