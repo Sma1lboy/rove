@@ -31,6 +31,8 @@ import {
   quietPost,
   wantsBoard,
 } from "./group.ts"
+import { groupFault } from "./group/fault.ts"
+import { withGroupPages } from "./group/pages.ts"
 import type { BotRecord } from "./store.ts"
 
 export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"
@@ -43,16 +45,6 @@ export function preview(soFar: string): string {
   const text = soFar.replace(/\n?```board[\s\S]*$/, "").trim()
   const said = withoutReactions(text).trim()
   return GROUP_PASS.startsWith(said.toUpperCase()) || PASSED.test(said) ? "" : text
-}
-
-const AUTH =
-  /not (logged|signed) in|please (run \/login|log ?in|sign in)|auth(entication)? (required|failed)|\b401 unauthori[sz]ed|invalid (api|x-api) key|(oauth )?token (has )?(expired|been revoked)/i
-
-export function groupFault(err: unknown): GroupFault {
-  const e = err as { killed?: boolean; signal?: string; name?: string; message?: string; declined?: boolean } | null
-  if (e?.declined) return "declined"
-  if (e?.killed && e.signal === "SIGTERM" && e.name !== "AbortError") return "timeout"
-  return AUTH.test(e?.message ?? String(err)) ? "auth" : "engine"
 }
 
 function judgeFailed(bot: BotRecord, why: string, fault: GroupFault): GroupFault {
@@ -325,7 +317,9 @@ async function runMemberReply(
   const offer = items.length ? { offer: { items, ...(wrote && { full: true }) } as GroupOffer } : {}
   if (!text && !board.length && !items.length) putReply(ctx, { member, state: "failed" }, id)
   else {
-    putReply(ctx, { member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }, id)
+    const done: Row = { member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }
+    const at = { groupId: ctx.group.id, taskId: member.taskId, thread: ctx.turn.thread }
+    withGroupPages(at, text, (pages) => putReply(ctx, { ...done, ...(pages && { pages }) }, id))
     ctx.landed.push({ by: member.taskId, text: withoutReactions(text) })
   }
 }

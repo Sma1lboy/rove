@@ -9,6 +9,7 @@ import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 interface Reply {
   note: string
   shown: number
+  phones: number
   remembered: number
   viewers: Array<Record<string, unknown>>
   url?: { reachable: boolean; frameable: boolean; via?: "proxy" | "native"; iframeBlocked?: boolean; reason?: string }
@@ -124,6 +125,7 @@ describe("panel.show", () => {
 
   describe("a session nobody is looking at", () => {
     const page = { surface: "web", local: true, panel: true, panelOpen: false }
+    const phone = { surface: "web", local: false, panel: false, panelOpen: false, narrow: true }
     const shows = (rec: ReturnType<typeof harness>["rec"]) =>
       rec.published.filter((e) => e.channel === "panel.show").map((e) => e.payload as Record<string, unknown>)
 
@@ -160,6 +162,38 @@ describe("panel.show", () => {
       await daemon.look(8, "other")
       await daemon.look(8, "t1")
       expect(shows(daemon.rec)).toHaveLength(2)
+    })
+
+    it("hands the page to a phone that comes later, once, and still opens it on the computer after that", async () => {
+      const daemon = atHome()()
+      await daemon.show("http://localhost:3000/a")
+      for (const taskId of ["other", "t1", "other", "t1"]) await daemon.look(12, taskId, phone)
+      expect(shows(daemon.rec).map((p) => p.url)).toEqual(["http://localhost:3000/a", "http://localhost:3000/a"])
+      expect(shows(daemon.rec)[1]).not.toHaveProperty("onPhone")
+      await daemon.look(8, "t1")
+      expect(shows(daemon.rec)).toHaveLength(3)
+    })
+
+    it("a phone with the session open is told of as a phone, and counted apart from the pages that open it", async () => {
+      const daemon = atHome()()
+      await daemon.look(12, "t1", phone)
+      const target = { taskId: "t1", view: "browser", url: "http://localhost:3000/a" }
+      const alone = await daemon.show("http://localhost:3000/a")
+      expect(alone).toMatchObject({ target, shown: 0, phones: 1 })
+      expect(alone.note).toMatch(/open on a phone.*one tap/)
+      expect(alone.note).not.toMatch(/side panel|Rove Web|nobody/i)
+      await daemon.look(12, "t1", { ...phone, panelOpen: true })
+      expect(shows(daemon.rec)).toHaveLength(1)
+
+      await daemon.look(8, "t1")
+      expect(shows(daemon.rec)).toHaveLength(2)
+      const both = await daemon.show("http://localhost:3000/b")
+      expect(both).toMatchObject({ shown: 1, phones: 1 })
+      expect(both.note).toMatch(/^open in the side panel.*open on a phone/)
+      await daemon.look(8, "t1", { ...page, panelClosed: ["browser"] })
+      const closed = await daemon.show("http://localhost:3000/c")
+      expect(closed).toMatchObject({ shown: 0, phones: 1 })
+      expect(closed.note).toMatch(/the person closed this view.*open on a phone/)
     })
 
     it("keeps the latest page of the session over a restart of the daemon", async () => {

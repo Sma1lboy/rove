@@ -4,8 +4,8 @@ import { startFileWatchTrigger } from "../../automations/file-watch-trigger.ts"
 import { PANEL_VIEWS, validPath, validUrl } from "../../contracts/panel-target.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { checkFrame, isLoopbackHost, refusedAddress } from "../../infra/frame-check.ts"
-import type { Viewer } from "../../stores/viewers.ts"
-import { keepPanel, takeKeptPanels } from "../../tasks/kept-panels.ts"
+import { type Viewer, type ViewerInfo, onPhone } from "../../stores/viewers.ts"
+import { keepPanel, keptForPhone, takeKeptPanels } from "../../tasks/kept-panels.ts"
 import { objectPayload, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 
@@ -53,11 +53,19 @@ const NOTES = {
   shown: "open in the side panel beside this session",
   closed:
     "not opened: the person closed this view in this session. It is there when they press its icon, which now has a dot",
-  kept: "kept, and opens when the person looks at this session in Rove Web; nothing else is needed",
+  kept: "kept, and opens when the person looks at this session in Rove Web (on a phone, this step in the chat is a button that shows it); nothing else is needed",
+  phone:
+    "ready: the person has this session open on a phone, where a page never opens over the chat. A button for it stands in the chat just above your answer, and one tap shows it",
 }
 
-export function showKeptPanels(ctx: DaemonHandlerContext, taskId: string): void {
-  for (const panel of takeKeptPanels(ctx.daemon.homeDir, taskId))
+function noteFor(shown: number, seen: boolean, phones: number): string {
+  if (phones === 0) return shown > 0 ? NOTES.shown : seen ? NOTES.closed : NOTES.kept
+  return seen ? `${shown > 0 ? NOTES.shown : NOTES.closed}. Also, ${NOTES.phone}` : NOTES.phone
+}
+
+export function showKeptPanels(ctx: DaemonHandlerContext, taskId: string, viewer: ViewerInfo): void {
+  const waiting = viewer.panel ? takeKeptPanels : onPhone(viewer) ? keptForPhone : null
+  for (const panel of waiting?.(ctx.daemon.homeDir, taskId) ?? [])
     ctx.bus.publish("panel.show", { ...panel, at: Date.now() })
 }
 
@@ -107,10 +115,18 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
       const viewers = all.filter((v) => v.taskId === taskId).map((v) => (opens(v) ? { ...v, panelOpen: true } : v))
       const shown = viewers.filter(opens).length
       const seen = viewers.some(here)
-      if (!seen) keepPanel(ctx.daemon.homeDir, { ...event, at }, (id) => ctx.orch.getTask(id) !== undefined)
+      const phones = viewers.filter(onPhone).length
+      if (!seen)
+        keepPanel(
+          ctx.daemon.homeDir,
+          { ...event, at, ...(phones > 0 ? { onPhone: true as const } : {}) },
+          (id) => ctx.orch.getTask(id) !== undefined,
+        )
       return {
+        target: event,
         shown,
-        note: shown > 0 ? NOTES.shown : seen ? NOTES.closed : NOTES.kept,
+        phones,
+        note: noteFor(shown, seen, phones),
         remembered: all.filter((v) => v.surface === "web").length,
         viewers,
         ...(url ? { url: await judgeUrl(url, viewers, task.workspace?.backend === "remote") } : {}),
