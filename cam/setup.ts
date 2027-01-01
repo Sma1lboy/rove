@@ -18,6 +18,8 @@ const said = async () => ((await rows.allInnerTexts()) as string[]).map((text) =
 const markRows = async () => { for (let i = 0; i < (await rows.count()); i++) await cam.mark(`row${i + 1}`, rows.nth(i)) }
 const has = (clip: string) => clips.includes(clip)
 
+// the hand rests beside the page's words, on nothing that could be pressed
+if (has("04")) await cam.move({ x: 1062, y: 372 }, { time: 0.01 })
 if (has("04")) await cam.shot("04", WHOLE, async () => {
   await page.reload()
   await cam.until("rows", async () => (await rows.count()) >= 3)
@@ -129,7 +131,7 @@ if (has("06")) {
       // never lost the focus, so that event does not arrive while the camera is attached: it is given to the page by hand.
       await page.evaluate(() => window.dispatchEvent(new Event("focus")))
       await cam.event("focusBack")
-      await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 150 })
+      await cam.until("gitThere", async () => !/还没有 git/.test(await said()), { timeout: 150 })
       await markRows()
       await cam.beat(1500)
       console.log("first page:", await said())
@@ -139,7 +141,7 @@ if (has("06")) {
 }
 
 if (has("07")) await cam.shot("07", ROWS, async () => {
-  await cam.until("gitThere", async () => !/git/.test(await said()), { timeout: 60 })
+  await cam.until("gitThere", async () => !/还没有 git/.test(await said()), { timeout: 60 })
   await markRows(); await cam.mark("connect", button("接入"))
   await cam.beat(700)
   console.log("first page:", await said())

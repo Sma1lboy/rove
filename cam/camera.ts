@@ -19,7 +19,8 @@ type Shot = {
 // DSF 2 films 3840×2160, DSF 3 films 5760×3240 (about a fifth fewer frames a second): for shots where the camera roams over the whole page
 // On a browser of its own the camera asks for a 1920×1080 window at DSF 2. On somebody else's page (cdp) it takes the window as it is:
 // there SURFACE is the size of the frames wanted and DSF the scale the window really has (SURFACE=3840,2160 DSF=1 on a plain display).
-const SURFACE = (process.env.SURFACE ?? "1920,1080").split(",").map(Number), DSF = Number(process.env.DSF ?? 2)
+// PHONE=1 with SURFACE=1080,1920 films a phone: the page is laid out as on a touch screen, fingers tap (cam.tap), and the lens has the surface's own shape.
+const SURFACE = (process.env.SURFACE ?? "1920,1080").split(",").map(Number), DSF = Number(process.env.DSF ?? 2), PHONE = process.env.PHONE === "1"
 const round = (n: number) => Math.round(n * 1000) / 1000
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -42,27 +43,54 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
 
   let lensNow: Rect = [0, 0, layout[0], layout[1]]
   const setLens = async ([x, y, w]: number[]) => {
-    lensNow = [round(x as number), round(y as number), round(w as number), round(((w as number) * 9) / 16)]
+    lensNow = [round(x as number), round(y as number), round(w as number), round(((w as number) * SURFACE[1]!) / SURFACE[0]!)]
     // the corner is in device px, the size in CSS px: measured, not documented
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: layout[0], height: layout[1], deviceScaleFactor: o.cdp ? DSF : 0, mobile: false, viewport: { x: lensNow[0] * DSF, y: lensNow[1] * DSF, width: lensNow[2], height: lensNow[3], scale: SURFACE[0]! / lensNow[2] } })
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: layout[0], height: layout[1], deviceScaleFactor: o.cdp ? DSF : 0, mobile: PHONE, viewport: { x: lensNow[0] * DSF, y: lensNow[1] * DSF, width: lensNow[2], height: lensNow[3], scale: SURFACE[0]! / lensNow[2] } })
   }
   await setLens(lensNow)
+  if (PHONE) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
 
   const dir = join(o.out, o.take)
   mkdirSync(dir, { recursive: true })
   const marksFile = Bun.file(join(dir, "marks.json"))
-  const all = (await marksFile.exists()) ? await marksFile.json() : { version: 1, take: o.take, lang: o.lang ?? "zh", scale: (SURFACE[0]! * DSF) / layout[0], viewport: layout, shots: {} }
+  const all = (await marksFile.exists()) ? await marksFile.json() : { version: 1, take: o.take, lang: o.lang ?? "zh", scale: (SURFACE[0]! * DSF) / layout[0], viewport: layout, sure: true, shots: {} }
 
   // one clock: seconds since the epoch. Frames carry Chrome's time of drawing, everything else is stamped here on the same computer.
   let shot: Shot | null = null, shotDir = "", t0 = 0, frames: [number, string][] = [], writes: Promise<unknown>[] = [], blind = 0
   let lastFrame: { data: string; at: number } | null = null
+  // Sets a lens and gives the first frame drawn through it, for the moment the lens changed.
+  // Frames cannot be told apart by size: one drawn while the command was on its way can be through either lens (five through the old one went into take t6 on pages
+  // that were moving; lens-audit.py finds them). So: wait 150 ms, then start the screencast anew, which always sends the last picture drawn. On a page that stands
+  // still that can still be the picture from before the lens (1 change in 20): it is then the very same picture as the last frame before the command, and is asked for again.
+  const CAST = { format: "png", everyNthFrame: 1, maxWidth: 8000, maxHeight: 8000 }
+  const through = async (to: number[]) => {
+    const was = lastFrame?.data, before = lensNow.join()
+    await setLens(to)
+    const changed = lensNow.join() !== before
+    await sleep(150)
+    for (let n = 0; n < 12; n++) {
+      const from = Date.now() / 1000
+      await cdp.send("Page.stopScreencast")
+      await cdp.send("Page.startScreencast", CAST)
+      for (let i = 0; i < 20 && !(lastFrame && lastFrame.at > from); i++) await sleep(25)
+      if (lastFrame && lastFrame.at > from && !(changed && lastFrame.data === was)) return lastFrame
+      await sleep(80)
+    }
+    console.log("no frame through the new lens")
+    return null
+  }
   // a long wait keeps four frames a second; the four seconds before the awaited state are kept in full, from memory
   let thinFrom = Infinity, lastKept = 0, waiting = false
   const held: { data: string; t: number }[] = []
   // something happened: what memory holds is kept, and the next four seconds are filmed in full
   const full = () => { for (const one of held.splice(0)) keep(one.data, one.t); thinFrom = waiting ? Date.now() / 1000 - t0 + 4 : Infinity }
   const now = () => round(Date.now() / 1000 - t0)
+  // the frame's width, from the PNG's own first bytes: a still taken larger than the surface can come back through the screencast, and is no frame
+  const wide = (data: string) => Buffer.from(data.slice(0, 32), "base64").readUInt32BE(16)
+  let width = 0
   const keep = (data: string, t: number) => {
+    width ||= wide(data)
+    if (wide(data) !== width) return
     const name = `${String(frames.length + 1).padStart(6, "0")}.png`
     frames.push([round(t), name])
     writes.push(Bun.write(join(shotDir, name), Buffer.from(data, "base64")))
@@ -80,9 +108,11 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     lastKept = t
     keep(e.data, t)
   })
-  await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1, maxWidth: 8000, maxHeight: 8000 })
+  await cdp.send("Page.startScreencast", CAST)
 
-  const pointer = { x: layout[0] * 0.6, y: layout[1] * 0.55 }
+  // the hand stays where the take's last shot left it, also when that shot was filmed by an earlier run
+  const left = (Object.values(all.shots).at(-1) as Shot | undefined)?.pointer.at(-1)
+  const pointer = left ? { x: left[1]!, y: left[2]! } : { x: layout[0] * 0.6, y: layout[1] * 0.55 }
   const named: Record<string, Locator> = {}
   const boxOf = async (target: Locator) => {
     const box = await target.first().boundingBox()
@@ -116,7 +146,8 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     page, cdp, layout,
     /** One clip. Frames outside a shot are thrown away. `lens` is the part of the page it is filmed from: [x, y, w]. */
     async shot(id: string, lens: number[] | null, run: () => Promise<void>) {
-      if (lens) { await setLens(lens); await sleep(150) }
+      let first = lastFrame
+      if (lens) first = await through(lens)
       shotDir = join(dir, id)
       mkdirSync(shotDir, { recursive: true })
       frames = []; writes = []; lastKept = 0
@@ -124,7 +155,7 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       const s: Shot = { ok: true, duration: 0, began: 0, rates: [], events: { start: 0 }, views: [], marks: {}, pointer: [], cursor: [], clicks: [], keys: [], plates: {} }
       t0 = Date.now() / 1000
       s.began = t0
-      if (lastFrame) keep(lastFrame.data, 0)
+      if (first) keep(first.data, 0)
       s.views.push([0, ...lensNow]); s.pointer.push([0, round(pointer.x), round(pointer.y)])
       shot = s
       await shape()
@@ -144,11 +175,10 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     /** Films another part of the page from now on. The frames of the change itself are dropped. */
     async lens(to: number[]) {
       blind = Infinity
-      await setLens(to)
-      await sleep(120)
+      const frame = await through(to)
       const t = now()
       shot?.views.push([t, ...lensNow])
-      if (shot && lastFrame) keep(lastFrame.data, t) // the browser drew one frame through the new lens when it changed
+      if (shot && frame) keep(frame.data, t)
       blind = Date.now() / 1000
     },
     event(name: string) { if (shot) shot.events[name] = now(); return remark() },
@@ -180,8 +210,9 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     async place(target: Target) {
       if (typeof target === "object" && "x" in target) return target
       const box = await boxOf(typeof target === "string" ? named[target]! : target)
-      // a hand does not hit the middle
-      return { x: box.x + box.width * between(0.38, 0.62), y: box.y + box.height * between(0.4, 0.62) }
+      // a hand does not hit the middle, and it comes from below: the point is in the lower half, right of the middle, so that the pointer (which hangs down and
+      // to the right of its tip) leaves the words of a button readable
+      return { x: box.x + box.width * between(0.52, 0.66), y: box.y + box.height * between(0.66, 0.8) }
     },
     /** The pointer travels like a hand: off fast, slowing into the target, on a slightly bent path. */
     async move(target: Target, { time, ghost }: { time?: number; ghost?: boolean } = {}) {
@@ -213,6 +244,18 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       await sleep(30)
       if (!act) await shape()
     },
+    /** A finger: no way there, only the touch. The film draws a round mark where it lands. */
+    async tap(target: Target, { mark }: { mark?: string } = {}) {
+      const to = await cam.place(target)
+      pointer.x = to.x; pointer.y = to.y
+      await sleep(between(110, 200) * pace)
+      const down = now()
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: to.x, y: to.y }] })
+      await sleep(between(70, 105) * pace)
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      shot?.clicks.push({ down, up: now(), x: round(to.x), y: round(to.y), ...(mark ? { mark } : {}) })
+      await sleep(30)
+    },
     /** Types into the field that has the focus, word by word: Chinese words arrive whole, as from an input method; Latin letters and digits one by one.
      *  The rhythm is a person's (refs/REFERENCE.md §5: gaps of 80 to 540 ms, uneven): a word takes the time to spell and pick it, digits are slower than letters, a comma is a breath. */
     async type(words: string[]) {
@@ -238,9 +281,11 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
     async plate(name: string, { rect = [0, 0, layout[0], layout[1]] as Rect, scale = 6 } = {}) {
       if (!shot) throw new Error("a plate belongs to a shot")
       const t = now(), back = lensNow, away = back[2] !== layout[0]
-      if (away) { blind = Infinity; await setLens([0, 0, layout[0]]); await sleep(120) }
+      // no frame is kept while the still is taken: what the browser draws then is the still's own pieces, not the page
+      blind = Infinity
+      if (away) { await setLens([0, 0, layout[0]]); await sleep(120) }
       // An app's window cannot draw a still larger than the surface it films on in one piece (parts of it stay undrawn): there it is taken in parts,
-      // each taken again until two in a row weigh the same, and put together afterwards (import.ts)
+      // each taken again until two in a row weigh the same; the film lays the parts side by side
       const cols = o.cdp ? Math.ceil((rect[2] * scale) / SURFACE[0]!) : 1, lines = o.cdp ? Math.ceil((rect[3] * scale) / SURFACE[1]!) : 1
       const tiles: { file: string; rect: Rect }[] = []
       for (let line = 0; line < lines; line++) for (let col = 0; col < cols; col++) {
@@ -252,7 +297,9 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
         await Bun.write(join(shotDir, file), Buffer.from(data, "base64"))
         tiles.push({ file, rect: part })
       }
-      if (away) { await setLens(back); await sleep(120); if (lastFrame) keep(lastFrame.data, now()); blind = Date.now() / 1000 }
+      // going back through the lens makes the browser draw the page again
+      if (away) { const frame = await through(back); if (frame) keep(frame.data, now()) }
+      blind = Date.now() / 1000
       shot.plates[name] = { file: `plate-${name}.png`, t, scale, rect, ...(tiles.length > 1 ? { tiles } : {}) }
     },
     /** A short pause a person makes: reading, deciding. Never a wait for the page. */
@@ -264,7 +311,20 @@ export async function openCamera(o: { url?: string; cdp?: string; out: string; t
       await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / rate })
       pace = (o.pace ?? 1) * rate
       shot?.rates.push([now(), rate])
+      // Slowed animations leave the clock an animation frame is given behind performance.now() for as long as the page lives (4 s at half speed: 2 s behind).
+      // A page that takes a start from the one and each frame's time from the other then plays that much late: Rove's wave at a new session came 12 s after the send.
+      // So back at full speed the frame clock is run fast until the two agree again; nothing may be animating on the page then.
+      if (rate === 1) for (let i = 0; i < 5; i++) {
+        const behind = await cam.behind()
+        if (Math.abs(behind) < 25) break // a frame and a half
+        const fast = behind < 0 ? 0.5 : behind > 150 ? 9 : 2, need = behind / (fast - 1) - 6 // 6 ms: what the two commands take
+        await cdp.send("Animation.setPlaybackRate", { playbackRate: fast })
+        await sleep(Math.max(0, need))
+        await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
+      }
     },
+    /** How far the clock of the page's animation frames is behind performance.now(), in ms: about half a frame on a page nobody slowed. */
+    behind: () => page.evaluate(() => new Promise<number>((done) => requestAnimationFrame((t) => done(performance.now() - t)))) as Promise<number>,
     /** Gives an app's window its own look back (the lens shows in the window itself), for a picture taken of the screen. */
     rest() { return cdp.send("Emulation.clearDeviceMetricsOverride") },
     // closing a browser reached over cdp only lets go of it
