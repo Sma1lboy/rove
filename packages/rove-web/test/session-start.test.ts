@@ -160,7 +160,7 @@ test("while the worktree's setup still runs in its tab the start is not over: wo
   expect(starts.get()[id]?.words).toBe(WORDS)
   expect(ops()).not.toContain("one")
   tabs(() => [{ ...engine, engineAlive: true }])
-  await arriveStart(model, id)
+  await model.refreshTabsNow(id)
   await flush()
   expect(starts.get()[id]).toBeUndefined()
   expect(ops()).toContain("one")

@@ -143,6 +143,7 @@ export function slowHost({ world, reply, kept }: { world: World; reply: string; 
         this.say({ event: "tasks", data: { ...base, tasks: [...base.tasks, ...made.map(row)] } })
       }
       private follow(one: Made) {
+        const { asked } = one
         this.later(60, () => this.rows())
         this.later(ready(one) - now() + 20, () => {
           this.rows()
@@ -154,7 +155,7 @@ export function slowHost({ world, reply, kept }: { world: World; reply: string; 
           this.told(one)
         })
         this.later(up(one) + 1500 - now(), () => {
-          if (one.reply || broken()) return
+          if (one.reply || one.asked !== asked || broken()) return
           one.reply = now()
           save()
           this.told(one)
@@ -245,6 +246,10 @@ export function slowHost({ world, reply, kept }: { world: World; reply: string; 
           sessionStorage.setItem(`${kept}.sent`, JSON.stringify(sent))
           this.later(world.lag + 200, () => this.told(one))
           return answer({ delivered: true }, 100)
+        }
+        if (op === "transcript.subscribe") {
+          this.later(world.lag, () => this.told(one))
+          return answer({ streaming: true })
         }
         if (op === "task.ensureWorktree") return answer({ worktreePath: `/w/${one.id}` }, world.folder)
         return this.later(world.lag * 2, () => this.real.send(raw))

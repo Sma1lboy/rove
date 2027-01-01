@@ -345,8 +345,13 @@ async function asleep(name: string, o: Opts, fail?: "before"): Promise<void> {
       (box) => box && JSON.stringify(box),
       () => null,
     )
-  await page.waitForTimeout(600)
-  const before = await at()
+  let before = await at()
+  for (let was: string | null = null; before === null || before !== was; ) {
+    was = before
+    await page.waitForTimeout(150)
+    before = await at()
+    if (!before && !was) break
+  }
   await snap("opened")
   if (!before) failures.push(`${name}: the session itself is not there while its folder is made`)
   await page.waitForTimeout(1800)

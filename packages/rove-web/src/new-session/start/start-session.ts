@@ -166,27 +166,28 @@ export async function startAgain(model: AppModel, id: string): Promise<void> {
 export function watchStart(model: AppModel, id: string, arrived = false): void {
   let open = 0
   let listed = false
-  const look = () => {
+  const offs: (() => void)[] = []
+  const stop = () => {
+    clearInterval(timer)
+    for (const off of offs.splice(0)) off()
+  }
+  const over = (): boolean => {
     const start = starts.get()[id]
-    if (!start || start.error) {
-      clearInterval(timer)
-      return
+    if (start && !start.error) {
+      const agent = agentOf(model, id)
+      if (agent === "up" || Date.now() - start.at > NO_AGENT_MS) settleStart(model, id)
+      else if (agent === "waits") return false
+      else void failStart(model, id, new BridgeRequestError("SESSION_FAILED", failureLine(agent), { failure: agent }))
     }
-    const agent = agentOf(model, id)
-    if (agent === "up" || Date.now() - start.at > NO_AGENT_MS) {
-      settleStart(model, id)
-      clearInterval(timer)
-      return
-    }
-    if (agent !== "waits") {
-      void failStart(model, id, new BridgeRequestError("SESSION_FAILED", failureLine(agent), { failure: agent }))
-      clearInterval(timer)
-      return
-    }
+    stop()
+    return true
+  }
+  const look = () => {
+    if (over()) return
     const serves = model.serves(id)
     if (arrived && listed && !serves) {
       dropStart(model, id)
-      clearInterval(timer)
+      stop()
       return
     }
     listed ||= serves
@@ -200,6 +201,8 @@ export function watchStart(model: AppModel, id: string, arrived = false): void {
     if (open > (serves ? NO_TAB_MS : UNSEEN_MS)) change(id, { error: t("chatbar.notArrived") })
   }
   const timer = setInterval(look, LOOK_MS)
+  const soon = () => queueMicrotask(() => offs.length > 0 && over())
+  offs.push(model.tabs.subscribe(soon), model.tasks.subscribe(soon))
   look()
 }
 
