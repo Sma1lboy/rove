@@ -4,7 +4,7 @@ import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { matching, step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
-const SHOTS = process.env.ROVE_RELOAD_SHOTS ?? "/tmp/shots/reload-typing"
+const SHOTS = process.env.ROVE_RELOAD_SHOTS ?? "/tmp/shots"
 const AHEAD = /\/assets\/inbox-view-[\w-]+\.js$/
 const WORDS = "Words nobody has saved"
 const failures: string[] = []
@@ -65,10 +65,14 @@ const FIELDS: readonly Field[] = [
       const form = shown(page, "[data-doc-note-form] textarea")
       await press(page, "Add pagination to invoices")
       if (await until(async () => (await form.count()) > 0, 1500)) return form.first().click()
-      const files = page.getByText("Files", { exact: true }).filter({ visible: true })
-      if (!(await shown(page, "[data-docs]").count())) await files.first().click()
-      await shown(page, "[data-docs]").getByText("payment-retries", { exact: false }).first().click()
-      await shown(page, "[data-doc-text] p, [data-rich-editor] .ProseMirror p").first().click({ clickCount: 3 })
+      if (!(await until(async () => (await shown(page, "[data-docs]").count()) > 0, 1500))) await press(page, "Files")
+      await shown(page, "[data-docs]").getByText("payment-retries.md", { exact: true }).first().click()
+      await shown(page, "[data-doc-text]").locator("p", { hasText: "A failed charge" }).evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        getSelection()?.removeAllRanges()
+        getSelection()?.addRange(range)
+      })
       await page.getByRole("button", { name: "Write a note on this passage" }).filter({ visible: true }).first().click()
       await form.first().click()
     },
@@ -135,7 +139,7 @@ async function field(browser: Browser, { name, open }: Field): Promise<void> {
     console.log(`  after ${itself ? "the page's own" : "a"} reload the words are ${back ? "there" : again ? "there once it is opened again" : "LOST"}`)
   } catch (err) {
     await shoot("failed")
-    check(`${name}: the walk reaches it`, false, `${(err as Error).message.split("\n")[0]}`)
+    check(`${name}: the walk reaches it`, false, (err as Error).message.split("\n").slice(0, 4).join(" "))
   } finally {
     await page.close()
   }
@@ -156,7 +160,7 @@ async function reloadsInTheEnd(browser: Browser, how: string, leave: (page: Page
     check(`${how}: once`, loads() === 2, { loads: loads() })
     await page.screenshot({ path: join(SHOTS, `${how.replaceAll(" ", "-")}.png`) })
   } catch (err) {
-    check(`${how}: the walk reaches the end`, false, `${(err as Error).message.split("\n")[0]}`)
+    check(`${how}: the walk reaches the end`, false, (err as Error).message.split("\n").slice(0, 4).join(" "))
   } finally {
     await page.close()
   }
@@ -177,7 +181,7 @@ try {
     await reloadsInTheEnd(
       browser,
       "opening what is missing",
-      (page) => press(page, "Inbox"),
+      (page) => page.getByRole("button", { name: /^Inbox/ }).filter({ visible: true }).first().click(),
       (page) => holds(page)(),
     )
   }

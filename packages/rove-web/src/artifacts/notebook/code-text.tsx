@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react"
 import type { Span } from "../../diff/diff-syntax.ts"
-import { requireChunk } from "../../lib/chunk-load.ts"
+import { loadAhead } from "../../lib/chunk-load.ts"
 import { SYNTAX_INK } from "../../ui/review/diff-row.ts"
 
 const GRAMMARS: Readonly<Record<string, string>> = {
@@ -47,7 +47,7 @@ export function CodeText({ source, language, near }: { source: string; language:
   useEffect(() => {
     if (!near || source.length > MOST_COLOURED) return
     let live = true
-    requireChunk(import("../../diff/diff-syntax-prism.ts")).then(
+    loadAhead(import("../../diff/diff-syntax-prism.ts")).then(
       ({ highlightLines }) => live && setSpans({ source, lines: highlightLines(grammar, source.split("\n")) }),
       () => {},
     )

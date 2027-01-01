@@ -7,7 +7,7 @@ import {
   versionAction,
   watchBridgeVersion,
 } from "../src/desktop/version-reload.ts"
-import { importOutsideBuild, requireChunk } from "../src/lib/chunk-load.ts"
+import { importOutsideBuild, loadAhead, requireChunk } from "../src/lib/chunk-load.ts"
 import { createStore } from "../src/store.ts"
 
 test("the first hello names the version the page was served with", () => {
@@ -117,6 +117,34 @@ test("a chunk asked for while the bridge is away reloads the page once the bridg
   }
   expect([missing(), missing()]).toEqual([true, true])
   expect(await reloaded).toBe(3)
+})
+
+test("a file loaded ahead that is gone waits for the typing to end, or for someone to open it", async () => {
+  const run = async (end: (typing: { now: boolean }) => void) => {
+    const target = new EventTarget()
+    const typing = { now: true }
+    let reloads = 0
+    reloadOnStaleChunk(target, {
+      storage: memoryStorage(),
+      reload: () => reloads++,
+      reachable: async () => true,
+      safe: () => !typing.now,
+    })
+    const missing = async () => {
+      await Promise.resolve()
+      const event = new Event("vite:preloadError", { cancelable: true })
+      target.dispatchEvent(event)
+      return event.defaultPrevented ? undefined : "thrown"
+    }
+    void loadAhead(missing())
+    await new Promise((r) => setTimeout(r, 300))
+    expect(reloads).toBe(0)
+    end(typing)
+    await new Promise((r) => setTimeout(r, 300))
+    return reloads
+  }
+  expect(await run((typing) => void Object.assign(typing, { now: false }))).toBe(1)
+  expect(await run(() => void requireChunk(Promise.resolve(undefined)))).toBe(1)
 })
 
 test("a theme bundle that fails to import is not taken for a stale chunk", async () => {

@@ -28,8 +28,29 @@ let outsideBuild = 0
 
 export const loadingOutsideBuild = (): boolean => outsideBuild > 0
 
-export function requireChunk<T>(load: Promise<T | undefined>): Promise<T> {
-  return load.then((mod) => (mod === undefined ? pending : mod))
+let ahead = 0
+let wanted = 0
+
+export const chunkWanted = (): boolean => wanted > 0 || ahead === 0
+
+export async function requireChunk<T>(load: Promise<T | undefined>): Promise<T> {
+  wanted++
+  const mod = await load.catch((err: unknown) => {
+    wanted--
+    throw err
+  })
+  if (mod === undefined) return pending
+  wanted--
+  return mod
+}
+
+export async function loadAhead<T>(load: Promise<T | undefined>): Promise<T> {
+  ahead++
+  try {
+    return (await load) ?? (await pending)
+  } finally {
+    ahead--
+  }
 }
 
 export async function importOutsideBuild(url: string): Promise<unknown> {

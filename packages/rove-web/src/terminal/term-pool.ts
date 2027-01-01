@@ -1,5 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
-import { requireChunk } from "../lib/chunk-load.ts"
+import { loadAhead, requireChunk } from "../lib/chunk-load.ts"
 import { finishSessionTerminal } from "../lib/perf-marks.ts"
 import { TERM_BOX } from "../ui/shell/shell.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
@@ -24,11 +24,11 @@ export function preloadTerminal(): void {
   preloadedEngine = engine
   const warm = () => {
     if (activeTermEngine() === "ghostty") {
-      void requireChunk(import("./ghostty/term-mount-ghostty.ts"))
+      void loadAhead(import("./ghostty/term-mount-ghostty.ts"))
         .then((m) => m.preloadGhosttyRuntime())
         .catch(() => {})
     } else {
-      void requireChunk(import("./xterm/term-mount.ts")).catch(() => {})
+      void loadAhead(import("./xterm/term-mount.ts")).catch(() => {})
     }
   }
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 400 })

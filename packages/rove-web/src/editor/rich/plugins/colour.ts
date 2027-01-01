@@ -2,7 +2,7 @@ import type { Node as PmNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import { languageOf } from "../../../diff/diff-syntax.ts"
-import { requireChunk } from "../../../lib/chunk-load.ts"
+import { loadAhead } from "../../../lib/chunk-load.ts"
 import { SYNTAX_INK } from "../../../ui/review/diff-row.ts"
 
 type Highlight = typeof import("../../../diff/diff-syntax-prism.ts")["highlightLines"]
@@ -57,7 +57,7 @@ export function colourPlugin(): Plugin<Coloured> {
   const load = (view: EditorView) => {
     if (asked || blocksOf(view.state.doc).length === 0) return
     asked = true
-    void requireChunk(import("../../../diff/diff-syntax-prism.ts")).then((loaded) => {
+    void loadAhead(import("../../../diff/diff-syntax-prism.ts")).then((loaded) => {
       highlight = loaded.highlightLines
       if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, true).setMeta("addToHistory", false))
     })

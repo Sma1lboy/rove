@@ -1,7 +1,7 @@
 import { type ComponentProps, type ComponentType, createContext, useContext, useEffect, useMemo, useState } from "react"
 import rehypeRaw from "rehype-raw"
 import { Streamdown, type StreamdownProps, defaultRehypePlugins, registerRawHtmlPlugin } from "streamdown/core"
-import { requireChunk } from "../../lib/chunk-load.ts"
+import { loadAhead } from "../../lib/chunk-load.ts"
 import { requestRemembered } from "../../lib/remembered.ts"
 import type { AppModel } from "../../model.ts"
 import { SHARED, dropNewlinesBetweenBlocks, linkTarget } from "../../transcript/markdown/markdown-render.tsx"
@@ -75,7 +75,7 @@ function useMath(wanted: boolean): MathPlugin | "loading" | null {
   useEffect(() => {
     if (!wanted || math !== "loading") return
     let live = true
-    requireChunk(import("./math.ts")).then(
+    loadAhead(import("./math.ts")).then(
       (m) => {
         loadedMath = m.math
         if (live) setMath(m.math)
