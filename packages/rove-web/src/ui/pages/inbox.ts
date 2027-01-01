@@ -1,4 +1,3 @@
-export const INBOX_HINTS = "text-subtle-foreground"
 export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3 px-2"
 export const INBOX_KICKER = "mt-1 mb-1 px-2"
 export const INBOX_CARDS = "m-0 flex list-none flex-col gap-0.5 p-0"

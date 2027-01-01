@@ -4,6 +4,9 @@ import { engine, touching, whereStopped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
+import { askingBar } from "./web-asking-bar.ts"
+import { insideChat } from "./web-inside-chat.ts"
+import { phoneAddress } from "./web-phone-address.ts"
 import { phoneEnds, terminalEnd } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
@@ -339,6 +342,9 @@ try {
   failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
   failures.push(...(await swipeBreaks(browser, origin, undefined, ONE_LOOK)))
   failures.push(...(await fileBack(browser, origin, [{ width: 390, full: false }])))
+  failures.push(...(await askingBar(browser, origin)))
+  failures.push(...(await insideChat(browser, origin)))
+  failures.push(...(await phoneAddress(browser, origin)))
   failures.push(...(await chatTaps(browser, origin)))
   failures.push(...(await urlBar(browser, origin)))
   failures.push(...(await newPicks(browser, origin)))
@@ -421,7 +427,7 @@ try {
     const address = web.getByRole("textbox", { name: "Address" }).filter({ visible: true })
     await address.waitFor()
     const field = await address.boundingBox()
-    check((field?.width ?? 0) > 390 - 48, `the address bar is ${field?.width}px wide, not its own row`)
+    check((field?.width ?? 0) > 240, `the address bar is ${field?.width}px wide between Back and More`)
     check((field?.height ?? 0) >= 44, `the address bar is ${field?.height}px high`)
     check(!(await web.locator("[data-browser-tools]").count()), "an empty tab shows buttons it cannot use")
     await web.evaluate(() =>
@@ -456,5 +462,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar; a tapped icon plays once and comes back whole; More and Inbox scroll their last row clear of the tab bar at any window height; a bot chat's bar, question numbers, step numbers, reply versions and a round's attempts take taps on 44 px with 8 px between, and Send works on the first tap with the keyboard up",
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; a page opened from a chat (Browser, Files, a file, the diff, a space) has no tab bar and reaches the safe area, and Back brings the chat and its bar in one frame; the desktop has no tab bar; a tapped icon plays once and comes back whole; More and Inbox scroll their last row clear of the tab bar at any window height; a bot chat's bar, question numbers, step numbers, reply versions and a round's attempts take taps on 44 px with 8 px between, and Send works on the first tap with the keyboard up",
 )

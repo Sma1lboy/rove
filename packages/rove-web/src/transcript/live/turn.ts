@@ -28,9 +28,9 @@ export function runningTurn(entries: readonly Entry[]): RunningTurn {
   return { ...(Number.isNaN(since) ? {} : { since }), tools, tails }
 }
 
-export function answeredTurns(entries: readonly Entry[], live: boolean): ReadonlySet<number> {
+export function answeredTurns(entries: readonly Entry[], live: boolean, waits = false): ReadonlySet<number> {
   const answered = new Set<number>()
-  let well: boolean | undefined = live ? false : undefined
+  let well: boolean | undefined = live ? waits : undefined
   for (const entry of [...entries].reverse()) {
     if (entry.role === "user") {
       well = entry.interrupted ? false : undefined

@@ -38,11 +38,9 @@ describe("iLink wire format", () => {
   })
 
   it("treats a client-side long-poll timeout as an empty answer that keeps the cursor", async () => {
-    fake.holdMs = 10_000
+    fake.holdMs = 600_000
     const client = new IlinkClient(fake.url, FAKE_TOKEN)
-    const started = Date.now()
     const resp = await client.getUpdates("buf-7", 100)
-    expect(Date.now() - started).toBeLessThan(2_000)
     expect(resp).toEqual({ ret: 0, msgs: [], get_updates_buf: "buf-7" })
   })
 

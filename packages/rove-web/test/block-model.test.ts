@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test"
-import { applyDrop, fit, layout, splitAt } from "../src/blocks/block-layout.ts"
+import { type Drop, applyDrop, drawnRoot, fit, layout, splitAt } from "../src/blocks/block-layout.ts"
 import { carryPanels } from "../src/blocks/block-legacy.ts"
 import {
   type Blocks,
+  type Wanted,
   activate,
+  focusLeaf,
   leafOf,
   leafWith,
   leavesOf,
@@ -268,4 +270,93 @@ test("a tab the agent brings forward shows in its block without taking the focus
   b = zoom(b, main)
   expect(activate(b, "chat:tab-1", false).zoom).toBe(main)
   expect(activate(b, "page:2", false).zoom).toBeUndefined()
+})
+
+const open = (...ids: string[]): Wanted[] =>
+  ids.map((id) => ({ id, home: /^(chat|term):|^none$/.test(id) ? "main" : "side" }))
+
+test("what takes over from a session's tab stands in that tab's block, and the other blocks stay where they are", () => {
+  let b = reconcile(newBlocks(), open("chat:tab-1", "files", "page:t1"))
+  b = reconcile(b, open("none", "files", "page:t1"))
+  expect(shape(b)).toBe("row([none] [files] [page:t1])")
+  b = reconcile(b, open("chat:tab-2", "files", "page:t1"))
+  expect(shape(b)).toBe("row([chat:tab-2] [files] [page:t1])")
+
+  const early = reconcile(reconcile(newBlocks(), open("none")), open("none", "files"))
+  expect(shape(reconcile(early, open("chat:tab-1", "files")))).toBe("row([chat:tab-1] [files])")
+})
+
+test("a tab list that is empty for a moment changes no block", () => {
+  const all = open("chat:tab-1", "term:tab-2", "term:tab-3", "files")
+  let b = reconcile(newBlocks(), all)
+  b = splitOff(b, "term:tab-3", leafWith(b, "term:tab-3")?.id ?? "", "down")
+  b = splitRoot(b, "files", "left")
+  b = activate(b, "term:tab-2")
+  const restarted = reconcile(reconcile(b, open("none", "files")), all)
+  expect(shape(restarted)).toBe("row([files] col([chat:tab-1 term:tab-2] [term:tab-3]))")
+  expect(leafWith(restarted, "term:tab-2")?.active).toBe("term:tab-2")
+  expect(restarted.focus).toBe(b.focus)
+})
+
+test("in a half-screen window a drop, a move and a split act on the tabs as they are drawn", () => {
+  const size = { w: 660, h: 800 }
+  const b = reconcile(newBlocks(), open("chat:tab-1", "files", "page:t1", "page:t2"))
+  const drawn = (now: Blocks) => shape({ ...now, root: drawnRoot(now, size) })
+  expect(drawn(b)).toBe("row([chat:tab-1] [files page:t1 page:t2])")
+  const leaves = leavesOf(drawnRoot(b, size))
+  const leaf = leaves[1]?.id ?? ""
+  const drop = (tab: string, to: Drop) => applyDrop(b, tab, to, leaves)
+  const between = drop("page:t2", { kind: "tab", leaf, index: 1 })
+  expect(drawn(between)).toBe("row([chat:tab-1] [files page:t2 page:t1])")
+  expect(shape(between)).toBe("row([chat:tab-1] [files] [page:t2 page:t1])")
+  expect(drawn(drop("page:t1", { kind: "tab", leaf, index: 0 }))).toBe("row([chat:tab-1] [page:t1 files page:t2])")
+  expect(drawn(drop("files", { kind: "tab", leaf, index: 3 }))).toBe("row([chat:tab-1] [page:t1 page:t2 files])")
+  expect(drawn(drop("files", { kind: "edge", leaf, edge: "down" }))).toBe(
+    "row([chat:tab-1] col([page:t1 page:t2] [files]))",
+  )
+  const split = drop("page:t1", { kind: "edge", leaf, edge: "down" })
+  expect(drawn(split)).toBe("row([chat:tab-1] col([files page:t2] [page:t1]))")
+  expect(shape(split)).toBe("row([chat:tab-1] col(row([files] [page:t2]) [page:t1]))")
+})
+
+test("pages that are put away come back as they were arranged, also beside a view opened in between", () => {
+  const all = open("chat:tab-1", "page:t1", "page:t2")
+  const away = all.map((one) => (one.id.startsWith("page:") ? { ...one, away: true as const } : one))
+  const b = splitRoot(reconcile(newBlocks(), all), "page:t1", "left")
+  const hidden = reconcile(b, away)
+  expect(shape(hidden)).toBe("[chat:tab-1]")
+  expect(reconcile(hidden, away)).toBe(hidden)
+  const back = reconcile(hidden, all)
+  expect(shape(back)).toBe("row([page:t1] [chat:tab-1] [page:t2])")
+  expect(splitAt(back.root, [])?.weights).toEqual(splitAt(b.root, [])?.weights)
+  const files = reconcile(reconcile(hidden, [...away, ...open("files")]), [...all, ...open("files")])
+  expect(shape(files)).toBe("row([page:t1] [chat:tab-1] [files] [page:t2])")
+})
+
+test("in a half-screen window a folded block keeps the tab that was in front when another block is used", () => {
+  const size = { w: 660, h: 800 }
+  const fronts = (now: Blocks) => leavesOf(drawnRoot(now, size)).map((one) => one.active)
+  const b = reconcile(newBlocks(), open("chat:tab-1", "term:tab-2", "files", "page:t1", "page:t2"))
+  const chat = (now: Blocks) => focusLeaf(now, leafWith(now, "chat:tab-1")?.id ?? "")
+  const paged = activate(b, "page:t1")
+  expect(fronts(chat(activate(paged, "chat:tab-1")))).toEqual(["chat:tab-1", "page:t1"])
+
+  const leaves = leavesOf(drawnRoot(paged, size))
+  const dropped = applyDrop(paged, "term:tab-2", { kind: "tab", leaf: leaves[1]?.id ?? "", index: 2 }, leaves)
+  expect(fronts(dropped)).toEqual(["chat:tab-1", "term:tab-2"])
+  expect(fronts(chat(dropped))).toEqual(["chat:tab-1", "term:tab-2"])
+  expect(fronts(activate(chat(dropped), "files"))).toEqual(["chat:tab-1", "files"])
+
+  const under = splitOff(paged, "term:tab-2", leafWith(paged, "chat:tab-1")?.id ?? "", "down")
+  const typed = activate(activate(under, "page:t1"), "term:tab-2")
+  expect(fronts(typed)).toEqual(["chat:tab-1", "term:tab-2", "page:t1"])
+
+  const left = splitRoot(paged, "page:t2", "left")
+  expect(fronts(activate(activate(left, "files"), "page:t2"))).toEqual(["page:t2", "files"])
+
+  const more = place(activate(activate(chat(b), "files"), "page:t1"), "page:t3", "side")
+  const closed = remove({ ...more, focus: leafWith(more, "files")?.id ?? "" }, "page:t3")
+  expect(fronts(closed)[1]).toBe("page:t1")
+  expect(leafWith(closed, "page:t1")?.active).toBe("page:t1")
+  expect(fronts(chat(closed))[1]).toBe("page:t1")
 })

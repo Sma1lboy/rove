@@ -3,7 +3,8 @@ import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { botById, isBot } from "../bots/bots.ts"
+import { botById, chatsAsBot, isBot } from "../bots/bots.ts"
+import { fileHome } from "../browser/file-home.ts"
 import { t } from "../i18n/index.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -16,10 +17,19 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
-import { type StepBrief, type TitleOf, stepBrief, withoutName } from "./live/step-brief.ts"
+import { inWords } from "./live/row-words.ts"
+import { withoutName } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
-import { TaskTitles, noticeStatus, noticeSummary, useNoticeLabel } from "./notice-label.ts"
+import {
+  InBotChat,
+  InProject,
+  TaskTitles,
+  noticeStatus,
+  noticeSummary,
+  useNoticeLabel,
+  useToolName,
+} from "./notice-label.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
 import { type Entry, type ToolLine, askedQuestions, isVerbatim, namesFile } from "./transcript-data.ts"
@@ -147,15 +157,24 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     [every, model, taskId],
   )
   const titleOf = useCallback((id: string) => every?.tasks.find((row) => row.id === id)?.label, [every])
+  const inProject = useCallback(
+    (path: string) => (path.startsWith("/") ? fileHome(path, every?.tasks ?? [], own ?? undefined)?.rel : undefined),
+    [every, own],
+  )
+  const inBotChat = chatsAsBot(every?.tasks.find((row) => row.id === own))
   return (
     <TaskTitles.Provider value={titleOf}>
-      <Bots.Provider value={bots}>
-        <MentionsContext.Provider value={mention}>
-          <ImagesContext.Provider value={image}>
-            <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
-          </ImagesContext.Provider>
-        </MentionsContext.Provider>
-      </Bots.Provider>
+      <InBotChat.Provider value={inBotChat}>
+        <InProject.Provider value={inProject}>
+          <Bots.Provider value={bots}>
+            <MentionsContext.Provider value={mention}>
+              <ImagesContext.Provider value={image}>
+                <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
+              </ImagesContext.Provider>
+            </MentionsContext.Provider>
+          </Bots.Provider>
+        </InProject.Provider>
+      </InBotChat.Provider>
     </TaskTitles.Provider>
   )
 }
@@ -246,26 +265,13 @@ function LiveToolRow(props: ToolRowProps) {
   return <ToolRowBody {...props} shared={shared} />
 }
 
-const withBrief = (tool: ToolLine, brief: StepBrief) => ({
-  ...tool,
-  ...brief,
-  full: [brief.said, tool.full ?? tool.summary].filter(Boolean).join("\n"),
-})
-
-function inWords(tool: ToolLine, titleOf: TitleOf, live: boolean) {
-  const brief = stepBrief(tool, titleOf, false)
-  if (live) return withBrief(tool, brief)
-  if (brief.summary === "" || namesFile(tool.input)) return { ...tool, name: brief.name }
-  const words = withBrief(tool, brief)
-  return words.full === words.summary ? { ...words, full: tool.full } : words
-}
-
 export function ToolRow(props: ToolRowProps) {
   return props.running ? <LiveToolRow {...props} /> : <ToolRowBody {...props} shared={null} />
 }
 
 function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const titleOf = useContext(TaskTitles)
+  const inProject = useContext(InProject)
   const rove = roveApiBrief(props.tool.input, titleOf)
   const own = ownFileBrief(props.tool, props.running === true, props.failed)
   const broke = props.failed && !props.declined
@@ -337,7 +343,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
                   }),
               ...(kept.length > 0 && { summary: kept.join(" · ") }),
             }
-          : inWords(props.tool, titleOf, props.plain === true)
+          : inWords(props.tool, titleOf, props.plain === true, inProject)
+  const shownName = useToolName(tool.name)
   const asSaved = tool.summary === props.tool.summary
   const file = asSaved ? namesFile(tool.input) : "file" in tool && tool.file === true
   const verbatim = file || (asSaved && isVerbatim(tool.input))
@@ -355,9 +362,11 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       : null
   const line: ReactNode = (
     <>
-      <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
-        {tool.name}
-      </span>
+      {shownName && (
+        <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
+          {shownName}
+        </span>
+      )}
       <RowText
         key="text"
         text={verbatim ? tool.summary : withoutName(tool.name, tool.summary)}

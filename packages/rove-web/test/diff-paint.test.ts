@@ -4,6 +4,7 @@ import { highlightLines } from "../src/diff/diff-syntax-prism.ts"
 import { syntaxJobs } from "../src/diff/diff-syntax.ts"
 import { parseUnifiedDiff } from "../src/diff/diff.ts"
 import { openWindow, windowFor, windowGroups } from "../src/diff/draw-window.ts"
+import { stepsOf } from "./cost/regex-steps.ts"
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 @@ -1,4 +1,4 @@
@@ -19,14 +20,7 @@ diff --git a/notes.txt b/notes.txt
 `
 
 const rows = parseUnifiedDiff(DIFF)
-const quickest = (lang: string, lines: readonly string[]) =>
-  Math.min(
-    ...Array.from({ length: 5 }, () => {
-      const from = performance.now()
-      highlightLines(lang, lines)
-      return performance.now() - from
-    }),
-  )
+const steps = (lang: string, lines: readonly string[]) => stepsOf(() => highlightLines(lang, lines))
 const at = (text: string) => rows.findIndex((r) => r.text === text)
 
 describe("word-level diff", () => {
@@ -95,10 +89,10 @@ describe("large diffs", () => {
     expect(spans[2]?.[0]?.kind).toBe("comment")
   })
 
-  test("a long Markdown list is coloured about as fast as the same text read as code", () => {
+  test("a Markdown list four times as long is coloured in about four times as many steps", () => {
     const line = "- a row with **bold**, _slanted `code`_ and [a link](http://a.b/c), long enough to be read"
     const list = Array(200).fill(line)
-    expect(quickest("markdown", list) / quickest("typescript", list)).toBeLessThan(4)
+    expect(steps("markdown", list.slice(0, 80)) / steps("markdown", list.slice(0, 20))).toBeLessThan(5)
     const coloured = highlightLines("markdown", list)[199]?.map(
       ({ from, to, kind }) => `${kind} ${line.slice(from, to)}`,
     )
@@ -106,9 +100,9 @@ describe("large diffs", () => {
     expect(coloured).toContain("string http://a.b/c")
   })
 
-  test("Markdown lines four times as long take about four times as long, and an underlined title is coloured", () => {
-    const lines = (words: number) => Array(50).fill("just plain words going on ".repeat(words))
-    expect(quickest("markdown", lines(320)) / quickest("markdown", lines(80))).toBeLessThan(7)
+  test("Markdown lines four times as long take about four times as many steps, and an underlined title is coloured", () => {
+    const lines = (words: number) => Array(5).fill("just plain words going on ".repeat(words))
+    expect(steps("markdown", lines(80)) / steps("markdown", lines(20))).toBeLessThan(5)
     expect(highlightLines("markdown", ["", "A title", "==="])[1]).toEqual([{ from: 0, to: 7, kind: "keyword" }])
   })
 

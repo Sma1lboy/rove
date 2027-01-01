@@ -38,7 +38,7 @@ test("the opened row still holds the description, the closed one does not", () =
   const tool = { ...step("git ls-files", "List all tracked files"), summary: "git ls-files" }
   const html = renderToStaticMarkup(<ToolRow plain tool={tool} failed={false} show={{}} />)
   const [closed = "", opened = ""] = html.split("</summary>")
-  expect(text(closed)).toContain("Git ls-files")
+  expect(text(closed)).toContain("列出文件")
   expect(text(closed)).not.toContain("List all")
   expect(text(opened)).toContain("List all tracked files git ls-files")
 })

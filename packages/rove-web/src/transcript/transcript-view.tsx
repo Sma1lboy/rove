@@ -174,6 +174,7 @@ export function TranscriptView({
     screen,
     tails,
     hidden,
+    cardWaits,
   } = session ? STILL : now
   const settled = useMemo(
     () =>
@@ -278,7 +279,7 @@ export function TranscriptView({
   const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind, fork })
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
-    const answered = answeredTurns(settled, live)
+    const answered = answeredTurns(settled, live, cardWaits)
     return settled.map((entry, i) => (
       <CardOpen.Provider key={entry.index} value={i > lastUser}>
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
@@ -310,6 +311,7 @@ export function TranscriptView({
     ))
   }, [
     settled,
+    cardWaits,
     model,
     task.id,
     failed,

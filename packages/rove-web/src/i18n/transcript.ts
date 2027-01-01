@@ -181,6 +181,8 @@ export const en = {
     plan: "Plan",
     agent: "Subagent",
     skill: "Skill",
+    listed: "List files",
+    roveUse: "Look up how to use Rove",
     more: "{first} and {n} more",
     script: "a {language} script",
     someScript: "a script",
@@ -205,6 +207,7 @@ export const en = {
   },
   rove: {
     someone: "a session",
+    several: "{first} and {n} more",
     botOpen: "Open {name}",
     api: api.en,
     cli: cli.en,
@@ -388,6 +391,8 @@ export const zh: typeof en = {
     plan: "计划",
     agent: "子智能体",
     skill: "技能",
+    listed: "列出文件",
+    roveUse: "看 Rove 的用法",
     more: "{first} 和另外 {n} 项",
     script: "一段 {language} 脚本",
     someScript: "一段脚本",
@@ -412,6 +417,7 @@ export const zh: typeof en = {
   },
   rove: {
     someone: "一个会话",
+    several: "「{first}」和另外 {n} 个会话",
     botOpen: "打开 {name}",
     api: api.zh,
     cli: cli.zh,

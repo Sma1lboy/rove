@@ -153,9 +153,11 @@ export function slimTasks<T extends object>(tasks: readonly T[]): T[] {
   })
 }
 
-export function listFields(ctx: VerbContext): readonly string[] | undefined {
-  const fields = csvOf(ctx, "fields", LIST_FIELDS)
-  return fields ? [...fields] : undefined
+export function listFields(ctx: VerbContext): { fields: readonly string[]; unknown: readonly string[] } | undefined {
+  const named = [...new Set((ctx.args.str("fields") ?? "").split(",").map((name) => name.trim()))].filter(Boolean)
+  const fields = named.filter((name) => LIST_FIELDS.includes(name))
+  if (fields.length === 0) return csvOf(ctx, "fields", LIST_FIELDS) && { fields, unknown: [] }
+  return { fields, unknown: named.filter((name) => !fields.includes(name)) }
 }
 
 export function projectTasks<T extends object>(tasks: readonly T[], fields: readonly string[]): Partial<T>[] {

@@ -16,6 +16,8 @@ To open Rove on your phone, go to **Connectors → Other devices** on your compu
 | **Inbox** | What needs you |
 | **More** | Kanban, Routines, Connectors, Issues, Mods, Session archive, Settings |
 
+The bar is not there in a session's terminal, or on a page you open from a chat: the Browser, Files, a file, the diff or a space. Back returns to the chat and its bar.
+
 The number on **More** counts the routines that need you.
 
 The search button above the bar, on the session list, looks through every session by title, branch or pull request number, and through what was said in them. Archived sessions are in the same list, marked **Archived**.
@@ -31,6 +33,8 @@ The search button above the bar, on the session list, looks through every sessio
 ## Inside a session
 
 Tap the title at the top for the session's menu: pin, archive and the rest, the same as a long-press in the list. Type in Rove's message box. The button at the top right switches between the terminal, Chat, files and the diff. The terminal adds a row of keys such as esc, tab and the arrows. In Chat, those keys appear only while the engine waits on a menu of its own.
+
+In the Browser, the address sits between Back and **⋯**, shortened. Tap it to see and change the whole address; **✕** beside it cancels. Open pages are under **⋯ → Open tabs**.
 
 Back from a file, the diff or the Browser goes to where you opened it: the Files list, or the terminal or Chat. The next Back leaves the session. If you reload or switch away while a file is open, the session opens on that file again, and Back goes to the terminal or Chat.
 

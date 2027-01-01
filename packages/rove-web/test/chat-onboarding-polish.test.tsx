@@ -215,12 +215,12 @@ describe("Desktop Ghostty paint notification and live screen chat", () => {
     }
   })
 
-  test("reclaimStopped returns immediately when no live screen source is registered", async () => {
+  test("reclaimStopped returns without waiting when no live screen source is registered", async () => {
     const fakeModel = { client: {} } as unknown as AppModel
-    const started = performance.now()
-    const result = await reclaimStopped(fakeModel, "missing-task", "tab-1")
+    const waits: number[] = []
+    const result = await reclaimStopped(fakeModel, "missing-task", "tab-1", async (ms) => void waits.push(ms))
     expect(result).toBeNull()
-    expect(performance.now() - started).toBeLessThan(200)
+    expect(waits).toEqual([])
   })
 })
 

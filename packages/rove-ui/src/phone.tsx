@@ -34,8 +34,10 @@ export function NavButton(props: { kind: keyof typeof ICONS; label: string; onCl
 const CENTER_BAR =
   "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-1 [--bar-side:2.75rem] has-[>[data-bar-end]>button~button]:[--bar-side:6rem]"
 
+const BACK_ROOM = "flex-none transition-[width,margin,opacity] duration-180 ease-snap motion-reduce:transition-none"
+
 export function PhoneBar(props: {
-  back: { label: string; onClick: () => void; kind?: "back" | "close" }
+  back: { label: string; onClick: () => void; kind?: "back" | "close"; away?: boolean }
   title?: string
   center?: ReactNode
   children?: ReactNode
@@ -55,7 +57,13 @@ export function PhoneBar(props: {
     )
   return (
     <div className="relative z-1 flex items-center gap-2 px-1">
-      {back}
+      {props.back.away === undefined ? (
+        back
+      ) : (
+        <div className={`${BACK_ROOM} ${props.back.away ? "-mr-2 w-0 opacity-0" : "w-11"}`} inert={props.back.away}>
+          {back}
+        </div>
+      )}
       {props.title && (
         <span className="min-w-0 flex-1 truncate font-sans text-body font-medium text-foreground">{props.title}</span>
       )}

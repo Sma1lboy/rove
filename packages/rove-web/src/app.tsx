@@ -24,7 +24,7 @@ import { useTaskPanel } from "./panels/panel-state.ts"
 import { chatOnScreen, lastGroup, noteChatOpen } from "./rail/phone-return.ts"
 import { RailBar, VIEWS, showNarrowView, viewName } from "./rail/rail-chrome.tsx"
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail/rail-layout.ts"
-import { PhoneTabs } from "./rail/rail-phone.tsx"
+import { PhoneTabs, useInsideChat } from "./rail/rail-phone.tsx"
 import { useStatusFilter } from "./rail/rail-status-filter.ts"
 import { RailView } from "./rail/rail-view.tsx"
 import { passwordLoginOn } from "./relay/login.ts"
@@ -259,6 +259,7 @@ function Shell({ model }: { model: AppModel }) {
   const { prefs } = usePrefs()
   const statusFilter = useStatusFilter(payload?.tasks ?? [])
   const ownTabs = usePackageDraws("phone.tabs") && narrow
+  const inside = useInsideChat()
   // biome-ignore lint/correctness/useExhaustiveDependencies: the package is the trigger
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
@@ -278,7 +279,7 @@ function Shell({ model }: { model: AppModel }) {
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
         dragging,
-        tabs: narrow && !ownTabs,
+        tabs: narrow && !ownTabs && (inside ? "hidden" : "shown"),
       })} ${!narrow ? tpShellClass(packFrame) : ""}`}
       style={narrow ? undefined : railVars}
     >

@@ -17,16 +17,19 @@ export const appClass = (o: {
   peek: boolean
   dragging: boolean
   covered?: boolean
-  tabs?: boolean
+  tabs?: "shown" | "hidden" | false
 }): string =>
   [
     "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto]",
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
       : "grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)]",
-    o.tabs
-      ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
-      : "",
+    o.tabs === "hidden"
+      ? "[--tabs-h:env(safe-area-inset-bottom)]"
+      : o.tabs
+        ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))]"
+        : "",
+    o.tabs ? "has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]" : "",
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
     o.dragging ? "is-dragging transition-none" : "",
@@ -115,7 +118,7 @@ export const PILL_BAR =
   "block h-full w-[2px] rounded-full bg-current transition-transform duration-120 ease-linear motion-reduce:transition-none"
 export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 
-export const TERM_KEY_ROW = `term-keys mx-0.5 mb-2 keyboard:mb-0 hidden gap-2 narrow:gap-0 narrow:mb-0 narrow:h-[max(var(--tabs-h,0px),calc(--spacing(14)))] narrow:items-center keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[min(var(--radius-control),1.5rem)] px-0.5 py-0.5 touch:flex ${glass()} narrow:[form[data-composer]:not([data-voice])+&]:shadow-none narrow:[form[data-composer]:not([data-voice])+&]:rounded-t-none narrow:[form[data-composer]:not([data-voice])+&]:border-t-0`
+export const TERM_KEY_ROW = `term-keys mx-0.5 mb-2 keyboard:mb-0 hidden gap-2 narrow:gap-0 narrow:mb-0 narrow:h-14 narrow:items-center keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[min(var(--radius-control),1.5rem)] px-0.5 py-0.5 touch:flex ${glass()} narrow:[form[data-composer]:not([data-voice])+&]:shadow-none narrow:[form[data-composer]:not([data-voice])+&]:rounded-t-none narrow:[form[data-composer]:not([data-voice])+&]:border-t-0`
 const KEY_LOOK = {
   off: "bg-transparent text-foreground",
   on: chipTint("primary"),

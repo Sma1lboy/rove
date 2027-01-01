@@ -34,8 +34,16 @@ export const BROWSER = "flex min-h-0 flex-1 flex-col gap-2"
 const BAR = "flex items-center gap-0.5 [&_svg]:flex-none"
 export const BROWSER_BAR = `${BAR} @container/browser flex-nowrap`
 export const BROWSER_BAR_FAR = `${BAR} flex-nowrap [&_input]:min-w-[148px]`
+export const PHONE_ADDRESS =
+  "peer hidden min-w-0 flex-1 not-empty:flex [&>form]:relative [&>form]:min-w-0 [&>form]:flex-1"
+export const PHONE_ADDRESS_NAME =
+  "min-w-0 flex-1 truncate font-sans text-body font-medium text-foreground peer-not-empty:hidden"
+export const BROWSER_URL_EDIT = "pr-11!"
+export const ADDRESS_CLEAR =
+  "absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center border-none bg-transparent p-0 text-background motion-safe:animate-fade-in"
+export const ADDRESS_CLEAR_DISC = "grid size-4.5 place-items-center rounded-full bg-muted-foreground"
 export const BROWSER_TOOLS =
-  "[form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 pb-[max(--spacing(1),env(safe-area-inset-bottom))] keyboard:hidden"
+  "first:mt-auto [form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 keyboard:hidden"
 export const BROWSER_URL = `mx-0.5 min-w-0 narrow:min-h-11 narrow:px-3 narrow:text-display flex-1 self-stretch text-ellipsis rounded-[min(var(--radius-control)_+_4px,var(--radius-overlay))] @max-[419px]/browser:px-2 ${FIELD_EDGE} bg-secondary px-3 py-1 text-foreground [font-size:var(--fs-meta)] focus:outline-none aria-invalid:text-muted-foreground`
 export const BROWSER_MACHINE =
   "ml-1 min-w-3 max-w-[16ch] narrow:max-w-[10ch] shrink truncate font-sans text-meta text-muted-foreground"

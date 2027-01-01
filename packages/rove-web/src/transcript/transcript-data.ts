@@ -225,7 +225,7 @@ export function parseNotice(text: string): Notice | null {
   }
 }
 
-function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
+export function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
   if (typeof input === "string") {
     const commands = shellCommandsInCodexExecScript(input)
     return commands ? { text: commands, kind: "command" } : { text: input, kind: "other" }

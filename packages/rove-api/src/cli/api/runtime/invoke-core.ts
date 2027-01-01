@@ -6,6 +6,7 @@ import {
   type ApiErrorBody,
   type ApiParams,
   ROVE_API_VERSION,
+  type SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { REPEAT_SEP, VerbArgs } from "../verbs/flags.ts"
 import {
@@ -141,6 +142,22 @@ export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Pr
     await refuseSentFilesOutside(ctx)
     return await verb.handler(ctx)
   } catch (err) {
-    throw toApiError(err)
+    throw await namingTheSession(toApiError(err), flags.get("task-id"), deps.client)
   }
+}
+
+async function namingTheSession(err: ApiError, given: string | undefined, client: DaemonRpc | null): Promise<ApiError> {
+  if (err.code !== "TASK_NOT_FOUND" || !given || !client) return err
+  const listed = await client
+    .request<{ tasks?: readonly Pick<SerializedTask, "id" | "branch" | "title">[] }>("task.list", {
+      fields: ["id", "branch", "title"],
+    })
+    .catch(() => null)
+  const meant = (listed?.tasks ?? []).filter((row) => row.branch === given).slice(0, 3)
+  if (meant.length === 0) return err
+  const ids = meant.map((row) => `${row.id} ("${row.title}")`).join(", ")
+  return new ApiError(err.message, err.code, {
+    hint: `"${given}" is a branch name, and --task-id takes a session's id: ${ids}`,
+    nextCommandArgs: ["api", "get-task", "--task-id", meant[0]?.id],
+  })
 }

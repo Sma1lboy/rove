@@ -62,7 +62,7 @@ export async function groupFollow(browser: Browser, origin: string, shots?: stri
         const back = page
           .locator("[data-sonner-toast][data-removed=false]")
           .getByRole("button", { name: "Back to Launch archive" })
-        if (!(await back.count())) {
+        if (!(await back.waitFor().then(() => true, () => false))) {
           fail("nothing offered the way back to the group")
           break
         }

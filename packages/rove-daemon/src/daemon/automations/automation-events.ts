@@ -7,6 +7,7 @@ import type {
   TaskPRStatus,
 } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
+import { pollableSessionPrs } from "../pr/session-pr-poll.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import {
   type AutomationEventTrigger,
@@ -140,23 +141,25 @@ interface TrackedPr {
   readonly key: string
   readonly repo: string
   readonly branch?: string
-  readonly pr: TaskPRStatus
+  readonly pr?: TaskPRStatus
 }
 
-function trackedPrsOf(tasks: readonly DaemonTask[]): TrackedPr[] {
+export function trackedPrsOf(tasks: readonly DaemonTask[]): TrackedPr[] {
   const byPr = new Map<string, TrackedPr>()
-  const add = (fallbackKey: string, pr: TaskPRStatus | undefined, where: { repo: string; branch?: string }) => {
-    const key = pr?.url?.toLowerCase() ?? fallbackKey
-    if (pr && !byPr.has(key)) byPr.set(key, { key, pr, ...where })
+  const add = (key: string, pr: TaskPRStatus | undefined, where: { repo: string; branch?: string }) => {
+    if (!byPr.get(key)?.pr) byPr.set(key, { key, ...(pr ? { pr } : {}), ...where })
   }
-  const live = tasks.filter((task) => !task.deletion && !task.archived)
+  const own = (fallbackKey: string, pr: TaskPRStatus | undefined, where: { repo: string; branch: string }) => {
+    if (pr) add(pr.url?.toLowerCase() ?? fallbackKey, pr, where)
+  }
+  const live = tasks.filter((task) => !task.deletion)
   for (const task of live) {
-    add(`${task.id}::primary`, task.prStatus, { repo: task.repo, branch: task.branch })
+    own(`${task.id}::primary`, task.prStatus, { repo: task.repo, branch: task.branch })
     for (const extra of task.extraRepos ?? [])
-      add(`${task.id}::extra::${extra.name}`, extra.prStatus, { repo: extra.repo, branch: extra.branch })
+      own(`${task.id}::extra::${extra.name}`, extra.prStatus, { repo: extra.repo, branch: extra.branch })
   }
   for (const task of live)
-    for (const { url, status } of task.sessionPrs ?? []) add(url.toLowerCase(), status, { repo: task.repo })
+    for (const { url, status } of pollableSessionPrs(task)) add(url.toLowerCase(), status, { repo: task.repo })
   return [...byPr.values()]
 }
 
@@ -173,6 +176,7 @@ export function extractPrTriggerEvents(
 
   const events: AutomationTriggerEvent[] = []
   for (const { key, repo, branch, pr } of tracked) {
+    if (!pr) continue
     const prev = observed.get(key)
     const failing = pr.checkState === "failing"
     const failedSha = (failing && pr.headSha) || prev?.failedSha

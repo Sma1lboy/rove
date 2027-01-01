@@ -1,5 +1,17 @@
 import { createStore, useSelector } from "../store.ts"
-import { type BlockNode, type Blocks, type Leaf, activate, leafOf, leafWith, newBlocks, tabsOf } from "./block-model.ts"
+import { type Size, drawnRoot } from "./block-layout.ts"
+import {
+  type BlockNode,
+  type Blocks,
+  type Leaf,
+  activate,
+  leafOf,
+  leafWith,
+  leavesOf,
+  mapLeaves,
+  newBlocks,
+  tabsOf,
+} from "./block-model.ts"
 
 const KEY = "rove.web.blocks"
 const KEPT = 50
@@ -29,8 +41,9 @@ export function parseBlocks(raw: string | null | undefined): Record<string, Bloc
     const out: Record<string, Blocks> = {}
     for (const [taskId, value] of Object.entries(saved as Record<string, unknown>)) {
       const one = value as Partial<Blocks> | null
-      if (one && validNode(one.root) && typeof one.focus === "string" && typeof one.next === "number")
-        out[taskId] = one as Blocks
+      if (!one || !validNode(one.root) || typeof one.focus !== "string" || typeof one.next !== "number") continue
+      const { was, used, ...rest } = one as Blocks
+      out[taskId] = { ...rest, ...(validNode(was) ? { was } : {}), ...(Array.isArray(used) ? { used } : {}) }
     }
     return out
   } catch {
@@ -46,17 +59,34 @@ const all = createStore<Readonly<Record<string, Blocks>>>(parseBlocks(kept))
 const FRESH = newBlocks()
 
 const unsaved = new Set<string>()
+const known = new Map(Object.entries(all.get()))
+
+const arranged = (one: Blocks): string => JSON.stringify(mapLeaves(one.root, (leaf) => ({ ...leaf, active: null })))
+
+function merged(was: Blocks | undefined, mine: Blocks, theirs: Blocks | undefined): Blocks {
+  if (!was || !theirs || arranged(was) !== arranged(mine) || arranged(was) === arranged(theirs)) return mine
+  const active = (leaf: Leaf): string | null => {
+    const picked = leafOf(mine, leaf.id)?.active
+    return picked && leaf.tabs.includes(picked) ? picked : leaf.active
+  }
+  return {
+    ...theirs,
+    root: mapLeaves(theirs.root, (leaf) => ({ ...leaf, active: active(leaf) })),
+    focus: leafOf(theirs, mine.focus) ? mine.focus : theirs.focus,
+  }
+}
 
 function save(): void {
   if (unsaved.size === 0) return
   try {
     const saved = parseBlocks(storage()?.getItem(KEY))
-    for (const id of unsaved) {
+    const next = [...unsaved].map((id) => [id, all.get()[id], saved[id]] as const)
+    for (const [id, mine, theirs] of next) {
       delete saved[id]
-      const mine = all.get()[id]
-      if (mine) saved[id] = mine
+      if (mine) saved[id] = merged(known.get(id), mine, theirs)
     }
     storage()?.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-KEPT))))
+    for (const [id, mine] of next) if (mine) known.set(id, mine)
     unsaved.clear()
   } catch (err) {
     console.warn("[blocks] layout not saved", err)
@@ -96,10 +126,10 @@ export function revealTab(taskId: string, tab: string): void {
   editBlocks(taskId, (now) => activate(now, tab, false))
 }
 
-const visible = (now: Blocks, tab: string): boolean => {
-  const at = leafWith(now, tab)
-  return !!at && at.active === tab && (now.zoom === undefined || now.zoom === at.id)
-}
+export const blockSize = createStore<Size | null>(null)
+
+const visible = (now: Blocks, tab: string): boolean =>
+  leavesOf(drawnRoot(now, blockSize.get())).some((one) => one.active === tab)
 
 const sessionTabs = (now: Blocks, tabId: string | undefined, chatOnly: boolean): string[] =>
   tabsOf(now).filter(
@@ -107,6 +137,9 @@ const sessionTabs = (now: Blocks, tabId: string | undefined, chatOnly: boolean):
       (id.startsWith("chat:") || (!chatOnly && id.startsWith("term:"))) &&
       (tabId === undefined || id.slice(5) === tabId),
   )
+
+export const pagesInFront = (taskId: string): string[] =>
+  leavesOf(blocksOf(taskId).root).flatMap(({ active }) => (active?.startsWith("page:") ? [active.slice(5)] : []))
 
 export function tabShown(taskId: string, tab: string): boolean {
   const now = all.get()[taskId]
