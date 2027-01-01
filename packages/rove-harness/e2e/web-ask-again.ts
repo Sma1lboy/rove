@@ -58,8 +58,8 @@ const still = async (page: Page) => {
   }, 20_000)
 }
 
-const FILES = [
-  { name: "again.ts", ask: "diff.file again.ts", ready: (page: Page) => says(page, "export const here = 1") },
+const files = (phone: boolean) => [
+  { name: "again.ts", ask: phone ? "diff.file again.ts" : "files.text again.ts", ready: (page: Page) => says(page, "export const here = 1") },
   { name: "again.md", ask: "file.read again.md", ready: (page: Page) => says(page, "Words of the page") },
   { name: "again.csv", ask: "file.part again.csv", ready: (page: Page) => says(page, "pears") },
   { name: "again.wav", ask: "media.open again.wav", ready: (page: Page) => until(async () => (await panel(page).locator("audio").count()) > 0) },
@@ -76,7 +76,7 @@ const steps = (phone: boolean) => {
   const opened = async (context: BrowserContext, task: string) => {
     const line = await through(context)
     const page = await visit(context, task, phone)
-    for (const { name, ask, ready } of FILES) {
+    for (const { name, ask, ready } of files(phone)) {
       line.refuse = ask
       await click(page, name)
       check(`${at} ${name}: says it did not open`, await says(page, WAITS), await shown(page))
@@ -90,11 +90,11 @@ const steps = (phone: boolean) => {
       check(`${at} ${name}: is not read again once it is open`, times(line, ask) === before && (await ready(page)), { before, now: times(line, ask), asked: line.asked.slice(-12), shown: await shown(page) })
     }
     await click(page, "again.ts")
-    line.refuse = "files.text again.ts"
+    line.refuse = phone ? "files.text again.ts" : null
     await mode(page, "Edit")
-    check(`${at} the editor says it did not open`, await says(page, WAITS), await shown(page))
+    if (phone) check(`${at} the editor says it did not open`, await says(page, WAITS), await shown(page))
     line.refuse = null
-    check(`${at} the editor asks at once when the file is clicked again`, await asksAtOnce(line, "files.text again.ts", () => click(page, "again.ts")))
+    if (phone) check(`${at} the editor asks at once when the file is clicked again`, await asksAtOnce(line, "files.text again.ts", () => click(page, "again.ts")))
     check(`${at} and it opens`, await until(async () => (await editor(page).count()) > 0), await shown(page))
     line.refuse = "files.save again.ts"
     await end(page)
@@ -121,7 +121,7 @@ const steps = (phone: boolean) => {
     check(`${at} Retry brings the file`, await says(page, "pears"), await shown(page))
     check(`${at} with one more ask`, times(line, ask) === 7, times(line, ask))
 
-    const text = "diff.file again.ts"
+    const text = phone ? "diff.file again.ts" : "files.text again.ts"
     line.cut = text
     await click(page, "again.ts")
     check(`${at} a text file that is cut off says so`, await says(page, CUT, 30_000), await shown(page))
@@ -134,6 +134,7 @@ const steps = (phone: boolean) => {
     const doc = "file.read again.html"
     line.cut = doc
     await click(page, "again.html")
+    await (phone ? menu(page, "Preview") : button(page, "Preview").click())
     check(`${at} a page that is cut off says so`, await says(page, CUT, 30_000), await shown(page))
     line.cut = null
     const before = times(line, doc)

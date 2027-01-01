@@ -57,7 +57,7 @@ const ALL: readonly Scene[] = [
     phone: ["Fix flaky refund webhook test", "Views: Chat", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
   },
   { name: "files-search", steps: ["Add pagination to invoices", "Files", "type:Search text in files:charge"], phone: ["Add pagination to invoices", "Views: Chat", "Files", "type:Search text in files:charge"] },
-  { name: "file-edit", steps: ["Verify refund webhook signatures", "Files", "type:Search text in files:retryCharge(", "event.chargeId", "type:Search text in files:", "Edit"], phone: ["Fix flaky refund webhook test", "Views: Chat", "Files", "type:Search text in files:retryCharge(", "event.chargeId", "More", "Edit"] },
+  { name: "file-edit", steps: ["Verify refund webhook signatures", "Files", "type:Search text in files:retryCharge(", "event.chargeId", "type:Search text in files:"], phone: ["Fix flaky refund webhook test", "Views: Chat", "Files", "type:Search text in files:retryCharge(", "event.chargeId", "More", "Edit"] },
   { name: "quick-open", steps: ["Add pagination to invoices", "Files", "Open a file", "type:Open a file:retry"], phone: ["Add pagination to invoices", "Views: Chat", "Files", "Open a file", "type:Open a file:retry"] },
   { name: "doc-view", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md"], phone: ["Fix flaky refund webhook test", "Views: Chat", "Files", "payment-retries.md"] },
   { name: "doc-edit", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "doc:Edit"], phone: ["Fix flaky refund webhook test", "Views: Chat", "Files", "payment-retries.md", "doc:Edit"] },

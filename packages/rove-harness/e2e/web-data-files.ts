@@ -89,6 +89,11 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
     const tab = page.getByText(name, { exact: true }).filter({ visible: true })
     await tab.first().waitFor()
     await page.waitForTimeout(150)
+    if (!phone && /\.(json|jsonl|ndjson|geojson)$/.test(name)) {
+      const drawn = page.getByRole("button", { name: "Preview", exact: true }).filter({ visible: true })
+      await drawn.or(page.getByRole("button", { name: "Source", exact: true }).filter({ visible: true })).first().waitFor()
+      if (await drawn.isVisible()) await drawn.click()
+    }
     await page.locator(ready).filter({ visible: true }).first().waitFor({ timeout: 60_000 })
     return Date.now() - from
   }
@@ -251,7 +256,7 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
   if (!phone) {
     await open("orders.csv", CELL)
     await page.getByRole("button", { name: "Source", exact: true }).filter({ visible: true }).click()
-    await seen("[data-diff-scroll] [data-row]").first().waitFor()
+    await seen("[data-text-editor] .cm-line").first().waitFor()
     check(`${view}: the source is one click away`, (await text()).includes("order,date,city"))
     await page.getByRole("button", { name: "Preview", exact: true }).filter({ visible: true }).click()
     await seen(CELL).first().waitFor()

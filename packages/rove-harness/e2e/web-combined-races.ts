@@ -1,7 +1,7 @@
 import { appendFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { attempt, besideDiff, look, panel, quick, ready, said } from "./combined/open.ts"
+import { attempt, besideDiff, panel, quick, ready, said, toDrawn } from "./combined/open.ts"
 import { SAMPLES, type Sample, put, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, check, home, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
@@ -15,7 +15,7 @@ interface Asked {
 let work = ""
 const CODE: Sample = {
   name: "code.ts",
-  ready: "[data-diff-scroll]",
+  ready: "[data-diff-scroll], .cm-content",
   body: (n) => `export const about = "Edition ${n}."\n`,
   shows: async (page, n) => (await panel(page).first().innerText()).includes(`Edition ${n}.`),
 }
@@ -51,8 +51,7 @@ async function wire(context: BrowserContext, far?: string) {
 async function show(page: Page, phone: boolean, sample: Sample): Promise<void> {
   await quick(page, phone, `mix/${sample.name}`)
   await page.waitForTimeout(300)
-  const source = await panel(page).locator("[data-diff-scroll]").filter({ visible: true }).count()
-  if (source && sample !== CODE) await look(page, phone, "Preview")
+  if (sample !== CODE) await toDrawn(page, phone, sample.ready)
   await ready(page, sample.ready)
 }
 
@@ -66,7 +65,7 @@ const first = (phone: boolean) => async (context: BrowserContext, A: string) => 
       await put(work, sample, ++n)
       state.holding = true
       await show(page, phone, sample)
-      check(`${on}: ${sample.name} is read before the first look`, (await until(() => sample.shows(page, n))) && (await until(async () => held.length > 0)))
+      check(`${on}: ${sample.name} is read before the first look`, (await until(() => sample.shows(page, n))) && ((sample === CODE && !phone) || (await until(async () => held.length > 0))))
       await put(work, sample, ++n)
       release()
       check(`${on}: ${sample.name} does not stay old after a change before the first look`, await until(() => sample.shows(page, n), 15_000), await said(page))

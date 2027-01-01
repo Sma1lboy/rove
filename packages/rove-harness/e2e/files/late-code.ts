@@ -40,23 +40,15 @@ async function toFile(page: Page, at: Target): Promise<void> {
   await more(page).waitFor()
 }
 
+const NARROW = { viewport: { width: 500, height: 900 } }
 async function uncoloured(browser: Browser, at: Target, file: (name: string, text: string) => Promise<string>, name: string) {
   await file(name, Array.from({ length: 40 }, (_, i) => `export const value${i + 1} = ${i + 1}`).join("\n"))
-  const page = await (await browser.newContext(WIDE)).newPage()
-  page.setDefaultTimeout(15_000)
+  const page = await (await browser.newContext(NARROW)).newPage()
   const release = await hold(page, /\/assets\/diff-syntax-prism-[\w-]+\.js/)
-  await page.addInitScript(
-    ([task, column]) => {
-      if (window !== window.top) return
-      localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [JSON.parse(column as string)], weights: {} } }))
-      localStorage.setItem("rove.web.panelOpen", "1")
-    },
-    [at.task, JSON.stringify({ kind: "browser", tabs: [{ id: "t1", urls: [`file:${name}`], at: 0 }], active: "t1", recent: ["t1"], next: 2 })],
-  )
-  await page.goto(at.url)
+  await onPhone(page, at, name)
   const view = page.locator("section[data-kind='browser']").filter({ visible: true })
   const line = (n: number) => view.locator(`[data-row="${n - 1}"]`)
-  await openSession(page, at.task, line(3))
+  await line(3).waitFor()
   await page.locator("[data-quote-selection]").waitFor({ state: "attached" })
   const [from, to] = [await line(3).boundingBox(), await line(5).boundingBox()]
   if (!from || !to) throw new Error("the lines are not drawn")
@@ -70,7 +62,7 @@ async function uncoloured(browser: Browser, at: Target, file: (name: string, tex
       await page.mouse.move(from.x + 90, from.y + from.height / 2)
       await page.mouse.down()
     },
-    drag: () => page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 }),
+    drag: () => page.mouse.move(to.x + 300, to.y + to.height / 2, { steps: 8 }),
   }
 }
 

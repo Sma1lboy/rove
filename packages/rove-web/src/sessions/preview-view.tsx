@@ -264,7 +264,11 @@ export function PreviewView({
           also={
             data.flips &&
             !data.file && (
-              <Button variant="pill" className="min-h-7 px-2" onClick={() => openFile(view.taskId, view.path)}>
+              <Button
+                variant="pill"
+                className="min-h-7 px-2"
+                onClick={() => openFile(view.taskId, view.path, undefined, "code")}
+              >
                 {t("preview.openFile")}
               </Button>
             )

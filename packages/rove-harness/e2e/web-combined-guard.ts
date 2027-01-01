@@ -6,6 +6,7 @@ import { OPS } from "../../rove-bridge/src/transport/protocol.ts"
 import { SAMPLES, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, address, browser, check, dir, home, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
+import { look } from "./combined/open.ts"
 import { leaveBox } from "./cross/page.ts"
 
 const GUEST_MAY = ["hello", "output.read", "transcript.subscribe", "transcript.unsubscribe", "guest.ask"]
@@ -218,6 +219,7 @@ const isolation = (phone: boolean) => async (_: BrowserContext, A: string) => {
     const input = page.locator('input[aria-label="Open a file"]')
     await input.fill(path)
     await input.press("Enter")
+    if (path.endsWith(".html")) await look(page, phone, "Preview")
     let said = ""
     await until(async () => {
       for (const frame of page.frames().slice(1)) {

@@ -1,6 +1,6 @@
 export { RestingPane } from "../rail/resting-pane.tsx"
 export { BrowserView } from "../browser/browser-view.tsx"
-export { CodeView } from "../files/code-view.tsx"
+export { FileView } from "../files/file-view.tsx"
 export { phoneBrowserItems } from "../browser/phone-browser-items.ts"
 export { DocView } from "../docs/doc-view.tsx"
 export { ContextView } from "../transcript/context/context-view.tsx"

@@ -1,3 +1,4 @@
+import { toCode } from "../cross/page.ts"
 import { chmod, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
@@ -31,7 +32,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     if (phone) {
       await page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first().click()
       await page.getByRole("menuitemradio", { name, exact: true }).or(page.getByRole("menuitem", { name, exact: true })).first().click()
-    } else await page.locator("section[data-kind='browser']").getByRole("button", { name, exact: true }).click()
+    } else if (name === "Edit") await toCode(page)
   }
   const typeAtEnd = async (text: string) => {
     await editor.click()
@@ -195,7 +196,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     check("edit: it stays read-only", ((await stat(file)).mode & 0o777) === 0o444)
   })
   await chmod(file, 0o644)
-  await step("view after editing", async () => {
+  if (phone) await step("view after editing", async () => {
     await mode("View")
     await page.locator("section[data-kind='browser'] [data-row]", { hasText: "mine" }).filter({ visible: true }).waitFor()
     check("edit: the view shows what was saved", true)
@@ -224,7 +225,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
   })
   await step("edit from the middle of a file", async () => {
     await open("long:2000")
-    await page.locator('section[data-kind="browser"] [data-row="1999"]').filter({ visible: true }).waitFor()
+    if (phone) await page.locator('section[data-kind="browser"] [data-row="1999"]').filter({ visible: true }).waitFor()
     await Bun.sleep(900)
     await mode("Edit")
     await editor.getByText("value2000 ").waitFor()

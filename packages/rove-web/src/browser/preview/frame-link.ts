@@ -286,7 +286,7 @@ export function linkFile(frame: HTMLIFrameElement): FrameLink & { readonly shown
     })
     silent = () => wanted && hear("silent")
     wanted = true
-    expect()
+    if (port) expect()
     connect()
     return {
       ...line,

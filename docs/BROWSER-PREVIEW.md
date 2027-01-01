@@ -1,8 +1,8 @@
 # Preview files
 
-Open a file from **Files** to render it in the panel. **Preview** / **Source** switches between the rendered file and its text.
+Open a file from **Files** to see it drawn in the panel, under a bar with its name. **Source** opens its text, where you can [edit it](WEB-FILES-EDIT.md), and **Preview** goes back. JSON opens as text, with its tree under **Preview**.
 
-An HTML file opens as the page alone. The pencil [marks it up](BROWSER-MARKUP.md) for the agent, and **⋯ → Source** opens its code in a tab of its own, where you can edit it; **Preview** there goes back to the page. On a phone the pencil is at the bottom right and **Source** is under **More**. A search result or a `file:line` link in an HTML file opens the code at that line.
+An HTML file opened from **Files**, a search result or a `file:line` link is its code. **Preview** opens the page in a tab of its own, and so does a link in a chat or an agent that shows you the file. There the pencil [marks the page up](BROWSER-MARKUP.md), and **⋯ → Source** goes to the code. On a phone both are under **More**, and the pencil is at the bottom right.
 
 ![Files side panel rendering a Markdown file with the preview and source toggle beside the session](assets/clients/browser-preview.png)
 
