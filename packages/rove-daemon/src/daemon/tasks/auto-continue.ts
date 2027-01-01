@@ -87,6 +87,10 @@ export class AutoContinue {
     return storm ? { ...cut, stays: "storm" } : { ...cut, autoAt: now + this.waitMs }
   }
 
+  finished(taskId: string, tabId: string): void {
+    if (this.continued.delete(tabKey(taskId, tabId))) void this.save()
+  }
+
   wake(floor = 0): void {
     if (this.timer !== null) (this.deps.cancel ?? clearTimeout)(this.timer as never)
     this.timer = null

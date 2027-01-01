@@ -134,6 +134,16 @@ describe("a turn that was cut off goes on by itself", () => {
     expect(resumed).toEqual(["t1", "t1"])
   })
 
+  it("continues a session again when the turn it continued has finished before the next cut", async () => {
+    await cut("t1")
+    await later(10_000)
+    auto.finished("t1", "tab-1")
+    now += 2 * MIN
+    await cut("t1")
+    await later(10_000)
+    expect(resumed).toEqual(["t1", "t1"])
+  })
+
   it("stops at the third outage within half an hour, also after the daemon itself restarted", async () => {
     await cut("t1", { reason: "restart" })
     await later(10_000)

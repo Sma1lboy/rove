@@ -231,7 +231,10 @@ export async function initDaemonStores(
     },
   })
   const openTurns = new OpenTurns({
-    onTurn: (edge) => snapshotTurn(orch, checkpoints, edge),
+    onTurn: (edge) => {
+      snapshotTurn(orch, checkpoints, edge)
+      if (edge.kind === "end") autoContinue.finished(edge.taskId, edge.tabId)
+    },
     path: defaultOpenTurnsPath(homeDir),
     hostPid: () => readPidFile(defaultPtyHostPidPath(homeDir)),
     hostGone: async () => (await listPtyHostSessions(homeDir))?.length === 0,
