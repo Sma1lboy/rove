@@ -36,6 +36,12 @@ const late = setTimeout(() => {
 }, 300_000)
 let hop: ReturnType<typeof hopFrom> | null = null
 
+const sameNameAs = (page: string, rove: string) => {
+  const url = new URL(rove)
+  url.hostname = new URL(page).hostname
+  return url.href
+}
+
 async function visit(url: string, task: string, path: string, phone: boolean) {
   const context = await (browser as Browser).newContext({
     ...(phone
@@ -418,7 +424,7 @@ const PARTS = {
     return seat
   },
 
-  ...fallbackParts({ visit, send, shot, check, outside: () => (bridge as Bridge).url }),
+  ...fallbackParts({ visit, send, shot, check, outside: () => sameNameAs(lessonAt("/"), (bridge as Bridge).url) }),
 } as const
 
 try {
