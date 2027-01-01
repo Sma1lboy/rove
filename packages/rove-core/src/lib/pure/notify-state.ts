@@ -131,6 +131,13 @@ const MID_TURN: ReadonlySet<string | undefined> = new Set(["running", "permissio
 
 export const DONE_HOLD_MS = 1500
 
+export interface EpisodeCut {
+  readonly autoAt?: number
+  readonly resumingAt?: number
+  readonly needs?: string
+  readonly error?: string
+}
+
 export interface AskingEpisode {
   readonly taskId: string | null
   readonly tabId?: string | null
@@ -140,7 +147,14 @@ export interface AskingEpisode {
   readonly episodeKey?: string
   readonly gateId?: string
   readonly owed?: boolean
+  readonly interrupted?: EpisodeCut
 }
+
+const triedAndLeft = (cut: EpisodeCut | undefined): boolean =>
+  cut !== undefined && (cut.needs !== undefined || !!cut.error)
+
+const continuesAlone = (cut: EpisodeCut | undefined): boolean =>
+  cut !== undefined && !triedAndLeft(cut) && (cut.autoAt !== undefined || cut.resumingAt !== undefined)
 
 export interface TaskAlert {
   readonly taskId: string
@@ -174,6 +188,7 @@ export class AlertWatch {
   private seen: ReadonlySet<string> = new Set()
   private met: ReadonlySet<string> = new Set()
   private readonly asking = new Set<string>()
+  private readonly unsaid = new Set<string>()
   private readonly heard = new Map<string, number>()
   private readonly held = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -209,8 +224,19 @@ export class AlertWatch {
       asked.add(taskId)
       emit({ taskId, kind: "needs_input", ask })
     }
+    const cuts = new Map(episodes.flatMap((item) => (item.taskId && item.interrupted ? [[item.taskId, item]] : [])))
+    for (const taskId of this.unsaid) {
+      const ask = cuts.get(taskId)
+      if (continuesAlone(ask?.interrupted)) continue
+      this.unsaid.delete(taskId)
+      if (ask && triedAndLeft(ask.interrupted)) emit({ taskId, kind: "error", ask })
+    }
     for (const { key: taskId, kind } of attentionEdges(before, states, null, attentionKindFor)) {
       if (firstLook(taskId)) continue
+      if (states.get(taskId) === "dead" && continuesAlone(cuts.get(taskId)?.interrupted)) {
+        this.unsaid.add(taskId)
+        continue
+      }
       const quiet = [undefined, "", "idle"].includes(before?.get(taskId))
       if (quiet && (since(taskId) ?? Number.POSITIVE_INFINITY) <= (this.heard.get(taskId) ?? -1)) continue
       if (kind === "done") this.hold(taskId, emit)

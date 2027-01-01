@@ -79,8 +79,12 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
       (record.layer === "engine" || record.tail.some((line) => ENGINE_EXIT_BANNER.test(line)))
     )
       opts.onStartupFailure?.(taskId, tabId)
-    registry?.recordEngineDeath(taskId, tabId, exit, at)
-    void opts.turns?.died(taskId, tabId, exit, at).catch((err) => opts.log?.(`pty-exit turn: ${String(err)}`))
+    const dead = (): void => registry?.recordEngineDeath(taskId, tabId, exit, at)
+    const settling = opts.turns
+      ?.died(taskId, tabId, exit, at)
+      .catch((err) => opts.log?.(`pty-exit turn: ${String(err)}`))
+    if (settling) void settling.then(dead)
+    else dead()
     opts.inbox
       ?.recordEngineDeath(taskId, tabId, { exit }, at)
       .catch((err) => opts.log?.(`pty-exit inbox: ${String(err)}`))

@@ -73,6 +73,7 @@ export function useAttention(args: {
         taskId: key ?? exact,
         episodeKey: attentionInboxKey(item),
         owed: item.detail?.gate?.undelivered === true,
+        interrupted: item.detail?.interrupted,
       }
     })
     const enabled = kv.get(CROSS_TASK_KEY, true) !== false
