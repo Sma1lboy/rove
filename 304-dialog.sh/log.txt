@@ -1,0 +1,13 @@
+http://127.0.0.1:48321/
+shot d1 1798766717.8
+DIALOG 设置 偏好 通用 外观 浏览器 通知 快捷键 编程 agent 与工具 编程 agent 语音 更多 关于 反馈 开发 编程 agent Claude 已安装，还没登录 默认 程序 /Users/runner/.local/bin/claude 命令 claude 修改 登录 未登录。请用 agent 自己的命令行登录。 实时状态 钩子未安装，请在「接入 agent」里安装。 Rove 技能 未安装；请在「Rove agent 技能」里安装。 图标 更换图标 配置档 还没有。配置档有自己的登录，和这个 agent 的默认登录分开。 添加配置档 关掉某个 agent，选 agent 时就不再列出它。 拖动可以调整顺序，选 agent 时按这个顺序列出。 未安装（6） Codex curl -fsSL https://chatgpt.com/codex/install.sh | sh 安装 Copilot curl -fsSL https://gh.io/copilot-install | bash 安装 Kimi curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash 安装 Pi curl -fsSL https://pi.dev/install.sh | sh 安装 OMP curl -fsSL https://omp.sh/install | sh 安装 IBM Bob npm install -g @ibm/bob 安装 接入 agent 已安装 0/1 安装缺失的（1） 装了钩子，标签页会即时显示工作、等待
+BTN 折叠会话列表 | 后退 | 前进 | 切换电脑或配对另一台 | 收件箱 0 | 新建会话 | Bot / Beta | 例行任务 | 连接器 | 模组 | 设置 / 缺少技能 | 开始第一个会话 | 设置 agent | 安装 Apple 开发者工具 | 连接 GitHub | 配对手机 app | 连接微信或飞书 | 连接 E2B | 连接 Daytona | 关闭 | 搜索设置 | 通用 | 外观 | 浏览器 | 通知 | 快捷键 | 编程 agent | 语音 | 关于 | 反馈 | 开发 | Claude / 已安装，还没登录 | 选 agent 时列出 Claude | 修改 | 更换图标 | 添加配置档 | 未安装（6） | 安装 Codex | 安装 Copilot | 安装 Kimi | 安装 Pi | 安装 OMP | 安装 IBM Bob | 安装缺失的（1） | 安装（1） | 端点 | Key | 模型 | 把选中的内容作为引用放进提示词
+ROWS ✕这台电脑上还没有安装编程 agent 设置 agent | ✕登录一个 agent | ✕把 agent 接入 Rove 让 Rove 看到 agent 在做什么 | ✕这台 Mac 还没有 git 让每个会话各改各的，互不影响 安装 Apple 开发者工具
+-rw-r--r--  1 runner  wheel  199665 Jan  1 01:25 d1.jpg
+-rw-r--r--  1 runner  wheel    2239 Jan  1 01:25 log.txt
+04 05 06 marks.json     1195
+claude
+ls: /Library/Developer/CommandLineTools: No such file or directory
+20129 bun setup.ts g7 06
+20140 screencapture -x -v /private/var/keep/out/takes/g7/06/screen.mov
+exit after 3s
