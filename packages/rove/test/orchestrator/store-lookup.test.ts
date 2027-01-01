@@ -89,7 +89,7 @@ describe("TaskIndexStore finds a session by id", () => {
     expect(store.get("t3")).toBeUndefined()
 
     await other.remove("t5")
-    const added = await other.create({ ...row("elsewhere") } as unknown as Task)
+    const added = await other.create({ ...row("elsewhere"), id: undefined } as unknown as Task)
     await store.update("t2", { title: "again" })
     matches()
     expect(store.get("t5")).toBeUndefined()
