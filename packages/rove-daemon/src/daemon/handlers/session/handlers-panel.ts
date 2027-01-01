@@ -1,5 +1,5 @@
 import { hostname } from "node:os"
-import { join } from "node:path"
+import { resolve } from "node:path"
 import { startFileWatchTrigger } from "../../automations/file-watch-trigger.ts"
 import { PANEL_VIEWS, validPath, validUrl } from "../../contracts/panel-target.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
@@ -88,7 +88,7 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
       const task = ctx.orch.getTask(taskId)
       if (!task) throw new Error(`task not found: ${taskId}`)
       const url = rawUrl === undefined ? undefined : validUrl(rawUrl)
-      const path = rawPath === undefined ? undefined : validPath(rawPath)
+      const path = rawPath === undefined ? undefined : validPath(rawPath, view === "files")
       const event = {
         taskId,
         view: view as (typeof PANEL_VIEWS)[number],
@@ -101,7 +101,7 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
         watchers.set(
           taskId,
           startFileWatchTrigger({
-            filePath: join(task.worktreePath, path),
+            filePath: resolve(task.worktreePath, path),
             debounceMs: RELOAD_DEBOUNCE_MS,
             onTrigger: () => ctx.bus.publish("panel.show", { ...event, reload: true, at: Date.now() }),
             onError: (err) => logDaemonError("panel-reload", err),

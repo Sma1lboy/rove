@@ -36,6 +36,7 @@ it("a bot's reaction marker stays out of what it sends to WeChat and what Rove r
       syncBuf: "",
       peers: { [FAKE_OWNER]: { lastInboundAt: Date.now() } },
       rejected: [],
+      seen: [],
     })
     await runWeixinCli(["send", "[react 🎉]\nCongrats"])
     expect(fake.sends.map((send) => send.text)).toEqual(["Congrats"])

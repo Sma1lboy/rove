@@ -144,6 +144,33 @@ describe("panel-show --view browser --path", () => {
     expect(shown()).toEqual([])
   })
 
+  it("shows a page of another session's worktree or project where it is, and nothing of a folder no session has", async () => {
+    for (const file of ["other/page.html", "other/.git/x.html", "project/index.html", "project/style.css"]) {
+      mkdirSync(dirname(join(base, file)), { recursive: true })
+      writeFileSync(join(base, file), "<p>hi")
+    }
+    symlinkSync(join(base, "tree-2/secret.html"), join(base, "other/link.html"))
+    client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1", worktreePath: worktree } }),
+      "task.list": () => ({ tasks: [{ worktreePath: join(base, "other"), repo: join(base, "project") }] }),
+      "panel.show": () => ({ shown: 1, remembered: 1, viewers: [] }),
+    })
+    for (const path of ["other/page.html", "project/index.html", "project"]) await show("--path", join(base, path))
+    const page = { taskId: "t1", view: "files", path: join(base, "project/index.html") }
+    expect(shown()).toEqual([{ ...page, path: join(base, "other/page.html") }, page, page])
+    for (const path of ["tree-2/secret.html", "other/link.html", "other/.git/x.html"])
+      await expectApiError(() => show("--path", join(base, path)), "BAD_FLAG")
+    await expectApiError(() => show("--path", join(base, "project/gone.html")), "BAD_FLAG")
+    await expectApiError(
+      () =>
+        invokeVerb("panel-show", ["--task-id", "t1", "--view", "diff", "--path", join(base, "other/page.html")], {
+          client,
+          runtime: stubRuntime(),
+        }),
+      "BAD_FLAG",
+    )
+  })
+
   it("says what is missing: the file, the index.html, or the choice between an address and a file", async () => {
     await expectApiError(() => show("--path", "gone.html"), "NOT_FOUND", "gone.html does not exist")
     for (const path of ["empty", "gone", "README.md", "."])

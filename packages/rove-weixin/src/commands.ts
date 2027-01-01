@@ -4,6 +4,7 @@ import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { BOT_QUIET } from "@sma1lboy/rove-core/bots/store.ts"
 import { BOT_TAB, NO_BOT_REPLY, quietAfterReplyHint, sentFromHint } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { head, renderStatus } from "./format.ts"
 import { answeredReply, parseAnswer, renderGates } from "./gates.ts"
 import type { NotifyingRoutine } from "./routines.ts"
@@ -128,6 +129,10 @@ export async function handleInbound(
       said: trimmed,
     }
   } catch (err) {
+    if (mayHaveLanded(err))
+      return {
+        reply: "The bot did not confirm your message. It may have arrived: look in Rove before you send it again.",
+      }
     return { reply: `${failure(err)}\nYour message did not reach the bot. Send /help for commands.` }
   }
 }
