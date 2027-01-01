@@ -17,7 +17,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `MISSING_VERB` | `rove api` called with no verb |
 | `BAD_VERB` | Unknown verb or `schema` target |
 | `UNKNOWN_VERB` | Removed verb (`nextCommandArgs` gives replacement) |
-| `MISSING_FLAG` | Required flag omitted |
+| `MISSING_FLAG` | Required flag omitted, or `--task-id`, `--task-ids`, `--group` or `--tab` given empty (an unset shell variable) |
 | `BAD_FLAG` | Unknown, invalid, or unparseable flag |
 | `BAD_TAB` | Invalid `--tab` (or `send --tab new`) |
 | `BAD_DAEMON` | Daemon unreachable or failed to start. A daemon that accepts connections but does not answer gets about 20 seconds first; the verb itself has not been sent, so it is safe to run again |
