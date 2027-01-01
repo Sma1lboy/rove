@@ -1,4 +1,8 @@
-import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import {
+  type AgentSetUp,
+  type EngineHealthTone,
+  engineHealth,
+} from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { type ReactNode, useState } from "react"
@@ -20,6 +24,7 @@ import {
   engDotClass,
   engStatusClass,
 } from "../ui/pages/settings.ts"
+import { SetUpFact } from "./engines/set-up.tsx"
 import { ts } from "./settings-copy.ts"
 
 export interface EngineSetting {
@@ -41,8 +46,7 @@ export interface EngineSetting {
   readonly hooks: "installed" | "outdated" | "not-installed" | "unsupported"
   readonly markers: boolean
   readonly screen: boolean
-  readonly configIssue?: string
-  readonly skill: "installed" | "outdated" | "not-installed" | "unsupported"
+  readonly setUp?: AgentSetUp
   readonly profilable?: boolean
   readonly profiles?: readonly { readonly name: string; readonly description: string }[]
 }
@@ -53,8 +57,8 @@ export function health(e: EngineSetting) {
   return engineHealth({
     binaryFound: e.binaryFound,
     login: e.login,
-    hooks: e.hooks,
-    configIssue: e.configIssue,
+    hooks: "installed",
+    configIssue: e.setUp?.state === "failed" ? e.setUp.reason : undefined,
     commandChosen: e.custom || e.customized,
   })
 }
@@ -71,10 +75,9 @@ export const TONE: Record<EngineHealthTone, EngTone> = {
 }
 
 function installedKey(e: EngineSetting): string {
-  if (e.binaryFound !== true || e.configIssue) return "installed"
+  if (e.binaryFound !== true || e.setUp?.state === "failed") return "installed"
   if (e.login === "no") return "installedSignIn"
-  if (e.hooks === "unsupported") return "installed"
-  return e.hooks === "installed" ? "installedReady" : "installedConnect"
+  return e.hooks === "unsupported" ? "installed" : "installedReady"
 }
 
 export function EngineStatus({
@@ -100,31 +103,19 @@ export function EngineStatus({
   )
 }
 
-function hooksSentence(e: EngineSetting): string {
-  if (e.configIssue) return ts("engines.detail.hooksBlockedHere", { reason: e.configIssue })
-  switch (e.hooks) {
-    case "outdated":
-      return ts("engines.detail.hooksOutdated")
-    case "not-installed":
-      return e.binaryFound === false ? ts("engines.detail.hooksAwaitEngine") : ts("engines.detail.hooksMissing")
-    default:
-      return ts("engines.detail.hooksUnsupported")
-  }
-}
-
 export function EngineFacts({
   engine: e,
   install,
+  run,
   command,
   children,
-}: { engine: EngineSetting; install: EngineInstall; command?: ReactNode; children?: ReactNode }) {
+}: { engine: EngineSetting; install: EngineInstall; run: Run; command?: ReactNode; children?: ReactNode }) {
   const signIn =
     e.login === "yes"
       ? ts("engines.detail.signedIn")
       : e.login === "no"
         ? ts("engines.detail.signedOut")
         : ts("engines.detail.signInUnknown")
-  const hooksOff = e.hooks === "unsupported" || (e.hooks === "not-installed" && e.binaryFound === false)
   return (
     <dl className={ENG_FACTS_RULED}>
       {install.state?.busy && install.state.said ? (
@@ -155,20 +146,13 @@ export function EngineFacts({
       )}
       <dt className={FACT_TERM}>{ts("engines.detail.signIn")}</dt>
       <dd className={factClass(e.login === "no", e.login === "unknown")}>{signIn}</dd>
-      {e.hooks !== "installed" || e.configIssue ? (
+      {e.hooks === "unsupported" ? (
         <>
           <dt className={FACT_TERM}>{ts("engines.detail.reporting")}</dt>
-          <dd className={factClass(!hooksOff || Boolean(e.configIssue), true)}>{hooksSentence(e)}</dd>
+          <dd className={factClass(false, true)}>{ts("engines.detail.hooksUnsupported")}</dd>
         </>
       ) : null}
-      {e.skill === "outdated" || e.skill === "not-installed" ? (
-        <>
-          <dt className={FACT_TERM}>{ts("engines.detail.skill")}</dt>
-          <dd className={factClass(true)}>
-            {ts(e.skill === "outdated" ? "engines.detail.skillOutdated" : "engines.detail.skillMissing")}
-          </dd>
-        </>
-      ) : null}
+      <SetUpFact engine={e} run={run} />
       {e.custom ? (
         <>
           <dt className={FACT_TERM}>{ts("engines.detail.adapter")}</dt>

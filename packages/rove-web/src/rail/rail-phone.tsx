@@ -28,7 +28,6 @@ import { CloudMark } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { type PageLink, linkMenu, usePageNav } from "../mods/pages-host.tsx"
 import { useReload } from "../mods/pages-kit.ts"
-import { skillMissing } from "../mods/skill-status.ts"
 import { chatAtMenu, isMain, narrowView } from "../panels/panel-layout.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { PrChip } from "../review/pr-chip.tsx"
@@ -57,6 +56,7 @@ import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "../ui/chat/bot.ts"
 import { ComputerSwitch } from "../ui/phone/phone-rows.tsx"
 import { PHONE_FLOAT_BUTTON, PhonePage, type PhoneTab, PhoneTabBar } from "../ui/phone/phone.tsx"
+import { NavDot } from "../ui/rail/rail-nav.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "../ui/rail/rail.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { modPane, morePages, sessionLine2 } from "./phone-rows.ts"
@@ -308,7 +308,6 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const allTabs = useStore(model.tabs)
   const selection = useStore(model.selection)
   const routines = useRoutinesNeedingYou(model)
-  const skillGap = useStore(skillMissing).length > 0
   const chatsDown = useChatsDown(model.client)
   const inside = useInsideChat()
   const task = payload?.tasks.find((row) => row.id === selection.taskId)
@@ -349,7 +348,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     icon: ICONS[id],
     active: current === id,
     count: counts[id],
-    dot: id === "more" && (skillGap || chatsDown !== null),
+    dot: id === "more" ? (chatsDown ?? undefined) : undefined,
     lead: id === "new",
     onClick: () => {
       go[id]()
@@ -374,7 +373,6 @@ export function MorePage({ model }: { model: AppModel }) {
   useLocale()
   const narrow = useNarrow()
   const routines = useRoutinesNeedingYou(model)
-  const skillGap = useStore(skillMissing).length > 0
   const chatsDown = useChatsDown(model.client)
   const hidden = useStore(railHidden)
   const panes = useStore(model.mods).filter((pane) => !hidden.includes(`mod:${pane.plugin}`))
@@ -403,13 +401,7 @@ export function MorePage({ model }: { model: AppModel }) {
   const own = (
     <PhoneGroup>
       {row("archive", "archive", t("menu.archiveTitle"), () => openSessions("", "archived"))}
-      {row(
-        "settings",
-        "settings",
-        t("rail.settings"),
-        () => openSettings(model),
-        skillGap ? <span className="flex-none font-sans text-meta text-primary">{t("rail.skillCue")}</span> : undefined,
-      )}
+      {row("settings", "settings", t("rail.settings"), () => openSettings(model))}
     </PhoneGroup>
   )
   const extensions = (
@@ -428,7 +420,7 @@ export function MorePage({ model }: { model: AppModel }) {
           link.id === "routines" && routines > 0 ? (
             <CountPill count={routines} />
           ) : link.id === "connectors" && chatsDown ? (
-            <span className="flex-none font-sans text-meta text-primary">{t("rail.connectorCue")}</span>
+            <NavDot label={chatsDown} />
           ) : undefined,
           link.menu,
         ),

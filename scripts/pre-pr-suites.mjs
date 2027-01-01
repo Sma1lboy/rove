@@ -204,6 +204,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web send now", "e2e/web-send-now.ts"))
   if (
     touched.some((f) =>
+      /rove-web\/src\/transcript\/(decode-text|markdown-view|markdown\/markdown-(body|render)|outbox|headless-live|transcript-live)|e2e\/web-reply-stays/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web reply stays", "e2e/web-reply-stays.ts"))
+  if (
+    touched.some((f) =>
       /rove-web\/src\/(bots\/conversations\/mention-|review\/link-badges|transcript\/(chat-picker|chat-tools|refs\/))|e2e\/web-bot-mentions/.test(
         f,
       ),

@@ -183,7 +183,7 @@ builds: notify, log, mirror state, auto-file, auto-bootstrap, dashboards.
   mods that declared the hook).
 - **Tool-family volume gate (done).** The PreToolUse/PostToolUse(/Failure)
   hooks are written into engine config ONLY while an enabled mod declares
-  a `tool.*` event (checked on every launch in `ensureGlobalRoveHooks`;
+  a `tool.*` event (checked on every launch in `setUpAgentsAtLaunch`;
   install/remove such a mod → takes effect on the next Rove start). A
   future manifest matcher (`tool = "Bash"`) can narrow further.
 - **UI events (done).** The TUI fire-and-forgets product moments over the

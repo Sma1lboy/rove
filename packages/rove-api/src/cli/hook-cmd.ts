@@ -3,7 +3,7 @@ import { stateDirIsDefault } from "@sma1lboy/rove-core/engine/core/vendor-home.t
 import { activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
 import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { hookEnv, hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
-import { installedHookState } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { keepAgentsSetUp, modsWantToolEvents } from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
 import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
@@ -11,8 +11,6 @@ import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { type HookRecord, writeHookRecord } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
 import type { DocNotice } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
-import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 const STDIN_READ_TIMEOUT_MS = 500
 
@@ -153,11 +151,16 @@ function persistedSyncPath(stored: string | undefined): string | undefined {
   return stored
 }
 
-export async function ensureGlobalRoveHooks(opts: { quiet?: boolean; atLaunch?: boolean } = {}): Promise<string[]> {
+export async function setUpAgentsAtLaunch(): Promise<string[]> {
+  const notices = await keepAgentsSetUp({ refresh: true })
+  if (stateDirIsDefault()) await cleanupWorktreeSyncHook().catch(() => {})
+  return notices
+}
+
+export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Promise<string[]> {
   const notices: string[] = []
   try {
     const toolEvents = modsWantToolEvents()
-    const addOnly = opts.atLaunch === true && !stateDirIsDefault()
     for (const a of activityHookAdapters()) {
       const external = await a.externallyManagedHooks?.()
       if (external) {
@@ -168,25 +171,13 @@ export async function ensureGlobalRoveHooks(opts: { quiet?: boolean; atLaunch?: 
         continue
       }
       const enginePath = a.globalSettingsPath()
-      if (!enginePath || (addOnly && installedHookState(a) !== "not-installed")) continue
+      if (!enginePath) continue
       await a.installActivityHooks(enginePath, { toolEvents, quiet: opts.quiet })
       await a.removeWorktreeWatchHook(enginePath)
     }
-    if (!addOnly) await cleanupWorktreeSyncHook()
+    await cleanupWorktreeSyncHook()
   } catch {}
   return notices
-}
-
-function modsWantToolEvents(): boolean {
-  try {
-    for (const entry of loadModRegistry().mods) {
-      if (!entry.enabled) continue
-      try {
-        if (readModManifest(entry.root).manifest.events.some((e) => e.on.startsWith("tool."))) return true
-      } catch {}
-    }
-  } catch {}
-  return false
 }
 
 async function cleanupWorktreeSyncHook(): Promise<void> {
@@ -223,7 +214,7 @@ async function runHookCleanup(): Promise<void> {
       `rove hook cleanup: removed Rove's settings-managed hooks from ${cleanedPaths.join(", ")}.`,
       "Only Rove's own entries were touched; your other hooks are intact.",
       "The engine mod's hooks now carry these events (if the mod",
-      "is not installed, the next Rove launch reinstalls the settings-managed set).",
+      "is not installed, Rove puts back the settings-managed set).",
       "",
     ].join("\n"),
   )

@@ -5,17 +5,15 @@ const spies = vi.hoisted(() => ({
   installHooks: vi.fn(async () => [] as string[]),
   connectDaemon: vi.fn(async () => ({})),
   joinDaemon: vi.fn(async () => {}),
-  startSkillStatus: vi.fn(),
   publishTitle: vi.fn(),
   startWorkspaceHost: vi.fn(async (_opts?: { afterFirstFrame?: () => void }) => {}),
   takeWhatsNew: vi.fn(() => null as string | null),
   takeWelcome: vi.fn(() => null as { shell: string | null } | null),
 }))
 
-vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ ensureGlobalRoveHooks: spies.installHooks }))
+vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ setUpAgentsAtLaunch: spies.installHooks }))
 vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({ connectOrStartDaemon: spies.connectDaemon }))
 vi.mock("../../src/cli/daemon/front-end.ts", () => ({ joinDaemon: spies.joinDaemon, tellWindows: vi.fn() }))
-vi.mock("../../src/tui-react/workspace/skill-status.ts", () => ({ startSkillStatus: spies.startSkillStatus }))
 vi.mock("../../src/cli/reset-gate.ts", async (importActual) => ({
   ...(await importActual<typeof import("../../src/cli/reset-gate.ts")>()),
   enforceResetGate: spies.enforceResetGate,

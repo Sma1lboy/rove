@@ -1,6 +1,7 @@
 import { engineSpec } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
-import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import { agentSetUp, setUpAgent, takeAgentOut } from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
+import { type AgentSetUp, engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import {
@@ -15,7 +16,6 @@ import {
   engineInstallWay,
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
-import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -53,8 +53,9 @@ export interface EngineDeps {
   readonly integrations: (ids: readonly string[]) => readonly EngineIntegration[]
   readonly engineName: (id: string) => string
   readonly defaultCommand: (id: string) => readonly string[]
-  readonly installSkill: () => string | null
-  readonly skillMissing: () => Promise<readonly string[]>
+  readonly setUpState: (id: string) => Promise<AgentSetUp>
+  readonly setUp: (id: string) => Promise<void>
+  readonly takeOut: (id: string) => Promise<void>
 }
 
 export const realDeps: EngineDeps = {
@@ -68,8 +69,9 @@ export const realDeps: EngineDeps = {
   integrations: engineIntegrations,
   engineName: engineDisplayName,
   defaultCommand: defaultEngineCommand,
-  installSkill: () => installSkillErrors(),
-  skillMissing: async () => missingSkillNames(await installedEngineIds()),
+  setUpState: agentSetUp,
+  setUp: setUpAgent,
+  takeOut: takeAgentOut,
 }
 
 function strings(state: StateSnapshot, key: string): string[] {
@@ -139,8 +141,9 @@ function afterLeaving(
 async function runEnginesSettings(deps: EngineDeps) {
   const state = deps.load()
   const ids = await engineIds(deps, state)
-  const [statuses, integrations] = await Promise.all([
+  const [statuses, setUps, integrations] = await Promise.all([
     deps.statuses(ids).catch((): readonly EngineStatus[] => []),
+    Promise.all(ids.map((id) => deps.setUpState(id).catch((): AgentSetUp => ({ state: "none" })))),
     Promise.resolve(deps.integrations(ids)).catch((): readonly EngineIntegration[] => []),
   ])
   const off = strings(state, "disabledEngineIds")
@@ -148,7 +151,7 @@ async function runEnginesSettings(deps: EngineDeps) {
   const current = effectiveDefault(state, ids, statuses)
   return {
     defaultId: current,
-    engines: ids.map((id) => {
+    engines: ids.map((id, at) => {
       const profiles = listProfilesForVendor(id, parseEngineProfiles(state[ENGINE_PROFILES_STATE_KEY]))
       const status = statuses.find((s) => s.vendor === id)
       const integration = integrations.find((i) => i.vendor === id)
@@ -181,8 +184,7 @@ async function runEnginesSettings(deps: EngineDeps) {
         hooks: integration?.hooksSupported ? integration.hookState : "unsupported",
         markers: integration?.markers ?? false,
         screen: integration?.screen ?? false,
-        ...(integration?.configIssue ? { configIssue: integration.configIssue } : {}),
-        skill: integration?.skillDir ? integration.skillState : "unsupported",
+        setUp: setUps[at] ?? { state: "none" },
         profilable: Boolean(engineSpec(id).profileConfig),
         profiles: profiles.map(({ name, description }) => ({ name, description: description ?? "" })),
       }
@@ -341,20 +343,25 @@ export function createEngineOps(deps: EngineDeps): OpTable {
       wraps: "settings Engines section: registry + detectEngineStatuses + engineIntegrations + state.json switches",
       run: () => runEnginesSettings(deps),
     },
-    "skill.install": {
+    "engine.setUp": {
       kind: "write",
       destructive: true,
-      wraps: "installSkillErrors (lib/skill-install.ts), as Settings → Engines Rove agent skill",
-      async run() {
-        return { error: deps.installSkill() }
+      wraps:
+        "setUpAgent (engine/routing/agent-setup.ts): Rove's hooks and skill into one engine, also after they were taken out",
+      async run(args) {
+        const id = listedId(args, await engineIds(deps, deps.load()))
+        await deps.setUp(id)
+        return { id }
       },
     },
-    "skill.missing": {
-      kind: "read",
-      destructive: false,
-      wraps: "missingSkillNames (lib/skill-install.ts): runnable engines with no skill copy, for the persistent banner",
-      async run() {
-        return { engines: await deps.skillMissing() }
+    "engine.takeOut": {
+      kind: "write",
+      destructive: true,
+      wraps: "takeAgentOut (engine/routing/agent-setup.ts): Rove's hooks and skill out of one engine, remembered",
+      async run(args) {
+        const id = listedId(args, await engineIds(deps, deps.load()))
+        await deps.takeOut(id)
+        return { id }
       },
     },
     "engine.setEnabled": {

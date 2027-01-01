@@ -1,6 +1,14 @@
 import type { CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
 import { siteOf } from "@sma1lboy/rove-core/lib/pure/preview/lan-address.ts"
-import { Children, type MouseEvent, type ReactNode, createContext, useContext, useSyncExternalStore } from "react"
+import {
+  Children,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  createContext,
+  useContext,
+  useSyncExternalStore,
+} from "react"
 import { localAddress } from "../../browser/browser-url.ts"
 import type { OpenPath } from "../../editor/rich/links.ts"
 import { openActiveBrowser } from "../../panels/panel-state.ts"
@@ -53,7 +61,7 @@ export function handleLocalBrowserClick(
   e.preventDefault()
   return true
 }
-const RISE_MS = 160
+export const RISE_MS = 160
 
 export function settleRiseByClock(el: HTMLElement | null): (() => void) | undefined {
   if (!el) return
@@ -76,7 +84,7 @@ export function riseText(text: string): ReactNode {
       piece
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: a word's place is its identity, so only new words mount
-      <span key={i} ref={settleRiseByClock} className={s.MD_RISE}>
+      <span key={i} ref={settleRiseByClock} className={s.MD_RISE} data-rise="">
         {piece}
       </span>
     ),
@@ -115,12 +123,14 @@ export function MarkdownBody({
   source,
   needle = "",
   rise = false,
+  box,
   lines = false,
   renderCard,
 }: {
   source: string
   needle?: string
   rise?: boolean
+  box?: Ref<HTMLDivElement>
   lines?: boolean
   renderCard?: CardRenderer
 }) {
@@ -133,7 +143,7 @@ export function MarkdownBody({
     <Rise.Provider value={rise}>
       <Needle.Provider value={needle}>
         <Cards.Provider value={renderCard}>
-          <div className={s.MD}>
+          <div ref={box} className={s.MD}>
             {Ready ? <Ready source={source} lines={lines} /> : <p className={s.MD_P}>{markText(source, needle)}</p>}
           </div>
         </Cards.Provider>

@@ -479,7 +479,7 @@ const enginesReply = () => ({
       hooks: "installed",
       markers: true,
       screen: false,
-      skill: "installed",
+      setUp: { state: "in" as string },
     },
     {
       id: "codex",
@@ -498,7 +498,7 @@ const enginesReply = () => ({
       hooks: "outdated",
       markers: true,
       screen: false,
-      skill: "not-installed",
+      setUp: { state: "failed", file: "/home/me/.codex/hooks.json", unreadable: true, reason: "not valid JSON" },
     },
   ],
 })
@@ -515,7 +515,6 @@ test("making an engine default shows at once, and engine buttons send once while
     (m) => <EnginesSection model={m} />,
     (op) => {
       if (op === "engines.settings") return settings
-      if (op === "skill.missing") return { engines: ["codex"] }
       if (op === "bots.endpoint") return { baseUrl: "", model: "", keyHint: "" }
       if (op === "prefs.get") return { prefs: prefsStore.get().prefs }
       if (op === "engines.list") return {
@@ -527,7 +526,8 @@ test("making an engine default shows at once, and engine buttons send once while
         op === "engine.setDefault" ||
         op === "engine.reset" ||
         op === "engine.setOrder" ||
-        op === "skill.install" ||
+        op === "engine.setUp" ||
+        op === "engine.takeOut" ||
         op === "engine.setIcon"
       )
         return track(op)
@@ -566,14 +566,22 @@ test("making an engine default shows at once, and engine buttons send once while
     saves["engine.setIcon"]?.[0]?.resolve({})
     await flush()
   })
-  const install = document.querySelector('[data-setting-id="engines.skill"] button') as HTMLButtonElement
-  expect(install, container.textContent ?? "").toBeDefined()
-  await click(install)
-  expect(install?.getAttribute("aria-busy")).toBe("true")
-  await click(install)
-  expect(saves["skill.install"]).toHaveLength(1)
+  const again = button("Try again")
+  expect(again, container.textContent ?? "").toBeDefined()
+  await click(again)
+  expect(again?.getAttribute("aria-busy")).toBe("true")
+  await click(again)
+  expect(saves["engine.setUp"]).toHaveLength(1)
+  settings = { ...settings, engines: settings.engines.map((e) => ({ ...e, setUp: { state: "in" } })) }
   await act(async () => {
-    saves["skill.install"]?.[0]?.resolve({ error: null })
+    saves["engine.setUp"]?.[0]?.resolve({})
+    await flush()
+  })
+  expect(button("Try again")).toBeUndefined()
+  await click(button("Take Rove out of Codex"))
+  expect(saves["engine.takeOut"]).toHaveLength(1)
+  await act(async () => {
+    saves["engine.takeOut"]?.[0]?.resolve({})
     await flush()
   })
 })
@@ -765,7 +773,6 @@ test("removing one engine profile dots only that profile button", async () => {
     (m) => <EnginesSection model={m} />,
     (op) => {
       if (op === "engines.settings") return settings
-      if (op === "skill.missing") return { engines: ["codex"] }
       if (op === "bots.endpoint") return { baseUrl: "", model: "", keyHint: "" }
       if (op === "prefs.get") return { prefs: prefsStore.get().prefs }
       if (op === "engines.list") return { engines: [] }

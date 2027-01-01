@@ -490,9 +490,6 @@
       }
     ]
   },
-  "skill.missing": {
-    "engines": []
-  },
   "voice.status": {
     "up": false,
     "ready": false,
@@ -5277,7 +5274,6 @@
       }
     ],
     "git": true,
-    "connected": false,
     "start": {
       "repo": "/work/payments-api"
     }

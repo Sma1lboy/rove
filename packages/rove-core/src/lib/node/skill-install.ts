@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { engineEntry, identifiableEngineIds } from "../../engine/core/registry.ts"
-import { stateDirIsDefault } from "../../engine/core/vendor-home.ts"
 import { bundledSkillDir, copyBundledSkill, copySkillTree } from "./skill-copy.ts"
 
 export { bundledSkillDir, copyBundledSkill }
@@ -54,12 +53,6 @@ export function skillTargets(vendors: readonly VendorId[] = identifiableEngineId
   return out
 }
 
-export function missingSkillNames(installed: readonly VendorId[]): string[] {
-  return skillTargets(installed)
-    .filter((t) => t.state === "not-installed")
-    .map((t) => t.displayName)
-}
-
 export interface SkillOverview {
   readonly targets: readonly SkillTarget[]
   readonly installed: boolean
@@ -92,13 +85,6 @@ export function installSkill(
       return { target, error: error instanceof Error ? error.message : String(error) }
     }
   })
-}
-
-export function refreshOutdatedSkills(source: string | null = bundledSkillDir()): SkillInstallResult[] {
-  if (!stateDirIsDefault()) return []
-  const outdated = skillOverview().outdated
-  if (outdated.length === 0 || !source) return []
-  return installSkill(outdated, source)
 }
 
 export function installSkillErrors(source: string | null = bundledSkillDir()): string | null {

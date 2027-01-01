@@ -2,6 +2,7 @@ import { spawn } from "node:child_process"
 import { homedir } from "node:os"
 import { stripVTControlCharacters } from "node:util"
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { keepAgentsSetUp } from "@sma1lboy/rove-core/engine/routing/agent-setup.ts"
 import { detectEngineStatus, findProgram } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { engineDisplayName, engineInstallWay } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
@@ -17,6 +18,7 @@ export interface EngineInstallDeps {
   readonly run: (command: string, onLine: (line: string) => void) => Promise<void>
   readonly found: (id: string) => Promise<boolean>
   readonly hasNpm: () => Promise<boolean>
+  readonly setUp: () => Promise<unknown>
 }
 
 export function runInstaller(command: string, onLine: (line: string) => void): Promise<void> {
@@ -58,6 +60,7 @@ const realDeps: EngineInstallDeps = {
     return (await detectEngineStatus(id)).binary.found
   },
   hasNpm: async () => (await findProgram("npm")) !== null,
+  setUp: () => keepAgentsSetUp({ refresh: false }),
 }
 
 interface Job {
@@ -80,7 +83,10 @@ export function createEngineInstallOps(deps: EngineInstallDeps): OpTable {
       if (said.length > KEPT_LINES) said.shift()
       for (const tell of watching) tell(line)
     })
-    if (await deps.found(id)) return { installed: true }
+    if (await deps.found(id)) {
+      await deps.setUp().catch(() => {})
+      return { installed: true }
+    }
     throw new BridgeError("INSTALL_FAILED", said.join("\n") || `the installer of ${name} printed nothing`, {
       command: way.command,
     })

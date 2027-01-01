@@ -5,10 +5,10 @@ import type { RGBA } from "@opentui/core"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 
-function BannerStrip(props: { tone: RGBA; title: string; hint: string; onPress?: () => void }) {
+function BannerStrip(props: { tone: RGBA; title: string; hint: string }) {
   const { theme } = useTheme()
   return (
-    <box flexShrink={0} paddingLeft={1} paddingRight={1} onMouseUp={props.onPress}>
+    <box flexShrink={0} paddingLeft={1} paddingRight={1}>
       <text wrapMode="word">
         <span fg={props.tone} attributes={TextAttributes.BOLD}>
           ▎{props.title}
@@ -52,27 +52,4 @@ export function UnresponsiveDaemonBanner(props: { message: string | null }) {
   const t = useT()
   if (!props.message) return null
   return <BannerStrip tone={theme.error} title={t("update.unresponsive.title")} hint={t("update.unresponsive.hint")} />
-}
-
-export type SkillBannerProps = {
-  engines: readonly string[]
-  error: string | null
-  onInstall: () => void
-}
-
-export function SkillBanner(props: SkillBannerProps) {
-  const { theme } = useTheme()
-  const t = useT()
-  if (props.engines.length === 0) return null
-  const hint = props.error
-    ? t("settings.engines.skill.failed", { reason: props.error })
-    : t("settings.engines.skill.bannerHint", { engines: props.engines.join(", ") })
-  return (
-    <BannerStrip
-      tone={props.error ? theme.error : theme.primary}
-      title={t("settings.engines.skill.bannerTitle")}
-      hint={hint}
-      onPress={props.onInstall}
-    />
-  )
 }

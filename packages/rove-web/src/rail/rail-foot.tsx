@@ -4,12 +4,9 @@ import { memo } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { ShortcutBadge } from "../keys/prefix-guide.tsx"
 import type { AppModel } from "../model.ts"
-import { skillMissing } from "../mods/skill-status.ts"
-import { ts } from "../settings/settings-copy.ts"
 import { preloadSettings } from "../shell/open-actions.ts"
-import { useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
-import { RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE } from "../ui/shell/page.ts"
+import { RAIL_FOOT, RAIL_FOOT_ROW } from "../ui/shell/page.ts"
 import { UsageChips } from "../usage/usage-view.tsx"
 
 export const RailFoot = memo(function RailFoot({
@@ -19,8 +16,6 @@ export const RailFoot = memo(function RailFoot({
   inbox,
 }: { model: AppModel; narrow: boolean; onSettings: () => void; inbox: { count: number; onClick: () => void } }) {
   useLocale()
-  const gap = useStore(skillMissing)
-  const hint = ts("engines.skill.bannerHintWeb", { engines: gap.join(", ") })
   if (narrow) return null
   const defaultFoot = (
     <div className={RAIL_FOOT}>
@@ -35,11 +30,6 @@ export const RailFoot = memo(function RailFoot({
         >
           <Icon name="settings" size="md" className="mr-2" />
           <span>{t("rail.settings")}</span>
-          {gap.length > 0 && (
-            <span className={RAIL_NAV_CUE} title={hint}>
-              {t("rail.skillCue")}
-            </span>
-          )}
         </button>
         <ShortcutBadge model={model} bindingId="settings.open" />
       </div>
