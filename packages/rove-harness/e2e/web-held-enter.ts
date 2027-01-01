@@ -294,6 +294,31 @@ async function folder({ page, check }: Scene): Promise<void> {
   check("open folder: Enter takes the folder this text finds", await until(async () => (await chip.innerText()).includes("zeta")), await chip.innerText())
 }
 
+async function dots({ page, phone, check }: Scene): Promise<void> {
+  const chip = await projects(page)
+  await page.getByText("+ Open folder…").click()
+  const input = page.locator('input[placeholder*="ilter"]').filter({ visible: true }).first()
+  await page.getByText("payments-api/", { exact: true }).waitFor()
+  const rows = () => input.locator("xpath=..").locator("button[aria-current]").allInnerTexts()
+  const first = async (dots: string, words: string) => {
+    const [row = ""] = await rows()
+    return row.startsWith(dots) && !row.startsWith(`${dots}.`) && row.includes(words)
+  }
+  const listed = await rows()
+  check("open folder: the first row is . for this folder, the second is .. for its parent", (await first(".", "use this folder")) && !!listed[1]?.startsWith(".."), listed)
+  check("open folder: no Use or Back row under the folders", !listed.some((row) => /Back|^Use /.test(row)), listed)
+  const back = await page.getByTitle("/work/", { exact: true }).filter({ visible: true }).first().boundingBox()
+  check("open folder: the way back is at the top, big enough for a thumb on a phone", (back?.height ?? 0) >= (phone ? 40 : 24), back)
+  await input.fill("..")
+  check("open folder: .. typed in the box means the parent", await until(() => first("..", "parent")), await rows())
+  await input.press("Enter")
+  check("open folder: Enter on .. goes up and empties the box", await until(async () => (await input.inputValue()) === ""), await input.inputValue())
+  await input.fill(".")
+  check("open folder: . typed in the box means this folder", await until(() => first(".", "use this folder")), await rows())
+  await input.press("Enter")
+  check("open folder: Enter on . uses this folder", await until(async () => (await chip.innerText()).includes("work")), await chip.innerText())
+}
+
 async function base(scene: Scene): Promise<void> {
   const { page, check } = scene
   await go(scene, "Fix flaky refund webhook test", "Diff")
@@ -328,7 +353,7 @@ async function slash({ page, check }: Scene): Promise<void> {
   check("slash menu: Enter right after the last letter picks what the text finds", await until(async () => (await tables()) === before + 1), await tables())
 }
 
-const SCENES = { files, text, palette, chat, github, folder, base, slash }
+const SCENES = { files, text, palette, chat, github, folder, dots, base, slash }
 const scenes = matching(Object.entries(SCENES), only, ([name], only) => name === only)
 
 async function play(browser: Browser, engine: string, phone: boolean): Promise<void> {

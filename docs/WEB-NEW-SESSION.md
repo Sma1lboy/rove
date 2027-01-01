@@ -15,7 +15,7 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 | **Advanced** (the sliders) | Machine and start time |
 
 - To work on several repositories, Shift-click them in the folder menu.
-- In **Open folder**, click a folder marked `git` to use it. Its arrow, or the → key, looks inside.
+- In **Open folder**, click a folder marked `git` to use it. Its arrow, or the → key, looks inside. The first row, `.`, uses the folder you are in, and `..` goes to its parent; typing `.` or `..` in the box means the same. Once you are inside a folder, Enter uses it.
 - To clone one, paste a GitHub URL or `owner/repo` into the folder menu.
 - Paste or drop images and PDFs into the message.
 - Leave before sending and the page is as you left it when you come back: the text, the attachments, and the folder and branch you picked. An empty one starts on **Choose folder** again.
