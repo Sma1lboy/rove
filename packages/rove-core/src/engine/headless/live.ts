@@ -314,6 +314,8 @@ export const ASK_DEFERRED =
 export const ASK_IN_WORDS =
   "The user replied in their own words instead of picking an option; their message follows. If it answers this question, take it as the answer and carry on. If it does not, handle it first, then ask again only what you still need to know. Rove has closed this question card."
 
+export const ASK_DISMISSED = "The user dismissed the question."
+
 export const APPROVAL_DEFERRED =
   "This did not run: the user has not decided yet and sent a message instead; it follows, handle it first. Rove keeps the request open for them. If they allow it later, a message that starts with [ROVE GATE … answered] says so; run it again then, not before."
 

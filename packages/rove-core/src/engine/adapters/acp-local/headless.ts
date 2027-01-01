@@ -1,7 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { compareSemver } from "../../../version.ts"
 import {
-  type HeadlessAsk,
   type HeadlessHost,
   type HeadlessMode,
   type HeadlessRunner,
@@ -10,7 +9,7 @@ import {
 } from "../../headless/live.ts"
 import { openConversation } from "../../headless/reopen.ts"
 import { planOf } from "../../headless/turn-progress.ts"
-import { ANSWER_AFTER_STOP, antigravityHistoryReader } from "../antigravity-local/history.ts"
+import { ANSWER_AFTER_STOP, antigravityHistoryReader, writtenCallId } from "../antigravity-local/history.ts"
 import { antigravityCall } from "../antigravity-local/tool-call.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
@@ -18,7 +17,6 @@ import {
   type AcpHeadlessState,
   ENGINE_NOTICE,
   NEXT_STEP_MS,
-  type Question,
   REST_MS,
   endTurnAfter,
   settleReply,
@@ -26,6 +24,7 @@ import {
   stir,
 } from "./open-turn.ts"
 import { type AcpNewSessionResult, type AcpPromptResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
+import { type Asked, answerAsked, askedIn } from "./question.ts"
 
 export interface AcpHeadlessArgs {
   readonly resume?: string
@@ -68,14 +67,6 @@ export function parseAcpHeadlessArgs(argv: readonly string[]): AcpHeadlessArgs {
 const acpMode = (mode: HeadlessMode): string =>
   mode === "acceptEdits" ? "accept-edits" : mode === "bypassPermissions" ? "auto" : mode
 
-function questionsOf(update: AcpSessionUpdate): readonly Question[] {
-  const input = (update.rawInput ?? update.args) as { questions?: unknown } | undefined
-  return Array.isArray(input?.questions) ? (input.questions as Question[]) : []
-}
-
-const optionLabel = (option: unknown): string =>
-  typeof option === "string" ? option : String((option as { label?: unknown } | null)?.label ?? "")
-
 function wrote(update: AcpSessionUpdate, state: AcpHeadlessState, host: HeadlessHost): void {
   stir(state, host)
   state.midStep = true
@@ -104,7 +95,9 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
     onUpdate: (_sid, update) => {
       if (state.replaying) return
       const kind = update.sessionUpdate
+      const repeatsTheCard = state.asked !== null && update.messageId === undefined
       if (kind === "agent_message_chunk") {
+        if (repeatsTheCard) return
         wrote(update, state, host)
         const text = extractAcpText(update.content)
         state.reply += text
@@ -118,7 +111,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
       } else if (kind === "tool_call" || kind === "tool_call_update") {
         const id = String(update.toolCallId ?? "")
         if (update.name === "ask_question") {
-          if (!state.tools.has(id)) state.asked = questionsOf(update)
+          if (!state.tools.has(id)) state.asked = askedIn(update)
           state.tools.add(id)
         } else if (kind === "tool_call" && !state.tools.has(id)) {
           state.tools.add(id)
@@ -235,20 +228,6 @@ async function openAcpSession(
   }
 }
 
-async function askAcpQuestion(host: HeadlessHost, questions: readonly Question[]): Promise<string | undefined> {
-  const [q] = questions
-  if (!q) return
-  const labels = (q.options ?? []).map(optionLabel).filter(Boolean)
-  const card: HeadlessAsk = {
-    id: `ask-${Date.now()}`,
-    title: String(q.question ?? ""),
-    body: [],
-    options: [...labels.map((label, n) => ({ key: String(n), label })), { key: "deny", label: "Skip" }],
-  }
-  const key = await host.ask(card)
-  return labels[Number(key)]
-}
-
 export interface AcpHeadlessOptions {
   readonly steersSince?: string
 }
@@ -299,7 +278,7 @@ function acpPrompts(client: AcpClient, state: AcpHeadlessState, host: HeadlessHo
         for (;;) {
           const result = await last
           if (running === last) return result
-          state.asked = []
+          state.asked = null
           last = running
         }
       } finally {
@@ -332,7 +311,8 @@ async function runAcpHeadless(
     model: args.model ?? null,
     session: "",
     replaying: false,
-    asked: [],
+    asked: null,
+    stopped: false,
     tools: new Set<string>(),
     openTools: new Set<string>(),
     reply: "",
@@ -375,7 +355,8 @@ async function runAcpHeadless(
   let closed = false
 
   const runTurn = async (text: string): Promise<void> => {
-    state.asked = []
+    state.asked = null
+    state.stopped = false
     state.reply = ""
     state.openTools.clear()
     state.unanswered = false
@@ -400,12 +381,20 @@ async function runAcpHeadless(
         await openAcpSession(client, state, host)
         stopReason = "end_turn"
       } else await one(text)
-      while (state.asked.length > 0) {
-        const label = await askAcpQuestion(host, state.asked)
-        state.asked = []
-        if (!label) break
+      const open = (): Asked | null => state.asked
+      for (let asked = open(); asked; asked = open()) {
+        if (state.resting) clearTimeout(state.resting)
+        state.resting = null
+        const id = (await writtenCallId(state.session, asked)) ?? asked.id
+        const answer = await answerAsked(host, { ...asked, id }, () =>
+          queue[0]?.startsWith("/") ? undefined : queue.shift(),
+        )
+        state.asked = null
+        if (state.stopped || queue[0]?.startsWith("/")) break
         state.reply = ""
-        await one(label)
+        const answered = one(answer)
+        host.tool(null)
+        await answered
       }
     } catch (err) {
       failure = messageOf(err)
@@ -469,7 +458,10 @@ async function runAcpHeadless(
           steersInto: "now" as const,
         }
       : {}),
-    interrupt: async () => client.cancel(state.session),
+    interrupt: async () => {
+      state.stopped = true
+      client.cancel(state.session)
+    },
     setMode: async (want) => {
       if (state.group) return
       await client.request("session/set_mode", { sessionId: state.session, modeId: acpMode(want) })
