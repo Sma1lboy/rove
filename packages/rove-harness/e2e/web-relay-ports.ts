@@ -103,10 +103,11 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
     await page.screenshot({ path: join(out, `${name.replace(", ", "-")}.png`) })
     await panel.getByRole("button", { name: "Back", exact: true }).last().click()
     await stopped("neither does the page before it in the tab's history")
-    const bar = panel.locator("input.browser-url")
+    const bar = page.locator("input.browser-url").filter({ visible: true })
     await bar.click()
     await page.waitForTimeout(300)
     await bar.fill(at("/typed"))
+    await page.screenshot({ path: join(out, `${name.replace(", ", "-")}-typed.png`) })
     await bar.press("Enter")
     await stopped("neither does an address typed again")
 
