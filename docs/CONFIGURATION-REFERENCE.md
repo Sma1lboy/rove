@@ -84,6 +84,7 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `workflow.maxAgents` | positive integer | `100` | Max `agent()` calls in one workflow run |
 | `engine.idleEvictAbove` | positive integer | unset (off) | Above this many live engines, stop the finished or idle ones unused for longest; they resume when opened or sent to ([what is never stopped](SESSIONS-RESUME.md)) |
 | `engine.idleEvictAfterMinutes` | integer `1`–`10080` | `30` | Minutes without output, input or an open terminal before an engine can be stopped this way |
+| `sessions.autoContinue` | boolean | `true` | Continue sessions that a restart or an engine crash cut off mid-turn, and keep resting ones out of the Inbox ([Interrupted turns](SESSIONS-RESUME.md)) |
 | `pty.restoreConcurrency` | integer `0`–`64` | `3` | Frozen tabs starting at once after a PTY host restart (`0` = no limit; read at PTY host start) |
 | `pty.restoreStaggerMs` | integer `0`–`5000` | `120` | Gap between those starts |
 | `engines.permissionBypass` | boolean | `true` | Pass engine skip-permissions flags |

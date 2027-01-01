@@ -104,6 +104,7 @@ export function GeneralSettingsSection(
   const crossTaskRow = rowIdx("cross-task")
   const finishedAlertsRow = rowIdx("finished-alerts")
   const keyHintsRow = rowIdx("key-hints")
+  const autoContinueRow = rowIdx("auto-continue")
   const updateChannelRow = rowIdx("update-channel")
   const updateCheckRow = rowIdx("update-check")
   const updateNotifyRow = rowIdx("update-notify")
@@ -217,6 +218,17 @@ export function GeneralSettingsSection(
             bold={true}
           >
             {pad(`${check(keyHintsToggleOn(kv))} ${t("settings.general.keyHintsShow")}`)}
+          </Row>
+        </SubSection>
+        <SubSection title={t("settings.general.autoContinue")} hint={t("settings.general.autoContinueHint")}>
+          <Row
+            cursor={isBodyCursor(autoContinueRow)}
+            rowRef={props.rowRef(autoContinueRow)}
+            onMouseUp={activate(autoContinueRow, prefs.toggleAutoContinue)}
+            fg={prefs.autoContinueEnabled() ? theme.accent : theme.textMuted}
+            bold={true}
+          >
+            {pad(`${check(prefs.autoContinueEnabled())} ${t("settings.general.autoContinueShow")}`)}
           </Row>
         </SubSection>
         <SubSection title={t("settings.general.updates")} hint={t("settings.general.updatesHint")}>

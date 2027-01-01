@@ -376,7 +376,7 @@ export const pagesOps: OpTable = {
       return api.rpc(
         "attention.update",
         {
-          action: oneOf(args, "action", ["read", "later", "restore", "handle"]),
+          action: oneOf(args, "action", ["read", "later", "restore", "handle", "hold"]),
           at: optInt(args, "at", 0, Number.MAX_SAFE_INTEGER),
           ...(gate ? { gateId: gate.id } : { key: text(args, "key", 1024) }),
         },

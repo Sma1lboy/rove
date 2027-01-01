@@ -32,7 +32,7 @@ const markKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
 
 const screenKey = (taskId: string, tabId: string) => `${markKey(taskId, tabId)}::screen`
 
-export type InboxAction = "read" | "later" | "restore" | "handle" | "resume" | "resumeFailed"
+export type InboxAction = "read" | "later" | "restore" | "handle" | "resume" | "resumeFailed" | "hold"
 
 const keepingCut = (prior: AttentionInboxItem | undefined, detail: EngineActivityDetail | undefined) => {
   const interrupted = prior?.detail?.interrupted
@@ -59,7 +59,9 @@ export class AttentionInboxStore {
   private screensAtBoot = new Set<string>()
   private projection: () => AttentionInboxItem[] = () => []
   private hidden: (taskId: string) => boolean = () => false
+  private restoresQuiet: () => boolean = () => false
   private loaded = false
+  private readonly beforeDeath = new Map<string, { readonly at: number; readonly state: string }>()
   private staged = { write: false, publish: false }
   private readonly waiting: {
     readonly run: () => Promise<unknown>
@@ -102,6 +104,12 @@ export class AttentionInboxStore {
     return item?.movedOn ? undefined : item
   }
 
+  heldState(taskId: string, tabId: string): string | undefined {
+    const item = this.held(taskId, tabId)
+    const before = this.beforeDeath.get(attentionInboxItemKey({ taskId, tabId }))
+    return item && before?.at === item.at ? before.state : item?.state
+  }
+
   screenHandledBeforeBoot(taskId: string, tabId: string): boolean {
     return this.screensAtBoot.has(screenKey(taskId, tabId)) && !this.held(taskId, tabId)
   }
@@ -123,6 +131,10 @@ export class AttentionInboxStore {
     return [...this.items.values(), ...this.projection()]
       .filter((item) => item.taskId === null || !this.hidden(item.taskId))
       .sort(compareItems)
+  }
+
+  setRestoresQuiet(quiet: () => boolean): void {
+    this.restoresQuiet = quiet
   }
 
   setHidden(hidden: (taskId: string) => boolean): void {
@@ -189,8 +201,11 @@ export class AttentionInboxStore {
       const key = attentionInboxItemKey({ taskId, tabId })
       const next = new Map(this.items)
       const kept = keepingCut(next.get(key), detail)
+      const was = this.heldState(taskId, tabId)
+      if (was && was !== "dead") this.beforeDeath.set(key, { at, state: was })
+      const state = kept?.interrupted?.stays === "asking" ? "permission_needed" : "dead"
       next.delete(key)
-      next.set(key, { taskId, tabId, state: "dead", detail: kept, unread: true, at })
+      next.set(key, { taskId, tabId, state, detail: kept, unread: true, at })
       this.mark(taskId, tabId, at)
       await this.commit(next)
     })
@@ -202,7 +217,7 @@ export class AttentionInboxStore {
       const next = new Map(this.items)
       const prior = next.get(key)
       next.delete(key)
-      const state = CUT_STATE[interrupted.reason]
+      const state = interrupted.stays === "asking" ? "permission_needed" : CUT_STATE[interrupted.reason]
       next.set(key, { taskId, tabId, state, detail: { ...prior?.detail, interrupted }, unread: true, at })
       await this.commit(next)
     })
@@ -216,7 +231,7 @@ export class AttentionInboxStore {
       if (fresh.length === 0 && !stale) return
       const next = new Map(this.items)
       const gates = this.projection()
-      for (const { taskId, tabId } of fresh) {
+      for (const { taskId, tabId } of this.restoresQuiet() ? [] : fresh) {
         const key = attentionInboxItemKey({ taskId, tabId })
         const prior = next.get(key)
         if (prior && (prior.later || prior.state !== "restored" || prior.detail?.interrupted)) continue
@@ -264,12 +279,19 @@ export class AttentionInboxStore {
     return !!(await this.update(attentionInboxItemKey({ taskId, tabId }), at, "read"))
   }
 
-  async update(key: string, at: number, action: InboxAction, needs?: string): Promise<AttentionInboxItem | null> {
+  async update(
+    key: string,
+    at: number,
+    action: InboxAction,
+    needs?: string,
+    error?: string,
+  ): Promise<AttentionInboxItem | null> {
     return this.enqueue(async () => {
       const item = this.items.get(key)
       if (!item || item.state === "decision_needed") return null
       if (item.at !== at && action !== "resumeFailed") return null
-      if (action === "resume" || action === "resumeFailed") return await this.claimResume(key, item, action, needs)
+      if (action === "resume" || action === "resumeFailed" || action === "hold")
+        return await this.claimResume(key, item, action, needs, error)
       const later = action === "read" ? item.later : action === "later"
       if (action !== "handle" && !item.unread && !!later === !!item.later) return null
       const next = new Map(this.items)
@@ -283,17 +305,23 @@ export class AttentionInboxStore {
   private async claimResume(
     key: string,
     item: AttentionInboxItem,
-    action: "resume" | "resumeFailed",
+    action: "resume" | "resumeFailed" | "hold",
     needs: string | undefined,
+    error: string | undefined,
   ): Promise<AttentionInboxItem | null> {
     const cut = item.detail?.interrupted
     if (!cut) return null
-    const { resumingAt, needs: _answered, ...idle } = cut
+    if (action === "hold" && cut.autoAt === undefined) return null
+    const { resumingAt, needs: _answered, autoAt: _planned, error: _said, ...idle } = cut
     if (action === "resume" && resumingAt !== undefined && this.now() - resumingAt < RESUME_CLAIM_MS) return null
     const interrupted =
-      action === "resume" ? { ...idle, resumingAt: this.now() } : { ...idle, ...(needs === undefined ? {} : { needs }) }
+      action === "resume"
+        ? { ...idle, resumingAt: this.now() }
+        : action === "hold"
+          ? { ...idle, ...(resumingAt === undefined ? {} : { resumingAt }) }
+          : { ...idle, ...(needs === undefined ? {} : { needs }), ...(error ? { error: error.slice(0, 240) } : {}) }
     const next = new Map(this.items)
-    next.set(key, { ...item, unread: false, detail: { ...item.detail, interrupted } })
+    next.set(key, { ...item, unread: action === "hold" ? item.unread : false, detail: { ...item.detail, interrupted } })
     await this.commit(next)
     return item
   }

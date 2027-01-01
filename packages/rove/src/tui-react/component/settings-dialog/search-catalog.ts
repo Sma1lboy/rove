@@ -180,6 +180,11 @@ function generalCatalogEntries(item: MakeCatalogItem, t: TuiTranslate): TuiSetti
       hint: t("settings.general.keyHintsHint"),
       keywords: ["keyboard", "hints", "shortcut", "status bar", "键盘提示"],
     }),
+    item("general", "auto-continue", t("settings.general.autoContinueShow"), {
+      groupLabel: t("settings.general.autoContinue"),
+      hint: t("settings.general.autoContinueHint"),
+      keywords: ["interrupted", "continue", "resume", "restart", "crash", "中断", "继续", "接着做", "重启"],
+    }),
     ...generalWorkspaceCatalogEntries(item, t),
   ]
 }

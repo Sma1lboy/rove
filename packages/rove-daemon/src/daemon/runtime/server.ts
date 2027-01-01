@@ -141,6 +141,7 @@ async function initServerRuntimeState(
   resources.defer("stores", () => closeDaemonStores(stores))
   resources.defer("routine runs", () => stores.automations.cutOffOpenRuns())
   const rowStatus = createRowStatusStore({ bus, homeDir: options.homeDir, stores, lifetime })
+  stores.autoContinue.watch((taskId) => rowStatus.viewers(taskId).length > 0)
   resources.defer("row status", () => rowStatus.close())
   resources.defer("task deletions", () => stores.deletions.drain())
   stores.farArchives.resume()

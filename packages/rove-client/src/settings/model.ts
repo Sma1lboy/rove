@@ -34,6 +34,7 @@ export type SettingsRow =
   | { id: "cross-task"; kind: "crossTask" }
   | { id: "finished-alerts"; kind: "finishedAlerts" }
   | { id: "key-hints"; kind: "keyHints" }
+  | { id: "auto-continue"; kind: "autoContinue" }
   | { id: string; kind: "prefixTapPresentation"; presentation: PrefixTapPresentation }
   | { id: "update-channel"; kind: "updateChannel" }
   | { id: "update-notify"; kind: "updateNotify" }
@@ -114,6 +115,7 @@ export function generalRows(): SettingsRow[] {
     { id: "cross-task", kind: "crossTask" },
     { id: "finished-alerts", kind: "finishedAlerts" },
     { id: "key-hints", kind: "keyHints" },
+    { id: "auto-continue", kind: "autoContinue" },
     { id: "update-channel", kind: "updateChannel" },
     { id: "update-notify", kind: "updateNotify" },
     { id: "update-check", kind: "updateCheck" },
