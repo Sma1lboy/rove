@@ -5,6 +5,7 @@ import { UNFINISHED } from "../../bots/home/unfinished-rules.ts"
 import { BOT_CHECKIN, BOT_RULES_CHANGED } from "../../bots/store.ts"
 import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
+import { knownFailure } from "../session/start-failure.ts"
 import type { followUps } from "./follow-ups.ts"
 import { type HostIO, type HostTurnState, type LiveStateStore, askPick, errorText } from "./host-runtime.ts"
 import { keepMode } from "./kept-mode.ts"
@@ -155,7 +156,13 @@ export function createControlDispatch(opts: {
           live.set({ modelError: message })
         },
       )
-    else if (got.op === "moved" && typeof got.at === "number") live.set({ movedAt: state.movedAt ?? got.at })
+    else if (got.op === "moved" && typeof got.at === "number")
+      live.set({
+        movedAt: state.movedAt ?? got.at,
+        ...(state.movedAt === undefined && typeof got.error === "string"
+          ? { error: got.error, failure: knownFailure(state.engine, got.error) }
+          : {}),
+      })
     else if (got.op === "effort" && typeof got.effort === "string" && got.effort) session.setEffort?.(got.effort)
     else if (
       got.op === "compactWindow" &&

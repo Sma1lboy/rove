@@ -19,9 +19,11 @@ import {
   NEXT_STEP_MS,
   REST_MS,
   endTurnAfter,
+  noticed,
   settleReply,
   stepEnded,
   stir,
+  toolDone,
 } from "./open-turn.ts"
 import { type AcpNewSessionResult, type AcpPromptResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
 import { type Asked, answerAsked, askedIn } from "./question.ts"
@@ -102,6 +104,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
         const text = extractAcpText(update.content)
         state.reply += text
         if (!ENGINE_NOTICE.test(state.reply)) host.stream(text)
+        noticed(text, state, host)
       } else if (kind === "agent_thought_chunk") {
         wrote(update, state, host)
         host.moved("thinking")
@@ -118,7 +121,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
           ranTool(id, state, host)
           host.tool(acpToolLine(update))
         } else if (update.status === "completed" || update.status === "failed") {
-          state.openTools.delete(id)
+          toolDone(id, state, host)
           host.tool(null)
         }
       } else if (kind === "usage_update") {
@@ -263,6 +266,7 @@ function acpPrompts(client: AcpClient, state: AcpHeadlessState, host: HeadlessHo
       state.unanswered = true
       state.joined = !waited
       state.rested = false
+      if (state.failed) endTurnAfter(state, host, NEXT_STEP_MS)
     } else {
       if (running === sent) running = before
       if (waited && !state.rested) endTurnAfter(state, host, REST_MS)
@@ -315,6 +319,7 @@ async function runAcpHeadless(
     stopped: false,
     tools: new Set<string>(),
     openTools: new Set<string>(),
+    background: new Set<string>(),
     reply: "",
     step: undefined,
     midStep: false,
@@ -323,6 +328,8 @@ async function runAcpHeadless(
     resting: null,
     rested: false,
     joined: false,
+    failed: false,
+    cancel: () => client.cancel(state.session),
   }
   const client = createAcpHeadlessClient(child, state, host)
   child.stderr.resume()
@@ -361,6 +368,8 @@ async function runAcpHeadless(
     state.openTools.clear()
     state.unanswered = false
     state.joined = false
+    state.failed = false
+    state.background = new Set()
     let failure: string | undefined
     let stopReason: string | undefined
     const one = async (promptText: string): Promise<void> => {
@@ -399,7 +408,7 @@ async function runAcpHeadless(
     } catch (err) {
       failure = messageOf(err)
     }
-    const owed = state.unanswered && stopReason === "cancelled"
+    const owed = !state.failed && state.unanswered && stopReason === "cancelled"
     if (state.resting) clearTimeout(state.resting)
     state.resting = null
     const error = failure ?? (stopReason === "refusal" ? "refused" : undefined)

@@ -130,7 +130,7 @@ export type HeadlessControl =
   | { readonly op: "model"; readonly model: string }
   | { readonly op: "effort"; readonly effort: string }
   | { readonly op: "compactWindow"; readonly window: number | null }
-  | { readonly op: "moved"; readonly at: number }
+  | { readonly op: "moved"; readonly at: number; readonly error?: string }
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/
 
