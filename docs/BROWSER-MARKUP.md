@@ -20,7 +20,7 @@ On a page that opens through Rove's proxy (`localhost` or your network, seen fro
 The browser asks to share this tab only when Rove cannot draw what you marked:
 
 - The page is on a public site.
-- You opened Rove at `localhost`, on the computer it runs on. Local pages then load directly, and Rove has no script in them.
+- You opened Rove on the computer it runs on, and the local page has the same name in its address as Rove (both `localhost`, or both `127.0.0.1`). The page then loads directly, and Rove has no script in it.
 - Your mark is on something Rove cannot read, or more than a quarter of the picture is: an image, video or embedded page from another site, a 3D scene that has stopped moving, or a closed component.
 
 Your answer is good for five minutes after the last picture. Until then the browser shows its sharing bar; **Stop sharing** there ends it at once. If you refuse, Rove sends the picture it drew, with stripes where something is missing, and says what is not in it. A smaller part that could not be drawn is named the same way, without a question.
