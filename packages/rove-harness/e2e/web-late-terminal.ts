@@ -362,7 +362,7 @@ try {
   await play("menu while the window changes width", WIDE, await file("menu.txt"), async ({ page, start, agentGot, send }) => {
     await start()
     await page.locator("[data-stream]").filter({ visible: true }).first().click()
-    await inTerminal(page)
+    check("menu while the window changes width: the terminal has the keyboard before it", await inTerminal(page))
     await page.locator(`[data-rail-body] [data-row='${task}']`).click({ button: "right" })
     const menu = page.locator("[role=menu]").filter({ visible: true })
     await menu.first().waitFor()
