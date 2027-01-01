@@ -1,18 +1,29 @@
 import { createHash, randomBytes } from "node:crypto"
 import { mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { acquireSync, acquireWithRetry, release, releaseSync } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
+import { isMissing, realFile } from "@sma1lboy/rove-daemon/daemon/infra/real-file.ts"
 import { readTextFileIfRegular, readTextFileIfRegularSync } from "../history/file-bounds.ts"
 
 export const MAX_SHARED_CONFIG_BYTES = 8 * 1024 * 1024
 
+function realFolder(folder: string): string {
+  try {
+    return realpathSync(folder)
+  } catch (err) {
+    if (!isMissing(err) || dirname(folder) === folder) throw err
+    return join(realFolder(dirname(folder)), basename(folder))
+  }
+}
+
 function linkedFile(file: string): string {
   try {
-    return realpathSync(file)
-  } catch {
-    return file
+    return realFile(file).path
+  } catch (err) {
+    if (!isMissing(err)) throw err
+    return join(realFolder(dirname(file)), basename(file))
   }
 }
 
