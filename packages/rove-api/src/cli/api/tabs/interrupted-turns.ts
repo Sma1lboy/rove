@@ -2,7 +2,7 @@ import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-sess
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { CONTINUE_NOTE, attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { AttentionInboxItem, TurnInterruption } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { AT_MENU } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ObservedLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
@@ -31,9 +31,11 @@ interface ResumeResult {
 }
 
 export function interruptedContinuePrompt(language: ObservedLanguage | undefined): string {
-  return language === "zh"
-    ? "上一轮在完成前被意外中断。先检查工作区现状，再从中断的地方继续。推送、部署、发消息这类操作，重复之前先查一下是不是已经做过。"
-    : "The previous turn was cut off before it finished. Check the current state of the workspace, then continue from where it stopped. Before you repeat a push, a deploy or a message, check whether it already happened."
+  const said =
+    language === "zh"
+      ? "上一轮在完成前被意外中断。先检查工作区现状，再从中断的地方继续。推送、部署、发消息这类操作，重复之前先查一下是不是已经做过。"
+      : "The previous turn was cut off before it finished. Check the current state of the workspace, then continue from where it stopped. Before you repeat a push, a deploy or a message, check whether it already happened."
+  return `${CONTINUE_NOTE} ${said}`
 }
 
 async function cutOffTurns(daemon: DaemonRpc): Promise<CutOff[]> {

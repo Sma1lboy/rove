@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { interruptedContinuePrompt } from "@sma1lboy/rove-api/cli/api/tabs/interrupted-turns.ts"
+import { ROVE_SENT } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { missingDependenciesCoda } from "@sma1lboy/rove-core/state/repos/repo-init.ts"
 import { quotaResumeContinuePrompt } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
@@ -13,6 +15,11 @@ describe("quota resume (no user text in hand — reads the stored observation)",
   test("English, and no observation at all, both read English", () => {
     expect(quotaResumeContinuePrompt("en")).toContain("Continue the task")
     expect(quotaResumeContinuePrompt(undefined)).toContain("Continue the task")
+  })
+
+  test("both messages Rove sends to continue a session carry the header its chat shows as Rove's own row", () => {
+    const sent = [quotaResumeContinuePrompt("zh"), interruptedContinuePrompt("zh"), interruptedContinuePrompt("en")]
+    expect(sent.map((text) => ROVE_SENT.exec(text)?.[1])).toEqual(["CONTINUE", "CONTINUE", "CONTINUE"])
   })
 })
 

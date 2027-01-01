@@ -1,7 +1,7 @@
 import type { ModRuntime } from "../../mods/runtime.ts"
 import type { ObservedLanguage } from "../../prompts/observed-language.ts"
 import type { DispatchRunnability } from "../automations/automation-dispatch.ts"
-import type { TaskActivityState } from "../contracts/attention-contracts.ts"
+import { CONTINUE_NOTE, type TaskActivityState } from "../contracts/attention-contracts.ts"
 import type { DaemonOrchestrator, DaemonTask, EngineQuotaUsage } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
@@ -14,9 +14,11 @@ import { messageResetAt } from "./quota-message.ts"
 import type { QuotaUsageCache } from "./quota-usage-cache.ts"
 
 export function quotaResumeContinuePrompt(language: ObservedLanguage | undefined): string {
-  return language === "zh"
-    ? "从中断的地方继续这个任务。上面的对话记录里已经完成的工作不要重做。推送、部署、发消息这类操作，重复之前先查一下是不是已经做过。"
-    : "Continue the task from where it stopped. The transcript above shows the work already completed — do not redo it. Before you repeat a push, a deploy or a message, check whether it already happened."
+  const said =
+    language === "zh"
+      ? "从中断的地方继续这个任务。上面的对话记录里已经完成的工作不要重做。推送、部署、发消息这类操作，重复之前先查一下是不是已经做过。"
+      : "Continue the task from where it stopped. The transcript above shows the work already completed — do not redo it. Before you repeat a push, a deploy or a message, check whether it already happened."
+  return `${CONTINUE_NOTE} ${said}`
 }
 
 export const DEFAULT_QUOTA_RESUME_TICK_MS = 60_000

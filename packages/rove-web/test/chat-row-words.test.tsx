@@ -33,6 +33,21 @@ test("a waiting question says so in the reader's language, not by the engine's t
   expect(status(19)).toBe("Question · waiting 19 min")
 })
 
+test("what Rove sends to continue a session is Rove's row in the reader's language, not the owner's message", () => {
+  const row = (text: string) => {
+    const notice = parseNotice(text)
+    if (!notice) throw new Error("not a notice")
+    const entry = { index: 0, role: "system" as const, at: "", text: notice.summary, tools: [], notice }
+    const html = renderToStaticMarkup(<NoticeRow entry={entry} flash={false} when="" />)
+    expect(html).toContain(notice.details)
+    return words(html.slice(html.indexOf("<summary"), html.indexOf("</summary>")))
+  }
+  locale.set("zh")
+  expect(row("[ROVE CONTINUE] The previous turn was cut off before it finished.")).toBe("Rove 让它接着做")
+  locale.set("en")
+  expect(row("[ROVE CONTINUE] 从中断的地方继续这个任务。")).toBe("Rove told it to continue")
+})
+
 test("a background command's row is short when it worked and says what broke when it did not", () => {
   const summaryRow = (status: string) => {
     const said = `Background command "Wait a minute" ${status}`

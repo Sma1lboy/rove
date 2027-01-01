@@ -90,6 +90,7 @@ const ALL: readonly Scene[] = [
     name: "session-chat",
     steps: ["Fix flaky refund webhook test", "Chat"],
     phone: ["Fix flaky refund webhook test", "Views: Chat", "Chat"],
+    shows: "Rove told it to continue",
   },
   {
     name: "session-chat-open",
