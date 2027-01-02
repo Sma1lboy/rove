@@ -15,7 +15,7 @@ All scenes, three times each, take about four minutes and use your quota. An emp
 
 ## What a run does
 
-1. `stage.ts` makes a throwaway Rove home with one bot: its `SOUL.md`, memories, open list, files and the chat so far. `AGENTS.md` and the wake-up text come from the code under test.
+1. `stage.ts` makes a throwaway Rove home with one bot: its `SOUL.md`, memories, open list, files, the chat so far and what the other bots said (`said`). `AGENTS.md` and the wake-up text come from the code under test.
 2. `rove`, `gh`, `curl` and `lark-cli` are stand-ins (`stand-in.ts`). They write down each call and give the scene's answer. Memory commands really change the bot's files.
 3. Claude runs there without web tools, in a sandbox that cannot read your home or reach the network from a command.
 4. `scene.ts` scores: spoke or quiet, which planted clues it looked up (`looks`), what the message must have (`says`) and must not have (`never`).
@@ -31,4 +31,4 @@ All scenes, three times each, take about four minutes and use your quota. An emp
 
 ## What they cannot tell
 
-The chats are short. A bot with weeks of chat behind it behaves worse than these do. They also do not say whether a message reads well: read those yourself.
+Most chats are short; `scenes/past.ts` makes a longer one of two weeks. A bot with months of real chat behind it still behaves worse than these do. They also do not say whether a message reads well: read those yourself.

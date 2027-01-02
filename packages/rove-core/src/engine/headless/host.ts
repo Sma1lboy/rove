@@ -16,6 +16,7 @@ import {
 } from "../../bots/home/file-news.ts"
 import { OPEN_TOPIC } from "../../bots/home/memory-lines.ts"
 import { dropLook, keepLook } from "../../bots/home/open-look.ts"
+import { wakeNote } from "../../bots/home/raised.ts"
 import { unask } from "../../bots/home/unfinished.ts"
 import { BOT_CHECKIN, botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
@@ -44,6 +45,7 @@ import {
 import { headlessModePath, isBotHome, restoreKeptMode } from "./kept-mode.ts"
 import { type HeadlessHost, type HeadlessSession, headlessControlPath, headlessLivePath } from "./live.ts"
 import { messageIds } from "./message-ids.ts"
+import { watchWake } from "./wake-watch.ts"
 
 const CONTROL_MS = 50
 
@@ -246,7 +248,12 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const seat = hostSeat()
   const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
   if (seat && group && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
-  const ids = seat && !group ? messageIds(() => dropLook(seat.botId)) : undefined
+  let ownerWrote = (): void => {}
+  const heard = (botId: string) => (): void => {
+    dropLook(botId)
+    ownerWrote()
+  }
+  const ids = seat && !group ? messageIds(heard(seat.botId)) : undefined
   const bridge = createHeadlessHostBridge({
     ids,
     engine,
@@ -273,7 +280,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       bridge.host.compacted()
     },
   }
-  const host = seat ? watchOwnWrites(told, seat, engine) : told
+  const watch = seat && !group ? watchWake(told, turn, seat.botId) : null
+  ownerWrote = watch?.ownerWrote ?? ownerWrote
+  const host = seat ? watchOwnWrites(watch?.host ?? told, seat, engine) : told
   let session: HeadlessSession
   try {
     session = await entry.headless.load().then((run) => run(rest, host))
@@ -330,6 +339,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     handoff,
     note: io.note,
     end: (error) => host.turnEnd(error),
+    ...(seat && !group ? { wakeNote: () => wakeNote(seat.botId) } : {}),
   })
   const control = createControlDispatch({
     renew: () => shutdown(0),

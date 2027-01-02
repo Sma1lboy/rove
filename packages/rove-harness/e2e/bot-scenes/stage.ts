@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { createMemory, editMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { memoryAtStart } from "@sma1lboy/rove-core/bots/home/file-news.ts"
+import { wakeNote } from "@sma1lboy/rove-core/bots/home/raised.ts"
 import { noteOpen, unfinishedPrompt } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { botCheckinPrompt, botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { Scene } from "./scene.ts"
@@ -112,6 +113,13 @@ export async function setStage(written: Scene, standIn: string): Promise<Stage> 
     for (let n = asked; n > 0; n--)
       editMemory(bot.id, "open", (old) => noteOpen(old, text, Date.now() - n * 24 * HOUR, { asked: true }), root)
   }
+  const said = (scene.said ?? []).map(({ hours, ...one }) => ({
+    ...one,
+    links: one.links.map((link) => link.replace("rove://file/", `rove://file/${cwd}/`)),
+    at: Date.now() - hours * HOUR,
+  }))
+  writeFileSync(join(dirname(cwd), ".said.json"), JSON.stringify(said))
+  writeFileSync(join(root, ".rove", "owner-active"), `${new Date().toISOString()}\n`)
   const calls = join(root, "calls.jsonl")
   writeFileSync(calls, "")
   writeFileSync(join(root, "answers.json"), JSON.stringify({ ...ORDINARY, ...scene.answers }))
@@ -149,7 +157,8 @@ export async function setStage(written: Scene, standIn: string): Promise<Stage> 
   )
   process.env.ROVE_HOME_DIR = root
   const memory = memoryAtStart(bot.id)
-  const wake = scene.wake === "checkin" ? botCheckinPrompt() : unfinishedPrompt("rove")
+  const text = scene.wake === "checkin" ? botCheckinPrompt() : unfinishedPrompt("rove")
+  const wake = `${text}${wakeNote(bot.id, Date.now(), root)}`
   const session = writeChat(scene, cwd, config, memory)
   const route = ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"]
   return {

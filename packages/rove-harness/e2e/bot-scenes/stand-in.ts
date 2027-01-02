@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { appendMemory, createMemory, deleteMemory, editMemory, readMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { type MemoryType, editLine } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
+import { linksIn, raise } from "@sma1lboy/rove-core/bots/home/raised.ts"
 import { editOpen, noteOpen, parseAt } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 
@@ -24,6 +25,10 @@ function memory(verb: string, rest: string[]): unknown {
       new: text,
       at: text,
       asked: flag,
+      link: text,
+      worse: flag,
+      blocks: flag,
+      answered: flag,
       pretty: flag,
     },
   })
@@ -33,6 +38,10 @@ function memory(verb: string, rest: string[]): unknown {
     ? readFileSync(values["text-file"] === "-" ? 0 : values["text-file"], "utf8")
     : values.text
   const open = topic === "open"
+  if (verb === "bot-raise") {
+    const { worse, blocks, answered } = values
+    return raise(id, { topic: topic ?? "", links: linksIn(values.link ?? ""), worse, blocks, answered }, Date.now(), root)
+  }
   if (verb === "memory") return readMemory(id, topic, root)
   if (verb === "memory-delete") return deleteMemory(id, topic ?? "", root)
   if (verb === "memory-edit")
@@ -44,6 +53,10 @@ function memory(verb: string, rest: string[]): unknown {
     )
   if (verb !== "memory-add") throw new Error(`${verb} is not available`)
   const at = values.at ? (parseAt(values.at) ?? undefined) : undefined
+  if (open && values.asked) {
+    const verdict = raise(id, { topic: given ?? "", links: linksIn(given ?? "") }, Date.now(), root)
+    if (!verdict.say) return verdict
+  }
   if (open)
     return editMemory(id, topic, (now) => noteOpen(now, given ?? "", Date.now(), { at, asked: values.asked }), root)
   if (values.type && topic)
@@ -59,7 +72,7 @@ function memory(verb: string, rest: string[]): unknown {
 const asked = [name, ...argv]
 const verb = argv[1] ?? ""
 try {
-  if (name === "rove" && argv[0] === "api" && verb.startsWith("memory"))
+  if (name === "rove" && argv[0] === "api" && (verb.startsWith("memory") || verb === "bot-raise"))
     console.log(JSON.stringify(memory(verb, argv.slice(2))))
   else {
     const answers = JSON.parse(readFileSync(join(root, "answers.json"), "utf8")) as Record<string, string>

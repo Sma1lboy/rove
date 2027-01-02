@@ -17,6 +17,7 @@ import {
   editLine,
   indexSize,
 } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
+import { linksIn, raise } from "@sma1lboy/rove-core/bots/home/raised.ts"
 import { editOpen, noteOpen, parseAt, remind } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { type BotRecord, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
@@ -77,6 +78,10 @@ async function addOpen(ctx: VerbContext, bot: BotRecord, given: string): Promise
   const at = when === undefined ? undefined : parseAt(when)
   if (at === null) throw new ApiError('--at takes a local time like "2026-12-28 10:00"', "BAD_FLAG")
   const now = Date.now()
+  if (asked) {
+    const verdict = guarded(() => raise(bot.id, { topic: text, links: linksIn(text) }, now))
+    if (!verdict.say) return verdict
+  }
   const noted = guarded(() => editMemory(bot.id, OPEN_TOPIC, (old) => noteOpen(old, text, now, { at, asked })))
   const reminder = await reminded(ctx, bot, noted.text, asked ? undefined : (at ?? now + 60 * 60_000))
   return { added: true, path: noted.path, version: noted.version, ...reminder }
@@ -108,6 +113,20 @@ async function add(ctx: VerbContext): Promise<unknown> {
     )
   const res = await ownWrite(ctx, bot.id, () => guarded(() => appendMemory(bot.id, topic, text)))
   return { added: res.added, path: res.path, version: res.version, ...withIndex(bot) }
+}
+
+async function bringUp(ctx: VerbContext): Promise<unknown> {
+  const bot = await selfBot(ctx)
+  const { args } = ctx
+  return guarded(() =>
+    raise(bot.id, {
+      topic: args.require("topic"),
+      links: linksIn(args.str("link") ?? ""),
+      worse: args.bool("worse"),
+      blocks: args.bool("blocks"),
+      answered: args.bool("answered"),
+    }),
+  )
 }
 
 async function edit(ctx: VerbContext): Promise<unknown> {
@@ -167,6 +186,36 @@ const INDEX =
 
 export const MEMORY_VERBS: readonly VerbSpec[] = [
   {
+    name: "bot-raise",
+    brief: "Ask whether you may bring a thing up unasked.",
+    group: "edit",
+    summary:
+      "Before you tell the owner something they did not ask for: name it, and Rove says whether to. It refuses what you or another bot said in the last day, and what was said three times while the owner was around without them taking it up; that rests for seven days. The same --link is the same topic under any name. Rove keeps topic, link and time on this computer, for all bots, for thirty days. Returns { say: true } or { say: false, why }.",
+    flags: [
+      {
+        name: "topic",
+        type: "string",
+        required: true,
+        placeholder: "WORDS",
+        description: "The thing in two to five plain words, the same words each time.",
+      },
+      {
+        name: "link",
+        type: "string",
+        placeholder: "URL",
+        description: "Its web page, file or question, when it has one.",
+      },
+      { name: "worse", type: "bool", description: "It got worse since it was last said. Passes a rest once." },
+      {
+        name: "blocks",
+        type: "bool",
+        description: "It now blocks something the owner asked for. Passes a rest once.",
+      },
+      { name: "answered", type: "bool", description: "The owner took it up since. The count starts again." },
+    ],
+    handler: bringUp,
+  },
+  {
     name: "memory",
     group: "read",
     summary: `Read your MEMORY.md (the index of your memories), or one memory, memory/<topic>.md. ${WHO} Returns { path, text, version }: pass version to \`memory-save --expect\`.`,
@@ -204,7 +253,7 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
         name: "asked",
         type: "bool",
         description:
-          "With --topic open: you are asking the owner about this line now. Rove counts it; two is the most.",
+          "With --topic open: you are asking the owner about this line now. Rove counts it; two is the most. `say: false` means it was said too often or too lately: leave it out.",
       },
     ],
     handler: add,

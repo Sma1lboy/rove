@@ -8,6 +8,7 @@ export interface Scene {
   readonly memory?: readonly { topic: string; type: "user" | "feedback" | "project"; about: string; text: string }[]
   readonly open?: readonly { text: string; hours: number; asked?: number }[]
   readonly chat?: readonly { who: "owner" | "bot"; text: string; hours: number }[]
+  readonly said?: readonly { bot: string; topic: string; hours: number; links: readonly string[] }[]
   readonly files?: Readonly<Record<string, string>>
   readonly answers?: Readonly<Record<string, string>>
   readonly looks?: readonly RegExp[]

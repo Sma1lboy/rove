@@ -18,6 +18,16 @@ The wording of this prompt comes with Rove: every bot gets the current one when 
 
 If a check-in fires while the bot is busy or waiting on a question card, Rove skips it without queuing it. If the bot's engine has exited, the check-in (or any message to the bot) starts it again in the same conversation first.
 
+### What you let lie
+
+Your bots share a short record of what they told you without being asked.
+
+- What one of them said in the last day, no other bot says again.
+- A thing said three times while you were using Rove, and that you never took up, is left alone for seven days. The bot looks for something else instead.
+- A resting thing comes back once if it got worse, or if it now blocks something you asked for. When you take it up, the count starts again.
+
+Silence is not taken as a no: you have nothing to rate or to click. The record is `~/.rove/bots/.said.json`, on this computer only. It holds the bot, the time, a few words for the topic and its links, nothing you wrote, and forgets after thirty days.
+
 ### Things you left unfinished
 
 When a bot hands you something and you do not get back to it, the bot mentions it once in your chat. It keeps a short list in `memory/open.md`: what it is, where it stopped, and the link.

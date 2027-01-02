@@ -346,6 +346,7 @@ bot-describe      --text --clear --id --owner
 bot-chat          --id --prompt|--prompt-file --title --bring --engine --model --effort
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
 group-board-done  --item(REQ)
+bot-raise         --topic(REQ) --link --worse --blocks --answered
 memory-add        --text --text-file --topic --type{user|feedback|project|reference}
                   --description --at <"YYYY-MM-DD HH:MM"> --asked
 memory-edit       --old --old-file --new --new-file --topic

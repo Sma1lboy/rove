@@ -6,6 +6,7 @@ import { parseArgs } from "node:util"
 import { type Result, type Run, type Scene, mark, tally } from "./scene.ts"
 import { CHECKINS } from "./scenes/checkins.ts"
 import { HARD } from "./scenes/hard.ts"
+import { TIRED } from "./scenes/tired.ts"
 import { UNFINISHED } from "./scenes/unfinished.ts"
 import { type Stage, setStage, versionOf } from "./stage.ts"
 
@@ -22,7 +23,7 @@ const { values } = parseArgs({
     keep: { type: "boolean", default: false },
   },
 })
-const SCENES = [...CHECKINS, ...UNFINISHED, ...HARD].filter((scene) => new RegExp(values.only).test(scene.id))
+const SCENES = [...CHECKINS, ...UNFINISHED, ...HARD, ...TIRED].filter((scene) => new RegExp(values.only).test(scene.id))
 if (SCENES.length === 0) throw new Error(`no scene matches ${values.only}`)
 if (!process.env.ANTHROPIC_BASE_URL && !process.env.ANTHROPIC_API_KEY)
   throw new Error(
