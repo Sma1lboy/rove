@@ -65,6 +65,7 @@ Work only from a bot's own session, in its chat or in one of its groups, and onl
 - `memory [--topic NAME]`: reads the index or one memory (`{ path, text, version }`).
 - `memory-add (--text TEXT | --text-file PATH|-) --topic NAME [--type user|feedback|project|reference --description TEXT] [--at TIME] [--asked]`: with `--type` and `--description`, writes a new memory and its index line, and refuses a topic that exists. Without them, appends the text to a memory that exists, unless it is already there. `--at` and `--asked` belong to `--topic open`, the list of [unfinished things](BOTS-CHECKINS.md#things-you-left-unfinished): do not ask before that local time, and count that the bot is asking now.
 - `memory-edit (--old TEXT | --old-file PATH|-) (--new TEXT | --new-file PATH|-) [--topic NAME]`: replaces the one line that contains `--old`; `--new ""` removes it. When no line or several lines match, nothing changes.
+- `bot-raise --topic WORDS [--link URL] [--worse] [--blocks] [--answered]`: a bot asks before it tells the owner something unasked. Returns `{ say: true }`, or `{ say: false, why }` for what was said in the last day or rests ([Check-ins](BOTS-CHECKINS.md#what-you-let-lie)).
 - `memory-delete --topic NAME`: deletes a memory and its index line. `was` in the reply is the deleted text.
 - `memory-save (--text TEXT | --text-file PATH|-) --expect VERSION [--topic NAME]`: replaces a whole file, only if it is still the `version` that `memory` returned (`MEMORY_CHANGED` otherwise). It does not make a new memory; `memory-add` does.
 

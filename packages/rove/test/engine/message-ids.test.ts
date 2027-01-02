@@ -9,7 +9,7 @@ import { messageIds } from "@sma1lboy/rove-core/engine/headless/message-ids.ts"
 import { matchMessages } from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 const at = "2026-12-30T10:00:00.000Z"
 const lines = (...records: object[]) => records.map((one) => JSON.stringify(one)).join("\n")
@@ -137,10 +137,12 @@ describe("the id a bot's host gives a message", () => {
     messageTag(ids.give(text, text, opens, waiting))
 
   it("goes on what the owner wrote, and on nothing Rove or another session sent", () => {
-    const ids = messageIds()
+    const heard = vi.fn()
+    const ids = messageIds(heard)
     expect(given(ids, "hi", true)).toMatch(/^[a-z]\d[a-z]$/)
     for (const text of ["/compact", "[ROVE PEER] from task 01A: done", "[Rove inbox mail a1] hi", `${BOT_CHECKIN}now`])
       expect(ids.give(text, text, true)).toBe(text)
+    expect(heard).toHaveBeenCalledOnce()
   })
 
   it("without an id, an emoji is for the message that started the answer, not for one that came in since", () => {

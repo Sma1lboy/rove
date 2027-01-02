@@ -9,6 +9,7 @@ import {
   dispatchOwnerBack,
   markOwnerActive,
   ownerActiveAt,
+  ownerBackAt,
 } from "@sma1lboy/rove-daemon/daemon/automations/owner-activity.ts"
 import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { headlessLiveDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
@@ -32,6 +33,10 @@ describe("the owner coming back to Rove", () => {
     expect(markOwnerActive(home, threeAm + MIN)).toMatchObject({ back: false })
     expect(markOwnerActive(home, threeAm + 50 * MIN)).toMatchObject({ back: false })
     expect(ownerActiveAt(home)).toBe(threeAm + 50 * MIN)
+    expect(ownerBackAt(home)).toBeNull()
+    markOwnerActive(home, threeAm + 5 * 60 * MIN)
+    markOwnerActive(home, threeAm + 6 * 60 * MIN)
+    expect(ownerBackAt(home)).toBe(threeAm + 5 * 60 * MIN)
   })
 
   it("knows how long a chat has been still from its file, not from when the daemon started", () => {

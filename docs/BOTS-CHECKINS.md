@@ -18,17 +18,28 @@ The wording of this prompt comes with Rove: every bot gets the current one when 
 
 If a check-in fires while the bot is busy or waiting on a question card, Rove skips it without queuing it. If the bot's engine has exited, the check-in (or any message to the bot) starts it again in the same conversation first.
 
+### What you let lie
+
+Your bots share a short record of what they told you without being asked.
+
+- What one of them said in the last day, no other bot says again.
+- A thing said three times while you were using Rove, and that you never took up, is left alone for seven days. The bot looks for something else instead.
+- A resting thing comes back once if it got worse, or if it now blocks something you asked for. When you take it up, the count starts again.
+
+Silence is not taken as a no: you have nothing to rate or to click. The record is `~/.rove/bots/.said.json`, on this computer only. It holds the bot, the time, a few words for the topic and its links, nothing you wrote, and forgets after thirty days.
+
 ### Things you left unfinished
 
 When a bot hands you something and you do not get back to it, the bot mentions it once in your chat. It keeps a short list in `memory/open.md`: what it is, where it stopped, and the link.
 
 - It brings it up when its chat has been still for about an hour **and you are using Rove**. If you are away, it waits and brings it up when you are back, however short the absence.
 - When you come back after two hours or more, at any hour, one bot with something open may bring it up. An empty list starts no engine and uses no quota.
+- When it looked at the list and found nothing worth saying, it does not look again that day, unless the list changed, you wrote to it, a time you named has come, or you were away for four hours or more.
 - It is a sentence or two in the bot's own voice, not a question to fill in. Answer however you like ("go on", "in a few days", "never mind") or not at all. Nothing continues or goes out until you answer. Dropped things are not raised again, and nothing is raised more than twice.
 - If you named a time ("remind me on Friday at 10"), that time counts instead.
 - The message marks the bot unread in Rove. It does not send a push to your phone.
 
-To tell whether you are there, Rove keeps one time, `~/.rove/owner-active`, on the computer that runs it: your last click, key press or message in the web app, on the phone or in the terminal. An open page, a reconnect or an agent's message does not count. The time is not uploaded, and nothing about what you did is stored.
+To tell whether you are there, Rove keeps two times on the computer that runs it: `~/.rove/owner-active`, your last click, key press or message in the web app, on the phone or in the terminal, and `~/.rove/owner-back`, when you last came back after four hours or more. An open page, a reconnect or an agent's message does not count. The times are not uploaded, and nothing about what you did is stored.
 
 The reminder is a routine named `<bot>: unfinished things`. It exists only while the list has something on it. Rove keeps it for the bot, so it is not on the Routines page or in the bot panel; `rove api routine-list` still lists it. When the daemon starts and when you come back, Rove dates lines written there without a date (by hand, or by an older Rove) and makes the routine if it is missing. Bots with check-ins off do not bring things up.
 

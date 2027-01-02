@@ -191,6 +191,7 @@ export function createSubmitter(opts: {
   readonly note?: (text: string) => void
   readonly end?: (error?: string) => void
   readonly ids?: MessageIds
+  readonly wakeNote?: () => string
 }): (text: string) => void {
   const { cwd, live, turn, turnStart, session, handoff, ids = NO_IDS } = opts
   const note = opts.note ?? (() => {})
@@ -210,9 +211,11 @@ export function createSubmitter(opts: {
   let clears = 0
   const send = (text: string, wrapped: string, opened: boolean): void => {
     const now = rulesNow()
-    const stale = text.includes(BOT_CHECKIN) && now !== rules
+    const wake = text.includes(BOT_CHECKIN)
+    const stale = wake && now !== rules
+    const note = wake ? (opts.wakeNote?.() ?? "") : ""
     if (stale) rules = now
-    session.send(ids.give(text, stale ? `${wrapped}\n\n${BOT_RULES_CHANGED}` : wrapped, opened))
+    session.send(ids.give(text, `${wrapped}${note}${stale ? `\n\n${BOT_RULES_CHANGED}` : ""}`, opened))
   }
   const after = (step: () => Promise<void> | void, opened = false): void => {
     const mine = (turn.opening ?? Promise.resolve()).then(step).catch((err) => {

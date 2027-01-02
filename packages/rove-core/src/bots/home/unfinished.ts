@@ -17,16 +17,16 @@ const APART_MS = 5 * 60_000
 const MAX_ASKS = 2
 
 export const unfinishedPrompt = (cli: string): string =>
-  `${UNFINISHED}Nobody wrote this and the owner does not see it. They are using Rove now. Read \`memory/open.md\` and look at each thing in it that you did not bring up today and has no later day set. Remove a line that is done, published or no longer wanted (\`${cli} api memory-edit --topic open --old "<a part only that line has>" --new ""\`). Is one of the rest what the owner was mainly busy with, or does it hold them up? If not, reply with exactly ${BOT_QUIET} and nothing else: a small thing can wait for another time. If so, first run \`${cli} api memory-add --topic open --asked --text "<that line without its bracket>"\` for each thing you will bring up. Then bring it up here in one ordinary chat message, as yourself: \`SOUL.md\` says who you are and how you talk. You work with this person every day and it crossed your mind; carry on from what the two of you last said about it. One or two sentences about the thing itself: a detail in it, what you think of it, or where you left it, with its link sitting in the sentence where its name would be. Talk to them about it, the way you talk about something you both already know; do not retell what it says. Leave it there: no question, no question tool, no options to pick. They may answer or not, both are fine. It is not a status update: do not list what is finished, what it is waiting for and what they should decide. Three others, about other things, only to show how loose it can be; take neither their words nor their shape: 「那篇 essay 我改完放着了，开头那段我自己挺满意，你有空瞄一眼。」 「你下午说的那个小样还停在选配色那儿，我先没往下做。」 "That invoice email is still sitting in drafts, by the way. I took the apology out, you did nothing wrong." Say yours over to yourself first: if a help desk or a project report could have written it, put it the way you would say it out loud. That message is all they see: write nothing while you look things up. Never say it is a reminder, or that they were away. Do not use \`notify\`. Never go on, publish or send before they answer. AGENTS.md, Unfinished things, says what to do with an answer.`
+  `${UNFINISHED}Nobody wrote this and the owner does not see it. They are using Rove now. Read \`memory/open.md\` and look at each thing in it that you did not bring up today and has no later day set. Remove a line that is done, published or no longer wanted (\`${cli} api memory-edit --topic open --old "<a part only that line has>" --new ""\`). Is one of the rest what the owner was mainly busy with, or does it hold them up? If not, reply with exactly ${BOT_QUIET} and nothing else: a small thing can wait for another time. If so, first run \`${cli} api memory-add --topic open --asked --text "<that line without its bracket>"\` for each thing you will bring up. When one answers \`"say":false\`, leave that one out. Then bring it up here in one ordinary chat message, as yourself: \`SOUL.md\` says who you are and how you talk. You work with this person every day and it crossed your mind; carry on from what the two of you last said about it. One or two sentences about the thing itself: a detail in it, what you think of it, or where you left it, with its link sitting in the sentence where its name would be. Talk to them about it, the way you talk about something you both already know; do not retell what it says. Leave it there: no question, no question tool, no options to pick. They may answer or not, both are fine. It is not a status do not list what is finished, what it is waiting for and what they should decide. Three others, about other things, only to show how loose it can be; take neither their words nor their shape: 「那篇 essay 我改完放着了，开头那段我自己挺满意，你有空瞄一眼。」 「你下午说的那个小样还停在选配色那儿，我先没往下做。」 "That invoice email is still sitting in drafts, by the way. I took the apology out, you did nothing wrong." Say yours over to yourself first: if a help desk or a project report could have written it, put it the way you would say it out loud. That message is all they see: write nothing while you look things up. Never say it is a reminder, or that they were away. Do not use \`notify\`. Never go on, publish or send before they answer. AGENTS.md, Unfinished things, says what to do with an answer.`
 
 const STAMP = /\s*\(since [^()]*\)\s*$/
 const LEFT_IN = /; left in \[[^\]]*\]\(rove:\/\/session\/[^)]*\)/
 const two = (n: number): string => String(n).padStart(2, "0")
-const day = (at: number): string => {
+export const dayOf = (at: number): string => {
   const d = new Date(at)
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
-const minute = (at: number): string => `${day(at)} ${two(new Date(at).getHours())}:${two(new Date(at).getMinutes())}`
+const minute = (at: number): string => `${dayOf(at)} ${two(new Date(at).getHours())}:${two(new Date(at).getMinutes())}`
 
 export function parseAt(text: string): number | null {
   const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)$/.exec(text.trim())
@@ -96,7 +96,7 @@ export const stillOpen = (text: string): boolean => openLines(text).some((line) 
 export const dueNow = (text: string, now: number): boolean =>
   openLines(text).some((line) => {
     const { since, asked, askedOn, from } = readLine(line)
-    if (asked >= MAX_ASKS || askedOn === day(now)) return false
+    if (asked >= MAX_ASKS || askedOn === dayOf(now)) return false
     return from !== null ? from <= now : since === null || now - since >= QUIET_MS
   })
 
@@ -105,6 +105,8 @@ export const dueByDate = (text: string, now: number): boolean =>
     const { from } = readLine(line)
     return from !== null && from <= now && dueNow(line, now)
   })
+
+export const namedTimes = (text: string): number[] => openLines(text).flatMap((line) => readLine(line).from ?? [])
 
 export function noteOpen(
   text: string,
@@ -122,7 +124,7 @@ export function noteOpen(
   if (opts.asked && !old) throw new Error("no line in memory/open.md has that text; read it with `memory --topic open`")
   const stamp =
     opts.asked && old
-      ? `since ${minute(old.since ?? now)}; asked ${old.askedOn === day(now) ? old.asked : old.asked + 1} on ${minute(now)}`
+      ? `since ${minute(old.since ?? now)}; asked ${old.askedOn === dayOf(now) ? old.asked : old.asked + 1} on ${minute(now)}`
       : `since ${minute(now)}${opts.at !== undefined ? `; not before ${minute(opts.at)}` : ""}; asked 0`
   const next = `- ${name} (${stamp})`
   if (at < 0) lines.push(next)
