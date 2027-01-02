@@ -275,6 +275,7 @@ export function TermComposerBar(props: {
   onFormFocus?: () => void
   onFormBlur?: (e: FocusEvent<HTMLFormElement>) => void
   onSelect?: (e: { currentTarget: HTMLTextAreaElement }) => void
+  onFieldClick?: () => void
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void
   fieldRef?: RefObject<HTMLTextAreaElement | null>
   composerKey?: string
@@ -334,6 +335,7 @@ export function TermComposerBar(props: {
                 enterKeyHint="send"
                 onChange={props.onChange}
                 onSelect={props.onSelect}
+                onClick={props.onFieldClick}
                 onKeyDown={props.onKeyDown}
                 onPaste={props.onPaste}
                 onBlur={props.onBlur}

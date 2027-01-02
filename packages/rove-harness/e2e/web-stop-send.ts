@@ -45,6 +45,7 @@ async function walk(browser: Browser, url: string, home: Home, phone: boolean, t
     await page.waitForFunction(() =>
       [...document.querySelectorAll('[data-tp-part="live-status"]')].some((el) => (el as HTMLElement).offsetParent !== null),
     )
+    if (phone) await box.blur()
     await press(/^Stop$/)
     const keyboard = () => box.evaluate((el) => document.activeElement === el)
     check(`${where}: ${phone ? "Stop does not pull the keyboard up" : "the box has the keyboard after Stop"}`, (await keyboard()) === !phone)

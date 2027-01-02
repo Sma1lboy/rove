@@ -127,7 +127,7 @@ export function TermComposer({
   useLeadFocus(lead && local, model.selection, taskId, field)
   const hosted = useVoiceHosted(model.client)
   const activeComposer = useStore(focusedComposer)
-  const { typing, setTyping, typingEndsAfterSend } = useComposerTyping()
+  const { typing, setTyping, typingEndsAfterSend, takesKeys, leavesKeys } = useComposerTyping()
   const [rescued, setRescued] = useState(false)
   if (!rescued && stranded && !empty) setRescued(true)
   if (rescued && empty && activeComposer !== key) setRescued(false)
@@ -315,7 +315,7 @@ export function TermComposer({
   )
   const voiceFirst = hosted === true && voiceTouch() && !typing && text === ""
   const toKeys = () => {
-    flushSync(() => setTyping(true))
+    flushSync(takesKeys)
     field.current?.focus()
   }
   const bar = (
@@ -448,6 +448,7 @@ export function TermComposer({
       }}
       onChange={(e) => {
         acted.current = true
+        takesKeys()
         prompt.onChange(e)
         picker.track(e.currentTarget)
       }}
@@ -455,6 +456,7 @@ export function TermComposer({
         badges.field.onSelect(e)
         picker.track(e.currentTarget)
       }}
+      onFieldClick={takesKeys}
       onScroll={badges.field.onScroll}
       layer={badges.layer}
       onKeyDown={(e) => {
@@ -476,6 +478,7 @@ export function TermComposer({
       dropHint={fileDrop.over ? t("layout.composerDrop") : undefined}
       onBlur={(e) => {
         picker.blur()
+        leavesKeys()
         if (getDraft(key) === "" && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setTyping(false)
       }}
       onSend={() => void send()}
