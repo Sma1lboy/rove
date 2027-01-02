@@ -24,11 +24,12 @@ When a bot hands you something and you do not get back to it, the bot mentions i
 
 - It brings it up when its chat has been still for about an hour **and you are using Rove**. If you are away, it waits and brings it up when you are back, however short the absence.
 - When you come back after two hours or more, at any hour, one bot with something open may bring it up. An empty list starts no engine and uses no quota.
+- When it looked at the list and found nothing worth saying, it does not look again that day, unless the list changed, you wrote to it, a time you named has come, or you were away for four hours or more.
 - It is a sentence or two in the bot's own voice, not a question to fill in. Answer however you like ("go on", "in a few days", "never mind") or not at all. Nothing continues or goes out until you answer. Dropped things are not raised again, and nothing is raised more than twice.
 - If you named a time ("remind me on Friday at 10"), that time counts instead.
 - The message marks the bot unread in Rove. It does not send a push to your phone.
 
-To tell whether you are there, Rove keeps one time, `~/.rove/owner-active`, on the computer that runs it: your last click, key press or message in the web app, on the phone or in the terminal. An open page, a reconnect or an agent's message does not count. The time is not uploaded, and nothing about what you did is stored.
+To tell whether you are there, Rove keeps two times on the computer that runs it: `~/.rove/owner-active`, your last click, key press or message in the web app, on the phone or in the terminal, and `~/.rove/owner-back`, when you last came back after four hours or more. An open page, a reconnect or an agent's message does not count. The times are not uploaded, and nothing about what you did is stored.
 
 The reminder is a routine named `<bot>: unfinished things`. It exists only while the list has something on it. Rove keeps it for the bot, so it is not on the Routines page or in the bot panel; `rove api routine-list` still lists it. When the daemon starts and when you come back, Rove dates lines written there without a date (by hand, or by an older Rove) and makes the routine if it is missing. Bots with check-ins off do not bring things up.
 

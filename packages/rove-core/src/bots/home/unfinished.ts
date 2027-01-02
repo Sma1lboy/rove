@@ -22,11 +22,11 @@ export const unfinishedPrompt = (cli: string): string =>
 const STAMP = /\s*\(since [^()]*\)\s*$/
 const LEFT_IN = /; left in \[[^\]]*\]\(rove:\/\/session\/[^)]*\)/
 const two = (n: number): string => String(n).padStart(2, "0")
-const day = (at: number): string => {
+export const dayOf = (at: number): string => {
   const d = new Date(at)
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
-const minute = (at: number): string => `${day(at)} ${two(new Date(at).getHours())}:${two(new Date(at).getMinutes())}`
+const minute = (at: number): string => `${dayOf(at)} ${two(new Date(at).getHours())}:${two(new Date(at).getMinutes())}`
 
 export function parseAt(text: string): number | null {
   const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)$/.exec(text.trim())
@@ -96,7 +96,7 @@ export const stillOpen = (text: string): boolean => openLines(text).some((line) 
 export const dueNow = (text: string, now: number): boolean =>
   openLines(text).some((line) => {
     const { since, asked, askedOn, from } = readLine(line)
-    if (asked >= MAX_ASKS || askedOn === day(now)) return false
+    if (asked >= MAX_ASKS || askedOn === dayOf(now)) return false
     return from !== null ? from <= now : since === null || now - since >= QUIET_MS
   })
 
@@ -105,6 +105,8 @@ export const dueByDate = (text: string, now: number): boolean =>
     const { from } = readLine(line)
     return from !== null && from <= now && dueNow(line, now)
   })
+
+export const namedTimes = (text: string): number[] => openLines(text).flatMap((line) => readLine(line).from ?? [])
 
 export function noteOpen(
   text: string,
@@ -122,7 +124,7 @@ export function noteOpen(
   if (opts.asked && !old) throw new Error("no line in memory/open.md has that text; read it with `memory --topic open`")
   const stamp =
     opts.asked && old
-      ? `since ${minute(old.since ?? now)}; asked ${old.askedOn === day(now) ? old.asked : old.asked + 1} on ${minute(now)}`
+      ? `since ${minute(old.since ?? now)}; asked ${old.askedOn === dayOf(now) ? old.asked : old.asked + 1} on ${minute(now)}`
       : `since ${minute(now)}${opts.at !== undefined ? `; not before ${minute(opts.at)}` : ""}; asked 0`
   const next = `- ${name} (${stamp})`
   if (at < 0) lines.push(next)

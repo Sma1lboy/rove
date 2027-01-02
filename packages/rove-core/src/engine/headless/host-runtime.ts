@@ -165,7 +165,7 @@ export interface HeadlessHostContext {
   readonly reporter: ReturnType<typeof createDaemonReporter>
   readonly turn: HostTurnState
   readonly report: (kind: EngineActivityKind, detail?: EngineActivityDetail, silent?: true) => void
-  readonly unsaid?: (since: number) => void
+  readonly nudged?: (ended: EngineActivityKind, since: number) => void
 }
 
 export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
@@ -468,7 +468,7 @@ function buildHostCallbacks(
       io.title(false)
       const ended = turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete"
       if (turn.checkin && live.get().nudge) {
-        if (failed) ctx.unsaid?.(turn.since)
+        ctx.nudged?.(ended, turn.since)
         report(ended, detail, true)
       } else if (!asking && !turn.checkin)
         report(ended, ended === "turn-complete" && onlyReacted ? { quiet: true } : detail)
