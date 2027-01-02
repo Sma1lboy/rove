@@ -4,6 +4,7 @@ import {
   markOwnerActive,
   missedWhileAway,
   ownerActiveAt,
+  ownerBackAt,
 } from "../../automations/owner-activity.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import type { RowStatusStore } from "../../stores/row-status-store.ts"
@@ -41,9 +42,11 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "ui.viewers",
     handle(payload, ctx) {
       const at = ownerActiveAt(ctx.daemon.homeDir)
+      const back = ownerBackAt(ctx.daemon.homeDir)
       return {
         viewers: storeOf(ctx).viewers(optionalString(objectPayload(payload), "taskId")),
         ...(at === null ? {} : { ownerActiveAt: new Date(at).toISOString() }),
+        ...(back === null ? {} : { ownerBackAt: new Date(back).toISOString() }),
       }
     },
   },

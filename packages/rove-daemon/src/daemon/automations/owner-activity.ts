@@ -19,21 +19,31 @@ export function chatMovedAt(taskId: string, tabId: string, homeDir?: string): nu
 
 export const OWNER_AWAY_MS = 2 * 60 * 60_000
 
-const pathOf = (homeDir?: string): string =>
-  join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "owner-active")
+export const LONG_AWAY_MS = 4 * 60 * 60_000
 
-export function ownerActiveAt(homeDir?: string): number | null {
+type OwnerTime = "owner-active" | "owner-back"
+
+const pathOf = (time: OwnerTime, homeDir?: string): string =>
+  join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, time)
+
+function readTime(time: OwnerTime, homeDir?: string): number | null {
   try {
-    const at = Date.parse(readFileSync(pathOf(homeDir), "utf8").trim())
+    const at = Date.parse(readFileSync(pathOf(time, homeDir), "utf8").trim())
     return Number.isFinite(at) ? at : null
   } catch {
     return null
   }
 }
 
+export const ownerActiveAt = (homeDir?: string): number | null => readTime("owner-active", homeDir)
+export const ownerBackAt = (homeDir?: string): number | null => readTime("owner-back", homeDir)
+
 export function markOwnerActive(homeDir: string | undefined, now: number): { back: boolean; last: number | null } {
   const last = ownerActiveAt(homeDir)
-  if (last === null || now > last) writeTextAtomicSync(pathOf(homeDir), `${new Date(now).toISOString()}\n`, 0o600)
+  const write = (time: OwnerTime) =>
+    writeTextAtomicSync(pathOf(time, homeDir), `${new Date(now).toISOString()}\n`, 0o600)
+  if (last !== null && now - last >= LONG_AWAY_MS) write("owner-back")
+  if (last === null || now > last) write("owner-active")
   return { back: last !== null && now - last >= OWNER_AWAY_MS, last }
 }
 

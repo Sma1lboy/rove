@@ -6,6 +6,7 @@ import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { readMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
 import { OPEN_TOPIC } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
+import { lookStands, readLook } from "@sma1lboy/rove-core/bots/home/open-look.ts"
 import {
   PRESENT_MS,
   QUIET_MS,
@@ -165,8 +166,13 @@ async function notDue(bot: BotRecord): Promise<string | null> {
   try {
     const { client } = session
     if ((await botCheckins(client, bot.id)) === false) return "its check-ins are off"
-    const { ownerActiveAt } = await client.request<{ ownerActiveAt?: string }>("ui.viewers", {})
+    const { ownerActiveAt, ownerBackAt } = await client.request<{ ownerActiveAt?: string; ownerBackAt?: string }>(
+      "ui.viewers",
+      {},
+    )
     if (!ownerActiveAt || now - Date.parse(ownerActiveAt) > PRESENT_MS) return "the owner is not using Rove"
+    if (lookStands(text, readLook(bot.id), now, ownerBackAt ? Date.parse(ownerBackAt) : undefined))
+      return "the bot looked at this list already and nothing changed"
     const still = now - (chatMovedAt(bot.taskId, botTab(bot.taskId)) ?? 0)
     if (still < QUIET_MS && !dueByDate(text, now)) {
       await moveReminder(client, bot, now - still + QUIET_MS)

@@ -21,7 +21,7 @@ export const NO_IDS: MessageIds = {
   landing: (reacts) => reacts,
 }
 
-export function messageIds(): MessageIds {
+export function messageIds(onOwner: () => void = () => {}): MessageIds {
   const waits = new Map<string, string | undefined>()
   let started: string | undefined
   let said = true
@@ -32,6 +32,7 @@ export function messageIds(): MessageIds {
   return {
     give(text, sent, opens, waiting) {
       const id = fromOwner(text) ? newMessageId() : undefined
+      if (id) onOwner()
       if (waiting === undefined) takes(id, opens)
       else waits.set(waiting, id)
       return id ? tagMessage(id, sent) : sent

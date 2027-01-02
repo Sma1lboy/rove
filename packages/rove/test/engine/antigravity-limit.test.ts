@@ -75,7 +75,7 @@ async function rig() {
     answer: null,
   } as unknown as HostTurnState
   const ends: unknown[][] = []
-  const unsaid = vi.fn()
+  const nudged = vi.fn()
   const bridge = createHeadlessHostBridge({
     engine: "antigravity",
     cwd: dir,
@@ -89,7 +89,7 @@ async function rig() {
         kind !== "turn-start" &&
         ends.push([kind, normalizeLimit(detail)?.failure, silent])
       ),
-    unsaid,
+    nudged,
   })
   const session = await acpHeadless([bin], { steersSince: "1.5.0" })([], bridge.host)
   turn.submit = createSubmitter({ cwd: dir, live, turn, turnStart: bridge.turnStart, session })
@@ -99,11 +99,11 @@ async function rig() {
     return live.get()
   }
   const cancelled = () => existsSync(join(dir, "cancels"))
-  return { ask, ends, unsaid, cancelled, live, submit: turn.submit, steer: session.steer, close: () => session.close() }
+  return { ask, ends, nudged, cancelled, live, submit: turn.submit, steer: session.steer, close: () => session.close() }
 }
 
 it("treats Antigravity's limit notice as a failed turn, not as something it said", async () => {
-  const { ask, ends, unsaid, close } = await rig()
+  const { ask, ends, nudged, close } = await rig()
   try {
     expect(await ask("hello")).toMatchObject({ settled: "", error: LIMIT, failure: { cause: "usageLimit" } })
     expect(await ask("halfway")).toMatchObject({ settled: "Looked at two files.", error: LIMIT })
@@ -114,10 +114,10 @@ it("treats Antigravity's limit notice as a failed turn, not as something it said
     ends.length = 0
     expect(await ask(`${BOT_CHECKIN}Nobody wrote this.`)).toMatchObject({ error: null, failure: null, checkin: false })
     expect(ends).toEqual([])
-    expect(unsaid).not.toHaveBeenCalled()
+    expect(nudged).not.toHaveBeenCalled()
     expect(await ask(`${UNFINISHED}Nobody wrote this.`)).toMatchObject({ error: null, failure: null })
     expect(ends).toEqual([["turn-failed", "rate_limit", true]])
-    expect(unsaid).toHaveBeenCalledOnce()
+    expect(nudged.mock.calls).toEqual([["turn-failed", expect.any(Number)]])
   } finally {
     close()
     vi.restoreAllMocks()

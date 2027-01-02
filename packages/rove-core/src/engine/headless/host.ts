@@ -15,6 +15,7 @@ import {
   wroteFiles,
 } from "../../bots/home/file-news.ts"
 import { OPEN_TOPIC } from "../../bots/home/memory-lines.ts"
+import { dropLook, keepLook } from "../../bots/home/open-look.ts"
 import { unask } from "../../bots/home/unfinished.ts"
 import { BOT_CHECKIN, botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
@@ -236,15 +237,16 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
   const report = (kind: EngineActivityKind, detail?: EngineActivityDetail, silent?: true): void =>
     void reporter.report(kind, turn.sessionId, "", detail, silent)
-  const unsaid = (since: number): void => {
+  const nudged = (ended: EngineActivityKind, since: number): void => {
     const bot = taskBot()
-    if (bot) editMemory(bot.id, OPEN_TOPIC, (text) => unask(text, since))
+    if (bot && ended === "turn-failed") editMemory(bot.id, OPEN_TOPIC, (text) => unask(text, since))
+    if (bot && ended === "turn-complete") keepLook(bot.id, Date.now())
   }
 
   const seat = hostSeat()
   const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
   if (seat && group && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
-  const ids = seat && !group ? messageIds() : undefined
+  const ids = seat && !group ? messageIds(() => dropLook(seat.botId)) : undefined
   const bridge = createHeadlessHostBridge({
     ids,
     engine,
@@ -257,7 +259,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     reporter,
     turn,
     report,
-    unsaid,
+    nudged,
   })
 
   const told: HeadlessHost = {
