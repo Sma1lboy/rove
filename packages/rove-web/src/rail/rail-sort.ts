@@ -2,6 +2,7 @@ import { t } from "../i18n/index.ts"
 import { prefsStore, savePref } from "../settings/prefs.ts"
 import { createStore } from "../store.ts"
 import { type MenuItem, menu } from "../ui.ts"
+import { hasFarBots } from "./far-bots.ts"
 import {
   RAIL_GROUPS,
   RAIL_GROUP_LABEL,
@@ -11,7 +12,7 @@ import {
   setRailGroup,
 } from "./rail-group.ts"
 import { railViews, setWorkspaceView } from "./rail-views.ts"
-import { SORT_MODES, type SortMode } from "./rail.ts"
+import { BOTS_KEY, SORT_MODES, type SortMode } from "./rail.ts"
 
 const SORT_KEY = "rove.activeSortMode"
 
@@ -69,6 +70,15 @@ function viewMenu(workspace: string | undefined): MenuItem[] {
         run: () => pickSort(mode),
       })),
     },
+    ...(hasFarBots.get() && (workspace === undefined || workspace === `project:${BOTS_KEY}`)
+      ? [
+          {
+            label: t("rail.view.farBots"),
+            checked: prefsStore.get().prefs.railFarBots,
+            run: () => savePref("railFarBots", !prefsStore.get().prefs.railFarBots),
+          },
+        ]
+      : []),
   ]
 }
 

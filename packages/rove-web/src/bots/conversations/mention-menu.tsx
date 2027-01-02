@@ -3,6 +3,8 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../../bot-avatar.tsx"
 import { everyRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
+import { withoutFarBots } from "../../rail/far-bots.ts"
+import { prefsStore } from "../../settings/prefs.ts"
 import type { PickerItem } from "../../transcript/chat-picker.ts"
 import { RefStatus } from "../../transcript/refs/ref-text.tsx"
 import { refHref, refLink } from "../../transcript/refs/session-refs.ts"
@@ -20,7 +22,12 @@ export function useMentionItems(
     const rows = everyRow(model)
     const now = rows.find((row) => row.id === id)
     if (!now || query === null) return NONE
-    return mentionPicks(rows, now, query).map(({ group, row, title, note }) => {
+    const main = now.parentTaskId ?? now.id
+    const near = new Set(withoutFarBots(rows))
+    const listed = prefsStore.get().prefs.railFarBots
+      ? rows
+      : rows.filter((row) => near.has(row) || row.id === main || row.parentTaskId === main)
+    return mentionPicks(listed, now, query).map(({ group, row, title, note }) => {
       const ref = { title, href: refHref(row, rows) }
       const status = <RefStatus key="status" model={model} href={ref.href} />
       return {

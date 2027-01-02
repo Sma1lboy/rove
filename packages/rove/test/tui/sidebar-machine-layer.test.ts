@@ -185,3 +185,15 @@ describe("remoteRowCaption", () => {
     expect(remoteRowCaption({ host: "old", state: "mismatch", version: "0.9.100" }, t)).toBe("on old · mismatch")
   })
 })
+
+it("bots of another computer are listed only when asked for; their sessions always are", () => {
+  const tasks = [
+    task({ id: "my-bot", repo: "/h/bots/rove", connector: "bot" }),
+    task({ id: "mac-bot", repo: "/Users/n/bots/rove", connector: "bot", origin: MAC }),
+    task({ id: "mac-work", repo: "/Users/n/rove", parentTaskId: toTaskId("mac-bot"), origin: MAC }),
+  ]
+  const ids = (farBots?: boolean) =>
+    worktrees(applyMachineLayer(buildTreeRows({ tasks, tabsByTask: NO_TABS, farBots }), [MAC_ONLINE])).map((r) => r.id)
+  expect(ids().sort()).toEqual(["mac-work", "my-bot"])
+  expect(ids(true).sort()).toEqual(["mac-bot", "mac-work", "my-bot"])
+})

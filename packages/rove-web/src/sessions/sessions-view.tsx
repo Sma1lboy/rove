@@ -11,6 +11,7 @@ import { t } from "../i18n/index.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
 import { projectLabel, repoKey, usePageKeys } from "../mods/pages-kit.ts"
+import { useListedRemote } from "../rail/far-bots.ts"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { BotUnread } from "../rail/rail-row.tsx"
 import { isNoProject } from "../rail/rail.ts"
@@ -62,7 +63,7 @@ export function SessionsView({ model }: { model: AppModel }) {
 function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel }) {
   const phone = useNarrow()
   const own = useStore(model.tasks)
-  const remote = useStore(model.remote)
+  const remote = useListedRemote(model)
   const every = useMemo(() => [...(own?.tasks ?? []), ...remote], [own, remote])
   const payload = useMemo(() => own && { ...own, tasks: every }, [own, every])
   const query = useStore(sessionsQuery)

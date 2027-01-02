@@ -98,6 +98,7 @@
       "termFontSize": 13,
       "uiFontSize": 13,
       "railSort": "recent",
+      "railFarBots": false,
       "railGroup": "project",
       "railViews": {},
       "railPins": [],

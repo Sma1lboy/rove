@@ -35,6 +35,7 @@ export const en = {
       title: "Group and sort",
       groupBy: "Group by",
       sortBy: "Sort by",
+      farBots: "Bots on other computers",
       group: { none: "None", state: "By state" },
       sort: {
         default: "Manual",
@@ -199,6 +200,7 @@ export const zh: typeof en = {
       title: "分组和排序",
       groupBy: "分组",
       sortBy: "排序",
+      farBots: "其他电脑上的 Bot",
       group: { none: "不分组", state: "按状态" },
       sort: { default: "手动", recent: "最新在前", activity: "最新动态", attention: "待处理在前", name: "名称" },
     },

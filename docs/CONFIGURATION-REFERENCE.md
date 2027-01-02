@@ -42,6 +42,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `web.terminal.engine` | `ghostty` \| `xterm` | `"ghostty"` | Web: terminal renderer (Ghostty Worker default, xterm.js fallback) |
 | `web.settings.style` | `window` \| `page` | `"window"` | Web: Settings opens as a window over the app, or as a full page |
 | `hints.termEngine.seen` | boolean | `false` | Web: hides one-time Ghostty renderer notice |
+| `sidebar.farBots` | boolean | `false` | Web and TUI sidebars also list the bots of your other computers |
 | `web.rail.sort` | `activity` \| `recent` \| `attention` \| `name` \| `default` | `"recent"` | Web rail sort order (`t` cycles) |
 | `web.rail.group` | `project` \| `state` \| `latest` | `"project"` | Web rail grouping mode |
 | `web.rail.pins` | `string[]` | `[]` | Order of pinned sessions in the web rail's **Latest** view, as you dragged them |

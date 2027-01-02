@@ -32,6 +32,7 @@ import { launchFocus, newSession, page, settingsAt, startNewTask } from "../ui.t
 import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import { RAIL_BODY_WRAP, RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "../ui/rail/rail.ts"
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
+import { useListedRemote } from "./far-bots.ts"
 import { moveMode } from "./move-mode.ts"
 import { withOpenAsks } from "./rail-asks.ts"
 import { PhoneRecent, RailGrip } from "./rail-chrome.tsx"
@@ -60,7 +61,7 @@ const EMPTY_TASKS: readonly TaskRow[] = []
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
   useLocale()
   const payload: TasksPayload | null = useStore(model.tasks)
-  const remoteTasks = useStore(model.remote)
+  const remoteTasks = useListedRemote(model)
   const machines = useMachines(model)
   const tabs = useStore(model.tabs)
   const engineIcons = useEngineIcons(model)
