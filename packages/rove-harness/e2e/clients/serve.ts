@@ -1,13 +1,17 @@
-import { appendFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, copyFileSync, readFileSync, writeFileSync } from "node:fs"
 import { connect, createServer } from "node:net"
 import { join } from "node:path"
-import { REPO, SHOTS, TGZ, api, install, seed, version, web } from "./lib.ts"
+import { PREFIX, REPO, SHOTS, TGZ, api, install, seed, version, web } from "./lib.ts"
 import { firstSession } from "./route.ts"
 const port = Number(process.env.CLIENTS_PORT ?? 7661)
 install(TGZ())
 console.log("version", version())
 seed()
 firstSession()
+const pages = join(PREFIX, "lib/node_modules/@sma1lboy/rove/dist/web")
+copyFileSync(join(import.meta.dirname, "probe.js"), join(pages, "assets/probe.js"))
+const index = readFileSync(join(pages, "index.html"), "utf8")
+writeFileSync(join(pages, "index.html"), index.replace("</head>", '<script type="module" src="/assets/probe.js"></script></head>'))
 const w = await web(port)
 const t0 = Date.now()
 let n = 0
@@ -19,6 +23,8 @@ createServer((c) => {
   let sent = 0
   let status = ""
   c.on("data", (d) => {
+    for (const [, q] of d.toString("latin1").matchAll(/GET \/__probe\?(\S*) HTTP/g))
+      for (const line of decodeURIComponent(q ?? "").split("|")) appendFileSync(join(SHOTS, "probe.txt"), `${line}\n`)
     if (!what) appendFileSync(join(SHOTS, "asked.txt"), `${from - t0} #${id} ASK ${(what = d.toString("latin1").split(" HTTP")[0]?.slice(0, 120) ?? "")}\n`)
   })
   u.on("data", (d) => {

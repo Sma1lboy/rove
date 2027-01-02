@@ -29,7 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         app: ["6839cb11a5", "81b38fc47d"]
-    name: app ${{ matrix.app }}
+        half: [1, 2]
+    name: app ${{ matrix.app }} half ${{ matrix.half }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -107,7 +108,7 @@ jobs:
             xcrun simctl shutdown "$SIM_UDID" || true
             xcrun simctl erase "$SIM_UDID"
             xcrun simctl bootstatus "$SIM_UDID" -b > /dev/null
-            echo "-- round $round" >> "$GITHUB_WORKSPACE/shots/asked.txt"
+            echo "-- round $round" | tee -a "$GITHUB_WORKSPACE/shots/asked.txt" >> "$GITHUB_WORKSPACE/shots/probe.txt"
             rm -rf /tmp/ios.xcresult
             one=0
             TEST_RUNNER_ROVE_LINK="$(cat "$RUNNER_TEMP/link")" xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd -resultBundlePath /tmp/ios.xcresult \
@@ -115,7 +116,7 @@ jobs:
             echo "ROUND $round $one"; (echo "ROUND $round"; cat /tmp/one.log) >> /tmp/xc.log
             xcrun xcresulttool export attachments --path /tmp/ios.xcresult --output-path "$GITHUB_WORKSPACE/shots/ios-$round" > /dev/null || true
           done
-          grep -E "^(PASS|FAIL|NOTE|ROUND)|error:|Test Case|Executed|TEST (SUCC|FAIL)|BUILD FAIL" /tmp/xc.log | sed 's/token=[^ "&]*/token=…/g' | tail -120
+          grep -E "^(PASS|FAIL|NOTE|TAP|ROUND)|error:|Test Case|Executed|TEST (SUCC|FAIL)|BUILD FAIL" /tmp/xc.log | sed 's/token=[^ "&]*/token=…/g' | tail -120
           grep -A90 '^FAIL' /tmp/xc.log | sed 's/token=[^ "&]*/token=…/g' | cut -c1-200 || true
           sleep 6
           dir=$(python3 -c 'import json,sys;print([t["worktreePath"] for t in json.load(open(sys.argv[1]))["tasks"] if "already" not in t["title"].lower()][-1])' "$RUNNER_TEMP/link.tasks") || true
@@ -124,4 +125,4 @@ jobs:
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-ios-${{ matrix.app }}", path: shots, if-no-files-found: ignore }
+        with: { name: "shots-ios-${{ matrix.app }}-${{ matrix.half }}", path: shots, if-no-files-found: ignore }

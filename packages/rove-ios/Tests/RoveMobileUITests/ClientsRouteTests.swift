@@ -49,7 +49,23 @@ final class ClientsRouteTests: XCTestCase {
             pick.tap()
             Thread.sleep(forTimeInterval: 1)
         }
+        let keys = app.keyboards.firstMatch
+        let clock = { ISO8601DateFormatter.string(from: Date(), timeZone: TimeZone(identifier: "UTC")!, formatOptions: [.withInternetDateTime, .withFractionalSeconds]) }
+        print("TAP 1 from \(clock())")
         field.tap()
+        print("TAP 1 done \(clock())")
+        if !keys.waitForExistence(timeout: 10) {
+            shot("no-keyboard")
+            let line = find("BEGINSWITH", "Reconnecting")
+            for _ in 0..<30 where line.exists { Thread.sleep(forTimeInterval: 1) }
+            Thread.sleep(forTimeInterval: 3)
+            print("NOTE no keyboard after tap 1; reconnecting \(line.exists); TAP 2 from \(clock())")
+            field.tap()
+            let came = keys.waitForExistence(timeout: 15)
+            print("NOTE TAP 2 done \(clock()); keyboard \(came)")
+            shot("second-tap")
+            if !came { return XCTFail("no keyboard after the second tap") }
+        } else { print("PASS the keyboard came with tap 1") }
         field.typeText(word)
         shot("3-new")
         let start = app.webViews.buttons["Start session"].firstMatch
