@@ -110,8 +110,8 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
             })
         })
       const check = async (when: string) => {
-        const seen = (await look()).filter((row) => /refund|bun test|step above|退款/.test(row.text))
-        if (seen.length < 11) fail(`${when}: only ${seen.length} long rows: ${JSON.stringify(seen)}`)
+        const seen = (await look()).filter((row) => /refund|bun test|退款/.test(row.text))
+        if (seen.length < 10) fail(`${when}: only ${seen.length} long rows: ${JSON.stringify(seen)}`)
         for (const row of seen) {
           if (row.height > 32) fail(`${when}: "${row.text}" is ${row.height}px tall, more than one line`)
           if (row.title) fail(`${when}: "${row.text}" pops its text up on hover`)

@@ -22,6 +22,7 @@ export function useThreadFollowsGrowth(
         const status = slot?.current
         if (status) statusRoom = status.offsetHeight + Number.parseFloat(getComputedStyle(status).marginBottom)
         list.style.paddingBottom = `${over.offsetHeight + (status ? 0 : statusRoom)}px`
+        over.style.setProperty("--thread-bar", `${list.offsetWidth - list.clientWidth}px`)
         list.style.scrollPaddingBottom = list.style.paddingBottom
       }
       if (pinned.current) {
@@ -68,7 +69,10 @@ export function useToolRowSeen(
   const check = useRef(() => {})
   check.current = () => {
     const list = thread.current
-    const below = slot.current && !slot.current.hidden ? slot.current : float.current?.lastElementChild
+    const below =
+      slot.current && !slot.current.hidden && slot.current.getClientRects().length > 0
+        ? slot.current
+        : float.current?.lastElementChild
     setSeen(!!list && !!below && onTool && runningToolInView(list, below.getBoundingClientRect().top))
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: cue triggers re-measurement when entries change
