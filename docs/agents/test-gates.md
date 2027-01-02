@@ -43,6 +43,7 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | a page's own view on its block in Desktop (`e2e:desktop-blocks`, no visible window; `desktop.yml` runs it) | no | no | no | no | no |
 | sessions outlive a moved or deleted Mac app (`e2e:desktop-app-gone`, `e2e:mac-own-launch`; `desktop-app-gone.yml` runs them) | no | no | no | no | no |
 | published versions against newer builds (`e2e:versions`, `e2e:versions-service`; `rove-versions.yml` runs them on Linux, macOS and Windows) | no | no | no | no | no |
+| when a bot speaks up by itself (`bot-scenes`, real Claude; by hand for a change to a wake-up text or a bot's rules) | no | no | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
 | typecheck | tsgo | tsgo | tsc and tsgo | tsc and tsgo | tsc and tsgo |
 | lint | yes | yes | yes | yes | yes |

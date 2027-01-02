@@ -73,5 +73,6 @@ An import path is the file path without `src/`: `@sma1lboy/rove-core/engine/core
 
 | To change | Start at |
 | --- | --- |
+| When a bot speaks up by itself and when it stays quiet | `packages/rove-harness/e2e/bot-scenes/` ([bot-scenes](bot-scenes.md)) |
 | What `pre-pr` runs | `scripts/pre-pr.mjs`, `scripts/pre-pr-checks.mjs` |
 | Rules about folders, layers and imports | `packages/rove/test/architecture/` |
