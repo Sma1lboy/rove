@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Dots } from "./dots"
 import { Icon } from "./icon"
-import { focusBoxAfterPress } from "./lib/focus-after-press.ts"
+import { focusBoxAfterPress, keepBoxFocus } from "./lib/focus-after-press.ts"
 import { Arrive } from "./motion"
 import { CLEAR_FILL } from "./recipes"
 
@@ -70,6 +70,7 @@ export function SendOrStop(props: {
         title={props.stopLabel}
         aria-label={props.stopLabel}
         disabled={props.busy}
+        onMouseDown={keepBoxFocus}
         onClick={(event) => {
           focusBoxAfterPress(event.currentTarget)
           props.onStop()
@@ -84,6 +85,7 @@ export function SendOrStop(props: {
       className={`${SEND} ${SEND_TONE[!props.ready ? "idle" : props.busy ? "busy" : "ready"]}`}
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
+      onMouseDown={keepBoxFocus}
       onClick={(event) => focusBoxAfterPress(event.currentTarget)}
     >
       {face === "dots" ? <Dots /> : <Icon key="send" name="arrow-up" size="md" className={pop} />}
@@ -416,6 +418,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                   aria-label={props.nowLabel}
                   aria-describedby={`${own}${item.id}`}
                   data-tp-part="queue-send-now"
+                  onMouseDown={keepBoxFocus}
                   onClick={() => onNow(item)}
                 >
                   <Icon name="arrow-up" size="md" />
