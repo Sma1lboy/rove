@@ -358,6 +358,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
       "web.rail.views": Object.keys(v).length === 0 ? undefined : v,
     })) as Shared["write"],
   },
+  railFarBots: bool("sidebar.farBots", false),
   railPins: idList("web.rail.pins"),
   railHidden: idList("web.rail.hidden"),
   toast: bool("notifications.toast.enabled", true),

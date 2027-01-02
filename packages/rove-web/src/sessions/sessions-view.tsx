@@ -7,6 +7,7 @@ import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botLine, chatsAsBot, isBot } from "../bots/bots.ts"
+import { useListedRemote } from "../bots/members/far-bots.ts"
 import { t } from "../i18n/index.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
@@ -62,7 +63,7 @@ export function SessionsView({ model }: { model: AppModel }) {
 function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel }) {
   const phone = useNarrow()
   const own = useStore(model.tasks)
-  const remote = useStore(model.remote)
+  const remote = useListedRemote(model)
   const every = useMemo(() => [...(own?.tasks ?? []), ...remote], [own, remote])
   const payload = useMemo(() => own && { ...own, tasks: every }, [own, every])
   const query = useStore(sessionsQuery)

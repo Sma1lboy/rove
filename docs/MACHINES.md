@@ -56,6 +56,7 @@ rove machine update [alias]     # update remote Rove to match this machine's cha
 Remote workspaces appear in the same sidebar with a dotted cloud mark (amber when offline; hover shows machine and version). Offline machines stay visible and reconnect automatically, within 30 seconds of coming back. While the link is down, the web and terminal sidebars keep remote sessions listed and stop showing their last activity as current. Reconnecting restores the activity reported by the remote daemon. A tab that exited during the outage no longer appears to be running.
 
 - **Same repo on two machines:** TUI labels it `rove` locally and `narwhal:rove` remotely. The web client merges both under one workspace header by repo ID, with each session still running on its own machine.
+- **Bots on other computers** are not listed beside yours. To list them, turn on **Bots on other computers** under **Group and sort** on the web sidebar's Bots group; the terminal sidebar follows. Their questions reach your Inbox either way.
 - **Machines dialog (web):** shows each machine's address, connection status, version and sessions, and says why a machine is not connected and what to do next.
 - **A remote session's menu (terminal):** rename, branch, engine, order, checks and New shell act on the remote machine. New session, Continue in another engine, Run again, Open in editor and Fix checks are left out: do those from Rove on that machine.
 - **A dropped link (terminal):** the pane says the connection was lost, not that the process exited. `F5` reconnects.

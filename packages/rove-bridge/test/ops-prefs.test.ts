@@ -66,6 +66,7 @@ describe("prefs.get", () => {
       railSort: "recent",
       railGroup: "project",
       railViews: {},
+      railFarBots: false,
       railPins: [],
       railHidden: [],
       workingBorder: "flow",

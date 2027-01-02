@@ -109,6 +109,8 @@ engine-pick.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-eng
 queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts
 bot-queue.chromium	chromium	site	10		bun e2e/web-bot-queue.ts
 bot-queue.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-queue.ts
+far-bots.chromium	chromium	site	20		ROVE_FAR_BOTS_SHOTS=/tmp/shots bun e2e/web-far-bots.ts
+far-bots.webkit	webkit	site webkit	20		ROVE_WALK_BROWSER=webkit ROVE_FAR_BOTS_SHOTS=/tmp/shots bun e2e/web-far-bots.ts
 bot-mentions.chromium	chromium	site	20	59	ROVE_BOT_MENTIONS_SHOTS=/tmp/shots bun e2e/web-bot-mentions.ts
 bot-mentions.webkit	webkit	site webkit	30	59	ROVE_WALK_BROWSER=webkit ROVE_BOT_MENTIONS_SHOTS=/tmp/shots bun e2e/web-bot-mentions.ts
 send-now.chromium	chromium	site	10	20	bun e2e/web-send-now.ts

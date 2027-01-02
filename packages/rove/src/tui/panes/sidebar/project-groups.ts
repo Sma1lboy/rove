@@ -33,6 +33,7 @@ export interface SidebarGroupInput {
   readonly tasks: readonly Task[]
   readonly tabsByTask: ReadonlyMap<string, { readonly length: number }>
   readonly sortMode?: TaskSortMode
+  readonly farBots?: boolean
   readonly activityOf?: (taskId: string) => TaskEngineState | undefined
 }
 
@@ -60,10 +61,16 @@ function isRoutineRun(task: Task): boolean {
   return task.routine !== undefined
 }
 
+function isFarBot(task: Task): boolean {
+  return runsBot(task.connector) && (task.origin?.machineId ?? "local") !== "local"
+}
+
 export const BOTS_SECTION_ID = "~bots"
 
 export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
-  const tasks = input.tasks.filter((task) => isListed(task) && task.archived !== true && !isRoutineRun(task))
+  const tasks = input.tasks.filter(
+    (task) => isListed(task) && task.archived !== true && !isRoutineRun(task) && (input.farBots || !isFarBot(task)),
+  )
   const { tabsByTask } = input
   const sortMode = input.sortMode ?? "default"
   const compare =

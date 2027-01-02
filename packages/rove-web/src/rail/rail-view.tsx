@@ -4,6 +4,7 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot, watchNewBots } from "../bots/bots.ts"
 import { loadBotFace } from "../bots/face/face-cache.ts"
+import { useListedRemote } from "../bots/members/far-bots.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { useStillWaiting } from "../inbox/handle-all.ts"
@@ -60,7 +61,7 @@ const EMPTY_TASKS: readonly TaskRow[] = []
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
   useLocale()
   const payload: TasksPayload | null = useStore(model.tasks)
-  const remoteTasks = useStore(model.remote)
+  const remoteTasks = useListedRemote(model)
   const machines = useMachines(model)
   const tabs = useStore(model.tabs)
   const engineIcons = useEngineIcons(model)

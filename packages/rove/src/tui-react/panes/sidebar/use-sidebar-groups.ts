@@ -24,9 +24,10 @@ export function useSidebarGroups(opts: SidebarGroupsOpts): SidebarGroupsState {
   const tabsByTask = useTabsByTask({ tasks, kv: opts.kv })
   const sortMode = opts.sortMode ?? "default"
   const sortEngineState = sortMode === "attention" ? opts.engineState : undefined
+  const farBots = opts.kv?.store["sidebar.farBots"] === true
   const groups = useMemo(() => {
     const activityOf = (taskId: string) => sortEngineState?.get(taskId)
-    return buildSidebarGroups({ tasks, tabsByTask, sortMode, activityOf })
-  }, [tasks, tabsByTask, sortMode, sortEngineState])
+    return buildSidebarGroups({ tasks, tabsByTask, sortMode, activityOf, farBots })
+  }, [tasks, tabsByTask, sortMode, farBots, sortEngineState])
   return { groups, tabsByTask }
 }
