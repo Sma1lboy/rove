@@ -3,11 +3,11 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../../bot-avatar.tsx"
 import { everyRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
-import { withoutFarBots } from "../../rail/far-bots.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import type { PickerItem } from "../../transcript/chat-picker.ts"
 import { RefStatus } from "../../transcript/refs/ref-text.tsx"
 import { refHref, refLink } from "../../transcript/refs/session-refs.ts"
+import { withoutFarBots } from "../members/far-bots.ts"
 import { mentionPicks } from "./mention-picks.ts"
 
 const NONE: readonly PickerItem[] = []

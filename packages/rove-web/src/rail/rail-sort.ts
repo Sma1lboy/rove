@@ -1,8 +1,8 @@
+import { hasFarBots } from "../bots/members/far-bots.ts"
 import { t } from "../i18n/index.ts"
 import { prefsStore, savePref } from "../settings/prefs.ts"
 import { createStore } from "../store.ts"
 import { type MenuItem, menu } from "../ui.ts"
-import { hasFarBots } from "./far-bots.ts"
 import {
   RAIL_GROUPS,
   RAIL_GROUP_LABEL,

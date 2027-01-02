@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { chatsAsBot, isBot } from "../bots/bots.ts"
+import { chatsAsBot, isBot } from "../bots.ts"
 import type { AppModel } from "../model.ts"
 import { prefsStore } from "../settings/prefs.ts"
 import { createStore, useStore } from "../store.ts"
